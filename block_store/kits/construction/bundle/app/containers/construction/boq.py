@@ -297,7 +297,13 @@ class ConstructionBoqMixin:
             },
         )
     async def payment_certificate(self, input_data: Any, params: Dict) -> Dict:
-        """Generate Interim Payment Certificate (IPC) for contractor billing."""
+        """Generate Interim Payment Certificate (IPC) for contractor billing.
+
+        Implements the FIDIC Clause 14.3 / Shovel ``interim_payment_to_date``
+        composition: gross valuation plus materials on site, retention at the
+        contract rate up to an optional limit, advance recovery, and the
+        previously-certified deduction. All amounts are money to two decimals.
+        """
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
 
@@ -309,6 +315,15 @@ class ConstructionBoqMixin:
         advance_recovery_pct = float(p.get("advance_recovery_percent", 20)) / 100.0
         payment_period = p.get("payment_period", "Current Period")
         contractor = p.get("contractor_name", p.get("contractor", data.get("contractor_name", "Contractor")))
+        materials_on_site = _safe_float(p.get("materials_on_site", data.get("materials_on_site")), 0.0)
+
+        retention_limit = None
+        if "retention_limit" in p:
+            retention_limit = _safe_float(p.get("retention_limit"), None)
+        elif "retention_limit" in data:
+            retention_limit = _safe_float(data.get("retention_limit"), None)
+        if retention_limit is not None and retention_limit <= 0:
+            retention_limit = None
 
         # Accept gross_valuation directly if contract_value not provided
         direct_gross = float(p.get("gross_valuation") or data.get("gross_valuation", 0))
@@ -327,15 +342,25 @@ class ConstructionBoqMixin:
                 }
         else:
             gross_valuation = round(contract_value * work_done_pct, 2)
-        retention_held = round(gross_valuation * retention_pct, 2)
+
+        total_gross = round(gross_valuation + materials_on_site, 2)
+        retention_at_rate = round(gross_valuation * retention_pct, 2)
+        retention_held = retention_at_rate
+        retention_limit_reached = False
+        if retention_limit is not None and retention_at_rate > retention_limit:
+            retention_held = round(retention_limit, 2)
+            retention_limit_reached = True
+
         advance_recovered = round(
             min(advance_payment, gross_valuation * advance_recovery_pct), 2
         )
         net_this_period = round(
-            gross_valuation - retention_held - advance_recovered - previous_certified, 2
+            total_gross - retention_held - advance_recovered - previous_certified, 2
         )
         cumulative_certified = round(previous_certified + net_this_period, 2)
-        remaining_balance = round(contract_value - cumulative_certified, 2)
+        remaining_balance = round(
+            (contract_value + materials_on_site) - cumulative_certified, 2
+        )
 
         return {
             "status": "success",
@@ -349,10 +374,14 @@ class ConstructionBoqMixin:
                 "contract_value": contract_value,
                 "work_completed_percent": round(work_done_pct * 100, 1),
                 "gross_valuation": gross_valuation,
+                "materials_on_site": materials_on_site,
+                "total_gross": total_gross,
             },
             "deductions": {
                 "retention_percent": retention_pct * 100,
                 "retention_held": retention_held,
+                "retention_limit": retention_limit,
+                "retention_limit_reached": retention_limit_reached,
                 "advance_recovery": advance_recovered,
                 "previous_payments": previous_certified,
                 "total_deductions": round(
