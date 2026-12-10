@@ -52,10 +52,10 @@ def _build_sources_from_excerpts(excerpts: list) -> list:
     return out
 
 from app.core.universal_base import UniversalBlock
-from app.core.plan_executor import PlanExecutor
-from app.prompts.reasoner_system import build_reasoner_prompt
-from app.schemas.execution_plan import ExecutionPlan
-from app.schemas.project_session import ProjectSession
+from .plan_executor import PlanExecutor
+from .prompts import build_reasoner_prompt
+from .schemas.execution_plan import ExecutionPlan
+from .schemas.project_session import ProjectSession
 from app.core.http_errors import mark_unavailable
 
 

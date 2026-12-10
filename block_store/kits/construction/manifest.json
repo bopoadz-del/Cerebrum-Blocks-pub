@@ -191,8 +191,8 @@
       "dest": "app/blocks/recommendation_template.py"
     },
     {
-      "src": "app/blocks/project_reasoner.py",
-      "dest": "app/blocks/project_reasoner.py"
+      "src": "app/blocks/project_reasoner/block.py",
+      "dest": "app/blocks/project_reasoner/block.py"
     },
     {
       "src": "app/prompts/construction_expert.txt",

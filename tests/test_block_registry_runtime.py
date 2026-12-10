@@ -23,7 +23,7 @@ def _defs():
     "bid,module,class_name",
     [
         ("program_engine", "app.blocks.program_engine.block", "ProgramEngineBlock"),
-        ("project_reasoner", "app.blocks.project_reasoner", "ProjectReasonerBlock"),
+        ("project_reasoner", "app.blocks.project_reasoner.block", "ProjectReasonerBlock"),
     ],
 )
 def test_runtime_mapping_resolves_bid_to_module_and_class(bid, module, class_name):
