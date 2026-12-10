@@ -338,6 +338,7 @@ def _xer_hours(value) -> float:
     try:
         return float(value or 0)
     except (TypeError, ValueError):
+        _logger.warning("_xer_hours: malformed hour cell %r; defaulting to 0", value)
         return 0.0
 
 
