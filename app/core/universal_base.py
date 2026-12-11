@@ -316,10 +316,12 @@ class UniversalBlock(ABC):
             "result": result,
             "confidence": confidence,
             "source_id": f"{self.name}-{request_id}",
+            # Caller params are echoed, but never over the block's own
+            # identity: metadata.version is always the code's version.
             "metadata": {
+                **params,
                 "version": self.version,
                 "execution_count": self.execution_count,
-                **params
             },
             "processing_time_ms": execution_time
         }

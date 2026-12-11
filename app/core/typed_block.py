@@ -410,9 +410,9 @@ class TypedBlock(UniversalBlock):
                     "confidence": 0.0,
                     "source_id": f"{self.name}-{request_id}",
                     "metadata": {
+                        **params,
                         "version": self.version,
                         "validation_errors": input_validation["errors"],
-                        **params
                     },
                     "processing_time_ms": int((time.time() - start) * 1000)
                 }
@@ -438,9 +438,9 @@ class TypedBlock(UniversalBlock):
                     "confidence": 0.0,
                     "source_id": f"{self.name}-{request_id}",
                     "metadata": {
+                        **params,
                         "version": self.version,
                         "validation_errors": output_validation["errors"],
-                        **params,
                     },
                     "processing_time_ms": int((time.time() - start) * 1000),
                 })
