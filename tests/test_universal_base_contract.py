@@ -47,8 +47,7 @@ class _Echo(UniversalBlock):
     [
         {"error": "Unknown action: nope"},
         {"status": "error", "error": "x"},
-        {"status": "failed"},
-        {"status": "FAILURE", "detail": "y"},
+        {"status": "ERROR", "detail": "y"},
         {"success": False, "error": "z"},
     ],
 )
@@ -67,6 +66,7 @@ def test_refusal_results_produce_error_envelope(result):
         {"success": True, "error": "a warning the block chose to report"},
         {"status": "ok", "error": None},
         {"status": "partial", "error": "one source unavailable"},
+        {"job_id": "j1", "status": "failed"},  # a job's state is an answer
         "plain text",
     ],
 )

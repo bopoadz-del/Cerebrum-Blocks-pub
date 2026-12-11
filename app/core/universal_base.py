@@ -24,8 +24,10 @@ _CALL_CONFIG: ContextVar[Dict[int, Dict[str, Any]]] = ContextVar(
     "cerebrum_call_config", default={}
 )
 
-#: Result statuses that mean the block refused or failed.
-_REFUSAL_STATUSES = frozenset({"error", "failed", "failure"})
+#: The result status that means the block refused or failed. Only "error":
+#: "failed" is a legitimate *answer* for many blocks (a job's or a workflow
+#: step's state), so those blocks decide for themselves.
+_REFUSAL_STATUSES = frozenset({"error"})
 
 
 def result_is_refusal(result: Any) -> bool:
