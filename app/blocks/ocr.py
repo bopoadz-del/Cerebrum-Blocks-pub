@@ -17,6 +17,31 @@ def _ocr_lang() -> str:
     return os.getenv("RAG_OCR_LANG", "eng")
 
 
+def _sniff_ocr_input(path: str):
+    """``("pdf"|"image", None)`` from the file's bytes, or ``(None, problem)``.
+
+    The extension is only a name: a text file called scan.png must not be
+    "OCR'd" by a document library that happily renders plain text.
+    """
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(1024)
+    except OSError as e:
+        return None, f"Cannot read file: {e}"
+    if not head:
+        return None, "File is empty"
+    if b"%PDF-" in head:
+        return "pdf", None
+    try:
+        from PIL import Image
+
+        with Image.open(path) as img:
+            img.verify()
+        return "image", None
+    except Exception:
+        return None, "Not an image or PDF: content is not a format the OCR block reads"
+
+
 class OCRBlock(TypedBlock):
     """Optical Character Recognition from images with typed I/O"""
     
@@ -28,11 +53,14 @@ class OCRBlock(TypedBlock):
     requires = []
     
     default_config = {
-        "languages": ["en"],
         "preprocess": True,
         "deskew": True,
         "contrast_factor": 1.5
     }
+
+    # Image-preparation tunables a caller may set per call. The OCR language
+    # is the deployment's (RAG_OCR_LANG: the tesseract packs installed).
+    call_config_keys = ("preprocess", "deskew", "contrast_factor")
     
     # Type schemas for chain validation
     input_schema = Schema(
@@ -82,8 +110,10 @@ class OCRBlock(TypedBlock):
             url = input_data.get("url")
             if not url:
                 raw = input_data.get("text") or input_data.get("input") or ""
-                if raw.startswith("http"):
+                if isinstance(raw, str) and raw.startswith(("http://", "https://")):
                     url = raw
+        if url is not None and not isinstance(url, str):
+            return {"status": "error", "text": "", "confidence": 0, "error": "url must be a string"}
 
         if url:
             import httpx
@@ -107,30 +137,49 @@ class OCRBlock(TypedBlock):
         image_path = self._get_image_path(input_data)
         if not image_path:
             return {"status": "error", "text": "", "confidence": 0, "error": "No image provided"}
+        if not isinstance(image_path, str):
+            return {"status": "error", "text": "", "confidence": 0,
+                    "error": f"file_path must be a string (got {type(image_path).__name__})"}
 
         if not os.path.exists(image_path):
             return {"status": "error", "text": "", "confidence": 0, "error": f"File not found: {image_path}"}
+        if not os.path.isfile(image_path):
+            return {"status": "error", "text": "", "confidence": 0, "error": f"Not a file: {image_path}"}
+
+        preprocess = params.get("preprocess", self.config.get("preprocess", True))
+        if not isinstance(preprocess, bool):
+            return {"status": "error", "text": "", "confidence": 0, "error": "preprocess must be true or false"}
+        if not isinstance(self.config.get("deskew", True), bool):
+            return {"status": "error", "text": "", "confidence": 0, "error": "deskew must be true or false"}
+        contrast = self.config.get("contrast_factor", 1.5)
+        if isinstance(contrast, bool) or not isinstance(contrast, (int, float)) or not 0.1 <= contrast <= 10:
+            return {"status": "error", "text": "", "confidence": 0,
+                    "error": "contrast_factor must be a number between 0.1 and 10"}
 
         # Decrypt-to-temp if the stored file is encrypted at rest. PIL /
         # Tesseract / PyMuPDF all need a real file on disk, so every read below
         # goes through this plaintext path. No-op for plaintext / legacy files.
         from app.core.file_crypto import open_plaintext
         with open_plaintext(image_path) as image_path:
-            return await self._process_image(image_path, params)
+            kind, problem = _sniff_ocr_input(image_path)
+            if problem:
+                return {"status": "error", "text": "", "confidence": 0, "error": problem}
+            return await self._process_image(image_path, {**params, "_kind": kind})
 
     async def _process_image(self, image_path: str, params: Dict) -> Dict:
         """Run OCR on a plaintext image/PDF path (post-decryption)."""
         preprocess = params.get("preprocess", self.config.get("preprocess", True))
-        languages = params.get("languages", self.config.get("languages", ["en"]))
+        kind = params.get("_kind") or _sniff_ocr_input(image_path)[0]
 
         # Detect coloured markup / redlines BEFORE preprocessing greys the image
         # out (Roadmap V2 · Epic 5). Annotated regions are flagged, not mangled
         # into the extracted text.
-        markup = self._detect_markup(image_path)
+        markup = self._detect_markup(image_path, is_pdf=kind == "pdf")
 
         # Detect if input is a PDF and convert pages to images
         prepare_errors: list = []
-        page_images = self._prepare_images(image_path, preprocess, errors=prepare_errors)
+        page_images = self._prepare_images(image_path, preprocess, errors=prepare_errors,
+                                           is_pdf=kind == "pdf")
         if not page_images:
             reason = "; ".join(prepare_errors) or "no pages produced"
             return {"status": "error", "text": "", "confidence": 0,
@@ -253,7 +302,7 @@ class OCRBlock(TypedBlock):
             return input_data.get("file_path") or input_data.get("path") or input_data.get("url")
         return None
     
-    def _detect_markup(self, file_path: str) -> Dict:
+    def _detect_markup(self, file_path: str, is_pdf: bool = None) -> Dict:
         """Detect coloured markup / redlines on the input (Roadmap V2 · Epic 5).
 
         Run on the ORIGINAL colour image, before preprocessing converts it to
@@ -271,7 +320,9 @@ class OCRBlock(TypedBlock):
         try:
             from PIL import Image
 
-            if file_path.lower().endswith(".pdf"):
+            if is_pdf is None:
+                is_pdf = file_path.lower().endswith(".pdf")
+            if is_pdf:
                 import fitz  # PyMuPDF
                 doc = fitz.open(file_path)
                 if len(doc) == 0:
@@ -293,14 +344,16 @@ class OCRBlock(TypedBlock):
         except Exception:
             return clean
 
-    def _prepare_images(self, file_path: str, preprocess: bool = True, errors: list | None = None) -> list:
+    def _prepare_images(self, file_path: str, preprocess: bool = True, errors: list | None = None,
+                        is_pdf: bool = None) -> list:
         """Convert input to a list of image file paths (handles PDFs and images).
 
         A failure returns [] and appends its reason to ``errors`` so the caller
         can put it in the result."""
         from PIL import Image
         
-        is_pdf = file_path.lower().endswith(".pdf")
+        if is_pdf is None:
+            is_pdf = file_path.lower().endswith(".pdf")
         if not is_pdf:
             # Try to open as image; if it fails, try as PDF via PyMuPDF
             try:
