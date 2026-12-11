@@ -5,13 +5,88 @@ All blocks inherit from this. No more dual systems.
 """
 
 from abc import ABC, abstractmethod
+from contextvars import ContextVar
 from typing import Any, Dict, List, Optional
 import time
 import uuid
 
 
+#: Per-call configuration overrides, keyed by the id() of a block's
+#: ConfigAccessor. A block's declared configuration inputs (its
+#: ``default_config`` keys, published in block.json as inputs) reach the
+#: block through ``params`` -- the Store adapter constructs the block with
+#: no arguments and passes every non-``input`` field as a param. Without this
+#: overlay those declared inputs were silently ignored on the adapter path.
+#: A ContextVar keeps one call's overrides invisible to a concurrent call on
+#: the same (shared, server-side) instance.
+_CALL_CONFIG: ContextVar[Dict[int, Dict[str, Any]]] = ContextVar(
+    "cerebrum_call_config", default={}
+)
+
+#: Result statuses that mean the block refused or failed.
+_REFUSAL_STATUSES = frozenset({"error", "failed", "failure"})
+
+
+def result_is_refusal(result: Any) -> bool:
+    """True when a ``process()`` result is a refusal or failure.
+
+    A result is a refusal when its ``status`` says so, or when it carries a
+    truthy ``error`` and does not explicitly claim success (``status`` absent
+    and ``success`` not True). Blocks historically returned ``{"error": ...}``
+    with no status; the envelope used to report those as ``success``.
+    """
+    if not isinstance(result, dict):
+        return False
+    status = result.get("status")
+    if isinstance(status, str) and status.strip().lower() in _REFUSAL_STATUSES:
+        return True
+    if result.get("success") is False and result.get("error"):
+        return True
+    if result.get("error") and status is None and result.get("success") is not True:
+        return True
+    return False
+
+
+def construct_block(block_class, config: Optional[Dict[str, Any]] = None):
+    """Construct a block the way the platform does when nothing is injected.
+
+    Every block accepts ``hal_block``/``config`` keywords (the base-class
+    contract); a block that narrowed its constructor is built with no
+    arguments, which is what the Store adapter does.
+    """
+    try:
+        return block_class(hal_block=None, config=dict(config or {}))
+    except TypeError:
+        return block_class()
+
+
 class ConfigAccessor(dict):
-    """Dict subclass that provides attribute access for legacy test compatibility."""
+    """Dict subclass that provides attribute access for legacy test compatibility.
+
+    Reads honour the per-call overrides installed by ``UniversalBlock.execute``
+    (see ``_CALL_CONFIG``).
+    """
+
+    def _call_overrides(self) -> Optional[Dict[str, Any]]:
+        return _CALL_CONFIG.get().get(id(self))
+
+    def get(self, key, default=None):
+        overrides = self._call_overrides()
+        if overrides and key in overrides:
+            return overrides[key]
+        return dict.get(self, key, default)
+
+    def __getitem__(self, key):
+        overrides = self._call_overrides()
+        if overrides and key in overrides:
+            return overrides[key]
+        return dict.__getitem__(self, key)
+
+    def __contains__(self, key):
+        overrides = self._call_overrides()
+        if overrides and key in overrides:
+            return True
+        return dict.__contains__(self, key)
     
     _DEFAULT_OUTPUTS = {
         "chat": ["text", "stream"],
@@ -113,7 +188,61 @@ class UniversalBlock(ABC):
     
     def get_dep(self, name: str) -> Optional[Any]:
         """Get a wired dependency"""
-        return self._dependencies.get(name)
+        return getattr(self, "_dependencies", {}).get(name)
+
+    def resolve_block(self, name: str) -> Optional[Any]:
+        """Return a usable instance of sibling block ``name`` or None.
+
+        Order: a wired dependency; the platform's instance cache / registry
+        when the server injected one (``set_platform``); otherwise -- the
+        standalone container, where nothing is injected -- the Store's own
+        registry (``app.blocks.get_block``), constructed in-process and kept
+        for the life of this instance so repeated calls share state.
+        """
+        if not isinstance(name, str) or not name.strip():
+            return None
+        name = name.strip()
+        dep = self.get_dep(name)
+        if dep is not None:
+            return dep
+        cache = getattr(self, "_instance_cache", None)
+        if isinstance(cache, dict) and name in cache:
+            return cache[name]
+        registry = getattr(self, "_registry", None)
+        create = getattr(self, "_create_block_fn", None)
+        if create is not None:
+            # Platform injected: the platform's registry is authoritative.
+            if registry is not None and name in registry:
+                instance = create(registry[name])
+                if isinstance(cache, dict):
+                    cache[name] = instance
+                return instance
+            return None
+        local = self.__dict__.setdefault("_standalone_blocks", {})
+        if name in local:
+            return local[name]
+        from app.blocks import get_block
+
+        try:
+            block_class = get_block(name)
+        except Exception:
+            block_class = None
+        if block_class is None:
+            return None
+        instance = construct_block(block_class)
+        local[name] = instance
+        return instance
+
+    def _call_config_overrides(self, params: Any) -> Dict[str, Any]:
+        """Declared configuration inputs supplied for this call via params."""
+        if not isinstance(params, dict):
+            return {}
+        declared = getattr(type(self), "default_config", None) or {}
+        return {
+            key: params[key]
+            for key in declared
+            if key in params and params[key] is not None
+        }
     
     @abstractmethod
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
@@ -125,11 +254,16 @@ class UniversalBlock(ABC):
         start = time.time()
         request_id = str(uuid.uuid4())[:12]
         params = params or {}
-        
+
+        overrides = self._call_config_overrides(params)
+        token = None
+        if overrides and isinstance(self.config, ConfigAccessor):
+            token = _CALL_CONFIG.set({**_CALL_CONFIG.get(), id(self.config): overrides})
         try:
             result = await self.process(input_data, params)
-            # Respect error status returned by process()
-            if isinstance(result, dict) and result.get("status") == "error":
+            # A refusal is a refusal: an explicit error status, or an
+            # "error" the block did not mark as a success.
+            if result_is_refusal(result):
                 status = "error"
                 confidence = 0.0
             else:
@@ -141,6 +275,9 @@ class UniversalBlock(ABC):
             result = {"error": str(e), "error_kind": error_kind(e)}
             status = "error"
             confidence = 0.0
+        finally:
+            if token is not None:
+                _CALL_CONFIG.reset(token)
         
         execution_time = int((time.time() - start) * 1000)
         self.execution_count += 1
