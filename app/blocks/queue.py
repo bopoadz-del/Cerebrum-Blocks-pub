@@ -48,13 +48,14 @@ class QueueBlock(UniversalBlock):
 
     name = "queue"
     version = "1.1.0"
+    ACTIONS = ("enqueue", "dequeue", "ack", "status", "list")
+    BACKENDS = ("auto", "memory", "redis")
     requires = ["config", "memory"]
     layer = 2  # Core layer
     tags = ["queue", "jobs", "async", "core"]
     default_config = {
         "backend": "auto",
         "redis_url": None,
-        "max_workers": 4,
         "visibility_timeout": _DEFAULT_VISIBILITY_TIMEOUT,
         "key_prefix": "cerebrum:queue",
     }
@@ -64,10 +65,6 @@ class QueueBlock(UniversalBlock):
         'output': {'type': 'json', 'fields': [{'name': 'result', 'type': 'json', 'label': 'Result'}]},
         'params': [
             {'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['enqueue', 'dequeue', 'ack', 'status', 'list'], 'default': 'enqueue'},
-            {'name': 'backend', 'type': 'text', 'label': 'Backend (auto: redis when REDIS_URL is set, else memory)', 'default': 'auto'},
-            {'name': 'redis_url', 'type': 'text', 'label': 'Redis Url (REDIS_URL env takes precedence)', 'default': None},
-            {'name': 'visibility_timeout', 'type': 'number', 'label': 'Visibility timeout (s, redis backend)', 'default': _DEFAULT_VISIBILITY_TIMEOUT},
-            {'name': 'max_workers', 'type': 'number', 'label': 'Max Workers', 'default': 4},
         ],
         'quick_actions': [],
     }
@@ -83,6 +80,16 @@ class QueueBlock(UniversalBlock):
             os.getenv("QUEUE_VISIBILITY_TIMEOUT", "") or cfg.get("visibility_timeout") or _DEFAULT_VISIBILITY_TIMEOUT
         )
         self.key_prefix = cfg.get("key_prefix") or "cerebrum:queue"
+        # Deployment choice: "auto" (redis when a URL is configured, else
+        # memory), "memory" (never redis) or "redis" (redis or refuse).
+        self.backend_choice = str(cfg.get("backend") or "auto").strip().lower()
+        if self.backend_choice not in self.BACKENDS:
+            raise ValueError(
+                f"queue backend must be one of {', '.join(self.BACKENDS)} "
+                f"(got {self.backend_choice!r})"
+            )
+        if self.backend_choice == "memory":
+            self.redis_url = None
 
         # Resolved lazily on first process() call (needs an event loop).
         self._backend: Optional[str] = None          # "memory" | "redis"
@@ -112,6 +119,14 @@ class QueueBlock(UniversalBlock):
             client = None
             if self.redis_url:
                 client = await self._connect_redis()
+            if client is None and self.backend_choice == "redis":
+                self._redis_state = (
+                    "configured_but_unreachable" if self.redis_url else "not_configured"
+                )
+                raise RuntimeError(
+                    "queue backend 'redis' is required by configuration but Redis is "
+                    f"{self._redis_state.replace('_', ' ')}"
+                )
             if client is None:
                 self._backend = "memory"
                 if self.redis_url:
@@ -197,24 +212,50 @@ class QueueBlock(UniversalBlock):
 
     # ── public interface ────────────────────────────────────────────────
 
+    @staticmethod
+    def _refuse(message: str, **extra) -> Dict[str, Any]:
+        return {"status": "error", "error": message, **extra}
+
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Queue operations"""
-        input_data = input_data or {}
-        action = (params or {}).get("action") or input_data.get("action")
-        await self._resolve_backend()
+        params = params if isinstance(params, dict) else {}
+        if input_data is None:
+            input_data = {}
+        if not isinstance(input_data, dict):
+            return self._refuse(
+                f"input must be an object (got {type(input_data).__name__})"
+            )
+        action = params.get("action") or input_data.get("action")
+        if action not in self.ACTIONS:
+            return self._refuse(
+                f"Unknown action: {action}", valid_actions=list(self.ACTIONS)
+            )
+        queue_name = input_data.get("queue", "default")
+        if not isinstance(queue_name, str) or not queue_name.strip():
+            return self._refuse("queue must be a non-empty string")
+        job_id = input_data.get("job_id")
+        if job_id is not None and not isinstance(job_id, str):
+            return self._refuse("job_id must be a string")
+        try:
+            await self._resolve_backend()
+        except RuntimeError as exc:
+            return self._refuse(str(exc))
 
         if action == "enqueue":
             return await self._enqueue(input_data)
         elif action == "dequeue":
-            return await self._dequeue(input_data.get("queue", "default"))
+            job = await self._dequeue(queue_name)
+            if job is None:
+                return {"empty": True, "id": None, "queue": queue_name,
+                        **self._backend_fields()}
+            return {**job, "empty": False}
         elif action == "ack":
-            return await self._ack(input_data.get("job_id"))
+            return await self._ack(job_id)
         elif action == "status":
-            return await self._get_status(input_data.get("job_id") if input_data else None)
-        elif action == "list":
-            return await self._list_jobs(input_data.get("queue", "default"))
-
-        return {"error": f"Unknown action: {action}"}
+            if not job_id:
+                return self._refuse("status requires 'job_id'")
+            return await self._get_status(job_id)
+        return await self._list_jobs(queue_name)
 
     async def _enqueue(self, data: Dict) -> Dict:
         """Add job to queue"""
@@ -308,15 +349,17 @@ class QueueBlock(UniversalBlock):
         """Acknowledge a dequeued job: it is done and must not be re-delivered."""
         await self._resolve_backend()
         if not job_id:
-            return {"error": "job_id required", "acked": False}
+            return self._refuse("job_id required", acked=False)
         job = await self._load_job(job_id)
         if job is None:
-            return {"error": "job_not_found", "job_id": job_id, "acked": False}
+            return self._refuse("job_not_found", job_id=job_id, acked=False)
 
         if self._backend == "redis":
             removed = await self._redis.zrem(self._rkey(job["queue"]), job_id)
             if not removed:
                 return {
+                    "status": "error",
+                    "error": "job is not reserved",
                     "acked": False,
                     "job_id": job_id,
                     "reason": "not_reserved (never dequeued, already acked, or visibility timeout expired and re-delivered)",
@@ -345,7 +388,7 @@ class QueueBlock(UniversalBlock):
                 "type": job["type"],
                 "created_at": job["created_at"],
             }
-        return {"error": "job_not_found"}
+        return self._refuse("job_not_found", job_id=job_id)
 
     async def _list_jobs(self, queue_name: str) -> Dict:
         """List jobs in queue"""
