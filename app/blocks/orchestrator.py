@@ -75,8 +75,10 @@ class OrchestratorBlock(UniversalBlock):
         "max_steps": 50,
         "persist_steps": True,
         "fail_fast": True,
-        "auto_convert": True
     }
+    #: max_steps is a resource guard: a caller may lower it per call
+    #: (params.max_steps), never raise it.
+    call_config_keys = ("fail_fast", "persist_steps")
 
     ui_schema = {
         "input": {
@@ -250,14 +252,11 @@ class OrchestratorBlock(UniversalBlock):
         return type_mapping.get(output_type, DataTransformer.UNKNOWN)
 
     async def _resolve_block(self, block_name: str):
-        """Get or create block instance."""
-        if block_name in self._instance_cache:
-            return self._instance_cache[block_name]
-        if block_name in self._registry and self._create_block_fn:
-            instance = self._create_block_fn(self._registry[block_name])
-            self._instance_cache[block_name] = instance
-            return instance
-        return None
+        """Get or create block instance (platform when injected, else the
+        server's admitted registry, else the Store registry standalone)."""
+        if block_name == self.name:
+            return None  # a chain cannot recurse into the orchestrator
+        return self.resolve_block(block_name)
 
     async def build_execution_graph(self, steps: List[Dict], initial_input: Any = None) -> tuple[List[ChainStep], List[TypeValidationError]]:
         """Build execution plan and validate entire chain upfront.
@@ -355,43 +354,66 @@ class OrchestratorBlock(UniversalBlock):
         
         return validated_steps, validation_errors
 
+    @staticmethod
+    def _refuse(message: str, **extra) -> Dict[str, Any]:
+        return {"status": "error", "error": message, **extra}
+
+    @staticmethod
+    def _check_steps(steps: Any) -> Optional[str]:
+        if not isinstance(steps, list):
+            return f"steps must be a list of step objects (got {type(steps).__name__})"
+        if not steps:
+            return "steps must contain at least one step"
+        for i, step in enumerate(steps):
+            if not isinstance(step, dict):
+                return f"step {i} must be an object with a 'block' (got {type(step).__name__})"
+            block = step.get("block")
+            if not isinstance(block, str) or not block.strip():
+                return f"step {i} has no block: each step needs 'block' (a block name)"
+            if "params" in step and step["params"] is not None and not isinstance(step["params"], dict):
+                return f"step {i}: params must be an object"
+            mapping = step.get("input_mapping")
+            if mapping is not None and not isinstance(mapping, dict):
+                return f"step {i}: input_mapping must be an object"
+        return None
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Execute chain with type validation and conversion."""
-        params = params or {}
-        steps = params.get("steps", [])
-        
-        if not steps and isinstance(input_data, dict):
-            steps = input_data.get("steps", [])
-            input_data = input_data.get("initial_input", input_data)
+        params = params if isinstance(params, dict) else {}
+        steps = params.get("steps")
+        if steps is None:
+            if isinstance(input_data, dict):
+                steps = input_data.get("steps")
+                input_data = input_data.get("initial_input")
+            elif input_data is not None and not isinstance(input_data, str):
+                return self._refuse(
+                    "input must be an object with 'steps' (and optionally "
+                    f"'initial_input'), got {type(input_data).__name__}"
+                )
+        if steps is None:
+            return self._refuse("orchestrator requires 'steps': a list of {block, params}")
+        problem = self._check_steps(steps)
+        if problem:
+            return self._refuse(problem)
 
-        if not steps:
-            return {
-                "status": "success",
-                "mode": "help",
-                "note": "No steps provided. Below is an example chain you can execute.",
-                "example_chain": [
-                    {"block": "chat", "input": "Summarize this", "params": {}},
-                    {"block": "construction", "input": {"action": "auto_pipeline", "text": "Building area: 100m2"}, "params": {}},
-                ],
-                "usage": "Provide 'steps' array with block names, inputs, and params.",
-            }
-
-        max_steps = params.get("max_steps", self.config.get("max_steps", 50))
+        max_steps = int(self.config.get("max_steps") or 50)
+        requested = params.get("max_steps")
+        if isinstance(requested, int) and not isinstance(requested, bool) and requested > 0:
+            max_steps = min(max_steps, requested)
         if len(steps) > max_steps:
-            return {"status": "error", "error": f"Chain exceeds max_steps ({max_steps})"}
+            return self._refuse(f"Chain exceeds max_steps ({max_steps})")
+        fail_fast = bool(self.config.get("fail_fast", True))
 
         # Build execution graph and validate upfront
         self._report_progress(-1, "validation", "running", {"message": "Validating chain types..."})
         validated_steps, validation_errors = await self.build_execution_graph(steps, input_data)
         
-        if validation_errors and self.config.get("fail_fast", True):
-            error_messages = [e.message for e in validation_errors]
-            return {
-                "status": "error",
-                "error": "Chain validation failed",
-                "validation_errors": [e.to_dict() for e in validation_errors],
-                "details": "Fix the type mismatches above before executing the chain"
-            }
+        if validation_errors and fail_fast:
+            return self._refuse(
+                "Chain validation failed",
+                validation_errors=[e.to_dict() for e in validation_errors],
+                details="Fix the problems above before executing the chain",
+            )
 
         self._report_progress(-1, "validation", "done", {"steps_validated": len(validated_steps)})
 
@@ -399,33 +421,17 @@ class OrchestratorBlock(UniversalBlock):
         context = input_data
         results = []
         type_conversions = []
+        # Steps that could not be planned at all (fail_fast off) are failures;
+        # a tolerated type warning on a step that still runs is not.
+        planned = {v.index for v in validated_steps}
+        failed_steps = sorted({e.step_index for e in validation_errors if e.step_index not in planned})
+        stopped_early = False
 
         for step in validated_steps:
             self._report_progress(step.index, step.block_name, "running")
-            
-            # Check traffic manager if wired
-            traffic = self.get_dep("traffic_manager")
-            if traffic:
-                route_result = await traffic.process(
-                    {"source": self.name, "target": step.block_name, "payload": context},
-                    {"operation": "route"}
-                )
-                if isinstance(route_result, dict) and route_result.get("status") == "queued":
-                    return {
-                        "status": "queued",
-                        "step": step.index,
-                        "block": step.block_name,
-                        "job_id": route_result.get("job_id"),
-                        "partial_results": results
-                    }
-                if isinstance(route_result, dict) and route_result.get("error"):
-                    return {
-                        "status": "error",
-                        "step": step.index,
-                        "block": step.block_name,
-                        "error": route_result["error"],
-                        "partial_results": results
-                    }
+            explicit_input = steps[step.index].get("input")
+            if explicit_input is not None:
+                context = explicit_input
 
             # Transform input if needed (type conversion + field mapping)
             current_type = DataTransformer.detect_type(context)
@@ -434,7 +440,8 @@ class OrchestratorBlock(UniversalBlock):
             context = adapt_input(context, step.block)
             
             # Skip runtime type check for step 0 (initial input is caller-provided)
-            if step.index > 0 and current_type != step.input_type and current_type != DataTransformer.UNKNOWN:
+            if step.index > 0 and explicit_input is None and current_type != step.input_type \
+                    and current_type != DataTransformer.UNKNOWN:
                 compatible = DataTransformer.are_compatible(current_type, step.input_type)
                 # Fallback: case-insensitive + known cross-type compatibilities
                 if not compatible:
@@ -468,16 +475,12 @@ class OrchestratorBlock(UniversalBlock):
                             "to": step.input_type,
                             "operation": conversion_op
                         })
-                else:
-                    # Type mismatch - fail or warn
-                    if self.config.get("fail_fast", True):
-                        return {
-                            "status": "error",
-                            "step": step.index,
-                            "block": step.block_name,
-                            "error": f"Type mismatch: {step.block_name} expects {step.input_type} but received {current_type}",
-                            "partial_results": results
-                        }
+                elif fail_fast:
+                    return self._refuse(
+                        f"Type mismatch: {step.block_name} expects {step.input_type} "
+                        f"but received {current_type}",
+                        step=step.index, block=step.block_name, partial_results=results,
+                    )
             
             # Apply field mapping if no type conversion happened
             if step.input_mapping and isinstance(context, dict):
@@ -485,37 +488,78 @@ class OrchestratorBlock(UniversalBlock):
 
             # Normalize parameter routing: merge step input into params for blocks that expect params
             merged_params = {**(step.params or {}), **(context if isinstance(context, dict) else {})}
-            result = await step.block.execute(context, merged_params)
 
+            # Through the traffic manager when one is wired (it executes the
+            # step), else directly -- never both.
+            traffic = self.get_dep("traffic_manager")
+            if traffic is not None:
+                routed = await traffic.execute(
+                    {"source": self.name, "target": step.block_name,
+                     "payload": context, "params": merged_params},
+                    {"operation": "route"},
+                )
+                route_result = routed.get("result") if isinstance(routed, dict) else None
+                if isinstance(route_result, dict) and route_result.get("status") == "queued":
+                    return {
+                        "status": "queued",
+                        "step": step.index,
+                        "block": step.block_name,
+                        "job_id": route_result.get("job_id"),
+                        "partial_results": results
+                    }
+                if routed.get("status") == "error":
+                    inner = (route_result or {}).get("target_result")
+                    result = {"status": "error",
+                              "result": inner if inner is not None else route_result}
+                else:
+                    result = {"status": "success", "result": route_result.get("result")}
+            else:
+                result = await step.block.execute(context, merged_params)
+
+            ok = isinstance(result, dict) and result.get("status") != "error"
             results.append({
                 "step": step.index,
                 "block": step.block_name,
-                "success": result.get("status") != "error",
+                "success": ok,
                 "result": result
             })
 
             # Extract typed output for next step
             context = self._extract_output(step.block, result)
             
-            self._report_progress(step.index, step.block_name, "done", {
-                "success": result.get("status") != "error"
-            })
+            self._report_progress(step.index, step.block_name, "done", {"success": ok})
 
             # Persist to memory
             if self.config.get("persist_steps", True):
                 await self._persist_step(step.index, step.block_name, context)
 
-            # Stop on error unless continue_on_error is set
-            if result.get("status") == "error" and not params.get("continue_on_error"):
-                break
+            if not ok:
+                failed_steps.append(step.index)
+                # Stop on error unless continue_on_error is set
+                if not params.get("continue_on_error"):
+                    stopped_early = step.index < len(steps) - 1
+                    break
 
-        return {
-            "status": "success",
+        summary = {
             "steps_executed": len(results),
+            "steps_total": len(steps),
             "final_output": context,
             "results": results,
             "type_conversions": type_conversions,
-            "validation_passed": len(validation_errors) == 0
+            "validation_passed": len(validation_errors) == 0,
+            "validation_errors": [e.to_dict() for e in validation_errors],
+            "failed_steps": sorted(failed_steps),
+        }
+        if not failed_steps:
+            return {"status": "success", **summary}
+        succeeded = [r for r in results if r["success"]]
+        if params.get("continue_on_error") and succeeded and not stopped_early:
+            # The caller asked to keep going: a partial chain is its answer.
+            return {"status": "partial", **summary}
+        return {
+            "status": "error",
+            "error": f"chain failed at step {min(failed_steps)}",
+            **summary,
         }
 
     def _extract_output(self, block: Any, result: Dict) -> Any:
@@ -542,7 +586,7 @@ class OrchestratorBlock(UniversalBlock):
 
     async def _persist_step(self, step_index: int, block_name: str, context: Any):
         """Persist chain step to memory."""
-        memory = self.get_dep("memory")
+        memory = self.get_dep("memory") or (None if self._memory_fn else self.resolve_block("memory"))
         if memory:
             try:
                 await memory.execute({
