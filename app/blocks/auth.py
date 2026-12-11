@@ -25,8 +25,6 @@ class AuthBlock(UniversalBlock):
     tags = ["security", "auth", "core"]
     default_config = {
         "master_key": None,
-        "rate_limit_default": 100,
-        "rate_limit_window": 3600
     }
 
     ui_schema = {
@@ -75,36 +73,70 @@ class AuthBlock(UniversalBlock):
         
         return True
     
+    ACTIONS = ("validate", "check_rate_limit", "check_permission", "create_key",
+               "revoke_key", "rotate_key", "get_usage", "list_keys")
+
+    @staticmethod
+    def _refuse(message: str) -> Dict[str, Any]:
+        return {"status": "error", "error": message}
+
+    def _memory(self):
+        """The key store: the wired memory block, else the registry's."""
+        if self.memory_block is None:
+            self.memory_block = self.resolve_block("memory")
+        return self.memory_block
+
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Auth operations"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
-        
-        if action == "validate":
-            return await self._validate_key(input_data.get("api_key"))
-        elif action == "check_rate_limit":
-            return await self._check_rate_limit(input_data.get("api_key"))
-        elif action == "check_permission":
-            return await self._check_permission(
-                input_data.get("api_key"), 
-                input_data.get("block")
+        params = params if isinstance(params, dict) else {}
+        if input_data is None:
+            input_data = {}
+        if not isinstance(input_data, dict):
+            return self._refuse(
+                f"input must be an object (got {type(input_data).__name__})"
             )
+        action = params.get("action") or input_data.get("action")
+        if action not in self.ACTIONS:
+            return self._refuse(
+                f"Unknown action: {action!r}. Valid actions: {', '.join(self.ACTIONS)}"
+            )
+        self._memory()
+
+        api_key = input_data.get("api_key")
+        if api_key is not None and not isinstance(api_key, str):
+            return self._refuse("api_key must be a string")
+
+        if action == "validate":
+            return await self._validate_key(api_key)
+        elif action == "check_rate_limit":
+            return await self._check_rate_limit(api_key)
+        elif action == "check_permission":
+            block = input_data.get("block")
+            if not isinstance(block, str) or not block:
+                return self._refuse("check_permission requires 'block' (a block name)")
+            return await self._check_permission(api_key, block)
         elif action == "create_key":
+            role_name = input_data.get("role", "basic")
+            try:
+                role = Role(role_name)
+            except ValueError:
+                return self._refuse(
+                    f"Unknown role {role_name!r}. Valid roles: "
+                    + ", ".join(r.value for r in Role)
+                )
+            if self.memory_block is None:
+                return self._refuse("no key store available: cannot persist a new key")
             return await self.create_api_key(
-                input_data.get("name"),
-                Role(input_data.get("role", "basic")),
-                input_data.get("owner")
+                input_data.get("name"), role, input_data.get("owner") or "system"
             )
         elif action == "revoke_key":
-            return await self._revoke_key(input_data.get("api_key"))
+            return await self._revoke_key(api_key)
         elif action == "rotate_key":
-            return await self._rotate_key(input_data.get("api_key"))
+            return await self._rotate_key(api_key)
         elif action == "get_usage":
-            return await self._get_usage(input_data.get("api_key"))
-        elif action == "list_keys":
-            return await self._list_keys(input_data.get("owner"))
-        
-        return {"error": f"Unknown action: {action}"}
-    
+            return await self._get_usage(api_key)
+        return await self._list_keys(input_data.get("owner"))
+
     async def _validate_key(self, api_key: str) -> Dict:
         """Validate API key format and existence"""
         if not api_key:
@@ -156,8 +188,7 @@ class AuthBlock(UniversalBlock):
         limit = self.rate_limits[role]
         
         if not self.memory_block:
-            # No memory = unlimited (dev mode)
-            return {"allowed": True, "remaining": 999999}
+            return self._refuse("no key store available: rate limit cannot be checked")
         
         # Window-based counter (sliding window approximation)
         window_key = f"auth:ratelimit:{api_key}:{int(time.time() / limit['window'])}"
@@ -277,9 +308,9 @@ class AuthBlock(UniversalBlock):
     async def _revoke_key(self, api_key: Optional[str]) -> Dict:
         """Revoke an API key"""
         if not api_key:
-            return {"revoked": False, "reason": "no_key_provided"}
+            return self._refuse("revoke_key requires 'api_key'")
         if not self.memory_block:
-            return {"revoked": False, "reason": "no_memory_backend"}
+            return self._refuse("no key store available")
         
         # Add to revoked list (prevents reuse)
         await self.memory_block.process({
@@ -298,20 +329,38 @@ class AuthBlock(UniversalBlock):
         return {"revoked": True, "api_key": api_key[:8] + "..."}
     
     async def _get_usage(self, api_key: Optional[str]) -> Dict:
-        """Get usage statistics for a key"""
+        """Usage of a key in the current rate-limit window."""
         if not api_key:
-            return {"error": "no_key_provided"}
-        if not self.memory_block:
-            return {"usage": "untracked"}
-        
-        # Get all rate limit windows for this key
-        # (This is simplified - real impl would scan or use counters)
+            return self._refuse("get_usage requires 'api_key'")
+        validation = await self._validate_key(api_key)
+        if not validation.get("valid"):
+            return {
+                "api_key": api_key[:8] + "...",
+                "status": validation.get("reason", "invalid"),
+                "current_window_requests": 0,
+            }
+        role = Role(validation.get("role", "basic"))
+        limit = self.rate_limits[role]
+        window = int(time.time() / limit["window"])
+        count = 0
+        if self.memory_block is not None:
+            current = await self.memory_block.process({
+                "action": "get",
+                "key": f"auth:ratelimit:{api_key}:{window}",
+            })
+            if current.get("hit"):
+                count = (current.get("value") or {}).get("count", 0)
         return {
             "api_key": api_key[:8] + "...",
-            "status": "active",  # Would check revoked status
-            "current_hour_requests": "tracked_in_memory"
+            "status": "active",
+            "role": role.value,
+            "current_window_requests": count,
+            "limit": limit["requests"],
+            "remaining": max(limit["requests"] - count, 0),
+            "window_seconds": limit["window"],
+            "reset_time": (window + 1) * limit["window"],
         }
-    
+
     async def _list_keys(self, owner: Optional[str]) -> Dict:
         """List all keys for an owner"""
         if not self.memory_block:
@@ -349,9 +398,9 @@ class AuthBlock(UniversalBlock):
     async def _rotate_key(self, api_key: Optional[str]) -> Dict:
         """Rotate an API key: revoke old and create new with same metadata"""
         if not api_key:
-            return {"error": "no_key_provided"}
+            return self._refuse("rotate_key requires 'api_key'")
         if not self.memory_block:
-            return {"error": "no_memory_backend"}
+            return self._refuse("no key store available")
         
         # Get old metadata
         old_data = await self.memory_block.process({
@@ -360,7 +409,7 @@ class AuthBlock(UniversalBlock):
         })
         
         if not old_data.get("hit"):
-            return {"error": "key_not_found"}
+            return self._refuse("key_not_found")
         
         metadata = old_data.get("value", {})
         
