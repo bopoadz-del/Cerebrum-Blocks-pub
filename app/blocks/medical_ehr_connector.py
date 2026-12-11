@@ -18,6 +18,10 @@ from app.core.connector_events import (
 )
 from app.core.http_errors import mark_unavailable, UNAVAILABLE
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class MedicalEHRConnectorBlock(BaseConnector):
     name = "medical_ehr_connector"
@@ -392,12 +396,15 @@ class MedicalEHRConnectorBlock(BaseConnector):
                 if res and res.get("resourceType") == resource:
                     try:
                         results.append(model.model_validate(res))
-                    except Exception:
-                        continue
+                    except Exception as e:
+                        logger.warning("medical_ehr_connector: skipped a %s entry that does not "
+                                       "validate: %s", resource, e)
             return results
         if raw.get("resourceType") == resource:
             try:
                 return [model.model_validate(raw)]
-            except Exception:
+            except Exception as e:
+                logger.warning("medical_ehr_connector: the %s resource does not validate: %s",
+                               resource, e)
                 return []
         return []

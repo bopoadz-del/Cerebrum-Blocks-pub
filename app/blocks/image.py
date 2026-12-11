@@ -25,6 +25,10 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import UNAVAILABLE
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 _MAX_IMAGE_BYTES = 15 * 1024 * 1024  # 15 MB — generous for local processing
 
 # Default YOLO model — COCO-trained, ~6 MB. Override via ``YOLO_MODEL`` env
@@ -126,8 +130,9 @@ def _tesseract_ocr(file_path: str) -> Tuple[str, float]:
             confs = [int(c) for c in data.get("conf", []) if str(c).isdigit() and int(c) >= 0]
             if confs:
                 confidence = sum(confs) / len(confs) / 100.0
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("image: tesseract word confidences unavailable, confidence left 0.0: %s: %s",
+                           type(e).__name__, e)
 
     return text, confidence
 
@@ -147,11 +152,9 @@ def _yolo_available() -> bool:
     from its own CDN (not Hugging Face), so callers can rely on
     ``available()`` to gate the operation without separately checking
     for the weights file."""
-    try:
-        import ultralytics  # noqa: F401
-        return True
-    except ImportError:
-        return False
+    import importlib.util
+
+    return importlib.util.find_spec("ultralytics") is not None
 
 
 def _get_yolo_model(model_name: Optional[str] = None):

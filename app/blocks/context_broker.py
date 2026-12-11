@@ -3,6 +3,10 @@
 from typing import Any, Dict, Optional
 from app.core.universal_base import UniversalBlock
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class ContextBrokerBlock(UniversalBlock):
     """Centralized session management and context coordination."""
@@ -167,6 +171,7 @@ class ContextBrokerBlock(UniversalBlock):
         if self._memory_fn:
             try:
                 return self._memory_fn()
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("context_broker: platform memory unavailable, resolving the "
+                               "memory block instead: %s: %s", type(e).__name__, e)
         return self.resolve_block("memory")

@@ -22,6 +22,10 @@ from app.core.answer_contract import (
 )
 from app.core.http_errors import UNAVAILABLE
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class KnowledgeBlock(TypedBlock):
     """Knowledge retrieval and synthesis engine."""
@@ -482,7 +486,9 @@ Answer the question and cite sources.
     def _vector_block(self):
         try:
             return self.resolve_block("vector_search")
-        except Exception:  # restricted / tier-gated resolution
+        except Exception as e:  # restricted / tier-gated resolution
+            logger.warning("knowledge: vector_search block not resolvable: %s: %s",
+                           type(e).__name__, e)
             return None
 
     async def _search_vectors(self, query: str, collection: str, n_results: int):

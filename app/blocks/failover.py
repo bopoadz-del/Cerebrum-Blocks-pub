@@ -6,6 +6,10 @@ import asyncio
 import time
 from enum import Enum
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class FailoverType(Enum):
     PROVIDER = "provider"  # LLM provider failover (single provider: Kimi)
@@ -162,8 +166,9 @@ class FailoverBlock(UniversalBlock):
                 "latency_ms": round(latency_ms, 2), "success": success,
                 "error_type": error_type,
             })
-        except Exception:  # monitoring is advisory; never fail the call on it
-            pass
+        except Exception as e:  # monitoring is advisory; never fail the call on it
+            logger.warning("failover: could not record %s in monitoring: %s: %s",
+                           option, type(e).__name__, e)
     
     async def execute_with_fallback(self, block_name: str, payload: Any, chain=None,
                                     params: Optional[Dict] = None,
