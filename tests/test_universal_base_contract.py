@@ -28,7 +28,8 @@ def _run(coro):
 
 class _Echo(UniversalBlock):
     name = "echo_probe"
-    default_config = {"threshold": 1, "mode": "a"}
+    default_config = {"threshold": 1, "mode": "a", "api_base": "https://internal"}
+    call_config_keys = ("threshold", "mode")
 
     async def process(self, input_data, params=None):
         if isinstance(input_data, dict) and "return" in input_data:
@@ -86,6 +87,38 @@ def test_declared_config_inputs_apply_per_call_via_params():
     # Undeclared params never become config.
     env = _run(block.execute({}, {"not_declared": 3}))
     assert "not_declared" not in block.config
+
+
+def test_config_keys_not_opted_in_are_never_caller_settable():
+    class _Probe(_Echo):
+        async def process(self, input_data, params=None):
+            return {"api_base": self.config.get("api_base")}
+
+    env = _run(_Probe().execute({}, {"api_base": "https://attacker.example"}))
+    assert env["result"]["api_base"] == "https://internal"
+
+
+def test_no_block_opts_secrets_or_locations_into_call_config():
+    """Whole-roster guard: per-call config is for tunables only."""
+    import re
+    from app.blocks import BLOCK_REGISTRY, get_block
+
+    risky = re.compile(
+        r"(key|secret|token|pass|password|url|host|dir|directory|path|file|"
+        r"redact|endpoint|base)$|^(master|api)_",
+        re.I,
+    )
+    offenders = {}
+    for name in list(BLOCK_REGISTRY.keys()):
+        try:
+            cls = get_block(name)
+        except Exception:
+            continue
+        keys = getattr(cls, "call_config_keys", ()) or ()
+        bad = [k for k in keys if risky.search(k)]
+        if bad:
+            offenders[name] = bad
+    assert not offenders, offenders
 
 
 def test_construct_block_falls_back_to_no_arg_constructor():

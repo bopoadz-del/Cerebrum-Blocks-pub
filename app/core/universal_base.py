@@ -12,9 +12,9 @@ import uuid
 
 
 #: Per-call configuration overrides, keyed by the id() of a block's
-#: ConfigAccessor. A block's declared configuration inputs (its
-#: ``default_config`` keys, published in block.json as inputs) reach the
-#: block through ``params`` -- the Store adapter constructs the block with
+#: ConfigAccessor. A block's caller-settable configuration inputs (the
+#: ``default_config`` keys it lists in ``call_config_keys``, published in
+#: block.json as inputs) reach the block through ``params`` -- the Store adapter constructs the block with
 #: no arguments and passes every non-``input`` field as a param. Without this
 #: overlay those declared inputs were silently ignored on the adapter path.
 #: A ContextVar keeps one call's overrides invisible to a concurrent call on
@@ -152,6 +152,12 @@ class UniversalBlock(ABC):
     
     # Optional
     default_config: Dict = {}
+    #: default_config keys a caller may set for one call through ``params``.
+    #: Opt-in per block: only behavioural tunables belong here. Secrets,
+    #: endpoints, filesystem locations and policy switches (an API key, a base
+    #: URL, a data directory, PHI redaction) are deployment configuration and
+    #: must never be caller-settable.
+    call_config_keys: tuple = ()
     author: str = ""
     
     # UI Schema - Auto-configures Universal UI Shell (frontend)
@@ -237,11 +243,12 @@ class UniversalBlock(ABC):
         """Declared configuration inputs supplied for this call via params."""
         if not isinstance(params, dict):
             return {}
+        allowed = getattr(type(self), "call_config_keys", ()) or ()
         declared = getattr(type(self), "default_config", None) or {}
         return {
             key: params[key]
-            for key in declared
-            if key in params and params[key] is not None
+            for key in allowed
+            if key in declared and key in params and params[key] is not None
         }
     
     @abstractmethod
