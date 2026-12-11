@@ -13,13 +13,13 @@
   "id": "finance_v2",
   "inputs": [
     {
-      "description": "Finance document payload",
+      "description": "Document text to analyse; a TextContent object ({\"text\": ...}) is also accepted, or pass 'text' on its own",
       "name": "input",
       "required": false,
-      "type": "json"
+      "type": "string"
     },
     {
-      "description": "Text",
+      "description": "Document text to analyse",
       "name": "text",
       "required": true,
       "type": "string"
@@ -252,9 +252,9 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Input",
+      "label": "Document text to analyse",
       "name": "input",
-      "widget": "json"
+      "widget": "textarea"
     },
     {
       "label": "Text",

@@ -20,7 +20,7 @@
   "id": "vector",
   "inputs": [
     {
-      "description": "Vector id, embedding, or query",
+      "description": "JSON object with the fields of the selected action (id, text, embedding, metadata, query, top_k, threshold); a bare string or list is refused",
       "name": "input",
       "required": false,
       "type": "json"
@@ -185,7 +185,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Vector id, embedding, or query",
+      "label": "JSON object with the fields of the selected action",
       "name": "input",
       "widget": "json"
     },

@@ -36,7 +36,7 @@ class VectorBlock(UniversalBlock):
     BACKENDS = ("local", "memory")
 
     ui_schema = {
-        'input': {'type': 'json', 'accept': None, 'placeholder': 'Vector id, embedding, or query', 'multiline': True},
+        'input': {'type': 'json', 'accept': None, 'placeholder': 'JSON object with the fields of the selected action (id, text, embedding, metadata, query, top_k, threshold)', 'multiline': True},
         'output': {'type': 'json', 'fields': [{'name': 'result', 'type': 'json', 'label': 'Result'}]},
         'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['add', 'search', 'delete', 'get', 'count'], 'default': 'add'}],
         'input_fields': [
@@ -162,25 +162,15 @@ class VectorBlock(UniversalBlock):
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Vector operations"""
         params = params if isinstance(params, dict) else {}
-        action = params.get("action") or (
-            input_data.get("action") if isinstance(input_data, dict) else None
-        ) or self.DEFAULT_ACTION
+        input_data, problem = self.input_object(
+            input_data, 'pass {"text": ...} to add, {"query": ...} to search, {"id": ...} to get or delete')
+        if problem:
+            return self._refuse(problem)
+        action = params.get("action") or input_data.get("action") or self.DEFAULT_ACTION
         if action not in self.ACTIONS:
             return self._refuse(
                 f"Unknown action: {action!r}. Valid actions: {', '.join(self.ACTIONS)}"
             )
-        if input_data is None:
-            input_data = {}
-        elif isinstance(input_data, str):
-            # A bare string is the id (get/delete), the query (search) or
-            # the text (add).
-            key = {"get": "id", "delete": "id", "search": "query"}.get(action, "text")
-            input_data = {key: input_data}
-        elif isinstance(input_data, (list, tuple)):
-            # A bare list is an embedding.
-            input_data = {"embedding": list(input_data)}
-        if not isinstance(input_data, dict):
-            return self._refuse(f"input must be an object (got {type(input_data).__name__})")
         if self.backend not in self.BACKENDS:
             return self._refuse(
                 f"Unsupported vector backend {self.backend!r}; supported: "

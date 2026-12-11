@@ -25,13 +25,13 @@
   "id": "pharma_v2",
   "inputs": [
     {
-      "description": "The request payload; its fields may also be passed individually",
+      "description": "Document text to analyse; a TextContent object ({\"text\": ...}) is also accepted, or pass 'text' on its own",
       "name": "input",
       "required": false,
-      "type": "json"
+      "type": "string"
     },
     {
-      "description": "Document text to analyze",
+      "description": "Document text to analyse",
       "name": "text",
       "required": true,
       "type": "string"
@@ -221,9 +221,9 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Input",
+      "label": "Document text to analyse",
       "name": "input",
-      "widget": "json"
+      "widget": "textarea"
     },
     {
       "label": "Text",

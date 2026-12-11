@@ -63,25 +63,10 @@ class StorageBlock(UniversalBlock):
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Storage operations"""
         params = params if isinstance(params, dict) else {}
-        if input_data is None:
-            input_data = {}
-        elif isinstance(input_data, str):
-            # The declared input is a JSON object; JSON text of an object is
-            # that object, anything else is the wrong type.
-            try:
-                decoded = json.loads(input_data)
-            except ValueError:
-                decoded = None
-            if not isinstance(decoded, dict):
-                return self._refuse(
-                    "input must be an object (got a bare string); pass "
-                    '{"content": ...} to store text'
-                )
-            input_data = decoded
-        if not isinstance(input_data, dict):
-            return self._refuse(
-                f"input must be an object (got {type(input_data).__name__})"
-            )
+        input_data, problem = self.input_object(
+            input_data, 'pass {"content": ...} to store text')
+        if problem:
+            return self._refuse(problem)
         action = params.get("action") or input_data.get("action") or "store"
         if action not in self.ACTIONS:
             return self._refuse(

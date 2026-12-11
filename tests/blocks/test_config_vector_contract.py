@@ -133,11 +133,23 @@ def test_vector_caller_embedding_with_text_keeps_both():
     assert got["text"] == "pump curve" and got["vector"] == [0.2, 0.4]
 
 
-def test_vector_bare_list_is_an_embedding_and_bare_string_follows_the_action():
+@pytest.mark.parametrize("action", ["add", "search", "get", "delete", "count"])
+@pytest.mark.parametrize("payload", ["steel beam load", "doc_123", [0.5, 0.5, 0.1], 7])
+def test_vector_input_that_is_not_an_object_is_refused_not_stored(payload, action):
+    # The declared input is a JSON object; a bare string or list is the wrong
+    # type -- refused, never guessed into 'text', 'id', 'query' or 'embedding'.
     block = VectorBlock()
-    added = _exec(block, [0.5, 0.5, 0.1], action="add")
-    assert added["status"] == "success" and added["result"]["embedding"] == "caller"
-    assert _exec(block, added["result"]["id"], action="get")["status"] == "success"
+    env = _exec(block, payload, action=action)
+    assert env["status"] == "error", env
+    assert "input must be an object" in env["result"]["error"]
+    assert _exec(block, {}, action="count")["result"]["count"] == 0
+
+
+def test_vector_json_text_of_an_object_is_that_object():
+    block = VectorBlock()
+    env = _exec(block, '{"text": "pump curve", "id": "p1"}', action="add")
+    assert env["status"] == "success" and env["result"]["id"] == "p1"
+    assert _exec(block, {"id": "p1"}, action="get")["result"]["text"] == "pump curve"
 
 
 @pytest.mark.parametrize("payload,action", [

@@ -6,7 +6,8 @@ All blocks inherit from this. No more dual systems.
 
 from abc import ABC, abstractmethod
 from contextvars import ContextVar
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+import json
 import sys
 import time
 import uuid
@@ -270,6 +271,35 @@ class UniversalBlock(ABC):
             if key in declared and key in params and params[key] is not None
         }
     
+    @staticmethod
+    def input_object(input_data: Any, hint: str = "") -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        """The call's input for a block whose declared input is a JSON object.
+
+        Returns ``(object, None)`` or ``(None, refusal message)``. No input is
+        an empty object and JSON text of an object is that object; anything
+        else -- a bare string, a number, a list -- is the wrong type and is
+        refused, never guessed into one of the object's fields.
+        """
+        if input_data is None:
+            return {}, None
+        if isinstance(input_data, dict):
+            return input_data, None
+        got = type(input_data).__name__
+        if isinstance(input_data, (str, bytes, bytearray)):
+            try:
+                decoded = json.loads(input_data)
+            except (ValueError, UnicodeDecodeError):
+                decoded = None
+            if isinstance(decoded, dict):
+                return decoded, None
+            got = "a bare string" if isinstance(input_data, str) else "raw bytes"
+        elif isinstance(input_data, (list, tuple)):
+            got = "a list"
+        message = f"input must be an object (got {got})"
+        if hint:
+            message += f"; {hint}"
+        return None, message
+
     @abstractmethod
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Main processing - implement in subclass"""

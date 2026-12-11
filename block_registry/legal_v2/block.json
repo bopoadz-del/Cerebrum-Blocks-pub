@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Legal document analysis with typed input/output — extracts entities, clauses, risks, and compliance flags from contracts and pleadings",
+  "description": "Legal document analysis with typed input/output \u2014 extracts entities, clauses, risks, and compliance flags from contracts and pleadings",
   "digests": {
     "block.json": "e685ccae1afcb95cb368b574ab1ef5a00f40c6d0780668e914bde65c4a7ff132",
     "block.py": "500050a84db8562e16f3736631be8902e6daef93211d51ac93c0a94833b11293"
@@ -13,13 +13,13 @@
   "id": "legal_v2",
   "inputs": [
     {
-      "description": "Paste legal document text...",
+      "description": "Document text to analyse; a TextContent object ({\"text\": ...}) is also accepted, or pass 'text' on its own",
       "name": "input",
       "required": false,
       "type": "string"
     },
     {
-      "description": "Text",
+      "description": "Document text to analyse",
       "name": "text",
       "required": true,
       "type": "string"
@@ -169,7 +169,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Paste legal document text...",
+      "label": "Document text to analyse",
       "name": "input",
       "widget": "textarea"
     },

@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Retail document analysis with typed input/output — deterministic regex + math (entities, metrics, compliance flags, risk scores). No LLM, no external APIs.",
+  "description": "Retail document analysis with typed input/output \u2014 deterministic regex + math (entities, metrics, compliance flags, risk scores). No LLM, no external APIs.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "19d3d165c0b9dd7544ed92b730a1d79f85181f1b757b5f135a87761c4d80d85e",
@@ -14,13 +14,13 @@
   "id": "retail_v2",
   "inputs": [
     {
-      "description": "Document text (TextContent) to analyse for retail entities, metrics, compliance flags and risk scores",
+      "description": "Document text to analyse; a TextContent object ({\"text\": ...}) is also accepted, or pass 'text' on its own",
       "name": "input",
       "required": false,
-      "type": "json"
+      "type": "string"
     },
     {
-      "description": "Text",
+      "description": "Document text to analyse",
       "name": "text",
       "required": true,
       "type": "string"
@@ -213,9 +213,9 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Input",
+      "label": "Document text to analyse",
       "name": "input",
-      "widget": "json"
+      "widget": "textarea"
     },
     {
       "label": "Text",
