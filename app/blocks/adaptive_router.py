@@ -18,7 +18,8 @@ import asyncio
 
 class AdaptiveRouterBlock(UniversalBlock):
     """
-    ML-based routing/scoring over request history (single provider: Kimi).
+    ML-based routing/scoring over request history across the providers the
+    caller names (the LLM provider itself is configured via LLM_PROVIDER).
     """
     name = "adaptive_router"
     version = "1.0.0"
@@ -98,7 +99,7 @@ class AdaptiveRouterBlock(UniversalBlock):
         exclude = data.get("exclude", [])  # Providers to exclude
         
         # Get available providers for task
-        providers = self._get_providers_for_task(task_type)
+        providers = self._get_providers_for_task(task_type, data.get("providers"))
         providers = [p for p in providers if p not in exclude]
         
         if not providers:
@@ -341,16 +342,23 @@ class AdaptiveRouterBlock(UniversalBlock):
         }
         
     # Helper methods
-    def _get_providers_for_task(self, task_type: str) -> List[str]:
-        """Get providers that support a task type"""
-        # Default providers
-        providers = {
-            "chat": ["kimi"],
-            "embed": ["local"],
-            "image": ["stability"]
-        }
+    def _get_providers_for_task(self, task_type: str, candidates: Optional[List[str]] = None) -> List[str]:
+        """Providers to choose between for a task type.
 
-        return providers.get(task_type, ["kimi"])
+        The caller's ``providers`` list, else the operator's
+        ``providers_by_task`` config; for ``chat`` with neither, the one
+        configured LLM provider (LLM_PROVIDER). No vendor is built in.
+        """
+        if isinstance(candidates, list) and candidates:
+            return [str(p) for p in candidates]
+        configured = (self.config.get("providers_by_task") or {}).get(task_type)
+        if isinstance(configured, list) and configured:
+            return [str(p) for p in configured]
+        if task_type == "chat":
+            from app.core.llm_config import llm_status
+            provider = llm_status().get("provider")
+            return [provider] if provider else []
+        return []
         
     def _calculate_provider_score(
         self, 
@@ -457,7 +465,7 @@ class AdaptiveRouterBlock(UniversalBlock):
         return {
             "latency": round(sum(latencies) / len(latencies), 0) if latencies else 500,
             "cost": round(sum(costs) / len(costs), 4) if costs else 0.001,
-            "quality": 0.95 if provider == "kimi" else 0.85
+            "quality": 0.85
         }
         
     def _get_fallback(self, primary: str, providers: List[str]) -> Optional[str]:

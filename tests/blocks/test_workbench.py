@@ -1,8 +1,8 @@
-"""Tests for the Kimi workbench block.
+"""Tests for the workbench block.
 
-The workbench block invokes the Kimi CLI with a prompt, lets it edit files
-inside a bounded set of mutable paths, captures the resulting diff, and runs
-validation gates before returning a package.
+The workbench block invokes the operator-configured coding-agent CLI with a
+prompt, lets it edit files inside a bounded set of mutable paths, captures the
+resulting diff, and runs validation gates before returning a package.
 """
 
 import tempfile
@@ -11,29 +11,23 @@ from typing import Any, Dict, List
 
 import pytest
 
-from app.blocks.workbench import WorkbenchBlock
+from app.blocks.workbench import WorkbenchBlock, agent_command_template
+
+AGENT_COMMAND = "coding-agent --prompt-file {prompt_file} --add-dir {workspace}"
+
+
+@pytest.fixture(autouse=True)
+def _no_ambient_agent(monkeypatch):
+    monkeypatch.delenv("WORKBENCH_AGENT_COMMAND", raising=False)
 
 
 @pytest.fixture
 def workbench():
-    return WorkbenchBlock(config={})
-
-
-def _assert_legal_kimi_argv(cmd: List[str]) -> None:
-    """Reject argv combinations the real Kimi CLI refuses at startup.
-
-    ``--prompt`` implies auto permission mode; ``--yolo`` and ``--auto`` are
-    mutually exclusive with it (and with each other).
-    """
-    flags = set(cmd)
-    if "--prompt" in flags and ({"--yolo", "--auto"} & flags):
-        raise AssertionError(f"illegal Kimi argv: --prompt with --yolo/--auto: {cmd}")
-    if "--yolo" in flags and "--auto" in flags:
-        raise AssertionError(f"illegal Kimi argv: --yolo with --auto: {cmd}")
+    return WorkbenchBlock(config={"agent_command": AGENT_COMMAND})
 
 
 def _block_with_runner(runner):
-    block = WorkbenchBlock(config={})
+    block = WorkbenchBlock(config={"agent_command": AGENT_COMMAND})
     block._cli_runner = runner
     return block
 
@@ -44,9 +38,10 @@ async def test_workbench_invokes_cli_with_prompt_and_mutable_paths(workbench):
     calls: List[Dict[str, Any]] = []
 
     def fake_runner(cmd: List[str], cwd: str, timeout: float) -> Dict[str, Any]:
-        _assert_legal_kimi_argv(cmd)
-        calls.append({"cmd": cmd, "cwd": cwd, "timeout": timeout})
-        # Simulate Kimi editing a file by writing to the mutable path.
+        prompt_file = cmd[cmd.index("--prompt-file") + 1]
+        calls.append({"cmd": cmd, "cwd": cwd, "timeout": timeout,
+                      "prompt": Path(prompt_file).read_text(encoding="utf-8")})
+        # Simulate the agent editing a file by writing to the mutable path.
         mutable = Path(cwd)
         (mutable / "module.py").write_text("x = 1\n", encoding="utf-8")
         return {"returncode": 0, "stdout": "done", "stderr": ""}
@@ -67,11 +62,13 @@ async def test_workbench_invokes_cli_with_prompt_and_mutable_paths(workbench):
     assert result["status"] == "success"
     assert len(calls) == 1
     call = calls[0]
-    assert "kimi" in call["cmd"][0]
-    assert any("--add-dir" in arg for arg in call["cmd"])
-    add_dir_index = call["cmd"].index("--add-dir")
-    workspace_arg = call["cmd"][add_dir_index + 1]
+    assert call["cmd"][0] == "coding-agent"
+    prompt_arg = call["cmd"][call["cmd"].index("--prompt-file") + 1]
+    workspace_arg = call["cmd"][call["cmd"].index("--add-dir") + 1]
     assert Path(workspace_arg).is_absolute()
+    assert workspace_arg == call["cwd"]
+    assert prompt_arg == str(Path(workspace_arg) / "agent_prompt.md")
+    assert "Set x to 1" in calls[0]["prompt"]
 
 
 @pytest.mark.asyncio
@@ -214,3 +211,61 @@ async def test_workbench_empty_diff_is_not_promotable():
     assert package["changed_paths"] == []
     assert package["promotable"] is False
     assert package["gate_report"]["non_empty_diff"]["pass"] is False
+
+
+@pytest.mark.asyncio
+async def test_workbench_without_a_configured_agent_is_a_typed_refusal():
+    """No agent is the default: nothing is spawned and the refusal is typed."""
+    ran = []
+    block = WorkbenchBlock(config={})
+    block._cli_runner = lambda cmd, cwd, timeout: ran.append(cmd)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        module = Path(tmp) / "module.py"
+        module.write_text("x = 0\n", encoding="utf-8")
+        result = await block.process({"brief": "Change x", "mutable_paths": [str(module)]})
+
+    assert result["status"] == "error"
+    assert result["error_kind"] == "unavailable"
+    assert "WORKBENCH_AGENT_COMMAND" in result["error"]
+    assert ran == []
+
+
+@pytest.mark.asyncio
+async def test_workbench_reads_the_agent_command_from_the_environment(monkeypatch):
+    monkeypatch.setenv("WORKBENCH_AGENT_COMMAND", "env-agent {prompt_file}")
+    seen = []
+
+    def fake_runner(cmd, cwd, timeout):
+        seen.append(cmd)
+        (Path(cwd) / "module.py").write_text("x = 2\n", encoding="utf-8")
+        return {"returncode": 0, "stdout": "", "stderr": ""}
+
+    block = WorkbenchBlock(config={})
+    block._cli_runner = fake_runner
+    with tempfile.TemporaryDirectory() as tmp:
+        module = Path(tmp) / "module.py"
+        module.write_text("x = 0\n", encoding="utf-8")
+        result = await block.process({"brief": "Change x", "mutable_paths": [str(module)]})
+
+    assert result["status"] == "success", result
+    assert seen[0][0] == "env-agent"
+    assert seen[0][1].endswith("agent_prompt.md")
+
+
+@pytest.mark.parametrize("raw, fragment", [
+    ("", "no workbench agent configured"),
+    ("agent --dir {workspace}", "{prompt_file}"),
+    ("agent {prompt_file} {other}", "placeholders"),
+    ("agent 'unterminated {prompt_file}", "not a valid command line"),
+])
+def test_agent_command_template_rejects_unusable_commands(raw, fragment):
+    argv, problem = agent_command_template(raw)
+    assert argv is None
+    assert fragment in problem
+
+
+def test_agent_command_template_splits_without_a_shell():
+    argv, problem = agent_command_template('agent --name "two words" @{prompt_file}')
+    assert problem is None
+    assert argv == ["agent", "--name", "two words", "@{prompt_file}"]

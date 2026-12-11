@@ -29,9 +29,8 @@ class AnalyticsBlock(UniversalBlock):
         "retention_hours": 168,  # 7 days
         "aggregation_interval": 300,  # 5 minutes
         "prediction_window": 10,  # samples for prediction
-        "cost_per_1k_requests": {
-            "kimi": 0.14,
-        }
+        # Operator-supplied price table: provider -> cost per 1k requests.
+        "cost_per_1k_requests": {}
     }
 
     ui_schema = {
@@ -198,7 +197,9 @@ class AnalyticsBlock(UniversalBlock):
     
     async def _predictive_analysis(self, data: Dict) -> Dict:
         """Predict failures based on trend analysis"""
-        provider = data.get("provider", "kimi")
+        provider = data.get("provider")
+        if not provider:
+            return {"error": "provider is required (the provider whose metrics to analyse)"}
         window = data.get("window", self.config.get("prediction_window", 10))
         
         # Get recent latency/error data
@@ -330,7 +331,9 @@ class AnalyticsBlock(UniversalBlock):
     
     async def _compare_providers(self, data: Dict) -> Dict:
         """Compare providers across multiple dimensions"""
-        providers = data.get("providers", ["kimi"])
+        providers = data.get("providers")
+        if not isinstance(providers, list) or not providers:
+            return {"error": "providers is required (a list of provider names to compare)"}
         metrics = ["latency", "reliability", "cost"]
         
         comparison = {}

@@ -1,4 +1,4 @@
-"""Kimi Workbench Block — bounded agent editing with diff + gates.
+"""Workbench Block — bounded coding-agent editing with diff + gates.
 
 Scope:
 - READS: a brief, a list of mutable file paths, an optional prompt template.
@@ -7,8 +7,14 @@ Scope:
 - NEVER: executes the changed code, runs network operations itself, or mutates
   paths that were not explicitly listed.
 
-The block snapshots the mutable paths, invokes the Kimi CLI with a prompt,
-then snapshots again. The resulting diff is passed through deterministic gates
+The block snapshots the mutable paths, invokes the operator's coding-agent CLI
+with a prompt, then snapshots again. The agent is whatever command the operator
+configures in ``WORKBENCH_AGENT_COMMAND`` — a command template with
+``{prompt_file}`` (the prompt, written to a file) and optionally
+``{workspace}`` (the bounded workspace directory) placeholders, e.g.
+``my-agent --prompt @{prompt_file} --add-dir {workspace}``. No agent is the
+default: with none configured the block refuses with a typed ``unavailable``
+error. The resulting diff is passed through deterministic gates
 (syntax check for Python, safety scan). If any gate fails, the package still
 contains the diff but is marked as not promotable.
 """
@@ -21,12 +27,14 @@ import difflib
 import logging
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from app.core.http_errors import UNAVAILABLE
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 logger = logging.getLogger(__name__)
@@ -45,17 +53,41 @@ _SAFETY_PATTERNS = {
 }
 
 
+def agent_command_template(raw: Any):
+    """(argv template, None) for a configured agent command, else (None, problem).
+
+    The template is split like a shell command line (no shell is used) and
+    must reference ``{prompt_file}`` so the brief actually reaches the agent.
+    """
+    if not isinstance(raw, str) or not raw.strip():
+        return None, ("no workbench agent configured: set WORKBENCH_AGENT_COMMAND "
+                      "(a command template using {prompt_file} and optionally {workspace})")
+    try:
+        argv = shlex.split(raw)
+    except ValueError as exc:
+        return None, f"WORKBENCH_AGENT_COMMAND is not a valid command line: {exc}"
+    try:
+        for arg in argv:
+            arg.format(prompt_file="", workspace="")
+    except (KeyError, IndexError, ValueError):
+        return None, ("WORKBENCH_AGENT_COMMAND may only use the {prompt_file} and "
+                      "{workspace} placeholders")
+    if not any("{prompt_file}" in a for a in argv):
+        return None, "WORKBENCH_AGENT_COMMAND must pass the prompt with {prompt_file}"
+    return argv, None
+
+
 class WorkbenchBlock(TypedBlock):
-    """Bounded Kimi CLI workbench: prompt → edit → diff → gates → package."""
+    """Bounded coding-agent workbench: prompt → edit → diff → gates → package."""
 
     name = "workbench"
     version = "1.0.0"
     description = (
-        "Invokes the Kimi CLI with a brief, captures edits inside mutable_paths, "
+        "Invokes the configured coding-agent CLI with a brief, captures edits inside mutable_paths, "
         "and returns a diff plus validation gate report."
     )
     layer = 3
-    tags = ["workbench", "agent", "kimi", "diff", "gates", "code"]
+    tags = ["workbench", "agent", "diff", "gates", "code"]
     requires = []
 
     input_schema = Schema(
@@ -81,7 +113,8 @@ class WorkbenchBlock(TypedBlock):
     )
 
     default_config = {
-        "kimi_cli_path": os.getenv("KIMI_CLI_PATH", "kimi"),
+        # None = read WORKBENCH_AGENT_COMMAND when the block runs.
+        "agent_command": None,
         "timeout_seconds": 300,
         "default_prompt_template": None,
     }
@@ -140,7 +173,13 @@ class WorkbenchBlock(TypedBlock):
         # Work inside a temp directory that contains the mutable paths as a
         # bounded workspace. We symlink files in rather than copy the whole tree,
         # so the CLI sees a clean, isolated workspace.
-        workspace = Path(tempfile.mkdtemp(prefix="kimi-workbench-"))
+        template, problem = agent_command_template(
+            self.config.get("agent_command") or os.getenv("WORKBENCH_AGENT_COMMAND", "")
+        )
+        if problem:
+            return {"status": "error", "error": problem, "error_kind": UNAVAILABLE}
+
+        workspace = Path(tempfile.mkdtemp(prefix="agent-workbench-"))
         try:
             for src in resolved:
                 link_name = workspace / src.name
@@ -167,26 +206,17 @@ class WorkbenchBlock(TypedBlock):
                 brief=brief,
                 mutable_paths="\n".join(str(p) for p in resolved),
             )
-            prompt_file = workspace / "kimi_prompt.md"
+            prompt_file = workspace / "agent_prompt.md"
             prompt_file.write_text(prompt, encoding="utf-8")
 
             timeout = float(
                 data.get("timeout_seconds")
                 or self.config.get("timeout_seconds", 300)
             )
-            cli_path = self.config.get("kimi_cli_path", "kimi")
+            cmd = [arg.format(prompt_file=str(prompt_file), workspace=str(workspace))
+                   for arg in template]
 
-            # --prompt already implies auto permission mode; --yolo/--auto are
-            # mutually exclusive with it and the real CLI rejects the combination.
-            cmd = [
-                cli_path,
-                "--prompt",
-                f"@{prompt_file}",
-                "--add-dir",
-                str(workspace),
-            ]
-
-            logger.info("workbench: invoking Kimi CLI for brief: %s", brief[:80])
+            logger.info("workbench: invoking the agent CLI for brief: %s", brief[:80])
             if self._cli_runner:
                 proc_result = self._cli_runner(cmd, str(workspace), timeout)
             else:
@@ -198,7 +228,7 @@ class WorkbenchBlock(TypedBlock):
             if proc_result.get("returncode", -1) != 0:
                 return {
                     "status": "error",
-                    "error": f"Kimi CLI failed (exit {proc_result.get('returncode')}): {cli_stderr or cli_stdout}".strip(),
+                    "error": f"agent CLI failed (exit {proc_result.get('returncode')}): {cli_stderr or cli_stdout}".strip(),
                     "cli_stdout": cli_stdout,
                     "cli_stderr": cli_stderr,
                 }
@@ -232,10 +262,7 @@ class WorkbenchBlock(TypedBlock):
             }
         finally:
             # Clean up the temp workspace; the real mutable paths are the sources.
-            try:
-                shutil.rmtree(workspace, ignore_errors=True)
-            except Exception:
-                pass
+            shutil.rmtree(workspace, ignore_errors=True)
 
     def _default_prompt_template(self) -> str:
         return (
@@ -346,7 +373,7 @@ class WorkbenchBlock(TypedBlock):
         return gate_report
 
     async def _run_cli(self, cmd: List[str], cwd: str, timeout: float) -> Dict[str, Any]:
-        """Run the Kimi CLI in a subprocess and capture output."""
+        """Run the agent CLI in a subprocess and capture output."""
         proc = await asyncio.create_subprocess_exec(
             *cmd,
             cwd=cwd,

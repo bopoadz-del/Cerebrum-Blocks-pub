@@ -143,8 +143,11 @@ class HALBlock:
     
     def get_recommendations(self) -> Dict[str, Any]:
         """Get block recommendations based on hardware"""
+        # The chat provider is the operator's configuration (LLM_PROVIDER),
+        # never a vendor picked from the hardware profile.
+        from app.core.llm_config import llm_status
         recs = {
-            "chat_provider": "kimi",
+            "chat_provider": llm_status().get("provider"),
             "vector_backend": "chroma",   # Default
             "use_local_embeddings": False,
             "use_local_ocr": False,
@@ -153,13 +156,11 @@ class HALBlock:
         
         if self.profile == HardwareProfile.CLOUD_HIGH:
             recs.update({
-                "chat_provider": "openai",
                 "use_local_embeddings": True,
                 "max_concurrent_requests": 100,
             })
         elif self.profile == HardwareProfile.EDGE_GPU:
             recs.update({
-                "chat_provider": "local_ollama",
                 "use_local_embeddings": True,
                 "use_local_ocr": True,
             })

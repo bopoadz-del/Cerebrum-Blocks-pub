@@ -105,6 +105,9 @@ class HealthCheckBlock(UniversalBlock):
         
         # Check external APIs
         checks["external_apis"] = await self._check_external_apis()
+
+        # Is an LLM provider configured (LLM_PROVIDER / LLM_BASE_URL / LLM_MODEL)?
+        checks["llm_provider"] = self._check_llm_provider()
         
         # Check registered probes
         for probe_id, probe in self.probes.items():
@@ -241,13 +244,6 @@ class HealthCheckBlock(UniversalBlock):
         """Register default system probes"""
         default_probes = [
             {
-                "id": "kimi_api",
-                "name": "Kimi (Moonshot) API",
-                "type": "http",
-                "target": "https://api.moonshot.ai/v1/models",
-                "timeout": 5
-            },
-            {
                 "id": "internal_api",
                 "name": "Internal API",
                 "type": "http",
@@ -325,6 +321,14 @@ class HealthCheckBlock(UniversalBlock):
                 "component": "memory"
             }
             
+    def _check_llm_provider(self) -> Dict:
+        """Whether an LLM provider is configured -- its protocol family and
+        model, or the missing settings. Makes no call and returns no secret."""
+        from app.core.llm_config import llm_status
+
+        status = llm_status()
+        return {"healthy": bool(status.get("configured")), "component": "llm_provider", **status}
+
     async def _check_external_apis(self) -> Dict:
         """Probe configured endpoints, or say plainly that no probe ran.
 

@@ -4,7 +4,7 @@ Cerebrum Blocks MCP Server
 Exposes all blocks from BLOCK_REGISTRY as MCP tools.
 
 Usage:
-    # stdio (default — for the Kimi CLI)
+    # stdio (default — for a local MCP client such as an agent CLI)
     python -m app.mcp_server
 
     # SSE (HTTP) transport

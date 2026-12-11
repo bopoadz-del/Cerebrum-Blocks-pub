@@ -51,10 +51,8 @@ class ConfigBlock(UniversalBlock):
         # Base config
         self.configs = {
             "chat": {
-                "default_provider": "kimi",
-                "providers": {
-                    "kimi": {"model": "kimi-k2-0905-preview", "timeout": 30},
-                },
+                # The LLM provider itself is configured from the environment
+                # (LLM_PROVIDER / LLM_BASE_URL / LLM_MODEL, app.core.llm_config).
                 "streaming": True,
                 "max_tokens": 1024,
             },

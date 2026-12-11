@@ -2,9 +2,9 @@
 
 Three defects are pinned here:
 
-1. `/health` was unauthenticated and shelled out to the Kimi CLI on every
-   hit, returning subprocess stdout, subprocess stderr, and the raw value
-   of the KIMI_CLI_PATH env var to any caller. Render polls it
+1. `/health` was unauthenticated and shelled out to the workbench's
+   coding-agent CLI on every hit, returning subprocess stdout, subprocess
+   stderr, and the raw configured CLI path to any caller. Render polls it
    continuously.
 2. `/health` returned "healthy" unconditionally, so a service with an
    unwritable data disk was indistinguishable from a working one and the
@@ -32,26 +32,29 @@ from fastapi.testclient import TestClient
 
 from app.routers import blocks as blocks_router
 from app.routers import health as health_router
+from tests import llm_fakes
 
 
+AGENT_COMMAND = "coding-agent --prompt-file {prompt_file}"
 DEV_KEY = "cb_dev_key"  # tests/conftest.py sets ENV=test, which loads it
 AUTH_HEADER = {"Authorization": f"Bearer {DEV_KEY}"}
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setenv("WORKBENCH_AGENT_COMMAND", AGENT_COMMAND)
     app = FastAPI()
     app.include_router(health_router.router)
     app.include_router(blocks_router.router)
-    health_router.reset_kimi_probe_cache()
+    health_router.reset_agent_probe_cache()
     with TestClient(app) as test_client:
         yield test_client
-    health_router.reset_kimi_probe_cache()
+    health_router.reset_agent_probe_cache()
 
 
-def _completed(returncode=0, stdout="kimi 1.2.3", stderr=""):
+def _completed(returncode=0, stdout="coding-agent 1.2.3", stderr=""):
     return subprocess.CompletedProcess(
-        args=["kimi", "--version"], returncode=returncode, stdout=stdout, stderr=stderr
+        args=["coding-agent", "--version"], returncode=returncode, stdout=stdout, stderr=stderr
     )
 
 
@@ -94,7 +97,7 @@ def test_liveness_reveals_no_internals(client, path):
     """The generalising guard: no inventory, no counts, no host paths, no
     tooling names — whatever future fields get added."""
     body = client.get(path).text
-    for leak in ("blocks_", "kimi", "registry", "version", "path", "error"):
+    for leak in ("blocks_", "agent", "llm", "registry", "version", "path", "error"):
         assert leak not in body.lower(), f"liveness body leaks {leak!r}: {body}"
 
 
@@ -205,50 +208,84 @@ def test_stats_serves_the_inventory_once_authenticated(client):
 # ── Diagnostics: capability is evaluated, not assumed ─────────────────────
 
 def test_diagnostics_reports_capability_when_cli_answers(client):
-    with patch.object(health_router.subprocess, "run", return_value=_completed()):
+    with patch.object(health_router.subprocess, "run", return_value=_completed()) as spawn:
         body = client.get("/v1/system/diagnostics", headers=AUTH_HEADER).json()
-    probe = body["kimi_workbench"]
+    probe = body["workbench_agent"]
+    assert probe["configured"] is True
     assert probe["cli_ok"] is True
-    assert probe["cli_version"] == "kimi 1.2.3"
+    assert probe["cli_version"] == "coding-agent 1.2.3"
+    assert spawn.call_args.args[0] == ["coding-agent", "--version"]
 
 
 def test_diagnostics_reports_no_capability_when_cli_is_absent(client):
     with patch.object(health_router.subprocess, "run", side_effect=FileNotFoundError()):
         body = client.get("/v1/system/diagnostics", headers=AUTH_HEADER).json()
-    probe = body["kimi_workbench"]
+    probe = body["workbench_agent"]
     assert probe["cli_ok"] is False
+    assert probe["reason"] == "cli_not_found"
     assert probe["registered"] is True
+
+
+def test_diagnostics_without_an_agent_command_spawns_nothing(client, monkeypatch):
+    monkeypatch.delenv("WORKBENCH_AGENT_COMMAND", raising=False)
+    health_router.reset_agent_probe_cache()
+    with patch.object(health_router.subprocess, "run") as spawn:
+        body = client.get("/v1/system/diagnostics", headers=AUTH_HEADER).json()
+    probe = body["workbench_agent"]
+    assert probe["configured"] is False
+    assert probe["cli_ok"] is False
+    assert probe["reason"] == "not_configured"
+    assert spawn.call_count == 0
+
+
+def test_diagnostics_reports_an_unconfigured_llm_provider(client, monkeypatch):
+    llm_fakes.clear(monkeypatch)
+    with patch.object(health_router.subprocess, "run", return_value=_completed()):
+        body = client.get("/v1/system/diagnostics", headers=AUTH_HEADER).json()
+    llm = body["llm_provider"]
+    assert llm["configured"] is False
+    assert "no LLM provider configured" in llm["error"]
+    assert "LLM_PROVIDER" in llm["missing"]
+
+
+def test_diagnostics_reports_the_configured_llm_provider_without_its_key(client, monkeypatch):
+    llm_fakes.configure(monkeypatch, "anthropic")
+    with patch.object(health_router.subprocess, "run", return_value=_completed()):
+        response = client.get("/v1/system/diagnostics", headers=AUTH_HEADER)
+    llm = response.json()["llm_provider"]
+    assert llm == {"configured": True, "provider": "anthropic", "model": llm_fakes.TEST_MODEL}
+    assert llm_fakes.TEST_KEY not in response.text
 
 
 def test_probe_failure_never_echoes_the_cli_path_or_stderr(monkeypatch):
     """The original code returned f"CLI not found: {cli}" and raw stderr,
     disclosing host filesystem layout and internal error text."""
     secret_path = "/opt/" + __import__("secrets").token_hex(16) + "/cli"
-    monkeypatch.setenv("KIMI_CLI_PATH", secret_path)
+    monkeypatch.setenv("WORKBENCH_AGENT_COMMAND", f"{secret_path} {{prompt_file}}")
 
-    health_router.reset_kimi_probe_cache()
+    health_router.reset_agent_probe_cache()
     with patch.object(health_router.subprocess, "run", side_effect=FileNotFoundError()):
-        missing = health_router.probe_kimi_cli(force=True)
+        missing = health_router.probe_workbench_agent(force=True)
 
-    health_router.reset_kimi_probe_cache()
+    health_router.reset_agent_probe_cache()
     with patch.object(
         health_router.subprocess,
         "run",
         return_value=_completed(returncode=1, stderr="ldd: /lib/x86_64/libSENTINEL.so missing"),
     ):
-        failing = health_router.probe_kimi_cli(force=True)
+        failing = health_router.probe_workbench_agent(force=True)
 
-    health_router.reset_kimi_probe_cache()
+    health_router.reset_agent_probe_cache()
     for probe in (missing, failing):
         blob = str(probe)
         assert "SENTINEL" not in blob
         assert secret_path not in blob
 
 
-def test_kimi_probe_is_cached_off_the_request_path(client):
+def test_agent_probe_is_cached_off_the_request_path(client):
     """Whatever endpoint exposes it, the probe must not spawn a process per
     call."""
-    health_router.reset_kimi_probe_cache()
+    health_router.reset_agent_probe_cache()
     with patch.object(health_router.subprocess, "run") as spawn:
         spawn.return_value = _completed()
         for _ in range(4):

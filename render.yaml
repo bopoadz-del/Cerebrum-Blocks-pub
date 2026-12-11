@@ -71,7 +71,13 @@ services:
         sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
-      - key: KIMI_API_KEY
+      - key: LLM_PROVIDER
+        sync: false
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: LLM_API_KEY
         sync: false
       - key: CEREBRUM_MASTER_KEY
         sync: false

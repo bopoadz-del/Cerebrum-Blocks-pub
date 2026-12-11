@@ -15,9 +15,9 @@ Three distinct concerns, deliberately kept apart:
   unwritable data disk looked identical to a working one.
 * **Diagnostics** (`/v1/system/diagnostics`, `/stats`,
   `/v1/system/health`) — authenticated. The audit found the old
-  unauthenticated `/health` shelled out to the Kimi CLI on every probe
-  and returned its stdout, its stderr, and the raw value of the
-  KIMI_CLI_PATH env var to any caller, while also returning the full
+  unauthenticated `/health` shelled out to the workbench agent CLI on every
+  probe and returned its stdout, its stderr, and the raw value of the
+  CLI-path env var to any caller, while also returning the full
   block inventory that `app/routers/blocks.py` is deliberately auth-gated
   to protect. Both now require a key, and the subprocess is TTL-cached
   off the probe path entirely.
@@ -206,28 +206,33 @@ def ready_v1():
 
 # ── Diagnostics (authenticated) ───────────────────────────────────────────
 
-# The Kimi CLI probe spawns a subprocess. The old code ran it on every
+# The workbench agent probe spawns a subprocess. The old code ran it on every
 # unauthenticated /health hit, which Render polls continuously — a free
 # process-spawn DoS. It is now cached and only reachable behind auth.
-_KIMI_PROBE_TTL_SECONDS = float(os.getenv("KIMI_PROBE_TTL_SECONDS", "300"))
-_kimi_probe_lock = threading.Lock()
-_kimi_probe_cache: Optional[Tuple[float, dict]] = None
+_AGENT_PROBE_TTL_SECONDS = float(os.getenv("WORKBENCH_PROBE_TTL_SECONDS", "300"))
+_agent_probe_lock = threading.Lock()
+_agent_probe_cache: Optional[Tuple[float, dict]] = None
 
 
-def _run_kimi_probe() -> dict:
+def _run_agent_probe() -> dict:
     """Evaluated workbench capability: a registered block is not a
-    capability unless the Kimi CLI actually answers.
+    capability unless the configured agent CLI (WORKBENCH_AGENT_COMMAND)
+    actually answers.
 
-    Failure is reported as a reason code. The previous version returned
-    raw subprocess stderr and interpolated the KIMI_CLI_PATH env value
-    into the message, disclosing host filesystem layout to unauthenticated
-    callers.
+    Failure is reported as a reason code; the configured command and raw
+    subprocess stderr are never echoed (they disclose host layout).
     """
-    probe = {"registered": "workbench" in BLOCK_REGISTRY, "cli_ok": False}
-    cli = os.getenv("KIMI_CLI_PATH", "kimi").strip() or "kimi"
+    from app.blocks.workbench import agent_command_template
+
+    probe = {"registered": "workbench" in BLOCK_REGISTRY, "configured": False, "cli_ok": False}
+    argv, problem = agent_command_template(os.getenv("WORKBENCH_AGENT_COMMAND", ""))
+    if problem:
+        probe["reason"] = "not_configured"
+        return probe
+    probe["configured"] = True
     try:
         proc = subprocess.run(
-            [cli, "--version"], capture_output=True, text=True, timeout=5, check=False
+            [argv[0], "--version"], capture_output=True, text=True, timeout=5, check=False
         )
         probe["cli_ok"] = proc.returncode == 0
         if proc.returncode == 0:
@@ -243,27 +248,35 @@ def _run_kimi_probe() -> dict:
     return probe
 
 
-def probe_kimi_cli(force: bool = False) -> dict:
-    """TTL-cached Kimi CLI probe. `force=True` bypasses the cache."""
-    global _kimi_probe_cache
+def probe_workbench_agent(force: bool = False) -> dict:
+    """TTL-cached workbench agent probe. `force=True` bypasses the cache."""
+    global _agent_probe_cache
     now = time.monotonic()
-    with _kimi_probe_lock:
-        if not force and _kimi_probe_cache is not None:
-            cached_at, cached = _kimi_probe_cache
-            if now - cached_at < _KIMI_PROBE_TTL_SECONDS:
+    with _agent_probe_lock:
+        if not force and _agent_probe_cache is not None:
+            cached_at, cached = _agent_probe_cache
+            if now - cached_at < _AGENT_PROBE_TTL_SECONDS:
                 return dict(cached)
-    result = _run_kimi_probe()
-    with _kimi_probe_lock:
-        _kimi_probe_cache = (now, dict(result))
+    result = _run_agent_probe()
+    with _agent_probe_lock:
+        _agent_probe_cache = (now, dict(result))
     return result
 
 
-def reset_kimi_probe_cache() -> None:
+def reset_agent_probe_cache() -> None:
     """Drop the cached probe. Used by tests and by /v1/system/diagnostics
     when an operator explicitly asks for a fresh reading."""
-    global _kimi_probe_cache
-    with _kimi_probe_lock:
-        _kimi_probe_cache = None
+    global _agent_probe_cache
+    with _agent_probe_lock:
+        _agent_probe_cache = None
+
+
+def llm_provider_health() -> dict:
+    """Whether an LLM provider is configured (protocol family + model, or the
+    missing settings). No call is made and no secret is returned."""
+    from app.core.llm_config import llm_status
+
+    return llm_status()
 
 
 @router.get("/v1/system/diagnostics")
@@ -278,7 +291,8 @@ def diagnostics(refresh: bool = False, auth: dict = Depends(require_api_key)):
         "checks": {n: ("ok" if ok else "fail") for n, ok in checks.items()},
         "blocks_loaded": len(block_instances),
         "blocks_available": len(BLOCK_REGISTRY),
-        "kimi_workbench": probe_kimi_cli(force=refresh),
+        "llm_provider": llm_provider_health(),
+        "workbench_agent": probe_workbench_agent(force=refresh),
         "last_backup": {"ok": bool(last_backup.get("ok")), "at": last_backup.get("at")}
         if last_backup
         else None,

@@ -49,15 +49,10 @@ SKIP_DIRS = {
 # Keys are "relative/path.py:lineno". Value is the named reason this
 # Exception+pass is allowed to stay. Empty is the goal.
 ALLOWLIST: dict[str, str] = {
-    "app/blocks/agent_swarm.py:723": "baseline 2026-09-11",
-    "app/blocks/agent_swarm.py:745": "baseline 2026-09-11",
     "app/blocks/async_processor.py:177": "baseline 2026-09-11",
     "app/blocks/bim_extractor.py:226": "baseline 2026-09-11",
     "app/blocks/bim_extractor.py:236": "baseline 2026-09-11",
     "app/blocks/bim_extractor.py:252": "baseline 2026-09-11",
-    "app/blocks/capture.py:521": "baseline 2026-09-11",
-    "app/blocks/capture.py:543": "baseline 2026-09-11",
-    "app/blocks/capture.py:560": "baseline 2026-09-11",
     "app/blocks/context_broker.py:176": "baseline 2026-09-11",
     "app/blocks/document_engine/parsers/pdf_parser.py:34": "baseline 2026-09-11",
     "app/blocks/document_engine/parsers/pdf_parser.py:41": "baseline 2026-09-11",
@@ -79,7 +74,6 @@ ALLOWLIST: dict[str, str] = {
     "app/blocks/traffic_manager.py:126": "baseline 2026-09-11",
     "app/blocks/validation.py:510": "baseline 2026-09-11",
     "app/blocks/validation.py:536": "baseline 2026-09-11",
-    "app/blocks/workbench.py:237": "baseline 2026-09-11",
     "app/containers/construction/__init__.py:1197": "baseline 2026-09-11",
     "app/containers/construction/__init__.py:372": "baseline 2026-09-11",
     "app/containers/construction/__init__.py:45": "baseline 2026-09-11",
@@ -121,7 +115,6 @@ RETURN_ALLOWLIST: dict[str, str] = {
     "app/blocks/bim_extractor.py:267": "baseline 2026-09-11",
     "app/blocks/bim_extractor.py:281": "baseline 2026-09-11",
     "app/blocks/bordereaux_ingest.py:380": "baseline 2026-09-11",
-    "app/blocks/capture.py:596": "baseline 2026-09-11",
     "app/blocks/core/action_contract/registry.py:129": "baseline 2026-09-11",
     "app/blocks/distribution_analytics.py:363": "baseline 2026-09-11",
     "app/blocks/hkia_gn16_rules.py:688": "baseline 2026-09-11",

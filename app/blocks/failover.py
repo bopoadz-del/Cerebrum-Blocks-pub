@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 class FailoverType(Enum):
-    PROVIDER = "provider"  # LLM provider failover (single provider: Kimi)
+    PROVIDER = "provider"  # LLM provider failover
     HARDWARE = "hardware"  # Hardware failover (Cloud -> Local -> Cache)
     LOGIC = "logic"        # Logic failover (OCR: Tesseract -> Cloud Vision)
 
