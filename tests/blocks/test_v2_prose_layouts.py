@@ -247,6 +247,13 @@ AV_COMMERCIAL = (
     "The fleet burned 9,920,000 kg of fuel over the same 12,400 flight hours."
 )
 
+AV_JUNE = (
+    "Pellucid Island Air - operations summary. Between 1 June and 30 June 2026 the carrier operated 9 DHC-6 "
+    "Twin Otter aircraft, which flew 2,214 block hours on 3,060 scheduled departures. There were 27 technical "
+    "delays and 4 technical cancellations; in total 19 flights were cancelled. 2,781 departed on time. The fleet "
+    "burned 1,450,000 kg of fuel and engineering recorded 5 unscheduled removals against 2,214 flight hours."
+)
+
 
 @pytest.mark.parametrize("text,expected", [
     (AV_MONTH, {"utilization_rate": round(5320 / (14 * 30), 2),
@@ -269,7 +276,13 @@ AV_COMMERCIAL = (
                      "payload_utilization": round(14200 / 18000 * 100, 2),
                      "lease_rate_factor": round(385000 / 42500000 * 100, 2),
                      "fuel_burn_per_hour": round(9920000 / 12400, 2)}),
-], ids=["month", "day_count_period", "partial_range_quarter", "calendar_year", "commercial"])
+    (AV_JUNE, {"utilization_rate": round(2214 / (9 * 30), 2),
+               "dispatch_reliability": round((3060 - 27 - 4) / 3060 * 100, 2),
+               "cancellation_rate": round(19 / 3060 * 100, 2),
+               "on_time_performance": round(2781 / 3060 * 100, 2),
+               "fuel_burn_per_hour": round(1450000 / 2214, 2),
+               "mtbf": round(2214 / 5, 2)}),
+], ids=["month", "day_count_period", "partial_range_quarter", "calendar_year", "commercial", "scheduled_only"])
 def test_computed_fleet_metrics_from_prose_inputs(text, expected):
     r = run(AviationBlockV2(), text)
     for name, want in expected.items():
