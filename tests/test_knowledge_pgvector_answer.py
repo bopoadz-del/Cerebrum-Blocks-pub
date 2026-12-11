@@ -52,7 +52,7 @@ async def test_a_successful_pgvector_answer_does_not_raise(block, monkeypatch):
     monkeypatch.setattr(block, "_synthesize", fake_llm, raising=False)
 
     out = await block._ask_pgvector(
-        "what is the rate?", "proj-1", 5, "kimi", {"corpus_total": 10}
+        "what is the rate?", "proj-1", 5, None, {"corpus_total": 10}
     )
     assert isinstance(out, dict)
     assert out["status"] in {"success", "error"}

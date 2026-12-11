@@ -1,15 +1,16 @@
-"""LLM Enhancer Block — augments regex-baseline extractions with Kimi.
+"""LLM Enhancer Block — augments regex-baseline extractions with the configured LLM.
 
 Layer-3 domain block that runs AFTER the deterministic regex extractors in
 ``app/containers/construction.py`` have produced their best-effort baseline.
 Real-world construction RFPs (data-centre BoDs, GW-scale infrastructure
 specs) phrase quantities in tables, ranges, and named-subsystem prose that
-brittle regex misses. When ``KIMI_API_KEY`` (or ``MOONSHOT_API_KEY``) is set,
-this block hands the document text + the regex baseline to Kimi (Moonshot's
-OpenAI-compatible API) and asks for the additional items (quantities / risks /
-RFIs) the regex pipeline missed.
+brittle regex misses. When an LLM provider is configured (``LLM_PROVIDER`` /
+``LLM_BASE_URL`` / ``LLM_MODEL`` / ``LLM_API_KEY``, see app.core.llm_config),
+this block hands the document text + the regex baseline to it through the
+shared client (app.core.llm_client) and asks for the additional items
+(quantities / risks / RFIs) the regex pipeline missed.
 
-Defensive contract: if no Kimi key is set, ``is_active()`` returns False and
+Defensive contract: with no provider configured, ``is_active()`` returns False and
 every ``enhance_*`` method short-circuits to ``{"additions": [], "skipped":
 True, "reason": "..."}`` — never raises. The container's ``auto_pipeline`` only
 invokes us behind ``is_active()``.
@@ -19,16 +20,14 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from typing import Any, Dict, List, Optional
 
+from app.core import llm_client
+from app.core.llm_config import LLMNotConfigured, llm_configured, llm_settings, llm_status
 from app.core.universal_base import UniversalBlock
 
 logger = logging.getLogger(__name__)
 
-
-# Kimi model for structured extraction (override via config "model" / KIMI_MODEL).
-DEFAULT_MODEL = "kimi-k2-0905-preview"
 
 # 30-second per-call timeout. Construction RFPs are large; we send up to
 # 50k chars of context plus baseline JSON, so the API can take a few
@@ -40,7 +39,7 @@ DEFAULT_TIMEOUT_S = 30.0
 # response budget.
 MAX_OUTPUT_TOKENS = 4000
 
-# Document-text cap — Kimi has a large context window, but past 50k chars
+# Document-text cap — models take long contexts, but past 50k chars
 # we hit diminishing returns and slow the call. The regex pipeline already
 # saw the full doc; we're only asking the LLM to fill gaps.
 MAX_TEXT_CHARS = 50_000
@@ -107,7 +106,7 @@ _RFIS_SYSTEM_PROMPT = (
 
 
 class LLMEnhancerBlock(UniversalBlock):
-    """Augments regex-baseline construction extractions with Kimi."""
+    """Augments regex-baseline construction extractions with the configured LLM."""
 
     name = "llm_enhancer"
     version = "1.0"
@@ -117,7 +116,6 @@ class LLMEnhancerBlock(UniversalBlock):
     requires: List[str] = []
 
     default_config: Dict[str, Any] = {
-        "model": DEFAULT_MODEL,
         "max_output_tokens": MAX_OUTPUT_TOKENS,
         "timeout_seconds": DEFAULT_TIMEOUT_S,
     }
@@ -153,22 +151,23 @@ class LLMEnhancerBlock(UniversalBlock):
 
     # ── client lifecycle ────────────────────────────────────────────────
 
-    def _kimi_key(self) -> Optional[str]:
-        """Return the Kimi (Moonshot) API key from env, or None."""
-        return os.environ.get("KIMI_API_KEY") or os.environ.get("MOONSHOT_API_KEY")
-
-    def _kimi_ready(self) -> bool:
-        """True iff a Kimi key is configured (the block can call the model)."""
-        return bool(self._kimi_key())
+    def _llm_ready(self) -> bool:
+        """True iff an LLM provider is configured (the block can call it)."""
+        return llm_configured()
 
     def is_active(self) -> bool:
-        """True iff Kimi is configured from current env."""
-        return self._kimi_ready()
+        """True iff an LLM provider is configured from current env."""
+        return self._llm_ready()
 
     # ── core LLM call ───────────────────────────────────────────────────
 
-    def _model(self) -> str:
-        return str(self.config.get("model", DEFAULT_MODEL) or DEFAULT_MODEL)
+    def _model(self) -> Optional[str]:
+        """The model used: a ``model`` config override, else LLM_MODEL (None
+        when no provider is configured)."""
+        override = self.config.get("model")
+        if override:
+            return str(override)
+        return llm_status().get("model")
 
     def _max_tokens(self) -> int:
         try:
@@ -204,42 +203,34 @@ class LLMEnhancerBlock(UniversalBlock):
             return json.loads(text[start : end + 1])
         raise ValueError("no JSON object found in response")
 
-    async def _call_kimi(
+    async def _call_llm(
         self, system_prompt: str, user_prompt: str
     ) -> Dict[str, Any]:
-        """Single Kimi (Moonshot) call over the OpenAI-compatible API.
+        """Single call to the configured provider through app.core.llm_client.
 
         Returns ``{"additions": [...], ...}`` on success, ``{"additions":
-        [], "skipped": True, "reason": ...}`` when the key is missing, or
-        ``{"additions": [], "error": "..."}`` on call/parse failure.
+        [], "skipped": True, "reason": ...}`` when no provider is configured,
+        or ``{"additions": [], "error": "..."}`` on call/parse failure.
         """
-        api_key = self._kimi_key()
-        if not api_key:
-            return self._skipped("KIMI_API_KEY / MOONSHOT_API_KEY not set")
+        try:
+            settings = llm_settings()
+        except LLMNotConfigured as exc:
+            return self._skipped(str(exc))
 
-        import httpx
-        from app.core.llm_config import _llm_config
-
-        cfg = _llm_config()
-        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-        payload = {
-            "model": self._model(),
-            "max_tokens": self._max_tokens(),
-            "temperature": 0.2,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
         try:
             timeout = float(self.config.get("timeout_seconds", DEFAULT_TIMEOUT_S))
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(cfg["url"], headers=headers, json=payload)
-                resp.raise_for_status()
-                data = resp.json()
-            raw = data["choices"][0]["message"].get("content", "") or ""
+            reply = await llm_client.chat(
+                [{"role": "system", "content": system_prompt},
+                 {"role": "user", "content": user_prompt}],
+                model=self._model(),
+                max_tokens=self._max_tokens(),
+                temperature=0.2,
+                timeout_s=timeout,
+                settings=settings,
+            )
+            raw = reply.text
         except Exception as exc:
-            logger.warning("llm_enhancer: Kimi call failed: %s", exc)
+            logger.warning("llm_enhancer: LLM call failed: %s", exc)
             return {"additions": [], "error": f"api_call_failed: {exc}"}
 
         try:
@@ -252,15 +243,15 @@ class LLMEnhancerBlock(UniversalBlock):
             return {"additions": [], "error": "missing_additions_array"}
 
         # Cap defensively even if the model ignored the rule.
-        return {"additions": additions[:30]}
+        return {"additions": additions[:30], **reply.describe()}
 
     # ── public enhance_* surface ────────────────────────────────────────
 
     async def enhance_quantities(
         self, text: str, baseline: Dict[str, Any]
     ) -> Dict[str, Any]:
-        """Ask Kimi for quantity items the regex baseline missed."""
-        if not self._kimi_ready():
+        """Ask the LLM for quantity items the regex baseline missed."""
+        if not self._llm_ready():
             return self._skipped("client_unavailable")
         baseline = baseline if isinstance(baseline, dict) else {}
         text = text or ""
@@ -268,13 +259,13 @@ class LLMEnhancerBlock(UniversalBlock):
             f"BASELINE: {json.dumps(baseline)}\n\n"
             f"DOCUMENT TEXT:\n{text[:MAX_TEXT_CHARS]}"
         )
-        return await self._call_kimi(_QUANTITIES_SYSTEM_PROMPT, user_prompt)
+        return await self._call_llm(_QUANTITIES_SYSTEM_PROMPT, user_prompt)
 
     async def enhance_risks(
         self, text: str, baseline: List[Dict[str, Any]]
     ) -> Dict[str, Any]:
-        """Ask Kimi for risks the regex baseline missed."""
-        if not self._kimi_ready():
+        """Ask the LLM for risks the regex baseline missed."""
+        if not self._llm_ready():
             return self._skipped("client_unavailable")
         baseline = baseline if isinstance(baseline, list) else []
         text = text or ""
@@ -282,18 +273,18 @@ class LLMEnhancerBlock(UniversalBlock):
             f"BASELINE: {json.dumps(baseline)}\n\n"
             f"DOCUMENT TEXT:\n{text[:MAX_TEXT_CHARS]}"
         )
-        return await self._call_kimi(_RISKS_SYSTEM_PROMPT, user_prompt)
+        return await self._call_llm(_RISKS_SYSTEM_PROMPT, user_prompt)
 
     async def enhance_rfis(
         self, text: str, baseline: List[Dict[str, Any]]
     ) -> Dict[str, Any]:
-        """Ask Kimi for RFIs the regex baseline missed.
+        """Ask the LLM for RFIs the regex baseline missed.
 
         Defensive post-filter: drop entries whose ``question`` is shorter
         than 30 chars or reads as a bare trigger word — mirrors the regex
         pipeline's own RFI cleanliness gate.
         """
-        if not self._kimi_ready():
+        if not self._llm_ready():
             return self._skipped("client_unavailable")
         baseline = baseline if isinstance(baseline, list) else []
         text = text or ""
@@ -301,7 +292,7 @@ class LLMEnhancerBlock(UniversalBlock):
             f"BASELINE: {json.dumps(baseline)}\n\n"
             f"DOCUMENT TEXT:\n{text[:MAX_TEXT_CHARS]}"
         )
-        result = await self._call_kimi(_RFIS_SYSTEM_PROMPT, user_prompt)
+        result = await self._call_llm(_RFIS_SYSTEM_PROMPT, user_prompt)
         additions = result.get("additions") or []
         cleaned: List[Dict[str, Any]] = []
         trigger_words = {"tbd", "tbc", "?", "n/a", "todo"}
@@ -319,32 +310,39 @@ class LLMEnhancerBlock(UniversalBlock):
 
     # ── universal block dispatch ───────────────────────────────────────
 
+    def _status(self) -> Dict[str, Any]:
+        status = llm_status()
+        return {
+            "status": "success",
+            "is_active": status["configured"],
+            "provider": status.get("provider"),
+            "model": self._model(),
+            **({} if status["configured"] else {"reason": status["error"]}),
+        }
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
         data = input_data if isinstance(input_data, dict) else {}
         action = params.get("action") or data.get("action")
 
         if action == "status":
-            return {
-                "status": "success",
-                "is_active": self.is_active(),
-                "model": self._model(),
-            }
+            return self._status()
 
         text = data.get("text") or params.get("text") or ""
         baseline = data.get("baseline")
         if baseline is None:
             baseline = params.get("baseline")
 
-        if action == "enhance_quantities":
-            result = await self.enhance_quantities(text, baseline or {})
-            return {"status": "success", **result}
-        if action == "enhance_risks":
-            result = await self.enhance_risks(text, baseline or [])
-            return {"status": "success", **result}
-        if action == "enhance_rfis":
-            result = await self.enhance_rfis(text, baseline or [])
-            return {"status": "success", **result}
+        enhancers = {
+            "enhance_quantities": lambda: self.enhance_quantities(text, baseline or {}),
+            "enhance_risks": lambda: self.enhance_risks(text, baseline or []),
+            "enhance_rfis": lambda: self.enhance_rfis(text, baseline or []),
+        }
+        if action in enhancers:
+            result = await enhancers[action]()
+            # A failed provider call or unparseable reply is an error, not
+            # an empty success.
+            return {"status": "error" if result.get("error") else "success", **result}
 
         return {
             "status": "error",
@@ -355,11 +353,7 @@ class LLMEnhancerBlock(UniversalBlock):
     def get_actions(self) -> Dict[str, Any]:
         """Expose actions for the block registry / SPA."""
         return {
-            "status": lambda *_a, **_k: {
-                "status": "success",
-                "is_active": self.is_active(),
-                "model": self._model(),
-            },
+            "status": lambda *_a, **_k: self._status(),
             "enhance_quantities": self.enhance_quantities,
             "enhance_risks": self.enhance_risks,
             "enhance_rfis": self.enhance_rfis,

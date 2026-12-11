@@ -1,18 +1,14 @@
-"""Chat Block — Kimi (Moonshot) primary, template fallback.
+"""Chat Block — chat completions from the configured LLM provider.
 
-Kimi is the platform's only LLM provider. The chat must never go completely
-dark on the user, so:
+The provider is whatever the operator configured (``LLM_PROVIDER``,
+``LLM_BASE_URL``, ``LLM_MODEL``, ``LLM_API_KEY`` — see
+:mod:`app.core.llm_config`); the call goes through the shared client
+:mod:`app.core.llm_client`. The response carries ``provider`` (the protocol
+family) and ``model`` so callers see what served the answer.
 
-1. **Kimi (Moonshot)** via the OpenAI-compatible cloud API when ``KIMI_API_KEY``
-   (or ``MOONSHOT_API_KEY``) is set. Endpoint/model come from ``llm_config``
-   (override with ``KIMI_BASE_URL`` / ``KIMI_MODEL``).
-2. **Graceful template responder** — a deterministic, non-AI fallback that
-   acknowledges the question, surfaces the reason the model layer is down, and
-   points the operator at the env var that would restore it. This path always
-   succeeds, so the chat never returns an unhandled error.
-
-The block exposes a single ``provider`` field on the response so callers can
-see which path served the answer (``kimi`` / ``offline_template``).
+There is no canned fallback: with no provider configured the block refuses with
+a typed ``unavailable`` error naming the missing settings, and a provider
+failure is reported as an error, never dressed up as a model reply.
 """
 
 import json
@@ -21,16 +17,19 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-import httpx
+from app.core import llm_client
+from app.core.llm_client import LLMCallError, LLMNotConfigured, llm_error_envelope
+from app.core.http_errors import UNAVAILABLE
+from app.core.llm_config import llm_settings
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 
 class ChatBlock(TypedBlock):
-    """AI chat completions — Kimi (Moonshot) with a template fallback."""
+    """AI chat completions from the configured LLM provider."""
 
     name = "chat"
     version = "3.0.0"
-    description = "AI chat completions — Kimi (Moonshot) primary, template fallback"
+    description = "AI chat completions from the configured LLM provider"
     layer = 2
     tags = ["ai", "core", "llm", "chat", "typed"]
     requires = []
@@ -88,6 +87,8 @@ class ChatBlock(TypedBlock):
     def _prompt(self, input_data: Any):
         """(prompt, problem). A prompt field that is present must be text."""
         if isinstance(input_data, str):
+            if not input_data.strip():
+                return None, "chat requires a non-empty prompt"
             return input_data, None
         if not isinstance(input_data, dict):
             return None, (
@@ -99,6 +100,8 @@ class ChatBlock(TypedBlock):
                 value = input_data[field]
                 if not isinstance(value, str):
                     return None, f"'{field}' must be a string (got {type(value).__name__})"
+                if not value.strip():
+                    return None, f"'{field}' is empty: chat requires a non-empty prompt"
                 return value, None
         # A chained block's structured output with no prompt field is passed
         # on as its JSON text; an object with nothing in it is no prompt.
@@ -131,7 +134,9 @@ class ChatBlock(TypedBlock):
                 or not 0 <= temperature <= 2:
             return self._refuse("temperature must be a number between 0 and 2")
         stream = params.get("stream", False)
-        model = params.get("model")  # None -> use Kimi default from llm_config
+        model = params.get("model")  # None -> the configured LLM_MODEL
+        if model is not None and (not isinstance(model, str) or not model.strip()):
+            return self._refuse("model must be a non-empty string")
 
         system_prompt_text = self._resolve_system_prompt(input_data, params)
 
@@ -162,25 +167,14 @@ class ChatBlock(TypedBlock):
                     "RAG retrieval failed for project %s: %s", rag_project_id, exc
                 )
 
-        from app.core.llm_config import _llm_config  # local import: avoid cycle at module load
-        cfg = _llm_config()  # Kimi (Moonshot)
-
-        api_key = os.getenv(cfg["env_key"]) if cfg["env_key"] else ""
-        if api_key:
-            effective_model = model or cfg["default_model"]
-            extra_kwargs = {"system_prompt": system_prompt_text} if system_prompt_text else {}
-            result = await self._call_cloud(
-                message, effective_model, max_tokens, temperature, stream,
-                api_key, cfg,
-                **extra_kwargs,
-            )
-            if result.get("status") == "success":
-                return result
-            primary_error = result.get("error", "Kimi call failed")
-        else:
-            primary_error = f"{cfg['env_key']} not configured"
-
-        return self._offline_template(message, primary_error)
+        try:
+            settings = llm_settings()
+        except LLMNotConfigured as exc:
+            return llm_error_envelope(exc)
+        return await self._call_cloud(
+            message, model, max_tokens, temperature, stream, settings,
+            system_prompt=system_prompt_text,
+        )
 
     @staticmethod
     def _build_messages(message: str, system_prompt: Optional[str]) -> list:
@@ -245,115 +239,50 @@ class ChatBlock(TypedBlock):
     async def _call_cloud(
         self,
         message: str,
-        model: str,
+        model: Optional[str],
         max_tokens: int,
         temperature: float,
         stream: bool,
-        api_key: str,
-        cfg: Dict[str, str],
+        settings,
         system_prompt: Optional[str] = None,
     ) -> Dict:
-        url = cfg["url"]
-        provider_name = cfg["provider"]
         messages = self._build_messages(message, system_prompt)
-        headers = {"Content-Type": "application/json"}
-        if api_key:
-            headers["Authorization"] = f"Bearer {api_key}"
+        effective_model = model or settings.model
 
         if stream:
             async def _stream_generator():
-                async with httpx.AsyncClient(timeout=60.0) as client:
-                    async with client.stream(
-                        "POST",
-                        url,
-                        headers=headers,
-                        json={
-                            "model": model,
-                            "messages": messages,
-                            "max_tokens": max_tokens,
-                            "temperature": temperature,
-                            "stream": True,
-                        },
-                    ) as response:
-                        if response.status_code != 200:
-                            err = await response.aread()
-                            yield json.dumps({
-                                "type": "error",
-                                "message": f"{provider_name} error {response.status_code}: {err[:200]}",
-                            })
-                            return
-                        async for line in response.aiter_lines():
-                            if not line.startswith("data: "):
-                                continue
-                            data = line[6:]
-                            if data == "[DONE]":
-                                continue
-                            try:
-                                chunk = json.loads(data)
-                                content = chunk["choices"][0].get("delta", {}).get("content", "")
-                                if content:
-                                    yield content
-                            except Exception:
-                                continue
+                try:
+                    async for piece in llm_client.stream_chat(
+                        messages, model=effective_model, max_tokens=max_tokens,
+                        temperature=temperature, settings=settings,
+                    ):
+                        yield piece
+                except LLMCallError as exc:
+                    yield json.dumps({"type": "error", "message": str(exc),
+                                      "error_kind": exc.error_kind})
 
             return {
                 "status": "success",
                 "text": "",
-                "provider": provider_name,
-                "model": model,
+                "provider": settings.provider,
+                "model": effective_model,
                 "stream": _stream_generator(),
             }
 
         try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
-                response = await client.post(
-                    url,
-                    headers=headers,
-                    json={
-                        "model": model,
-                        "messages": messages,
-                        "max_tokens": max_tokens,
-                        "temperature": temperature,
-                    },
-                )
-                if response.status_code != 200:
-                    return {
-                        "status": "error",
-                        "error": f"{provider_name} API error (HTTP {response.status_code}): {response.text[:200]}",
-                    }
-                data = response.json()
-                return {
-                    "status": "success",
-                    "text": data["choices"][0]["message"]["content"],
-                    "provider": provider_name,
-                    "model": model,
-                    "tokens": data.get("usage", {}),
-                }
-        except httpx.TimeoutException:
-            return {"status": "error", "error": f"{provider_name} request timed out"}
-        except Exception as e:
-            return {"status": "error", "error": f"{provider_name} failed: {e}"}
-
-
-    def _offline_template(self, message: str, primary_error: str) -> Dict:
-        snippet = (message or "").strip()
-        if len(snippet) > 240:
-            snippet = snippet[:237] + "..."
-        body = (
-            "**Chat is running in offline mode.**\n\n"
-            "Kimi (the platform's language model) is not currently reachable, so I "
-            "can't generate an AI response right now. Your message was received "
-            "intact:\n\n"
-            f"> {snippet or '(empty)'}\n\n"
-            "**How to restore full chat:**\n"
-            "- Set `KIMI_API_KEY` (or `MOONSHOT_API_KEY`) in `.env`.\n"
-            "  Optionally override `KIMI_BASE_URL` / `KIMI_MODEL`.\n\n"
-            f"_Kimi: {primary_error}_"
-        )
+            reply = await llm_client.chat(
+                messages, model=effective_model, max_tokens=max_tokens,
+                temperature=temperature, settings=settings,
+            )
+        except LLMCallError as exc:
+            return llm_error_envelope(exc, provider=settings.provider, model=effective_model)
+        if not reply.text.strip():
+            return {"status": "error", "error": f"{settings.provider} provider returned an empty answer",
+                    "error_kind": UNAVAILABLE, "provider": settings.provider, "model": reply.model}
         return {
             "status": "success",
-            "text": body,
-            "provider": "offline_template",
-            "model": "template:v1",
-            "primary_error": primary_error,
+            "text": reply.text,
+            "provider": reply.provider,
+            "model": reply.model,
+            "tokens": reply.usage,
         }

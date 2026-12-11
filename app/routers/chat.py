@@ -9,13 +9,15 @@ from pydantic import BaseModel, Field
 from app.blocks import BLOCK_REGISTRY
 from app.dependencies import require_api_key
 from app.dependencies import block_instances
+from app.core.http_errors import classify_block_error
 
 router = APIRouter()
 
 
 class ChatRequest(BaseModel):
     message: str
-    model: str = "kimi-k2-0905-preview"
+    # None -> the configured LLM_MODEL (app.core.llm_config).
+    model: Optional[str] = None
     stream: bool = False
 
 
@@ -132,25 +134,26 @@ async def chat(request: ChatRequest, auth: dict = Depends(require_api_key)):
             block_instances["chat"] = BLOCK_REGISTRY["chat"]()
 
         block = block_instances["chat"]
-        result = await block.execute(request.message, {
-            "model": request.model,
-            "stream": False,
-        })
-
-        # Pass through fields the SPA needs: fallback flag (so the user gets a
-        # "credits exhausted" warning instead of mistaking offline rule-based
-        # output for a real LLM response), provider, and model.
-        inner = result.get("result", {}) if isinstance(result, dict) else {}
-        return {
-            "text": inner.get("text", ""),
-            "model": inner.get("model") or request.model,
-            "provider": inner.get("provider"),
-            "fallback": inner.get("fallback", False),
-            "fallback_reason": inner.get("fallback_reason"),
-        }
-
+        params = {"stream": False}
+        if request.model:
+            params["model"] = request.model
+        result = await block.execute(request.message, params)
     except Exception as e:
         raise HTTPException(500, f"Chat failed: {str(e)}")
+
+    # A refused or failed call is an HTTP error (503 when no provider is
+    # configured or it is down, 422 for a bad request) -- never an empty answer.
+    inner = result.get("result", {}) if isinstance(result, dict) else {}
+    if not isinstance(inner, dict) or inner.get("status") == "error" \
+            or (isinstance(result, dict) and result.get("status") == "error"):
+        message = (inner.get("error") if isinstance(inner, dict) else None) \
+            or (result.get("error") if isinstance(result, dict) else None) or "chat failed"
+        raise HTTPException(classify_block_error(result), message)
+    return {
+        "text": inner.get("text", ""),
+        "model": inner.get("model"),
+        "provider": inner.get("provider"),
+    }
 
 
 @router.post("/chat/stream")
@@ -164,10 +167,17 @@ async def chat_stream(request: ChatRequest, auth: dict = Depends(require_api_key
             block_instances["chat"] = BLOCK_REGISTRY["chat"]()
 
         block = block_instances["chat"]
-        result = await block.execute(request.message, {
-            "model": request.model,
-            "stream": True,
-        })
+        params = {"stream": True}
+        if request.model:
+            params["model"] = request.model
+        result = await block.execute(request.message, params)
+        if isinstance(result, dict) and (result.get("status") == "error"
+                                         or (result.get("result") or {}).get("status") == "error"):
+            inner = result.get("result") or {}
+            yield _sse_event({"type": "error",
+                              "message": inner.get("error") or result.get("error") or "chat failed",
+                              "error_kind": inner.get("error_kind") or result.get("error_kind")})
+            return
 
         stream_gen = result.get("result", {}).get("stream")
         if stream_gen is None:
@@ -210,7 +220,7 @@ async def chat_stream_v1(request: Request, auth: dict = Depends(require_api_key)
         body = {}
 
     prompt = body.get("prompt", body.get("message", ""))
-    model = body.get("model", body.get("provider", "kimi-k2-0905-preview"))
+    model = body.get("model")  # None -> the configured LLM_MODEL
     session_id = body.get("session_id", "default")
     history = body.get("history", [])
 
@@ -219,10 +229,20 @@ async def chat_stream_v1(request: Request, auth: dict = Depends(require_api_key)
             block_instances["chat"] = BLOCK_REGISTRY["chat"]()
 
         block = block_instances["chat"]
+        params = {"stream": True}
+        if model:
+            params["model"] = model
         result = await block.execute(
             {"text": prompt, "history": history} if history else prompt,
-            {"model": model, "stream": True}
+            params,
         )
+        if isinstance(result, dict) and (result.get("status") == "error"
+                                         or (result.get("result") or {}).get("status") == "error"):
+            inner = result.get("result") or {}
+            yield _sse_event({"type": "error",
+                              "message": inner.get("error") or result.get("error") or "chat failed",
+                              "error_kind": inner.get("error_kind") or result.get("error_kind")})
+            return
 
         stream_gen = result.get("result", {}).get("stream")
         if stream_gen is None:

@@ -15,9 +15,9 @@ confidence it averaged out of per-word OCR scores, and the vector-store hits it
 unpacked.
 
 Fixture note: the image is a PIL PNG written to disk in-test (precedent:
-``tests/test_image_detection.py``); the Kimi Vision / structuring envelopes and
-the vector-store responses are doubled in-test. No network, no API key, no
-tesseract binary.
+``tests/test_image_detection.py``); the configured LLM provider's vision /
+structuring envelopes and the vector-store responses are doubled in-test. No
+network, no real key, no tesseract binary.
 """
 
 from __future__ import annotations
@@ -30,9 +30,11 @@ import pytest
 from PIL import Image, ImageDraw
 
 from app.blocks.capture import CaptureBlock
+from tests import llm_fakes
 
 
-MOONSHOT_URL = "https://api.moonshot.ai/v1/chat/completions"
+LLM_URL = llm_fakes.OPENAI_BASE + "/chat/completions"
+ANTHROPIC_URL = llm_fakes.ANTHROPIC_BASE + "/v1/messages"
 CHROMA_ADD = "http://localhost:8001/api/v1/collections/add"
 CHROMA_QUERY = "http://localhost:8001/api/v1/collections/query"
 
@@ -92,10 +94,7 @@ def _completion(content: str) -> _FakeResponse:
 @pytest.fixture
 def block(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    for name in ("KIMI_API_KEY", "MOONSHOT_API_KEY", "KIMI_MODEL",
-                 "MOONSHOT_MODEL", "KIMI_BASE_URL", "MOONSHOT_BASE_URL",
-                 "KIMI_VISION_MODEL"):
-        monkeypatch.delenv(name, raising=False)
+    llm_fakes.clear(monkeypatch)
     return CaptureBlock()
 
 
@@ -152,7 +151,7 @@ async def test_capture_without_an_image_returns_a_fabricated_demo_record(block):
 async def test_vision_json_is_mapped_into_the_capture_record(
     block, site_photo, monkeypatch
 ):
-    monkeypatch.setenv("KIMI_API_KEY", "not-a-real-key")
+    llm_fakes.configure(monkeypatch)
     vision_json = {
         "raw_text": "POUR CARD 41\nC30/20 - 120 m3",
         "clean_text": "Pour card 41. C30/20, 120 m3.",
@@ -169,7 +168,7 @@ async def test_vision_json_is_mapped_into_the_capture_record(
         monkeypatch,
         {
             # the provider replies in a markdown fence — _safe_parse_json must strip it
-            MOONSHOT_URL: _completion(
+            LLM_URL: _completion(
                 "```json\n" + json.dumps(vision_json) + "\n```"
             ),
             CHROMA_ADD: _FakeResponse(200, {"ok": True}),
@@ -196,7 +195,9 @@ async def test_vision_json_is_mapped_into_the_capture_record(
     assert result["tags"] == ["concrete", "pour", "level-3"]
     assert result["language_detected"] == "mixed", "'language' -> 'language_detected'"
     assert result["ocr_confidence"] == 0.88, "'confidence' -> 'ocr_confidence'"
-    assert result["ocr_engine"] == "kimi-vision"
+    assert result["ocr_engine"] == "llm-vision"
+    assert result["provider"] == "openai_compatible"
+    assert result["model"] == llm_fakes.TEST_MODEL
     assert result["timestamp"].startswith("20")
 
     # The block read the real file and inlined it as a data URI.
@@ -217,8 +218,8 @@ async def test_vision_json_is_mapped_into_the_capture_record(
 async def test_vision_provider_failure_is_returned_not_swallowed(
     block, site_photo, monkeypatch
 ):
-    monkeypatch.setenv("KIMI_API_KEY", "not-a-real-key")
-    _double_http(monkeypatch, {MOONSHOT_URL: _FakeResponse(429, text="rate limited")})
+    llm_fakes.configure(monkeypatch)
+    _double_http(monkeypatch, {LLM_URL: _FakeResponse(429, text="rate limited")})
 
     result = await block.process(
         {"file_path": str(site_photo)}, {"action": "capture"}
@@ -269,7 +270,7 @@ async def test_ocr_action_averages_per_word_confidence_from_the_real_image(
 async def test_structure_action_truncates_at_max_chars_and_unpacks_the_json(
     block, monkeypatch
 ):
-    monkeypatch.setenv("KIMI_API_KEY", "not-a-real-key")
+    llm_fakes.configure(monkeypatch)
     structured = {
         "clean_text": "Invoice from ACME Corp for $500 dated 2024-01-15.",
         "summary": "An ACME invoice for $500.",
@@ -278,7 +279,7 @@ async def test_structure_action_truncates_at_max_chars_and_unpacks_the_json(
         "language": "en",
     }
     calls = _double_http(
-        monkeypatch, {MOONSHOT_URL: _completion(json.dumps(structured))}
+        monkeypatch, {LLM_URL: _completion(json.dumps(structured))}
     )
 
     raw = "Invoice from ACME Corp for $500 dated 2024-01-15. " + "PADDING " * 40
@@ -297,16 +298,54 @@ async def test_structure_action_truncates_at_max_chars_and_unpacks_the_json(
     assert "PADDING" not in sent
 
 
-async def test_unparseable_provider_reply_yields_an_empty_structure(
+async def test_unparseable_provider_reply_is_an_error_not_an_empty_success(
     block, monkeypatch
 ):
-    """_safe_parse_json returns {} rather than raising; the record stays empty."""
-    monkeypatch.setenv("KIMI_API_KEY", "not-a-real-key")
-    _double_http(monkeypatch, {MOONSHOT_URL: _completion("sorry, I can't do that")})
+    """A reply that is not the requested JSON object is not a structure."""
+    llm_fakes.configure(monkeypatch)
+    _double_http(monkeypatch, {LLM_URL: _completion("sorry, I can't do that")})
 
     result = await block.process("some text", {"action": "structure"})
 
-    assert result == {"status": "success"}
+    assert result["status"] == "error"
+    assert "not the JSON structure" in result["error"]
+
+
+async def test_structure_without_a_provider_is_a_typed_refusal(block):
+    result = await block.process("some text", {"action": "structure"})
+
+    assert result["status"] == "error"
+    assert result["error_kind"] == "unavailable"
+    assert "no LLM provider configured" in result["error"]
+
+
+async def test_vision_on_the_anthropic_family_sends_a_base64_image_block(
+    block, site_photo, monkeypatch
+):
+    llm_fakes.configure(monkeypatch, "anthropic", LLM_VISION_MODEL="vision-model-2")
+    vision_json = {"raw_text": "GRID B-C", "clean_text": "Grid B-C", "summary": "A grid label.",
+                   "entities": [], "tags": ["grid"], "language": "en", "confidence": 0.7}
+    calls = llm_fakes.install(
+        monkeypatch,
+        lambda body, req: llm_fakes.anthropic_reply(json.dumps(vision_json), model=body["model"]),
+    )
+    block.config["store_captures"] = False
+
+    result = await block.process({"file_path": str(site_photo)}, {"action": "capture"})
+
+    assert result["status"] == "success"
+    assert result["provider"] == "anthropic"
+    assert result["model"] == "vision-model-2"
+    assert result["clean_text"] == "Grid B-C"
+    body = calls[0]["body"]
+    assert calls[0]["url"] == ANTHROPIC_URL
+    assert body["model"] == "vision-model-2"
+    assert "You are a structured data extraction engine." in body["system"]
+    image = body["messages"][0]["content"][0]
+    assert image["type"] == "image"
+    assert image["source"]["type"] == "base64"
+    assert image["source"]["media_type"] == "image/png"
+    assert base64.b64decode(image["source"]["data"]) == site_photo.read_bytes()
 
 
 # ── vector search ──────────────────────────────────────────────────────────

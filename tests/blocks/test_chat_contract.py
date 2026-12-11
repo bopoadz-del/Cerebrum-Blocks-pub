@@ -5,12 +5,7 @@ import asyncio
 import pytest
 
 from app.blocks.chat import ChatBlock
-
-
-@pytest.fixture(autouse=True)
-def offline(monkeypatch):
-    for var in ("KIMI_API_KEY", "MOONSHOT_API_KEY"):
-        monkeypatch.delenv(var, raising=False)
+from tests import llm_fakes
 
 
 def _exec(input_data, **params):
@@ -50,10 +45,20 @@ def test_empty_object_is_not_a_prompt():
     assert _exec({})["status"] == "error"
 
 
-def test_prompt_field_is_accepted():
+def test_prompt_field_is_accepted(monkeypatch):
+    llm_fakes.configure(monkeypatch)
+    calls = llm_fakes.install(monkeypatch, lambda body, req: llm_fakes.openai_reply("hi back"))
     env = _exec({"prompt": "hello there"})
     assert env["status"] == "success"
-    assert "> hello there" in env["result"]["text"]
+    assert env["result"]["text"] == "hi back"
+    assert calls[0]["body"]["messages"][-1]["content"] == "hello there"
+
+
+def test_unconfigured_provider_fails_loud():
+    env = _exec({"prompt": "hello there"})
+    assert env["status"] == "error"
+    assert env["result"]["error_kind"] == "unavailable"
+    assert "no LLM provider configured" in env["result"]["error"]
 
 
 def test_default_provider_is_not_a_decorative_setting():

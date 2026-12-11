@@ -1,114 +1,76 @@
-"""Tests for the LLM enhancer block (Kimi / Moonshot).
+"""Tests for the LLM enhancer block against the configured LLM provider.
 
-The block was rewired from the Anthropic SDK to Kimi's OpenAI-compatible HTTP
-API (platform is Kimi-only). These tests never hit the real API — they mock
-``httpx.AsyncClient`` so the JSON parsing / filtering logic is still exercised.
+The block calls whatever provider the operator configures (LLM_PROVIDER /
+LLM_BASE_URL / LLM_MODEL / LLM_API_KEY) through app.core.llm_client. These
+tests never hit a real API — they install an httpx MockTransport so the JSON
+parsing / filtering logic is still exercised.
 
-- ``is_active()`` is False when no Kimi key is set.
+- ``is_active()`` is False when no provider is configured.
 - ``enhance_*`` short-circuit to ``{"additions": [], "skipped": True, ...}``
-  when no key can be found.
-- With a mocked Kimi HTTP response returning JSON additions,
-  ``enhance_quantities`` parses them; bad JSON surfaces as an error, not a raise.
+  when no provider is configured.
+- With a doubled provider reply returning JSON additions, ``enhance_quantities``
+  parses them and reports the provider/model that answered; bad JSON surfaces
+  as an error, not a raise and not an empty success.
 - ``process()`` dispatches on ``params.action`` and errors on unknown.
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
-
-import httpx
 import pytest
 
 from app.blocks.llm_enhancer import LLMEnhancerBlock
+from tests import llm_fakes
 
 
-# ── helpers: fake Kimi (OpenAI-compatible) HTTP client ─────────────────────
+def _provider_says(monkeypatch: pytest.MonkeyPatch, content_text: str, provider: str = "openai_compatible"):
+    llm_fakes.configure(monkeypatch, provider)
+    return llm_fakes.install(
+        monkeypatch, lambda body, req: llm_fakes.reply_for(provider, content_text)
+    )
 
 
-class _FakeResp:
-    def __init__(self, content_text: str) -> None:
-        self._content_text = content_text
-
-    def raise_for_status(self) -> None:
-        return None
-
-    def json(self) -> Dict[str, Any]:
-        return {"choices": [{"message": {"content": self._content_text}}]}
-
-
-class _FakeAsyncClient:
-    """Async-context-manager stand-in for httpx.AsyncClient that captures the
-    posted payload and returns a fixed OpenAI-shaped response."""
-
-    captured: List[Dict[str, Any]] = []
-
-    def __init__(self, content_text: str) -> None:
-        self._content_text = content_text
-
-    def __call__(self, *args: Any, **kwargs: Any) -> "_FakeAsyncClient":
-        return self
-
-    async def __aenter__(self) -> "_FakeAsyncClient":
-        return self
-
-    async def __aexit__(self, *exc: Any) -> None:
-        return None
-
-    async def post(self, url: str, headers: Dict[str, Any], json: Dict[str, Any]) -> _FakeResp:
-        _FakeAsyncClient.captured.append(json)
-        return _FakeResp(self._content_text)
-
-
-def _mock_kimi(monkeypatch: pytest.MonkeyPatch, content_text: str) -> None:
-    monkeypatch.setenv("KIMI_API_KEY", "sk-test-kimi")
-    _FakeAsyncClient.captured = []
-    fake = _FakeAsyncClient(content_text)
-    monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **k: fake)
-
-
-def _no_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("KIMI_API_KEY", raising=False)
-    monkeypatch.delenv("MOONSHOT_API_KEY", raising=False)
+def _no_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    llm_fakes.clear(monkeypatch)
 
 
 # ── is_active() ────────────────────────────────────────────────────────────
 
 
-def test_is_active_false_without_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    _no_key(monkeypatch)
+def test_is_active_false_without_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    _no_provider(monkeypatch)
     assert LLMEnhancerBlock().is_active() is False
 
 
-def test_is_active_true_with_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("KIMI_API_KEY", "sk-test-kimi")
+def test_is_active_true_with_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    llm_fakes.configure(monkeypatch)
     assert LLMEnhancerBlock().is_active() is True
 
 
-# ── enhance_* short-circuit when no key ────────────────────────────────────
+# ── enhance_* short-circuit when no provider ───────────────────────────────
 
 
 @pytest.mark.asyncio
-async def test_enhance_quantities_skipped_without_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    _no_key(monkeypatch)
+async def test_enhance_quantities_skipped_without_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    _no_provider(monkeypatch)
     out = await LLMEnhancerBlock().enhance_quantities("some text", {})
     assert out == {"additions": [], "skipped": True, "reason": "client_unavailable"}
 
 
 @pytest.mark.asyncio
-async def test_enhance_risks_skipped_without_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    _no_key(monkeypatch)
+async def test_enhance_risks_skipped_without_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    _no_provider(monkeypatch)
     out = await LLMEnhancerBlock().enhance_risks("some text", [])
     assert out == {"additions": [], "skipped": True, "reason": "client_unavailable"}
 
 
 @pytest.mark.asyncio
-async def test_enhance_rfis_skipped_without_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    _no_key(monkeypatch)
+async def test_enhance_rfis_skipped_without_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    _no_provider(monkeypatch)
     out = await LLMEnhancerBlock().enhance_rfis("some text", [])
     assert out == {"additions": [], "skipped": True, "reason": "client_unavailable"}
 
 
-# ── happy path with a mocked Kimi response ─────────────────────────────────
+# ── happy path with a doubled provider reply ───────────────────────────────
 
 
 @pytest.mark.asyncio
@@ -119,7 +81,7 @@ async def test_enhance_quantities_parses_additions(monkeypatch: pytest.MonkeyPat
         '"category": "electrical", "source_quote": "400V switchgear: 6 ea"}'
         "]}"
     )
-    _mock_kimi(monkeypatch, payload)
+    calls = _provider_says(monkeypatch, payload)
     out = await LLMEnhancerBlock().enhance_quantities(
         "Document text mentioning 400V switchgear: 6 ea",
         {"floor_area_m2": {"quantity": 1000, "unit": "m2"}},
@@ -127,11 +89,13 @@ async def test_enhance_quantities_parses_additions(monkeypatch: pytest.MonkeyPat
     assert out.get("additions"), "expected at least one parsed addition"
     assert out["additions"][0]["item"] == "switchgear_400v"
     assert out["additions"][0]["quantity"] == 6
+    assert out["provider"] == "openai_compatible"
+    assert out["model"] == llm_fakes.TEST_MODEL
 
-    # Verify the Kimi (OpenAI) call shape: system + user messages, token cap,
+    # The chat call shape: system + user messages, token cap,
     # BASELINE + DOCUMENT TEXT in the user content.
-    assert len(_FakeAsyncClient.captured) == 1
-    body = _FakeAsyncClient.captured[0]
+    assert len(calls) == 1
+    body = calls[0]["body"]
     assert body["max_tokens"] == 4000
     roles = [m["role"] for m in body["messages"]]
     assert roles == ["system", "user"]
@@ -141,8 +105,21 @@ async def test_enhance_quantities_parses_additions(monkeypatch: pytest.MonkeyPat
 
 
 @pytest.mark.asyncio
+async def test_enhance_quantities_on_the_anthropic_family(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _provider_says(monkeypatch, '{"additions": [{"item": "pile_cap", "quantity": 2}]}', "anthropic")
+    out = await LLMEnhancerBlock().enhance_quantities("two pile caps", {})
+    assert out["additions"][0]["item"] == "pile_cap"
+    assert out["provider"] == "anthropic"
+    body = calls[0]["body"]
+    assert body["max_tokens"] == 4000
+    assert [m["role"] for m in body["messages"]] == ["user"]
+    assert "BASELINE:" in body["messages"][0]["content"][0]["text"]
+    assert body["system"]
+
+
+@pytest.mark.asyncio
 async def test_enhance_quantities_handles_bad_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    _mock_kimi(monkeypatch, "this is not JSON at all, just prose")
+    _provider_says(monkeypatch, "this is not JSON at all, just prose")
     out = await LLMEnhancerBlock().enhance_quantities("some doc text", {})
     assert out["additions"] == []
     assert "error" in out
@@ -162,7 +139,7 @@ async def test_enhance_rfis_filters_short_questions(monkeypatch: pytest.MonkeyPa
         '"severity": "low", "source_quote": "TBD"}'
         "]}"
     )
-    _mock_kimi(monkeypatch, payload)
+    _provider_says(monkeypatch, payload)
     out = await LLMEnhancerBlock().enhance_rfis("text mentioning W14x90 beams TBD", [])
     assert len(out["additions"]) == 1
     assert "steel grade" in out["additions"][0]["question"]
@@ -173,24 +150,28 @@ async def test_enhance_rfis_filters_short_questions(monkeypatch: pytest.MonkeyPa
 
 @pytest.mark.asyncio
 async def test_process_status_reports_inactive(monkeypatch: pytest.MonkeyPatch) -> None:
-    _no_key(monkeypatch)
+    _no_provider(monkeypatch)
     out = await LLMEnhancerBlock().process({}, {"action": "status"})
     assert out["status"] == "success"
     assert out["is_active"] is False
-    assert out["model"]
+    assert out["provider"] is None
+    assert out["model"] is None
+    assert "no LLM provider configured" in out["reason"]
 
 
 @pytest.mark.asyncio
 async def test_process_status_reports_active(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("KIMI_API_KEY", "sk-test-kimi")
+    llm_fakes.configure(monkeypatch, "anthropic")
     out = await LLMEnhancerBlock().process({}, {"action": "status"})
     assert out["status"] == "success"
     assert out["is_active"] is True
+    assert out["provider"] == "anthropic"
+    assert out["model"] == llm_fakes.TEST_MODEL
 
 
 @pytest.mark.asyncio
 async def test_process_dispatches_enhance_quantities(monkeypatch: pytest.MonkeyPatch) -> None:
-    _mock_kimi(
+    _provider_says(
         monkeypatch,
         '{"additions": [{"item": "rebar_20mm", "quantity": 1500, '
         '"unit": "kg", "category": "concrete", "source_quote": "20mm rebar: 1500 kg"}]}',
@@ -203,8 +184,18 @@ async def test_process_dispatches_enhance_quantities(monkeypatch: pytest.MonkeyP
 
 
 @pytest.mark.asyncio
+async def test_process_reports_an_unparseable_reply_as_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    _provider_says(monkeypatch, "prose, not JSON")
+    out = await LLMEnhancerBlock().process(
+        {"text": "doc...", "baseline": {}}, {"action": "enhance_quantities"}
+    )
+    assert out["status"] == "error"
+    assert "json_parse_failed" in out["error"]
+
+
+@pytest.mark.asyncio
 async def test_process_dispatches_enhance_risks(monkeypatch: pytest.MonkeyPatch) -> None:
-    _mock_kimi(monkeypatch, '{"additions": []}')
+    _provider_says(monkeypatch, '{"additions": []}')
     out = await LLMEnhancerBlock().process(
         {"text": "doc...", "baseline": []}, {"action": "enhance_risks"}
     )
@@ -214,7 +205,7 @@ async def test_process_dispatches_enhance_risks(monkeypatch: pytest.MonkeyPatch)
 
 @pytest.mark.asyncio
 async def test_process_dispatches_enhance_rfis(monkeypatch: pytest.MonkeyPatch) -> None:
-    _mock_kimi(monkeypatch, '{"additions": []}')
+    _provider_says(monkeypatch, '{"additions": []}')
     out = await LLMEnhancerBlock().process(
         {"text": "doc...", "baseline": []}, {"action": "enhance_rfis"}
     )

@@ -21,6 +21,9 @@ from app.core.answer_contract import (
     source_class_of,
 )
 from app.core.http_errors import UNAVAILABLE
+from app.core import llm_client
+from app.core.llm_client import LLMCallError, LLMNotConfigured, llm_error_envelope
+from app.core.llm_config import PROTOCOL_FAMILIES, llm_configured, llm_settings
 
 import logging
 
@@ -52,7 +55,8 @@ class KnowledgeBlock(TypedBlock):
         required_fields=["status"],
         optional_fields=["answer", "sources", "confidence", "query", "chunks_retrieved", "results",
                          "summary", "total_found", "project_id", "collection", "documents_summarized",
-                         "grounded", "coverage_line", "source_class_rendered", "error"],
+                         "grounded", "coverage_line", "source_class_rendered", "error",
+                         "provider", "model"],
         format_hints={}
     )
 
@@ -65,7 +69,6 @@ class KnowledgeBlock(TypedBlock):
         return await super().execute(input_data, params)
 
     default_config = {
-        "llm_provider": "kimi",
         # Optional HTTP vector DB, used only when the vector_search block
         # cannot be resolved. Operator configuration, never caller-settable.
         "vector_db_url": os.getenv("VECTOR_DB_URL", ""),
@@ -74,8 +77,9 @@ class KnowledgeBlock(TypedBlock):
     }
 
     ACTIONS = ("ask", "search", "summarize")
-    # Kimi (Moonshot) is the only LLM provider wired (app.core.llm_config).
-    PROVIDERS = ("kimi", "moonshot")
+    # llm_provider names a protocol family; it must match the configured one
+    # (LLM_PROVIDER, app.core.llm_config) -- the block calls no other.
+    PROVIDERS = PROTOCOL_FAMILIES
     QUERY_FIELDS = ("question", "query", "text")
     MAX_TOP_K = 50
 
@@ -152,7 +156,7 @@ class KnowledgeBlock(TypedBlock):
             return "project_id must be a non-empty string"
         provider = opts.get("llm_provider")
         if provider is not None and (not isinstance(provider, str) or provider.strip().lower() not in self.PROVIDERS):
-            return f"llm_provider must be one of {', '.join(self.PROVIDERS)} (the only provider wired)"
+            return f"llm_provider must be one of {', '.join(self.PROVIDERS)}"
         return None
 
     def _query_of(self, data: Any) -> Any:
@@ -181,7 +185,7 @@ class KnowledgeBlock(TypedBlock):
         if problem:
             return {"status": "error", "error": problem}
         top_k = params.get("top_k") or self.config.get("default_top_k", 5)
-        llm_provider = params.get("llm_provider") or self.config.get("llm_provider", "kimi")
+        llm_provider = params.get("llm_provider")
 
         # Prefer the pgvector-backed project corpus when a project_id is given.
         project_id = params.get("project_id")
@@ -265,6 +269,7 @@ Answer the question and cite sources.
             return {
                 "status": "error",
                 "error": answer_data.get("error", "LLM synthesis failed"),
+                "error_kind": answer_data.get("error_kind", UNAVAILABLE),
                 "sources": [],
                 "confidence": 0.0,
             }
@@ -281,6 +286,8 @@ Answer the question and cite sources.
             "confidence": self._compute_confidence(top_chunks),
             "query": query,
             "chunks_retrieved": len(top_chunks),
+            "provider": answer_data["provider"],
+            "model": answer_data["model"],
         }
         payload.update(self._coverage_fields(params, retrieved=len(top_chunks)))
         return payload
@@ -324,7 +331,7 @@ Answer the question and cite sources.
         # chunk as the answer when the retrieval score is high enough that the
         # chunk is plausibly on-topic; otherwise answer honestly that we have
         # no relevant information.
-        if not self._provider_has_key(llm_provider):
+        if not self._llm_available(llm_provider):
             grounded_confidence_threshold = 0.6
             if top["score"] < grounded_confidence_threshold:
                 return {
@@ -370,6 +377,7 @@ Answer the question and cite sources.
             return {
                 "status": "error",
                 "error": answer_data.get("error", "LLM synthesis failed"),
+                "error_kind": answer_data.get("error_kind", UNAVAILABLE),
                 "sources": [],
                 "confidence": 0.0,
                 "project_id": project_id,
@@ -382,6 +390,8 @@ Answer the question and cite sources.
             "query": query,
             "chunks_retrieved": len(results),
             "project_id": project_id,
+            "provider": answer_data["provider"],
+            "model": answer_data["model"],
         }
         payload.update(self._coverage_fields(params, retrieved=len(results)))
         return payload
@@ -432,7 +442,7 @@ Answer the question and cite sources.
     async def _summarize_collection(self, params: Dict) -> Dict:
         collection = params.get("collection") or "cerebrum_captures"
         n_docs = params.get("n_docs") or 10
-        llm_provider = params.get("llm_provider") or self.config.get("llm_provider", "kimi")
+        llm_provider = params.get("llm_provider")
 
         docs, failure = await self._list_collection_docs(collection, n_docs)
         if failure:
@@ -452,6 +462,7 @@ Answer the question and cite sources.
             return {
                 "status": "error",
                 "error": result.get("error", "LLM summarization failed"),
+                "error_kind": result.get("error_kind", UNAVAILABLE),
                 "documents_summarized": len(docs),
                 "collection": collection,
             }
@@ -462,6 +473,8 @@ Answer the question and cite sources.
             "summary": summary,
             "documents_summarized": len(docs),
             "collection": collection,
+            "provider": result["provider"],
+            "model": result["model"],
         }
 
     # ── Vector Search ──────────────────────────────────────────────────────────
@@ -546,36 +559,28 @@ Answer the question and cite sources.
 
     # ── LLM Routing ────────────────────────────────────────────────────────────
 
-    async def _llm_chat(self, messages: List[Dict], provider: str = "kimi") -> Dict:
-        import httpx
-        from app.core.llm_config import _llm_config
+    async def _llm_chat(self, messages: List[Dict], provider: Optional[str] = None) -> Dict:
+        """One synthesis call to the configured provider (app.core.llm_client).
 
-        cfg = _llm_config()  # Kimi (Moonshot), OpenAI-compatible — the only provider
-        api_key = os.getenv(cfg["env_key"], "") if cfg["env_key"] else ""
-        if not api_key:
-            return {"status": "error", "error": "Kimi API key not configured (set KIMI_API_KEY)", "error_kind": UNAVAILABLE}
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
-        payload = {
-            "model": cfg["default_model"],
-            "messages": messages,
-            "temperature": 0.3,
-        }
+        ``provider`` is the caller's ``llm_provider`` option: when given it must
+        name the configured protocol family, never silently another one.
+        """
         try:
-            async with httpx.AsyncClient(timeout=60) as client:
-                resp = await client.post(cfg["url"], headers=headers, json=payload)
-                resp.raise_for_status()
-                data = resp.json()
-            return {"content": data["choices"][0]["message"]["content"]}
-        except httpx.HTTPStatusError as e:
-            return {"status": "error", "error": f"LLM provider answered HTTP {e.response.status_code}"}
-        except httpx.HTTPError as e:
-            return {"status": "error", "error": f"LLM provider unreachable: {type(e).__name__}",
-                    "error_kind": UNAVAILABLE}
-        except (KeyError, IndexError, TypeError, ValueError):
-            return {"status": "error", "error": "LLM provider returned an unexpected response"}
+            settings = llm_settings()
+        except LLMNotConfigured as exc:
+            return llm_error_envelope(exc)
+        if provider and provider.strip().lower() != settings.provider:
+            return {"status": "error", "error_kind": UNAVAILABLE,
+                    "error": (f"llm_provider {provider!r} is not the configured provider "
+                              f"(LLM_PROVIDER={settings.provider})")}
+        try:
+            reply = await llm_client.chat(messages, temperature=0.3, settings=settings)
+        except LLMCallError as exc:
+            return llm_error_envelope(exc)
+        if not reply.text.strip():
+            return {"status": "error", "error_kind": UNAVAILABLE,
+                    "error": f"{settings.provider} provider returned an empty answer"}
+        return {"content": reply.text, **reply.describe()}
 
     # ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -652,9 +657,10 @@ Answer the question and cite sources.
                     "(coverage is below 100%; a does-not-exist claim is prohibited)."
                 )
 
-    def _provider_has_key(self, provider: str = "kimi") -> bool:
-        """Return True when Kimi (the only provider) has an API key available."""
-        return bool(os.getenv("KIMI_API_KEY", "") or os.getenv("MOONSHOT_API_KEY", ""))
+    def _llm_available(self, provider: Optional[str] = None) -> bool:
+        """True when an LLM provider is configured. A requested family that is
+        not the configured one is refused by ``_llm_chat``, not skipped here."""
+        return llm_configured()
 
     def _extract_citations(self, answer: str, source_map: Dict) -> List[Dict]:
         """Extract which sources were actually cited in the answer."""

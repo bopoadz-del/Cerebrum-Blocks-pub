@@ -2,7 +2,8 @@
 
 Lightweight async orchestrator. No heavy frameworks.
 - Dependency resolution (topological sort)
-- LLM: Kimi (Moonshot) only — the platform's single provider (OpenAI-compatible)
+- LLM: the configured provider (LLM_PROVIDER / LLM_BASE_URL / LLM_MODEL /
+  LLM_API_KEY) through the shared client app.core.llm_client
 - Vector memory integration
 - Standard Cerebrum block contract
 - Tool-using agents via MCP contract + direct dispatch (no HTTP)
@@ -20,7 +21,8 @@ from enum import Enum
 from app.core.universal_base import UniversalBlock
 from app.core.typed_block import TypedBlock, Schema, ContentType
 from app.core.http_errors import error_kind
-from app.core.http_errors import mark_unavailable
+from app.core import llm_client
+from app.core.llm_config import PROTOCOL_FAMILIES, llm_configured, llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +34,9 @@ _MAX_TOOL_ITERATIONS = int(os.getenv("AGENT_MAX_TOOL_ITERATIONS", "6"))
 
 
 class LLMProvider(str, Enum):
-    # Kimi (Moonshot) is the platform's only LLM provider.
-    KIMI = "kimi"
+    # Protocol families the shared client speaks (app.core.llm_config).
+    OPENAI_COMPATIBLE = "openai_compatible"
+    ANTHROPIC = "anthropic"
 
 
 class AgentSwarmBlock(TypedBlock):
@@ -70,10 +73,6 @@ class AgentSwarmBlock(TypedBlock):
     produced_output_types = ["JSON", "SwarmResponse"]
 
     default_config = {
-        "llm_provider": "kimi",
-        "kimi_base_url": os.getenv("KIMI_BASE_URL", os.getenv("MOONSHOT_BASE_URL", "https://api.moonshot.ai/v1")),
-        "kimi_model": os.getenv("KIMI_MODEL", os.getenv("MOONSHOT_MODEL", "kimi-k2-0905-preview")),
-        "kimi_api_key": os.getenv("KIMI_API_KEY", os.getenv("MOONSHOT_API_KEY", "")),
         "vector_db_url": os.getenv("VECTOR_DB_URL", "http://localhost:8001"),
         "max_concurrent_agents": int(os.getenv("MAX_CONCURRENT_AGENTS", "5")),
         "default_timeout": int(os.getenv("DEFAULT_TIMEOUT", "120")),
@@ -164,7 +163,7 @@ class AgentSwarmBlock(TypedBlock):
         agents = request.get("agents", [])
         tasks = request.get("tasks", [])
         store_memory = request.get("store_memory", self.config.get("store_memory", True))
-        llm_provider = request.get("llm_provider", self.config.get("llm_provider", "kimi"))
+        llm_provider = request.get("llm_provider")
 
         if not agents or not tasks:
             # Return a demo/example response so the block works end-to-end
@@ -410,7 +409,7 @@ class AgentSwarmBlock(TypedBlock):
         Returns:
             (tool_specs_for_llm, tool_name → block_name map)
             tool_specs are in OpenAI-compatible {type:"function", function:{...}}
-            shape — Kimi (Moonshot) accepts this.
+            shape — the shared client translates it for the configured family.
         """
         allowed = agent.get("tools") or []
         if not allowed:
@@ -621,71 +620,31 @@ class AgentSwarmBlock(TypedBlock):
     async def _llm_chat(
         self,
         messages: List[Dict],
-        provider: str,
+        provider: Optional[str],
         model: Optional[str] = None,
         temperature: float = 0.3,
         tools: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict:
-        import httpx  # noqa: F401  (used by the provider helper)
+        """One chat call to the configured provider (app.core.llm_client).
 
-        # Kimi (Moonshot) only. Its cloud API is OpenAI-compatible, so the
-        # swarm's tool-calling loop reaches it through _openai_compatible_chat.
-        base = (self.config.get("kimi_base_url") or "https://api.moonshot.ai/v1").rstrip("/")
-        return await self._openai_compatible_chat(
-            messages=messages,
-            model=model or self.config.get("kimi_model", "kimi-k2-0905-preview"),
-            temperature=temperature,
-            tools=tools,
-            api_key=(
-                self.config.get("kimi_api_key")
-                or os.getenv("KIMI_API_KEY")
-                or os.getenv("MOONSHOT_API_KEY", "")
-            ),
-            url=f"{base}/chat/completions",
-            provider_label="kimi",
-        )
-
-
-    async def _openai_compatible_chat(
-        self,
-        messages: List[Dict[str, Any]],
-        model: str,
-        temperature: float,
-        tools: Optional[List[Dict[str, Any]]],
-        api_key: str,
-        url: str,
-        provider_label: str,
-    ) -> Dict[str, Any]:
-        """Single OpenAI-format chat call — used for Kimi (Moonshot).
-
-        Kimi's cloud API accepts the OpenAI {messages, tools, tool_choice} shape
-        and returns {choices: [{message: {content, tool_calls}}]}.
+        ``provider`` is an agent's / request's ``llm_provider``: when given it
+        must name the configured protocol family. Raises LLMNotConfigured
+        (unavailable) with no provider configured, LLMCallError on failure.
         """
-        import httpx
-        if not api_key:
-            raise mark_unavailable(ValueError(f"{provider_label} API key not configured"))
-        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-        payload: Dict[str, Any] = {
-            "model": model,
-            "messages": messages,
-            "temperature": temperature,
-        }
-        if tools:
-            payload["tools"] = tools
-            payload["tool_choice"] = "auto"
-
-        async with httpx.AsyncClient(timeout=60) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-
-        message = data["choices"][0]["message"]
+        settings = llm_settings()
+        if provider and str(provider).strip().lower() != settings.provider:
+            raise llm_client.LLMNotConfigured(
+                f"llm_provider {provider!r} is not the configured provider "
+                f"(LLM_PROVIDER={settings.provider}; families: {', '.join(PROTOCOL_FAMILIES)})")
+        reply = await llm_client.chat(
+            messages, model=model, temperature=temperature, tools=tools, settings=settings,
+        )
         return {
-            "content": message.get("content", "") or "",
-            "tool_calls": message.get("tool_calls") or [],
-            "model": model,
-            "provider": provider_label,
-            "tokens": data.get("usage", {}).get("total_tokens", 0),
+            "content": reply.text,
+            "tool_calls": reply.tool_calls,
+            "model": reply.model,
+            "provider": reply.provider,
+            "tokens": reply.total_tokens,
         }
 
 
@@ -720,8 +679,8 @@ class AgentSwarmBlock(TypedBlock):
                 )
                 if result.get("status") == "success":
                     return swarm_id
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("agent_swarm: vector_search store failed, trying the HTTP store: %s", exc)
 
         # Fallback HTTP
         return await self._store_chroma_http(swarm_id, content, metadata, collection)
@@ -742,8 +701,9 @@ class AgentSwarmBlock(TypedBlock):
                 resp = await client.post(f"{db_url}/api/v1/collections/add", json=payload)
                 if resp.status_code == 200:
                     return doc_id
-        except Exception:
-            pass
+                logger.warning("agent_swarm: vector store answered HTTP %s", resp.status_code)
+        except Exception as exc:
+            logger.warning("agent_swarm: vector store unreachable: %s", exc)
         return None
 
     # ─- Health ─────────────────────────────────────────────────────────────────
@@ -754,17 +714,13 @@ class AgentSwarmBlock(TypedBlock):
             "status": "healthy" if llm_ready else "degraded",
             "block_id": self.name,
             "version": self.version,
-            "llm_provider": self.config.get("llm_provider", "kimi"),
+            "llm_provider": llm_settings().provider if llm_ready else None,
             "llm_ready": llm_ready,
         }
 
     async def _check_llm_health(self) -> bool:
-        # Kimi (Moonshot) only: healthy when an API key is configured.
-        return bool(
-            self.config.get("kimi_api_key")
-            or os.getenv("KIMI_API_KEY")
-            or os.getenv("MOONSHOT_API_KEY", "")
-        )
+        # Healthy when an LLM provider is configured (app.core.llm_config).
+        return llm_configured()
 
     # ── Helpers ────────────────────────────────────────────────────────────────
 

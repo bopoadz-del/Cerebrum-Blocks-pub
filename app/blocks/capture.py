@@ -4,8 +4,9 @@ Pipeline:
   Image → OCR (Tesseract ara+eng) → Raw Text → LLM Structuring → Vector DB
 """
 
-import os
 import io
+import logging
+import os
 import uuid
 import json
 import tempfile
@@ -17,6 +18,11 @@ from app.core.universal_base import UniversalBlock
 from app.core.typed_block import TypedBlock, Schema, ContentType
 from app.core.http_errors import error_kind
 from app.core.http_errors import UNAVAILABLE
+from app.core import llm_client
+from app.core.llm_client import LLMCallError, LLMNotConfigured, image_part, llm_error_envelope
+from app.core.llm_config import llm_configured, llm_settings
+
+logger = logging.getLogger(__name__)
 
 
 class CaptureBlock(TypedBlock):
@@ -39,7 +45,8 @@ class CaptureBlock(TypedBlock):
     output_schema = Schema(
         content_type=ContentType.JSON,
         required_fields=["capture_id", "status", "raw_text", "clean_text", "summary"],
-        optional_fields=["entities", "tags", "language_detected", "ocr_confidence", "ocr_engine", "memory_id"],
+        optional_fields=["entities", "tags", "language_detected", "ocr_confidence", "ocr_engine", "memory_id",
+                         "provider", "model"],
         format_hints={}
     )
 
@@ -49,8 +56,6 @@ class CaptureBlock(TypedBlock):
     default_config = {
         "ocr_languages": "ara+eng",
         "ocr_engine": "tesseract",
-        "llm_provider": "kimi",
-        "kimi_vision_model": os.getenv("KIMI_VISION_MODEL", "moonshot-v1-8k-vision-preview"),
         "vector_db_url": os.getenv("VECTOR_DB_URL", "http://localhost:8001"),
         "store_captures": True,
         "capture_collection": "cerebrum_captures",
@@ -134,10 +139,9 @@ class CaptureBlock(TypedBlock):
         source = params.get("source", "unknown")
         user_id = params.get("user_id", "anonymous")
 
-        # Prefer Kimi Vision when an API key is available.
-        kimi_key = os.getenv("KIMI_API_KEY", "") or os.getenv("MOONSHOT_API_KEY", "")
-        if kimi_key:
-            vision_result = await self._vision_with_kimi(image_path, params)
+        # Prefer the configured LLM's vision when a provider is configured.
+        if llm_configured():
+            vision_result = await self._vision_with_llm(image_path, params)
             if vision_result.get("status") == "error":
                 return vision_result
             result = {
@@ -152,7 +156,9 @@ class CaptureBlock(TypedBlock):
                 "tags": vision_result.get("tags", []),
                 "summary": vision_result.get("summary", ""),
                 "language_detected": vision_result.get("language", "unknown"),
-                "ocr_engine": "kimi-vision",
+                "ocr_engine": "llm-vision",
+                "provider": vision_result.get("provider"),
+                "model": vision_result.get("model"),
                 "ocr_confidence": vision_result.get("confidence", 0.95),
                 "image_path": image_path,
             }
@@ -183,6 +189,8 @@ class CaptureBlock(TypedBlock):
                 "language_detected": structured.get("language", "unknown"),
                 "ocr_engine": ocr_result.get("engine", "unknown"),
                 "ocr_confidence": ocr_result.get("confidence", 0),
+                "provider": structured.get("provider"),
+                "model": structured.get("model"),
                 "image_path": image_path,
             }
 
@@ -336,18 +344,13 @@ class CaptureBlock(TypedBlock):
         except Exception as e:
             return {"status": "error", "error": f"EasyOCR failed: {str(e)}"}
 
-    # ── Vision (Kimi) ────────────────────────────────────────────────────────
+    # ── Vision (configured LLM) ──────────────────────────────────────────────
 
-    async def _vision_with_kimi(self, image_path: str, params: Dict) -> Dict:
-        import httpx
-        from app.core.llm_config import _llm_config
-
-        cfg = _llm_config()  # Kimi (Moonshot), OpenAI-compatible
-        api_key = os.getenv(cfg["env_key"], "") if cfg["env_key"] else ""
-        if not api_key:
-            return {"status": "error", "error": "Kimi API key not configured (set KIMI_API_KEY)", "error_kind": UNAVAILABLE}
-
-        model = self.config.get("kimi_vision_model", "moonshot-v1-8k-vision-preview")
+    async def _vision_with_llm(self, image_path: str, params: Dict) -> Dict:
+        try:
+            settings = llm_settings()
+        except LLMNotConfigured as exc:
+            return llm_error_envelope(exc)
 
         try:
             with open(image_path, "rb") as f:
@@ -384,58 +387,38 @@ class CaptureBlock(TypedBlock):
             "- confidence: estimated confidence 0-1"
         )
 
-        # OpenAI-compatible vision content (Kimi/Moonshot): image_url data URI.
-        payload = {
-            "model": model,
-            "max_tokens": 4096,
-            "temperature": 0.2,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "image_url",
-                            "image_url": {"url": f"data:{media_type};base64,{image_b64}"},
-                        },
-                        {"type": "text", "text": user_prompt},
-                    ],
-                },
-            ],
-        }
-
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
-
+        # A neutral image part; the shared client writes it in the configured
+        # family's image format (image_url data URI / base64 image block).
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": [
+                image_part(media_type, image_b64),
+                {"type": "text", "text": user_prompt},
+            ]},
+        ]
         try:
-            async with httpx.AsyncClient(timeout=120) as client:
-                resp = await client.post(cfg["url"], headers=headers, json=payload)
-                resp.raise_for_status()
-                data = resp.json()
-                text_content = data["choices"][0]["message"].get("content", "") or ""
-                parsed = self._safe_parse_json(text_content)
-                return {
-                    "status": "success",
-                    "raw_text": parsed.get("raw_text", text_content),
-                    "clean_text": parsed.get("clean_text", text_content),
-                    "summary": parsed.get("summary", ""),
-                    "entities": parsed.get("entities", []),
-                    "tags": parsed.get("tags", []),
-                    "language": parsed.get("language", "unknown"),
-                    "confidence": parsed.get("confidence", 0.95),
-                }
-        except httpx.HTTPStatusError as e:
-            return {"status": "error", "error": f"Kimi Vision API error: {e.response.status_code} {e.response.text}"}
-        except Exception as e:
-            return {"status": "error", "error": f"Kimi Vision failed: {str(e)}"}
+            reply = await llm_client.chat(messages, max_tokens=4096, temperature=0.2,
+                                          vision=True, timeout_s=120, settings=settings)
+        except LLMCallError as exc:
+            return llm_error_envelope(exc)
+        text_content = reply.text or ""
+        parsed = self._safe_parse_json(text_content)
+        return {
+            "status": "success",
+            "raw_text": parsed.get("raw_text", text_content),
+            "clean_text": parsed.get("clean_text", text_content),
+            "summary": parsed.get("summary", ""),
+            "entities": parsed.get("entities", []),
+            "tags": parsed.get("tags", []),
+            "language": parsed.get("language", "unknown"),
+            "confidence": parsed.get("confidence", 0.95),
+            **reply.describe(),
+        }
 
     # ── LLM Structuring ────────────────────────────────────────────────────────
 
     async def _structure_with_llm(self, raw_text: str, params: Dict) -> Dict:
         """Send raw OCR text to LLM for entity extraction, tagging, summarization."""
-        provider = params.get("llm_provider", self.config.get("llm_provider", "kimi"))
         max_chars = params.get("max_chars", 4000)
         truncated = raw_text[:max_chars]
 
@@ -462,40 +445,30 @@ Return JSON with exactly these keys:
             {"role": "user", "content": user_prompt},
         ]
 
-        response = await self._llm_chat(messages, provider)
+        response = await self._llm_chat(messages)
         if response.get("status") == "error":
             return response
-        content = response.get("content", "{}")
+        content = response.get("content", "")
         parsed = self._safe_parse_json(content)
+        if not isinstance(parsed, dict) or not parsed:
+            return {"status": "error",
+                    "error": f"{response.get('provider')} reply was not the JSON structure requested",
+                    "provider": response.get("provider"), "model": response.get("model")}
+        parsed.setdefault("provider", response.get("provider"))
+        parsed.setdefault("model", response.get("model"))
         return parsed
 
-    async def _llm_chat(self, messages: List[Dict], provider: str = "kimi") -> Dict:
-        import httpx
-        from app.core.llm_config import _llm_config
-
-        cfg = _llm_config()  # Kimi (Moonshot), OpenAI-compatible — the only provider
-        api_key = os.getenv(cfg["env_key"], "") if cfg["env_key"] else ""
-        if not api_key:
-            return {"status": "error", "error": "Kimi API key not configured (set KIMI_API_KEY)", "error_kind": UNAVAILABLE}
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
+    async def _llm_chat(self, messages: List[Dict]) -> Dict:
+        """One structuring call to the configured provider (app.core.llm_client)."""
+        try:
+            reply = await llm_client.chat(messages, temperature=0.2)
+        except (LLMNotConfigured, LLMCallError) as exc:
+            return llm_error_envelope(exc)
+        return {
+            "content": reply.text,
+            "tokens": reply.total_tokens,
+            **reply.describe(),
         }
-        payload = {
-            "model": cfg["default_model"],
-            "messages": messages,
-            "temperature": 0.2,
-        }
-        async with httpx.AsyncClient(timeout=60) as client:
-            resp = await client.post(cfg["url"], headers=headers, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-            return {
-                "content": data["choices"][0]["message"]["content"],
-                "model": cfg["default_model"],
-                "provider": "kimi",
-                "tokens": data.get("usage", {}).get("total_tokens", 0),
-            }
 
     # ── Vector Store ───────────────────────────────────────────────────────────
 
@@ -518,8 +491,8 @@ Return JSON with exactly these keys:
                 )
                 if result.get("status") == "success":
                     return capture_id
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("capture: vector_search store failed, trying the HTTP store: %s", exc)
 
         # Fallback HTTP
         return await self._store_chroma_http(capture_id, content, metadata, collection)
@@ -540,8 +513,9 @@ Return JSON with exactly these keys:
                 resp = await client.post(f"{db_url}/api/v1/collections/add", json=payload)
                 if resp.status_code == 200:
                     return doc_id
-        except Exception:
-            pass
+                logger.warning("capture: vector store answered HTTP %s", resp.status_code)
+        except Exception as exc:
+            logger.warning("capture: vector store unreachable: %s", exc)
         return None
 
     async def _search_vectors(self, query: str, params: Dict) -> Dict:
@@ -557,8 +531,8 @@ Return JSON with exactly these keys:
                 )
                 if result.get("status") == "success":
                     return {"status": "success", "results": result.get("results", [])}
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("capture: vector_search query failed, trying the HTTP store: %s", exc)
 
         # Fallback HTTP
         import httpx
@@ -593,5 +567,7 @@ Return JSON with exactly these keys:
                 text = text[start:end + 1]
         try:
             return json.loads(text)
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as exc:
+            # Not JSON: callers treat an empty structure as an unusable reply.
+            logger.info("capture: provider reply is not JSON (%s)", exc)
             return {}

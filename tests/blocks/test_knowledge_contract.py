@@ -15,14 +15,14 @@ import pytest
 
 from app.blocks.knowledge import KnowledgeBlock
 from app.blocks.vector_search import VectorSearchBlock
+from tests import llm_fakes
 
 
 @pytest.fixture
 def standalone(monkeypatch):
     """The Store container: no API server module, no LLM key."""
     monkeypatch.delitem(sys.modules, "app.dependencies", raising=False)
-    monkeypatch.delenv("KIMI_API_KEY", raising=False)
-    monkeypatch.delenv("MOONSHOT_API_KEY", raising=False)
+    llm_fakes.clear(monkeypatch)
 
 
 @pytest.fixture
@@ -62,7 +62,8 @@ async def test_ask_with_sources_but_no_llm_key_is_refused(standalone, collection
         "how long is concrete cured?", {"action": "ask", "collections": [collection]}
     )
     assert env["status"] == "error"
-    assert "KIMI_API_KEY" in env["result"]["error"]
+    assert "no LLM provider configured" in env["result"]["error"]
+    assert env["result"]["error_kind"] == "unavailable"
 
 
 @pytest.mark.asyncio
@@ -71,9 +72,10 @@ async def test_ask_synthesises_from_retrieved_sources(standalone, collection, mo
     block = KnowledgeBlock()
     seen = {}
 
-    async def fake_llm(messages, provider="kimi"):
+    async def fake_llm(messages, provider=None):
         seen["prompt"] = messages[-1]["content"]
-        return {"content": "Seven days of moist curing [Source 1]."}
+        return {"content": "Seven days of moist curing [Source 1].",
+                "provider": "openai_compatible", "model": "test-model-1"}
 
     monkeypatch.setattr(block, "_llm_chat", fake_llm)
     env = await block.execute({"question": "how long is concrete cured?"},
@@ -83,6 +85,7 @@ async def test_ask_synthesises_from_retrieved_sources(standalone, collection, mo
     assert "moist-cured for seven days" in seen["prompt"]
     assert inner["answer"].startswith("Seven days")
     assert inner["sources"] and inner["sources"][0]["collection"] == collection
+    assert (inner["provider"], inner["model"]) == ("openai_compatible", "test-model-1")
 
 
 @pytest.mark.asyncio
@@ -115,15 +118,16 @@ async def test_summarize_lists_the_collection_and_uses_the_llm(standalone, colle
     block = KnowledgeBlock()
     seen = {}
 
-    async def fake_llm(messages, provider="kimi"):
+    async def fake_llm(messages, provider=None):
         seen["docs"] = messages[-1]["content"]
-        return {"content": "- curing\n- cover"}
+        return {"content": "- curing\n- cover", "provider": "anthropic", "model": "test-model-2"}
 
     monkeypatch.setattr(block, "_llm_chat", fake_llm)
     env = await block.execute(None, {"action": "summarize", "collection": collection})
     assert env["status"] == "success", env
     assert env["result"]["documents_summarized"] == 2
     assert "Steel reinforcement" in seen["docs"] and "moist-cured" in seen["docs"]
+    assert (env["result"]["provider"], env["result"]["model"]) == ("anthropic", "test-model-2")
 
 
 @pytest.mark.parametrize("payload, params, fragment", [

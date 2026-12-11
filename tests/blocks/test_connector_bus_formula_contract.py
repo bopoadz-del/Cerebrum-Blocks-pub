@@ -291,13 +291,14 @@ async def test_formula_refuses_malformed_requests_without_calling_the_llm(payloa
 
 
 @pytest.mark.asyncio
-async def test_formula_missing_key_is_not_retried(monkeypatch):
-    monkeypatch.delenv("KIMI_API_KEY", raising=False)
-    monkeypatch.delenv("MOONSHOT_API_KEY", raising=False)
+async def test_formula_missing_provider_is_not_retried(monkeypatch):
+    for name in ("LLM_PROVIDER", "LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
     env = await FormulaExecutorV2Block().execute({"task": "area of a 10 by 8 slab"}, {})
     assert env["status"] == "error"
     assert env["result"]["attempts"] == 1
     assert env["result"]["error_kind"] == "unavailable"
+    assert "no LLM provider configured" in env["result"]["error"]
 
 
 @pytest.mark.asyncio
