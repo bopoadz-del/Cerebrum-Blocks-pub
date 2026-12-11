@@ -41,7 +41,7 @@ from app.core.url_guard import UnsafeURLError, validate_outbound_url
 logger = logging.getLogger(__name__)
 from pydantic import BaseModel, Field
 
-from app.core.universal_base import UniversalBlock
+from app.core.universal_base import UniversalBlock, result_is_refusal
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 
@@ -122,12 +122,22 @@ class NotificationBlock(TypedBlock):
         format_hints={}
     )
 
+    # "status" is the one field every action answers with; "channel" is
+    # carried by every send, but broadcast / health / outbox answer without
+    # a single channel.
     output_schema = Schema(
         content_type=ContentType.JSON,
-        required_fields=["status", "channel"],
-        optional_fields=["sent", "message_id", "http_status", "response_preview", "delivery", "note", "error"],
+        required_fields=["status"],
+        optional_fields=[
+            "channel", "sent", "message_id", "http_status", "response_preview",
+            "delivery", "note", "error", "block", "result", "results",
+            "available_channels", "count", "entries",
+        ],
         format_hints={}
     )
+
+    ACTIONS = ("send", "broadcast", "health", "outbox")
+    CHANNELS = ("mcp", "email", "webhook", "smtp", "slack")
 
     accepted_input_types = ["JSON", "NotificationRequest"]
     produced_output_types = ["JSON", "NotificationResult"]
@@ -140,13 +150,12 @@ class NotificationBlock(TypedBlock):
 
     async def execute(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        action = params.get("action") if isinstance(params, dict) else None
         if isinstance(input_data, str):
             input_data = {"message": input_data}
         return await super().execute(input_data, params)
 
     def validate_input(self, data: Any) -> Dict[str, Any]:
-        if isinstance(data, dict) and data.get("action") in {"health", "status", "list", "history", "get", "unschedule", "broadcast", "search", "summarize", "structure", "execute_async", "outbox"}:
+        if isinstance(data, dict) and data.get("action") in {"broadcast", "health", "outbox"}:
             return {"valid": True, "errors": [], "warnings": [], "data": data}
         return super().validate_input(data)
 
@@ -180,7 +189,7 @@ class NotificationBlock(TypedBlock):
                 "name": "action",
                 "type": "select",
                 "label": "Action",
-                "options": ["send", "broadcast", "health", "outbox"],
+                "options": list(ACTIONS),
                 "default": "send",
             },
         ],
@@ -193,8 +202,11 @@ class NotificationBlock(TypedBlock):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        action = params.get("action") or data.get("action", "send")
+        if input_data is not None and not isinstance(input_data, dict):
+            return {"status": "error",
+                    "error": f"notification input must be an object, got {type(input_data).__name__}"}
+        data = input_data or {}
+        action = params.get("action") or data.get("action") or "send"
 
         if action == "send":
             return await self._send(data)
@@ -205,17 +217,24 @@ class NotificationBlock(TypedBlock):
         elif action == "outbox":
             return self._list_outbox(data)
         else:
-            return {"status": "error", "error": f"Unknown action: {action}"}
+            return {"status": "error", "error": f"Unknown action: {action}",
+                    "valid_actions": list(self.ACTIONS)}
 
     # ── Core Send ──────────────────────────────────────────────────────────────
 
     async def _send(self, data: Dict) -> Dict:
-        channel = (data.get("channel") or "").lower()
-        if not channel:
+        channel = data.get("channel")
+        if not isinstance(channel, str) or not channel.strip():
             return {
                 "status": "error",
                 "error": "channel required: one of mcp | email | webhook | smtp | slack",
             }
+        channel = channel.strip().lower()
+        for field in ("message", "subject", "html"):
+            value = data.get(field)
+            if value is not None and not isinstance(value, str):
+                return {"status": "error", "channel": channel, "sent": False,
+                        "error": f"{field} must be a string, got {type(value).__name__}"}
         handlers = {
             "mcp": self._send_mcp,
             "email": self._send_email,
@@ -225,7 +244,8 @@ class NotificationBlock(TypedBlock):
         }
         handler = handlers.get(channel)
         if not handler:
-            return {"status": "error", "error": f"Unknown channel: {channel}"}
+            return {"status": "error", "channel": channel, "sent": False,
+                    "error": f"Unknown channel: {channel}", "valid_channels": list(self.CHANNELS)}
         result = await handler(data)
 
         # Emit event for subscribers (non-blocking)
@@ -244,87 +264,124 @@ class NotificationBlock(TypedBlock):
 
     async def _broadcast(self, data: Dict) -> Dict:
         """Send to multiple channels at once."""
-        channels = data.get("channels") or []
-        if not channels:
+        channels = data.get("channels")
+        if (not isinstance(channels, list) or not channels
+                or not all(isinstance(c, str) and c.strip() for c in channels)):
             return {
                 "status": "error",
-                "error": "channels required: any of mcp | email | webhook | smtp | slack",
+                "error": "channels required: a list of any of mcp | email | webhook | smtp | slack",
             }
         results = []
         for channel in channels:
             result = await self._send({**data, "channel": channel})
             results.append({"channel": channel, **result})
-        sent_all = all(r.get("status") == "success" for r in results)
+        failed = [r["channel"] for r in results if result_is_refusal(r)]
+        if not failed:
+            # Every channel either delivered or recorded to the declared outbox.
+            sent_all = all(r.get("status") == "success" for r in results)
+            return {"status": "success" if sent_all else "partial", "results": results}
+        delivered = any(r.get("status") == "success" for r in results)
         return {
-            "status": "success" if sent_all else "partial",
+            "status": "partial" if delivered else "error",
+            "success": False,
+            "error": f"delivery failed on: {', '.join(failed)}",
             "results": results,
         }
 
     # ── MCP (Model Context Protocol) ───────────────────────────────────────────
 
     async def _send_mcp(self, data: Dict) -> Dict:
-        """Send notification via MCP — calls a block as an MCP tool."""
-        import json
-        block_name = data.get("block") or data.get("tool")
-        payload = data.get("payload") or data.get("message") or data.get("input", {})
-        params = data.get("params", {})
+        """Deliver to a sibling block as an MCP tool call.
 
-        if not block_name:
-            return {"status": "error", "error": "block or tool name required for MCP channel"}
+        The block resolves through the platform when one is injected or the
+        API server is loaded, and through the Store registry when the
+        notification container runs alone. Delivery counts only when the
+        called block accepted the call: its refusal is this send's refusal.
+        """
+        block_name = data.get("block") or data.get("tool")
+        if not isinstance(block_name, str) or not block_name.strip():
+            return {"status": "error", "channel": "mcp", "sent": False,
+                    "error": "block or tool name required for MCP channel"}
+        block_name = block_name.strip()
+        if block_name == self.name:
+            return {"status": "error", "channel": "mcp", "sent": False,
+                    "error": "the MCP channel cannot deliver to the notification block itself"}
+        params = data.get("params", {})
+        if params is None:
+            params = {}
+        if not isinstance(params, dict):
+            return {"status": "error", "channel": "mcp", "sent": False,
+                    "error": "params must be an object"}
+        payload = data.get("payload")
+        if payload is None:
+            payload = data.get("input")
+        if payload is None:
+            payload = data.get("message")
 
         try:
-            from app.blocks import BLOCK_REGISTRY
-
-            try:
-                from app.dependencies import _create_block_instance
-            except ImportError:
-                # Standalone/vendored runtime (a factory-built platform):
-                # there is no platform wiring, tier gate or memory cache to
-                # thread through, and plain construction is exactly what the
-                # block adapters themselves do. Inside the Blocks platform
-                # the import succeeds and nothing changes.
-                def _create_block_instance(block_class, config=None, allow_platform=True):
-                    return block_class()
-
-            if block_name not in BLOCK_REGISTRY:
-                return {"status": "error", "error": f"Block '{block_name}' not found"}
-
-            block = _create_block_instance(BLOCK_REGISTRY[block_name])
+            block = self.resolve_block(block_name)
+        except Exception as e:  # restricted / tier-gated resolution
+            return {"status": "error", "channel": "mcp", "sent": False, "block": block_name,
+                    "error": f"Block '{block_name}' cannot be used: {e}"}
+        if block is None:
+            return {"status": "error", "channel": "mcp", "sent": False, "block": block_name,
+                    "error": f"Block '{block_name}' not found"}
+        try:
             result = await block.execute(payload, params)
-            return {
-                "status": "success",
-                "channel": "mcp",
-                "sent": True,
-                "block": block_name,
-                "result_preview": json.dumps(result, default=str)[:500],
-            }
         except Exception as e:
-            return {"status": "error", "error": f"MCP dispatch failed: {e}"}
+            return {"status": "error", "channel": "mcp", "sent": False, "block": block_name,
+                    "error": f"MCP dispatch failed: {e}"}
+        if not isinstance(result, dict) or result_is_refusal(result):
+            inner = result.get("result") if isinstance(result, dict) else None
+            reason = (inner.get("error") if isinstance(inner, dict) else None) or (
+                result.get("error") if isinstance(result, dict) else None) or "block refused the call"
+            return {"status": "error", "channel": "mcp", "sent": False, "block": block_name,
+                    "error": f"block '{block_name}' refused: {reason}", "result": result}
+        return {
+            "status": "success",
+            "channel": "mcp",
+            "sent": True,
+            "block": block_name,
+            "message_id": result.get("request_id"),
+            "result": result,
+        }
 
     # ── Email ──────────────────────────────────────────────────────────────────
 
     async def _send_email(self, data: Dict) -> Dict:
-        import httpx
         to = data.get("to") or data.get("email")
-        subject = data.get("subject", "Cerebrum Notification")
-        body = data.get("message") or data.get("body", "")
-        html = data.get("html", "")
-
         if not to:
-            return {"status": "error", "error": "to (email) required"}
+            return {"status": "error", "channel": "email", "sent": False, "error": "to (email) required"}
 
-        # Try SendGrid first
+        # SendGrid when its key is configured, otherwise SMTP_HOST through the
+        # same TLS-enforcing stdlib path as the smtp channel.
         sg_key = self.config.get("sendgrid_api_key")
         if sg_key:
-            return await self._send_sendgrid(to, subject, body, html, sg_key)
+            return await self._send_sendgrid(
+                to, data.get("subject") or "Cerebrum Notification",
+                data.get("message") or data.get("body") or "", data.get("html") or "", sg_key,
+            )
+        host = self.config.get("smtp_host")
+        if not host:
+            return {"status": "error", "channel": "email", "sent": False,
+                    "error": "email not configured (set SENDGRID_API_KEY or SMTP_HOST)",
+                    "error_kind": UNAVAILABLE}
+        port = int(self.config.get("smtp_port") or 587)
+        return await self._smtp_send(
+            "email", data,
+            scheme="smtps" if port == 465 else "smtp",
+            host=host, port=port,
+            user=self.config.get("smtp_user") or None,
+            password=self.config.get("smtp_pass") or None,
+            from_addr=self.config.get("default_from_email") or "cerebrum@localhost",
+            to=to,
+        )
 
-        # Fallback SMTP
-        return await self._send_smtp(to, subject, body, html)
-
-    async def _send_sendgrid(self, to: str, subject: str, body: str, html: str, api_key: str) -> Dict:
+    async def _send_sendgrid(self, to: Any, subject: str, body: str, html: str, api_key: str) -> Dict:
         import httpx
+        recipients = to if isinstance(to, list) else str(to).split(",")
         payload = {
-            "personalizations": [{"to": [{"email": to}]}],
+            "personalizations": [{"to": [{"email": t.strip()} for t in recipients if str(t).strip()]}],
             "from": {"email": self.config.get("default_from_email")},
             "subject": subject,
             "content": [
@@ -342,47 +399,13 @@ class NotificationBlock(TypedBlock):
                     json=payload,
                 )
                 if resp.status_code in (200, 202):
-                    return {"status": "success", "channel": "email", "sent": True}
-                return {"status": "error", "error": f"SendGrid error: {resp.status_code}"}
+                    return {"status": "success", "channel": "email", "sent": True,
+                            "http_status": resp.status_code,
+                            "message_id": resp.headers.get("X-Message-Id")}
+                return {"status": "error", "channel": "email", "sent": False,
+                        "http_status": resp.status_code, "error": f"SendGrid error: {resp.status_code}"}
         except Exception as e:
-            return {"status": "error", "error": f"SendGrid failed: {e}"}
-
-    async def _send_smtp(self, to: str, subject: str, body: str, html: str) -> Dict:
-        host = self.config.get("smtp_host")
-        port = self.config.get("smtp_port", 587)
-        user = self.config.get("smtp_user")
-        password = self.config.get("smtp_pass")
-        from_email = self.config.get("default_from_email")
-
-        if not host:
-            return {"status": "error", "error": "SMTP not configured (set SMTP_HOST or SENDGRID_API_KEY)", "error_kind": UNAVAILABLE}
-
-        try:
-            import aiosmtplib
-            from email.mime.text import MIMEText
-            from email.mime.multipart import MIMEMultipart
-
-            msg = MIMEMultipart("alternative")
-            msg["Subject"] = subject
-            msg["From"] = from_email
-            msg["To"] = to
-            msg.attach(MIMEText(body, "plain"))
-            if html:
-                msg.attach(MIMEText(html, "html"))
-
-            await aiosmtplib.send(
-                msg,
-                hostname=host,
-                port=port,
-                username=user,
-                password=password,
-                start_tls=True if port == 587 else False,
-            )
-            return {"status": "success", "channel": "email", "sent": True}
-        except ImportError:
-            return {"status": "error", "error": "aiosmtplib not installed. Run: pip install aiosmtplib"}
-        except Exception as e:
-            return {"status": "error", "error": f"SMTP failed: {e}"}
+            return {"status": "error", "channel": "email", "sent": False, "error": f"SendGrid failed: {e}"}
 
     # ── Envelope, delivery record, outbox ─────────────────────────────────────
 
@@ -444,7 +467,9 @@ class NotificationBlock(TypedBlock):
         }
 
     def _list_outbox(self, data: Dict) -> Dict:
-        limit = int(data.get("limit") or 50)
+        limit = data.get("limit", 50)
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            return {"status": "error", "error": "limit must be a positive integer"}
         entries = self._outbox[-limit:]
         return {
             "status": "success",
@@ -625,10 +650,22 @@ class NotificationBlock(TypedBlock):
         if not to:
             return {"status": "error", "channel": "smtp", "sent": False,
                     "error": "to (email) required, or set NOTIFY_SMTP_TO"}
-        raw_addrs = to if isinstance(to, list) else str(to).split(",")
-        to_addrs = [t.strip() for t in raw_addrs if t and t.strip()]
+        return await self._smtp_send(
+            "smtp", data, scheme=scheme, host=host, port=port,
+            user=user, password=password, from_addr=from_addr, to=to,
+        )
 
-        envelope = self._envelope(data, "smtp")
+    async def _smtp_send(self, channel: str, data: Dict, *, scheme: str, host: str, port: int,
+                         user: Optional[str], password: Optional[str], from_addr: str, to: Any) -> Dict:
+        """One SMTP delivery with retries and a delivery record (smtp and email channels)."""
+        import asyncio
+
+        raw_addrs = to if isinstance(to, list) else str(to).split(",")
+        to_addrs = [str(t).strip() for t in raw_addrs if t and str(t).strip()]
+        if not to_addrs:
+            return {"status": "error", "channel": channel, "sent": False, "error": "to (email) required"}
+
+        envelope = self._envelope(data, channel)
         msg = EmailMessage()
         msg["Subject"] = envelope["subject"] or f"[{envelope['source']}] {envelope['event']}"
         msg["From"] = from_addr
@@ -668,50 +705,64 @@ class NotificationBlock(TypedBlock):
                     break  # retrying will not change a policy or auth refusal
             else:
                 record = {
-                    "id": envelope["id"], "channel": "smtp", "mode": "live",
+                    "id": envelope["id"], "channel": channel, "mode": "live",
                     "delivered": True, "attempts": attempts, "target": target,
                     "tls": outcome["tls"], "authenticated": bool(user),
                     "recipients": to_addrs, "refused": outcome["refused"],
                     "sent_at": envelope["sent_at"],
                 }
-                return {"status": "success", "channel": "smtp", "sent": True,
+                return {"status": "success", "channel": channel, "sent": True,
                         "message_id": envelope["id"], "delivery": record}
             if attempt <= self.WEBHOOK_RETRIES and backoff > 0:
                 await asyncio.sleep(backoff * attempt)
 
         record = {
-            "id": envelope["id"], "channel": "smtp", "mode": "live",
+            "id": envelope["id"], "channel": channel, "mode": "live",
             "delivered": False, "attempts": attempts, "target": target,
             "authenticated": False, "recipients": to_addrs,
             "sent_at": envelope["sent_at"], "error": last_error,
         }
-        return {"status": "error", "channel": "smtp", "sent": False,
+        return {"status": "error", "channel": channel, "sent": False,
                 "message_id": envelope["id"], "delivery": record,
                 "error": f"smtp delivery failed after {attempts} attempt(s): {last_error}"}
 
     # ── Slack ──────────────────────────────────────────────────────────────────
 
     async def _send_slack(self, data: Dict) -> Dict:
+        import asyncio
         import httpx
         url = data.get("webhook_url") or self.config.get("slack_webhook_url")
         text = data.get("message") or data.get("text", "")
         blocks = data.get("blocks")
 
         if not url:
-            return {"status": "error", "error": "Slack webhook URL not configured", "error_kind": UNAVAILABLE}
+            return {"status": "error", "channel": "slack", "sent": False,
+                    "error": "Slack webhook URL not configured", "error_kind": UNAVAILABLE}
+        # Slack incoming webhooks are public endpoints: the same public-host
+        # guard as a caller-supplied webhook, whoever supplied the URL.
+        try:
+            url = await asyncio.to_thread(validate_outbound_url, url, False)
+        except UnsafeURLError as e:
+            return {"status": "error", "channel": "slack", "sent": False,
+                    "error": f"unsafe slack webhook url: {e}"}
+        if blocks is not None and not isinstance(blocks, list):
+            return {"status": "error", "channel": "slack", "sent": False,
+                    "error": "blocks must be a list of Slack block objects"}
 
         payload = {"text": text}
         if blocks:
             payload["blocks"] = blocks
 
         try:
-            async with httpx.AsyncClient(timeout=30) as client:
+            async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
                 resp = await client.post(url, json=payload)
                 if resp.status_code == 200 and resp.text == "ok":
-                    return {"status": "success", "channel": "slack", "sent": True}
-                return {"status": "error", "error": f"Slack error: {resp.status_code} {resp.text}"}
+                    return {"status": "success", "channel": "slack", "sent": True, "http_status": 200}
+                return {"status": "error", "channel": "slack", "sent": False,
+                        "http_status": resp.status_code,
+                        "error": f"Slack error: {resp.status_code} {resp.text[:200]}"}
         except Exception as e:
-            return {"status": "error", "error": f"Slack failed: {e}"}
+            return {"status": "error", "channel": "slack", "sent": False, "error": f"Slack failed: {e}"}
 
     # ── Health ─────────────────────────────────────────────────────────────────
 
