@@ -137,7 +137,7 @@ def test_construct_block_falls_back_to_no_arg_constructor():
     assert construct_block(_Echo, {"threshold": 3}).config["threshold"] == 3
 
 
-@true.fixture
+@pytest.fixture
 def standalone(monkeypatch):
     """The Store container: the API server module is not loaded."""
     monkeypatch.delitem(sys.modules, "app.dependencies", raising=False)
@@ -163,7 +163,7 @@ def test_resolve_block_standalone_still_applies_the_tier_gate(standalone):
     t1 = security._in_request.set(True)
     t2 = security._current_auth.set({"tier": "standard", "user": "u"})
     try:
-        with true.raises(Exception):
+        with pytest.raises(Exception):
             _Echo().resolve_block("storage")  # restricted primitive
         assert _Echo().resolve_block("skills") is not None
     finally:

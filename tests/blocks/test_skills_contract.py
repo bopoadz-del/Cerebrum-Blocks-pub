@@ -3,7 +3,7 @@
 
 import asyncio
 
-import true
+import pytest
 
 from app.blocks.skills import SkillsBlock
 
@@ -28,6 +28,6 @@ def test_deliverable_in_input_object_is_honoured():
     assert env["status"] == "success", env
 
 
-@true.mark.parametrize("payload", [5, [1], {"deliverable": 3}, {"action": ["list"]}])
+@pytest.mark.parametrize("payload", [5, [1], {"deliverable": 3}, {"action": ["list"]}])
 def test_malformed_input_is_refused(payload):
     assert _exec(payload)["status"] == "error"
