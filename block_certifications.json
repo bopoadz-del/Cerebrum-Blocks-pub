@@ -24,7 +24,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:48:55Z",
       "expires_at": "2027-03-11T20:48:55Z",
-      "evidence_link": "store-grader-workspace:evidence/auth/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/auth/grade.json"
     },
     {
       "block_id": "aviation_v2",
@@ -46,7 +46,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:54:47Z",
       "expires_at": "2027-03-11T20:54:47Z",
-      "evidence_link": "store-grader-workspace:evidence/aviation_v2/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/aviation_v2/grade.json"
     },
     {
       "block_id": "chat",
@@ -68,7 +68,7 @@
       "reason": "needs KIMI_API_KEY / MOONSHOT_API_KEY, which the sandbox does not hold; recorded not_run, not fail, for a missing key (owner ruling 11 Dec 2026). Other findings follow",
       "graded_at": "2026-12-11T20:49:04Z",
       "expires_at": "2027-03-11T20:49:04Z",
-      "evidence_link": "store-grader-workspace:evidence/chat/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/chat/grade.json"
     },
     {
       "block_id": "config",
@@ -90,7 +90,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:49:14Z",
       "expires_at": "2027-03-11T20:49:14Z",
-      "evidence_link": "store-grader-workspace:evidence/config/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/config/grade.json"
     },
     {
       "block_id": "context_broker",
@@ -112,7 +112,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:49:20Z",
       "expires_at": "2027-03-11T20:49:20Z",
-      "evidence_link": "store-grader-workspace:evidence/context_broker/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/context_broker/grade.json"
     },
     {
       "block_id": "education_v2",
@@ -134,7 +134,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:55:00Z",
       "expires_at": "2027-03-11T20:55:00Z",
-      "evidence_link": "store-grader-workspace:evidence/education_v2/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/education_v2/grade.json"
     },
     {
       "block_id": "event_bus",
@@ -156,7 +156,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:49:27Z",
       "expires_at": "2027-03-11T20:49:27Z",
-      "evidence_link": "store-grader-workspace:evidence/event_bus/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/event_bus/grade.json"
     },
     {
       "block_id": "failover",
@@ -178,7 +178,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:49:49Z",
       "expires_at": "2027-03-11T20:49:49Z",
-      "evidence_link": "store-grader-workspace:evidence/failover/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/failover/grade.json"
     },
     {
       "block_id": "finance_v2",
@@ -200,7 +200,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:53:15Z",
       "expires_at": "2027-03-11T20:53:15Z",
-      "evidence_link": "store-grader-workspace:evidence/finance_v2/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/finance_v2/grade.json"
     },
     {
       "block_id": "formula_executor_v2",
@@ -222,7 +222,7 @@
       "reason": "needs KIMI_API_KEY (code-generating LLM), which the sandbox does not hold; recorded not_run, not fail, for a missing key (owner ruling 11 Dec 2026). Other findings follow || b.clean_sandbox: needs KIMI_API_KEY (code-generating LLM) which the clean sandbox does not provide: Code generation failed: MOONSHOT_API_KEY not configured || c.real_inputs: needs KIMI_API_KEY (code-generating LLM); observed: slab_volume: status=error {\"status\": \"error\", \"error\": \"Code generation failed: MOONSHOT_API_KEY not configured\", \"generated_code\": \"\", \"traceback\": \"Code generation failed: MOONSHOT_API_KEY not configured\", \"error_type\": \"Run | rebar_mass: status=error {\"status\": \"error\", \"error\": \"Code generation failed: MOONSHOT_API_KEY not configured\", \"generated_code\": \"\", \"traceback\": \"Code generation failed",
       "graded_at": "2026-12-11T20:52:21Z",
       "expires_at": "2027-03-11T20:52:21Z",
-      "evidence_link": "store-grader-workspace:evidence/formula_executor_v2/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/formula_executor_v2/grade.json"
     },
     {
       "block_id": "hotel_v2",
@@ -244,7 +244,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:53:27Z",
       "expires_at": "2027-03-11T20:53:27Z",
-      "evidence_link": "store-grader-workspace:evidence/hotel_v2/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/hotel_v2/grade.json"
     },
     {
       "block_id": "image",
@@ -266,7 +266,7 @@
       "reason": "needs KIMI_API_KEY (vision description), which the sandbox does not hold; recorded not_run, not fail, for a missing key (owner ruling 11 Dec 2026). Other findings follow || c.real_inputs: needs tesseract-ocr, KIMI_API_KEY (vision description); observed: text_scan: expected extracted_text contains 'SITE DIARY'",
       "graded_at": "2026-12-11T20:53:02Z",
       "expires_at": "2027-03-11T20:53:02Z",
-      "evidence_link": "store-grader-workspace:evidence/image/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/image/grade.json"
     },
     {
       "block_id": "kit:aviation",
@@ -278,7 +278,7 @@
       "reason": "a member is not_run, so the kit is not_run: pdf=pass_with_limits, ocr=not_run, chat=not_run, image=not_run, aviation_v2=pass_with_limits, formula_executor_v2=not_run",
       "graded_at": "2026-12-11T20:55:11Z",
       "expires_at": "2027-03-11T20:55:11Z",
-      "evidence_link": "store-grader-workspace:evidence/kit_aviation/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/kit_aviation/grade.json"
     },
     {
       "block_id": "kit:education",
@@ -290,7 +290,7 @@
       "reason": "a member is not_run, so the kit is not_run: pdf=pass_with_limits, ocr=not_run, chat=not_run, image=not_run, education_v2=pass_with_limits, formula_executor_v2=not_run",
       "graded_at": "2026-12-11T20:55:11Z",
       "expires_at": "2027-03-11T20:55:11Z",
-      "evidence_link": "store-grader-workspace:evidence/kit_education/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/kit_education/grade.json"
     },
     {
       "block_id": "kit:finance",
@@ -302,7 +302,7 @@
       "reason": "a member is not_run, so the kit is not_run: pdf=pass_with_limits, ocr=not_run, chat=not_run, image=not_run, finance_v2=pass_with_limits, formula_executor_v2=not_run",
       "graded_at": "2026-12-11T20:55:11Z",
       "expires_at": "2027-03-11T20:55:11Z",
-      "evidence_link": "store-grader-workspace:evidence/kit_finance/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/kit_finance/grade.json"
     },
     {
       "block_id": "kit:hotel_management",
@@ -314,7 +314,7 @@
       "reason": "a member is not_run, so the kit is not_run: pdf=pass_with_limits, ocr=not_run, chat=not_run, image=not_run, hotel_v2=pass_with_limits, formula_executor_v2=not_run",
       "graded_at": "2026-12-11T20:55:11Z",
       "expires_at": "2027-03-11T20:55:11Z",
-      "evidence_link": "store-grader-workspace:evidence/kit_hotel_management/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/kit_hotel_management/grade.json"
     },
     {
       "block_id": "kit:legal",
@@ -326,7 +326,7 @@
       "reason": "a member is not_run, so the kit is not_run: pdf=pass_with_limits, ocr=not_run, chat=not_run, image=not_run, legal_v2=pass_with_limits, formula_executor_v2=not_run",
       "graded_at": "2026-12-11T20:55:11Z",
       "expires_at": "2027-03-11T20:55:11Z",
-      "evidence_link": "store-grader-workspace:evidence/kit_legal/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/kit_legal/grade.json"
     },
     {
       "block_id": "kit:medical",
@@ -338,7 +338,7 @@
       "reason": "a member is not_run, so the kit is not_run: pdf=pass_with_limits, ocr=not_run, chat=not_run, image=not_run, medical_v2=pass_with_limits, formula_executor_v2=not_run, medical_ehr_connector=not_run",
       "graded_at": "2026-12-11T20:55:11Z",
       "expires_at": "2027-03-11T20:55:11Z",
-      "evidence_link": "store-grader-workspace:evidence/kit_medical/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/kit_medical/grade.json"
     },
     {
       "block_id": "kit:pharma",
@@ -350,7 +350,7 @@
       "reason": "a member is not_run, so the kit is not_run: pdf=pass_with_limits, ocr=not_run, chat=not_run, image=not_run, pharma_v2=pass_with_limits, formula_executor_v2=not_run",
       "graded_at": "2026-12-11T20:55:11Z",
       "expires_at": "2027-03-11T20:55:11Z",
-      "evidence_link": "store-grader-workspace:evidence/kit_pharma/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/kit_pharma/grade.json"
     },
     {
       "block_id": "kit:retail",
@@ -362,7 +362,7 @@
       "reason": "a member is not_run, so the kit is not_run: pdf=pass_with_limits, ocr=not_run, chat=not_run, image=not_run, retail_v2=pass_with_limits, formula_executor_v2=not_run",
       "graded_at": "2026-12-11T20:55:11Z",
       "expires_at": "2027-03-11T20:55:11Z",
-      "evidence_link": "store-grader-workspace:evidence/kit_retail/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/kit_retail/grade.json"
     },
     {
       "block_id": "knowledge",
@@ -384,7 +384,7 @@
       "reason": "needs KIMI_API_KEY (answering LLM), which the sandbox does not hold; recorded not_run, not fail, for a missing key (owner ruling 11 Dec 2026). Other findings follow || c.real_inputs: needs pgvector database, KIMI_API_KEY (answering LLM); observed: ask_cover: expected answer contains '50' | ask_cover: expected len(sources) >= 1 | ask_strength: expected answer contains '40' | ask_strength: expected len(sources) >= 1 || e.clean_refusal: string_instead_of_object: accepted malformed input, status=success",
       "graded_at": "2026-12-11T20:52:45Z",
       "expires_at": "2027-03-11T20:52:45Z",
-      "evidence_link": "store-grader-workspace:evidence/knowledge/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/knowledge/grade.json"
     },
     {
       "block_id": "legal_v2",
@@ -406,7 +406,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:53:51Z",
       "expires_at": "2027-03-11T20:53:51Z",
-      "evidence_link": "store-grader-workspace:evidence/legal_v2/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/legal_v2/grade.json"
     },
     {
       "block_id": "medical_ehr_connector",
@@ -428,7 +428,7 @@
       "reason": "connector with no test account (locked ruling 2) || b.clean_sandbox: needs FHIR_BASE_URL + FHIR credentials which the clean sandbox does not provide: FHIR_BASE_URL not configured || c.real_inputs: needs FHIR_BASE_URL + FHIR credentials; observed: patient_by_id: status=error {\"status\": \"error\", \"error\": \"FHIR_BASE_URL not configured\", \"error_kind\": \"unavailable\", \"auth\": {\"authenticated\": false, \"error\": \"FHIR_BASE_URL not configured\", \"error_kind\": \"unavailable\"}} | observations_for_patient: status=error {\"status\": \"error\", \"error\": \"FHIR_BASE_URL not configured\", \"error_kind\": \"unavailable\", \"auth\": {\"authenticated\": false, \"error\": \"FHIR",
       "graded_at": "2026-12-11T20:54:13Z",
       "expires_at": "2027-03-11T20:54:13Z",
-      "evidence_link": "store-grader-workspace:evidence/medical_ehr_connector/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/medical_ehr_connector/grade.json"
     },
     {
       "block_id": "medical_v2",
@@ -450,7 +450,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:54:01Z",
       "expires_at": "2027-03-11T20:54:01Z",
-      "evidence_link": "store-grader-workspace:evidence/medical_v2/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/medical_v2/grade.json"
     },
     {
       "block_id": "monitoring",
@@ -472,7 +472,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:49:57Z",
       "expires_at": "2027-03-11T20:49:57Z",
-      "evidence_link": "store-grader-workspace:evidence/monitoring/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/monitoring/grade.json"
     },
     {
       "block_id": "notification",
@@ -494,7 +494,7 @@
       "reason": "h.mutation_test: own tests are not green in the grader environment before the fault, so a red after it proves nothing (1 failed, 50 passed in 6.94s) || i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:50:04Z",
       "expires_at": "2027-03-11T20:50:04Z",
-      "evidence_link": "store-grader-workspace:evidence/notification/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/notification/grade.json"
     },
     {
       "block_id": "ocr",
@@ -516,7 +516,7 @@
       "reason": "b.clean_sandbox: needs tesseract-ocr which the clean sandbox does not provide: tesseract unavailable: TesseractNotFoundError: tesseract is not installed or it's not in your PATH. See README file for more information. and no PDF text layer found. Install tesseract-ocr to enable l || c.real_inputs: needs tesseract-ocr; observed: site_diary_scan: status=error {\"status\": \"error\", \"text\": \"\", \"confidence\": 0, \"error\": \"tesseract unavailable: TesseractNotFoundError: tesseract is not installed or it's not in your PATH. See README file for more information. and",
       "graded_at": "2026-12-11T20:51:46Z",
       "expires_at": "2027-03-11T20:51:46Z",
-      "evidence_link": "store-grader-workspace:evidence/ocr/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/ocr/grade.json"
     },
     {
       "block_id": "orchestrator",
@@ -538,7 +538,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:50:16Z",
       "expires_at": "2027-03-11T20:50:16Z",
-      "evidence_link": "store-grader-workspace:evidence/orchestrator/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/orchestrator/grade.json"
     },
     {
       "block_id": "pdf",
@@ -560,7 +560,7 @@
       "reason": "h.mutation_test: own tests are not green in the grader environment before the fault, so a red after it proves nothing (1 failed, 337 passed in 4.02s) || i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:51:36Z",
       "expires_at": "2027-03-11T20:51:36Z",
-      "evidence_link": "store-grader-workspace:evidence/pdf/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/pdf/grade.json"
     },
     {
       "block_id": "pharma_v2",
@@ -582,7 +582,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:54:37Z",
       "expires_at": "2027-03-11T20:54:37Z",
-      "evidence_link": "store-grader-workspace:evidence/pharma_v2/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/pharma_v2/grade.json"
     },
     {
       "block_id": "queue",
@@ -604,7 +604,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:50:27Z",
       "expires_at": "2027-03-11T20:50:27Z",
-      "evidence_link": "store-grader-workspace:evidence/queue/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/queue/grade.json"
     },
     {
       "block_id": "retail_v2",
@@ -626,7 +626,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:53:40Z",
       "expires_at": "2027-03-11T20:53:40Z",
-      "evidence_link": "store-grader-workspace:evidence/retail_v2/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/retail_v2/grade.json"
     },
     {
       "block_id": "skills",
@@ -648,7 +648,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:50:36Z",
       "expires_at": "2027-03-11T20:50:36Z",
-      "evidence_link": "store-grader-workspace:evidence/skills/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/skills/grade.json"
     },
     {
       "block_id": "storage",
@@ -670,7 +670,7 @@
       "reason": "h.mutation_test: own tests are not green in the grader environment before the fault, so a red after it proves nothing (1 failed, 65 passed in 4.54s) || i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:50:43Z",
       "expires_at": "2027-03-11T20:50:43Z",
-      "evidence_link": "store-grader-workspace:evidence/storage/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/storage/grade.json"
     },
     {
       "block_id": "traffic_manager",
@@ -692,7 +692,7 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:50:53Z",
       "expires_at": "2027-03-11T20:50:53Z",
-      "evidence_link": "store-grader-workspace:evidence/traffic_manager/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/traffic_manager/grade.json"
     },
     {
       "block_id": "vector",
@@ -714,7 +714,7 @@
       "reason": "rag: not_run: the 25/75 test set is not defined for the grader",
       "graded_at": "2026-12-11T20:51:04Z",
       "expires_at": "2027-03-11T20:51:04Z",
-      "evidence_link": "store-grader-workspace:evidence/vector/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/vector/grade.json"
     },
     {
       "block_id": "vector_search",
@@ -736,7 +736,7 @@
       "reason": "rag: not_run: the 25/75 test set is not defined for the grader",
       "graded_at": "2026-12-11T20:51:11Z",
       "expires_at": "2027-03-11T20:51:11Z",
-      "evidence_link": "store-grader-workspace:evidence/vector_search/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/vector_search/grade.json"
     },
     {
       "block_id": "workflow",
@@ -758,7 +758,13 @@
       "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
       "graded_at": "2026-12-11T20:51:29Z",
       "expires_at": "2027-03-11T20:51:29Z",
-      "evidence_link": "store-grader-workspace:evidence/workflow/grade.json"
+      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/workflow/grade.json"
     }
-  ]
+  ],
+  "evidence_archive": {
+    "location": "Google Drive: STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz",
+    "drive_file_id": "1dcb2m_OylWRkVUbqjZd2Rs7dtGq6vYMN",
+    "sha256": "b7ec1ed4cff47456b1769457b0e9d943db95839a2e2adcd0dc1d39c15af437d3",
+    "note": "Private to the owner; holds the test sets, so it is never stored in this repo or shown to block authors."
+  }
 }
