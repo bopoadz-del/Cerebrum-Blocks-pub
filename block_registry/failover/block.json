@@ -20,6 +20,42 @@
       "type": "json"
     },
     {
+      "description": "Primary block to run (a block name); required unless 'chain' is given",
+      "name": "block",
+      "required": false,
+      "required_unless": [
+        "chain"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Fallback blocks, in order, tried after the primary; without it (and without a registered chain) the primary runs alone",
+      "name": "chain",
+      "required": false,
+      "required_unless": [
+        "block"
+      ],
+      "type": "array"
+    },
+    {
+      "description": "Input passed to whichever block in the chain runs",
+      "name": "payload",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Params passed to every block in the chain",
+      "name": "params",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-attempt timeout in milliseconds (default 10000)",
+      "name": "timeout_ms",
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": 5,
       "description": "Per-call override of the block setting 'circuit_breaker_threshold'",
       "name": "circuit_breaker_threshold",
@@ -85,6 +121,31 @@
       "label": "Structured input payload",
       "name": "input",
       "widget": "json"
+    },
+    {
+      "label": "Block",
+      "name": "block",
+      "widget": "text"
+    },
+    {
+      "label": "Chain",
+      "name": "chain",
+      "widget": "json"
+    },
+    {
+      "label": "Payload",
+      "name": "payload",
+      "widget": "json"
+    },
+    {
+      "label": "Params",
+      "name": "params",
+      "widget": "json"
+    },
+    {
+      "label": "Timeout Ms",
+      "name": "timeout_ms",
+      "widget": "number"
     },
     {
       "label": "Circuit Breaker Threshold",

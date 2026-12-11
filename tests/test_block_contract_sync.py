@@ -227,3 +227,45 @@ def test_dispatch_default_is_what_the_code_falls_back_to(block_id):
         assert entry.get("default") == expected
     else:
         assert "default" not in entry
+
+
+# -- fields of the input object (ui_schema['input_fields']) -------------------
+
+
+def _probe_class(tmp_path, monkeypatch, body: str):
+    import importlib.util
+    import sys as _sys
+
+    path = tmp_path / "probe_block_mod.py"
+    path.write_text(
+        "from app.core.universal_base import UniversalBlock\n"
+        "class Probe(UniversalBlock):\n"
+        "    name = 'probe'\n"
+        "    version = '1.2.3'\n"
+        "    ui_schema = {'input': {'type': 'json'}, 'input_fields': [\n"
+        "        {'name': 'alpha', 'type': 'string', 'required': True, 'label': 'Alpha'},\n"
+        "        {'name': 'beta', 'type': 'array', 'label': 'Beta', 'actions': ['x']},\n"
+        "        {'name': 'gamma', 'type': 'number', 'label': 'Never read'},\n"
+        "    ]}\n"
+        + body,
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(_sys, "dont_write_bytecode", True)
+    spec = importlib.util.spec_from_file_location("probe_block_mod", path)
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(_sys.modules, "probe_block_mod", module)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(GEN, "_load_class", lambda block_id: module.Probe)
+    return module.Probe
+
+
+def test_input_fields_are_declared_only_when_the_code_reads_them(tmp_path, monkeypatch):
+    _probe_class(tmp_path, monkeypatch,
+                 "    async def process(self, input_data, params=None):\n"
+                 "        return {'a': input_data.get('alpha'), 'b': input_data['beta']}\n")
+    derived = GEN.derive("probe", {"inputs": [], "outputs": []})
+    inputs = {i["name"]: i for i in derived["inputs"]}
+    assert inputs["alpha"]["required"] is True and inputs["alpha"]["type"] == "string"
+    assert inputs["beta"]["actions"] == ["x"] and inputs["beta"]["type"] == "array"
+    assert "gamma" not in inputs  # documented but never read: not a contract
+    assert [w["name"] for w in derived["ui_schema"]] == [i["name"] for i in derived["inputs"]]

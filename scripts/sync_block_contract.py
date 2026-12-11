@@ -340,6 +340,37 @@ def schema_fields(schema: Any) -> List[Tuple[str, bool, Optional[str]]]:
     return []
 
 
+#: Keys of a ``ui_schema['input_fields']`` entry carried into the manifest.
+FIELD_KEYS = ("options", "default", "actions", "required_for", "required_unless")
+
+
+def input_fields(cls) -> List[Dict[str, Any]]:
+    """Manifest inputs for the fields of the block's input object, from
+    ``ui_schema['input_fields']``: name, type, required flag, description,
+    and -- where the entry gives them -- options, default, the actions the
+    field applies to (``actions``), the actions that need it
+    (``required_for``) and the fields that stand in for it
+    (``required_unless``)."""
+    ui = getattr(cls, "ui_schema", None)
+    entries = (ui.get("input_fields") if isinstance(ui, dict) else None) or []
+    out = []
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+            continue
+        ftype = entry.get("type") or "json"
+        field = {
+            "name": entry["name"],
+            "type": {"object": "json", "list": "array", "integer": "number"}.get(ftype, ftype),
+            "required": bool(entry.get("required", False)),
+            "description": entry.get("label") or entry.get("description") or _label(entry["name"]),
+        }
+        for key in FIELD_KEYS:
+            if key in entry:
+                field[key] = list(entry[key]) if isinstance(entry[key], tuple) else entry[key]
+        out.append(field)
+    return out
+
+
 def dispatch(cls) -> Tuple[Optional[str], List[str]]:
     """The key a caller uses to pick what the block does, and its options."""
     for attr, key in (("ACTIONS", "action"), ("OPERATIONS", "operation")):
@@ -407,6 +438,13 @@ def derive(block_id: str, manifest: Dict[str, Any]) -> Dict[str, Any]:
     payload = carried("input", type="json",
                       description="The request payload; its fields may also be passed individually")
     add(payload)
+
+    # The fields of the input object the block documents in
+    # ``ui_schema['input_fields']`` -- declared only when its code reads them.
+    for field in input_fields(cls):
+        if field["name"] not in facts["data_keys"]:
+            continue
+        add(field)
 
     for name, required, ftype in in_fields:
         entry = carried(name, type=ftype or "json")

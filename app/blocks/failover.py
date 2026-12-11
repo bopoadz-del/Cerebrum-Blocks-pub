@@ -40,11 +40,19 @@ class FailoverBlock(UniversalBlock):
         'output': {'type': 'json', 'fields': [{'name': 'result', 'type': 'json', 'label': 'Failover result'}]},
         'params': [],
         'input_fields': [
-            {'name': 'block', 'type': 'string', 'label': 'Primary block'},
-            {'name': 'chain', 'type': 'json', 'label': 'Fallback blocks, in order (primary first)'},
-            {'name': 'payload', 'type': 'json', 'label': 'Execution payload'},
-            {'name': 'params', 'type': 'json', 'label': 'Params for every block in the chain'},
-            {'name': 'timeout_ms', 'type': 'number', 'label': 'Per-attempt timeout (ms)'},
+            {'name': 'block', 'type': 'string', 'required': False,
+             'required_unless': ['chain'],
+             'label': "Primary block to run (a block name); required unless 'chain' is given"},
+            {'name': 'chain', 'type': 'array', 'required': False,
+             'required_unless': ['block'],
+             'label': "Fallback blocks, in order, tried after the primary; without it "
+                      "(and without a registered chain) the primary runs alone"},
+            {'name': 'payload', 'type': 'json', 'required': False,
+             'label': 'Input passed to whichever block in the chain runs'},
+            {'name': 'params', 'type': 'json', 'required': False,
+             'label': 'Params passed to every block in the chain'},
+            {'name': 'timeout_ms', 'type': 'number', 'required': False,
+             'label': 'Per-attempt timeout in milliseconds (default 10000)'},
         ],
         'quick_actions': [],
     }
@@ -57,10 +65,6 @@ class FailoverBlock(UniversalBlock):
         # Circuit breaker state per option: consecutive failures, open-until.
         self._failures: Dict[str, int] = {}
         self._open_until: Dict[str, float] = {}
-    
-    async def _legacy_initialize(self):
-        """Initialize failover"""
-        return True
     
     def register_chain(self, block_name: str, chain_config: Dict):
         """
@@ -115,10 +119,10 @@ class FailoverBlock(UniversalBlock):
         elif block_name and block_name.strip() in self.chains:
             chain = list(self.chains[block_name.strip()]["chain"])
         elif block_name:
-            return self._refuse(
-                f"No failover chain registered for {block_name}: pass 'chain' "
-                "(the primary block followed by its fallbacks)"
-            )
+            # No fallbacks declared or registered: the primary runs alone,
+            # still under the timeout and circuit breaker; the result says
+            # there was nothing to fail over to.
+            chain = [block_name.strip()]
         else:
             return self._refuse("failover requires 'block' or 'chain'")
         if self.name in chain:
@@ -231,6 +235,7 @@ class FailoverBlock(UniversalBlock):
                 return {
                     "used": option,
                     "chain": list(chain),
+                    "fallbacks": list(chain[1:]),
                     "attempt": index + 1,
                     "failed_over": index > 0,
                     "attempts": attempts,
@@ -248,6 +253,7 @@ class FailoverBlock(UniversalBlock):
         return self._refuse(
             "failover_exhausted",
             chain=list(chain),
+            fallbacks=list(chain[1:]),
             attempts=attempts,
             last_error=next((a.get("error") or a.get("reason") for a in reversed(attempts)), None),
         )
