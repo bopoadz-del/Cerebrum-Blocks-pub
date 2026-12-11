@@ -161,25 +161,23 @@ class OCRBlock(TypedBlock):
         # goes through this plaintext path. No-op for plaintext / legacy files.
         from app.core.file_crypto import open_plaintext
         with open_plaintext(image_path) as image_path:
-            kind, problem = _sniff_ocr_input(image_path)
+            _, problem = _sniff_ocr_input(image_path)
             if problem:
                 return {"status": "error", "text": "", "confidence": 0, "error": problem}
-            return await self._process_image(image_path, {**params, "_kind": kind})
+            return await self._process_image(image_path, params)
 
     async def _process_image(self, image_path: str, params: Dict) -> Dict:
         """Run OCR on a plaintext image/PDF path (post-decryption)."""
         preprocess = params.get("preprocess", self.config.get("preprocess", True))
-        kind = params.get("_kind") or _sniff_ocr_input(image_path)[0]
 
         # Detect coloured markup / redlines BEFORE preprocessing greys the image
         # out (Roadmap V2 · Epic 5). Annotated regions are flagged, not mangled
         # into the extracted text.
-        markup = self._detect_markup(image_path, is_pdf=kind == "pdf")
+        markup = self._detect_markup(image_path)
 
         # Detect if input is a PDF and convert pages to images
         prepare_errors: list = []
-        page_images = self._prepare_images(image_path, preprocess, errors=prepare_errors,
-                                           is_pdf=kind == "pdf")
+        page_images = self._prepare_images(image_path, preprocess, errors=prepare_errors)
         if not page_images:
             reason = "; ".join(prepare_errors) or "no pages produced"
             return {"status": "error", "text": "", "confidence": 0,
@@ -321,7 +319,7 @@ class OCRBlock(TypedBlock):
             from PIL import Image
 
             if is_pdf is None:
-                is_pdf = file_path.lower().endswith(".pdf")
+                is_pdf = _sniff_ocr_input(file_path)[0] == "pdf"
             if is_pdf:
                 import fitz  # PyMuPDF
                 doc = fitz.open(file_path)
@@ -353,7 +351,8 @@ class OCRBlock(TypedBlock):
         from PIL import Image
         
         if is_pdf is None:
-            is_pdf = file_path.lower().endswith(".pdf")
+            # What the file is comes from its bytes, never from its name.
+            is_pdf = _sniff_ocr_input(file_path)[0] == "pdf"
         if not is_pdf:
             # Try to open as image; if it fails, try as PDF via PyMuPDF
             try:

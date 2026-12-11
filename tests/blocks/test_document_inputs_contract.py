@@ -224,3 +224,19 @@ def test_the_input_adapter_keeps_raw_bytes_raw_only_for_file_blocks():
 async def test_pdf_refuses_empty_raw_bytes_through_execute():
     env = await PDFBlock().execute(b"", {})
     assert env["status"] == "error"
+
+
+def test_ocr_markup_and_pages_follow_the_content_not_the_name(tmp_path):
+    """A PDF whose name says .png is still rendered as a PDF: its redline is
+    found and its pages are rasterised, with no is_pdf hint from the caller."""
+    import fitz
+
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "Drawing note")
+    page.draw_rect(fitz.Rect(100, 200, 400, 400), color=(1, 0, 0), fill=(1, 0, 0))
+    path = tmp_path / "scan.png"
+    doc.save(str(path))
+    block = OCRBlock()
+    assert block._detect_markup(str(path))["has_markup"] is True
+    assert len(block._prepare_images(str(path), False)) == 1
