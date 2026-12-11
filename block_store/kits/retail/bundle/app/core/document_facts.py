@@ -615,6 +615,19 @@ def _prose_label(raw: str) -> str:
     return " ".join(words)
 
 
+def _after_period_word(text: str, start: int) -> bool:
+    """Whether the number at ``start`` follows a word that makes it a period
+    ("in", "during", "for", "throughout", "since", a month, "FY", "Q3"...)."""
+    return bool(re.search(r"(?i)\b(?:" + _MONTH_NAME + r"|q[1-4]|h[12]|fy|cy|year|in|for|during|throughout|over|"
+                          r"across|through|since|until|till|as\s+(?:at|of))\s*'?$", text[max(0, start - 40):start]))
+
+
+def _year_of_period(text: str, start: int) -> bool:
+    """Whether a four-digit calendar year starting at ``start`` names a
+    period ("during 2031", "in FY2030") rather than counting something."""
+    return bool(re.match(r"(?:19|20)\d{2}(?![\d,.])", text[start:start + 5])) and _after_period_word(text, start)
+
+
 def _starts_date(text: str, start: int) -> bool:
     """Whether a date starts at ``start`` ("31 December 2024", "12/03/2025")."""
     date = parse_date(text[start:start + 40])
@@ -671,7 +684,7 @@ def _event_figures(sentence: str) -> List[Dict[str, Any]]:
     figures = []
     for m in _PASSIVE_COUNT.finditer(sentence):
         number = parse_number(sentence, m.start("n"))
-        if number is None or _starts_date(sentence, m.start("n")):
+        if number is None or _starts_date(sentence, m.start("n")) or _year_of_period(sentence, m.start("n")):
             continue
         if not m.group("aux"):
             # "1,632 students graduated": the thing counted, then what it did
@@ -684,7 +697,7 @@ def _event_figures(sentence: str) -> List[Dict[str, Any]]:
         figures.append(_figure(label, number, "prose", sentence))
     for m in _TIMELY_COUNT.finditer(sentence):
         number = parse_number(sentence, m.start("n"))
-        if number is None or _starts_date(sentence, m.start("n")):
+        if number is None or _starts_date(sentence, m.start("n")) or _year_of_period(sentence, m.start("n")):
             continue
         noun = _count_label(m.group("noun"), "", passive=False)
         verb = "" if m.group("verb") in ("were", "was") else m.group("verb")
@@ -693,7 +706,8 @@ def _event_figures(sentence: str) -> List[Dict[str, Any]]:
         figures.append(_figure(label, number, "prose", sentence))
     for m in _COUNT_IS.finditer(sentence):
         number = parse_number(sentence, m.start("n"))
-        if number is None or _starts_date(sentence, m.start("n")) or re.match(r"[a-z]+ed$", m.group("noun")):
+        if number is None or _starts_date(sentence, m.start("n")) or _year_of_period(sentence, m.start("n")) \
+                or re.match(r"[a-z]+ed$", m.group("noun")):
             continue
         label = _count_label(m.group("noun"), "", passive=False).strip()
         if label and not number.get("unit"):
@@ -1195,13 +1209,24 @@ def _expand(label: str) -> str:
     return " ".join(_ABBREVIATIONS.get(w, w) for w in label.split())
 
 
+#: A period a label names by its year: "in 2031", "for FY2030", "during Q2
+#: 2029", "as at March 2032". It says when the figure applies; it is neither
+#: a qualifier nor the figure itself.
+_LABEL_PERIOD = re.compile(
+    r"\b(?:(?:as|in|for|during|over|across|through|throughout|at|to|since|until|till)\s+)+(?:the\s+)?"
+    r"(?:(?:calendar|financial|fiscal|full)\s+)?(?:year\s+)?(?:(?:q[1-4]|h[12]|fy|cy|jan(?:uary)?|feb(?:ruary)?|"
+    r"mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|"
+    r"dec(?:ember)?)\s*)?(?:fy|cy)?(?:19|20)\d{2}\b")
+
+
 def _label_score(label: str, synonym: str) -> int:
-    nl = _expand(normalize_label(label))
+    full = _expand(normalize_label(label))
+    nl = re.sub(r"\s+", " ", _LABEL_PERIOD.sub(" ", full)).strip()
     ns = _expand(normalize_label(synonym))
     if not nl or not ns:
         return 0
     if nl == ns:
-        return 4
+        return 4 if nl == full else 3
     words = nl.split()
     syn = ns.split()
     if (len(words) == len(syn) <= 3 and sorted(words) == sorted(syn)
@@ -1295,6 +1320,19 @@ _STRICT_GAP = re.compile(
     r"(?:approximately|approx\.?|about|around|some|nearly|almost|roughly|a total of)?\s*$", re.IGNORECASE)
 
 
+def _year_names_period(clause: str, number: Dict[str, Any]) -> bool:
+    """Whether a number read after a metric's name is a calendar year that
+    names the period (or sits in the label before its colon) rather than the
+    metric's value: "for March 2026", "in FY 2031", "during 2030",
+    "in 2029:"."""
+    if not re.fullmatch(r"'?(?:19|20)\d{2}", number["raw"].strip()):
+        return False
+    if _after_period_word(clause, number["start"]):
+        return True
+    # "Flight hours 2031: 4,015", "Revenue, 2030 -- 1.2m": a year in the label
+    return bool(re.match(r"\s*\)?\s*(?:[:=]|[-–—]{1,2}\s)", clause[number["end"]:]))
+
+
 def find_near(text: str, synonyms: Iterable[str], kind: str = "number",
               strict: bool = False) -> Optional[Dict[str, Any]]:
     """A metric stated around its name in running text: ``87.4% occupancy``,
@@ -1337,9 +1375,10 @@ def find_near(text: str, synonyms: Iterable[str], kind: str = "number",
                     return fig
                 continue
             number = parse_number(clause)
-            # "occupancy for March 2026 was 87%": the year names the period
-            while number is not None and re.fullmatch(r"(?:19|20)\d{2}", number["raw"]) and re.search(
-                    r"(?i)\b(?:" + _MONTH_NAME + r"|q[1-4]|h[12]|fy|cy|year)\s*'?$", clause[:number["start"]]):
+            # "occupancy for March 2026 was 87%", "block hours in 2031: 4,015",
+            # "hours flown during 2030 totalled ...": the year names the period
+            # (or is part of the label before its colon); it is not the value
+            while number is not None and _year_names_period(clause, number):
                 number = parse_number(clause, number["end"])
             if number is None or _starts_date(clause, number["start"]):
                 continue

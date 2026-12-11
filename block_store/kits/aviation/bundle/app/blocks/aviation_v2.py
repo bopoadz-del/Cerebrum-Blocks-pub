@@ -503,6 +503,8 @@ class AviationBlockV2(DomainBlockV2):
                                  r"(flight hours|block hours|fh|bh|cycles|fc|landings)\b"
                                  r"(?![ \t]*(?:/[ \t]*(?:day|d)\b|per[ \t]+(?:aircraft[ \t]+(?:per[ \t]+)?)?day\b|"
                                  r"a[ \t]+day\b|each[ \t]+day\b|daily\b))", text, re.IGNORECASE):
+            if df._year_of_period(text, match.start(1)):
+                continue  # "in 2031 flight hours rose": the year names the period
             found.append({
                 "type": "flight_hours",
                 "value": match.group(1).replace(",", ""),
@@ -687,28 +689,50 @@ class AviationBlockV2(DomainBlockV2):
         r"(?i)\b(?:aircraft|airframes?|aeroplanes?|airplanes?|planes?|jets?|helicopters?|freighters?|turboprops?|"
         r"fleet|tails?|utili[sz]ation|utili[sz]ed|block|sorties?|sectors?)\b")
     _COMBINED = re.compile(r"(?i)\b(?:combined|altogether|in aggregate|aggregate|fleet[- ]wide|between them)\b")
+    #: A name of flying time: "Block hours", "flight hours", "hours flown", "FH".
+    _HOURS_LABEL = re.compile(r"(?i)\b(?:(?:flight|block|flying|airborne|revenue)\s+hours?|hours?\s+flown|fh|bh)\b")
+    #: A per-day figure set beside the period it averages, in parentheses,
+    #: after a comma or a dash: "over 31 days (4.6 hours per day)",
+    #: "in the quarter, an average of 5.0 hours a day".
+    _RATE_GLOSS = re.compile(
+        r"(?i)\b(?:days?|weeks?|months?|quarter|year|period|season)\s*(?:\(|,|;|[-–—])\s*(?:i\.?e\.?,?\s+|or\s+|"
+        r"(?:an?\s+|the\s+)?(?:average|mean)\s+(?:of\s+)?|averaging\s+|about\s+|approximately\s+|roughly\s+|"
+        r"some\s+|nearly\s+)*$")
 
     def _sentence_hours(self, sentence: str) -> List[Dict[str, Any]]:
         """Hour figures in one sentence, each marked as a total for the
         period or a per-day rate; hours that are not flying time are left out."""
         out = []
+        labelled = bool(self._HOURS_LABEL.search(sentence))
+        last_total = None  # whether the hour figure before this one is flying time
         for m in self._HOURS_NUM.finditer(sentence):
-            if df._starts_date(sentence, m.start("v")):
+            if df._starts_date(sentence, m.start("v")) or df._year_of_period(sentence, m.start("v")):
                 continue
             before = sentence[max(0, m.start() - 40):m.start()]
             after = sentence[m.end():]
-            if self._NOT_FLYING_BEFORE.search(before) or re.search(r"[-–]\s*$", before):
-                continue
             per_day = self._PER_DAY.match(after)
+            gloss = bool(per_day and self._RATE_GLOSS.search(sentence[:m.start()]))
+            if self._NOT_FLYING_BEFORE.search(before) or re.search(r"[-–]\s*$", before):
+                last_total = False
+                continue
             if not per_day and self._NOT_FLYING_AFTER.match(after):
+                last_total = False
                 continue
             unit = m.group("u").lower().rstrip(".")
             qualified = bool(m.group("q")) or unit in ("fh", "bh")
             if unit == "h" and not (per_day or qualified):
                 continue  # a bare "h" is too thin to be a total of flying time
             flying = qualified or bool(self._FLYING_VERB.search(sentence[:m.start()])) or bool(
-                self._HOURS_FLOWN_AFTER.match(after)) or bool(per_day and (
-                    self._FLYING_VERB.search(sentence) or self._AIRCRAFT_CONTEXT.search(sentence)))
+                self._HOURS_FLOWN_AFTER.match(after))
+            if per_day and not flying:
+                # a daily figure is flying time when its sentence is about
+                # aircraft or flying, or it glosses the period's flying total
+                # ("Block hours: 2,184 over 28 days (78 hours per day)")
+                flying = (last_total if gloss and last_total is not None else
+                          bool(self._FLYING_VERB.search(sentence) or self._AIRCRAFT_CONTEXT.search(sentence)
+                               or labelled))
+            if not per_day:
+                last_total = flying
             if not flying:
                 continue
             value = float(m.group("v").replace(",", ""))
@@ -785,7 +809,10 @@ class AviationBlockV2(DomainBlockV2):
         totals = [(s, h["value"]) for s, found in read for h in found if not h["rate"]]
         candidates = []
         if hours is not None:
-            candidates.append((next((s for s, v in totals if v == hours), None), hours))
+            # the sentence that states the period's hours, as a prose total
+            # or as a labelled figure ("Block hours in 2031: 4,015 ...")
+            candidates.append((next((s for s, v in totals if v == hours), None) or next(
+                (s for s in sentences if self._states_hours(s, hours)), None), hours))
         candidates += [(s, v) for s, v in totals if v != hours]
         for sentence, value in candidates:
             aircraft, basis = fleet, fleet_basis
@@ -807,6 +834,18 @@ class AviationBlockV2(DomainBlockV2):
             result["source"] = "computed_from_document"
             return result
         return None
+
+    def _states_hours(self, sentence: str, hours: float) -> bool:
+        """Whether a sentence names flying time and states ``hours`` as a
+        number ("4,015", "4015", "4,015.0")."""
+        if not self._HOURS_LABEL.search(sentence):
+            return False
+        for m in re.finditer(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\w,]|\.\d)", sentence):
+            if df._year_of_period(sentence, m.start(1)):
+                continue
+            if float(m.group(1).replace(",", "")) == hours:
+                return True
+        return False
 
     def _prose_flight_hours(self, text: str) -> List[Dict[str, Any]]:
         """Totals of flying hours stated in running text ("flew 148 hours")."""
