@@ -82,11 +82,42 @@ def test_non_object_input_is_refused_not_crashed(block, payload):
     assert "input must be an object" in env["result"]["error"]
 
 
-def test_string_input_is_the_content(block):
-    env = _exec(block, "plain text", action="store")
-    assert env["status"] == "success"
+@pytest.mark.parametrize("action", ["store", "retrieve", "delete", "exists", "list"])
+@pytest.mark.parametrize("payload", ["plain text", "file_0123456789abcdef", '"quoted"', "[1, 2]", ""])
+def test_bare_string_input_is_refused_not_stored(block, tmp_path, action, payload):
+    """The declared input is a JSON object; a bare string is the wrong type."""
+    env = _exec(block, payload, action=action)
+    assert env["status"] == "error", env
+    assert "input must be an object" in env["result"]["error"]
+    store = tmp_path / "store"
+    assert not store.exists() or not any(store.iterdir())
+
+
+def test_json_text_of_an_object_is_that_object(block):
+    env = _exec(block, '{"content": "via json text", "filename": "j.txt"}', action="store")
+    assert env["status"] == "success", env
     fid = env["result"]["file_id"]
-    assert _exec(block, {"file_id": fid}, action="retrieve")["result"]["content"] == "plain text"
+    assert _exec(block, {"file_id": fid}, action="retrieve")["result"]["content"] == "via json text"
+
+
+def test_wrong_type_input_through_the_store_adapter_is_an_error(monkeypatch):
+    """The Store adapter raises on an error envelope: a bare string fails the run."""
+    import importlib.util
+
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    spec = importlib.util.spec_from_file_location(
+        "storage_adapter", ROOT / "block_registry" / "storage" / "block.py")
+    adapter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adapter)
+    monkeypatch.setattr(StorageBlock, "default_config",
+                        {**StorageBlock.default_config, "backend": "memory"})
+    with pytest.raises(RuntimeError, match="input must be an object"):
+        adapter.run(input="just a string", action="store")
+
+
+def test_no_hollow_legacy_initialize():
+    """A start-up hook that only returns True is a stub: storage has none."""
+    assert "_legacy_initialize" not in StorageBlock.__dict__
 
 
 def test_unknown_action_is_an_error(block):

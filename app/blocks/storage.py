@@ -56,10 +56,6 @@ class StorageBlock(UniversalBlock):
     def data_dir(self) -> str:
         return str(self.config.get("data_dir") or "./data/storage")
 
-    async def _legacy_initialize(self):
-        """Initialize storage"""
-        return True
-
     @staticmethod
     def _refuse(message: str, **extra) -> Dict[str, Any]:
         return {"status": "error", "error": message, **extra}
@@ -69,10 +65,20 @@ class StorageBlock(UniversalBlock):
         params = params if isinstance(params, dict) else {}
         if input_data is None:
             input_data = {}
-        elif isinstance(input_data, (str, bytes)):
-            # A bare payload is the content to store.
-            input_data = {"content": input_data}
-        elif not isinstance(input_data, dict):
+        elif isinstance(input_data, str):
+            # The declared input is a JSON object; JSON text of an object is
+            # that object, anything else is the wrong type.
+            try:
+                decoded = json.loads(input_data)
+            except ValueError:
+                decoded = None
+            if not isinstance(decoded, dict):
+                return self._refuse(
+                    "input must be an object (got a bare string); pass "
+                    '{"content": ...} to store text'
+                )
+            input_data = decoded
+        if not isinstance(input_data, dict):
             return self._refuse(
                 f"input must be an object (got {type(input_data).__name__})"
             )
