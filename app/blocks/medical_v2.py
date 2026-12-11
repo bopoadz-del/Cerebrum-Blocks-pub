@@ -702,12 +702,25 @@ class MedicalBlockV2(DomainBlockV2):
         r"clonidine|methyldopa|verapamil|diltiazem|minoxidil)\b|\b(?:on|taking) antihypertensives?\b|"
         r"\btreated hypertension\b")
 
+    def _field_labels(self) -> Tuple[str, ...]:
+        """Every label this block reads: in a paragraph that runs its fields
+        together, one field's value ends where the next of them begins."""
+        cached = getattr(type(self), "_FIELD_LABELS", None)
+        if cached is None:
+            cached = tuple({*self._ALLERGY_LABELS, *self._DIAGNOSIS_LABELS, *self._MEDICATION_LABELS,
+                            *self._PROCEDURE_LABELS, *self._CODE_STATUS_LABELS, *self.FACT_ROLES,
+                            *(lab for spec in self.FACT_METRICS.values() for lab in spec["labels"]),
+                            "vitals", "vital signs", "labs", "laboratory", "plan", "assessment", "impression",
+                            "history", "disposition", "follow-up", "condition"})
+            type(self)._FIELD_LABELS = cached
+        return cached
+
     def _labelled_clinical(self, text: str, labels, kind: str) -> List[Dict]:
         """The clinical facts a document lists under its own labels
         ("Allergies: Penicillin (anaphylaxis)", "Secondary Diagnoses: ...",
         a bulleted "Discharge Medications:" section)."""
         found = []
-        for item in df.labelled_items(text, labels):
+        for item in df.labelled_items(text, labels, self._field_labels()):
             value = item["value"]
             entity: Dict[str, Any] = {"type": kind, "value": value, "confidence": 0.9,
                                       "context": "" if getattr(self, "_redacting_phi", True) else item["line"],
@@ -849,7 +862,7 @@ class MedicalBlockV2(DomainBlockV2):
         for m in self._PROSE_DOSE.finditer(text):
             name = m.group("name")
             low = name.lower()
-            if low in self._NOT_DRUG_WORDS or listed(low):
+            if low in self._NOT_DRUG_WORDS or listed(low) or self._in_allergy_statement(text, m.start(), m.end()):
                 continue
             verb = self._GIVING_VERB.search(text[max(0, m.start() - 40):m.start()])
             if not (m.group("route") or m.group("freq") or verb or low in common_meds):
@@ -871,7 +884,8 @@ class MedicalBlockV2(DomainBlockV2):
         for med in common_meds:
             if listed(med):
                 continue
-            match = re.search(rf"\b{med}\b", text_lower)
+            match = next((hit for hit in re.finditer(rf"\b{med}\b", text_lower)
+                          if not self._in_allergy_statement(text, hit.start(), hit.end())), None)
             if match:
                 window = text[match.end():match.end() + 60]
                 metadata = {}
@@ -887,6 +901,30 @@ class MedicalBlockV2(DomainBlockV2):
                               "metadata": metadata})
 
         return self._deduplicate_entities(found)
+
+    _ALLERGY_WORD = re.compile(r"(?i)\b(?:allerg\w*|intoleran\w*|hypersensitiv\w*|adverse (?:drug )?reactions?|"
+                               r"anaphyla\w*)")
+
+    def _in_allergy_statement(self, text: str, start: int, end: int) -> bool:
+        """Is a medicine named at text[start:end] the subject of an allergy
+        ("Allergies: amoxicillin (rash)", "allergic to codeine", "a
+        penicillin allergy") rather than a medicine the patient takes? The
+        allergy wording must be in the same sentence, with no other field's
+        "Label:" between it and the name."""
+        if re.match(r"\s*(?:\([^)]{0,40}\)\s*)?(?:allergy|intolerance|hypersensitivity)\b", text[end:end + 60],
+                    re.IGNORECASE):
+            return True
+        head = text[max(0, start - 200):start]
+        head = re.split(r"[.;\n](?!\d)\s*", head)[-1]
+        hits = list(self._ALLERGY_WORD.finditer(head))
+        if not hits:
+            return False
+        after = head[hits[-1].end():]
+        # the allergy wording introduces a list the name is in
+        if not re.match(r"\s*(?:[:=(\-–]|to\b|includ\w*|consist\w* of\b|are\b|were\b|is\b|was\b)", after,
+                        re.IGNORECASE):
+            return False
+        return not re.search(r"[A-Za-z][\w/-]*\s*:\s", after.lstrip(" \t:"))
 
     def _extract_allergies(self, text: str) -> List[Dict]:
         """Allergies with their reactions: the document's allergy list, and
