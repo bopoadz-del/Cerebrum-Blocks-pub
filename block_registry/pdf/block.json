@@ -26,9 +26,26 @@
       "type": "file"
     },
     {
-      "default": true,
-      "description": "Configuration parameter: extract_tables",
-      "name": "extract_tables",
+      "description": "File Path",
+      "name": "file_path",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Path",
+      "name": "path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Url",
+      "name": "url",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: use_marker",
+      "name": "use_marker",
       "required": false,
       "type": "boolean"
     }
@@ -40,19 +57,33 @@
     {
       "description": "Text",
       "name": "text",
+      "required": true,
       "type": "text"
     },
     {
       "description": "Pages",
       "name": "pages",
+      "required": false,
       "type": "number"
+    },
+    {
+      "description": "Filename",
+      "name": "filename",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Status",
+      "name": "status",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -97,8 +128,23 @@
       "widget": "file"
     },
     {
-      "label": "Extract Tables",
-      "name": "extract_tables",
+      "label": "File Path",
+      "name": "file_path",
+      "widget": "text"
+    },
+    {
+      "label": "Path",
+      "name": "path",
+      "widget": "text"
+    },
+    {
+      "label": "Url",
+      "name": "url",
+      "widget": "text"
+    },
+    {
+      "label": "Use Marker",
+      "name": "use_marker",
       "widget": "toggle"
     }
   ],

@@ -18,13 +18,119 @@
     "block.json": "22509d6d6c72c3b452f0e64a342cdd5aad7b352b63dcacae61482b3de0b89197",
     "block.py": "0ed0a88f184cc0cfd56ff02338a77c8302caffb4300e75019a157db01b28f228"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/education_v2:latest",
+    "type": "docker"
+  },
   "id": "education_v2",
   "inputs": [
     {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "Document text to analyze",
       "name": "text",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Source",
+      "name": "source",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: aid_percentage",
+      "name": "aid_percentage",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: analysis_type",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: average_class_size",
+      "name": "average_class_size",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: completion_rate",
+      "name": "completion_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: confidence_threshold",
+      "name": "confidence_threshold",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: custom_rules",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: document_type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: gpa",
+      "name": "gpa",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: graduation_rate",
+      "name": "graduation_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: include_raw",
+      "name": "include_raw",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Per-call option read by the block: retention_rate",
+      "name": "retention_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: rules",
+      "name": "rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: student_faculty_ratio",
+      "name": "student_faculty_ratio",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: tuition_per_credit",
+      "name": "tuition_per_credit",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -32,8 +138,57 @@
   "never": [],
   "outputs": [
     {
-      "description": "Capability result",
-      "name": "result",
+      "description": "Document Type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Entities",
+      "name": "entities",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Metrics",
+      "name": "metrics",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Financials",
+      "name": "financials",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Compliance Flags",
+      "name": "compliance_flags",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Risk Scores",
+      "name": "risk_scores",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Confidence",
+      "name": "confidence",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Raw Text",
+      "name": "raw_text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
       "type": "json"
     }
   ],
@@ -58,7 +213,99 @@
     "education"
   ],
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Source",
+      "name": "source",
+      "widget": "text"
+    },
+    {
+      "label": "Metadata",
+      "name": "metadata",
+      "widget": "json"
+    },
+    {
+      "label": "Aid Percentage",
+      "name": "aid_percentage",
+      "widget": "json"
+    },
+    {
+      "label": "Analysis Type",
+      "name": "analysis_type",
+      "widget": "text"
+    },
+    {
+      "label": "Average Class Size",
+      "name": "average_class_size",
+      "widget": "json"
+    },
+    {
+      "label": "Completion Rate",
+      "name": "completion_rate",
+      "widget": "json"
+    },
+    {
+      "label": "Confidence Threshold",
+      "name": "confidence_threshold",
+      "widget": "number"
+    },
+    {
+      "label": "Custom Rules",
+      "name": "custom_rules",
+      "widget": "json"
+    },
+    {
+      "label": "Document Type",
+      "name": "document_type",
+      "widget": "text"
+    },
+    {
+      "label": "Gpa",
+      "name": "gpa",
+      "widget": "json"
+    },
+    {
+      "label": "Graduation Rate",
+      "name": "graduation_rate",
+      "widget": "json"
+    },
+    {
+      "label": "Include Raw",
+      "name": "include_raw",
+      "widget": "toggle"
+    },
+    {
+      "label": "Retention Rate",
+      "name": "retention_rate",
+      "widget": "json"
+    },
+    {
+      "label": "Rules",
+      "name": "rules",
+      "widget": "json"
+    },
+    {
+      "label": "Student Faculty Ratio",
+      "name": "student_faculty_ratio",
+      "widget": "json"
+    },
+    {
+      "label": "Tuition Per Credit",
+      "name": "tuition_per_credit",
+      "widget": "json"
+    }
+  ],
+  "version": "2.0",
   "writes": [
     {
       "kind": "caller",

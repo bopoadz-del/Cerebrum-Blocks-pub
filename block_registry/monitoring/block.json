@@ -27,7 +27,7 @@
     },
     {
       "default": "record_call",
-      "description": "Action",
+      "description": "What the block does; one of: record_call, leaderboard, provider_status, recommend, health_report, predictive_failover, add_provider",
       "name": "action",
       "options": [
         "record_call",
@@ -35,31 +35,29 @@
         "provider_status",
         "recommend",
         "health_report",
-        "predictive_failover"
+        "predictive_failover",
+        "add_provider"
       ],
       "required": false,
       "type": "string"
     },
     {
-      "default": [
-        "deepseek",
-        "anthropic"
-      ],
-      "description": "Track Providers",
+      "default": [],
+      "description": "Per-call override of the block setting 'track_providers'",
       "name": "track_providers",
       "required": false,
       "type": "json"
     },
     {
       "default": 100,
-      "description": "Window Size",
+      "description": "Per-call override of the block setting 'window_size'",
       "name": "window_size",
       "required": false,
       "type": "number"
     },
     {
       "default": 0.3,
-      "description": "Prediction Threshold",
+      "description": "Per-call override of the block setting 'prediction_threshold'",
       "name": "prediction_threshold",
       "required": false,
       "type": "number"
@@ -72,11 +70,15 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "config",
+      "memory"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -122,7 +124,8 @@
         "provider_status",
         "recommend",
         "health_report",
-        "predictive_failover"
+        "predictive_failover",
+        "add_provider"
       ],
       "widget": "select"
     },

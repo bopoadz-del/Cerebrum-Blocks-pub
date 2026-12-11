@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Extended-boot skill knowledge block \u2014 parses CEREBRUM_SKILL.md (domain file configurable via skill_file). Not loaded in virgin boot.",
+  "description": "Extended-boot skill knowledge block — parses CEREBRUM_SKILL.md (domain file configurable via skill_file). Not loaded in virgin boot.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ac79c0a68f5b9d6ec02c64f5c85427a1a5e7066b85aa591378f685bb1492640d",
@@ -26,9 +26,28 @@
       "type": "string"
     },
     {
-      "default": "data/CEREBRUM_SKILL.md",
-      "description": "Configuration parameter: skill_file",
-      "name": "skill_file",
+      "description": "What the block does; one of: hints, validation, style, workflow, list, full",
+      "name": "action",
+      "options": [
+        "hints",
+        "validation",
+        "style",
+        "workflow",
+        "list",
+        "full"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The deliverable to answer about (or give it as the input text)",
+      "name": "deliverable",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The workflow to answer about (workflow action)",
+      "name": "workflow",
       "required": false,
       "type": "string"
     }
@@ -38,24 +57,69 @@
   "never": [],
   "outputs": [
     {
-      "description": "Hints",
-      "name": "hints",
-      "type": "object"
+      "description": "success or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
     },
     {
-      "description": "Validation Rules",
-      "name": "validation",
+      "description": "The deliverable the answer is about",
+      "name": "deliverable",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The workflow the answer is about",
+      "name": "workflow",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Workflow pipeline steps",
+      "name": "pipeline",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Blocks recommended for the workflow",
+      "name": "recommended_blocks",
+      "required": false,
       "type": "array"
     },
     {
-      "description": "Style System",
-      "name": "style",
-      "type": "object"
+      "description": "style: the deliverable's style rules",
+      "name": "styles",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "validation: pre-flight checks",
+      "name": "pre_flight",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "list: known deliverables",
+      "name": "deliverables",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "list: known workflows",
+      "name": "workflows",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "full: the skill document",
+      "name": "content",
+      "required": false,
+      "type": "string"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -91,8 +155,26 @@
       "widget": "text"
     },
     {
-      "label": "Skill File",
-      "name": "skill_file",
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "hints",
+        "validation",
+        "style",
+        "workflow",
+        "list",
+        "full"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Deliverable",
+      "name": "deliverable",
+      "widget": "text"
+    },
+    {
+      "label": "Workflow",
+      "name": "workflow",
       "widget": "text"
     }
   ],

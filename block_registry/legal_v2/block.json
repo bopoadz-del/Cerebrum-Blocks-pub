@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Legal document analysis with typed input/output \u2014 extracts entities, clauses, risks, and compliance flags from contracts and pleadings",
+  "description": "Legal document analysis with typed input/output — extracts entities, clauses, risks, and compliance flags from contracts and pleadings",
   "digests": {
     "block.json": "e685ccae1afcb95cb368b574ab1ef5a00f40c6d0780668e914bde65c4a7ff132",
     "block.py": "500050a84db8562e16f3736631be8902e6daef93211d51ac93c0a94833b11293"
@@ -19,11 +19,40 @@
       "type": "string"
     },
     {
-      "default": 0.85,
+      "description": "Text",
+      "name": "text",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Source",
+      "name": "source",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: analysis_type",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
       "description": "Configuration parameter: confidence_threshold",
       "name": "confidence_threshold",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: custom_rules",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
     },
     {
       "default": "contract",
@@ -31,6 +60,18 @@
       "name": "document_type",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: include_raw",
+      "name": "include_raw",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Per-call option read by the block: rules",
+      "name": "rules",
+      "required": false,
+      "type": "array"
     }
   ],
   "layer": 3,
@@ -38,24 +79,52 @@
   "never": [],
   "outputs": [
     {
+      "description": "Document Type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
       "description": "Entities",
       "name": "entities",
+      "required": false,
       "type": "object"
     },
     {
       "description": "Legal analysis",
       "name": "legal_analysis",
+      "required": false,
       "type": "object"
     },
     {
       "description": "Compliance flags",
       "name": "compliance_flags",
+      "required": false,
       "type": "object"
     },
     {
       "description": "Risk scores",
       "name": "risk_scores",
+      "required": false,
       "type": "object"
+    },
+    {
+      "description": "Confidence",
+      "name": "confidence",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Raw Text",
+      "name": "raw_text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
@@ -93,17 +162,52 @@
       "widget": "textarea"
     },
     {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Source",
+      "name": "source",
+      "widget": "text"
+    },
+    {
+      "label": "Metadata",
+      "name": "metadata",
+      "widget": "json"
+    },
+    {
+      "label": "Analysis Type",
+      "name": "analysis_type",
+      "widget": "text"
+    },
+    {
       "label": "Confidence Threshold",
       "name": "confidence_threshold",
       "widget": "number"
     },
     {
+      "label": "Custom Rules",
+      "name": "custom_rules",
+      "widget": "json"
+    },
+    {
       "label": "Document Type",
       "name": "document_type",
       "widget": "text"
+    },
+    {
+      "label": "Include Raw",
+      "name": "include_raw",
+      "widget": "toggle"
+    },
+    {
+      "label": "Rules",
+      "name": "rules",
+      "widget": "json"
     }
   ],
-  "version": "2.0.0",
+  "version": "2.0",
   "writes": [
     {
       "kind": "caller",

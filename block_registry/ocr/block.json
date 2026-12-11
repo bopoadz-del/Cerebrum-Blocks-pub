@@ -26,13 +26,22 @@
       "type": "file"
     },
     {
-      "default": [
-        "en"
-      ],
-      "description": "Configuration parameter: languages",
-      "name": "languages",
+      "description": "File Path",
+      "name": "file_path",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Path",
+      "name": "path",
       "required": false,
-      "type": "array"
+      "type": "string"
+    },
+    {
+      "description": "Url",
+      "name": "url",
+      "required": false,
+      "type": "string"
     },
     {
       "default": true,
@@ -43,14 +52,14 @@
     },
     {
       "default": true,
-      "description": "Configuration parameter: deskew",
+      "description": "Per-call override of the block setting 'deskew'",
       "name": "deskew",
       "required": false,
       "type": "boolean"
     },
     {
       "default": 1.5,
-      "description": "Configuration parameter: contrast_factor",
+      "description": "Per-call override of the block setting 'contrast_factor'",
       "name": "contrast_factor",
       "required": false,
       "type": "number"
@@ -63,19 +72,63 @@
     {
       "description": "Extracted Text",
       "name": "text",
+      "required": true,
       "type": "text"
     },
     {
       "description": "Confidence",
       "name": "confidence",
+      "required": false,
       "type": "percentage"
+    },
+    {
+      "description": "Quality",
+      "name": "quality",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Has Markup",
+      "name": "has_markup",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Markup",
+      "name": "markup",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Word Count",
+      "name": "word_count",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Engine",
+      "name": "engine",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Preprocessed",
+      "name": "preprocessed",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Status",
+      "name": "status",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -125,9 +178,19 @@
       "widget": "file"
     },
     {
-      "label": "Languages",
-      "name": "languages",
-      "widget": "json"
+      "label": "File Path",
+      "name": "file_path",
+      "widget": "text"
+    },
+    {
+      "label": "Path",
+      "name": "path",
+      "widget": "text"
+    },
+    {
+      "label": "Url",
+      "name": "url",
+      "widget": "text"
     },
     {
       "label": "Preprocess",

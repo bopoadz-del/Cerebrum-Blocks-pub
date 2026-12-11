@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Local image analysis \u2014 metadata + OCR (no cloud vision)",
+  "description": "Local image analysis — metadata + OCR (no cloud vision)",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "c634818904fabf4f4587fb580245abf16c618a8f1c0e9a29930763123efbcbd4",
@@ -18,6 +18,21 @@
       "name": "input",
       "required": false,
       "type": "file"
+    },
+    {
+      "description": "What the block does; one of: analyze, construction, metadata, extract_text, detect_objects, detect, detection",
+      "name": "operation",
+      "options": [
+        "analyze",
+        "construction",
+        "metadata",
+        "extract_text",
+        "detect_objects",
+        "detect",
+        "detection"
+      ],
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -27,24 +42,27 @@
     {
       "description": "Analysis",
       "name": "description",
+      "required": false,
       "type": "markdown"
     },
     {
       "description": "Text",
       "name": "extracted_text",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Metadata",
       "name": "metadata",
+      "required": false,
       "type": "object"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -83,6 +101,20 @@
       "label": "Upload image to analyze...",
       "name": "input",
       "widget": "file"
+    },
+    {
+      "label": "Operation",
+      "name": "operation",
+      "options": [
+        "analyze",
+        "construction",
+        "metadata",
+        "extract_text",
+        "detect_objects",
+        "detect",
+        "detection"
+      ],
+      "widget": "select"
     }
   ],
   "version": "3.0",

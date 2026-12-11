@@ -20,8 +20,24 @@
       "type": "json"
     },
     {
+      "description": "What the block does; one of: get_context, get, set_context, set, merge_context, merge, clear_context, clear",
+      "name": "action",
+      "options": [
+        "get_context",
+        "get",
+        "set_context",
+        "set",
+        "merge_context",
+        "merge",
+        "clear_context",
+        "clear"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": 3600,
-      "description": "Configuration parameter: default_ttl",
+      "description": "Per-call override of the block setting 'default_ttl'",
       "name": "default_ttl",
       "required": false,
       "type": "number"
@@ -32,28 +48,52 @@
   "never": [],
   "outputs": [
     {
-      "description": "Memory",
+      "description": "success or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The session the context belongs to",
+      "name": "session_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The session's context after the action",
       "name": "memory",
+      "required": false,
       "type": "json"
     },
     {
-      "description": "Drive Files",
-      "name": "drive_files",
-      "type": "json"
+      "description": "Storage key written by set",
+      "name": "key",
+      "required": false,
+      "type": "string"
     },
     {
-      "description": "Chat History",
-      "name": "chat_history",
-      "type": "json"
+      "description": "set: whether the context was stored",
+      "name": "stored",
+      "required": false,
+      "type": "boolean"
     },
     {
-      "description": "Construction Data",
-      "name": "construction_data",
-      "type": "json"
+      "description": "merge: whether the fields were merged",
+      "name": "merged",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "clear: whether a stored context was deleted",
+      "name": "cleared",
+      "required": false,
+      "type": "boolean"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "memory"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -85,6 +125,21 @@
       "label": "{\"action\": \"get_context\", \"session_id\": \"user_123\"}",
       "name": "input",
       "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "get_context",
+        "get",
+        "set_context",
+        "set",
+        "merge_context",
+        "merge",
+        "clear_context",
+        "clear"
+      ],
+      "widget": "select"
     },
     {
       "label": "Default Ttl",

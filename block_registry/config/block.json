@@ -27,27 +27,13 @@
     },
     {
       "default": "get",
-      "description": "Action",
+      "description": "What the block does; one of: get, get_all, set",
       "name": "action",
       "options": [
         "get",
         "get_all",
         "set"
       ],
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "config/blocks.json",
-      "description": "Configuration parameter: config_file",
-      "name": "config_file",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "CEREBRUM_",
-      "description": "Configuration parameter: env_prefix",
-      "name": "env_prefix",
       "required": false,
       "type": "string"
     }
@@ -59,11 +45,14 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "hal"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -111,16 +100,6 @@
         "set"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Config File",
-      "name": "config_file",
-      "widget": "text"
-    },
-    {
-      "label": "Env Prefix",
-      "name": "env_prefix",
-      "widget": "text"
     }
   ],
   "version": "1.0.0",

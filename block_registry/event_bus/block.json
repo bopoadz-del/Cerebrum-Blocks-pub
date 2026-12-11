@@ -28,7 +28,7 @@
     },
     {
       "default": "publish",
-      "description": "Action",
+      "description": "What the block does; one of: publish, subscribe, request, respond, get_topology",
       "name": "action",
       "options": [
         "publish",
@@ -42,15 +42,8 @@
     },
     {
       "default": 30,
-      "description": "Default Timeout",
+      "description": "Per-call override of the block setting 'default_timeout'",
       "name": "default_timeout",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 1000,
-      "description": "Max Pending",
-      "name": "max_pending",
       "required": false,
       "type": "number"
     }
@@ -62,21 +55,25 @@
     {
       "description": "Status",
       "name": "status",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Topic",
       "name": "topic",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Correlation ID",
       "name": "correlation_id",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Delivered",
       "name": "delivered",
+      "required": false,
       "type": "number"
     }
   ],
@@ -97,9 +94,7 @@
       "scope": "runtime"
     }
   ],
-  "requires": [
-    "memory"
-  ],
+  "requires": [],
   "signature": "4U+G95UzoesF0eMxX2wmdiuVDm69EThaI/WlPTVtzjRbOB3bwc1jpJtRltk1+ZmanNBe/cJLTpfSn03N+EEAAA==",
   "tags": [
     "interface",
@@ -129,11 +124,6 @@
     {
       "label": "Default Timeout",
       "name": "default_timeout",
-      "widget": "number"
-    },
-    {
-      "label": "Max Pending",
-      "name": "max_pending",
       "widget": "number"
     }
   ],

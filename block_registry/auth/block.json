@@ -32,7 +32,7 @@
     },
     {
       "default": "validate",
-      "description": "Action",
+      "description": "What the block does; one of: validate, check_rate_limit, check_permission, create_key, revoke_key, rotate_key, get_usage, list_keys",
       "name": "action",
       "options": [
         "validate",
@@ -46,27 +46,6 @@
       ],
       "required": false,
       "type": "string"
-    },
-    {
-      "default": null,
-      "description": "Configuration parameter: master_key",
-      "name": "master_key",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": 100,
-      "description": "Configuration parameter: rate_limit_default",
-      "name": "rate_limit_default",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 3600,
-      "description": "Configuration parameter: rate_limit_window",
-      "name": "rate_limit_window",
-      "required": false,
-      "type": "number"
     }
   ],
   "layer": 1,
@@ -74,13 +53,16 @@
   "never": [],
   "outputs": [
     {
-      "description": "Authorized",
-      "name": "authorized",
-      "type": "boolean"
+      "description": "The block's result payload",
+      "name": "result",
+      "required": true,
+      "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "memory"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -130,21 +112,6 @@
         "list_keys"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Master Key",
-      "name": "master_key",
-      "widget": "text"
-    },
-    {
-      "label": "Rate Limit Default",
-      "name": "rate_limit_default",
-      "widget": "number"
-    },
-    {
-      "label": "Rate Limit Window",
-      "name": "rate_limit_window",
-      "widget": "number"
     }
   ],
   "version": "1.0.0",

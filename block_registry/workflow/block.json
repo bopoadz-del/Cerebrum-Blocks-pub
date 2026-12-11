@@ -27,8 +27,32 @@
       "type": "json"
     },
     {
+      "description": "Steps",
+      "name": "steps",
+      "required": true,
+      "type": "array"
+    },
+    {
+      "description": "Pipeline Id",
+      "name": "pipeline_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Trigger",
+      "name": "trigger",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Timeout",
+      "name": "timeout",
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": "run",
-      "description": "Action",
+      "description": "What the block does; one of: run, schedule, unschedule, list, get, history, status, health",
       "name": "action",
       "options": [
         "run",
@@ -44,22 +68,8 @@
       "type": "string"
     },
     {
-      "default": 20,
-      "description": "Max Pipeline Steps",
-      "name": "max_pipeline_steps",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": true,
-      "description": "Enable Scheduler",
-      "name": "enable_scheduler",
-      "required": false,
-      "type": "boolean"
-    },
-    {
       "default": 60,
-      "description": "Default Timeout",
+      "description": "Per-call override of the block setting 'default_timeout'",
       "name": "default_timeout",
       "required": false,
       "type": "number"
@@ -70,24 +80,70 @@
   "never": [],
   "outputs": [
     {
-      "description": "Pipeline ID",
-      "name": "pipeline_id",
+      "description": "Status",
+      "name": "status",
+      "required": true,
       "type": "text"
     },
     {
-      "description": "Status",
-      "name": "status",
+      "description": "Pipeline ID",
+      "name": "pipeline_id",
+      "required": false,
       "type": "text"
+    },
+    {
+      "description": "Run Id",
+      "name": "run_id",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Step Count",
+      "name": "step_count",
+      "required": false,
+      "type": "json"
     },
     {
       "description": "Step Results",
       "name": "results",
+      "required": false,
       "type": "json"
     },
     {
       "description": "Time (ms)",
       "name": "execution_time_ms",
+      "required": false,
       "type": "number"
+    },
+    {
+      "description": "Final Output",
+      "name": "final_output",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Pipelines",
+      "name": "pipelines",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Runs",
+      "name": "runs",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Workflows",
+      "name": "workflows",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Steps",
+      "name": "steps",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
@@ -128,6 +184,26 @@
       "widget": "json"
     },
     {
+      "label": "Steps",
+      "name": "steps",
+      "widget": "json"
+    },
+    {
+      "label": "Pipeline Id",
+      "name": "pipeline_id",
+      "widget": "text"
+    },
+    {
+      "label": "Trigger",
+      "name": "trigger",
+      "widget": "json"
+    },
+    {
+      "label": "Timeout",
+      "name": "timeout",
+      "widget": "number"
+    },
+    {
       "label": "Action",
       "name": "action",
       "options": [
@@ -141,16 +217,6 @@
         "health"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Max Pipeline Steps",
-      "name": "max_pipeline_steps",
-      "widget": "number"
-    },
-    {
-      "label": "Enable Scheduler",
-      "name": "enable_scheduler",
-      "widget": "toggle"
     },
     {
       "label": "Default Timeout",

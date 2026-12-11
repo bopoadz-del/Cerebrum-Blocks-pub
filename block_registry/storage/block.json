@@ -21,7 +21,7 @@
     },
     {
       "default": "store",
-      "description": "Action",
+      "description": "What the block does; one of: store, retrieve, delete, exists, list",
       "name": "action",
       "options": [
         "store",
@@ -35,15 +35,8 @@
     },
     {
       "default": "local",
-      "description": "Configuration parameter: backend",
+      "description": "Per-call override of the block setting 'backend'",
       "name": "backend",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "./data/storage",
-      "description": "Configuration parameter: data_dir",
-      "name": "data_dir",
       "required": false,
       "type": "string"
     }
@@ -55,12 +48,16 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
-    "filesystem": false,
+    "blocks": [
+      "config",
+      "memory"
+    ],
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -129,11 +126,6 @@
     {
       "label": "Backend",
       "name": "backend",
-      "widget": "text"
-    },
-    {
-      "label": "Data Dir",
-      "name": "data_dir",
       "widget": "text"
     }
   ],

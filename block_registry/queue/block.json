@@ -28,37 +28,17 @@
     },
     {
       "default": "enqueue",
-      "description": "Action",
+      "description": "What the block does; one of: enqueue, dequeue, ack, status, list",
       "name": "action",
       "options": [
         "enqueue",
         "dequeue",
+        "ack",
         "status",
         "list"
       ],
       "required": false,
       "type": "string"
-    },
-    {
-      "default": "memory",
-      "description": "Backend",
-      "name": "backend",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": null,
-      "description": "Redis Url",
-      "name": "redis_url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": 4,
-      "description": "Max Workers",
-      "name": "max_workers",
-      "required": false,
-      "type": "number"
     }
   ],
   "layer": 2,
@@ -68,14 +48,18 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "config",
+      "memory"
+    ],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -94,6 +78,10 @@
     {
       "kind": "queue",
       "scope": "jobs"
+    },
+    {
+      "kind": "network",
+      "scope": "http.outbound"
     }
   ],
   "requires": [
@@ -120,28 +108,14 @@
       "options": [
         "enqueue",
         "dequeue",
+        "ack",
         "status",
         "list"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Backend",
-      "name": "backend",
-      "widget": "text"
-    },
-    {
-      "label": "Redis Url",
-      "name": "redis_url",
-      "widget": "text"
-    },
-    {
-      "label": "Max Workers",
-      "name": "max_workers",
-      "widget": "number"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "writes": [
     {
       "kind": "caller",

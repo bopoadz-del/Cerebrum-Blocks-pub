@@ -20,30 +20,16 @@
       "type": "json"
     },
     {
-      "default": 50,
-      "description": "Configuration parameter: max_steps",
-      "name": "max_steps",
-      "required": false,
-      "type": "number"
-    },
-    {
       "default": true,
-      "description": "Configuration parameter: persist_steps",
-      "name": "persist_steps",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: fail_fast",
+      "description": "Per-call override of the block setting 'fail_fast'",
       "name": "fail_fast",
       "required": false,
       "type": "boolean"
     },
     {
       "default": true,
-      "description": "Configuration parameter: auto_convert",
-      "name": "auto_convert",
+      "description": "Per-call override of the block setting 'persist_steps'",
+      "name": "persist_steps",
       "required": false,
       "type": "boolean"
     }
@@ -55,21 +41,27 @@
     {
       "description": "Steps",
       "name": "steps_executed",
+      "required": false,
       "type": "number"
     },
     {
       "description": "Output",
       "name": "final_output",
+      "required": false,
       "type": "json"
     },
     {
       "description": "Conversions",
       "name": "type_conversions",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "memory",
+      "traffic_manager"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -105,23 +97,13 @@
       "widget": "json"
     },
     {
-      "label": "Max Steps",
-      "name": "max_steps",
-      "widget": "number"
-    },
-    {
-      "label": "Persist Steps",
-      "name": "persist_steps",
-      "widget": "toggle"
-    },
-    {
       "label": "Fail Fast",
       "name": "fail_fast",
       "widget": "toggle"
     },
     {
-      "label": "Auto Convert",
-      "name": "auto_convert",
+      "label": "Persist Steps",
+      "name": "persist_steps",
       "widget": "toggle"
     }
   ],

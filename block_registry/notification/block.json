@@ -32,63 +32,81 @@
       "type": "json"
     },
     {
+      "description": "Channel",
+      "name": "channel",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Message",
+      "name": "message",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "To",
+      "name": "to",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Subject",
+      "name": "subject",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Html",
+      "name": "html",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Url",
+      "name": "url",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Headers",
+      "name": "headers",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Payload",
+      "name": "payload",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Blocks",
+      "name": "blocks",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Event",
+      "name": "event",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Source",
+      "name": "source",
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": "send",
-      "description": "Action",
+      "description": "What the block does; one of: send, broadcast, health, outbox",
       "name": "action",
       "options": [
         "send",
         "broadcast",
-        "health"
+        "health",
+        "outbox"
       ],
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: sendgrid_api_key",
-      "name": "sendgrid_api_key",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: smtp_host",
-      "name": "smtp_host",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": 587,
-      "description": "Configuration parameter: smtp_port",
-      "name": "smtp_port",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: smtp_user",
-      "name": "smtp_user",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: smtp_pass",
-      "name": "smtp_pass",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: slack_webhook_url",
-      "name": "slack_webhook_url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "cerebrum@localhost",
-      "description": "Configuration parameter: default_from_email",
-      "name": "default_from_email",
       "required": false,
       "type": "string"
     }
@@ -98,26 +116,101 @@
   "never": [],
   "outputs": [
     {
+      "description": "Status",
+      "name": "status",
+      "required": true,
+      "type": "json"
+    },
+    {
       "description": "Channel",
       "name": "channel",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Sent",
       "name": "sent",
+      "required": false,
       "type": "boolean"
     },
     {
       "description": "Message ID",
       "name": "message_id",
+      "required": false,
       "type": "text"
+    },
+    {
+      "description": "Http Status",
+      "name": "http_status",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Response Preview",
+      "name": "response_preview",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Delivery",
+      "name": "delivery",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Note",
+      "name": "note",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Error",
+      "name": "error",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Block",
+      "name": "block",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Result",
+      "name": "result",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Results",
+      "name": "results",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Available Channels",
+      "name": "available_channels",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Count",
+      "name": "count",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Entries",
+      "name": "entries",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -138,12 +231,32 @@
       "scope": "http.outbound"
     },
     {
-      "kind": "credential",
-      "scope": "env"
-    },
-    {
       "kind": "block",
       "scope": "peer"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:NOTIFY_WEBHOOK_SECRET"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:NOTIFY_WEBHOOK_URL"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:SENDGRID_API_KEY"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:SLACK_WEBHOOK_URL"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:SMTP_PASS"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:SMTP_URL"
     }
   ],
   "requires": [],
@@ -162,52 +275,73 @@
       "widget": "json"
     },
     {
+      "label": "Channel",
+      "name": "channel",
+      "widget": "text"
+    },
+    {
+      "label": "Message",
+      "name": "message",
+      "widget": "text"
+    },
+    {
+      "label": "To",
+      "name": "to",
+      "widget": "text"
+    },
+    {
+      "label": "Subject",
+      "name": "subject",
+      "widget": "text"
+    },
+    {
+      "label": "Html",
+      "name": "html",
+      "widget": "text"
+    },
+    {
+      "label": "Url",
+      "name": "url",
+      "widget": "text"
+    },
+    {
+      "label": "Headers",
+      "name": "headers",
+      "widget": "json"
+    },
+    {
+      "label": "Payload",
+      "name": "payload",
+      "widget": "json"
+    },
+    {
+      "label": "Blocks",
+      "name": "blocks",
+      "widget": "json"
+    },
+    {
+      "label": "Event",
+      "name": "event",
+      "widget": "text"
+    },
+    {
+      "label": "Source",
+      "name": "source",
+      "widget": "text"
+    },
+    {
       "label": "Action",
       "name": "action",
       "options": [
         "send",
         "broadcast",
-        "health"
+        "health",
+        "outbox"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Sendgrid Api Key",
-      "name": "sendgrid_api_key",
-      "widget": "text"
-    },
-    {
-      "label": "Smtp Host",
-      "name": "smtp_host",
-      "widget": "text"
-    },
-    {
-      "label": "Smtp Port",
-      "name": "smtp_port",
-      "widget": "number"
-    },
-    {
-      "label": "Smtp User",
-      "name": "smtp_user",
-      "widget": "text"
-    },
-    {
-      "label": "Smtp Pass",
-      "name": "smtp_pass",
-      "widget": "text"
-    },
-    {
-      "label": "Slack Webhook Url",
-      "name": "slack_webhook_url",
-      "widget": "text"
-    },
-    {
-      "label": "Default From Email",
-      "name": "default_from_email",
-      "widget": "text"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "writes": [
     {
       "kind": "caller",

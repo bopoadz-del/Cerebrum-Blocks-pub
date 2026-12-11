@@ -25,6 +25,9 @@ class SkillsBlock(UniversalBlock):
 
     name = "skills"
     version = "1.0.0"
+
+    #: Every action ``process`` dispatches; the manifest enumerates these.
+    ACTIONS = ("hints", "validation", "style", "workflow", "list", "full")
     description = (
         "Skill knowledge block — parses CEREBRUM_SKILL.md and serves "
         "hints, validation rules, styles, and workflows to the orchestrator"
@@ -418,7 +421,7 @@ class SkillsBlock(UniversalBlock):
         elif action == "full":
             result = self._get_full_skill(deliverable)
         else:
-            return {"status": "error", "error": f"Unknown action: {action}. Use hints/validation/style/workflow/list/full"}
+            return {"status": "error", "error": f"Unknown action: {action}. Use {'/'.join(self.ACTIONS)}"}
 
         if isinstance(result, dict) and result.get("status") == "error":
             return result

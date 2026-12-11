@@ -18,13 +18,119 @@
     "block.json": "6c25b3c7531a6831de78a8847e362f8bbff3042727a205206b505cf68b3d452c",
     "block.py": "07ed49b1b6835c12141d59d86074acb2ccc282a074a6d5520492b80a52ffba8d"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/pharma_v2:latest",
+    "type": "docker"
+  },
   "id": "pharma_v2",
   "inputs": [
     {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "Document text to analyze",
       "name": "text",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Source",
+      "name": "source",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: analysis_type",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: assay_purity",
+      "name": "assay_purity",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: batch_yield",
+      "name": "batch_yield",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: confidence_threshold",
+      "name": "confidence_threshold",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: content_uniformity",
+      "name": "content_uniformity",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: custom_rules",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: dissolution_rate",
+      "name": "dissolution_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: document_type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: impurity_profile",
+      "name": "impurity_profile",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: include_raw",
+      "name": "include_raw",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Per-call option read by the block: rules",
+      "name": "rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: shelf_life",
+      "name": "shelf_life",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: signal_strength",
+      "name": "signal_strength",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: stability_degradation",
+      "name": "stability_degradation",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -32,8 +138,51 @@
   "never": [],
   "outputs": [
     {
-      "description": "Capability result",
-      "name": "result",
+      "description": "Document Type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Entities",
+      "name": "entities",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Metrics",
+      "name": "metrics",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Compliance Flags",
+      "name": "compliance_flags",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Risk Scores",
+      "name": "risk_scores",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Confidence",
+      "name": "confidence",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Raw Text",
+      "name": "raw_text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
       "type": "json"
     }
   ],
@@ -58,7 +207,99 @@
     "pharma"
   ],
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Source",
+      "name": "source",
+      "widget": "text"
+    },
+    {
+      "label": "Metadata",
+      "name": "metadata",
+      "widget": "json"
+    },
+    {
+      "label": "Analysis Type",
+      "name": "analysis_type",
+      "widget": "text"
+    },
+    {
+      "label": "Assay Purity",
+      "name": "assay_purity",
+      "widget": "json"
+    },
+    {
+      "label": "Batch Yield",
+      "name": "batch_yield",
+      "widget": "json"
+    },
+    {
+      "label": "Confidence Threshold",
+      "name": "confidence_threshold",
+      "widget": "number"
+    },
+    {
+      "label": "Content Uniformity",
+      "name": "content_uniformity",
+      "widget": "json"
+    },
+    {
+      "label": "Custom Rules",
+      "name": "custom_rules",
+      "widget": "json"
+    },
+    {
+      "label": "Dissolution Rate",
+      "name": "dissolution_rate",
+      "widget": "json"
+    },
+    {
+      "label": "Document Type",
+      "name": "document_type",
+      "widget": "text"
+    },
+    {
+      "label": "Impurity Profile",
+      "name": "impurity_profile",
+      "widget": "json"
+    },
+    {
+      "label": "Include Raw",
+      "name": "include_raw",
+      "widget": "toggle"
+    },
+    {
+      "label": "Rules",
+      "name": "rules",
+      "widget": "json"
+    },
+    {
+      "label": "Shelf Life",
+      "name": "shelf_life",
+      "widget": "json"
+    },
+    {
+      "label": "Signal Strength",
+      "name": "signal_strength",
+      "widget": "json"
+    },
+    {
+      "label": "Stability Degradation",
+      "name": "stability_degradation",
+      "widget": "json"
+    }
+  ],
+  "version": "2.0",
   "writes": [
     {
       "kind": "caller",
