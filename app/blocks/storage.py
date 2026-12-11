@@ -42,6 +42,10 @@ class StorageBlock(UniversalBlock):
     #: Ids minted by ``store``: ``file_`` + 16 hex digits of the content hash.
     _FILE_ID = re.compile(r"^file_[0-9a-f]{16}$")
     ACTIONS = ("store", "retrieve", "delete", "exists", "list")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('list',)
     BACKENDS = ("local", "memory")
 
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):

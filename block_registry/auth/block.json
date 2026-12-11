@@ -32,7 +32,10 @@
     },
     {
       "default": "validate",
-      "description": "What the block does; one of: validate, check_rate_limit, check_permission, create_key, revoke_key, rotate_key, get_usage, list_keys",
+      "description": "What the block does; one of: validate, check_rate_limit, check_permission, create_key, revoke_key, rotate_key, get_usage, list_keys; take no input payload: list_keys",
+      "input_free": [
+        "list_keys"
+      ],
       "name": "action",
       "options": [
         "validate",

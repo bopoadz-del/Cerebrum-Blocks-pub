@@ -27,7 +27,11 @@
     },
     {
       "default": "fetch",
-      "description": "What the block does; one of: fetch, auth, health",
+      "description": "What the block does; one of: fetch, auth, health; take no input payload: auth, health",
+      "input_free": [
+        "auth",
+        "health"
+      ],
       "name": "action",
       "options": [
         "fetch",

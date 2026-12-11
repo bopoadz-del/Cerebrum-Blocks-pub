@@ -27,7 +27,10 @@
     },
     {
       "default": "hints",
-      "description": "What the block does; one of: hints, validation, style, workflow, list, full",
+      "description": "What the block does; one of: hints, validation, style, workflow, list, full; take no input payload: list",
+      "input_free": [
+        "list"
+      ],
       "name": "action",
       "options": [
         "hints",

@@ -20,7 +20,10 @@ class ChainStep:
     output_type: str
     params: Dict
     input_mapping: Optional[Dict[str, str]] = None
-    
+    #: False when the step does not take the previous step's output as its
+    #: input (it names its own input, or its params fully set its work).
+    consumes_previous: bool = True
+
     def to_dict(self) -> Dict:
         return {
             "index": self.index,
@@ -28,7 +31,8 @@ class ChainStep:
             "input_type": self.input_type,
             "output_type": self.output_type,
             "params": self.params,
-            "input_mapping": self.input_mapping
+            "input_mapping": self.input_mapping,
+            "consumes_previous": self.consumes_previous,
         }
 
 
@@ -90,9 +94,12 @@ class OrchestratorBlock(UniversalBlock):
         "input_fields": [
             {"name": "steps", "type": "array", "required": True,
              "label": 'The chain: a list of steps {"block": name, "params": {...}, '
-                      '"input": ...?, "input_mapping": {...}?}. A step without "input" '
-                      "consumes the previous step's output; \"input\": null takes none. "
-                      "A step's params are its call params and fields of an object input"},
+                      '"input": ...?, "input_mapping": {...}?}. A step consumes the previous step\'s '
+                      'output unless it names its own "input" (null = none) or its params fully '
+                      "set its work: an action the block declares input-free (input_free), or "
+                      "every input field the block requires for that action. Types are checked "
+                      "only where output flows into a step. A step's params are its call params "
+                      "and fields of an object input"},
             {"name": "initial_input", "type": "json",
              "label": "Input of the first step (unless that step names its own)"},
         ],
@@ -323,9 +330,10 @@ class OrchestratorBlock(UniversalBlock):
             input_type, output_type = self._get_block_type_info(block)
 
             # Type compatibility is demanded only where data flows: a step
-            # with its own "input" (null = it takes none) does not consume
-            # the previous step's output.
-            consumes_previous = not self._has_own_input(step_config)
+            # that names its own "input" (null = it takes none), or whose
+            # params fully set its work, does not consume the previous
+            # step's output.
+            consumes_previous = self._consumes_previous(step_config, block)
 
             # Validate type compatibility with previous step
             if consumes_previous and i > 0 and prev_output_type != DataTransformer.UNKNOWN:
@@ -359,7 +367,8 @@ class OrchestratorBlock(UniversalBlock):
                 input_type=input_type,
                 output_type=output_type,
                 params=step_params,
-                input_mapping=input_mapping
+                input_mapping=input_mapping,
+                consumes_previous=consumes_previous,
             )
             validated_steps.append(chain_step)
             
@@ -377,6 +386,63 @@ class OrchestratorBlock(UniversalBlock):
         """A step that names its own ``input`` (``null`` meaning it takes
         none) does not consume the previous step's output."""
         return isinstance(step_config, dict) and "input" in step_config
+
+    @staticmethod
+    def _dispatch_key(block: Any) -> Optional[str]:
+        """The key a caller uses to pick what ``block`` does, if any."""
+        for attr, key in (("ACTIONS", "action"), ("OPERATIONS", "operation")):
+            if getattr(block, attr, None):
+                return key
+        return None
+
+    @staticmethod
+    def _required_inputs(block: Any, action: Optional[str]) -> List[tuple]:
+        """``(field, alternatives)`` for every input field ``block`` declares
+        required for ``action``: its input schema's required fields, and its
+        documented input fields that are required (for every action, or for
+        this one through ``required_for``)."""
+        out: List[tuple] = []
+        schema = getattr(block, "input_schema", None)
+        required = getattr(schema, "required_fields", None)
+        if required is None and isinstance(schema, dict):
+            required = schema.get("required")
+        for name in required or ():
+            if isinstance(name, str):
+                out.append((name, ()))
+        ui = getattr(block, "ui_schema", None)
+        for entry in (ui.get("input_fields") if isinstance(ui, dict) else None) or []:
+            if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+                continue
+            applies = entry.get("actions")
+            if applies and action not in applies:
+                continue
+            if entry.get("required") or (action and action in (entry.get("required_for") or ())):
+                out.append((entry["name"], tuple(entry.get("required_unless") or ())))
+        return out
+
+    def _consumes_previous(self, step_config: Any, block: Any) -> bool:
+        """Does this step take the previous step's output as its input?
+
+        Not when it names its own ``input``, nor when its params fully set
+        its work: the action it selects is one the block declares
+        input-free (``INPUT_FREE_ACTIONS``: a list, a catalogue, a count, a
+        health check), or its params give every input field the block
+        requires for that action.
+        """
+        if self._has_own_input(step_config):
+            return False
+        params = step_config.get("params") if isinstance(step_config, dict) else None
+        params = params if isinstance(params, dict) else {}
+        key = self._dispatch_key(block)
+        action = params.get(key) if key else None
+        action = action if isinstance(action, str) else None
+        if action and action in (getattr(block, "INPUT_FREE_ACTIONS", ()) or ()):
+            return False
+        required = self._required_inputs(block, action)
+        if required and all(name in params or any(alt in params for alt in alts)
+                            for name, alts in required):
+            return False
+        return True
 
     @staticmethod
     def _step_call(data: Any, step_params: Dict) -> tuple:
@@ -473,9 +539,11 @@ class OrchestratorBlock(UniversalBlock):
 
         for step in validated_steps:
             self._report_progress(step.index, step.block_name, "running")
-            own_input = self._has_own_input(steps[step.index])
+            own_input = not step.consumes_previous
             if own_input:
-                context = steps[step.index]["input"]
+                # Nothing flows into this step: its own input (none when it
+                # names none; its params then are the fields of its input).
+                context = steps[step.index].get("input")
 
             # Transform input if needed (type conversion + field mapping)
             current_type = DataTransformer.detect_type(context)

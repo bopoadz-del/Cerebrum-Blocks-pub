@@ -27,7 +27,14 @@
     },
     {
       "default": "record_call",
-      "description": "What the block does; one of: record_call, leaderboard, provider_status, recommend, health_report, predictive_failover, add_provider",
+      "description": "What the block does; one of: record_call, leaderboard, provider_status, recommend, health_report, predictive_failover, add_provider; take no input payload: leaderboard, provider_status, recommend, health_report, predictive_failover",
+      "input_free": [
+        "leaderboard",
+        "provider_status",
+        "recommend",
+        "health_report",
+        "predictive_failover"
+      ],
       "name": "action",
       "options": [
         "record_call",

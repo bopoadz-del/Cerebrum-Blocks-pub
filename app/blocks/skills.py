@@ -28,6 +28,10 @@ class SkillsBlock(UniversalBlock):
 
     #: Every action ``process`` dispatches; the manifest enumerates these.
     ACTIONS = ("hints", "validation", "style", "workflow", "list", "full")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('list',)
     description = (
         "Skill knowledge block — parses CEREBRUM_SKILL.md and serves "
         "hints, validation rules, styles, and workflows to the orchestrator"

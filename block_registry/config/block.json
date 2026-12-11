@@ -27,7 +27,10 @@
     },
     {
       "default": "get",
-      "description": "What the block does; one of: get, get_all, set",
+      "description": "What the block does; one of: get, get_all, set; take no input payload: get_all",
+      "input_free": [
+        "get_all"
+      ],
       "name": "action",
       "options": [
         "get",

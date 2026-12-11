@@ -27,7 +27,10 @@
     },
     {
       "default": "route",
-      "description": "What the block does; one of: route, check_limit, check_circuit, reset_circuit, get_stats",
+      "description": "What the block does; one of: route, check_limit, check_circuit, reset_circuit, get_stats; take no input payload: get_stats",
+      "input_free": [
+        "get_stats"
+      ],
       "name": "operation",
       "options": [
         "route",

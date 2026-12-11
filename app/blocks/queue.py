@@ -49,6 +49,10 @@ class QueueBlock(UniversalBlock):
     name = "queue"
     version = "1.1.0"
     ACTIONS = ("enqueue", "dequeue", "ack", "status", "list")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('list',)
     BACKENDS = ("auto", "memory", "redis")
     requires = ["config", "memory"]
     layer = 2  # Core layer

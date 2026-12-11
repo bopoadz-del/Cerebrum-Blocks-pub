@@ -66,6 +66,10 @@ class WorkflowBlock(TypedBlock):
     call_config_keys = ("default_timeout",)
 
     ACTIONS = ("run", "schedule", "unschedule", "list", "get", "history", "status", "health")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('list', 'history', 'status', 'health')
     # Actions that do not take a pipeline definition (no "steps" required).
     QUERY_ACTIONS = frozenset({"unschedule", "list", "get", "history", "status", "health"})
 

@@ -33,6 +33,10 @@ class ConfigBlock(UniversalBlock):
     }
     
     ACTIONS = ("get", "get_all", "set")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('get_all',)
 
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block, config)

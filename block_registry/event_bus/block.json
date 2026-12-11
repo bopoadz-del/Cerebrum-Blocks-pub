@@ -28,7 +28,10 @@
     },
     {
       "default": "publish",
-      "description": "What the block does; one of: publish, subscribe, request, respond, get_topology",
+      "description": "What the block does; one of: publish, subscribe, request, respond, get_topology; take no input payload: get_topology",
+      "input_free": [
+        "get_topology"
+      ],
       "name": "action",
       "options": [
         "publish",

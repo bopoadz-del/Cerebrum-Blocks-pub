@@ -75,6 +75,10 @@ class AuthBlock(UniversalBlock):
     
     ACTIONS = ("validate", "check_rate_limit", "check_permission", "create_key",
                "revoke_key", "rotate_key", "get_usage", "list_keys")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('list_keys',)
 
     @staticmethod
     def _refuse(message: str) -> Dict[str, Any]:

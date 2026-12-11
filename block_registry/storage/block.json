@@ -21,7 +21,10 @@
     },
     {
       "default": "store",
-      "description": "What the block does; one of: store, retrieve, delete, exists, list",
+      "description": "What the block does; one of: store, retrieve, delete, exists, list; take no input payload: list",
+      "input_free": [
+        "list"
+      ],
       "name": "action",
       "options": [
         "store",

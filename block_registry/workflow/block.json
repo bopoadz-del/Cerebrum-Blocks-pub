@@ -52,7 +52,13 @@
     },
     {
       "default": "run",
-      "description": "What the block does; one of: run, schedule, unschedule, list, get, history, status, health",
+      "description": "What the block does; one of: run, schedule, unschedule, list, get, history, status, health; take no input payload: list, history, status, health",
+      "input_free": [
+        "list",
+        "history",
+        "status",
+        "health"
+      ],
       "name": "action",
       "options": [
         "run",

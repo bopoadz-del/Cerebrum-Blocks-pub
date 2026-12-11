@@ -99,7 +99,11 @@
     },
     {
       "default": "send",
-      "description": "What the block does; one of: send, broadcast, health, outbox",
+      "description": "What the block does; one of: send, broadcast, health, outbox; take no input payload: health, outbox",
+      "input_free": [
+        "health",
+        "outbox"
+      ],
       "name": "action",
       "options": [
         "send",

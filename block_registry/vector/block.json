@@ -109,7 +109,10 @@
     },
     {
       "default": "add",
-      "description": "What the block does; one of: add, search, delete, get, count",
+      "description": "What the block does; one of: add, search, delete, get, count; take no input payload: count",
+      "input_free": [
+        "count"
+      ],
       "name": "action",
       "options": [
         "add",

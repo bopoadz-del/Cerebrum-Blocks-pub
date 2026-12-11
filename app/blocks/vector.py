@@ -33,6 +33,10 @@ class VectorBlock(UniversalBlock):
     }
     call_config_keys = ("backend", "collection")
     ACTIONS = ("add", "search", "delete", "get", "count")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('count',)
     BACKENDS = ("local", "memory")
 
     ui_schema = {

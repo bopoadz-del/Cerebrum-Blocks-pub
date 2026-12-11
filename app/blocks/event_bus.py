@@ -29,6 +29,10 @@ class EventBusBlock(UniversalBlock):
     call_config_keys = ("default_timeout",)
 
     ACTIONS = ("publish", "subscribe", "request", "respond", "get_topology")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('get_topology',)
     MAX_TIMEOUT = 300
 
     ui_schema = {

@@ -30,6 +30,10 @@ class MonitoringBlock(UniversalBlock):
     MAX_HISTORY = 1000
     ACTIONS = ("record_call", "leaderboard", "provider_status", "recommend",
                "health_report", "predictive_failover", "add_provider")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('leaderboard', 'provider_status', 'recommend', 'health_report', 'predictive_failover')
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'JSON payload for the selected action', 'multiline': True},

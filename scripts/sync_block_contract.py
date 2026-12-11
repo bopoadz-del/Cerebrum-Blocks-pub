@@ -549,6 +549,15 @@ def derive(block_id: str, manifest: Dict[str, Any]) -> Dict[str, Any]:
             entry["default"] = default
         else:
             entry.pop("default", None)
+        # Actions that take no input payload (their options come as params);
+        # an orchestrated step selecting one does not consume the previous
+        # step's output.
+        free = [a for a in getattr(cls, "INPUT_FREE_ACTIONS", ()) or () if a in options]
+        if free:
+            entry["input_free"] = free
+            entry["description"] += f"; take no input payload: {', '.join(free)}"
+        else:
+            entry.pop("input_free", None)
         add(entry)
 
     if typed:

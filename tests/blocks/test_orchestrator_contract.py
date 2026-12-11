@@ -240,3 +240,72 @@ def test_explicit_input_chain_passes_validation_with_fail_fast_on():
     ]})
     assert env["status"] == "success", env
     assert env["result"]["validation_passed"] is True
+
+
+# -- a step whose params fully set its work does not consume the previous output
+
+_FIN_DOC = ("Northwind Traders plc - annual results\n"
+            "Total revenue: $4.2 million\nNet income: $0.6 million\n")
+
+
+@pytest.mark.parametrize("second", [
+    {"block": "vector", "params": {"action": "count"}},
+    {"block": "skills", "params": {"action": "list"}},
+    {"block": "queue", "params": {"action": "list"}},
+    {"block": "config", "params": {"action": "get_all"}},
+    {"block": "storage", "params": {"action": "list"}},
+    {"block": "vector_search", "params": {"operation": "list_collections"}},
+    {"block": "workflow", "params": {"action": "list"}},
+    {"block": "notification", "params": {"action": "health"}},
+])
+def test_catalogue_step_after_a_differently_typed_output_is_a_valid_chain(second):
+    # finance_v2 produces FinanceAnalysis; a list/catalogue/count action takes
+    # no input payload, so nothing flows into it and its declared input type
+    # is irrelevant.
+    env = _exec({"steps": [{"block": "finance_v2"}, second], "initial_input": _FIN_DOC},
+                persist_steps=False)
+    assert env["status"] == "success", env
+    res = env["result"]
+    assert res["validation_errors"] == []
+    assert [r["success"] for r in res["results"]] == [True, True]
+
+
+def test_step_whose_params_give_every_required_field_takes_none_of_the_flow():
+    # legal_v2 produces LegalAnalysis; finance_v2 requires 'text', which the
+    # step gives itself -- it analyses that text, not the flowed analysis.
+    env = _exec({"steps": [
+        {"block": "legal_v2"},
+        {"block": "finance_v2", "params": {"text": "Total revenue: $9.9 million"}},
+    ], "initial_input": "This Agreement is made between Alpha Ltd and Beta LLC."},
+        persist_steps=False)
+    assert env["status"] == "success", env
+    assert env["result"]["final_output"]["financials"]["revenue"] == 9_900_000
+
+
+@pytest.mark.parametrize("second", [
+    {"block": "skills", "params": {"action": "hints"}},
+    {"block": "image"},
+    {"block": "finance_v2"},
+])
+def test_a_step_that_takes_the_previous_output_is_still_type_checked(second):
+    env = _exec({"steps": [{"block": "legal_v2"}, second],
+                 "initial_input": "This Agreement is made between Alpha Ltd and Beta LLC."},
+                persist_steps=False)
+    assert env["status"] == "error"
+    assert env["result"]["error"] == "Chain validation failed"
+
+
+def test_input_free_actions_are_declared_in_the_manifest():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    from app.blocks import get_block
+
+    for block_id in ("vector", "skills", "queue", "config", "storage", "vector_search",
+                     "workflow", "notification", "monitoring", "auth", "event_bus",
+                     "traffic_manager", "medical_ehr_connector"):
+        manifest = json.loads((root / "block_registry" / block_id / "block.json").read_text())
+        dispatch = next(i for i in manifest["inputs"] if i["name"] in ("action", "operation"))
+        assert dispatch["input_free"] == list(get_block(block_id).INPUT_FREE_ACTIONS)
+        assert set(dispatch["input_free"]) <= set(dispatch["options"])

@@ -77,6 +77,10 @@ class VectorSearchBlock(UniversalBlock):
 
     OPERATIONS = ("search", "add", "list", "create_collection", "list_collections",
                   "count", "delete_collection")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('list', 'list_collections', 'count')
     MAX_RESULTS = 20
 
     @staticmethod

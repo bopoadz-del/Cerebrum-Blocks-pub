@@ -44,6 +44,10 @@ class MedicalEHRConnectorBlock(BaseConnector):
     }
 
     ACTIONS = ("fetch", "auth", "health")
+    #: Actions that take no input payload: their work is set by the block's
+    #: own state and the call's options (an orchestrated step selecting one
+    #: does not consume the previous step's output).
+    INPUT_FREE_ACTIONS = ('auth', 'health')
     # FHIR R4 logical id: [A-Za-z0-9\-\.]{1,64}
     _FHIR_ID = re.compile(r"^[A-Za-z0-9\-.]{1,64}$")
     MAX_LIMIT = 1000

@@ -28,7 +28,10 @@
     },
     {
       "default": "enqueue",
-      "description": "What the block does; one of: enqueue, dequeue, ack, status, list",
+      "description": "What the block does; one of: enqueue, dequeue, ack, status, list; take no input payload: list",
+      "input_free": [
+        "list"
+      ],
       "name": "action",
       "options": [
         "enqueue",
