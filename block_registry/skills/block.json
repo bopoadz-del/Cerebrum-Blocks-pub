@@ -26,6 +26,7 @@
       "type": "string"
     },
     {
+      "default": "hints",
       "description": "What the block does; one of: hints, validation, style, workflow, list, full",
       "name": "action",
       "options": [

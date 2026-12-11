@@ -31,6 +31,7 @@
       "type": "string"
     },
     {
+      "default": "search",
       "description": "What the block does; one of: search, add, list, create_collection, list_collections, count, delete_collection",
       "name": "operation",
       "options": [

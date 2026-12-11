@@ -20,6 +20,7 @@
       "type": "file"
     },
     {
+      "default": "analyze",
       "description": "What the block does; one of: analyze, construction, metadata, extract_text, detect_objects, detect, detection",
       "name": "operation",
       "options": [

@@ -200,3 +200,30 @@ def test_generator_names_no_block_specific_values():
                              and _is_dict_key(tree, sub))):
                 hits.append((sub.lineno, sub.value))
     assert not hits, f"block-specific literals in the generator: {hits}"
+
+
+def test_scan_finds_the_literal_a_dispatch_key_falls_back_to():
+    direct = GEN.scan_module("def f(params):\n    return params.get('mode') or 'fast'\n")
+    assert direct["fallbacks"] == {"mode": "fast"}
+    carried = GEN.scan_module(
+        "def f(params):\n"
+        "    op = params.get('operation') or params.get('action')\n"
+        "    op = op or 'scan'\n"
+        "    return op\n"
+    )
+    assert carried["fallbacks"]["operation"] == "scan"
+
+
+@pytest.mark.parametrize("block_id", BLOCKS)
+def test_dispatch_default_is_what_the_code_falls_back_to(block_id):
+    cls = GEN._load_class(block_id)
+    key, options = GEN.dispatch(cls)
+    if not key:
+        pytest.skip("no dispatch key")
+    source, _ = GEN._module_source(cls)
+    expected = GEN.default_dispatch(cls, key, GEN.scan_module(source))
+    entry = next(i for i in _manifest(block_id)["inputs"] if i["name"] == key)
+    if expected in options:
+        assert entry.get("default") == expected
+    else:
+        assert "default" not in entry

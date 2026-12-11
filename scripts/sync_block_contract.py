@@ -190,7 +190,7 @@ def scan_module(source: str) -> Dict[str, Any]:
     facts: Dict[str, Any] = {
         "network": False, "filesystem": False, "env": set(),
         "data_keys": set(), "param_keys": set(), "produced": set(),
-        "resolved": set(),
+        "resolved": set(), "fallbacks": {},
     }
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -238,6 +238,15 @@ def scan_module(source: str) -> Dict[str, Any]:
                         facts["produced"].add(sl.value)
                     else:
                         facts["data_keys"].add(sl.value)
+        elif isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):
+            # ``x.get("operation") or ... or "route"``: the literal the code
+            # falls back to when the caller leaves the key out.
+            last = node.values[-1]
+            if isinstance(last, ast.Constant) and isinstance(last.value, str):
+                for value in node.values[:-1]:
+                    if (isinstance(value, ast.Call) and getattr(value.func, "attr", None) == "get"
+                            and _str_arg(value)):
+                        facts["fallbacks"].setdefault(_str_arg(value), last.value)
         elif isinstance(node, ast.Compare):
             if (isinstance(node.left, ast.Constant) and isinstance(node.left.value, str)
                     and any(isinstance(op, (ast.In, ast.NotIn)) for op in node.ops)):
@@ -263,6 +272,23 @@ def scan_module(source: str) -> Dict[str, Any]:
                for n in sub):
             facts["env"] |= {n.value for n in sub if isinstance(n, ast.Constant)
                              and isinstance(n.value, str) and _ENV_NAME.match(n.value)}
+    # ``op = params.get("operation") ...`` then ``op = op or "analyze"``: the
+    # variable carries the key, so its fallback literal is the key's default.
+    carriers: Dict[str, str] = {}
+    for stmt in ast.walk(tree):
+        if (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
+                and isinstance(stmt.targets[0], ast.Name)):
+            keys = [_str_arg(n) for n in ast.walk(stmt.value) if isinstance(n, ast.Call)
+                    and getattr(n.func, "attr", None) == "get" and _str_arg(n)]
+            if keys:
+                carriers.setdefault(stmt.targets[0].id, keys[0])
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):
+            last = node.values[-1]
+            if isinstance(last, ast.Constant) and isinstance(last.value, str):
+                for value in node.values[:-1]:
+                    if isinstance(value, ast.Name) and value.id in carriers:
+                        facts["fallbacks"].setdefault(carriers[value.id], last.value)
     for helper in _helper_sources(tree):
         facts["env"] |= scan_module(helper)["env"]
     return facts
@@ -283,13 +309,16 @@ def inherited_param_keys(cls) -> Set[str]:
     return keys
 
 
-def default_dispatch(cls, key: str) -> Optional[str]:
-    """The default the block itself applies, from its ui_schema param."""
+def default_dispatch(cls, key: str, facts: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """The default the block itself applies: its ui_schema param default,
+    ``DEFAULT_ACTION``, or the literal its code falls back to."""
     ui = getattr(cls, "ui_schema", None)
     for p in (ui.get("params") if isinstance(ui, dict) else None) or []:
         if isinstance(p, dict) and p.get("name") == key and isinstance(p.get("default"), str):
             return p["default"]
-    return getattr(cls, "DEFAULT_ACTION", None)
+    if getattr(cls, "DEFAULT_ACTION", None):
+        return cls.DEFAULT_ACTION
+    return (facts or {}).get("fallbacks", {}).get(key)
 
 
 def schema_fields(schema: Any) -> List[Tuple[str, bool, Optional[str]]]:
@@ -391,7 +420,7 @@ def derive(block_id: str, manifest: Dict[str, Any]) -> Dict[str, Any]:
                         description=f"What the block does; one of: {', '.join(options)}")
         entry["options"] = options
         entry["description"] = f"What the block does; one of: {', '.join(options)}"
-        default = default_dispatch(cls, key)
+        default = default_dispatch(cls, key, facts)
         if default in options:
             entry["default"] = default
         else:

@@ -26,6 +26,7 @@
       "type": "json"
     },
     {
+      "default": "route",
       "description": "What the block does; one of: route, check_limit, check_circuit, reset_circuit, get_stats",
       "name": "operation",
       "options": [
