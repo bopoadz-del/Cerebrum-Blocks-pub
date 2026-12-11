@@ -139,8 +139,15 @@ class AviationBlockV2(DomainBlockV2):
         ("aircraft_registration",
          r"\b(?i:registration|reg\.|tail(?:\s+(?:no\.?|number))?|aircraft)\s*(?i:mark|no\.?|number)?\s*[:#]?\s*"
          r"((?:N\d{1,5}[A-HJ-NP-Z]{0,2})|(?:[A-Z]{1,2}|\d[A-Z])-[A-Z0-9]{3,5})\b", None),
-        ("aircraft_registration", r"\b((?:G|D|F|C|I|EI|VH|ZK|9V|9H|A6|A7|HB|OE|OO|PH|SE|LN|OY|OH|EC|CS|SX|TC|VT|B|JA|HL)"
-                                  r"-[A-Z]{3,4})\b", None),
+        ("aircraft_registration", r"\b((?:G|D|F|C|I|M|EI|VH|ZK|9V|9H|9M|9A|9K|A6|A7|A9C|A4O|HB|OE|OO|PH|SE|LN|OY|OH|"
+                                  r"EC|CS|SX|TC|VT|B|JA|HL|HS|RP|PK|XA|XB|XC|PP|PR|PT|PS|LV|CC|HK|YV|OB|HP|TG|TI|"
+                                  r"ZS|5Y|5H|5N|ET|SU|CN|7T|4X|SP|OK|OM|HA|YR|LZ|UR|RA|EW|ER|UP|4K|4L|EK|EP|AP|S2|"
+                                  r"9N|4R|XU|VN|ZP|CX|S5|YU|TF|LX|9G|HZ|JY|OD|YI|YK|ST|5A|TS|7O|EY|EX|EZ|4O|ES|YL|LY|"
+                                  r"VP|VQ|V8|P4|A2|3B|D2|5R|ZA)"
+                                  r"-(?=[A-Z0-9]{0,4}[A-Z])[A-Z0-9]{3,5})\b", None),
+        ("aircraft_registration", r"\b(B-\d{4,5})\b", None),
+        # US / Mexico-style marks have no hyphen: N512SW, N9375G (no I or O)
+        ("aircraft_registration", r"(?<![\w-])(N[1-9]\d{0,4}[A-HJ-NP-Z]{0,2})(?![\w-])", df.n_number_ok),
         ("flight_number", r"\bFlight\s*(?:No\.?|Number|#)?\s*[:#]?\s*([A-Z0-9]{2}\s?\d{1,4}[A-Z]?)\b", None),
         ("msn", r"\b(?:MSN|Manufacturer'?s Serial Number|Airframe S/N)\s*[:#]?\s*(\d{3,6})\b", None),
         ("esn", r"\b(?:ESN|Engine Serial Number|Engine S/N)\s*[:#]?\s*([A-Z0-9-]{4,12})\b", None),
@@ -148,6 +155,11 @@ class AviationBlockV2(DomainBlockV2):
         ("serial_number", r"\b(?:S/N|Serial\s*(?:No\.?|Number))\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{2,20})\b", None),
         ("airworthiness_directive", r"\b(?:AD|Airworthiness Directive)\s*(?:No\.?)?\s*[:#]?\s*((?:19|20)\d{2}-\d{2,4}(?:-\d{2})?R?\d?)\b", None),
         ("icao_airport", r"\b(?:ICAO|Departure|Arrival|Destination|Origin|From|To|Airport)\s*[:(]?\s*([A-Z]{4})\b(?=\s*[)/,\n]|\s)", None),
+        ("mel_item", r"\b(?:MEL|CDL)\s*(?:item|ref(?:erence)?)?\s*[:#]?\s*(\d{2}-\d{2}(?:-\d{2}){0,2}[A-Z]?)\b", None),
+        ("work_order_number", r"\b(?:W/?O|Work\s*Order|Job\s*Card|Task\s*Card)\s*(?:No\.?|Number|#)?\s*[:#]?\s*"
+                       r"((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{3,15}[A-Z0-9])\b", None),
+        ("licence_number", r"\b(?i:licen[cs]e|AME|LAME|B1|B2|A&P)\s*(?:No\.?|Number|#)?\s*[:#]?\s*"
+                           r"((?=[A-Z0-9-]*\d)[A-Z][A-Z0-9-]{3,15}\d)\b", None),
         ("approval_reference", r"\b([A-Z]{2,3}\.(?:145|147|66|MG|CAO|CAMO|21G|21J)\.[A-Z]?\d{2,6})\b", None),
     )
 
@@ -485,7 +497,9 @@ class AviationBlockV2(DomainBlockV2):
     def _extract_operators(self, text: str) -> List[Dict]:
         """Extract operators from text."""
         found = []
-        for match in re.finditer(r"(?:operator|airline|carrier|mro|lessor|owner)\s*[\-:]?\s*([A-Z][A-Za-z0-9\s&.,]+(?:Inc\.?|LLC|Ltd\.?|Corp\.?)?)", text, re.IGNORECASE):
+        # The role is a whole word and the name stays on its line.
+        for match in re.finditer(r"\b(?i:operator|airline|carrier|mro|lessor|owner)\b[ \t]*[\-:]?[ \t]*"
+                                 r"([A-Z][A-Za-z0-9&.,'\-]*(?:[ \t]+[A-Za-z0-9&.,'\-]+){0,7})", text):
             value = next((g for g in match.groups() if g is not None), None)
             if value:
                 found.append({

@@ -112,7 +112,8 @@ class HotelBlockV2(DomainBlockV2):
     _BOOKINGS = {"labels": ["total bookings", "total reservations", "reservations", "bookings"], "kind": "count"}
 
     FACT_METRICS = {
-        "adr": {"labels": ["adr", "average daily rate", "average room rate", "arr", "average rate"],
+        "adr": {"labels": ["adr", "average daily rate", "average room rate", "arr", "average rate",
+                           "room rate", "nightly rate", "rate per night"],
                 "kind": "currency", "params": _HOTEL_INPUT_PARAMS,
                 "inputs": {"revenue": _ROOM_REVENUE, "rooms_sold": _ROOMS_SOLD}},
         "revpar": {"labels": ["revpar", "revenue per available room", "rev par"], "kind": "currency",
@@ -154,6 +155,7 @@ class HotelBlockV2(DomainBlockV2):
         ("folio_number", r"\bFolio\s*(?:No\.?|Number|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,20})\b", None),
         ("invoice_number", r"\bInvoice\s*(?:No\.?|Number|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,20})\b", None),
         ("loyalty_number", r"\b(?:Loyalty|Member(?:ship)?|Rewards)\s*(?:No\.?|Number|#|ID)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,20})\b", None),
+        ("rate_code", r"\b(?i:rate\s*(?:code|plan))\s*[:#]\s*([A-Z][A-Z0-9]*(?:[-_/][A-Z0-9]+)*)\b", None),
         ("room_number", r"\bRoom\s*(?:No\.?|Number|#)?\s*[:#]\s*(\d{2,5}[A-Z]?)\b", None),
         ("vat_number", r"\b(?:VAT|Tax|TRN|GST)\s*(?:Reg(?:istration)?\.?\s*)?(?:No\.?|Number|ID|#)\s*[:#]?\s*([A-Z]{0,2}\d[\d ]{6,15}\d)\b", None),
     )

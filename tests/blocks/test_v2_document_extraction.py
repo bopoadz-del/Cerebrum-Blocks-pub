@@ -173,7 +173,9 @@ def test_trade_confirmation_identifiers_and_parties():
     assert metric(r, "interest_rate") == 4.125
     assert party(r, "Ostrava Meridian Bank")["role"] == "party a"
     assert party(r, "Calder Reach Pension Trust")["role"] == "party b"
-    assert "conclusion" not in r  # no opinion is stated, none is invented
+    # no opinion is stated, none is invented (the declared field is still there)
+    assert r["conclusion"]["stated"] is False
+    assert r["conclusion"]["category"] is None and r["conclusion"]["statement"] is None
 
 
 @pytest.mark.parametrize("wording, category", [
@@ -610,7 +612,7 @@ def test_services_agreement_defined_parties_and_terms():
     assert metric(r, "interest_rate", "legal_analysis") == 1.5
     assert metric(r, "term", "legal_analysis") == 36
     assert r["identifiers"]["contract_number"] == ["MSA-2026-014"]
-    assert "conclusion" not in r
+    assert r["conclusion"]["stated"] is False and r["conclusion"]["category"] is None
 
 
 def test_appellate_judgment():

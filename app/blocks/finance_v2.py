@@ -214,8 +214,15 @@ class FinanceBlockV2(DomainBlockV2):
         ("going_concern", r"material uncertainty related to going concern|"
                           r"indicates? that a material uncertainty exists|"
                           r"(?<!no )substantial doubt about (?:the [A-Za-z ]+'s|its|the company's|the group's) "
+                          r"ability to continue as a going concern|"
+                          r"\b(?:raises?|raised|give rise to|gives rise to) (?:substantial|significant) doubt "
+                          r"(?:about|on|as to) (?:the [A-Za-z ]+'s|its|the company's|the group's|the entity's) "
                           r"ability to continue as a going concern"),
-        ("emphasis_of_matter", r"\bemphasis of (?:a )?matter\b"),
+        # an emphasis-of-matter paragraph, by its heading or by the standard
+        # sentence that keeps the opinion unmodified for it
+        ("emphasis_of_matter", r"\bemphasis of (?:a )?matters?\b|"
+                               r"\bour opinion is not (?:modified|qualified) in respect of (?:this|these|that) matters?\b|"
+                               r"\bwithout (?:modifying|qualifying) our opinion\b"),
         ("key_audit_matters", r"\b(?:key|critical) audit matters?\b"),
         ("material_weakness", r"(?<!no )\bmaterial weakness(?:es)?\b"),
         ("other_matter", r"\bother matter\b"),
@@ -447,10 +454,13 @@ class FinanceBlockV2(DomainBlockV2):
     # ------------------------------------------------------------------
 
     def _extract_isin(self, text: str) -> List[Dict]:
-        """Extract ISIN codes: [A-Z]{2}[A-Z0-9]{9}[0-9]."""
-        pattern = r"[A-Z]{2}[A-Z0-9]{9}[0-9]"
+        """Extract ISIN codes: [A-Z]{2}[A-Z0-9]{9}[0-9], whole tokens whose
+        check digit holds (not a run of characters inside an LEI)."""
+        pattern = r"(?<![A-Z0-9])[A-Z]{2}[A-Z0-9]{9}[0-9](?![A-Z0-9])"
         found = []
         for match in re.finditer(pattern, text):
+            if not df.isin_ok(match.group(0)):
+                continue
             found.append({
                 "type": "isin",
                 "value": match.group(0),
@@ -459,46 +469,32 @@ class FinanceBlockV2(DomainBlockV2):
             })
         return found
 
-    def _extract_tickers(self, text: str) -> List[Dict]:
-        """Extract ticker symbols with exchange context."""
-        pattern = r"\b[A-Z]{1,5}\b"
-        exchange_keywords = ["NYSE", "NASDAQ", "LSE", "AMEX", "CBOE", "TSE"]
-        stopwords = {
-            "USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "CNY",
-            "THE", "AND", "FOR", "IPO", "CEO", "CFO", "COO", "CTO",
-            "ISIN", "CUSIP", "SEDOL", "NYSE", "NASDAQ", "LSE", "AMEX",
-            "BASIL", "BASEL", "IFRS", "GAAP", "SEC", "ESG", "LIBOR",
-            "SOFR", "FED", "ECB", "BOE", "IMF", "GDP", "CPI", "PPI",
-            "VAT", "IRR", "NPV", "VAR", "CTR", "STR", "PEP", "CDD",
-            "KYC", "AML", "GDPR", "SOX", "RWA", "EAD", "LGD", "PD",
-            "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
-        }
-        found = []
+    _TICKER = re.compile(
+        r"\b(?P<exchange>NYSE(?:\s*(?:American|Arca))?|NASDAQ|Nasdaq|LSE|LON|AMEX|CBOE|TSE|TSX|ASX|HKEX|SGX|"
+        r"Euronext|XETRA|NSE|BSE|JSE|SIX)\s*[:\-]\s*(?P<symbol>[A-Z0-9][A-Z0-9.]{0,6})\b|"
+        r"\b(?i:ticker(?:\s+symbol)?|stock\s+symbol|trading\s+symbol)\s*[:\-]?\s*(?P<symbol2>[A-Z][A-Z0-9.]{0,6})\b|"
+        r"(?<![\w$])\$(?P<cashtag>[A-Z]{1,5})\b")
 
-        for match in re.finditer(pattern, text):
-            token = match.group(0)
-            if token in stopwords:
+    def _extract_tickers(self, text: str) -> List[Dict]:
+        """Ticker symbols the document gives as tickers: on an exchange
+        ("NYSE: QFA", "(LSE: CDW)"), after "ticker" or as a cashtag ($QFA).
+        A capitalised word or abbreviation (EBIT, LLP, EPS) is not one."""
+        found = []
+        seen = set()
+        for match in self._TICKER.finditer(text):
+            token = match.group("symbol") or match.group("symbol2") or match.group("cashtag")
+            if not token or token in seen:
                 continue
-            ctx_start = max(0, match.start() - 60)
-            ctx_end = min(len(text), match.end() + 60)
-            context = text[ctx_start:ctx_end]
-            has_exchange = any(ex in context.upper() for ex in exchange_keywords)
+            seen.add(token)
+            exchange = match.group("exchange")
             found.append({
                 "type": "ticker",
                 "value": token,
-                "confidence": 0.85 if has_exchange else 0.55,
-                "context": context,
-                "metadata": {"exchange_mentioned": has_exchange},
+                "confidence": 0.9 if exchange else 0.8,
+                "context": text[max(0, match.start() - 60):match.end() + 60],
+                "metadata": {"exchange_mentioned": bool(exchange), **({"exchange": exchange} if exchange else {})},
             })
-
-        # Deduplicate by value while keeping first occurrence
-        seen = set()
-        unique = []
-        for item in found:
-            if item["value"] not in seen:
-                seen.add(item["value"])
-                unique.append(item)
-        return unique[:50]
+        return found[:50]
 
     def _extract_currency_pairs(self, text: str) -> List[Dict]:
         """Extract currency pairs: AAA/BBB."""

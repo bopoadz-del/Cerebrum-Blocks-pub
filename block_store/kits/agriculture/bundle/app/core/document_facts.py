@@ -62,6 +62,7 @@ UNIT_WORDS = frozenset({
     "litres", "liters", "gallons", "gal", "kl", "sqm", "sqft", "acres", "beds",
     "patients", "visits", "stores", "skus", "aircraft", "sectors", "landings",
     "departures", "faculty", "courses", "programs", "programmes", "fte",
+    "c", "f", "°c", "°f", "degc", "degf", "celsius", "fahrenheit", "bpm", "/min", "breaths",
 })
 
 _DATE_PATTERNS = (
@@ -80,7 +81,7 @@ _NUMBER = re.compile(
     r"(?P<pre>(?:US|AU?|CA?|S|HK|NZ|R)?\$|[€£¥₹₩₺₦₪]|\b[A-Z]{3}\b)?[ \t]?"
     r"(?P<sign2>[-−–])?"
     r"(?P<num>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
-    r"(?![\d/])"
+    r"(?!\d|/\d)"
     r"(?:[ \t]?(?P<scale>thousands?|millions?|billions?|trillion|bn|mn|mm|mio|tn|lakh|crore)\b"
     r"|(?P<sscale>[kKmMbB])(?![A-Za-z]))?"
     r"[ \t]?(?P<close>\))?"
@@ -110,14 +111,36 @@ def parse_date(text: str) -> Optional[Tuple[str, int, int]]:
     return best
 
 
+#: What a value is stated per: "$229 per night", "7.4 hrs/day", "$185 per
+#: credit hour", "780 kg/hr", "500 mg/day".
+_PER = re.compile(r"[ \t]?(?:/|\bper\b|\ba\b(?=[ \t]+(?:day|night|week|month|year|hour)\b))[ \t]?"
+                  r"(?P<per>(?:[A-Za-z][A-Za-z.\-]*)(?:[ \t](?:hour|night|day|unit|student|room|seat|"
+                  r"passenger|flight|aircraft|tablet|dose|patient|bed|credit|share|kg|km|mile|hr|h)s?\b)?)")
+
+
 def _unit_after(text: str, end: int) -> Tuple[Optional[str], int]:
-    m = re.match(r"\s?((?:[A-Za-zµ°][A-Za-z0-9µ°]*)(?:\s?/\s?[A-Za-z]+)?)", text[end:])
+    m = re.match(r"\s?((?:[A-Za-zµ°][A-Za-z0-9µ°]*)(?:\s?/\s?[A-Za-z][A-Za-z0-9.]*(?:\.\d+(?:m2)?)?)?)", text[end:])
     if not m:
         return None, end
     word = m.group(1)
-    if word.lower().replace(" ", "") in UNIT_WORDS:
+    low = word.lower().replace(" ", "")
+    if low in UNIT_WORDS:
         return word, end + m.end()
+    base = low.split("/", 1)[0]
+    if "/" in low and (base in UNIT_WORDS or re.fullmatch(r"(?:[mµuμn]?mol|[mµunk]?g|[mµud]?l|iu|u|mmol|mg|ml)", base)):
+        return word, end + m.end()  # a rate or concentration: "hrs/day", "mg/dL", "umol/L"
     return None, end
+
+
+def _per_after(text: str, end: int) -> Tuple[Optional[str], int]:
+    """The denominator a value is stated per, right after it."""
+    m = _PER.match(text, end)
+    if not m:
+        return None, end
+    per = m.group("per").strip(" .")
+    if not per:
+        return None, end
+    return per, m.end()
 
 
 def parse_number(text: str, start: int = 0) -> Optional[Dict[str, Any]]:
@@ -164,10 +187,15 @@ def parse_number(text: str, start: int = 0) -> Optional[Dict[str, Any]]:
             unit, end = _unit_after(text, m.end())
             if unit is None and m.group("sscale") and scale_word == "":
                 unit = m.group("sscale")
+        per = None
+        if unit is None or "/" not in unit:
+            per, end = _per_after(text, end)
+        elif not re.fullmatch(r"(?i)(?:[mdµu]?l|dl|ml|[mk]?g|m2|1\.73\s?m2|kg|cm|mm)", unit.split("/", 1)[1]):
+            per = unit.split("/", 1)[1]  # a rate ("hrs/day"), not a concentration ("mmol/L")
         value = value * scale
         if negative:
             value = -value
-        return {
+        out = {
             "value": round(value, 10),
             "raw": text[begin:end].strip(),
             "currency": currency,
@@ -177,6 +205,9 @@ def parse_number(text: str, start: int = 0) -> Optional[Dict[str, Any]]:
             "start": begin if begin == m.start() else m.start("num"),
             "end": end,
         }
+        if per:
+            out["per"] = per
+        return out
     return None
 
 
@@ -340,6 +371,8 @@ def _figure(label: str, number: Dict[str, Any], source: str, context: str,
         "source": source,
         "context": context.strip()[:200],
     }
+    if number.get("per"):
+        fig["per"] = number["per"]
     if applied_scale:
         fig["scale_applied"] = applied_scale
     fig.update({k: v for k, v in extra.items() if v is not None})
@@ -402,6 +435,20 @@ def _table_figures(lines: Sequence[str], doc_scale) -> Tuple[List[Dict[str, Any]
             continue
         label_idx = next((i for i, c in enumerate(cells)
                           if not numeric[i] and re.search(r"[A-Za-z]{2}", c)), None)
+        if header and len(header) == len(cells):
+            # Metric names in the header row: each value is the figure its
+            # column names ("| Occupancy | ADR |" over "| 81.4% | $214.50 |").
+            row_label = cells[label_idx] if label_idx is not None else None
+            summary = row_label is None or bool(_SUMMARY_ROW.search(row_label))
+            for i, cell in enumerate(cells):
+                if i == label_idx or not numeric[i] or not _metric_header(header[i]):
+                    continue
+                number = parse_number(cell)
+                if number is None:
+                    continue
+                figures.append(_figure(header[i], number, "table" if summary else "table_column",
+                                       line, doc_scale, row=row_label))
+            used.add(idx)
         if label_idx is None:
             continue
         label = cells[label_idx]
@@ -437,6 +484,30 @@ def _table_figures(lines: Sequence[str], doc_scale) -> Tuple[List[Dict[str, Any]
     return figures, used
 
 
+_SUMMARY_ROW = re.compile(r"(?i)^\s*(?:(?:q[1-4]|h[12]|fy\s?'?\d{2,4}|\d{4}|month(?:ly)?|quarter(?:ly)?|"
+                          r"annual|year|period|fleet|portfolio|group|company|hotel|property|store|all[- ]stores?)\s+)?"
+                          r"(?:grand\s+)?(?:total|overall|average|avg\.?|mean|ytd|year[- ]to[- ]date|"
+                          r"full[- ]year|fy|all|combined|consolidated|summary)\b")
+
+
+def _metric_header(head: str) -> bool:
+    """A column header that names a metric -- not a period, not a
+    result/specification column, not a generic value column."""
+    head = (head or "").strip()
+    if not head or not re.search(r"[A-Za-z]{2}", head) or _PERIOD_HEADER.match(head):
+        return False
+    if re.fullmatch(r"(?i)(?:fy|cy|q[1-4]|h[12]|ytd)?\s?'?\d{2,4}(?:\s*[-/]\s*\d{2,4})?\s*[A-Za-z]{0,3}|"
+                    r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s*'?\d{0,4}|"
+                    r"(?:q[1-4]|h[12]|fy|cy)\s*'?\d{2,4}", head):
+        return False
+    if _RESULT_HEADERS.fullmatch(head.lower().strip()) or _SPEC_HEADERS.search(head):
+        return False
+    if re.fullmatch(r"(?i)(?:value|values|amount|amounts|figure|figures|no\.?|#|qty|quantity|count|units?|"
+                    r"total|change|var(?:iance)?|%|% change|notes?|ref|line|item|row|col(?:umn)?\s*\d*)", head):
+        return False
+    return _plausible_label(head)
+
+
 _SEGMENT_SPLIT = re.compile(r"(?:\t+|\s{3,}|(?<=[\w%)])[.;]\s+)(?=[A-Z][A-Za-z/&.' ()#-]{1,40}?\s*[:=]\s*\S)")
 
 
@@ -470,7 +541,8 @@ _PROSE_VERBS = (
     r"went (?:up|down))(?:\s+(?:by\s+)?(?:[^.;]|\.(?=\d)){0,40}?)?\s+to)"
 )
 _PROSE = re.compile(
-    r"(?P<label>(?:(?:[A-Za-z][\w&'’/-]*|&)\s+){0,5}?[A-Za-z][\w&'’/-]*)\s+"
+    r"(?P<label>(?:(?:[A-Za-z][\w&'’/-]*|&|\([A-Za-z][A-Za-z0-9&/-]{1,9}\))\s+){0,5}?"
+    r"(?:[A-Za-z][\w&'’/-]*|\([A-Za-z][A-Za-z0-9&/-]{1,9}\)))\s+"
     + _PROSE_VERBS +
     r"\s+(?:approximately\s+|about\s+|around\s+|nearly\s+|almost\s+|over\s+|some\s+|"
     r"a total of\s+|an?\s+)?(?=[($€£¥₹\d-]|[A-Z]{3}\s?\d|(?:US|A|C|S|HK|NZ)\$)",
@@ -487,6 +559,8 @@ _SCALE_TOKENS = frozenset({*SCALE_WORDS, "percent", "per", "cent", "pct"})
 
 
 def _prose_label(raw: str) -> str:
+    # "Guest satisfaction score (GSS)": the abbreviation names the same thing
+    raw = re.sub(r"\s*\([A-Za-z][A-Za-z0-9&/-]{1,9}\)\s*$", "", raw)
     raw = re.split(r"[,;:()]", raw)[-1]
     words = raw.split()
     # The label starts after the last number (or its scale word) and after the
@@ -494,7 +568,10 @@ def _prose_label(raw: str) -> str:
     cut = 0
     for i, word in enumerate(words):
         low = word.lower().strip(".")
-        if re.search(r"\d", word) or low in _SCALE_TOKENS or low in _CLAUSE_BREAK:
+        if re.search(r"\d", word) or low in _SCALE_TOKENS or low in _CLAUSE_BREAK or (
+                low in UNIT_WORDS and len(low) > 2 and i < len(words) - 1):
+            # "... 180,000 tablets and the actual yield": the label starts
+            # after the quantity's unit
             cut = i + 1
     words = words[cut:]
     while words and words[0].lower() in _LEAD_WORDS:
@@ -502,6 +579,12 @@ def _prose_label(raw: str) -> str:
     while words and words[-1].lower() in _LEAD_WORDS:
         words = words[:-1]
     return " ".join(words)
+
+
+def _starts_date(text: str, start: int) -> bool:
+    """Whether a date starts at ``start`` ("31 December 2024", "12/03/2025")."""
+    date = parse_date(text[start:start + 40])
+    return bool(date) and date[1] == 0
 
 
 def _prose_figures(text: str) -> List[Dict[str, Any]]:
@@ -515,6 +598,8 @@ def _prose_figures(text: str) -> List[Dict[str, Any]]:
             number = parse_number(sentence, m.end())
             if number is None or number["start"] - m.end() > 3:
                 continue
+            if _starts_date(sentence, number["start"]):
+                continue  # "as at 31 December 2024" states a date, not a figure of 31
             between = sentence[m.start("label") + len(m.group("label")):m.end()]
             prev = None
             fm = re.search(r"\bfrom\s+", between)
@@ -523,6 +608,77 @@ def _prose_figures(text: str) -> List[Dict[str, Any]]:
                 prev = prev_n["value"] if prev_n else None
             figures.append(_figure(label, number, "prose", sentence, previous=prev))
     return figures
+
+
+_PRESSURE = re.compile(
+    r"(?<![\d/.])(?P<sys>\d{2,3})[ \t]?/[ \t]?(?P<dia>\d{2,3})(?![\d/.])(?:[ \t]?(?P<unit>mm[ \t]?Hg))?",
+    re.IGNORECASE)
+_PRESSURE_LABEL = re.compile(r"(?i)\b(?:bp|blood pressure|pressure|nibp|abp)\b")
+
+
+def _pressure_figure(label: str, value: str, source: str, context: str) -> Optional[Dict[str, Any]]:
+    """A pressure stated as systolic/diastolic: ``BP 128/76 mmHg``."""
+    m = _PRESSURE.match(value.strip())
+    if not m or not (m.group("unit") or _PRESSURE_LABEL.search(label)):
+        return None
+    systolic, diastolic = int(m.group("sys")), int(m.group("dia"))
+    if not systolic > diastolic:
+        return None
+    return {"label": _clean_label(label), "value": f"{systolic}/{diastolic}", "unit": "mmHg",
+            "currency": None, "kind": "pressure", "raw": m.group(0), "source": source,
+            "context": context.strip()[:200], "systolic": systolic, "diastolic": diastolic}
+
+
+#: One "name value unit" item of an inline list: ``HbA1c 7.9%``,
+#: ``Troponin I peak 42.6 ng/mL``, ``HR 72 bpm``, ``Occ. 81.4%``.
+_ITEM = re.compile(
+    r"^\s*(?P<name>[A-Za-z][A-Za-z0-9 \-+'’/().%&]{0,48}?)"
+    r"(?:\s*[:=]\s*|\s+(?:of|was|is|at|were|are)\s+|\s+)"
+    r"(?=(?:approx(?:imately)?\.?\s+|about\s+|~\s?|<\s?|>\s?|≤\s?|≥\s?)?[-−(]?\s?(?:[$€£¥₹]|[A-Z]{3}\s)?\d)")
+_ITEM_SPLIT = re.compile(r"\s*;\s*|,\s+(?=[A-Za-z])|\s+\|\s+|\s{3,}")
+
+
+_PERIOD_WORD = re.compile(
+    r"(?i)(?:^|\b)(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|q[1-4]|h[12]|fy|spring|summer|autumn|fall|"
+    r"winter|year|quarter)$")
+
+
+def _item_figures(value: str, line: str, doc_scale, source: str = "line",
+                  min_items: int = 1) -> List[Dict[str, Any]]:
+    """The figures of an inline list of named values -- a label/value line
+    whose value lists several (``Labs: HbA1c 7.9%; LDL 3.4 mmol/L``) or a
+    line that is such a list (``BP 128/76 mmHg, HR 72 bpm, SpO2 97%``)."""
+    segments = [seg for seg in _ITEM_SPLIT.split(value) if seg.strip()]
+    out = []
+    for seg in segments:
+        m = _ITEM.match(seg)
+        if not m:
+            continue
+        name = _clean_label(m.group("name"))
+        if not _plausible_label(name) or len(name.split()) > 6:
+            continue
+        rest = seg[m.end():]
+        pressure = _pressure_figure(name, rest, source, line)
+        if pressure:
+            out.append(pressure)
+            continue
+        number = parse_number(seg, m.end())
+        if number is None or number["start"] - m.end() > 14:
+            continue
+        if _PERIOD_WORD.search(name) and re.fullmatch(r"(?:19|20)\d{2}", number["raw"].strip()):
+            continue  # "March 2025", "Q2 2025": a period, not a figure
+        if re.search(r"[A-Za-z]\d|\d[A-Za-z]{2,}\d", seg[m.end():number["start"]]):
+            continue
+        tail = seg[number["end"]:].strip()
+        if tail and re.match(r"[A-Za-z]", tail) and not re.match(
+                r"(?i)(?:on|at|in|for|from|to|with|during|over|after|before|per|x|vs|versus|and|or|"
+                r"approx|hrs?|hours?|days?|nights?|months?|years?)\b", tail):
+            continue  # "Type 2 diabetes": a name with a number in it, not a value
+        out.append(_figure(name, number, source, line, doc_scale))
+    if len(out) < min_items or len(out) < len(segments) * 0.5:
+        return []
+    return out
 
 
 def extract_figures(text: str) -> List[Dict[str, Any]]:
@@ -534,7 +690,13 @@ def extract_figures(text: str) -> List[Dict[str, Any]]:
     doc_scale = document_scale(text)
     lines = text.splitlines()
     figures, used = _table_figures(lines, doc_scale)
+    kv_lines = set()
     for label, value, line in _kv_pairs(lines, used):
+        kv_lines.add(line)
+        pressure = _pressure_figure(label, value, "line", line)
+        if pressure:
+            figures.append(pressure)
+            continue
         date = parse_date(value)
         number = parse_number(value)
         first = value.split()[0] if value.split() else ""
@@ -548,11 +710,24 @@ def extract_figures(text: str) -> List[Dict[str, Any]]:
                 value[:number["start"]].strip(), re.IGNORECASE) and value[:number["start"]].strip():
             continue
         if re.search(r"[A-Za-z]", first) and re.search(r"\d", first) and not re.fullmatch(
-                r"[-−(]?(?:[$€£¥₹]|[A-Z]{3})?\d[\d,.]*(?:[kKmMbB]|bn|mn)?\)?%?", first):
+                r"[-−(]?(?:[$€£¥₹]|[A-Z]{3})?\d[\d,.]*(?:[kKmMbB]|bn|mn)?\)?%?(?:/[A-Za-z]{1,12})?", first):
             continue  # a code, not a quantity
         if re.match(r"^[\d]+[-/][\d]+[-/]", value):
             continue
         figures.append(_figure(label, number, "line", line, doc_scale))
+    # inline lists of named values: in a label/value line's value, or a line
+    # that is itself such a list
+    for label, value, line in _kv_pairs(lines, used):
+        if parse_number(value) is not None and parse_number(value)["start"] == 0:
+            continue
+        figures.extend(_item_figures(value, line, doc_scale))
+    for idx, line in enumerate(lines):
+        if idx in used or not line.strip() or line in kv_lines or ":" in line:
+            continue
+        stripped = re.sub(r"^\s*(?:[-*•·▪◦>]+|\d{1,2}[.)])\s*", "", line)
+        if len(_ITEM_SPLIT.split(stripped)) >= 2 and all(
+                len(seg.split()) <= 8 for seg in _ITEM_SPLIT.split(stripped) if seg.strip()):
+            figures.extend(_item_figures(stripped, line, doc_scale, min_items=2))
     figures.extend(_prose_figures(text))
     # an identifier's digits are not a quantity
     figures = [f for f in figures if not _ID_LABEL.search(f["label"])]
@@ -562,7 +737,7 @@ def extract_figures(text: str) -> List[Dict[str, Any]]:
 _ID_LABEL = re.compile(
     r"(?i)(?:\b(?:no|nos|number|num|id|ref|reference|code|mrn|npi|ssn|ein|tin|iban|swift|bic|account|acct|"
     r"phone|tel|telephone|fax|mobile|zip|postcode|postal code|isin|cusip|lei|sku|upc|ean|gtin|msn|esn|p/n|s/n|"
-    r"registration|reg)\.?|#)\s*$")
+    r"registration|reg|room|abn|acn|arbn|nzbn|uen|crn|gstin)\.?|#)\s*$")
 
 
 def _dedupe_figures(figures: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -591,6 +766,91 @@ def text_pairs(text: str) -> List[Tuple[str, str]]:
 
 
 # ---------------------------------------------------------------------------
+# labelled lists: "Allergies: Penicillin (anaphylaxis); Sulfa drugs (rash)"
+# ---------------------------------------------------------------------------
+
+_BULLET = re.compile(r"^\s*(?:[-*•·▪◦>]+|\d{1,2}[.)]|[a-z][.)])\s+")
+
+
+def _split_items(value: str) -> List[str]:
+    """Split a list on semicolons, and on commas outside parentheses."""
+    items: List[str] = []
+    depth = 0
+    current = ""
+    for ch in value:
+        if ch in "([":
+            depth += 1
+        elif ch in ")]" and depth:
+            depth -= 1
+        if depth == 0 and (ch == ";" or ch == "," and not re.search(r"\d$", current)):
+            items.append(current)
+            current = ""
+            continue
+        current += ch
+    items.append(current)
+    return [i.strip(" .\t") for i in items if i.strip(" .\t")]
+
+
+def _label_pattern(labels: Iterable[str]) -> str:
+    return "|".join(re.escape(lb).replace(r"\ ", r"\s+") for lb in sorted(labels, key=len, reverse=True))
+
+
+def labelled_items(text: str, labels: Iterable[str]) -> List[Dict[str, Any]]:
+    """The items a document lists under one of ``labels``.
+
+    Read from a "Label: item; item (detail)" line (the label may carry a
+    qualifier: "Secondary Diagnoses", "Known allergies") or from the lines
+    under a "Label:" heading (bulleted, numbered or plain, up to the next
+    blank line or heading). Each item: ``value`` (the text before any
+    parenthesis), ``details`` (what the parentheses say), ``label`` (the
+    document's own label) and the ``line`` it came from."""
+    labels = [lb for lb in labels if lb]
+    if not text or not labels:
+        return []
+    pattern = _label_pattern(labels)
+    line_re = re.compile(rf"^\s*(?:[-*•]\s*)?(?P<label>(?:[A-Za-z][\w/&-]*\s+){{0,2}}?(?:{pattern}))\s*"
+                         rf"(?:[:\-–=]\s*(?P<value>\S.*)?)?$", re.IGNORECASE)
+    out: List[Dict[str, Any]] = []
+    lines = text.splitlines()
+    idx = 0
+    while idx < len(lines):
+        line = lines[idx]
+        m = line_re.match(line)
+        idx += 1
+        if not m:
+            continue
+        label = re.sub(r"\s+", " ", m.group("label").strip())
+        if m.group("value"):
+            raw_items = _split_items(m.group("value"))
+            source_lines = [line.strip()] * len(raw_items)
+        elif re.search(r":\s*$", line) or line.strip().isupper():
+            raw_items, source_lines = [], []
+            while idx < len(lines):
+                nxt = lines[idx]
+                if not nxt.strip():
+                    if raw_items:
+                        break
+                    idx += 1
+                    continue
+                bulleted = bool(_BULLET.match(nxt))
+                if not bulleted and (re.search(r":\s*$", nxt) or re.match(r"^\s*[A-Z][\w /&-]{1,40}:\s", nxt)):
+                    break  # the next label or heading
+                item = _BULLET.sub("", nxt).strip()
+                raw_items.append(item)
+                source_lines.append(nxt.strip())
+                idx += 1
+        else:
+            continue
+        for raw, src in zip(raw_items, source_lines):
+            details = [d.strip() for d in re.findall(r"\(([^()]*)\)", raw) if d.strip()]
+            value = re.sub(r"\s*\([^()]*\)", "", raw).strip(" .,;:-")
+            if not value or len(value) > 160:
+                continue
+            out.append({"label": label, "value": value, "details": details, "line": src[:240]})
+    return out
+
+
+# ---------------------------------------------------------------------------
 # metric resolution against a domain's vocabulary
 # ---------------------------------------------------------------------------
 
@@ -599,12 +859,34 @@ _QUALIFIERS = frozenset({
     "avg", "fy", "ytd", "mtd", "year", "full", "period", "current", "actual", "final",
     "adjusted", "underlying", "headline", "monthly", "quarterly", "daily", "cumulative",
     "observed", "measured", "result", "rate", "ratio", "value", "amount", "%", "usd",
+    "peak", "latest", "last", "initial", "baseline", "mean", "median", "closing", "ending",
+    "admission", "serum", "plasma", "recorded", "estimated", "calculated", "approximately",
+    "per", "day", "night", "unit", "hour", "hours", "level", "levels", "count", "score",
+    "achieved", "attained", "realised", "realized", "stated", "q1", "q2", "q3", "q4", "h1", "h2",
 })
+
+#: Common abbreviations of label words, so "Avg. daily rate", "Tot. revenue"
+#: and "No. of rooms" read as the words a vocabulary names.
+_ABBREVIATIONS = {
+    "avg": "average", "ave": "average", "tot": "total", "no": "number",
+    "num": "number", "nbr": "number", "qty": "quantity", "amt": "amount", "pct": "%",
+    "percent": "%", "percentage": "%", "yr": "year", "yrs": "years", "mo": "month",
+    "mth": "month", "mths": "months", "hr": "hours", "hrs": "hours",
+    "cum": "cumulative", "approx": "approximately", "est": "estimated", "mgmt": "management",
+    "dept": "department", "and": "&", "w/": "with", "util": "utilization",
+    "utilisation": "utilization", "utilised": "utilized", "enrolment": "enrollment",
+    "programme": "program", "programmes": "programs", "behaviour": "behavior",
+    "colour": "color", "centre": "center", "litre": "liter", "litres": "liters",
+}
+
+
+def _expand(label: str) -> str:
+    return " ".join(_ABBREVIATIONS.get(w, w) for w in label.split())
 
 
 def _label_score(label: str, synonym: str) -> int:
-    nl = normalize_label(label)
-    ns = normalize_label(synonym)
+    nl = _expand(normalize_label(label))
+    ns = _expand(normalize_label(synonym))
     if not nl or not ns:
         return 0
     if nl == ns:
@@ -633,6 +915,7 @@ _KIND_OK = {
     "ratio": ("ratio", "number"),
     "duration": ("duration", "number"),
     "date": ("date",),
+    "pressure": ("pressure",),
 }
 
 
@@ -646,7 +929,7 @@ def _fits(fig: Dict[str, Any], kind: str) -> bool:
     return True
 
 
-_SOURCE_RANK = {"table": 3, "line": 3, "prose": 2, "near": 1}
+_SOURCE_RANK = {"table": 3, "line": 3, "prose": 2, "table_column": 2, "near": 1}
 
 
 def find_metric(figures: Sequence[Dict[str, Any]], synonyms: Iterable[str],
@@ -687,7 +970,7 @@ def find_near(text: str, synonyms: Iterable[str], kind: str = "number") -> Optio
             after = text[m.end():m.end() + 70]
             clause = re.split(r"[.;\n](?!\d)", after)[0]
             number = parse_number(clause)
-            if number is None:
+            if number is None or _starts_date(clause, number["start"]):
                 continue
             gap = clause[:number["start"]]
             if re.search(r"\b(?:by|from)\s*$", gap, re.IGNORECASE) or _CHANGE.search(gap):
@@ -722,6 +1005,9 @@ def metric_entry(name: str, fig: Dict[str, Any]) -> Dict[str, Any]:
     }
     if fig.get("previous") is not None:
         entry["previous"] = fig["previous"]
+    for extra in ("per", "systolic", "diastolic"):
+        if fig.get(extra) is not None:
+            entry[extra] = fig[extra]
     return {k: v for k, v in entry.items() if v is not None or k in ("value", "inputs")}
 
 
@@ -764,6 +1050,56 @@ def _looks_like_id(value: str) -> bool:
         r"\d{1,3}(?:,\d{3})*(?:\.\d+)?", value)
 
 
+#: Nouns that name a reference when a code follows them directly in running
+#: text: "lot CX-24-0581 was compressed", "a deviation (DEV-2024-0112) was
+#: raised", "Work Order WO-88213: replaced ...", "licence AME-55120".
+_ID_NOUNS = (
+    r"batch|sub-?lot|lot|work order|job card|task card|deviation|capa|change control|complaint|"
+    r"non-?conformance|ncr|purchase order|sales order|invoice|credit note|ticket|incident|claim|policy|"
+    r"licen[cs]e|permit|certificate|registration|serial|protocol|study|contract|shipment|consignment|"
+    r"container|waybill|air waybill|bill of lading|booking|reservation|confirmation|folio|voucher|"
+    r"requisition|docket|engineering order|service bulletin|accession|specimen|sample|tracking"
+)
+_ID_KEY_ALIASES = {"sublot": "lot", "sub lot": "lot", "license": "licence",
+                   "non conformance": "nonconformance", "ncr": "nonconformance"}
+_PROSE_ID = re.compile(
+    rf"(?<![\w-])(?P<noun>(?i:{_ID_NOUNS}))"
+    r"(?:\s+(?i:no\.?|number|#|id|code|ref\.?|reference|used|issued|raised|opened|logged))?"
+    r"\s*(?:[:#]\s*|\(\s*)?"
+    r"(?P<value>(?=[A-Z0-9\-/._]*\d)[A-Z0-9](?:[A-Z0-9]|[-/._](?=[A-Z0-9])){2,38})(?![\w-])"
+    r"(?P<after>[ \t]*[%A-Za-z]*)"
+)
+#: Tax and company registrations, written in digit groups ("ABN 51 824 753 556").
+_REGISTRATION_ID = re.compile(
+    r"\b(?P<noun>ABN|ACN|ARBN|NZBN|UEN|EIN|TIN|CRN|GSTIN|GST(?:\s*(?:Reg(?:istration)?\.?\s*)?(?:No\.?|Number))?|"
+    r"VAT(?:\s*(?:Reg(?:istration)?\.?\s*)?(?:No\.?|Number))?|(?i:tax id|company (?:registration )?(?:no\.?|number)))"
+    r"\s*[:#]?\s*(?P<value>[A-Z]{0,2}\d{2,4}(?:[ -]?\d{2,4}){1,4})(?![\d])"
+)
+_REGISTRATION_KEYS = {"gst": "gst_number", "vat": "vat_number", "tax id": "tax_id",
+                      "company registration": "company_number", "company": "company_number"}
+
+
+def _prose_id_ok(value: str, after: str) -> bool:
+    """A code read after an identifier noun is a reference, not a quantity,
+    a year span or a date."""
+    if not _looks_like_id(value) or re.fullmatch(r"\d+(?:\.\d+)?", value) and len(value) < 5:
+        return False
+    if re.fullmatch(r"\d+\.\d+", value):
+        return False
+    if re.fullmatch(r"(?:19|20)\d{2}[-/](?:\d{2}|(?:19|20)\d{2})", value):
+        return False  # a fiscal year span
+    word = after.strip().lower()
+    if word.startswith("%") or word in UNIT_WORDS or word.rstrip("s") in UNIT_WORDS:
+        return False  # "batch 250000 tablets"
+    return True
+
+
+def _registration_key(noun: str) -> str:
+    low = re.sub(r"\s+", " ", noun.lower()).strip()
+    low = re.sub(r"\s*(?:reg(?:istration)?\.?\s*)?(?:no\.?|number)$", "", low).strip()
+    return _REGISTRATION_KEYS.get(low, low.replace(" ", "_"))
+
+
 def extract_identifiers(text: str,
                         patterns: Sequence[Tuple[str, str, Optional[Callable[[str], bool]]]] = ()
                         ) -> Dict[str, List[str]]:
@@ -793,6 +1129,13 @@ def extract_identifiers(text: str,
         value = m.group("value")
         if _looks_like_id(value):
             add(_id_key(m.group("label")), value, generic=True)
+    for m in _REGISTRATION_ID.finditer(text):
+        add(_registration_key(m.group("noun")), m.group("value"), generic=True)
+    for m in _PROSE_ID.finditer(text):
+        value = m.group("value")
+        if _prose_id_ok(value, m.group("after")):
+            noun = re.sub(r"[\s-]+", " ", m.group("noun").lower())
+            add(_id_key(_ID_KEY_ALIASES.get(noun, noun)), value, generic=True)
     for label, value in text_pairs(text):
         if _ID_LABEL_LINE.match(label):
             token = value.split()[0] if value.split() else ""
@@ -803,9 +1146,40 @@ def extract_identifiers(text: str,
     return found
 
 
+def extend_code_family(text: str, codes: Sequence[str]) -> List[str]:
+    """Codes of the same family the document also cites in running text.
+
+    A family is learnt from the codes already read (a transcript's table
+    gives "CS 301" and "MATH 240", so the subject prefixes CS and MATH and
+    their number lengths are known); every other occurrence of those
+    prefixes with a number of that length is a code of the family too
+    ("completed CS 499 (Senior Capstone)")."""
+    shapes: Dict[str, set] = {}
+    for code in codes:
+        m = re.fullmatch(r"([A-Z]{2,6})([ -]?)(\d{2,5})([A-Z]?)", str(code).strip())
+        if m:
+            shapes.setdefault(m.group(1), set()).add(len(m.group(3)))
+    if not shapes:
+        return list(codes)
+    out = list(codes)
+    prefixes = "|".join(sorted(map(re.escape, shapes), key=len, reverse=True))
+    for m in re.finditer(rf"(?<![\w-])({prefixes})([ -]?)(\d{{2,5}})([A-Z]?)(?![\w-]|[.,]\d)", text or ""):
+        if len(m.group(3)) not in shapes[m.group(1)]:
+            continue
+        code = m.group(0)
+        normalized = {re.sub(r"[ -]", "", c) for c in out}
+        if re.sub(r"[ -]", "", code) not in normalized:
+            out.append(code)
+    return out
+
+
 _ID_HEADER = re.compile(
     r"(?i)^(?:(?P<acronym>sku|upc|ean|gtin|ndc|isin|cusip|mrn|npi|msn|esn|p/n|s/n|asin|imei|vin)|"
-    r"(?P<named>[a-z][a-z /&.'-]{0,30}?)\s*(?:no\.?|number|num\.?|#|id|code|ref(?:erence)?))$")
+    r"(?P<named>[a-z][a-z /&.'-]{0,30}?)\s*(?:no\.?|number|num\.?|#|id|code|ref(?:erence)?)|"
+    r"(?P<noun>batch|lot|course|module|registration|tail|serial|part|work order|invoice|order|ticket|policy|"
+    r"claim|account|flight|certificate|licen[cs]e|permit|container|shipment|booking|reservation))$")
+#: A code cell may hold one space between its letters and digits ("CS 301").
+_SPACED_CODE = re.compile(r"[A-Z]{1,6} \d{2,5}[A-Z]?")
 
 
 def _column_identifiers(text: str) -> List[Tuple[str, str]]:
@@ -828,14 +1202,20 @@ def _column_identifiers(text: str) -> List[Tuple[str, str]]:
             continue
         for head, cell in zip(header, cells):
             m = _ID_HEADER.match(head.strip())
-            if not m or not _looks_like_id(cell) or " " in cell.strip():
+            cell = cell.strip()
+            if not m or not _looks_like_id(cell) or " " in cell and not _SPACED_CODE.fullmatch(cell):
                 continue
             if m.group("acronym"):
                 key = m.group("acronym").lower().replace("/", "")
                 key = {"pn": "part_number", "sn": "serial_number"}.get(key, key)
+            elif m.group("noun"):
+                if not re.search(r"[A-Za-z]", cell) and len(re.sub(r"\D", "", cell)) < 4:
+                    continue  # a short count under a noun header is not a code
+                noun = m.group("noun").lower()
+                key = "course_code" if noun in ("course", "module") else _id_key(_ID_KEY_ALIASES.get(noun, noun))
             else:
                 key = _id_key(m.group("named"))
-            out.append((key, cell.strip()))
+            out.append((key, cell))
     return out
 
 
@@ -906,6 +1286,13 @@ def cusip_ok(code: str) -> bool:
 
 def npi_ok(code: str) -> bool:
     return bool(re.fullmatch(r"\d{10}", code)) and luhn_ok("80840" + code)
+
+
+def n_number_ok(code: str) -> bool:
+    """A US civil aircraft mark: N, then up to five characters -- one to five
+    digits (the first not 0) and at most two trailing letters (no I or O)."""
+    m = re.fullmatch(r"N([1-9]\d{0,4})([A-HJ-NP-Z]{0,2})", code or "")
+    return bool(m) and len(m.group(1)) + len(m.group(2)) <= 5 and len(code) >= 4
 
 
 def cas_ok(code: str) -> bool:
@@ -1068,7 +1455,7 @@ def extract_parties(text: str, roles: Iterable[str] = ()) -> List[Dict[str, Any]
         add(m.group("a"), None, "caption")
         add(m.group("b"), None, "caption")
     name_then_role = re.compile(
-        rf"^\s*(?P<name>[A-Z][^,\n]{{2,60}}),\s+(?:[A-Za-z.]+\s+){{0,4}}(?P<role>{role_re})\s*$",
+        rf"^\s*(?P<name>[A-Z][^,\n]{{2,60}}),\s+(?:[A-Za-z.&]+,?\s+){{0,5}}(?P<role>{role_re})\s*$",
         re.IGNORECASE | re.MULTILINE)
     for m in name_then_role.finditer(text):
         if m.group("role").lower() not in ("from", "to", "party") and m.group("name")[:1].isupper():
@@ -1144,33 +1531,190 @@ def split_sentences(text: str) -> List[str]:
     return [s for s in out if s]
 
 
-def classify_conclusion(text: str, rules: Sequence[Dict[str, Any]],
-                        flags: Sequence[Tuple[str, str]] = ()) -> Optional[Dict[str, Any]]:
-    """The conclusion a document states, from the domain's standard wording.
+#: Labels under which documents state their conclusion, as a "Label: ..."
+#: line or as a heading over the paragraph that states it.
+_CONCLUSION_LABEL = (
+    r"(?:(?:overall|final|general|summary|audit|inspection|assessment|review|test|qc|qa|release|batch|"
+    r"examiner'?s?|auditor'?s?|inspector'?s?|reviewer'?s?|committee'?s?|panel'?s?|board'?s?)\s+)?"
+    r"(?:conclusions?|outcome|result|decision|verdict|disposition|determination|opinion|"
+    r"recommendations?|assessment|impression|findings?|rating|judg(?:e)?ment|ruling|status)"
+)
+_CONCLUSION_LINE = re.compile(rf"^\s*(?:[-*•]\s*)?(?P<label>{_CONCLUSION_LABEL})\s*[:=\-–]\s*(?P<value>\S.*)$",
+                              re.IGNORECASE)
+_CONCLUSION_HEADING = re.compile(rf"^\s*(?:\d+(?:\.\d+)*\.?\s+)?(?P<label>{_CONCLUSION_LABEL})\s*:?\s*$",
+                                 re.IGNORECASE)
+#: Labels that only name a conclusion when they head or open one (a test
+#: table's "Result: 99.4%" is a reading, not the document's conclusion).
+_WEAK_LABELS = re.compile(r"^(?:test\s+)?(?:result|status|rating|findings?)$", re.IGNORECASE)
+#: A sentence that states the writer's conclusion in running text.
+_CONCLUSION_CUE = re.compile(
+    r"\bin (?:our|my|the (?:committee|panel|board|inspector|auditor|assessor)'?s?) opinion\b|"
+    r"\b(?:we|i|the (?:committee|panel|board|commission|auditors?|inspectors?|assessors?|reviewers?|court|"
+    r"tribunal|examiner))\s+(?:therefore\s+|accordingly\s+)?"
+    r"(?:conclude[sd]?|determine[sd]?|decide[sd]?|recommend(?:s|ed)?|find|found|rule[sd]?|hold|held)\b|"
+    r"\b(?:it (?:was|is|has been) |was |is )(?:concluded|determined|decided|recommended)\b|"
+    r"\b(?:concluded|determined) that\b|\bin conclusion\b|\boverall,",
+    re.IGNORECASE)
+#: How a stated conclusion reads when the domain's own wording does not name
+#: it: unfavourable, conditional or favourable. The negative wording is
+#: tried first, so "not approved" is not read as "approved".
+_POLARITY = (
+    ("unfavourable", "Unfavourable outcome", re.compile(
+        r"\b(?:fail(?:s|ed|ure)?|reject(?:s|ed|ion)?|not (?:be |been )?(?:met|approved?|accept(?:ed)?|"
+        r"released?|compliant|satisfactory|acceptable|recommended|recommend|granted?|airworthy|in compliance|"
+        r"enforceable|valid|eligible|fit for (?:purpose|use))|non-?complian(?:t|ce)|unenforceable|invalid|void|"
+        r"non-?conform(?:ing|ance|ity)|do(?:es)? not (?:comply|conform|meet|pass|satisfy)|out of specification|"
+        r"\bOOS\b|unsatisfactory|unacceptable|denied|refused|declined|withdrawn|revoked|suspended|terminated|"
+        r"grounded|unserviceable|unairworthy|adverse|disclaim(?:s|ed|er)?|deficien(?:t|cy|cies)|ineligible|"
+        r"quarantined?|recalled?|destroyed|scrapped)\b", re.IGNORECASE)),
+    ("conditional", "Conditional outcome", re.compile(
+        r"\b(?:conditional(?:ly)?|subject to|with (?:the following )?conditions|provisional(?:ly)?|pending|"
+        r"qualified|deferred|on hold|under review|partial(?:ly)?|with (?:minor )?(?:observations|exceptions|"
+        r"reservations)|warning|probation|monitoring)\b", re.IGNORECASE)),
+    ("favourable", "Favourable outcome", re.compile(
+        r"\b(?:pass(?:es|ed)?|approved?|accept(?:ed|able)|released?|compl(?:ies|y|iant|ied)|conform(?:s|ing)?|"
+        r"satisfactory|meets|met|granted|serviceable|airworthy|stable|recommended|unmodified|unqualified|"
+        r"enforceable|valid|fit for (?:purpose|use)|"
+        r"(?:in )?good standing|confirmed|cleared|eligible|successful(?:ly)?|no (?:significant |material )?"
+        r"(?:findings|issues|exceptions|deficiencies|concerns|non-?conformities|discrepancies))\b",
+        re.IGNORECASE)),
+)
 
+
+def _conclusion_candidates(text: str) -> List[Tuple[str, str]]:
+    """(label, sentence) pairs the document gives as its conclusion: the value
+    of a "Conclusion: ..." line, or the sentences of the paragraph under a
+    conclusion heading."""
+    out: List[Tuple[str, str]] = []
+    lines = (text or "").splitlines()
+    for idx, line in enumerate(lines):
+        m = _CONCLUSION_LINE.match(line)
+        if m and not (_WEAK_LABELS.match(m.group("label").strip())
+                      and not _POLARITY_ANY.search(m.group("value"))):
+            value = m.group("value").strip()
+            if not re.fullmatch(r"[-−(]?[$€£¥₹]?\d[\d,.]*\)?\s*%?\s*\w{0,6}", value):
+                out.append((m.group("label").strip(), value))
+            continue
+        h = _CONCLUSION_HEADING.match(line)
+        if not h or len(line.split()) > 6:
+            continue
+        body: List[str] = []
+        for following in lines[idx + 1:]:
+            if not following.strip():
+                if body:
+                    break
+                continue
+            if _CONCLUSION_HEADING.match(following) or (
+                    len(following.split()) <= 6 and not re.search(r"[.!?:;]\s*$", following.strip())
+                    and following.strip()[:1].isupper() and body):
+                break
+            body.append(following.strip())
+        for sentence in split_sentences(" ".join(body)):
+            out.append((h.group("label").strip(), sentence))
+    return out
+
+
+_POLARITY_ANY = re.compile("|".join(p.pattern for _, _, p in _POLARITY), re.IGNORECASE)
+
+
+def _statement(hits: Sequence[str]) -> str:
+    return next((s for s in hits if len(s.split()) >= 6 and not s.isupper()),
+                next((s for s in hits if len(s.split()) >= 6), hits[0]))
+
+
+def _matters(text: str, flags: Sequence[Tuple[str, str]]) -> List[Dict[str, Any]]:
+    """The passage behind each flagged condition: for a heading ("Emphasis of
+    Matter"), the first sentence of the paragraph under it; otherwise the
+    sentence that raises it. ``subject`` is what that passage says the matter
+    is about ("... which describes the uncertainty related to ...")."""
+    lines = (text or "").splitlines()
+    out: List[Dict[str, Any]] = []
+    for name, fx in flags:
+        for idx, line in enumerate(lines):
+            if not re.search(fx, line, re.IGNORECASE):
+                continue
+            heading = None
+            passage = None
+            if len(line.split()) <= 8 and not re.search(r"[.!?;]\s*$", line.strip()):
+                heading = line.strip().rstrip(":")
+                body = []
+                for following in lines[idx + 1:]:
+                    if not following.strip():
+                        if body:
+                            break
+                        continue
+                    body.append(following.strip())
+                sentences = split_sentences(" ".join(body))
+                passage = sentences[0] if sentences else None
+            else:
+                passage = next((s for s in split_sentences(line) if re.search(fx, s, re.IGNORECASE)), line.strip())
+            if not passage:
+                continue
+            entry: Dict[str, Any] = {"flag": name, "statement": passage[:400]}
+            if heading:
+                entry["heading"] = heading
+            sm = re.search(r"\b(?:which|that)\s+(?:describes?|indicates?|explains?|sets out|discloses?|refers to)\s+"
+                           r"(?:that\s+)?(?P<subject>(?:[^.;]|\.(?=\d)){8,240})", passage, re.IGNORECASE) or re.search(
+                r"\b(?:relat(?:ed|ing) to|in respect of|regarding|concerning)\s+(?P<subject>(?:[^.;,]|[.,](?=\d)){8,200})",
+                passage, re.IGNORECASE)
+            if sm:
+                entry["subject"] = sm.group("subject").strip()
+            out.append(entry)
+            break
+    return out
+
+
+def classify_conclusion(text: str, rules: Sequence[Dict[str, Any]],
+                        flags: Sequence[Tuple[str, str]] = ()) -> Dict[str, Any]:
+    """The conclusion a document states.
+
+    Always an object, so the declared ``conclusion`` output is always there:
+    ``stated`` says whether the document states one. The statement comes from
+    the document's own conclusion (a "Conclusion:/Outcome:/Decision: ..."
+    line, a paragraph under such a heading, or a sentence that concludes in
+    running text) or from the domain's standard wording anywhere in it.
     ``rules`` are tried in order (the most specific/severe first, so a
     negated or qualified statement is not read as a clean one); each has a
-    ``category``, a ``label`` and ``patterns`` (regexes). The answer carries
-    the sentence that states it, and any ``flags`` (name, regex) the text
-    also raises (e.g. a going-concern uncertainty)."""
+    ``category``, a ``label`` and ``patterns`` (regexes). A stated conclusion
+    no domain rule names is classified by its wording as favourable,
+    conditional or unfavourable (or just "stated"). ``flags`` (name, regex)
+    are the conditions the text also raises (a going-concern uncertainty, an
+    emphasis of matter); ``matters`` gives the passage behind each."""
+    raised = [name for name, fx in flags if re.search(fx, text or "", re.IGNORECASE)]
+    result: Dict[str, Any] = {"stated": False, "category": None, "label": None, "statement": None,
+                              "source": None, "flags": raised,
+                              "matters": _matters(text, [(n, fx) for n, fx in flags if n in raised])}
     if not text:
-        return None
+        return result
+
+    def found(category: str, label: str, statement: str, source: str) -> Dict[str, Any]:
+        result.update(stated=True, category=category, label=label, statement=statement[:400], source=source)
+        return result
+
+    candidates = _conclusion_candidates(text)
+    # 1. the domain's wording in the document's own conclusion
+    for rule in rules:
+        hits = [s for _, s in candidates if any(re.search(p, s, re.IGNORECASE) for p in rule["patterns"])]
+        if hits:
+            return found(rule["category"], rule.get("label", rule["category"]), _statement(hits), "labelled")
+    # 2. the domain's wording anywhere in the document
     sentences = split_sentences(text)
     for rule in rules:
-        hits = [s for s in sentences
-                if any(re.search(p, s, re.IGNORECASE) for p in rule["patterns"])]
-        if not hits:
+        hits = [s for s in sentences if any(re.search(p, s, re.IGNORECASE) for p in rule["patterns"])]
+        if hits:
+            return found(rule["category"], rule.get("label", rule["category"]), _statement(hits), "text")
+    # 3. a stated conclusion in other words: labelled first, then a sentence
+    #    that concludes in running text
+    concluding = [s for s in sentences if _CONCLUSION_CUE.search(s) and len(s.split()) >= 4]
+    for source, pool in (("labelled", [s for _, s in candidates]), ("prose", concluding)):
+        if not pool:
             continue
-        statement = next((s for s in hits if len(s.split()) >= 6 and not s.isupper()),
-                         next((s for s in hits if len(s.split()) >= 6), hits[0]))
-        raised = [name for name, fx in flags if re.search(fx, text, re.IGNORECASE)]
-        return {
-            "category": rule["category"],
-            "label": rule.get("label", rule["category"]),
-            "statement": statement[:400],
-            "flags": raised,
-        }
-    return None
+        for category, label, pattern in _POLARITY:
+            hits = [s for s in pool if pattern.search(s)]
+            if hits:
+                return found(category, label, _statement(hits), source)
+        return found("stated", "Conclusion stated", _statement(pool), source)
+    return result
 
 
 def document_facts(text: str, *, metrics: Optional[Dict[str, Dict[str, Any]]] = None,
@@ -1184,6 +1728,5 @@ def document_facts(text: str, *, metrics: Optional[Dict[str, Dict[str, Any]]] = 
         "metrics": resolve_metrics(text, figures, metrics or {}),
         "identifiers": extract_identifiers(text, identifier_patterns),
         "parties": extract_parties(text, party_roles),
-        "conclusion": classify_conclusion(text, conclusion_rules, conclusion_flags)
-        if conclusion_rules else None,
+        "conclusion": classify_conclusion(text, conclusion_rules, conclusion_flags),
     }

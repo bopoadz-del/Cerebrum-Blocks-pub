@@ -82,8 +82,10 @@ class EducationBlockV2(DomainBlockV2):
     # ------------------------------------------------------------------
 
     FACT_METRICS = {
-        "gpa": {"labels": ["gpa", "cumulative gpa", "grade point average", "cgpa", "term gpa", "overall gpa",
-                           "semester gpa"], "kind": "number",
+        # The record's GPA is the cumulative one; a term or semester GPA is
+        # only that term's (it still answers when no other GPA is stated).
+        "gpa": {"labels": ["gpa", "cumulative gpa", "grade point average", "cgpa", "overall gpa",
+                           "cumulative grade point average", "career gpa"], "kind": "number",
                 "inputs": {"grade_points": {"labels": ["grade points", "quality points", "total grade points"],
                                             "kind": "number"},
                            "credit_hours": {"labels": ["gpa hours", "gpa credits", "credits attempted for gpa",
@@ -148,6 +150,8 @@ class EducationBlockV2(DomainBlockV2):
         ("ipeds_unit_id", r"\b(?:IPEDS\s*)?Unit\s*ID\s*[:#]?\s*(\d{6})\b", None),
         ("transcript_number", r"\bTranscript\s*(?:No\.?|Number|ID|#)\s*[:#]?\s*([A-Z0-9-]{4,20})\b", None),
     )
+
+    FACT_CODE_FAMILIES = ("course_code",)
 
     FACT_ROLES = (
         "student", "student name", "institution", "school", "university", "college", "instructor", "professor",
@@ -403,8 +407,15 @@ class EducationBlockV2(DomainBlockV2):
     def _extract_course_codes(self, text: str) -> List[Dict]:
         """Extract course codes from text."""
         found = []
-        for match in re.finditer(r"\b([A-Z]{2,4}\s*\d{3,4})\b", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
+        # A subject prefix in capitals and a course number ("CS 301",
+        # "MATH-240", "ENG210"); "Fall 2022" and "May 2023" are terms and
+        # dates, "FY 2024" a year.
+        for match in re.finditer(r"(?<![\w-])([A-Z]{2,5})([ \t-]?)(\d{3,4}[A-Z]?)(?![\w-]|[.,]\d)", text):
+            prefix, number = match.group(1), match.group(3)
+            if prefix in ("FY", "AY", "CY", "SY", "YR", "ID", "NO", "PO", "TT", "ISO") or (
+                    re.fullmatch(r"(?:19|20)\d{2}", number) and prefix in ("FY", "AY", "CY", "SY", "Q")):
+                continue
+            value = match.group(0)
             if value:
                 found.append({
                     "type": "course_codes",
@@ -417,7 +428,10 @@ class EducationBlockV2(DomainBlockV2):
     def _extract_credit_hours(self, text: str) -> List[Dict]:
         """Extract credit hours from text."""
         found = []
-        for match in re.finditer(r"(\d+)\s*(?:credit|credits|credit hours|semester hour|quarter hour)", text, re.IGNORECASE):
+        # "3 credits", "4 credit hours": the number belongs to the word
+        # (not a number in the column before a "Credits" label)
+        for match in re.finditer(r"(?<![\d.])(\d+(?:\.\d)?)[ \t]?(?:credit hours?|credits?|semester hours?|"
+                                 r"quarter hours?|units)\b", text, re.IGNORECASE):
             value = next((g for g in match.groups() if g is not None), None)
             if value:
                 found.append({
@@ -431,8 +445,13 @@ class EducationBlockV2(DomainBlockV2):
     def _extract_grades(self, text: str) -> List[Dict]:
         """Extract grades from text."""
         found = []
-        for match in re.finditer(r"\b(A\+|A|A-|B\+|B|B-|C\+|C|C-|D|F|pass|fail|incomplete|withdrawal)\b", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
+        # A grade is a cell of a grade column or the value of a "Grade" label;
+        # the article "A" and the word "fail" in a sentence are not grades.
+        for match in re.finditer(
+                r"(?:(?<=  )|(?<=\t)|(?<=\| )|(?<=\|)|\b(?i:grade)[ \t]*:?[ \t]*)"
+                r"(?P<g>[A-D][+-]?|F|P|NP|W|WF|I|IP|S|U|(?i:pass|fail|incomplete|withdrawn|withdrawal))"
+                r"(?=[ \t]*$|[ \t]{2,}|\t|[ \t]*\|)", text, re.MULTILINE):
+            value = match.group("g")
             if value:
                 found.append({
                     "type": "grades",
@@ -445,7 +464,12 @@ class EducationBlockV2(DomainBlockV2):
     def _extract_instructors(self, text: str) -> List[Dict]:
         """Extract instructors from text."""
         found = []
-        for match in re.finditer(r"(?:professor|instructor|lecturer|ta|adjunct|faculty)\s*[\-:]?\s*([A-Z][A-Za-z\s\.]+)", text, re.IGNORECASE):
+        # The title is a whole word; the name is a capitalised name on the
+        # same line ("Instructor: Dr. A. Mensah", "Professor Lina Ortiz").
+        for match in re.finditer(
+                r"\b(?i:professor|prof\.|instructor|lecturer|adjunct(?: professor)?|teaching assistant|TA(?=\s*:))"
+                r"[ \t]*[\-:]?[ \t]*((?:(?:Dr|Prof|Mr|Mrs|Ms)\.?[ \t]+)?[A-Z][a-z'\-]*\.?(?:[ \t]+[A-Z][a-z'\-]*\.?){0,3})",
+                text):
             value = next((g for g in match.groups() if g is not None), None)
             if value:
                 found.append({
@@ -459,7 +483,15 @@ class EducationBlockV2(DomainBlockV2):
     def _extract_institutions(self, text: str) -> List[Dict]:
         """Extract institutions from text."""
         found = []
-        for match in re.finditer(r"(?:university|college|school|academy|institute|district)\s*[\-:]?\s*([A-Z][A-Za-z0-9\s&.,]+(?:of\s+[A-Z][A-Za-z]+)?)", text, re.IGNORECASE):
+        # A capitalised name ending in (or headed by) an institution word, on
+        # one line: "Riverbend State University", "University of Leeds",
+        # "Lakeshore Community College".
+        for match in re.finditer(
+                r"\b((?:[A-Z][A-Za-z'&.\-]*[ \t]+){0,5}(?:University|College|School|Academy|Institute|"
+                r"Polytechnic|Conservatory)(?:[ \t]+of(?:[ \t]+(?:the[ \t]+)?[A-Z][A-Za-z'&.\-]*){1,4})?|"
+                r"(?:University|College|Institute)[ \t]+of(?:[ \t]+(?:the[ \t]+)?[A-Z][A-Za-z'&.\-]*){1,4}|"
+                r"(?:[A-Z][A-Za-z'&.\-]*[ \t]+){1,4}(?:School|Unified School|Independent School)[ \t]+District)\b",
+                text):
             value = next((g for g in match.groups() if g is not None), None)
             if value:
                 found.append({
@@ -487,8 +519,9 @@ class EducationBlockV2(DomainBlockV2):
     def _extract_semesters(self, text: str) -> List[Dict]:
         """Extract semesters from text."""
         found = []
-        for match in re.finditer(r"\b(Fall|Spring|Summer|Winter)\s*(20\d{2})\b|\b(20\d{2})\s*academic\s*year\b", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
+        for match in re.finditer(r"\b(?:Fall|Spring|Summer|Winter|Autumn)[ \t]+(?:19|20)\d{2}\b|"
+                                 r"\b(?:19|20)\d{2}(?:[-/](?:19|20)?\d{2})?[ \t]+(?i:academic[ \t]+year)\b", text):
+            value = match.group(0)
             if value:
                 found.append({
                     "type": "semesters",

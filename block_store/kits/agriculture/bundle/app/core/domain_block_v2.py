@@ -37,13 +37,21 @@ class DomainBlockV2(TypedBlock):
     FACT_ROLES: tuple = ()
     CONCLUSION_RULES: tuple = ()
     CONCLUSION_FLAGS: tuple = ()
+    # Identifier kinds whose codes form a family (a subject prefix and a
+    # number): once the document lists some, its other mentions of the same
+    # prefixes in running text are read too.
+    FACT_CODE_FAMILIES: tuple = ()
 
     def _document_facts(self, text: str) -> Dict[str, Any]:
         """Figures, identifiers, parties and the conclusion the document states."""
         figures = _facts.extract_figures(text)
+        identifiers = _facts.extract_identifiers(text, self.FACT_IDENTIFIERS)
+        for family in self.FACT_CODE_FAMILIES:
+            if identifiers.get(family):
+                identifiers[family] = _facts.extend_code_family(text, identifiers[family])
         return {
             "key_figures": figures,
-            "identifiers": _facts.extract_identifiers(text, self.FACT_IDENTIFIERS),
+            "identifiers": identifiers,
             "parties": _facts.extract_parties(text, self.FACT_ROLES),
             "conclusion": _facts.classify_conclusion(
                 text, self.CONCLUSION_RULES, self.CONCLUSION_FLAGS),
@@ -131,8 +139,8 @@ class DomainBlockV2(TypedBlock):
         result["key_figures"] = facts["key_figures"]
         result["identifiers"] = facts["identifiers"]
         result["parties"] = facts["parties"]
-        if facts.get("conclusion"):
-            result["conclusion"] = facts["conclusion"]
+        # always reported: ``stated`` says whether the document states one
+        result["conclusion"] = facts["conclusion"]
         result.setdefault("metadata", {})["figure_count"] = len(facts["key_figures"])
         return result
 

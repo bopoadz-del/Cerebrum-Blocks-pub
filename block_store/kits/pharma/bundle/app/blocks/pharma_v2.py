@@ -130,6 +130,11 @@ class PharmaBlockV2(DomainBlockV2):
         ("gtin", r"\b(?:GTIN|EAN|UPC)\s*[:#]?\s*(\d{8,14})\b", df.gtin_ok),
         ("fei_number", r"\bFEI\s*(?:No\.?|Number|#)?\s*[:#]?\s*(\d{7,10})\b", None),
         ("batch_number", r"\b(?:Batch|Lot)(?:\s*(?:No\.?|Number|#))?\s*[:#]\s*([A-Z0-9][A-Z0-9\-/]{2,20})", None),
+        # in running text: "the granulation for lot CX-24-0581", "batch AB/24/117 was released"
+        ("batch_number", r"(?<![\w-])(?i:batch|lot)(?:\s+(?i:no\.?|number|#))?\s+"
+                         r"((?=[A-Z0-9\-/]*\d)(?=[A-Z0-9\-/]*[A-Z\-/])[A-Z0-9][A-Z0-9\-/]{2,20}[A-Z0-9])(?![\w-])", None),
+        ("deviation_number", r"\b(?i:deviation|incident|OOS|OOT|CAPA|change control)(?:\s+(?i:no\.?|number|#|report))?"
+                             r"\s*[:#(]?\s*((?=[A-Z0-9\-/]*\d)[A-Z][A-Z0-9\-/]{2,24}\d)\b", None),
     )
 
     FACT_ROLES = (

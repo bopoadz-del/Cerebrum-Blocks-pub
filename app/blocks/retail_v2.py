@@ -171,10 +171,16 @@ class RetailBlockV2(DomainBlockV2):
                       r"\bfailed (?:the )?(?:audit|inspection)\b"]},
         {"category": "refunded", "label": "Refund issued",
          "patterns": [r"\brefund (?:has been |was )?(?:issued|processed|approved)\b"]},
+        # an order's own status, not a metric label ("Units shipped: 8,412")
         {"category": "delivered", "label": "Delivered",
-         "patterns": [r"\b(?:has been |was )?delivered\b(?! to the carrier)"]},
+         "patterns": [r"\b(?:has been|have been|was|were|is|are)\s+(?:now\s+|successfully\s+)?delivered\b"
+                      r"(?! to the carrier)",
+                      r"\b(?:order|parcel|package|shipment|consignment|item)s?\s+delivered\b(?! to the carrier)",
+                      r"\bstatus\s*:\s*delivered\b", r"\bdelivered on\b"]},
         {"category": "shipped", "label": "Shipped",
-         "patterns": [r"\b(?:has been |was )?shipped\b", r"\bin transit\b"]},
+         "patterns": [r"\b(?:has been|have been|was|were|is|are)\s+(?:now\s+)?shipped\b",
+                      r"\b(?:order|parcel|package|shipment|consignment|item)s?\s+shipped\b",
+                      r"\bstatus\s*:\s*shipped\b", r"\bshipped on\b", r"\bin transit\b"]},
         {"category": "audit_passed", "label": "Audit passed",
          "patterns": [r"\b(?:audit|inspection) (?:result|outcome)?\s*:?\s*(?:pass(?:ed)?|satisfactory)\b",
                       r"\bpassed (?:the )?(?:audit|inspection)\b"]},
