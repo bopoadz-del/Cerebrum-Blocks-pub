@@ -31,7 +31,7 @@ from app.core.formula_definitions import (
 )
 
 from app.prompts.codegen_system import build_codegen_prompt
-from app.core.http_errors import mark_unavailable
+from app.core.http_errors import UNAVAILABLE, error_kind, mark_unavailable
 
 _FENCE_RE = re.compile(r"```(?:python)?\s*(.*?)\s*```", re.DOTALL)
 
@@ -196,22 +196,67 @@ class FormulaExecutorV2Block(UniversalBlock):
                 )
             return resp.json()["choices"][0]["message"]["content"]
 
-    async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
+    TASK_FIELDS = ("task", "formula_description", "text", "input")
+
+    @classmethod
+    def _read_request(cls, input_data: Any, params: Dict):
+        """(task, variables, session, None) or (None, None, None, problem)."""
+        if isinstance(input_data, str):
+            input_data = {"task": input_data}
+        if input_data is not None and not isinstance(input_data, dict):
+            return None, None, None, (
+                "input must be a task description or an object with 'task' and "
+                f"'variables' (got {type(input_data).__name__})"
+            )
+        data = input_data or {}
         # InputAdapter wraps a bare string as {"text": "..."}; accept that and
         # the legacy {"input": "..."} shape as the task description too.
-        task = data.get("task") or data.get("formula_description") \
-            or data.get("text") or data.get("input") \
-            or params.get("task") \
-            or (str(input_data) if not isinstance(input_data, dict) else "")
-        variables = dict(data.get("variables") or data.get("input_values") or {})
+        task = None
+        for source in (data, params):
+            for field in cls.TASK_FIELDS if source is data else ("task",):
+                value = source.get(field)
+                if value is None:
+                    continue
+                if not isinstance(value, str):
+                    return None, None, None, (
+                        f"'{field}' must be a string (got {type(value).__name__})"
+                    )
+                if value.strip():
+                    task = value
+                    break
+            if task:
+                break
+        if not task:
+            return None, None, None, "No task description provided"
 
-        if not task.strip():
-            return _error("No task description provided")
+        variables = data.get("variables")
+        if variables is None:
+            variables = data.get("input_values")
+        if variables is None:
+            variables = {}
+        if not isinstance(variables, dict):
+            return None, None, None, "variables must be an object of name -> value"
+        bad = [k for k in variables if not isinstance(k, str) or not k.isidentifier()]
+        if bad:
+            return None, None, None, (
+                f"variable names must be Python identifiers (got {', '.join(map(repr, bad))})"
+            )
+
+        session = data.get("session") if data.get("session") is not None else params.get("session")
+        if session is not None and not isinstance(getattr(session, "code_cache", None), dict):
+            return None, None, None, (
+                "session must be a project session object (it is supplied by the "
+                "reasoner, not by JSON callers)"
+            )
+        return task, dict(variables), session, None
+
+    async def process(self, input_data: Any, params: Dict = None) -> Dict:
+        params = params or {}
+        task, variables, session, problem = self._read_request(input_data, params)
+        if problem:
+            return _error(problem, error_type="InputError")
 
         timeout_seconds = int(self.config.get("timeout_seconds", 10))
-        session = data.get("session") or params.get("session")
         key = _cache_key(task, variables)
 
         # --- grounding ------------------------------------------------------
@@ -262,12 +307,14 @@ class FormulaExecutorV2Block(UniversalBlock):
             except Exception as e:
                 # Transient LLM/network failure: record and retry until
                 # ``max_attempts`` is exhausted, then surface the last error.
+                # A missing credential is not transient: stop at once.
                 last_error = f"Code generation failed: {e}"
                 last_error_type = type(e).__name__
                 prior_error = str(e)
-                if attempt < max_attempts:
+                unavailable = getattr(e, "error_kind", None) == UNAVAILABLE
+                if attempt < max_attempts and not unavailable:
                     continue
-                return _error(
+                out = _error(
                     last_error,
                     generated_code=last_code,
                     traceback=last_error,
@@ -276,6 +323,8 @@ class FormulaExecutorV2Block(UniversalBlock):
                     task=task,
                     grounding=grounding,
                 )
+                out["error_kind"] = error_kind(e)
+                return out
 
             code = _strip_fences(raw)
             last_code = code
