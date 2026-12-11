@@ -85,3 +85,40 @@ def test_generator_refuses_an_adapter_around_nothing(tmp_path):
     report = gen.ensure_build_files(tmp_path)
     assert report[entry.name] == ["block.py:UNRESOLVED", "Dockerfile"]
     assert not (entry / "block.py").exists()
+
+
+def _dockerignored(rel: str) -> bool:
+    import fnmatch
+
+    ignore = ROOT / ".dockerignore"
+    if not ignore.is_file():
+        return False
+    excluded = False
+    for raw in ignore.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        negate = line.startswith("!")
+        pattern = line[1:] if negate else line
+        if fnmatch.fnmatch(rel, pattern) or rel == pattern or rel.startswith(pattern.rstrip("/") + "/"):
+            excluded = not negate
+    return excluded
+
+
+def test_base_image_copies_only_files_present_in_its_build_context():
+    """``Dockerfile.base`` is built with the repository root as context
+    (scripts/build_all_images.sh); every COPY source must exist there and
+    survive .dockerignore, or the base image -- and with it every block
+    image -- cannot be built."""
+    script = (ROOT / "scripts" / "build_all_images.sh").read_text(encoding="utf-8")
+    assert 'Dockerfile.base" -t cerebrum-block-base:latest "$REPO_ROOT"' in script
+    missing = []
+    for line in (REGISTRY / "Dockerfile.base").read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if not parts or parts[0].upper() != "COPY" or any(p.startswith("--from") for p in parts):
+            continue
+        for src in (p for p in parts[1:-1] if not p.startswith("--")):
+            rel = src.rstrip("/")
+            if not (ROOT / rel).exists() or _dockerignored(rel):
+                missing.append(src)
+    assert not missing, f"Dockerfile.base COPY sources absent from the build context: {missing}"
