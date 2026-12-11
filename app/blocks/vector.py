@@ -1,5 +1,8 @@
-"""Vector Block - Semantic search with embeddings"""
+"""Vector Block - document search: lexical (BM25) offline, hybrid with a model"""
 
+from app.core.lexical_retrieval import (
+    DEFAULT_MIN_COVERAGE, LexicalIndex, reciprocal_rank_fusion, valid_fraction,
+)
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
 import hashlib
@@ -11,14 +14,22 @@ import numpy as np
 
 class VectorBlock(UniversalBlock):
     """
-    Vector Block - similarity search over embedded documents.
+    Vector Block - search over indexed documents.
 
     Backends: ``local`` (this instance's in-process index, the default) and
     ``memory`` (entries kept in the memory block, shared by every caller of
-    that memory block). Embeddings come from the sentence-transformers model
-    named by ``embedding_model`` when the server loaded it at start-up;
-    otherwise a deterministic hash embedding is used, and every result says
-    which (``embedding``) -- hash scores are not semantic similarity.
+    that memory block).
+
+    A text query is answered by a word-level BM25 retriever built from the
+    indexed texts (``app.core.lexical_retrieval``) -- the path that works with
+    no network and no model. When the server loaded the sentence-transformers
+    model named by ``embedding_model`` at start-up, the cosine ranking of the
+    model's embeddings is fused with the BM25 ranking (reciprocal rank
+    fusion). Every search says which path served it (``retrieval``). Without a
+    model, ``add`` still stores a deterministic hash vector (``embedding:
+    hash_fallback``) so the document has a vector, but no search ranks by it:
+    hash scores are not similarity. A caller-supplied query ``embedding`` is
+    ranked by cosine similarity alone.
     """
     
     name = "vector"
@@ -63,7 +74,13 @@ class VectorBlock(UniversalBlock):
             {'name': 'top_k', 'type': 'number', 'actions': ['search'], 'default': 5,
              'label': 'Most results to return (positive integer)'},
             {'name': 'threshold', 'type': 'number', 'actions': ['search'], 'default': 0.5,
-             'label': 'Minimum cosine similarity of a result'},
+             'label': 'Minimum cosine similarity of a semantic match (a caller embedding, '
+                      'or the embedding model when one is loaded)'},
+            {'name': 'min_coverage', 'type': 'number', 'actions': ['search'],
+             'default': DEFAULT_MIN_COVERAGE,
+             'label': "Lexical relevance floor, 0..1: the share of the query's term weight "
+                      '(idf) a document must match to be returned; a question the documents '
+                      'do not answer returns no results'},
         ],
         'quick_actions': [],
     }
@@ -105,6 +122,13 @@ class VectorBlock(UniversalBlock):
         if self._embeddings_func is not None:
             return f"model:{self.embedding_model}"
         return "hash_fallback"
+
+    @property
+    def retrieval_kind(self) -> str:
+        """How a text query is served."""
+        if self._embeddings_func is not None:
+            return f"hybrid_rrf({self.embedding_kind}+{LexicalIndex.kind})"
+        return LexicalIndex.kind
     
     def _embed(self, text: str) -> List[float]:
         """Generate embedding for text"""
@@ -261,8 +285,20 @@ class VectorBlock(UniversalBlock):
                 "backend": self.backend, "vector_dim": len(vector),
                 "embedding": source}
 
+    @staticmethod
+    def _hit(doc_id: str, doc: Dict[str, Any], score: float, **scores) -> Dict[str, Any]:
+        text = doc.get("text") or ""
+        return {
+            "id": doc_id,
+            "score": round(float(score), 6),
+            **{k: v for k, v in scores.items() if v is not None},
+            "text": text if len(text) <= 200 else text[:200] + "...",
+            "metadata": doc.get("metadata", {}),
+        }
+
     async def _search(self, data: Dict) -> Dict:
-        """Similarity search by query text or by a caller-supplied vector."""
+        """Search by query text (lexical, fused with the model when loaded)
+        or by a caller-supplied vector (cosine)."""
         query = data.get("query")
         raw_embedding = data.get("embedding")
         if raw_embedding is None and (not isinstance(query, str) or not query.strip()):
@@ -275,47 +311,133 @@ class VectorBlock(UniversalBlock):
         threshold = data.get("threshold", 0.5)
         if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
             return self._refuse("threshold must be a number")
+        min_coverage, problem = valid_fraction(
+            data.get("min_coverage", DEFAULT_MIN_COVERAGE), "min_coverage")
+        if problem:
+            return self._refuse(problem)
 
         if raw_embedding is not None:
-            try:
-                query_vec = self._vector(raw_embedding, "embedding")
-            except ValueError as exc:
-                return self._refuse(str(exc))
-            query_kind = "caller"
-        else:
-            query_vec = self._embed(query)
-            query_kind = self.embedding_kind
+            return await self._search_by_vector(raw_embedding, top_k, threshold)
+        return await self._search_by_text(query, top_k, threshold, min_coverage)
+
+    async def _search_by_vector(self, raw_embedding: Any, top_k: int, threshold: float) -> Dict:
+        try:
+            query_vec = self._vector(raw_embedding, "embedding")
+        except ValueError as exc:
+            return self._refuse(str(exc))
         entries = await self._entries()
         dim = await self._collection_dim()
         if dim is not None and dim != len(query_vec):
-            how = ("the query embedding" if raw_embedding is not None
-                   else f"query text embedded by {query_kind}")
             return self._refuse(
                 f"dimension mismatch: collection {self.collection!r} holds "
-                f"{dim}-dimensional vectors, {how} has {len(query_vec)}"
-                + ("" if raw_embedding is not None else "; search with 'embedding'")
+                f"{dim}-dimensional vectors, the query embedding has {len(query_vec)}"
             )
         results = []
         for doc_id, doc in entries.items():
+            if doc.get("source") == "hash_fallback":
+                continue  # a hash vector carries no meaning to compare with
             score = self._cosine_similarity(query_vec, doc.get("vector") or [])
             if score >= threshold:
-                text = doc.get("text") or ""
-                results.append({
-                    "id": doc_id,
-                    "score": score,
-                    "text": text if len(text) <= 200 else text[:200] + "...",
-                    "metadata": doc.get("metadata", {}),
-                })
+                results.append(self._hit(doc_id, doc, score, semantic_score=round(score, 6)))
         results.sort(key=lambda x: x["score"], reverse=True)
         out = {
             "results": results[:top_k],
             "total_found": len(results),
             "collection": self.collection,
-            "embedding": query_kind,
+            "embedding": "caller",
+            "retrieval": "caller_embedding",
         }
-        if raw_embedding is None:
-            out["query"] = query
+        if not results:
+            out["empty_reason"] = (
+                "the collection is empty" if not entries else
+                f"no document vector reaches cosine similarity {threshold} with the query embedding")
         return out
+
+    async def _search_by_text(self, query: str, top_k: int, threshold: float,
+                              min_coverage: float) -> Dict:
+        entries = await self._entries()
+        ids = list(entries)
+        texts = [entries[i].get("text") for i in ids]
+        has_text = any(isinstance(t, str) and t.strip() for t in texts)
+        model = self._embeddings_func is not None
+        dim = await self._collection_dim()
+        if entries and not has_text:
+            # Only caller vectors: the query text has to be embedded to match.
+            if not model:
+                return self._refuse(
+                    f"collection {self.collection!r} holds only caller-supplied "
+                    f"{dim}-dimensional vectors with no text, and no embedding model is "
+                    "loaded to embed the query text; search with 'embedding'")
+            if dim is not None and dim != self.dimension_of_model():
+                return self._refuse(
+                    f"dimension mismatch: collection {self.collection!r} holds "
+                    f"{dim}-dimensional vectors, query text embedded by {self.embedding_kind} "
+                    f"has {self.dimension_of_model()}; search with 'embedding'")
+
+        index = LexicalIndex(texts)
+        lexical, why_empty = index.search(query, min_coverage)
+        lexical_by_id = {ids[h["index"]]: h for h in lexical}
+
+        semantic_by_id: Dict[str, float] = {}
+        if model:
+            query_vec = self._embed(query)
+            for doc_id, doc in entries.items():
+                vector = doc.get("vector") or []
+                if doc.get("source") == "hash_fallback" or len(vector) != len(query_vec):
+                    continue
+                score = self._cosine_similarity(query_vec, vector)
+                if score >= threshold:
+                    semantic_by_id[doc_id] = score
+
+        if model:
+            semantic_rank = sorted(semantic_by_id, key=lambda d: -semantic_by_id[d])
+            lexical_rank = [ids[h["index"]] for h in lexical]
+            fused = reciprocal_rank_fusion([semantic_rank, lexical_rank])
+            order = sorted(fused, key=lambda d: (-fused[d], d))
+            results = []
+            for doc_id in order:
+                lex = lexical_by_id.get(doc_id) or {}
+                sem = semantic_by_id.get(doc_id)
+                results.append(self._hit(
+                    doc_id, entries[doc_id], fused[doc_id],
+                    semantic_score=round(sem, 6) if sem is not None else None,
+                    lexical_score=round(lex["score"], 6) if lex else None,
+                    coverage=round(lex["coverage"], 6) if lex else None))
+        else:
+            results = [
+                self._hit(ids[h["index"]], entries[ids[h["index"]]], h["score"],
+                          lexical_score=round(h["score"], 6),
+                          coverage=round(h["coverage"], 6))
+                for h in lexical
+            ]
+
+        out = {
+            "results": results[:top_k],
+            "total_found": len(results),
+            "collection": self.collection,
+            "query": query,
+            "retrieval": self.retrieval_kind,
+            "embedding": self.embedding_kind if model else None,
+            "min_coverage": min_coverage,
+        }
+        if not results:
+            if not entries:
+                out["empty_reason"] = "the collection is empty"
+            elif model:
+                out["empty_reason"] = (
+                    f"{why_empty or 'no lexical match'}; and no document reaches cosine "
+                    f"similarity {threshold} with the query")
+            else:
+                out["empty_reason"] = why_empty
+        return out
+
+    def dimension_of_model(self) -> Optional[int]:
+        """The loaded model's embedding size (None without a model)."""
+        if self._embeddings_func is None:
+            return None
+        getter = getattr(self._embeddings_func, "get_sentence_embedding_dimension", None)
+        size = getter() if callable(getter) else None
+        return int(size) if isinstance(size, int) else len(self._embed("dimension probe"))
 
     async def _delete(self, doc_id: str) -> Dict:
         """Delete document"""
@@ -352,5 +474,6 @@ class VectorBlock(UniversalBlock):
         h["collection"] = self.collection
         h["documents"] = len(self._index.get(self.collection, {}))
         h["embedding"] = self.embedding_kind
+        h["retrieval"] = self.retrieval_kind
         h["embedding_model"] = self.embedding_model
         return h

@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Semantic search over in-memory document collections \u2014 no external DB needed",
+  "description": "Search over in-memory document collections — word-level BM25 offline, fused with an embedding model when one is loaded; no external DB needed",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3214ae6a0f4e3126cdb17a64f6568367b5f3b6633923d56eab0ad6908fbfc3ae",
@@ -29,6 +29,26 @@
       "name": "input",
       "required": false,
       "type": "string"
+    },
+    {
+      "actions": [
+        "search"
+      ],
+      "default": 0.35,
+      "description": "Lexical relevance floor, 0..1: the share of the query's term weight (idf) a document must match to be returned; a question the collection does not answer returns no results",
+      "name": "min_coverage",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "actions": [
+        "search"
+      ],
+      "default": 0.5,
+      "description": "Cosine floor of a semantic match, used only when an embedding model is loaded",
+      "name": "min_similarity",
+      "required": false,
+      "type": "number"
     },
     {
       "default": "search",
@@ -94,6 +114,16 @@
       "label": "Search knowledge base...",
       "name": "input",
       "widget": "text"
+    },
+    {
+      "label": "Min Coverage",
+      "name": "min_coverage",
+      "widget": "number"
+    },
+    {
+      "label": "Min Similarity",
+      "name": "min_similarity",
+      "widget": "number"
     },
     {
       "label": "Operation",

@@ -102,8 +102,18 @@
         "search"
       ],
       "default": 0.5,
-      "description": "Minimum cosine similarity of a result",
+      "description": "Minimum cosine similarity of a semantic match (a caller embedding, or the embedding model when one is loaded)",
       "name": "threshold",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "actions": [
+        "search"
+      ],
+      "default": 0.35,
+      "description": "Lexical relevance floor, 0..1: the share of the query's term weight (idf) a document must match to be returned; a question the documents do not answer returns no results",
+      "name": "min_coverage",
       "required": false,
       "type": "number"
     },
@@ -225,6 +235,11 @@
     {
       "label": "Threshold",
       "name": "threshold",
+      "widget": "number"
+    },
+    {
+      "label": "Min Coverage",
+      "name": "min_coverage",
       "widget": "number"
     },
     {

@@ -1,60 +1,127 @@
-"""Vector Search Block - In-memory TF-IDF semantic search (no ChromaDB required)"""
+"""Vector Search Block - in-memory document search (no external DB required).
+
+A query is ranked by a word-level BM25 retriever built from the collection's
+own texts (``app.core.lexical_retrieval``): it needs no network and no model.
+When the server loaded the shared sentence-transformers model at start-up,
+the model's cosine ranking is fused with the BM25 ranking (reciprocal rank
+fusion). Each retriever keeps only documents above its relevance floor
+(``min_coverage`` for BM25, ``min_similarity`` for the model), so a question
+the collection does not answer returns no results and says why
+(``empty_reason``). Every hit carries the document's own id and metadata.
+"""
 
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 
+from app.core.lexical_retrieval import (
+    DEFAULT_MIN_COVERAGE, LexicalIndex, reciprocal_rank_fusion, valid_fraction,
+)
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
-# Module-level in-memory store: {collection_name: {"docs": [], "ids": [], "metas": []}}
+# Module-level in-memory store:
+# {collection_name: {"docs": [], "ids": [], "metas": [], "vecs": [], "lexical": index|None}}
 _STORE: Dict[str, Dict] = {}
+
+#: Default cosine floor for a semantic (model) match.
+DEFAULT_MIN_SIMILARITY = 0.5
 
 
 def _ensure_collection(name: str):
     if name not in _STORE:
-        _STORE[name] = {"docs": [], "ids": [], "metas": []}
+        _STORE[name] = {"docs": [], "ids": [], "metas": [], "vecs": [], "lexical": None}
 
 
-def _search_collection(collection: str, query: str, n: int) -> List[Dict]:
-    col = _STORE.get(collection, {})
-    docs = col.get("docs", [])
-    if not docs:
-        return []
+def _lexical_index(col: Dict) -> LexicalIndex:
+    """The collection's BM25 index, rebuilt after documents were added."""
+    index = col.get("lexical")
+    if index is None or index.size != len(col["docs"]):
+        index = LexicalIndex(col["docs"])
+        col["lexical"] = index
+    return index
 
-    corpus = docs + [query]
-    # Use char-level n-grams for better recall on short phrases
-    vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), max_features=512, sublinear_tf=True)
-    try:
-        tfidf = vec.fit_transform(corpus).toarray()
-    except ValueError:
-        return []
 
-    query_vec = tfidf[-1]
-    doc_vecs = tfidf[:-1]
-    scores = cosine_similarity(query_vec.reshape(1, -1), doc_vecs)[0]
+def _semantic_scores(col: Dict, query: str, embedder, floor: float) -> Dict[int, float]:
+    """{position: cosine} of the documents at or above ``floor``."""
+    vecs = col.setdefault("vecs", [])
+    missing = list(range(len(vecs), len(col["docs"])))
+    if missing:
+        encoded = embedder.encode([col["docs"][i] for i in missing])
+        vecs.extend(np.asarray(v, dtype=float) for v in encoded)
+    q = np.asarray(embedder.encode(query), dtype=float)
+    qn = np.linalg.norm(q)
+    out = {}
+    for i, v in enumerate(vecs):
+        denom = qn * np.linalg.norm(v)
+        score = float(np.dot(q, v) / denom) if denom and v.shape == q.shape else 0.0
+        if score >= floor:
+            out[i] = score
+    return out
 
-    top_indices = np.argsort(scores)[::-1][:n]
+
+def _search_collection(collection: str, query: str, n: int,
+                       min_coverage: float = DEFAULT_MIN_COVERAGE,
+                       embedder=None, model_name: Optional[str] = None,
+                       min_similarity: float = DEFAULT_MIN_SIMILARITY
+                       ) -> Tuple[List[Dict], Dict[str, Any]]:
+    """(hits, facts about the search: retrieval path, floors, why empty)."""
+    col = _STORE.get(collection)
+    facts: Dict[str, Any] = {
+        "retrieval": (f"hybrid_rrf(model:{model_name}+{LexicalIndex.kind})"
+                      if embedder is not None else LexicalIndex.kind),
+        "min_coverage": min_coverage,
+    }
+    if embedder is not None:
+        facts["min_similarity"] = min_similarity
+    if not col or not col["docs"]:
+        facts["empty_reason"] = f"collection {collection!r} holds no documents"
+        return [], facts
+
+    lexical, why_empty = _lexical_index(col).search(query, min_coverage)
+    by_pos = {h["index"]: h for h in lexical}
+
+    if embedder is None:
+        scored = [(h["index"], h["score"]) for h in lexical]
+        semantic: Dict[int, float] = {}
+    else:
+        semantic = _semantic_scores(col, query, embedder, min_similarity)
+        fused = reciprocal_rank_fusion([
+            sorted(semantic, key=lambda i: -semantic[i]),
+            [h["index"] for h in lexical],
+        ])
+        scored = sorted(fused.items(), key=lambda kv: (-kv[1], kv[0]))
+
     results = []
-    for i in top_indices:
-        results.append({
+    for i, score in scored[:n]:
+        hit = {
             "id": col["ids"][i],
-            "text": docs[i],
-            "score": round(float(scores[i]), 4),
+            "text": col["docs"][i],
+            "score": round(float(score), 4),
             "metadata": col["metas"][i],
-        })
-    return results
+        }
+        if i in by_pos:
+            hit["lexical_score"] = round(by_pos[i]["score"], 4)
+            hit["coverage"] = round(by_pos[i]["coverage"], 4)
+        if i in semantic:
+            hit["semantic_score"] = round(semantic[i], 4)
+        results.append(hit)
+    if not results:
+        facts["empty_reason"] = (
+            why_empty if embedder is None else
+            f"{why_empty}; and no document reaches cosine similarity {min_similarity}")
+    return results, facts
 
 
 class VectorSearchBlock(UniversalBlock):
-    """In-memory semantic search via TF-IDF cosine similarity"""
+    """In-memory document search: BM25 offline, fused with the embedding
+    model when the server loaded one."""
 
     name = "vector_search"
     version = "2.0"
-    description = "Semantic search over in-memory document collections — no external DB needed"
+    description = ("Search over in-memory document collections — word-level BM25 offline, "
+                   "fused with an embedding model when one is loaded; no external DB needed")
     layer = 2
     tags = ["ai", "core", "vector", "search"]
     requires = []
@@ -73,6 +140,17 @@ class VectorSearchBlock(UniversalBlock):
         "quick_actions": [
             {"icon": "🔍", "label": "Search Docs", "prompt": "Search for similar documents about"}
         ],
+        "input_fields": [
+            {"name": "min_coverage", "type": "number", "actions": ["search"],
+             "default": DEFAULT_MIN_COVERAGE,
+             "label": "Lexical relevance floor, 0..1: the share of the query's term weight "
+                      "(idf) a document must match to be returned; a question the "
+                      "collection does not answer returns no results"},
+            {"name": "min_similarity", "type": "number", "actions": ["search"],
+             "default": DEFAULT_MIN_SIMILARITY,
+             "label": "Cosine floor of a semantic match, used only when an embedding "
+                      "model is loaded"},
+        ],
     }
 
     OPERATIONS = ("search", "add", "list", "create_collection", "list_collections",
@@ -82,6 +160,34 @@ class VectorSearchBlock(UniversalBlock):
     #: does not consume the previous step's output).
     INPUT_FREE_ACTIONS = ('list', 'list_collections', 'count')
     MAX_RESULTS = 20
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The shared sentence-transformers model, set at server start-up
+        # (never offline / in CI); None means BM25 alone.
+        self._embedder = None
+        self._embedder_name: Optional[str] = None
+
+    async def _legacy_initialize(self):
+        """Use the shared embedding model when the server can load it."""
+        import os
+
+        from app.core.vector_store import embeddings_offline, get_embedding_model
+
+        if embeddings_offline():
+            return True
+        try:
+            self._embedder = get_embedding_model()
+            self._embedder_name = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+        except Exception:
+            self._embedder = None
+        return True
+
+    @property
+    def retrieval_kind(self) -> str:
+        if self._embedder is not None:
+            return f"hybrid_rrf(model:{self._embedder_name}+{LexicalIndex.kind})"
+        return LexicalIndex.kind
 
     @staticmethod
     def _refuse(error: str, operation: Any = None) -> Dict:
@@ -242,7 +348,16 @@ class VectorSearchBlock(UniversalBlock):
             # search
             if not isinstance(query, str) or not query.strip():
                 return self._refuse("Query text required for search", operation)
-            results = _search_collection(collection, query, n)
+            floors = {}
+            for key, default in (("min_coverage", DEFAULT_MIN_COVERAGE),
+                                 ("min_similarity", DEFAULT_MIN_SIMILARITY)):
+                floors[key], problem = valid_fraction(
+                    params.get(key, data.get(key, default)), key)
+                if problem:
+                    return self._refuse(problem, operation)
+            results, facts = _search_collection(
+                collection, query, n, floors["min_coverage"], self._embedder,
+                self._embedder_name, floors["min_similarity"])
             return {
                 "status": "success",
                 "operation": "search",
@@ -250,6 +365,7 @@ class VectorSearchBlock(UniversalBlock):
                 "query": query,
                 "results": results,
                 "total": len(results),
+                **facts,
             }
 
         except Exception as e:
