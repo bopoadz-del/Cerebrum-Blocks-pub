@@ -47,7 +47,7 @@ _READ_PATTERNS: List[Tuple[str, str, str]] = [
     ("database", "sql", r"\bsqlite3\b|\bpsycopg|\bsqlalchemy\b|CREATE TABLE|INSERT INTO|SELECT "),
     ("database", "vector", r"chromadb|vector_store|list_collections|query_collection"),
     ("index", "search", r"hybrid_retriev|similarity_search|embed_query|embed_documents"),
-    ("llm", "provider", r"ChatCompletion|openai|moonshot|kimi|llm_config|chat\.completions"),
+    ("llm", "provider", r"ChatCompletion|llm_client|llm_config|chat\.completions"),
     ("secrets", "vault", r"SecretsBlock|_load_master_key|Fernet\("),
     ("credential", "env", r"API_KEY|MASTER_KEY|sendgrid_key|ses_key"),
     ("memory", "cache", r"secrets_cache|cache_manager|redis|\.cache\b"),

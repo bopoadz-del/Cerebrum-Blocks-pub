@@ -109,10 +109,10 @@ SECRET_ENV = re.compile(
 )
 
 #: Helper modules a block uses to reach a credentialed service; their env
-#: reads are the block's env reads. Framework modules are deliberately not
+#: reads (and network use) are the block's. Framework modules are deliberately not
 #: here -- importing the base class does not make a block read every env
 #: var the base class mentions.
-CREDENTIAL_HELPERS = frozenset({"app.core.llm_config"})
+CREDENTIAL_HELPERS = frozenset({"app.core.llm_config", "app.core.llm_client"})
 
 #: Widgets by manifest type.
 WIDGETS = {
@@ -149,12 +149,23 @@ def _module_source(cls) -> Tuple[str, Path]:
 
 
 def _helper_sources(tree: ast.AST) -> List[str]:
-    sources = []
+    """Sources of the credential helpers a module imports, in any import form
+    (``from app.core.llm_client import chat``, ``from app.core import
+    llm_client``, ``import app.core.llm_client``)."""
+    modules: List[str] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module in CREDENTIAL_HELPERS:
-            spec = importlib.util.find_spec(node.module)
-            if spec and spec.origin:
-                sources.append(Path(spec.origin).read_text(encoding="utf-8"))
+        if isinstance(node, ast.ImportFrom) and node.module:
+            names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+        elif isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        else:
+            continue
+        modules += [n for n in names if n in CREDENTIAL_HELPERS and n not in modules]
+    sources = []
+    for module in modules:
+        spec = importlib.util.find_spec(module)
+        if spec and spec.origin:
+            sources.append(Path(spec.origin).read_text(encoding="utf-8"))
     return sources
 
 
@@ -223,8 +234,11 @@ def scan_module(source: str) -> Dict[str, Any]:
                     or name in PATH_FILESYSTEM_CALLS):
                 facts["filesystem"] = True
             if name in ("getenv", "_env") or (name == "get" and receiver == "os.environ"):
-                if key:
-                    facts["env"].add(key)
+                # ``_env(env, "NAME")`` helpers take the mapping first.
+                env_key = key or next((a.value for a in node.args if isinstance(a, ast.Constant)
+                                       and isinstance(a.value, str)), None)
+                if env_key:
+                    facts["env"].add(env_key)
             elif name == "get" and key is not None:
                 if isinstance(func, ast.Attribute):
                     read_from(func.value, key)
@@ -302,7 +316,10 @@ def scan_module(source: str) -> Dict[str, Any]:
                     if isinstance(value, ast.Name) and value.id in carriers:
                         facts["fallbacks"].setdefault(carriers[value.id], last.value)
     for helper in _helper_sources(tree):
-        facts["env"] |= scan_module(helper)["env"]
+        helper_facts = scan_module(helper)
+        facts["env"] |= helper_facts["env"]
+        # A helper that reaches a service over the network does so for the block.
+        facts["network"] = facts["network"] or helper_facts["network"]
     return facts
 
 

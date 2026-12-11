@@ -24,6 +24,15 @@ os.environ.setdefault("BACKUP_SCHEDULE_ENABLED", "0")
 # Extended blocks are only registered when the platform boots in legacy mode.
 os.environ.setdefault("CEREBRUM_VIRGIN", "false")
 
+@pytest.fixture(autouse=True)
+def _no_ambient_llm_provider(monkeypatch):
+    """Tests never inherit an operator's LLM_* configuration: a test that
+    needs a provider configures one explicitly (tests/llm_fakes.py)."""
+    for name in ("LLM_PROVIDER", "LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY",
+                 "LLM_TIMEOUT_S", "LLM_VISION_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def _module_path(*parts: str) -> Path:
     """Where a module lives, whether it is a file or a package.
 
