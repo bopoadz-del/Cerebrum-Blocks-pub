@@ -621,13 +621,14 @@ def _starts_date(text: str, start: int) -> bool:
 #: "of these, 9 were diverted" (label "cancelled flights", "diverted").
 _PASSIVE_COUNT = re.compile(
     r"(?<![\w.,/-])(?P<n>\d{1,3}(?:,\d{3})+|\d+)\s+(?P<noun>(?:[a-z][a-z-]*\s+){0,2}?)"
-    r"(?:were|was|had been|have been|has been|got)\s+(?:also\s+|subsequently\s+|later\s+)?"
+    r"(?P<aux>(?:were|was|had been|have been|has been|got)\s+(?:also\s+|subsequently\s+|later\s+)?)?"
     r"(?P<verb>[a-z]{3,}ed)\b")
 #: A quantity stated as what was done: "the fleet consumed 3,870,000 kg of
 #: fuel", "the airline cancelled 22 flights" (label "fuel consumed",
 #: "flights cancelled").
+_IRREGULAR_PAST = r"sold|bought|flew|flown|made|sent|spent|paid|won|lost|built|held|kept|gave|took|ran|drew|wrote|grew"
 _ACTIVE_COUNT = re.compile(
-    r"\b(?P<verb>[a-z]{3,}ed)\s+(?:a total of\s+|approximately\s+|about\s+|some\s+|nearly\s+)?"
+    r"\b(?P<verb>[a-z]{3,}ed|" + _IRREGULAR_PAST + r")\s+(?:a total of\s+|approximately\s+|about\s+|some\s+|nearly\s+)?"
     r"(?=\d)(?P<number>[\d,.]+(?:\s*(?:million|billion|thousand|m|bn|k))?)\s*"
     r"(?:(?P<unit>[a-zA-Z]{1,6})\s+of\s+)?(?P<noun>[a-z][a-z-]+(?:\s+[a-z][a-z-]+)?)")
 #: A count stated as what its items were or had: "3 were technical
@@ -667,6 +668,13 @@ def _event_figures(sentence: str) -> List[Dict[str, Any]]:
     for m in _PASSIVE_COUNT.finditer(sentence):
         number = parse_number(sentence, m.start("n"))
         if number is None or _starts_date(sentence, m.start("n")):
+            continue
+        if not m.group("aux"):
+            # "1,632 students graduated": the thing counted, then what it did
+            noun = _count_label(m.group("noun"), "", passive=False)
+            if not noun or noun != m.group("noun").strip():
+                continue
+            figures.append(_figure(f"{noun} {m.group('verb')}", number, "prose", sentence))
             continue
         label = _count_label(m.group("noun"), m.group("verb"), passive=True)
         figures.append(_figure(label, number, "prose", sentence))
@@ -1304,6 +1312,10 @@ def find_near(text: str, synonyms: Iterable[str], kind: str = "number",
             nb = None
             for cand in _NUMBER.finditer(before):
                 nb = cand
+            if nb is not None and re.fullmatch(r"(?:19|20)\d{2}", nb.group(0).strip()) and re.search(
+                    r"(?i)(?:^|\b(?:" + _MONTH_NAME + r"|fall|autumn|spring|summer|winter|fy|cy|the|in|of|for|"
+                    r"since|from|by|our|its|their|this|that))\s*'?$", before[:nb.start()].rstrip()):
+                nb = None  # "the fall 2019 entering cohort": a year names the cohort, it does not count it
             if nb is not None and not before[nb.end():].strip(" \t-of"):
                 number = parse_number(before, nb.start())
                 if number:
