@@ -389,3 +389,23 @@ def test_hotel_occupancy_from_a_prose_report():
     r = run(HotelBlockV2(), text)
     assert value(r, "occupancy_rate") == round(3780 / (180 * 28) * 100, 2)
     assert value(r, "adr") == round(2457000 / 3780, 2)
+
+
+def test_other_v2_blocks_compute_from_prose_inputs():
+    from app.blocks.education_v2 import EducationBlockV2
+    from app.blocks.retail_v2 import RetailBlockV2
+    r = run(EducationBlockV2(), "Institutional outcomes brief. The fall 2019 entering cohort numbered 2,400 "
+                                "first-time students. By August 2025, 1,632 students graduated.")
+    entry = r["metrics"]["graduation_rate"]
+    assert entry["inputs"] == {"graduated": 1632.0, "started": 2400.0}  # not the cohort's year
+    assert entry["value"] == 68.0
+    r = run(RetailBlockV2(), "Store trading update for March 2026. The Harbourside store sold 12,400 units against "
+                             "15,500 units received from the distribution centre. Customers returned 620 units "
+                             "during the month.")
+    assert value(r, "sell_through_rate") == 80.0
+    assert value(r, "return_rate") == 5.0
+
+
+def test_a_year_before_a_name_is_not_a_count_of_it():
+    assert df.find_near("The fall 2019 entering cohort numbered 2,400.", ["entering cohort"])["value"] == 2400.0
+    assert df.find_near("The airline carried 2,019 passengers.", ["passengers"])["value"] == 2019.0
