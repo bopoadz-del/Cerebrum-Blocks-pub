@@ -386,10 +386,24 @@ class SkillsBlock(UniversalBlock):
     # ── Public process ──────────────────────────────────────────────────────
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        action = params.get("action", "hints")
-        deliverable = params.get("deliverable") or (str(input_data) if input_data else None)
-        workflow = params.get("workflow")
+        params = params if isinstance(params, dict) else {}
+        if isinstance(input_data, dict):
+            fields = {**input_data, **{k: v for k, v in params.items() if v is not None}}
+            text = None
+        elif input_data is None or isinstance(input_data, str):
+            fields = dict(params)
+            text = input_data.strip() if isinstance(input_data, str) and input_data.strip() else None
+        else:
+            return {"status": "error",
+                    "error": "input must be a deliverable/workflow name or an object "
+                             f"(got {type(input_data).__name__})"}
+        action = fields.get("action") or "hints"
+        deliverable = fields.get("deliverable") or text
+        workflow = fields.get("workflow")
+        for label, value in (("deliverable", deliverable), ("workflow", workflow),
+                             ("action", action)):
+            if value is not None and not isinstance(value, str):
+                return {"status": "error", "error": f"{label} must be a string"}
 
         if action == "hints":
             result = self._get_hints(deliverable, workflow)
