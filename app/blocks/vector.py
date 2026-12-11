@@ -3,6 +3,9 @@
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
 import hashlib
+import json
+import math
+
 import numpy as np
 
 
@@ -36,9 +39,32 @@ class VectorBlock(UniversalBlock):
         'input': {'type': 'json', 'accept': None, 'placeholder': 'Vector id, embedding, or query', 'multiline': True},
         'output': {'type': 'json', 'fields': [{'name': 'result', 'type': 'json', 'label': 'Result'}]},
         'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['add', 'search', 'delete', 'get', 'count'], 'default': 'add'}],
+        'input_fields': [
+            {'name': 'id', 'type': 'string', 'actions': ['add', 'get', 'delete'],
+             'required_for': ['get', 'delete'],
+             'label': 'Document id; add derives one from the content when it is left out'},
+            {'name': 'text', 'type': 'string', 'actions': ['add'],
+             'required_unless': ['embedding'],
+             'label': "Text to index; embedded by the block unless 'embedding' is given, "
+                      'and kept with the vector either way'},
+            {'name': 'embedding', 'type': 'array', 'actions': ['add', 'search'],
+             'required_unless': ['text', 'query'],
+             'label': 'Caller-supplied vector (a list of numbers): stored as-is by add, '
+                      'the query vector for search'},
+            {'name': 'metadata', 'type': 'json', 'actions': ['add'],
+             'label': 'Metadata object stored with the document'},
+            {'name': 'query', 'type': 'string', 'actions': ['search'],
+             'required_unless': ['embedding'],
+             'label': "Query text, embedded by the block; or pass 'embedding'"},
+            {'name': 'top_k', 'type': 'number', 'actions': ['search'], 'default': 5,
+             'label': 'Most results to return (positive integer)'},
+            {'name': 'threshold', 'type': 'number', 'actions': ['search'], 'default': 0.5,
+             'label': 'Minimum cosine similarity of a result'},
+        ],
         'quick_actions': [],
     }
-    
+    DEFAULT_ACTION = "add"
+
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block, config)
         self.dimension = int(self.config.get("dimension") or 384)
@@ -136,17 +162,25 @@ class VectorBlock(UniversalBlock):
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Vector operations"""
         params = params if isinstance(params, dict) else {}
-        if input_data is None:
-            input_data = {}
-        elif isinstance(input_data, str):
-            input_data = {"text": input_data, "query": input_data}
-        if not isinstance(input_data, dict):
-            return self._refuse(f"input must be an object (got {type(input_data).__name__})")
-        action = params.get("action") or input_data.get("action")
+        action = params.get("action") or (
+            input_data.get("action") if isinstance(input_data, dict) else None
+        ) or self.DEFAULT_ACTION
         if action not in self.ACTIONS:
             return self._refuse(
                 f"Unknown action: {action!r}. Valid actions: {', '.join(self.ACTIONS)}"
             )
+        if input_data is None:
+            input_data = {}
+        elif isinstance(input_data, str):
+            # A bare string is the id (get/delete), the query (search) or
+            # the text (add).
+            key = {"get": "id", "delete": "id", "search": "query"}.get(action, "text")
+            input_data = {key: input_data}
+        elif isinstance(input_data, (list, tuple)):
+            # A bare list is an embedding.
+            input_data = {"embedding": list(input_data)}
+        if not isinstance(input_data, dict):
+            return self._refuse(f"input must be an object (got {type(input_data).__name__})")
         if self.backend not in self.BACKENDS:
             return self._refuse(
                 f"Unsupported vector backend {self.backend!r}; supported: "
@@ -167,32 +201,80 @@ class VectorBlock(UniversalBlock):
             return await self._get(doc_id)
         except RuntimeError as exc:
             return self._refuse(str(exc))
-    
+
+    @staticmethod
+    def _vector(value: Any, label: str) -> List[float]:
+        """A caller-supplied embedding: a non-empty list of finite numbers."""
+        if not isinstance(value, (list, tuple)) or not value:
+            raise ValueError(f"{label} must be a non-empty list of numbers")
+        out = []
+        for x in value:
+            if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+                raise ValueError(f"{label} must contain only finite numbers")
+            out.append(float(x))
+        if not any(out):
+            raise ValueError(f"{label} must not be all zeros (it has no direction)")
+        return out
+
+    async def _collection_dim(self) -> Optional[int]:
+        """The dimension of the vectors already in the active collection."""
+        for doc in (await self._entries()).values():
+            vec = doc.get("vector")
+            if isinstance(vec, list) and vec:
+                return len(vec)
+        return None
+
     async def _add(self, data: Dict) -> Dict:
-        """Add document to vector store"""
+        """Add a document: embed its text, or store the caller's embedding."""
         text = data.get("text")
-        if not isinstance(text, str) or not text.strip():
-            return self._refuse("add requires 'text' (a non-empty string)")
-        doc_id = data.get("id") or f"doc_{hashlib.sha256(text.encode()).hexdigest()[:12]}"
-        if not isinstance(doc_id, str):
-            return self._refuse("id must be a string")
+        if text is not None and (not isinstance(text, str) or not text.strip()):
+            return self._refuse("text must be a non-empty string")
+        raw_embedding = data.get("embedding")
+        if raw_embedding is None and text is None:
+            return self._refuse(
+                "add requires 'text' (a non-empty string) or 'embedding' (a list of numbers)"
+            )
+        if raw_embedding is not None:
+            try:
+                vector = self._vector(raw_embedding, "embedding")
+            except ValueError as exc:
+                return self._refuse(str(exc))
+            source = "caller"
+        else:
+            vector = self._embed(text)
+            source = self.embedding_kind
+        doc_id = data.get("id")
+        if doc_id is None:
+            basis = text if text is not None else json.dumps(vector)
+            doc_id = f"doc_{hashlib.sha256(basis.encode()).hexdigest()[:12]}"
+        if not isinstance(doc_id, str) or not doc_id:
+            return self._refuse("id must be a non-empty string")
         metadata = data.get("metadata") or {}
         if not isinstance(metadata, dict):
             return self._refuse("metadata must be an object")
-        entry = {"vector": self._embed(text), "text": text, "metadata": metadata}
+        existing = await self._collection_dim()
+        if existing is not None and existing != len(vector):
+            return self._refuse(
+                f"dimension mismatch: collection {self.collection!r} holds "
+                f"{existing}-dimensional vectors, this one has {len(vector)}"
+            )
+        entry = {"vector": vector, "text": text, "metadata": metadata, "source": source}
         if self.backend == "local":
             self._index.setdefault(self.collection, {})[doc_id] = entry
         else:
             await self._mem({"action": "set", "key": self._key(doc_id), "value": entry, "ttl": 0})
         return {"added": True, "id": doc_id, "collection": self.collection,
-                "backend": self.backend, "vector_dim": len(entry["vector"]),
-                "embedding": self.embedding_kind}
-    
+                "backend": self.backend, "vector_dim": len(vector),
+                "embedding": source}
+
     async def _search(self, data: Dict) -> Dict:
-        """Similarity search"""
+        """Similarity search by query text or by a caller-supplied vector."""
         query = data.get("query")
-        if not isinstance(query, str) or not query.strip():
-            return self._refuse("search requires 'query' (a non-empty string)")
+        raw_embedding = data.get("embedding")
+        if raw_embedding is None and (not isinstance(query, str) or not query.strip()):
+            return self._refuse(
+                "search requires 'query' (a non-empty string) or 'embedding' (a list of numbers)"
+            )
         top_k = data.get("top_k", 5)
         if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
             return self._refuse("top_k must be a positive integer")
@@ -200,12 +282,30 @@ class VectorBlock(UniversalBlock):
         if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
             return self._refuse("threshold must be a number")
 
-        query_vec = self._embed(query)
+        if raw_embedding is not None:
+            try:
+                query_vec = self._vector(raw_embedding, "embedding")
+            except ValueError as exc:
+                return self._refuse(str(exc))
+            query_kind = "caller"
+        else:
+            query_vec = self._embed(query)
+            query_kind = self.embedding_kind
+        entries = await self._entries()
+        dim = await self._collection_dim()
+        if dim is not None and dim != len(query_vec):
+            how = ("the query embedding" if raw_embedding is not None
+                   else f"query text embedded by {query_kind}")
+            return self._refuse(
+                f"dimension mismatch: collection {self.collection!r} holds "
+                f"{dim}-dimensional vectors, {how} has {len(query_vec)}"
+                + ("" if raw_embedding is not None else "; search with 'embedding'")
+            )
         results = []
-        for doc_id, doc in (await self._entries()).items():
+        for doc_id, doc in entries.items():
             score = self._cosine_similarity(query_vec, doc.get("vector") or [])
             if score >= threshold:
-                text = doc.get("text", "")
+                text = doc.get("text") or ""
                 results.append({
                     "id": doc_id,
                     "score": score,
@@ -213,14 +313,16 @@ class VectorBlock(UniversalBlock):
                     "metadata": doc.get("metadata", {}),
                 })
         results.sort(key=lambda x: x["score"], reverse=True)
-        return {
-            "query": query,
+        out = {
             "results": results[:top_k],
             "total_found": len(results),
             "collection": self.collection,
-            "embedding": self.embedding_kind,
+            "embedding": query_kind,
         }
-    
+        if raw_embedding is None:
+            out["query"] = query
+        return out
+
     async def _delete(self, doc_id: str) -> Dict:
         """Delete document"""
         if self.backend == "local":
@@ -239,7 +341,10 @@ class VectorBlock(UniversalBlock):
             doc = got.get("value") if got.get("hit") else None
         if doc is None:
             return self._refuse("not_found", id=doc_id)
-        return {"id": doc_id, "text": doc.get("text"), "metadata": doc.get("metadata", {})}
+        vector = doc.get("vector") or []
+        return {"id": doc_id, "text": doc.get("text"), "metadata": doc.get("metadata", {}),
+                "vector": vector, "vector_dim": len(vector),
+                "embedding": doc.get("source") or self.embedding_kind}
     
     async def _count(self) -> Dict:
         """Count documents"""

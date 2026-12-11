@@ -100,3 +100,80 @@ def test_vector_memory_backend_standalone(monkeypatch):
 def test_vector_refusals(payload, action, params):
     env = _exec(VectorBlock(), payload, action=action, **params)
     assert env["status"] == "error", env
+
+
+# -- vector: caller-supplied embeddings; manifest and code agree -------------
+
+import json
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_vector_add_and_search_with_caller_embeddings():
+    block = VectorBlock()
+    for doc_id, vec in (("north", [1.0, 0.0, 0.0]), ("east", [0.0, 1.0, 0.0]),
+                        ("north_east", [0.7, 0.7, 0.0])):
+        env = _exec(block, {"id": doc_id, "embedding": vec}, action="add")
+        assert env["status"] == "success", env
+        assert env["result"]["embedding"] == "caller" and env["result"]["vector_dim"] == 3
+    found = _exec(block, {"embedding": [0.9, 0.1, 0.0], "top_k": 2, "threshold": 0.0},
+                  action="search")
+    assert found["status"] == "success", found
+    assert [r["id"] for r in found["result"]["results"]] == ["north", "north_east"]
+    got = _exec(block, {"id": "east"}, action="get")["result"]
+    assert got["vector"] == [0.0, 1.0, 0.0] and got["embedding"] == "caller"
+
+
+def test_vector_caller_embedding_with_text_keeps_both():
+    block = VectorBlock()
+    env = _exec(block, {"text": "pump curve", "embedding": [0.2, 0.4]}, action="add")
+    assert env["status"] == "success", env
+    got = _exec(block, {"id": env["result"]["id"]}, action="get")["result"]
+    assert got["text"] == "pump curve" and got["vector"] == [0.2, 0.4]
+
+
+def test_vector_bare_list_is_an_embedding_and_bare_string_follows_the_action():
+    block = VectorBlock()
+    added = _exec(block, [0.5, 0.5, 0.1], action="add")
+    assert added["status"] == "success" and added["result"]["embedding"] == "caller"
+    assert _exec(block, added["result"]["id"], action="get")["status"] == "success"
+
+
+@pytest.mark.parametrize("payload,action", [
+    ({"embedding": []}, "add"),
+    ({"embedding": ["a", 1]}, "add"),
+    ({"embedding": [0, 0, 0]}, "add"),
+    ({"embedding": [float("nan"), 1.0]}, "add"),
+    ({"embedding": "1,2"}, "search"),
+])
+def test_vector_malformed_embeddings_are_refused(payload, action):
+    assert _exec(VectorBlock(), payload, action=action)["status"] == "error"
+
+
+def test_vector_dimension_mismatch_is_refused_not_scored_zero():
+    block = VectorBlock()
+    _exec(block, {"id": "a", "embedding": [1.0, 0.0, 0.0]}, action="add")
+    bad_add = _exec(block, {"id": "b", "embedding": [1.0, 0.0]}, action="add")
+    assert bad_add["status"] == "error" and "dimension" in bad_add["result"]["error"]
+    bad_query = _exec(block, {"query": "text against caller vectors"}, action="search")
+    assert bad_query["status"] == "error" and "dimension" in bad_query["result"]["error"]
+
+
+def test_vector_action_defaults_to_the_declared_default():
+    manifest = json.loads((_ROOT / "block_registry" / "vector" / "block.json").read_text())
+    action = next(i for i in manifest["inputs"] if i["name"] == "action")
+    env = asyncio.run(VectorBlock().execute({"text": "no action given"}, {}))
+    assert action["default"] == "add"
+    assert env["status"] == "success" and env["result"]["added"] is True
+
+
+def test_vector_manifest_declares_every_field_each_action_reads():
+    manifest = json.loads((_ROOT / "block_registry" / "vector" / "block.json").read_text())
+    inputs = {i["name"]: i for i in manifest["inputs"]}
+    assert set(inputs["embedding"]["actions"]) == {"add", "search"}
+    assert inputs["text"]["required_unless"] == ["embedding"]
+    assert inputs["query"]["required_unless"] == ["embedding"]
+    assert set(inputs["id"]["required_for"]) == {"get", "delete"}
+    for name in ("metadata", "top_k", "threshold"):
+        assert name in inputs

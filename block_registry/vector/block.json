@@ -26,6 +26,88 @@
       "type": "json"
     },
     {
+      "actions": [
+        "add",
+        "get",
+        "delete"
+      ],
+      "description": "Document id; add derives one from the content when it is left out",
+      "name": "id",
+      "required": false,
+      "required_for": [
+        "get",
+        "delete"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "add"
+      ],
+      "description": "Text to index; embedded by the block unless 'embedding' is given, and kept with the vector either way",
+      "name": "text",
+      "required": false,
+      "required_unless": [
+        "embedding"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "add",
+        "search"
+      ],
+      "description": "Caller-supplied vector (a list of numbers): stored as-is by add, the query vector for search",
+      "name": "embedding",
+      "required": false,
+      "required_unless": [
+        "text",
+        "query"
+      ],
+      "type": "array"
+    },
+    {
+      "actions": [
+        "add"
+      ],
+      "description": "Metadata object stored with the document",
+      "name": "metadata",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "actions": [
+        "search"
+      ],
+      "description": "Query text, embedded by the block; or pass 'embedding'",
+      "name": "query",
+      "required": false,
+      "required_unless": [
+        "embedding"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "search"
+      ],
+      "default": 5,
+      "description": "Most results to return (positive integer)",
+      "name": "top_k",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "actions": [
+        "search"
+      ],
+      "default": 0.5,
+      "description": "Minimum cosine similarity of a result",
+      "name": "threshold",
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": "add",
       "description": "What the block does; one of: add, search, delete, get, count",
       "name": "action",
@@ -106,6 +188,41 @@
       "label": "Vector id, embedding, or query",
       "name": "input",
       "widget": "json"
+    },
+    {
+      "label": "Id",
+      "name": "id",
+      "widget": "text"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Embedding",
+      "name": "embedding",
+      "widget": "json"
+    },
+    {
+      "label": "Metadata",
+      "name": "metadata",
+      "widget": "json"
+    },
+    {
+      "label": "Query",
+      "name": "query",
+      "widget": "text"
+    },
+    {
+      "label": "Top K",
+      "name": "top_k",
+      "widget": "number"
+    },
+    {
+      "label": "Threshold",
+      "name": "threshold",
+      "widget": "number"
     },
     {
       "label": "Action",
