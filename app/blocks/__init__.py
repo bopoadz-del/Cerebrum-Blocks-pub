@@ -520,12 +520,22 @@ def _resolve_module_block(name: str):
 
     from app.core.universal_base import UniversalBlock
 
-    if not name.isidentifier() or importlib.util.find_spec(f"app.blocks.{name}") is None:
+    if not name.isidentifier():
         return None
-    module = importlib.import_module(f"app.blocks.{name}")
-    for _, obj in inspect.getmembers(module, inspect.isclass):
-        if issubclass(obj, UniversalBlock) and obj.__module__ == module.__name__:
-            return obj
+    # A domain container (app/containers/<name>) is a block too: the registry
+    # publishes construction and insurance, and their per-block image runs
+    # the same adapter.
+    for package in ("app.blocks", "app.containers"):
+        module_name = f"{package}.{name}"
+        try:
+            if importlib.util.find_spec(module_name) is None:
+                continue
+        except (ImportError, ValueError):
+            continue
+        module = importlib.import_module(module_name)
+        for _, obj in inspect.getmembers(module, inspect.isclass):
+            if issubclass(obj, UniversalBlock) and obj.__module__ == module.__name__:
+                return obj
     return None
 
 

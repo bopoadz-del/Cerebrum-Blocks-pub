@@ -9,6 +9,8 @@ Scans app/blocks/ via BLOCK_REGISTRY, extracts metadata, and generates:
 
 Run from repository root:
     python scripts/generate_block_registry.py
+    python scripts/generate_block_registry.py --build-files        # every entry buildable
+    python scripts/generate_block_registry.py --check-build-files  # report, write nothing
 """
 
 import os
@@ -26,7 +28,7 @@ from app.blocks import BLOCK_REGISTRY, get_all_blocks
 from app.core.universal_base import UniversalBlock, UniversalContainer
 
 
-REGISTRY_ROOT = Path("block_registry")
+REGISTRY_ROOT = Path(__file__).resolve().parent.parent / "block_registry"
 POC_BLOCKS = [
     "chat", "pdf", "ocr", "construction", "web",
     "search", "image", "code", "memory", "auth",
@@ -250,23 +252,14 @@ def generate_block_json(block_name: str, block_class) -> Optional[Dict[str, Any]
     return manifest
 
 
-def generate_block_adapter(block_name: str, block_class) -> str:
-    """Generate block.py adapter that wraps UniversalBlock.execute() into run()."""
-    cls_name = block_class.__name__
-    module_path = block_class.__module__
-
-    code = f'''#!/usr/bin/env python3
+ADAPTER_TEMPLATE = '''#!/usr/bin/env python3
 """
-Auto-generated adapter for Cerebrum block: {block_name}
-Wraps {module_path}.{cls_name}.execute() into a synchronous run() function.
+Auto-generated adapter for Cerebrum block: {block_id}
+Wraps app.blocks.{block_id} into a synchronous run() function.
 """
 
-import sys
 import asyncio
-
-sys.path.insert(0, "/app")
-
-from app.blocks import BLOCK_REGISTRY
+from app.blocks import get_block
 
 
 def _run_async(coro):
@@ -282,11 +275,11 @@ def _run_async(coro):
 
 def run(**kwargs):
     """
-    Execute the {block_name} block.
+    Execute the {block_id} block.
     Accepts keyword args matching the block's inputs/params.
     Returns the standardized block result payload.
     """
-    block_cls = BLOCK_REGISTRY["{block_name}"]
+    block_cls = get_block("{block_id}")
     instance = block_cls()
 
     input_data = kwargs.get("input", kwargs)
@@ -296,16 +289,15 @@ def run(**kwargs):
     if envelope.get("status") == "error":
         inner = envelope.get("result", {{}})
         message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or f"{block_name} block failed")
+        raise RuntimeError(message or "{block_id} block failed")
 
     return envelope.get("result", envelope)
 '''
-    return code
 
-
-def generate_dockerfile(block_name: str) -> str:
-    """Generate per-block Dockerfile."""
-    return f'''FROM cerebrum-block-base:latest
+#: The per-block image every registry entry builds from: the shared base
+#: image (block_registry/Dockerfile.base, which carries run.py and app/) plus
+#: the block's own manifest and adapter.
+STANDARD_DOCKERFILE = '''FROM cerebrum-block-base:latest
 
 WORKDIR /app
 COPY block.json block.py ./
@@ -314,10 +306,85 @@ ENTRYPOINT ["python", "/app/run.py"]
 '''
 
 
+def generate_block_adapter(block_name: str, block_class=None) -> str:
+    """Generate block.py: the standard adapter around ``get_block(block_name)``.
+
+    ``get_block`` (not ``BLOCK_REGISTRY[...]``) so registry-only blocks --
+    present in block_registry/ but not booted into the in-process registry --
+    resolve inside the standalone container too.
+    """
+    return ADAPTER_TEMPLATE.format(block_id=block_name)
+
+
+def generate_dockerfile(block_name: str) -> str:
+    """Generate per-block Dockerfile."""
+    return STANDARD_DOCKERFILE
+
+
+def registry_entries(root: Path = None) -> List[Path]:
+    """Every block_registry/<id>/ folder that declares a block (has block.json)."""
+    root = Path(root or REGISTRY_ROOT)
+    return sorted(
+        d for d in root.iterdir()
+        if d.is_dir() and (d / "block.json").is_file()
+    )
+
+
+def missing_build_files(root: Path = None) -> Dict[str, List[str]]:
+    """``{block_id: [missing file, ...]}`` for entries that cannot be built.
+
+    A registry entry is buildable when it carries the three files its image
+    is built from: block.json, the block.py adapter and the Dockerfile.
+    """
+    missing: Dict[str, List[str]] = {}
+    for block_dir in registry_entries(root):
+        gaps = [f for f in ("block.py", "Dockerfile") if not (block_dir / f).is_file()]
+        if gaps:
+            missing[block_dir.name] = gaps
+    return missing
+
+
+def ensure_build_files(root: Path = None, check_only: bool = False) -> Dict[str, List[str]]:
+    """Write the standard Dockerfile / adapter wherever an entry lacks one.
+
+    An adapter is written only when ``get_block(<id>)`` resolves to a real
+    block class -- an adapter around nothing would build an image that fails
+    on its first call. Returns ``{block_id: [files written or unresolved]}``.
+    Existing files are never overwritten (they are inside the signed set).
+    """
+    from app.blocks import get_block
+
+    report: Dict[str, List[str]] = {}
+    for block_id, gaps in missing_build_files(root).items():
+        block_dir = Path(root or REGISTRY_ROOT) / block_id
+        done: List[str] = []
+        for filename in gaps:
+            if filename == "block.py":
+                try:
+                    resolved = get_block(block_id)
+                except Exception:
+                    resolved = None
+                if resolved is None:
+                    done.append("block.py:UNRESOLVED")
+                    continue
+                content = generate_block_adapter(block_id)
+            else:
+                content = generate_dockerfile(block_id)
+            if not check_only:
+                (block_dir / filename).write_text(content, encoding="utf-8")
+            done.append(filename)
+        report[block_id] = done
+    return report
+
+
 def generate_block(block_name: str, force: bool = False) -> bool:
     """Generate all files for a single block. Returns True if successful."""
     try:
-        block_class = BLOCK_REGISTRY[block_name]
+        from app.blocks import get_block
+
+        block_class = get_block(block_name)
+        if block_class is None:
+            raise KeyError(block_name)
     except Exception as e:
         print(f"  [!] SKIP {block_name}: import failed ({e})")
         return False
@@ -371,6 +438,18 @@ def main():
     print("=" * 60)
 
     force = "--force" in sys.argv
+    if "--build-files" in sys.argv or "--check-build-files" in sys.argv:
+        check_only = "--check-build-files" in sys.argv
+        report = ensure_build_files(check_only=check_only)
+        verb = "would write" if check_only else "wrote"
+        unresolved = 0
+        for block_id, files in sorted(report.items()):
+            print(f"  {block_id}: {verb} {', '.join(files)}")
+            unresolved += sum(1 for f in files if f.endswith(":UNRESOLVED"))
+        print(f"{len(report)} registry entr(ies) lacked build files")
+        if unresolved or (check_only and report):
+            sys.exit(1)
+        return
     argv = [arg for arg in sys.argv[1:] if arg not in {"--force", "--all"}]
 
     if "--all" in sys.argv:
