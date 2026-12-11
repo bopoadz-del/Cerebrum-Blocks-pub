@@ -196,7 +196,7 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     # Factory generates the adapter and asks only for this mapping. Precedent:
     # formula_executor died in CLONER for the same missing entry.
     #
-    # Module and class are taken from block_certifications.json where the block
+    # Module and class are taken from control_delete_gate.json where the block
     # is certified -- an authoritative mapping the control-delete already
     # exercises -- not from guesswork. All sixteen import (finance_v2 only under
     # an environment with sympy installed, which CI has).

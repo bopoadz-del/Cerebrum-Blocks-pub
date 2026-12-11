@@ -36,7 +36,7 @@ def filled_registers(root: pathlib.Path) -> dict:
 
 
 def duplicate_gates(root: pathlib.Path) -> list:
-    certs_path = root / "block_certifications.json"
+    certs_path = root / "control_delete_gate.json"
     certs = json.loads(certs_path.read_text(encoding="utf-8")) if certs_path.is_file() else {}
     certified = {b.get("block") for b in certs.get("blocks", [])}
     found = []
@@ -47,7 +47,7 @@ def duplicate_gates(root: pathlib.Path) -> list:
             if (root / rel).exists():
                 found.append(rel)
         if f"{k}_reasoning" in certified:
-            found.append(f"block_certifications.json:{k}_reasoning")
+            found.append(f"control_delete_gate.json:{k}_reasoning")
     return found
 
 
@@ -92,7 +92,7 @@ def test_filled_registers_checker(tmp_path, kits, expect):
     ([], [], []),
     (["app/blocks/ka/reasoning.py"], [], ["app/blocks/ka/reasoning.py"]),
     (["app/blocks/kb_reasoning.py", "block_registry/kb_reasoning/block.json"], ["kb_reasoning"],
-     ["app/blocks/kb_reasoning.py", "block_registry/kb_reasoning", "block_certifications.json:kb_reasoning"]),
+     ["app/blocks/kb_reasoning.py", "block_registry/kb_reasoning", "control_delete_gate.json:kb_reasoning"]),
 ])
 def test_duplicate_gates_checker(tmp_path, extra, certs, expect):
     for name in ("ka", "kb"):
@@ -101,7 +101,7 @@ def test_duplicate_gates_checker(tmp_path, extra, certs, expect):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("x", encoding="utf-8")
-    (tmp_path / "block_certifications.json").write_text(
+    (tmp_path / "control_delete_gate.json").write_text(
         json.dumps({"blocks": [{"block": c} for c in certs]}), encoding="utf-8")
     assert sorted(duplicate_gates(tmp_path)) == sorted(expect)
 
@@ -142,10 +142,10 @@ def test_filled_registers_skips_a_kit_with_no_register(tmp_path, with_basis, exp
 @pytest.mark.parametrize("certs_text, expect", [
     (None, []),                                         # no certifications file
     ("{}", []),                                         # a certs file with no blocks key
-    ('{"blocks": [{"block": "ka_reasoning"}]}', ["block_certifications.json:ka_reasoning"]),
+    ('{"blocks": [{"block": "ka_reasoning"}]}', ["control_delete_gate.json:ka_reasoning"]),
 ])
 def test_duplicate_gates_reads_certifications_only_when_they_exist(tmp_path, certs_text, expect):
     _kit(tmp_path, "ka", ["null"])
     if certs_text is not None:
-        (tmp_path / "block_certifications.json").write_text(certs_text, encoding="utf-8")
+        (tmp_path / "control_delete_gate.json").write_text(certs_text, encoding="utf-8")
     assert _run(duplicate_gates, tmp_path) == expect
