@@ -123,12 +123,15 @@ def _unit_after(text: str, end: int) -> Tuple[Optional[str], int]:
     if not m:
         return None, end
     word = m.group(1)
+    # a sentence's full stop is not part of the unit ("glucose 212 mg/dL.")
+    stop = len(word) - len(word.rstrip("."))
+    word, consumed = word[:len(word) - stop], m.end() - stop
     low = word.lower().replace(" ", "")
     if low in UNIT_WORDS:
-        return word, end + m.end()
+        return word, end + consumed
     base = low.split("/", 1)[0]
     if "/" in low and (base in UNIT_WORDS or re.fullmatch(r"(?:[mµuμn]?mol|[mµunk]?g|[mµud]?l|iu|u|mmol|mg|ml)", base)):
-        return word, end + m.end()  # a rate or concentration: "hrs/day", "mg/dL", "umol/L"
+        return word, end + consumed  # a rate or concentration: "hrs/day", "mg/dL", "umol/L"
     return None, end
 
 
@@ -590,6 +593,10 @@ def _starts_date(text: str, start: int) -> bool:
 def _prose_figures(text: str) -> List[Dict[str, Any]]:
     figures = []
     for sentence in re.split(r"(?<=[.!?;])\s+(?=[A-Z(\"“])|\n{2,}", text):
+        # a line that ends in a figure ("Current ratio   1.48x") ends there:
+        # the next line's words are not part of its label; wrapped prose
+        # lines are joined
+        sentence = re.sub(r"(?<=\d)((?:[ \t]?(?:%|[xX×]|[A-Za-z/µ°]{1,6}))?)[ \t]*\n", r"\1. ", sentence)
         sentence = sentence.replace("\n", " ")
         for m in _PROSE.finditer(sentence):
             label = _prose_label(m.group("label"))
@@ -710,8 +717,8 @@ def extract_figures(text: str) -> List[Dict[str, Any]]:
                 value[:number["start"]].strip(), re.IGNORECASE) and value[:number["start"]].strip():
             continue
         if re.search(r"[A-Za-z]", first) and re.search(r"\d", first) and not re.fullmatch(
-                r"[-−(]?(?:[$€£¥₹]|[A-Z]{3})?\d[\d,.]*(?:[kKmMbB]|bn|mn)?\)?%?(?:/[A-Za-z]{1,12})?", first):
-            continue  # a code, not a quantity
+                r"[-−(]?(?:[$€£¥₹]|[A-Z]{3})?\d[\d,.]*(?:[kKmMbB]|bn|mn|[xX×])?\)?%?(?:/[A-Za-z]{1,12})?", first):
+            continue  # a code, not a quantity (a multiple such as "1.9x" is a quantity)
         if re.match(r"^[\d]+[-/][\d]+[-/]", value):
             continue
         figures.append(_figure(label, number, "line", line, doc_scale))
@@ -933,16 +940,19 @@ _SOURCE_RANK = {"table": 3, "line": 3, "prose": 2, "table_column": 2, "near": 1}
 
 
 def find_metric(figures: Sequence[Dict[str, Any]], synonyms: Iterable[str],
-                kind: str = "number") -> Optional[Dict[str, Any]]:
+                kind: str = "number", min_score: int = 1) -> Optional[Dict[str, Any]]:
     """The document's own statement of a metric: the best-labelled figure of
-    the expected kind."""
+    the expected kind. ``min_score`` 2 accepts only labels that are the
+    synonym itself plus qualifiers ("Total rooms" for "rooms", not "Out of
+    order rooms")."""
     best = None
     best_key = None
+    synonyms = list(synonyms)
     for order, fig in enumerate(figures):
         if not _fits(fig, kind):
             continue
         score = max((_label_score(fig["label"], s) for s in synonyms), default=0)
-        if not score:
+        if score < max(1, min_score):
             continue
         key = (score, _SOURCE_RANK.get(fig["source"], 0), -order)
         if best_key is None or key > best_key:
@@ -1022,6 +1032,122 @@ def resolve_metrics(text: str, figures: Sequence[Dict[str, Any]],
         if fig is not None:
             out[name] = metric_entry(name, fig)
     return out
+
+
+# ---------------------------------------------------------------------------
+# reporting period
+# ---------------------------------------------------------------------------
+
+_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august",
+           "september", "october", "november", "december")
+_MONTH_YEAR = re.compile(
+    r"\b(?P<month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?,?[ \t]+(?P<year>(?:19|20)\d{2})\b",
+    re.IGNORECASE)
+_RANGE_JOIN = re.compile(r"^\s*(?:-|–|—|to|through|thru|until|till)\s*$", re.IGNORECASE)
+_QUARTER = re.compile(r"\b(?:Q(?P<q>[1-4])|(?P<word>first|second|third|fourth) quarter(?: of)?)[ \t]*"
+                      r"(?:FY)?[ \t]*'?(?P<year>(?:19|20)\d{2})\b", re.IGNORECASE)
+_YEAR_ENDED = re.compile(
+    r"\b(?:(?P<year>(?:financial |fiscal )?year|twelve months|12 months)|(?P<half>half[- ]year|six months|6 months)|"
+    r"(?P<nine>nine months|9 months)|(?P<quarter>quarter|three months|3 months))\s+(?:ended|ending)\s+",
+    re.IGNORECASE)
+_DAY_MARKERS = re.compile(
+    r"\b(?:daily (?:report|revenue report|manager'?s? report|flash|summary)|night audit|business date|"
+    r"for the day|day report|daily operations? report|end[- ]of[- ]day)\b", re.IGNORECASE)
+_DAYS_LABELS = ("days in period", "days in the period", "number of days", "no. of days", "days in month",
+                "reporting days", "operating days", "period days")
+
+
+def _days_in_month(year: int, month: int) -> int:
+    from datetime import date as _date
+    if month == 12:
+        return 31
+    return (_date(year, month + 1, 1) - _date(year, month, 1)).days
+
+
+def _dates_with_positions(text: str) -> List[Tuple[str, int, int]]:
+    out = []
+    pos = 0
+    while pos < len(text):
+        hit = parse_date(text[pos:])
+        if not hit:
+            break
+        out.append((hit[0], pos + hit[1], pos + hit[2]))
+        pos += hit[2]
+    return out
+
+
+def reporting_period(text: str, figures: Optional[Sequence[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
+    """The period a report's figures cover, as the document states it.
+
+    Read, in order: a stated number of days ("Days in period: 30"); a date
+    range ("1 April 2026 to 30 April 2026", "2026-01-01 - 2026-03-31"); a
+    month ("for the month of April 2026", "MONTHLY REPORT - OCTOBER 2026");
+    a quarter ("Q1 2026"); a year ("year ended 31 December 2025"); a single
+    day (a daily report, a night audit, a business date). ``days`` counts the
+    calendar days the period spans, both ends included. None when the
+    document states no period: a per-period metric is then not computed."""
+    if not text:
+        return None
+    if figures is None:
+        figures = extract_figures(text)
+    if figures:
+        fig = find_metric(figures, _DAYS_LABELS, "count")
+        if fig is not None and isinstance(fig["value"], (int, float)) and 0 < fig["value"] <= 3660:
+            return {"days": int(fig["value"]), "basis": "stated", "raw": fig.get("raw")}
+    dates = _dates_with_positions(text)
+    for (d1, s1, e1), (d2, s2, e2) in zip(dates, dates[1:]):
+        join = text[e1:s2]
+        if not _RANGE_JOIN.match(join) or "\n" in join:
+            continue
+        a = datetime.strptime(d1, "%Y-%m-%d").date()
+        b = datetime.strptime(d2, "%Y-%m-%d").date()
+        if b >= a:
+            return {"days": (b - a).days + 1, "basis": "range", "start": d1, "end": d2,
+                    "raw": text[s1:e2]}
+    lines = text.splitlines()
+    first = next((i for i, line in enumerate(lines) if line.strip()), 0)
+    for idx, line in enumerate(lines):
+        low = line.lower()
+        monthly = re.search(r"\bmonth(?:ly)?\b|\bperiod\b|\bmtd\b|\breporting\b|\bsummary\b|\bstatement\b", low) or (
+            idx - first < 2 and "report" in low) or re.search(
+            r"\b(?:for|during|in)\s+(?:the month of\s+)?" + _MONTH_YEAR.pattern, line, re.IGNORECASE)
+        if not monthly or re.search(r"\b(?:year|quarter|ytd)\b", low) and "month" not in low:
+            continue
+        m = _MONTH_YEAR.search(line)
+        if m and not _starts_date(line, max(0, m.start() - 3)) and not re.search(r"\d\s*$", line[:m.start()]):
+            month = next(i for i, name in enumerate(_MONTHS, 1) if name.startswith(m.group("month").lower()[:3]))
+            year = int(m.group("year"))
+            return {"days": _days_in_month(year, month), "basis": "month",
+                    "start": f"{year:04d}-{month:02d}-01", "raw": m.group(0)}
+    q = _QUARTER.search(text)
+    if q:
+        quarter = int(q.group("q")) if q.group("q") else ("first", "second", "third", "fourth").index(
+            q.group("word").lower()) + 1
+        year = int(q.group("year"))
+        days = sum(_days_in_month(year, mo) for mo in range(3 * quarter - 2, 3 * quarter + 1))
+        return {"days": days, "basis": "quarter", "raw": q.group(0)}
+    y = _YEAR_ENDED.search(text)
+    if y:
+        end = parse_date(text[y.end():y.end() + 30])
+        if end and end[1] == 0:
+            b = datetime.strptime(end[0], "%Y-%m-%d").date()
+            months = 12 if y.group("year") else 6 if y.group("half") else 9 if y.group("nine") else 3
+            # the period is the months ending on that date: (end - n months, end]
+            month_index = b.year * 12 + b.month - 1 - months
+            year, month = divmod(month_index, 12)
+            month += 1
+            last = _days_in_month(year, month)
+            if b.day == _days_in_month(b.year, b.month):
+                a = datetime(year, month, last).date()  # month-end to month-end
+            else:
+                a = datetime(year, month, min(b.day, last)).date()
+            return {"days": (b - a).days, "basis": "year" if months == 12 else "quarter" if months == 3 else
+                    f"{months}_months", "end": end[0], "raw": text[y.start():y.end() + end[2]]}
+    d = _DAY_MARKERS.search(text)
+    if d:
+        return {"days": 1, "basis": "day", "raw": d.group(0)}
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -1359,6 +1485,110 @@ _NAME_STARTERS = frozenset({
     "made", "entered", "into", "is", "are", "was", "were", "a", "an", "as", "that", "said",
 })
 
+#: Words that open the next field of a form, not a name: "Room", "Arrival",
+#: "Date", "Tel" ... in "Guest: Ana Duarte Room 412", "Captain: J. Moreau Date: ...".
+LABEL_WORDS = frozenset({
+    "date", "dated", "room", "rm", "suite", "tel", "telephone", "phone", "mobile", "email", "e-mail", "fax",
+    "address", "ref", "reference", "no", "number", "id", "arrival", "departure", "check-in", "check-out",
+    "checkin", "checkout", "nights", "rate", "time", "signature", "signed", "title", "position", "dept",
+    "department", "station", "base", "licence", "license", "period", "total", "amount", "status", "type",
+    "dob", "mrn", "age", "sex", "gender", "account", "acct", "flight", "aircraft", "reg", "registration",
+    "page", "folio", "confirmation", "reservation", "booking", "invoice", "company", "membership",
+    "member", "loyalty", "guests", "adults", "children", "nationality", "passport", "ward", "bed", "unit",
+    "location", "seat", "class", "fare", "pnr", "ticket", "gate", "remarks", "notes", "comments",
+})
+#: Lower-case words that belong inside a name: "Maria de la Cruz", "Ludwig van Beethoven".
+NAME_PARTICLES = frozenset({"de", "del", "della", "der", "den", "da", "das", "do", "dos", "di", "du", "la",
+                            "le", "van", "von", "bin", "binti", "bint", "ibn", "al", "el", "y", "ter", "ten",
+                            "st", "mc", "mac"})
+_NAME_TOKEN = re.compile(r"[A-Z][A-Za-z'’\-]*\.?|[a-z]+(?![A-Za-z'’\-])")
+
+
+def read_name(text: str, start: int, max_words: int = 5, extra_stops: Iterable[str] = ()) -> str:
+    """The person's name that starts at ``start``: capitalised words (and
+    initials, and particles such as "de", "van") on the same line, up to the
+    first thing that is not part of a name -- a comma, a bracket, a digit,
+    an ordinary lower-case word, two spaces or a tab, a word that opens the
+    next field ("Room", "Date", a word followed by ":"), or a role word
+    (``extra_stops``)."""
+    stops = {s.lower() for s in extra_stops}
+    words: List[str] = []
+    pos = start
+    line_end = text.find("\n", start)
+    line_end = len(text) if line_end == -1 else line_end
+    while pos < line_end and len(words) < max_words:
+        gap = re.match(r"[ \t]*", text[pos:line_end]).group(0)
+        if words and (not gap or "\t" in gap or len(gap) > 1):
+            break
+        pos += len(gap)
+        m = _NAME_TOKEN.match(text, pos, line_end)
+        if not m:
+            break
+        word = m.group(0)
+        bare = word.rstrip(".").lower()
+        after = text[m.end():m.end() + 3]
+        if word[0].islower() and (bare not in NAME_PARTICLES or not words):
+            break
+        if re.match(r"[ \t]*[:=]", after) or bare in LABEL_WORDS and words:
+            break
+        if stops and words:
+            rest = text[pos:line_end].lower()
+            if any(rest.startswith(s) and not rest[len(s):len(s) + 1].isalpha() for s in stops):
+                break
+        words.append(word)
+        pos = m.end()
+    while words and words[-1].rstrip(".").lower() in NAME_PARTICLES | LABEL_WORDS:
+        words.pop()
+    return " ".join(words).strip()
+
+
+_ORG_WORD = re.compile(r"[A-Z0-9][A-Za-z0-9'’.\-]*|&|(?:and|of|the|de|du|la|le|for|on|at|by)(?![A-Za-z])")
+_ORG_LINKS = ("&", "and", "of", "the", "de", "du", "la", "le", "for", "on", "at", "by")
+
+
+def read_organisation(text: str, start: int, max_words: int = 8) -> str:
+    """The organisation named at ``start``: a name with its legal or
+    institutional form ("Skylane Regional Airlines Ltd" in "Skylane Regional
+    Airlines Ltd operates ..."), or else its capitalised words on that line,
+    up to the first ordinary word, comma, bracket or next field."""
+    line_end = text.find("\n", start)
+    line = text[start:len(text) if line_end == -1 else line_end]
+    org = _ORG.match(line)
+    if org:
+        return _clean_name(org.group("name"))
+    words: List[str] = []
+    pos = 0
+    while pos < len(line) and len(words) < max_words:
+        gap = re.match(r"[ \t]*", line[pos:]).group(0)
+        if words and (not gap or "\t" in gap or len(gap) > 1):
+            break
+        pos += len(gap)
+        m = _ORG_WORD.match(line, pos)
+        if not m or (not words and not m.group(0)[:1].isupper()):
+            break
+        if re.match(r"[ \t]*[:=]", line[m.end():]) or (words and m.group(0).lower() in LABEL_WORDS):
+            break
+        words.append(m.group(0))
+        pos = m.end()
+    while words and (words[-1].lower() in _ORG_LINKS or words[-1].lower() in LABEL_WORDS):
+        words.pop()
+    return " ".join(words).rstrip(".,")
+
+
+def trim_label_tail(name: str, following: str, role_words: Iterable[str] = ()) -> str:
+    """A name read up to the next field's label loses that label: "Lena
+    Moritz First Officer" before ": Raj Patel" is "Lena Moritz"."""
+    if not re.match(r"\s*[:=]", following or ""):
+        return name
+    words = name.split()
+    low = [w.lower().strip(".,") for w in words]
+    roles = {r.lower() for r in role_words}
+    for k in range(min(4, len(words) - 1), 0, -1):
+        tail = " ".join(low[-k:])
+        if tail in roles or all(w in LABEL_WORDS for w in low[-k:]):
+            return " ".join(words[:-k])
+    return " ".join(words[:-1]) if len(words) > 1 else ""
+
 
 def _clean_name(name: str) -> str:
     name = re.sub(r"\s+", " ", name).strip(" ,.;:\"“”'’()")
@@ -1435,17 +1665,43 @@ def extract_parties(text: str, roles: Iterable[str] = ()) -> List[Dict[str, Any]
         low = label.lower().strip()
         if re.fullmatch(rf"(?:{role_re})(?:\s+(?:name|party|organisation|organization|entity|firm))?", low):
             org = _ORG.match(value)
-            name = org.group("name") if org else re.split(r",|\s{2,}|\t", value)[0]
+            if org:
+                name = org.group("name")
+            else:
+                # the value runs up to the next field: "Lena Moritz First
+                # Officer: Raj Patel" names one person, then the next label
+                head, colon, _ = value.partition(":")
+                name = re.split(r",|;|\s{2,}|\t|\s+\(", head)[0]
+                if colon:
+                    name = trim_label_tail(name, ":", role_words)
+                if _PERSON.match(_clean_name(name)) or re.match(r"(?:Mr|Mrs|Ms|Miss|Dr|Prof)\b", name):
+                    name = read_name(name, 0, max_words=8, extra_stops=role_words) or name
             add(name, low, "labelled")
-    for m in re.finditer(rf"\b(?P<role>{role_re})[ \t]*[:\-–]?[ \t]+(?P<name>[A-Z](?:[^\s,;:()]|[ ](?=\S)){{2,80}})",
-                         text, re.IGNORECASE):
+    role_phrase = re.compile(
+        rf"\b(?P<role>{role_re})(?P<sep>[ \t]*[:\-–]?[ \t]+)(?P<name>[A-Z](?:[^\s,;:()]|[ ](?=\S)){{2,80}})",
+        re.IGNORECASE)
+    pos = 0
+    while True:
+        m = role_phrase.search(text, pos)
+        if not m:
+            break
+        pos = m.end()
         if m.group("role").lower() in ("from", "to", "party"):
             continue
         name = m.group("name")
         org = _ORG.match(name)
         if org:
             add(org.group("name"), m.group("role"), "role_phrase")
-        elif _PERSON.match(_clean_name(name)):
+            pos = m.start("name") + org.end()
+            continue
+        if not re.search(r"[:\-–]", m.group("sep")) and name.isupper():
+            continue  # a title in capitals ("CAMO SURVEILLANCE AUDIT REPORT"), not a name
+        trimmed = trim_label_tail(name, text[m.end("name"):], role_words)
+        if trimmed != name:
+            # the next field's label ends the name; read that field next
+            pos = m.start("name") + len(trimmed)
+            name = trimmed
+        if name and _PERSON.match(_clean_name(name)):
             add(name, m.group("role"), "role_phrase")
     for m in _ADDRESSED.finditer(text):
         org = _ORG.match(text, m.start("name"))
@@ -1622,45 +1878,299 @@ def _statement(hits: Sequence[str]) -> str:
                 next((s for s in hits if len(s.split()) >= 6), hits[0]))
 
 
-def _matters(text: str, flags: Sequence[Tuple[str, str]]) -> List[Dict[str, Any]]:
-    """The passage behind each flagged condition: for a heading ("Emphasis of
-    Matter"), the first sentence of the paragraph under it; otherwise the
-    sentence that raises it. ``subject`` is what that passage says the matter
-    is about ("... which describes the uncertainty related to ...")."""
+#: Headings that open a new part of a report (an auditor's report, an
+#: inspection or audit report): a section under one heading ends at the next.
+_REPORT_HEADING = re.compile(
+    r"(?i)^\s*(?:\d+(?:\.\d+)*\.?\s+)?(?:(?:basis for|qualified|adverse|unmodified|unqualified|disclaimer of)\b.*opinion|"
+    r"opinions?|(?:key|critical) audit matters?|emphasis of (?:a )?matters?|other matters?(?:\s*[-–—:]\s*\S.*)?|"
+    r"other information|"
+    r"material uncertainty.*going concern|going concern|responsibilities? .*|auditor'?s'? responsibilit.*|"
+    r"report on .*|internal control over financial reporting|restatement.*|summary|scope|"
+    r"(?:audit |inspection )?(?:findings|observations|conclusions?|recommendations?)|non-?conformit(?:y|ies)|"
+    r"deficiencies|exceptions|corrective actions?|management(?:'s)? response|sign(?:ed|ature)s?|"
+    r"distribution|attendees|introduction|background|methodology)\s*:?\s*$")
+
+
+def _is_heading(line: str) -> bool:
+    stripped = line.strip()
+    return bool(stripped) and len(stripped.split()) <= 10 and not re.search(r"[.!?;,]\s*$", stripped) \
+        and stripped[:1].isupper() and not re.match(r"^\s*(?:[-*•]|\d+[.)])\s", line)
+
+
+def _section_items(lines: Sequence[str], idx: int) -> List[Tuple[Optional[str], str]]:
+    """The items of the section under the heading at ``idx``: each a
+    (sub-heading, paragraph) pair. "Critical Audit Matters" followed by
+    "Revenue recognition ..." / its paragraph / "Impairment of goodwill ..." /
+    its paragraph gives two items; a single paragraph gives one item with no
+    sub-heading. The section ends at the next report heading."""
+    items: List[Tuple[Optional[str], str]] = []
+    title: Optional[str] = None
+    para: List[str] = []
+
+    def close() -> None:
+        nonlocal title, para
+        if para:
+            items.append((title, " ".join(para)))
+        elif title:
+            items.append((None, title))
+        title, para = None, []
+
+    listed = False  # the section is a numbered / bulleted list
+    gap = False
+    for line in lines[idx + 1:]:
+        stripped = line.strip()
+        if not stripped:
+            if para:
+                close()
+            gap = True
+            continue
+        if _REPORT_HEADING.match(stripped) and (items or para or title):
+            break
+        if stripped.startswith("/s/"):
+            break
+        item = _LIST_ITEM.match(line)
+        if item:
+            # each listed item is its own passage, without its marker
+            close()
+            listed, gap = True, False
+            para.append(item.group("desc").strip())
+            continue
+        if listed and gap and not line[:1].isspace():
+            break  # a list ends at the first unindented line after a gap
+        gap = False
+        if _is_heading(stripped) and not para:
+            if title:
+                close()
+            title = stripped.rstrip(":")
+            continue
+        if _is_heading(stripped) and para and len(stripped.split()) <= 8:
+            close()
+            title = stripped.rstrip(":")
+            continue
+        para.append(stripped)
+    close()
+    return items
+
+
+def _subject(passage: str) -> Optional[str]:
+    sm = re.search(r"\b(?:which|that)\s+(?:describes?|indicates?|explains?|sets out|discloses?|refers to)\s+"
+                   r"(?:that\s+)?(?P<subject>(?:[^.;]|\.(?=\d)){8,240})", passage, re.IGNORECASE) or re.search(
+        r"\b(?:relat(?:ed|ing) to|in respect of|regarding|concerning)\s+(?P<subject>(?:[^.;,]|[.,](?=\d)){8,200})",
+        passage, re.IGNORECASE)
+    return sm.group("subject").strip() if sm else None
+
+
+def _flag_passages(text: str, name: str, fx: str) -> List[Dict[str, Any]]:
+    """Every passage that raises one flagged condition: for a heading ("Key
+    Audit Matters"), one entry per item of the section under it; otherwise
+    each sentence that raises it."""
     lines = (text or "").splitlines()
     out: List[Dict[str, Any]] = []
+    seen = set()
+    # A condition the report gives a section of its own is that section's
+    # matter; a sentence elsewhere that names the heading ("... described in
+    # the Basis for Qualified Opinion paragraph") only refers to it.
+    has_section = any(_is_heading(line) and re.search(fx, line, re.IGNORECASE) for line in lines)
+    for idx, line in enumerate(lines):
+        if not re.search(fx, line, re.IGNORECASE):
+            continue
+        if has_section and not _is_heading(line):
+            continue
+        if _is_heading(line):
+            heading = line.strip().rstrip(":")
+            for title, paragraph in _section_items(lines, idx):
+                sentences = split_sentences(paragraph)
+                if not sentences:
+                    continue
+                entry: Dict[str, Any] = {"flag": name, "heading": heading, "statement": sentences[0][:400]}
+                if title:
+                    entry["title"] = title
+                subject = _subject(sentences[0]) or (title if title else None)
+                if subject:
+                    entry["subject"] = subject
+                key = (name, entry["statement"])
+                if key not in seen:
+                    seen.add(key)
+                    out.append(entry)
+            continue
+        for sentence in split_sentences(line):
+            if not re.search(fx, sentence, re.IGNORECASE):
+                continue
+            entry = {"flag": name, "statement": sentence[:400]}
+            subject = _subject(sentence)
+            if subject:
+                entry["subject"] = subject
+            key = (name, entry["statement"])
+            if key not in seen:
+                seen.add(key)
+                out.append(entry)
+    return out
+
+
+def _matters(text: str, flags: Sequence[Tuple[str, str]]) -> List[Dict[str, Any]]:
+    """The passage behind each flagged condition: for a heading ("Emphasis of
+    Matter"), the first sentence of the section under it (not its
+    sub-heading run into it); otherwise the sentence that raises it.
+    ``subject`` is what that passage says the matter is about ("... which
+    describes the uncertainty related to ...")."""
+    out: List[Dict[str, Any]] = []
     for name, fx in flags:
-        for idx, line in enumerate(lines):
-            if not re.search(fx, line, re.IGNORECASE):
+        passages = _flag_passages(text, name, fx)
+        if passages:
+            first = dict(passages[0])
+            first.pop("title", None)
+            if passages[0].get("title") and "subject" not in first:
+                first["subject"] = passages[0]["title"]
+            out.append(first)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# findings: what an audit, inspection or review report raises
+# ---------------------------------------------------------------------------
+
+_FINDING_KINDS = (r"(?:audit\s+)?finding|observation|non-?conformit(?:y|ies)|non-?conformance|nc|ncr|deficiency|"
+                  r"exception|issue|corrective action request|car|recommendation|violation|citation")
+_SEVERITY = (r"level\s*[1-3]|level\s+(?:one|two|three)|major|minor|critical|high|medium|moderate|low|"
+             r"category\s*[a-d1-3]|cat\.?\s*[a-d1-3]|observation|significant|material|"
+             r"priority\s*[1-4]|p[1-4]")
+_FINDING_LINE = re.compile(
+    rf"^\s*(?:[-*•]\s*)?(?P<kind>(?i:{_FINDING_KINDS}))(?![A-Za-z])\s*"
+    r"(?:(?i:no\.?|number|#|ref\.?)\s*)?(?P<ref>(?=[A-Z0-9.\-/]*\d)[A-Z0-9][A-Z0-9.\-/]*)?\s*"
+    rf"(?:[(\[](?P<level>(?i:{_SEVERITY})[^)\]]{{0,30}})[)\]])?\s*[:.\-–—]\s*(?P<desc>\S.*)$")
+_LEVEL_LEAD = re.compile(rf"^\s*[(\[]?(?P<level>(?i:{_SEVERITY}))(?:\s+(?i:finding|non-?conformity))?[)\]]?\s*[:\-–—]\s+")
+_FINDINGS_HEADING = re.compile(
+    r"(?i)^\s*(?:\d+(?:\.\d+)*\.?\s+)?(?:audit |inspection |survey |review |key )?"
+    r"(?:findings|observations|non-?conformit(?:y|ies)|deficiencies|exceptions|issues identified|"
+    r"findings and observations|findings and recommendations|violations|(?:critical|major|minor) violations)"
+    r"\s*(?:raised|identified|noted|observed|cited|found)?\s*:?\s*$")
+_LIST_ITEM = re.compile(r"^\s*(?:[-*•▪◦]|\(?\d{1,2}[.)]|\(?[a-z][.)])\s+(?P<desc>\S.*)$")
+_FIELD_LINE = re.compile(
+    r"^\s*(?P<label>(?i:corrective action(?: due| required| plan)?|due(?: date)?|target date|deadline|"
+    r"requirement|reference|regulation|standard|clause|root cause|status|owner|responsible|"
+    r"action(?: required)?|recommendation|response|management response|evidence|risk|severity|level|"
+    r"category|classification|location|area|closure date))\s*[:\-–]\s*(?P<value>\S.*)$")
+
+
+def _severity(text: str) -> Optional[str]:
+    m = re.search(rf"(?i)\b(?:{_SEVERITY})\b", text or "")
+    if not m:
+        return None
+    level = re.sub(r"\s+", " ", m.group(0).lower()).replace("cat.", "category").replace("cat ", "category ")
+    level = {"level one": "level 1", "level two": "level 2", "level three": "level 3"}.get(level, level)
+    return re.sub(r"(level|category|priority)\s*", r"\1 ", level).strip()
+
+
+def extract_findings(text: str, flags: Sequence[Tuple[str, str]] = ()) -> List[Dict[str, Any]]:
+    """The findings a report raises, each as a structured entry.
+
+    * labelled findings: "Finding 1 (Level 2): ...", "NCR-0042 - Major: ...",
+      "Observation 3: ...", with the fields the next lines give
+      ("Corrective action due: ...", "Root cause: ...", "Status: ...");
+    * items listed under a findings heading ("Findings", "Non-conformities",
+      "Deficiencies noted"), numbered or bulleted;
+    * every passage that raises one of the block's flagged conditions (a
+      going-concern uncertainty, a material weakness, each key audit matter,
+      a basis for a modified opinion).
+
+    Each finding: ``category`` (the kind of finding or the flag), ``statement``
+    (the document's words), and where the document gives them ``reference``,
+    ``level``, ``title``, ``heading``, ``subject`` and ``fields``."""
+    if not text:
+        return []
+    lines = text.splitlines()
+    out: List[Dict[str, Any]] = []
+    seen = set()
+
+    def add(entry: Dict[str, Any]) -> None:
+        key = re.sub(r"\W+", " ", entry["statement"].lower()).strip()[:160]
+        if not key or key in seen:
+            return
+        seen.add(key)
+        out.append(entry)
+
+    def fields_after(i: int) -> Tuple[Dict[str, str], int]:
+        fields: Dict[str, str] = {}
+        j = i + 1
+        while j < len(lines) and lines[j].strip():
+            fm = _FIELD_LINE.match(lines[j])
+            if not fm or _FINDING_LINE.match(lines[j]):
+                break
+            fields[re.sub(r"\s+", "_", fm.group("label").lower())] = fm.group("value").strip()
+            j += 1
+        return fields, j
+
+    idx = 0
+    under_heading = False
+    while idx < len(lines):
+        line = lines[idx]
+        if not line.strip():
+            idx += 1
+            continue
+        if _FINDINGS_HEADING.match(line):
+            under_heading = True
+            idx += 1
+            continue
+        m = _FINDING_LINE.match(line)
+        if m and not re.match(r"(?i)(?:issue|recommendation)s?\s*$", m.group("kind")) or (
+                m and (m.group("ref") or m.group("level") or under_heading)):
+            desc = m.group("desc").strip()
+            level = m.group("level")
+            lead = _LEVEL_LEAD.match(desc)
+            if not level and lead:
+                level = lead.group("level")
+                desc = desc[lead.end():]
+            kind = re.sub(r"\s+", " ", m.group("kind").lower())
+            if kind in ("nc", "ncr", "non-conformance", "nonconformance", "non conformance") or \
+                    kind.startswith("non"):
+                kind = "non-conformity"
+            entry: Dict[str, Any] = {"category": kind.replace("audit ", ""), "statement": desc[:400]}
+            if m.group("ref"):
+                entry["reference"] = m.group("ref").rstrip(".")
+            severity = _severity(level) if level else None
+            if severity:
+                entry["level"] = severity
+            elif kind == "observation":
+                entry["level"] = "observation"
+            fields, nxt = fields_after(idx)
+            if fields:
+                entry["fields"] = fields
+                if "level" not in entry:
+                    lvl = _severity(fields.get("level") or fields.get("severity") or fields.get("category") or "")
+                    if lvl:
+                        entry["level"] = lvl
+            add(entry)
+            idx = nxt
+            continue
+        if under_heading:
+            item = _LIST_ITEM.match(line)
+            if item:
+                desc = item.group("desc").strip()
+                entry = {"category": "finding", "statement": desc[:400]}
+                lead = _LEVEL_LEAD.match(desc)
+                level = _severity(lead.group("level")) if lead else None
+                if lead:
+                    entry["statement"] = desc[lead.end():][:400]
+                if level:
+                    entry["level"] = level
+                fields, nxt = fields_after(idx)
+                if fields:
+                    entry["fields"] = fields
+                add(entry)
+                idx = nxt
                 continue
-            heading = None
-            passage = None
-            if len(line.split()) <= 8 and not re.search(r"[.!?;]\s*$", line.strip()):
-                heading = line.strip().rstrip(":")
-                body = []
-                for following in lines[idx + 1:]:
-                    if not following.strip():
-                        if body:
-                            break
-                        continue
-                    body.append(following.strip())
-                sentences = split_sentences(" ".join(body))
-                passage = sentences[0] if sentences else None
-            else:
-                passage = next((s for s in split_sentences(line) if re.search(fx, s, re.IGNORECASE)), line.strip())
-            if not passage:
-                continue
-            entry: Dict[str, Any] = {"flag": name, "statement": passage[:400]}
-            if heading:
-                entry["heading"] = heading
-            sm = re.search(r"\b(?:which|that)\s+(?:describes?|indicates?|explains?|sets out|discloses?|refers to)\s+"
-                           r"(?:that\s+)?(?P<subject>(?:[^.;]|\.(?=\d)){8,240})", passage, re.IGNORECASE) or re.search(
-                r"\b(?:relat(?:ed|ing) to|in respect of|regarding|concerning)\s+(?P<subject>(?:[^.;,]|[.,](?=\d)){8,200})",
-                passage, re.IGNORECASE)
-            if sm:
-                entry["subject"] = sm.group("subject").strip()
-            out.append(entry)
-            break
+            if _is_heading(line) and not _FIELD_LINE.match(line):
+                under_heading = False
+        idx += 1
+    for name, fx in flags:
+        for passage in _flag_passages(text, name, fx):
+            if passage.get("heading") and _FINDINGS_HEADING.match(passage["heading"]):
+                continue  # that section's items are findings already
+            entry = {"category": name, "statement": passage["statement"]}
+            for key in ("title", "heading", "subject"):
+                if passage.get(key):
+                    entry[key] = passage[key]
+            add(entry)
     return out
 
 
@@ -1681,9 +2191,19 @@ def classify_conclusion(text: str, rules: Sequence[Dict[str, Any]],
     are the conditions the text also raises (a going-concern uncertainty, an
     emphasis of matter); ``matters`` gives the passage behind each."""
     raised = [name for name, fx in flags if re.search(fx, text or "", re.IGNORECASE)]
+    findings = extract_findings(text, [(n, fx) for n, fx in flags if n in raised])
+    for finding in findings:
+        level = finding.get("level")
+        if level and finding["category"] not in raised:
+            # a labelled finding raises its own condition ("level 2 finding")
+            name = re.sub(r"\W+", "_", level if level in ("observation", finding["category"])
+                          else f"{level} {finding['category']}").strip("_")
+            if name not in raised:
+                raised.append(name)
     result: Dict[str, Any] = {"stated": False, "category": None, "label": None, "statement": None,
                               "source": None, "flags": raised,
-                              "matters": _matters(text, [(n, fx) for n, fx in flags if n in raised])}
+                              "matters": _matters(text, [(n, fx) for n, fx in flags if n in raised]),
+                              "findings": findings}
     if not text:
         return result
 

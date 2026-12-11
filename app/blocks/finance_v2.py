@@ -135,8 +135,11 @@ class FinanceBlockV2(DomainBlockV2):
         "current_assets": {"labels": ["total current assets", "current assets"], "kind": "currency"},
         "current_liabilities": {"labels": ["total current liabilities", "current liabilities"],
                                 "kind": "currency"},
-        "total_debt": {"labels": ["total debt", "total borrowings", "borrowings", "net debt"],
+        # gross debt; net debt (debt less cash) is its own figure
+        "total_debt": {"labels": ["total debt", "total borrowings", "borrowings"],
                        "kind": "currency"},
+        "net_debt": {"labels": ["net debt", "net borrowings", "net debt position"], "kind": "currency",
+                     "min_score": 2},
         "gross_margin": {"labels": ["gross margin", "gross profit margin"], "kind": "percent",
                          "inputs": {"numerator": {"labels": ["gross profit"], "kind": "currency"},
                                     "denominator": {"labels": ["revenue", "revenues", "total revenue",
@@ -165,7 +168,11 @@ class FinanceBlockV2(DomainBlockV2):
                                                                 "current liabilities"], "kind": "currency"}},
                           "formula": "_ratio_of"},
         "debt_to_equity": {"labels": ["debt to equity", "debt-to-equity", "debt/equity", "gearing",
-                                      "debt to equity ratio"], "kind": "ratio"},
+                                      "debt to equity ratio", "debt-to-equity ratio", "debt/equity ratio",
+                                      "d/e", "d/e ratio", "gearing ratio"], "kind": "ratio"},
+        "net_debt_to_ebitda": {"labels": ["net debt / ebitda", "net debt/ebitda", "net debt to ebitda",
+                                          "net debt to ebitda ratio", "net leverage", "net leverage ratio"],
+                               "kind": "ratio", "min_score": 2},
         "revenue_growth": {"labels": ["revenue growth", "sales growth", "growth in revenue"], "kind": "percent"},
         "cet1_ratio": {"labels": ["cet1 ratio", "common equity tier 1 ratio", "cet1"], "kind": "percent"},
         "tier_1_capital_ratio": {"labels": ["tier 1 capital ratio", "tier 1 ratio"], "kind": "percent"},
@@ -224,7 +231,21 @@ class FinanceBlockV2(DomainBlockV2):
                                r"\bour opinion is not (?:modified|qualified) in respect of (?:this|these|that) matters?\b|"
                                r"\bwithout (?:modifying|qualifying) our opinion\b"),
         ("key_audit_matters", r"\b(?:key|critical) audit matters?\b"),
-        ("material_weakness", r"(?<!no )\bmaterial weakness(?:es)?\b"),
+        # the matter behind a modified opinion, and what kept the auditor
+        # from the evidence
+        ("basis_for_modification", r"\bbasis for (?:qualified|adverse) opinion\b|"
+                                   r"\bbasis for (?:the )?disclaimer of opinion\b"),
+        ("scope_limitation", r"\bunable to obtain sufficient appropriate audit evidence\b|"
+                             r"\bwe were (?:not able|unable) to (?:observe|obtain|verify|confirm|attend)\b|"
+                             r"\b(?:scope limitation|limitation (?:on|of) (?:the |our )?scope)\b"),
+        ("material_weakness", r"(?<!no )(?<!not identify any )\bmaterial weakness(?:es)?\b"),
+        ("significant_deficiency", r"(?<!no )(?<!not identify any )\bsignificant deficienc(?:y|ies)\b"),
+        ("restatement", r"\b(?:have|has|had) been restated\b|\brestatement of\b|\bas restated\b|"
+                        r"\bprior period (?:error|adjustment)s?\b"),
+        ("misstatement", r"\b(?:are|is|were|was) materially misstated\b|"
+                         r"\bmaterial misstatements? (?:was|were|has been|have been) (?:identified|noted|found|corrected)\b"),
+        ("non_compliance", r"\b(?:non-?compliance with|breach(?:es|ed)? of) (?:laws|regulations|"
+                           r"(?:the |its )?(?:debt |loan |financial )?covenants?)\b"),
         ("other_matter", r"\bother matter\b"),
     )
 
@@ -290,6 +311,20 @@ class FinanceBlockV2(DomainBlockV2):
                      r"|auditor'?s'? report on the|basis for (?:qualified |adverse )?opinion|disclaimer of opinion",
                      text_lower):
             return "audit_report"
+        # A pack of statements is the kind of the statement whose title
+        # comes first (an income statement followed by a balance sheet
+        # extract is an income statement), not whichever keyword list is
+        # checked first.
+        titles = {
+            "profit_loss": r"income statement|statement of (?:comprehensive )?income|statement of operations"
+                           r"|statement of profit or loss|profit and loss (?:account|statement)",
+            "balance_sheet": r"balance sheet|statement of financial position",
+            "cash_flow": r"(?:statement of )?cash flows? statement|statement of cash flows",
+        }
+        first = sorted((m.start(), kind) for kind, rx in titles.items()
+                       for m in [re.search(rx, text_lower)] if m)
+        if first:
+            return first[0][1]
         if any(kw in text_lower for kw in ["balance sheet", "total assets", "total liabilities", "shareholders equity"]):
             return "balance_sheet"
         if any(kw in text_lower for kw in ["income statement", "profit and loss", "p&l", "revenue", "gross profit", "net income"]):
@@ -381,6 +416,7 @@ class FinanceBlockV2(DomainBlockV2):
         figures = facts["key_figures"]
         financials = self._document_financials(text, figures, self._extract_financials(text))
         metrics = self._document_metrics(text, figures, {}, params)
+        self._statement_ratios(text, figures, metrics)
         formulas = {
             "npv": self._extract_npv(
                 params.get("cash_flows") or self._extract_cash_flows(text),
@@ -436,6 +472,131 @@ class FinanceBlockV2(DomainBlockV2):
                 "metric_count": len(metrics),
             },
         }, facts)
+
+    _REVENUE = {"labels": ["revenue", "revenues", "total revenue", "total revenues", "net revenue",
+                           "net revenues", "net sales", "sales", "turnover"], "kind": "currency", "min_score": 2}
+    _NET_INCOME = {"labels": ["net income", "net profit", "profit for the year", "profit for the period",
+                              "profit after tax", "profit after taxation", "net earnings",
+                              "profit attributable to shareholders", "net income (loss)"],
+                   "loss_labels": ["net loss", "loss for the year", "loss for the period", "loss after tax"],
+                   "kind": "currency", "min_score": 2}
+    _EQUITY = {"labels": ["total equity", "shareholders equity", "shareholders' equity", "stockholders equity",
+                          "stockholders' equity", "total shareholders equity", "total stockholders equity",
+                          "equity"], "kind": "currency", "min_score": 2}
+    _ASSETS = {"labels": ["total assets"], "kind": "currency", "min_score": 2}
+    _OPERATING_INCOME = {"labels": ["operating income", "operating profit", "income from operations",
+                                    "profit from operations", "ebit"], "kind": "currency", "min_score": 2}
+    _EBITDA = {"labels": ["ebitda", "adjusted ebitda"], "kind": "currency", "min_score": 2}
+    # gross debt: borrowings, not net debt (net debt / equity is net gearing)
+    _DEBT = {"labels": ["total debt", "total borrowings", "borrowings", "loans and borrowings",
+                        "total loans and borrowings", "interest-bearing borrowings", "interest bearing debt"],
+             "kind": "currency", "min_score": 2}
+
+    def _prior(self, fig: Dict[str, Any]) -> Optional[float]:
+        """The comparative period's amount for a figure read from a table
+        row: the column of the year before the one the figure was read from
+        ("2025 | 2024"), on the same scale; or the "from" value of a prose
+        change ("rose from $4.1m to $4.6m")."""
+        if fig.get("previous") is not None:
+            return float(fig["previous"])
+        columns = fig.get("columns") or {}
+        chosen = str(fig.get("column") or "")
+        year = re.search(r"(?:19|20)\d{2}", chosen)
+        if not year or len(columns) < 2:
+            return None
+        target = str(int(year.group(0)) - 1)
+        for head, value in columns.items():
+            if target in str(head) and isinstance(value, (int, float)):
+                return float(value) * float(fig.get("scale_applied") or 1.0)
+        return None
+
+    _CHANGE_UP = r"rose|grew|increased|climbed|jumped|was up|were up|is up|are up|up|improved|expanded|gained"
+    _CHANGE_DOWN = r"fell|declined|decreased|dropped|slipped|was down|were down|is down|are down|down|contracted"
+
+    def _stated_change(self, text: str, subject: str) -> Optional[Dict[str, Any]]:
+        """A percentage change the document states in words: "Revenue rose
+        9.4% year over year", "net sales were down 3.1%", "revenue of
+        $412.6m, up 9.4%", "+9.4% revenue growth"; signed by its verb."""
+        verbs = rf"(?P<verb>{self._CHANGE_UP}|{self._CHANGE_DOWN})"
+        # the words between subject and verb belong to the subject: no other
+        # line item or clause comes between ("revenue was $5m, while margin
+        # was up 3%" is not revenue growth)
+        between = (r"(?:(?!\b(?:while|whereas|but|and|margins?|profits?|income|ebitda|earnings|eps|costs?|"
+                   r"expenses?|from)\b)(?:[^.;\n%]|(?<=\d)\.(?=\d))){0,60}?")
+        pattern = (rf"(?i)\b(?:{subject})\b{between}\b{verbs}\b\s*(?:by\s+)?(?:approximately\s+|about\s+)?"
+                   r"(?P<sign>[+\-−])?(?P<pct>\d+(?:\.\d+)?)\s*(?:%|per ?cent|percent)")
+        m = re.search(pattern, text)
+        if not m:
+            return None
+        pct = float(m.group("pct"))
+        if re.fullmatch(self._CHANGE_DOWN, m.group("verb").lower()) or m.group("sign") in ("-", "−"):
+            pct = -pct
+        return {"name": "revenue_growth", "value": pct, "unit": "%", "source": "document", "confidence": 0.85,
+                "context": m.group(0)[:200]}
+
+    def _statement_ratios(self, text: str, figures: List[Dict[str, Any]], metrics: Dict[str, Any]) -> None:
+        """Standard ratios the document does not state, computed from the
+        statement lines it does state:
+
+        * operating margin = operating income / revenue
+        * EBITDA margin = EBITDA / revenue
+        * return on equity = net income / average shareholders' equity
+          (closing equity when the document gives no comparative)
+        * return on assets = net income / average total assets (likewise)
+        * debt to equity = total borrowings / total equity
+        * revenue growth = (revenue - prior-year revenue) / prior-year revenue
+        A ratio the document states itself is left as stated."""
+        def stated(spec):
+            return self._stated(text, figures, spec)
+
+        def value(fig):
+            return float(fig["value"]) if fig is not None and isinstance(fig.get("value"), (int, float)) else None
+
+        revenue, net_income = stated(self._REVENUE), stated(self._NET_INCOME)
+        equity, assets = stated(self._EQUITY), stated(self._ASSETS)
+
+        def put(name, result, inputs):
+            if (metrics.get(name) or {}).get("value") is not None:
+                return
+            if result.get("value") is None:
+                return
+            result.update({"name": name, "source": "computed_from_document", "inputs": inputs})
+            metrics[name] = result
+
+        rev = value(revenue)
+        if rev:
+            for name, spec in (("operating_margin", self._OPERATING_INCOME), ("ebitda_margin", self._EBITDA)):
+                numerator = value(stated(spec))
+                if numerator is not None:
+                    put(name, self._percent_of(numerator, rev), {"numerator": numerator, "revenue": rev})
+            prior = self._prior(revenue)
+            if prior:
+                put("revenue_growth", self._percent_of(rev - prior, abs(prior)),
+                    {"revenue": rev, "prior_revenue": prior})
+        if (metrics.get("revenue_growth") or {}).get("value") is None:
+            change = self._stated_change(text, r"revenues?|net sales|sales|turnover|top[- ]line")
+            if change:
+                metrics["revenue_growth"] = change
+        if (metrics.get("net_debt_to_ebitda") or {}).get("value") is None:
+            net_debt, ebitda = value(stated(self.FACT_METRICS["net_debt"])), value(stated(self._EBITDA))
+            if net_debt is not None and ebitda:
+                put("net_debt_to_ebitda", self._ratio_of(net_debt, ebitda), {"net_debt": net_debt, "ebitda": ebitda})
+        ni = value(net_income)
+        if ni is not None:
+            for name, base in (("return_on_equity", equity), ("return_on_assets", assets)):
+                closing = value(base)
+                if not closing:
+                    continue
+                opening = self._prior(base)
+                if opening:
+                    denominator, basis = (closing + opening) / 2, "average"
+                else:
+                    denominator, basis = closing, "closing"
+                put(name, self._percent_of(ni, denominator),
+                    {"net_income": ni, "denominator": round(denominator, 2), "denominator_basis": basis})
+        debt, eq = value(stated(self._DEBT)), value(equity)
+        if debt is not None and eq:
+            put("debt_to_equity", self._ratio_of(debt, eq), {"total_debt": debt, "total_equity": eq})
 
     def _percent_of(self, numerator=None, denominator=None) -> Dict[str, Any]:
         """numerator / denominator as a percentage (margins)."""

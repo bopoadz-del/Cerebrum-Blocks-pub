@@ -221,7 +221,8 @@ Revenue: $1,240,500
 Units shipped: 8,412
 """
 
-CONCLUSION_KEYS = {"stated", "category", "label", "statement", "source", "flags", "matters"}
+# ``findings``: what the report raises, structured (empty when it raises nothing)
+CONCLUSION_KEYS = {"stated", "category", "label", "statement", "source", "flags", "matters", "findings"}
 
 
 @pytest.mark.parametrize("block_id", sorted(BLOCKS))
@@ -230,6 +231,7 @@ def test_conclusion_is_returned_even_when_the_document_states_none(block_id):
     assert set(r["conclusion"]) == CONCLUSION_KEYS
     assert r["conclusion"]["stated"] is False
     assert r["conclusion"]["category"] is None and r["conclusion"]["statement"] is None
+    assert r["conclusion"]["findings"] == []
 
 
 STATED_CONCLUSIONS = {

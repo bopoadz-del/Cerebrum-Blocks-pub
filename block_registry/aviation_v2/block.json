@@ -43,6 +43,12 @@
       "type": "string"
     },
     {
+      "description": "Per-call option read by the block: cancellation_rate",
+      "name": "cancellation_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "Per-call option read by the block: confidence_threshold",
       "name": "confidence_threshold",
       "required": false,
@@ -240,6 +246,11 @@
       "label": "Analysis Type",
       "name": "analysis_type",
       "widget": "text"
+    },
+    {
+      "label": "Cancellation Rate",
+      "name": "cancellation_rate",
+      "widget": "json"
     },
     {
       "label": "Confidence Threshold",

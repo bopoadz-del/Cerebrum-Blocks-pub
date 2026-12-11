@@ -528,8 +528,12 @@ def test_monthly_operating_report():
     assert party(r, "Ardent Coast Hospitality LLC")["role"] == "management company"
     assert party(r, "Brindle Peak Capital Partners LP")["role"] == "owner"
     assert r["conclusion"]["category"] == "passed"
-    # 212 keys is not an available-room-night count: no GOPPAR is invented from it
-    assert r["metrics"]["goppar"]["value"] is None
+    # 212 keys is not an available-room-night count: GOPPAR divides by the
+    # room nights the 212 keys offer over the report's month (31 days of
+    # October), never by the key count alone
+    goppar = r["metrics"]["goppar"]
+    assert goppar["value"] == pytest.approx(598_400 / (212 * 31), abs=0.01)
+    assert goppar["inputs"]["keys"] == 212 and goppar["inputs"]["days"] == 31
 
 
 def test_guest_folio():

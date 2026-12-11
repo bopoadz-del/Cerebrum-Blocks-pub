@@ -62,11 +62,18 @@ class DomainBlockV2(TypedBlock):
         """The document's own figure for one vocabulary entry, or None."""
         labels = spec.get("labels") or ()
         kind = spec.get("kind", "number")
-        fig = _facts.find_metric(figures, labels, kind) or _facts.find_near(text, labels, kind)
+        # ``min_score`` 2: only a label that is the vocabulary word plus
+        # qualifiers names the figure ("Nights: 3" is a length of stay,
+        # "Room nights: 4,212" is not). Running-text reads are then limited
+        # to the ``near`` labels, if any.
+        min_score = spec.get("min_score", 1)
+        near = spec.get("near", labels if min_score <= 1 else ())
+        fig = _facts.find_metric(figures, labels, kind, min_score) or (
+            _facts.find_near(text, near, kind) if near else None)
         if fig is None and spec.get("loss_labels"):
             # "Net loss: 2.3m" states a negative net income.
             loss = spec["loss_labels"]
-            fig = _facts.find_metric(figures, loss, kind) or _facts.find_near(text, loss, kind)
+            fig = _facts.find_metric(figures, loss, kind, min_score) or _facts.find_near(text, loss, kind)
             if fig is not None and isinstance(fig["value"], (int, float)) and fig["value"] > 0:
                 fig = {**fig, "value": -fig["value"]}
         return fig

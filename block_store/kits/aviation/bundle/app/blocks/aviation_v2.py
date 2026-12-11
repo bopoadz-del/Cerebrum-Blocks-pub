@@ -82,13 +82,16 @@ class AviationBlockV2(DomainBlockV2):
     # ------------------------------------------------------------------
 
     FACT_METRICS = {
+        # Aircraft utilisation is block (flight) hours per aircraft per day;
+        # the block computes it from the period's hours, the fleet and the
+        # period's days (see _calculate_utilization).
         "utilization_rate": {"labels": ["utilization", "utilisation", "utilization rate", "utilisation rate",
-                                        "aircraft utilization", "fleet utilization", "average daily utilization"],
-                             "kind": "number",
-                             "inputs": {"flight_hours": {"labels": ["flight hours", "block hours", "hours flown",
-                                                                    "total flight hours"], "kind": "number"},
-                                        "available_hours": {"labels": ["available hours", "hours available"],
-                                                            "kind": "number"}}},
+                                        "aircraft utilization", "aircraft utilisation", "fleet utilization",
+                                        "fleet utilisation", "average daily utilization",
+                                        "average daily utilisation", "daily utilization", "daily utilisation"],
+                             "kind": "number"},
+        # Technical dispatch reliability: departures without a technical
+        # delay or cancellation, as a share of departures.
         "dispatch_reliability": {"labels": ["dispatch reliability", "technical dispatch reliability",
                                             "operational reliability", "tdr"], "kind": "percent",
                                  "inputs": {"dispatched_flights": {"labels": ["dispatched flights",
@@ -112,8 +115,10 @@ class AviationBlockV2(DomainBlockV2):
                                "kind": "number",
                                "inputs": {"total_fuel": {"labels": ["fuel uplift", "total fuel", "fuel used",
                                                                     "fuel consumed", "trip fuel"], "kind": "number"},
-                                          "flight_hours": {"labels": ["flight time", "flight hours", "block time"],
-                                                           "kind": "number"}}},
+                                          "flight_hours": {"labels": ["flight time", "flight hours", "block time",
+                                                                      "block hours", "hours flown"],
+                                                           "kind": "number", "min_score": 2,
+                                                           "near": ["block hours", "flight hours"]}}},
         "payload_utilization": {"labels": ["payload utilization", "payload utilisation", "load factor",
                                            "passenger load factor", "cargo load factor"], "kind": "percent",
                                 "inputs": {"actual_payload": {"labels": ["actual payload", "payload"],
@@ -132,7 +137,17 @@ class AviationBlockV2(DomainBlockV2):
         "total_cycles": {"labels": ["total cycles", "cycles since new", "csn", "total landings"], "kind": "number"},
         "time_since_overhaul": {"labels": ["time since overhaul", "tso", "time since shop visit", "tssv"],
                                 "kind": "number"},
-        "cancellation_rate": {"labels": ["cancellation rate", "cancellations"], "kind": "percent"},
+        # cancellations as a share of scheduled flights (a count of
+        # cancellations is not a rate)
+        "cancellation_rate": {"labels": ["cancellation rate", "cancellation %", "cancellations %",
+                                         "cancellation factor"], "kind": "percent",
+                              "formula": "_extract_cancellation_rate",
+                              "inputs": {"cancellations": {"labels": ["cancellations", "cancelled flights",
+                                                                      "flights cancelled", "total cancellations"],
+                                                           "kind": "count", "min_score": 2},
+                                         "scheduled": {"labels": ["scheduled flights", "scheduled departures",
+                                                                  "flights scheduled", "scheduled sectors"],
+                                                       "kind": "count", "min_score": 2}}},
     }
 
     FACT_IDENTIFIERS = (
@@ -337,6 +352,7 @@ class AviationBlockV2(DomainBlockV2):
         metrics = {
             "utilization_rate": self._extract_utilization_rate(**params.get("utilization_rate", {})),
             "dispatch_reliability": self._extract_dispatch_reliability(**params.get("dispatch_reliability", {})),
+            "cancellation_rate": self._extract_cancellation_rate(**params.get("cancellation_rate", {})),
             "on_time_performance": self._extract_on_time_performance(**params.get("on_time_performance", {})),
             "mtbf": self._extract_mtbf(**params.get("mtbf", {})),
             "mttr": self._extract_mttr(**params.get("mttr", {})),
@@ -362,6 +378,7 @@ class AviationBlockV2(DomainBlockV2):
         custom_rule_hits = _rk.check_custom_rules(text)
 
         facts = self._document_facts(text)
+        self._document_rates(text, facts["key_figures"], metrics, params)
         metrics = self._document_metrics(text, facts["key_figures"], metrics, params)
 
         return self._attach_facts({
@@ -450,17 +467,18 @@ class AviationBlockV2(DomainBlockV2):
         return self._deduplicate_entities(found)
 
     def _extract_flight_hours(self, text: str) -> List[Dict]:
-        """Extract flight hours from text."""
+        """Hours and cycles the document states ("24,512 FH", "15,880 cycles",
+        "1,204.5 flight hours"), with the whole number, thousands included."""
         found = []
-        for match in re.finditer(r"(\d{1,5}(?:\.\d+)?)\s*(flight hours|fh|cycles|landings)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "flight_hours",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
+        for match in re.finditer(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*"
+                                 r"(flight hours|block hours|fh|bh|cycles|fc|landings)\b", text, re.IGNORECASE):
+            found.append({
+                "type": "flight_hours",
+                "value": match.group(1).replace(",", ""),
+                "confidence": 0.85,
+                "context": text[max(0, match.start() - 20):match.end() + 20],
+                "metadata": {"unit": match.group(2)},
+            })
         return self._deduplicate_entities(found)
 
     def _extract_airports(self, text: str) -> List[Dict]:
@@ -480,59 +498,153 @@ class AviationBlockV2(DomainBlockV2):
                 })
         return self._deduplicate_entities(found)
 
+    _CREW_ROLES = ("captain", "first officer", "pilot in command", "pilot", "co-pilot", "flight engineer",
+                   "cabin crew", "senior cabin crew", "purser", "commander", "mechanic", "engineer",
+                   "certifying staff", "certifying engineer", "inspector", "pic", "sic", "f/o")
+
     def _extract_crew_names(self, text: str) -> List[Dict]:
-        """Extract crew names from text."""
+        """Crew names after their role ("Captain: Lena Moritz", "F/O R. Patel"),
+        each read up to the end of the name -- not into the next role or field."""
         found = []
-        for match in re.finditer(r"(?:captain|first officer|pilot|flight engineer|cabin crew|mechanic)\s*[\-:]?\s*([A-Z][A-Za-z\s\.]+)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "crew_names",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
+        roles = "|".join(re.escape(r) for r in sorted(self._CREW_ROLES, key=len, reverse=True))
+        for match in re.finditer(rf"(?<![\w/])(?i:{roles})(?![\w/])[ \t]*[\-:–]?[ \t]*", text):
+            name = df.read_name(text, match.end(), max_words=4, extra_stops=self._CREW_ROLES)
+            if not name or len(name) < 3:
+                continue
+            if name.isupper() and len(name.split()) > 1 and not re.search(r"[:\-–]", match.group(0)):
+                continue  # a heading in capitals ("CAPTAIN TRAINING RECORD"), not a name
+            found.append({
+                "type": "crew_names",
+                "value": name,
+                "confidence": 0.85,
+                "context": text[max(0, match.start() - 20):match.end() + len(name) + 20],
+                "metadata": {"role": match.group(0).strip(" \t:-–").lower()},
+            })
         return self._deduplicate_entities(found)
 
     def _extract_operators(self, text: str) -> List[Dict]:
-        """Extract operators from text."""
+        """Operators, airlines, lessors and MROs named after their role, read
+        up to the end of the organisation's name."""
         found = []
-        # The role is a whole word and the name stays on its line.
-        for match in re.finditer(r"\b(?i:operator|airline|carrier|mro|lessor|owner)\b[ \t]*[\-:]?[ \t]*"
-                                 r"([A-Z][A-Za-z0-9&.,'\-]*(?:[ \t]+[A-Za-z0-9&.,'\-]+){0,7})", text):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "operators",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
+        for match in re.finditer(r"\b(?i:operator|airline|carrier|mro|lessor|owner)\b[ \t]*[\-:–]?[ \t]*(?=[A-Z])",
+                                 text):
+            name = df.read_organisation(text, match.end())
+            if not name or len(name) < 2:
+                continue
+            found.append({
+                "type": "operators",
+                "value": name,
+                "confidence": 0.85,
+                "context": text[max(0, match.start() - 20):match.end() + len(name) + 20],
+            })
         return self._deduplicate_entities(found)
 
     # ------------------------------------------------------------------
     # METRICS & FORMULA EXTRACTION (private)
     # ------------------------------------------------------------------
 
-    def _extract_utilization_rate(self, flight_hours=None, available_hours=None) -> Dict[str, Any]:
-        """Calculate utilization rate."""
-        try:
-            value = self._safe_divide(flight_hours, available_hours, scale=100) if (flight_hours is not None and available_hours is not None) else None
-            if value is None:
-                return {"name": "utilization_rate", "value": None, "inputs": {}, "error": "Insufficient inputs"}
-            return {"name": "utilization_rate", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
-        except Exception as e:
-            return {"name": "utilization_rate", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
+    _PERIOD_HOURS = {"labels": ["block hours", "flight hours", "hours flown", "fleet block hours",
+                                "fleet flight hours", "revenue block hours", "revenue hours", "airborne hours",
+                                "flying hours"], "kind": "number", "min_score": 2,
+                     "near": ["block hours", "flight hours", "hours flown"]}
+    _FLEET = {"labels": ["fleet size", "number of aircraft", "aircraft in fleet", "aircraft in service",
+                         "fleet count", "average aircraft in service", "operating fleet", "fleet",
+                         "average fleet", "no of aircraft"], "kind": "count", "min_score": 2}
+    _TECH_DELAYS = {"labels": ["technical delays", "tech delays", "technical delay", "delays technical"],
+                    "kind": "count", "min_score": 2}
+    _TECH_CANCELLATIONS = {"labels": ["technical cancellations", "tech cancellations", "technical cancellation",
+                                      "cancellations technical"], "kind": "count", "min_score": 2}
+    _DEPARTURES = {"labels": ["scheduled departures", "revenue departures", "departures", "scheduled flights",
+                              "flights operated", "sectors flown", "total departures", "total flights"],
+                   "kind": "count", "min_score": 2}
 
-    def _extract_dispatch_reliability(self, dispatched_flights=None, scheduled_flights=None) -> Dict[str, Any]:
-        """Calculate dispatch reliability."""
+    def _count(self, text, figures, spec) -> Optional[float]:
+        fig = self._stated(text, figures, spec)
+        return float(fig["value"]) if fig is not None and isinstance(fig.get("value"), (int, float)) else None
+
+    def _document_rates(self, text: str, figures: List[Dict[str, Any]], metrics: Dict[str, Any],
+                        params: Dict) -> None:
+        """Utilisation and technical dispatch reliability, by their standard
+        definitions, from the figures the document states (a metric the
+        document states itself, or the caller computed, is left as it is)."""
+        if metrics["utilization_rate"].get("value") is None and "utilization_rate" not in params:
+            hours = self._count(text, figures, self._PERIOD_HOURS)
+            fleet = self._count(text, figures, self._FLEET)
+            basis = "stated"
+            if fleet is None:
+                m = re.search(r"\bfleet of (\d{1,4})\b", text, re.IGNORECASE)
+                fleet = float(m.group(1)) if m else None
+            if fleet is None:
+                regs = df.extract_identifiers(text, self.FACT_IDENTIFIERS).get("aircraft_registration") or []
+                if len(regs) == 1:
+                    fleet, basis = 1.0, "one aircraft registration"
+            period = df.reporting_period(text, figures)
+            if hours is not None and fleet and period:
+                result = self._extract_utilization_rate(flight_hours=hours, aircraft=fleet, days=period["days"])
+                result["inputs"].update({"aircraft_basis": basis, "period": period.get("raw")})
+                result["source"] = "computed_from_document"
+                metrics["utilization_rate"] = result
+        if metrics["dispatch_reliability"].get("value") is None and "dispatch_reliability" not in params:
+            departures = self._count(text, figures, self._DEPARTURES)
+            delays = self._count(text, figures, self._TECH_DELAYS)
+            cancels = self._count(text, figures, self._TECH_CANCELLATIONS)
+            if departures and (delays is not None or cancels is not None):
+                result = self._extract_dispatch_reliability(
+                    departures=departures, technical_delays=delays or 0.0, technical_cancellations=cancels or 0.0)
+                result["inputs"]["stated"] = [k for k, v in (("technical_delays", delays),
+                                                             ("technical_cancellations", cancels)) if v is not None]
+                result["source"] = "computed_from_document"
+                metrics["dispatch_reliability"] = result
+
+    def _extract_utilization_rate(self, flight_hours=None, aircraft=None, days=None) -> Dict[str, Any]:
+        """Aircraft utilisation: block (flight) hours per aircraft per day,
+        hours / (aircraft x days in the period)."""
+        inputs = {"flight_hours": flight_hours, "aircraft": aircraft, "days": days}
         try:
-            value = self._safe_divide(dispatched_flights, scheduled_flights, scale=100) if (dispatched_flights is not None and scheduled_flights is not None) else None
-            if value is None:
+            if flight_hours is None or not aircraft or not days:
+                return {"name": "utilization_rate", "value": None, "inputs": inputs,
+                        "error": "Insufficient inputs: period hours, aircraft and days are all needed"}
+            value = self._safe_divide(flight_hours, float(aircraft) * float(days))
+            return {"name": "utilization_rate", "value": round(value, 2), "unit": "hours/day", "inputs": inputs,
+                    "confidence": 0.85}
+        except Exception as e:
+            return {"name": "utilization_rate", "value": None, "inputs": inputs, "error": str(e),
+                    "error_kind": error_kind(e)}
+
+    def _extract_dispatch_reliability(self, dispatched_flights=None, scheduled_flights=None, departures=None,
+                                      technical_delays=None, technical_cancellations=None) -> Dict[str, Any]:
+        """Technical dispatch reliability (%): (departures - technical delays -
+        technical cancellations) / departures; or, from counts of flights
+        dispatched without a technical interruption, dispatched / scheduled."""
+        try:
+            if departures and (technical_delays is not None or technical_cancellations is not None):
+                interrupted = (technical_delays or 0) + (technical_cancellations or 0)
+                value = self._safe_divide(departures - interrupted, departures, scale=100)
+                inputs = {"departures": departures, "technical_delays": technical_delays,
+                          "technical_cancellations": technical_cancellations}
+                return {"name": "dispatch_reliability", "value": round(value, 2), "unit": "%", "inputs": inputs,
+                        "confidence": 0.85}
+            if dispatched_flights is None or scheduled_flights is None:
                 return {"name": "dispatch_reliability", "value": None, "inputs": {}, "error": "Insufficient inputs"}
-            return {"name": "dispatch_reliability", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
+            value = self._safe_divide(dispatched_flights, scheduled_flights, scale=100)
+            return {"name": "dispatch_reliability", "value": round(value, 2), "unit": "%",
+                    "inputs": {"dispatched_flights": dispatched_flights, "scheduled_flights": scheduled_flights},
+                    "confidence": 0.85}
         except Exception as e:
             return {"name": "dispatch_reliability", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
+
+    def _extract_cancellation_rate(self, cancellations=None, scheduled=None) -> Dict[str, Any]:
+        """Cancellation rate (%): cancelled flights / scheduled flights."""
+        inputs = {"cancellations": cancellations, "scheduled": scheduled}
+        try:
+            if cancellations is None or not scheduled:
+                return {"name": "cancellation_rate", "value": None, "inputs": inputs, "error": "Insufficient inputs"}
+            value = self._safe_divide(cancellations, scheduled, scale=100)
+            return {"name": "cancellation_rate", "value": round(value, 2), "unit": "%", "inputs": inputs,
+                    "confidence": 0.85}
+        except Exception as e:
+            return {"name": "cancellation_rate", "value": None, "inputs": inputs, "error": str(e),
+                    "error_kind": error_kind(e)}
 
     def _extract_on_time_performance(self, on_time=None, total=None) -> Dict[str, Any]:
         """Calculate on time performance."""

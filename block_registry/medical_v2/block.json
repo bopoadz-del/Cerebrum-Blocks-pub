@@ -61,6 +61,12 @@
       "type": "json"
     },
     {
+      "description": "Per-call option read by the block: bp_treated",
+      "name": "bp_treated",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "Per-call option read by the block: cholesterol",
       "name": "cholesterol",
       "required": false,
@@ -272,6 +278,11 @@
     {
       "label": "Bp",
       "name": "bp",
+      "widget": "json"
+    },
+    {
+      "label": "Bp Treated",
+      "name": "bp_treated",
       "widget": "json"
     },
     {

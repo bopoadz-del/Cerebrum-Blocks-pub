@@ -101,14 +101,29 @@ class HotelBlockV2(DomainBlockV2):
 
     _HOTEL_INPUT_PARAMS = ("total_revenue", "room_revenue", "rooms_sold", "total_rooms", "gross_profit",
                            "no_shows", "cancellations", "total_bookings", "walk_ins", "total_arrivals")
-    _ROOM_REVENUE = {"labels": ["room revenue", "rooms revenue", "room sales", "accommodation revenue"],
-                     "kind": "currency"}
+    _ROOM_REVENUE = {"labels": ["room revenue", "rooms revenue", "room sales", "accommodation revenue",
+                                "rooms department revenue"], "kind": "currency"}
+    _TOTAL_REVENUE = {"labels": ["total revenue", "total hotel revenue", "total operating revenue",
+                                 "total revenues", "total sales"], "kind": "currency"}
+    _GOP = {"labels": ["gross operating profit", "gop", "house profit"], "kind": "currency", "min_score": 2,
+            "near": ["gross operating profit"]}
+    # Room nights sold in the period: the label is the count itself, not a
+    # longer name that ends in it ("Available room nights" is not one).
     _ROOMS_SOLD = {"labels": ["rooms sold", "room nights sold", "occupied rooms", "rooms occupied",
-                              "room nights"], "kind": "count"}
+                              "occupied room nights", "room nights", "rooms let", "paid rooms occupied"],
+                   "kind": "count", "min_score": 2, "near": ["room nights sold", "rooms sold"]}
     # Room nights available in the period (not the hotel's key count: a
     # monthly RevPAR divides by available room nights).
     _ROOMS_AVAILABLE = {"labels": ["rooms available", "available rooms", "available room nights",
-                                   "room nights available"], "kind": "count"}
+                                   "room nights available", "rooms available for sale",
+                                   "room nights available for sale"], "kind": "count", "min_score": 2,
+                        "near": ["available room nights", "room nights available"]}
+    # The hotel's inventory (keys): available room nights are keys x days.
+    _KEYS = {"labels": ["total rooms", "number of rooms", "rooms in inventory", "room inventory", "keys",
+                        "room count", "guest rooms", "rooms", "inventory", "total keys", "number of keys"],
+             "kind": "count", "min_score": 2, "near": ["keys", "guest rooms"]}
+    _STAYS = {"labels": ["number of stays", "stays", "guest stays", "total stays", "check-ins",
+                         "number of check-ins"], "kind": "count", "min_score": 2}
     _BOOKINGS = {"labels": ["total bookings", "total reservations", "reservations", "bookings"], "kind": "count"}
 
     FACT_METRICS = {
@@ -116,19 +131,20 @@ class HotelBlockV2(DomainBlockV2):
                            "room rate", "nightly rate", "rate per night"],
                 "kind": "currency", "params": _HOTEL_INPUT_PARAMS,
                 "inputs": {"revenue": _ROOM_REVENUE, "rooms_sold": _ROOMS_SOLD}},
+        # RevPAR, occupancy, GOPPAR and TRevPAR divide by the room nights
+        # available in the report's period; the block computes them from the
+        # document's inventory and period (see _available_room_nights).
         "revpar": {"labels": ["revpar", "revenue per available room", "rev par"], "kind": "currency",
-                   "params": _HOTEL_INPUT_PARAMS,
-                   "inputs": {"revenue": _ROOM_REVENUE, "total_rooms": _ROOMS_AVAILABLE}},
+                   "params": _HOTEL_INPUT_PARAMS},
         "occupancy_rate": {"labels": ["occupancy", "occupancy rate", "occupancy %", "occ", "occ %",
-                                      "room occupancy"], "kind": "percent", "params": _HOTEL_INPUT_PARAMS,
-                           "inputs": {"rooms_sold": _ROOMS_SOLD, "total_rooms": _ROOMS_AVAILABLE},
-                           "formula": "_extract_occupancy"},
-        "goppar": {"labels": ["goppar", "gross operating profit per available room"], "kind": "currency",
-                   "params": _HOTEL_INPUT_PARAMS,
-                   "inputs": {"gross_profit": {"labels": ["gross operating profit", "gop"], "kind": "currency"},
-                              "total_rooms": _ROOMS_AVAILABLE}},
-        "length_of_stay": {"labels": ["average length of stay", "alos", "length of stay", "nights"],
-                           "kind": "number", "params": _HOTEL_INPUT_PARAMS},
+                                      "room occupancy", "paid occupancy"], "kind": "percent",
+                           "params": _HOTEL_INPUT_PARAMS},
+        "goppar": {"labels": ["goppar", "gop par", "gross operating profit per available room"], "kind": "currency",
+                   "params": _HOTEL_INPUT_PARAMS},
+        "length_of_stay": {"labels": ["average length of stay", "alos", "length of stay", "nights",
+                                      "number of nights", "total nights", "nights stayed", "no of nights"],
+                           "kind": "number", "params": _HOTEL_INPUT_PARAMS, "min_score": 2,
+                           "near": ["average length of stay", "length of stay"]},
         "no_show_rate": {"labels": ["no-show rate", "no show rate", "no-show %"], "kind": "percent",
                          "params": _HOTEL_INPUT_PARAMS,
                          "inputs": {"no_shows": {"labels": ["no-shows", "no shows"], "kind": "count"},
@@ -142,7 +158,9 @@ class HotelBlockV2(DomainBlockV2):
                          "params": _HOTEL_INPUT_PARAMS, "formula": "_extract_walk_ins",
                          "inputs": {"walk_ins": {"labels": ["walk-ins", "walk ins"], "kind": "count"},
                                     "total_arrivals": {"labels": ["total arrivals", "arrivals"], "kind": "count"}}},
-        "gop_margin": {"labels": ["gop margin", "gop %", "gross operating profit margin"], "kind": "percent"},
+        "gop_margin": {"labels": ["gop margin", "gop %", "gross operating profit margin", "gop percentage"],
+                       "kind": "percent", "formula": "_extract_gop_margin",
+                       "inputs": {"gross_profit": _GOP, "total_revenue": _TOTAL_REVENUE}},
         "trevpar": {"labels": ["trevpar", "total revenue per available room"], "kind": "currency"},
         "guest_satisfaction": {"labels": ["guest satisfaction", "guest satisfaction score", "gss", "review score",
                                           "overall satisfaction"], "kind": "number"},
@@ -186,7 +204,10 @@ class HotelBlockV2(DomainBlockV2):
     CONCLUSION_FLAGS = (
         ("chargeback", r"\bchargeback\b"),
         ("overbooked", r"\boverbook(?:ed|ing)\b"),
-        ("health_violation", r"\b(?:health|hygiene|fire safety) (?:violation|breach|non-?compliance)\b"),
+        ("health_violation", r"(?<!\bno )(?<!\bzero )(?<!\bno critical )(?<!\bno major )(?<!\bno serious )"
+                             r"(?<!\bno minor )\b(?:(?:health|hygiene|fire safety|food safety|sanitation)"
+                             r"(?: code)? (?:violations?|breach(?:es)?|non-?compliance)|critical violations?|"
+                             r"violations? (?:observed|cited|noted|found))\b"),
     )
 
     # ------------------------------------------------------------------
@@ -291,8 +312,8 @@ class HotelBlockV2(DomainBlockV2):
         """Analyze reservation confirmation text."""
         result = self._build_analysis(text, params)
         result["document_type"] = "reservation"
-        # Compute length of stay if dates are present
-        result["metrics"]["length_of_stay"] = self._extract_length_of_stay_from_text(text)
+        # A stated number of nights stands; otherwise it is the nights
+        # between the arrival and departure dates (computed in the build).
         return self._finalize_result(result, params)
 
     async def _analyze_guest_folio(self, text: str, params: Dict) -> Dict:
@@ -360,7 +381,7 @@ class HotelBlockV2(DomainBlockV2):
         }
         facts = self._document_facts(text)
         financials = self._document_financials(text, facts["key_figures"], self._extract_financials(text))
-        metrics = self._calculate_metrics(text, params, financials)
+        metrics = self._calculate_metrics(text, params, financials, facts["key_figures"])
         compliance_flags = {
             "pci_dss": self._check_pci_dss(text),
             "gdpr": self._check_gdpr_guest_data(text),
@@ -402,34 +423,34 @@ class HotelBlockV2(DomainBlockV2):
     # ENTITY EXTRACTION (private)
     # ------------------------------------------------------------------
 
-    def _extract_guest_names(self, text: str) -> List[Dict]:
-        """Extract guest names from salutations and labels."""
-        found = []
+    _GUEST_LABEL = re.compile(r"\b(?i:guest name|name of guest|guest|reserved for|primary guest|lead guest|"
+                              r"booked for|occupant)[ \t]*[:\-–][ \t]*")
+    _SALUTATION = re.compile(r"\b(Mr|Mrs|Ms|Miss|Mx|Dr)(\.?)[ \t]+(?=[A-Z])")
 
-        # Pattern: Mr./Mrs./Ms./Dr. + name
-        salutation_pattern = r"\b(Mr\.?|Mrs\.?|Ms\.?|Dr\.?)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)"
-        for match in re.finditer(salutation_pattern, text):
-            name = f"{match.group(1)} {match.group(2)}"
+    def _extract_guest_names(self, text: str) -> List[Dict]:
+        """Guest names after a salutation or a guest label, each read up to
+        the end of the name (not into the next field on the line)."""
+        found = []
+        for match in self._SALUTATION.finditer(text):
+            name = df.read_name(text, match.end(), max_words=4)
+            if not name:
+                continue
+            found.append({
+                "type": "guest_name",
+                "value": f"{match.group(1)}{match.group(2)} {name}",
+                "confidence": 0.9,
+                "context": text[max(0, match.start() - 30):match.end() + len(name) + 30],
+            })
+        for match in self._GUEST_LABEL.finditer(text):
+            name = df.read_name(text, match.end(), max_words=5)
+            if len(name) <= 2 or not re.search(r"[A-Za-z]{2}", name):
+                continue
             found.append({
                 "type": "guest_name",
                 "value": name,
-                "confidence": 0.9,
-                "context": text[max(0, match.start() - 30):match.end() + 30],
+                "confidence": 0.85,
+                "context": text[max(0, match.start() - 30):match.end() + len(name) + 30],
             })
-
-        # Pattern: "Guest Name:", "Reserved for:", "Primary Guest:"
-        label_pattern = r"(?:guest name|reserved for|primary guest)[:\s]+((?:Mr\.?|Mrs\.?|Ms\.?|Dr\.?\s+)?[A-Z][a-zA-Z\s\.]+?)(?:\n|$|,|;)"
-        for match in re.finditer(label_pattern, text, re.IGNORECASE):
-            name = match.group(1).strip()
-            # Reject anything that looks like a sentence fragment
-            if len(name) > 2 and len(name) < 60 and not any(bad in name.lower() for bad in ["policy", "retention", "compliance", "reviewed", "data", "invoice", "charge"]):
-                found.append({
-                    "type": "guest_name",
-                    "value": name,
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 30):match.end() + 30],
-                })
-
         return self._deduplicate_entities(found)
 
     def _extract_reservation_numbers(self, text: str) -> List[Dict]:
@@ -511,24 +532,28 @@ class HotelBlockV2(DomainBlockV2):
         return self._deduplicate_entities(found)
 
     def _extract_confirmation_numbers(self, text: str) -> List[Dict]:
-        """Extract alphanumeric confirmation / reference numbers."""
-        pattern = r"\b[A-Z0-9]{6,12}\b"
+        """Alphanumeric confirmation / reference codes: a token with a digit
+        ("88412-QXT", "HX7Q2L"), or a letters-only code given right after a
+        confirmation / reference label. A word in capitals ("REPORT") is not one."""
         context_keywords = ["confirmation", "confirm", "ref number", "reference", "booking ref"]
+        labelled = re.compile(r"(?i:confirmation|conf\.?|booking ref(?:erence)?|reference|ref\.?|pnr|record locator)"
+                              r"(?:\s*(?:no\.?|number|code|#))?\s*[:#]?\s*$")
         found = []
-
-        for match in re.finditer(pattern, text):
+        for match in re.finditer(r"(?<![\w-])[A-Z0-9]{6,12}(?![\w-])", text):
             token = match.group(0)
             if token.isdigit():
                 continue  # handled by reservation_numbers
+            after_label = bool(labelled.search(text[max(0, match.start() - 40):match.start()]))
+            if not re.search(r"\d", token) and not after_label:
+                continue
             ctx = text[max(0, match.start() - 80):match.end() + 80]
-            has_context = any(kw in ctx.lower() for kw in context_keywords)
+            has_context = after_label or any(kw in ctx.lower() for kw in context_keywords)
             found.append({
                 "type": "confirmation_number",
                 "value": token,
                 "confidence": 0.8 if has_context else 0.45,
                 "context": ctx,
             })
-
         return self._deduplicate_entities(found)
 
     def _extract_loyalty_numbers(self, text: str) -> List[Dict]:
@@ -591,16 +616,18 @@ class HotelBlockV2(DomainBlockV2):
         return self._deduplicate_entities(found)
 
     def _extract_hotel_name(self, text: str) -> Optional[str]:
-        """Best-effort hotel name extraction."""
-        patterns = [
-            r"(?:hotel name|property|property name)[:\s\-]+([A-Z][A-Za-z0-9\s&\.]+?)(?:\n|$)",
-            r"^\s*([A-Z][A-Za-z0-9\s&\.]+(?:Hotel|Resort|Inn|Suites|Lodge|Spa))",
-            r"(?:Confirmation\s*-\s*|Reservation\s*-\s*)([A-Z][A-Za-z0-9\s&\.]+(?:Hotel|Resort|Inn|Suites|Lodge|Spa))",
-        ]
-        for pattern in patterns:
-            match = re.search(pattern, text, re.IGNORECASE | re.MULTILINE)
-            if match:
-                return match.group(1).strip()[:100]
+        """The hotel's name: after a hotel / property label, or a title line
+        that names a hotel, read up to the end of the name."""
+        m = re.search(r"\b(?i:hotel name|property name|property|hotel)[ \t]*[:\-–][ \t]*", text)
+        if m:
+            name = df.read_organisation(text, m.end())
+            if name:
+                return name[:100]
+        suffix = r"(?:Hotel|Resort|Inn|Suites|Lodge|Spa|Hostel|Motel|Residences)"
+        for line in text.splitlines()[:8]:
+            hit = re.search(rf"\b((?:[A-Z][\w'’&.-]*[ \t]+){{0,5}}{suffix}(?:[ \t]+(?:&|and)[ \t]+[A-Z][\w'’-]*)*)\b", line)
+            if hit:
+                return hit.group(1).strip()[:100]
         return None
 
     # ------------------------------------------------------------------
@@ -643,29 +670,126 @@ class HotelBlockV2(DomainBlockV2):
     # METRICS & FORMULAS (private)
     # ------------------------------------------------------------------
 
-    def _calculate_metrics(self, text: str, params: Dict, financials: Dict) -> Dict[str, Any]:
-        """Calculate hotel KPIs from explicit params or extracted values."""
-        total_revenue = params.get("total_revenue") or financials.get("total_revenue") or financials.get("room_revenue")
-        room_revenue = params.get("room_revenue") or financials.get("room_revenue") or total_revenue
-        rooms_sold = params.get("rooms_sold") or self._extract_number_near(text, ["rooms sold", "rooms occupied"])
-        total_rooms = params.get("total_rooms") or self._extract_number_near(text, ["total rooms", "available rooms", "room inventory"])
-        gross_profit = params.get("gross_profit") or self._find_money("gross profit|gop", text)
+    def _figure_value(self, text: str, figures: List[Dict[str, Any]], spec: Dict[str, Any]) -> Optional[float]:
+        fig = self._stated(text, figures, spec)
+        if fig is None or not isinstance(fig.get("value"), (int, float)):
+            return None
+        return float(fig["value"])
+
+    def _available_room_nights(self, text: str, figures: List[Dict[str, Any]], params: Dict,
+                               rooms_sold: Optional[float]) -> Optional[Dict[str, Any]]:
+        """Room nights available for sale in the report's period.
+
+        The document's own count when it states one (and it is a count for
+        the period: at least the room nights it sold); otherwise the hotel's
+        inventory (keys) times the days of the period the document states.
+        None when either is missing: RevPAR, occupancy and GOPPAR are then
+        not computed (a key count alone is not a denominator for a month)."""
+        if params.get("total_rooms"):
+            return {"value": float(params["total_rooms"]), "basis": "params"}
+        figures = figures or []
+        period = df.reporting_period(text, figures)
+        stated = self._figure_value(text, figures, self._ROOMS_AVAILABLE)
+        if stated and (rooms_sold is None or stated >= rooms_sold):
+            return {"value": stated, "basis": "stated"}
+        keys = self._figure_value(text, figures, self._KEYS)
+        if keys is None:
+            m = re.search(r"\b(\d{1,3}(?:,\d{3})*|\d+)[- ](?:room|key)\s+(?:hotel|resort|property|inn|lodge)\b",
+                          text, re.IGNORECASE)
+            keys = float(m.group(1).replace(",", "")) if m else None
+        if keys is None and stated is not None:
+            keys = stated  # a per-night count read against a longer period
+        if not keys or not period:
+            return None
+        value = keys * period["days"]
+        if rooms_sold is not None and value < rooms_sold:
+            return None  # inventory and period do not cover the nights sold: not the same basis
+        return {"value": value, "basis": "keys_x_days", "keys": keys, "days": period["days"],
+                "period": period.get("raw")}
+
+    def _calculate_metrics(self, text: str, params: Dict, financials: Dict,
+                           figures: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+        """Hotel KPIs, by their standard definitions, from explicit params
+        or the document's own figures:
+
+        * ADR = room revenue / room nights sold
+        * occupancy = room nights sold / room nights available
+        * RevPAR = room revenue / room nights available (= ADR x occupancy)
+        * GOPPAR = gross operating profit / room nights available
+        * TRevPAR = total revenue / room nights available
+        * GOP margin = gross operating profit / total revenue
+        * ALOS = room nights sold / number of stays
+
+        Room nights available are for the report's own period."""
+        figures = figures or []
+
+        def pick(given, spec):
+            return given if given is not None else self._figure_value(text, figures, spec)
+
+        room_revenue = params.get("room_revenue") or financials.get("room_revenue")
+        total_revenue = params.get("total_revenue") or financials.get("total_revenue")
+        rooms_sold = pick(params.get("rooms_sold"), self._ROOMS_SOLD)
+        gross_profit = pick(params.get("gross_profit"), self._GOP)
+        available = self._available_room_nights(text, figures, params, rooms_sold)
+        avail = available["value"] if available else None
         no_shows = params.get("no_shows") or self._extract_number_near(text, ["no show", "no-show"])
         cancellations = params.get("cancellations") or self._extract_number_near(text, ["cancellation", "cancelled"])
         total_bookings = params.get("total_bookings") or self._extract_number_near(text, ["total bookings", "total reservations"])
         walk_ins = params.get("walk_ins") or self._extract_number_near(text, ["walk in", "walk-in"])
         total_arrivals = params.get("total_arrivals") or self._extract_number_near(text, ["total arrivals", "arrivals"])
 
-        return {
+        metrics = {
             "adr": self._extract_adr(room_revenue, rooms_sold),
-            "revpar": self._extract_revpar(room_revenue, total_rooms),
-            "occupancy_rate": self._extract_occupancy(rooms_sold, total_rooms),
-            "goppar": self._extract_goppar(gross_profit, total_rooms),
+            "revpar": self._extract_revpar(room_revenue, avail),
+            "occupancy_rate": self._extract_occupancy(rooms_sold, avail),
+            "goppar": self._extract_goppar(gross_profit, avail),
+            "trevpar": self._ratio_metric("trevpar", total_revenue, avail, "total_revenue", "available_room_nights"),
             "length_of_stay": self._extract_length_of_stay_from_text(text),
             "no_show_rate": self._extract_no_show_rate(no_shows, total_bookings),
             "cancellation_rate": self._extract_cancellation_rate(cancellations, total_bookings),
             "walk_in_rate": self._extract_walk_ins(walk_ins, total_arrivals),
         }
+        if metrics["revpar"].get("value") is None:
+            # RevPAR = ADR x occupancy, both as the document states them
+            adr = self._stated(text, figures, self.FACT_METRICS["adr"])
+            occ = self._stated(text, figures, self.FACT_METRICS["occupancy_rate"])
+            if adr is not None and occ is not None and isinstance(adr["value"], (int, float)) \
+                    and isinstance(occ["value"], (int, float)):
+                metrics["revpar"] = {"name": "revpar", "value": round(adr["value"] * occ["value"] / 100, 2),
+                                     "inputs": {"adr": adr["value"], "occupancy_rate": occ["value"]},
+                                     "unit": "$", "confidence": 0.9, "source": "computed_from_document"}
+        if metrics["length_of_stay"].get("value") is None and rooms_sold:
+            stays = self._figure_value(text, figures, self._STAYS)
+            if stays:
+                metrics["length_of_stay"] = {"name": "length_of_stay", "value": round(rooms_sold / stays, 2),
+                                             "inputs": {"room_nights": rooms_sold, "stays": stays},
+                                             "unit": "nights", "confidence": 0.9}
+        provided = any(params.get(p) is not None for p in self._HOTEL_INPUT_PARAMS)
+        for name in ("adr", "revpar", "occupancy_rate", "goppar", "trevpar", "length_of_stay"):
+            entry = metrics[name]
+            if entry.get("value") is None:
+                continue
+            entry.setdefault("source", "params" if provided else "computed_from_document")
+            if name in ("revpar", "occupancy_rate", "goppar", "trevpar") and available:
+                entry["inputs"]["available_room_nights"] = avail
+                entry["inputs"]["available_basis"] = available["basis"]
+                for extra in ("keys", "days", "period"):
+                    if available.get(extra) is not None:
+                        entry["inputs"][extra] = available[extra]
+        return metrics
+
+    def _ratio_metric(self, name: str, numerator, denominator, num_name: str, den_name: str,
+                      scale: float = 1.0, unit: str = "$") -> Dict[str, Any]:
+        inputs = {num_name: numerator, den_name: denominator}
+        if numerator is None or not denominator:
+            return {"name": name, "value": None, "inputs": inputs, "error": f"Missing {num_name} or {den_name}"}
+        return {"name": name, "value": round(numerator / denominator * scale, 2), "inputs": inputs,
+                "unit": unit, "confidence": 1.0}
+
+    def _extract_gop_margin(self, gross_profit=None, total_revenue=None) -> Dict[str, Any]:
+        """GOP margin = gross operating profit / total revenue."""
+        return self._ratio_metric("gop_margin", gross_profit, total_revenue, "gross_profit", "total_revenue",
+                                  scale=100, unit="%")
 
     def _extract_number_near(self, text: str, labels: List[str]) -> Optional[float]:
         """Extract a number near one of the given labels."""
@@ -711,18 +835,16 @@ class HotelBlockV2(DomainBlockV2):
         return self._extract_length_of_stay(arrival, departure)
 
     def _extract_date_near(self, text: str, labels: List[str]) -> Optional[date]:
-        """Best-effort date extraction near labels (YYYY-MM-DD, DD/MM/YYYY, MM/DD/YYYY)."""
+        """The date a label gives ("Arrival: 2026-10-03", "Check-in: 12 May
+        2026", "Departure Date - May 15, 2026", "Check out: 15/05/2026")."""
         label_pattern = "|".join(re.escape(label) for label in labels)
-        date_pattern = r"(?:{labels})[:\s]+(\d{{4}}[-/]\d{{1,2}}[-/]\d{{1,2}}|\d{{1,2}}[-/]\d{{1,2}}[-/]\d{{2,4}})"
-        match = re.search(date_pattern.format(labels=label_pattern), text, re.IGNORECASE)
-        if not match:
-            return None
-        date_str = match.group(1)
-        for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%m-%d-%Y"):
-            try:
-                return datetime.strptime(date_str, fmt).date()
-            except ValueError:
-                continue
+        for match in re.finditer(rf"\b(?:{label_pattern})(?:\s+date)?\s*[:\-–]?\s*", text, re.IGNORECASE):
+            hit = df.parse_date(text[match.end():match.end() + 40])
+            if hit and hit[1] <= 12:
+                try:
+                    return datetime.strptime(hit[0], "%Y-%m-%d").date()
+                except ValueError:
+                    continue
         return None
 
     def _extract_no_show_rate(self, no_shows: Optional[float], total_bookings: Optional[float]) -> Dict[str, Any]:
