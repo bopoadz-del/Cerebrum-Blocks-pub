@@ -202,3 +202,25 @@ async def test_image_metadata_still_reads_a_real_image(png_file):
     env = await ImageBlock().execute(str(png_file), {"operation": "metadata"})
     assert env["status"] == "success", env
     assert env["result"]["width"] == 64 and env["result"]["height"] == 48
+
+
+def test_a_file_schema_takes_raw_bytes_and_refuses_empty_content():
+    from app.core.typed_block import ContentType, Schema
+
+    schema = Schema(content_type=ContentType.FILE, required_fields=["file_path"])
+    assert schema.validate_data(b"%PDF-1.4 ...")["valid"] is True
+    assert schema.validate_data(b"")["valid"] is False
+    assert schema.validate_data({"path": "x"})["valid"] is False
+
+
+def test_the_input_adapter_keeps_raw_bytes_raw_only_for_file_blocks():
+    from app.core.input_adapter import adapt_input
+
+    assert adapt_input(b"%PDF-1.4", PDFBlock()) == b"%PDF-1.4"
+    assert adapt_input(b"\x89PNG", ImageBlock()) == {"data": b"\x89PNG"}
+
+
+@pytest.mark.asyncio
+async def test_pdf_refuses_empty_raw_bytes_through_execute():
+    env = await PDFBlock().execute(b"", {})
+    assert env["status"] == "error"
