@@ -2,16 +2,23 @@
 
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
-import os
+import base64
+import binascii
 import hashlib
+import json
+import os
+import re
+import time
+
 import aiofiles
-from pathlib import Path
 
 
 class StorageBlock(UniversalBlock):
     """
     Storage Block - Unified file storage
-    Supports local, cloud (S3), and memory backends
+    Backends: ``local`` (files under ``data_dir``) and ``memory`` (the memory
+    block, in-process and TTL-bound). Content is text, or bytes sent as base64
+    with ``encoding='base64'``; retrieve returns text, or base64 for binary.
     """
     
     name = "storage"
@@ -23,6 +30,7 @@ class StorageBlock(UniversalBlock):
         "backend": "local",
         "data_dir": "./data/storage"
     }
+    call_config_keys = ("backend",)
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'JSON payload for the selected action', 'multiline': True},
@@ -31,188 +39,260 @@ class StorageBlock(UniversalBlock):
         'quick_actions': [],
     }
     
+    #: Ids minted by ``store``: ``file_`` + 16 hex digits of the content hash.
+    _FILE_ID = re.compile(r"^file_[0-9a-f]{16}$")
+    ACTIONS = ("store", "retrieve", "delete", "exists", "list")
+    BACKENDS = ("local", "memory")
+
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block, config)
-        self.backend = (config or {}).get("backend", "local")
-        self.data_dir = (config or {}).get("data_dir", "./data/storage")
         self.memory_block = None
-        
-        # Ensure data directory exists
-        os.makedirs(self.data_dir, exist_ok=True)
-    
+
+    @property
+    def backend(self) -> str:
+        return str(self.config.get("backend") or "local")
+
+    @property
+    def data_dir(self) -> str:
+        return str(self.config.get("data_dir") or "./data/storage")
+
     async def _legacy_initialize(self):
         """Initialize storage"""
-        print(f"💾 Storage Block initialized")
-        print(f"   Backend: {self.backend}")
-        print(f"   Data dir: {self.data_dir}")
         return True
-    
+
+    @staticmethod
+    def _refuse(message: str, **extra) -> Dict[str, Any]:
+        return {"status": "error", "error": message, **extra}
+
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Storage operations"""
-        if isinstance(input_data, str):
-            input_data = {"text": input_data}
-        input_data = input_data or {}
-        action = (params or {}).get("action") or input_data.get("action")
-        
+        params = params if isinstance(params, dict) else {}
+        if input_data is None:
+            input_data = {}
+        elif isinstance(input_data, (str, bytes)):
+            # A bare payload is the content to store.
+            input_data = {"content": input_data}
+        elif not isinstance(input_data, dict):
+            return self._refuse(
+                f"input must be an object (got {type(input_data).__name__})"
+            )
+        action = params.get("action") or input_data.get("action") or "store"
+        if action not in self.ACTIONS:
+            return self._refuse(
+                f"Unknown action: {action!r}. Valid actions: {', '.join(self.ACTIONS)}"
+            )
+        if self.backend not in self.BACKENDS:
+            return self._refuse(
+                f"Unsupported storage backend {self.backend!r}; "
+                f"supported: {', '.join(self.BACKENDS)}"
+            )
+
         if action == "store":
             return await self._store(input_data)
-        elif action == "retrieve":
-            return await self._retrieve(input_data.get("file_id"))
-        elif action == "delete":
-            return await self._delete(input_data.get("file_id"))
-        elif action == "exists":
-            return await self._exists(input_data.get("file_id"))
-        elif action == "list":
-            return await self._list(input_data.get("prefix", ""))
-        
-        # Default: list stored files
-        return await self._list("")
-    
+        if action == "list":
+            prefix = input_data.get("prefix", "")
+            if not isinstance(prefix, str):
+                return self._refuse("prefix must be a string")
+            return await self._list(prefix)
+
+        file_id = input_data.get("file_id")
+        if not isinstance(file_id, str) or not file_id:
+            return self._refuse(f"{action} requires 'file_id' (the id returned by store)")
+        if not self._FILE_ID.match(file_id):
+            return self._refuse(
+                f"invalid file_id {file_id!r}: expected the id returned by store "
+                "(file_ followed by 16 hex digits)"
+            )
+        if action == "retrieve":
+            return await self._retrieve(file_id)
+        if action == "delete":
+            return await self._delete(file_id)
+        return await self._exists(file_id)
+
+    # -- memory backend -----------------------------------------------------
+
+    def _memory(self):
+        if self.memory_block is None:
+            self.memory_block = self.resolve_block("memory")
+        return self.memory_block
+
+    async def _memory_call(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        memory = self._memory()
+        if memory is None:
+            raise RuntimeError("memory backend selected but no memory block is available")
+        envelope = await memory.execute(payload)
+        if not isinstance(envelope, dict):
+            raise RuntimeError("memory block returned a non-object response")
+        if envelope.get("status") == "error":
+            result = envelope.get("result") or {}
+            raise RuntimeError(f"memory block error: {result.get('error') or result}")
+        result = envelope.get("result", envelope)
+        return result if isinstance(result, dict) else {}
+
+    # -- encoding -----------------------------------------------------------
+
+    @staticmethod
+    def _content_bytes(data: Dict) -> Any:
+        content = data.get("content")
+        encoding = data.get("encoding") or "utf-8"
+        if content is None:
+            raise ValueError("store requires 'content' (text, or base64 with encoding='base64')")
+        if isinstance(content, bytes):
+            return content
+        if not isinstance(content, str):
+            raise ValueError(
+                f"content must be a string (got {type(content).__name__}); "
+                "serialise structured data first"
+            )
+        if encoding == "base64":
+            try:
+                return base64.b64decode(content, validate=True)
+            except (binascii.Error, ValueError) as exc:
+                raise ValueError(f"content is not valid base64: {exc}") from exc
+        if encoding != "utf-8":
+            raise ValueError("encoding must be 'utf-8' or 'base64'")
+        return content.encode("utf-8")
+
+    @staticmethod
+    def _content_out(raw: bytes) -> Dict[str, Any]:
+        try:
+            return {"content": raw.decode("utf-8"), "encoding": "utf-8"}
+        except UnicodeDecodeError:
+            return {"content": base64.b64encode(raw).decode("ascii"), "encoding": "base64"}
+
+    # -- actions ------------------------------------------------------------
+
     async def _store(self, data: Dict) -> Dict:
         """Store a file"""
-        content = data.get("content")  # bytes or str
-        filename = data.get("filename", "unnamed")
-        metadata = data.get("metadata", {})
-        
-        # Generate file ID
-        file_hash = hashlib.sha256(content if isinstance(content, bytes) else content.encode()).hexdigest()[:16]
-        file_id = f"file_{file_hash}"
-        
+        try:
+            raw = self._content_bytes(data)
+        except ValueError as exc:
+            return self._refuse(str(exc))
+        filename = data.get("filename") or "unnamed"
+        if not isinstance(filename, str):
+            return self._refuse("filename must be a string")
+        metadata = data.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            return self._refuse("metadata must be an object")
+
+        file_id = f"file_{hashlib.sha256(raw).hexdigest()[:16]}"
+        stored_at = time.time()
+        record = {"filename": filename, "metadata": metadata, "stored_at": stored_at,
+                  "size": len(raw)}
+
         if self.backend == "local":
-            # Store locally
+            os.makedirs(self.data_dir, exist_ok=True)
             file_path = os.path.join(self.data_dir, file_id)
-            async with aiofiles.open(file_path, 'wb') as f:
-                await f.write(content if isinstance(content, bytes) else content.encode())
-            
-            # Store metadata
-            meta_path = os.path.join(self.data_dir, f"{file_id}.meta")
-            async with aiofiles.open(meta_path, 'w') as f:
-                import json
-                await f.write(json.dumps({
-                    "filename": filename,
-                    "metadata": metadata,
-                    "stored_at": time.time() if 'time' in dir() else 0
-                }))
-        
-        elif self.backend == "memory" and self.memory_block:
-            # Store in memory
-            await self.memory_block.execute({
-                "action": "set",
-                "key": f"storage:{file_id}",
-                "value": {
-                    "content": content,
-                    "filename": filename,
-                    "metadata": metadata
-                },
-                "ttl": 3600  # 1 hour default
-            })
-        
+            async with aiofiles.open(file_path, "wb") as f:
+                await f.write(raw)
+            async with aiofiles.open(os.path.join(self.data_dir, f"{file_id}.meta"), "w") as f:
+                await f.write(json.dumps(record))
+        else:
+            try:
+                await self._memory_call({
+                    "action": "set",
+                    "key": f"storage:{file_id}",
+                    "value": {**record,
+                              "content": base64.b64encode(raw).decode("ascii")},
+                    "ttl": 3600,
+                })
+            except RuntimeError as exc:
+                return self._refuse(str(exc))
+
         return {
             "stored": True,
             "file_id": file_id,
-            "backend": self.backend
+            "backend": self.backend,
+            "filename": filename,
+            "size": len(raw),
+            "stored_at": stored_at,
         }
-    
+
     async def _retrieve(self, file_id: str) -> Dict:
         """Retrieve a file"""
         if self.backend == "local":
             file_path = os.path.join(self.data_dir, file_id)
-            if not os.path.exists(file_path):
-                return {"error": "file_not_found"}
-            
-            async with aiofiles.open(file_path, 'rb') as f:
-                content = await f.read()
-            
-            # Get metadata
+            if not os.path.isfile(file_path):
+                return self._refuse("file_not_found", file_id=file_id)
+            async with aiofiles.open(file_path, "rb") as f:
+                raw = await f.read()
+            record: Dict[str, Any] = {}
             meta_path = os.path.join(self.data_dir, f"{file_id}.meta")
-            metadata = {}
             if os.path.exists(meta_path):
-                import json
-                async with aiofiles.open(meta_path, 'r') as f:
-                    metadata = json.loads(await f.read())
-            
-            return {
-                "file_id": file_id,
-                "content": content,
-                "filename": metadata.get("filename", "unknown"),
-                "metadata": metadata.get("metadata", {})
-            }
-        
-        elif self.backend == "memory" and self.memory_block:
-            result = await self.memory_block.execute({
-                "action": "get",
-                "key": f"storage:{file_id}"
-            })
-            
+                async with aiofiles.open(meta_path, "r") as f:
+                    record = json.loads(await f.read())
+        else:
+            try:
+                result = await self._memory_call({"action": "get", "key": f"storage:{file_id}"})
+            except RuntimeError as exc:
+                return self._refuse(str(exc))
             if not result.get("hit"):
-                return {"error": "file_not_found"}
-            
-            data = result.get("value", {})
-            return {
-                "file_id": file_id,
-                "content": data.get("content"),
-                "filename": data.get("filename"),
-                "metadata": data.get("metadata", {})
-            }
-        
-        return {"error": "backend_not_supported"}
-    
+                return self._refuse("file_not_found", file_id=file_id)
+            record = result.get("value") or {}
+            raw = base64.b64decode(record.get("content") or "")
+
+        return {
+            "file_id": file_id,
+            **self._content_out(raw),
+            "filename": record.get("filename", "unnamed"),
+            "metadata": record.get("metadata", {}),
+            "stored_at": record.get("stored_at"),
+            "size": len(raw),
+        }
+
     async def _delete(self, file_id: str) -> Dict:
         """Delete a file"""
         if self.backend == "local":
             file_path = os.path.join(self.data_dir, file_id)
             meta_path = os.path.join(self.data_dir, f"{file_id}.meta")
-            
             deleted = False
-            if os.path.exists(file_path):
+            if os.path.isfile(file_path):
                 os.remove(file_path)
                 deleted = True
             if os.path.exists(meta_path):
                 os.remove(meta_path)
-            
-            return {"deleted": deleted}
-        
-        elif self.backend == "memory" and self.memory_block:
-            await self.memory_block.execute({
-                "action": "delete",
-                "key": f"storage:{file_id}"
-            })
-            return {"deleted": True}
-        
-        return {"deleted": False}
-    
+            return {"deleted": deleted, "file_id": file_id}
+        try:
+            result = await self._memory_call({"action": "delete", "key": f"storage:{file_id}"})
+        except RuntimeError as exc:
+            return self._refuse(str(exc))
+        return {"deleted": bool(result.get("deleted")), "file_id": file_id}
+
     async def _exists(self, file_id: str) -> Dict:
         """Check if file exists"""
         if self.backend == "local":
-            file_path = os.path.join(self.data_dir, file_id)
-            return {"exists": os.path.exists(file_path)}
-        
-        elif self.backend == "memory" and self.memory_block:
-            result = await self.memory_block.execute({
-                "action": "exists",
-                "key": f"storage:{file_id}"
-            })
-            return {"exists": result.get("exists", False)}
-        
-        return {"exists": False}
-    
+            return {"exists": os.path.isfile(os.path.join(self.data_dir, file_id)),
+                    "file_id": file_id}
+        try:
+            result = await self._memory_call({"action": "exists", "key": f"storage:{file_id}"})
+        except RuntimeError as exc:
+            return self._refuse(str(exc))
+        return {"exists": bool(result.get("exists")), "file_id": file_id}
+
     async def _list(self, prefix: str = "") -> Dict:
         """List files"""
         if self.backend == "local":
-            files = []
-            for f in os.listdir(self.data_dir):
-                if not f.endswith('.meta') and f.startswith(prefix):
-                    files.append(f)
+            if not os.path.isdir(self.data_dir):
+                return {"files": [], "count": 0}
+            files = sorted(
+                f for f in os.listdir(self.data_dir)
+                if self._FILE_ID.match(f) and f.startswith(prefix)
+            )
             return {"files": files, "count": len(files)}
-        
-        return {"files": [], "count": 0}
-    
+        try:
+            result = await self._memory_call({"action": "keys"})
+        except RuntimeError as exc:
+            return self._refuse(str(exc))
+        files = sorted(
+            k[len("storage:"):] for k in result.get("keys") or []
+            if isinstance(k, str) and k.startswith("storage:")
+            and k[len("storage:"):].startswith(prefix)
+        )
+        return {"files": files, "count": len(files)}
+
     def health(self) -> Dict[str, Any]:
         """Health check"""
         h = {"name": self.name, "version": self.version}
         h["backend"] = self.backend
         h["data_dir"] = self.data_dir
         return h
-
-
-import time
