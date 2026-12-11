@@ -188,6 +188,55 @@ class MedicalEHRConnectorBlock(BaseConnector):
         return {"authenticated": False, "error": "FHIR_ACCESS_TOKEN or client credentials required",
                 "error_kind": UNAVAILABLE}
 
+    async def _health(self) -> Dict[str, Any]:
+        """Health is measured, never assumed: the configured FHIR server must
+        answer ``GET [base]/metadata`` with its CapabilityStatement (the FHIR
+        R4 conformance endpoint, open without a token). An unconfigured or
+        unreachable server is reported as such, with what is missing."""
+        report: Dict[str, Any] = {
+            "connector": self.connector_source, "block": self.name, "version": self.version,
+        }
+        base = self._base_url()
+        client_id, client_secret = self._client_credentials()
+        auth_configured = bool(
+            self.config.get("fhir_access_token") or os.getenv("FHIR_ACCESS_TOKEN", "")
+            or (client_id and client_secret)
+        )
+        report["auth_configured"] = auth_configured
+        if not base:
+            missing = ["FHIR_BASE_URL"] + ([] if auth_configured else
+                                           ["FHIR_ACCESS_TOKEN or FHIR_CLIENT_ID+FHIR_CLIENT_SECRET"])
+            return {**report, "status": "unconfigured", "healthy": False, "missing": missing}
+        report["base_url"] = base
+        timeout = float(self.config.get("timeout_seconds", 30))
+        started = time.monotonic()
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                resp = await client.get(f"{base}/metadata",
+                                        headers={"Accept": "application/fhir+json"})
+            latency_ms = round((time.monotonic() - started) * 1000, 1)
+        except httpx.HTTPError as e:
+            return {**report, "status": "unreachable", "healthy": False,
+                    "error": f"FHIR server unreachable: {type(e).__name__}"}
+        report["latency_ms"] = latency_ms
+        report["http_status"] = resp.status_code
+        if resp.status_code != 200:
+            return {**report, "status": "unhealthy", "healthy": False,
+                    "error": f"FHIR server answered HTTP {resp.status_code} on /metadata"}
+        try:
+            body = resp.json()
+        except ValueError:
+            body = None
+        kind = body.get("resourceType") if isinstance(body, dict) else None
+        if kind != "CapabilityStatement":
+            return {**report, "status": "unhealthy", "healthy": False,
+                    "error": f"/metadata answered {kind or 'a non-FHIR body'}, not CapabilityStatement"}
+        report["fhir_version"] = body.get("fhirVersion")
+        if not auth_configured:
+            return {**report, "status": "degraded", "healthy": False,
+                    "missing": ["FHIR_ACCESS_TOKEN or FHIR_CLIENT_ID+FHIR_CLIENT_SECRET"]}
+        return {**report, "status": "healthy", "healthy": True}
+
     def _request(self, input_data: Any, params: Dict):
         """(resource, resource_id, query, None) or (None, None, None, problem)."""
         data = input_data if isinstance(input_data, dict) else {}
@@ -267,7 +316,7 @@ class MedicalEHRConnectorBlock(BaseConnector):
             return {"status": "error", "error": f"Unknown action: {action}",
                     "valid_actions": list(self.ACTIONS)}
         if action == "health":
-            return await super().process(data, params)
+            return await self._health()
         if action == "auth":
             auth = await self.authenticate()
             if not auth.get("authenticated"):

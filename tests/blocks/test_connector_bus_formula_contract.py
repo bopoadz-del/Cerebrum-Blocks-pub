@@ -30,6 +30,7 @@ class _FhirServer:
 
     def __init__(self):
         self.requests = []
+        self.metadata = (200, {"resourceType": "CapabilityStatement", "fhirVersion": "4.0.1"})
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -48,6 +49,8 @@ class _FhirServer:
                 outer.requests.append(("GET", self.path, dict(self.headers)))
                 if self.path == "/r4/.well-known/smart-configuration":
                     return self._send(200, {"token_endpoint": f"{outer.base}/token"})
+                if self.path == "/r4/metadata":
+                    return self._send(*outer.metadata)
                 if self.headers.get("Authorization") != f"Bearer {outer.TOKEN}":
                     return self._send(401, {"resourceType": "OperationOutcome"})
                 if self.path.startswith("/r4/Patient/p1"):
@@ -94,6 +97,50 @@ def _ehr(fhir, **config):
         "fhir_client_id": "cid", "fhir_client_secret": "secret", "fhir_token_url": "",
         **config,
     })
+
+
+@pytest.mark.asyncio
+async def test_health_probes_the_servers_capability_statement(fhir):
+    out = await _ehr(fhir).process({}, {"action": "health"})
+    assert out["status"] == "healthy" and out["healthy"] is True
+    assert out["fhir_version"] == "4.0.1" and out["http_status"] == 200
+    assert ("GET", "/r4/metadata") in [r[:2] for r in fhir.requests]
+
+
+@pytest.mark.asyncio
+async def test_health_without_a_server_is_not_healthy(fhir):
+    out = await MedicalEHRConnectorBlock(config={
+        "fhir_base_url": "", "fhir_access_token": "", "fhir_client_id": "",
+        "fhir_client_secret": ""}).process({}, {"action": "health"})
+    assert out["status"] == "unconfigured" and out["healthy"] is False
+    assert "FHIR_BASE_URL" in out["missing"]
+
+
+@pytest.mark.asyncio
+async def test_health_reports_a_server_that_is_not_fhir(fhir):
+    fhir.metadata = (200, {"resourceType": "OperationOutcome"})
+    out = await _ehr(fhir).process({}, {"action": "health"})
+    assert out["status"] == "unhealthy" and out["healthy"] is False
+    fhir.metadata = (503, {"resourceType": "OperationOutcome"})
+    out = await _ehr(fhir).process({}, {"action": "health"})
+    assert out["status"] == "unhealthy" and out["http_status"] == 503
+
+
+@pytest.mark.asyncio
+async def test_health_reports_an_unreachable_server(fhir):
+    base = fhir.base
+    fhir.close()
+    out = await MedicalEHRConnectorBlock(config={
+        "fhir_base_url": f"{base}/r4", "fhir_access_token": "t", "timeout_seconds": 2,
+    }).process({}, {"action": "health"})
+    assert out["status"] == "unreachable" and out["healthy"] is False
+
+
+@pytest.mark.asyncio
+async def test_health_without_credentials_is_degraded(fhir):
+    out = await _ehr(fhir, fhir_client_id="", fhir_client_secret="").process(
+        {}, {"action": "health"})
+    assert out["status"] == "degraded" and out["healthy"] is False
 
 
 @pytest.mark.asyncio
