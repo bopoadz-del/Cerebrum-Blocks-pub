@@ -19,6 +19,7 @@ import sympy as sp
 from sympy import Eq, N, solve, symbols
 
 from app.core.domain_block_v2 import DomainBlockV2
+from app.core import document_facts as df
 from app.core.schema_registry import TextContent, FinanceAnalysis
 from app.core.finance_types import (
     FinancialEntity,
@@ -95,6 +96,132 @@ class FinanceBlockV2(DomainBlockV2):
     }
 
     # ------------------------------------------------------------------
+    # DOCUMENT VOCABULARY (labels only; values are read from the document)
+    # ------------------------------------------------------------------
+
+    FACT_FINANCIALS = {
+        "revenue": {"labels": ["revenue", "revenues", "total revenue", "total revenues", "net revenue",
+                               "net revenues", "net sales", "sales", "turnover", "total income"],
+                    "kind": "currency"},
+        "net_income": {"labels": ["net income", "net profit", "profit for the year", "profit for the period",
+                                  "profit after tax", "profit after taxation", "net earnings",
+                                  "profit attributable to shareholders", "net income (loss)"],
+                       "loss_labels": ["net loss", "loss for the year", "loss for the period",
+                                       "loss after tax"],
+                       "kind": "currency"},
+        "total_assets": {"labels": ["total assets"], "kind": "currency"},
+        "total_liabilities": {"labels": ["total liabilities"], "kind": "currency"},
+        "equity": {"labels": ["total equity", "shareholders equity", "shareholders' equity",
+                              "stockholders equity", "stockholders' equity", "total shareholders equity",
+                              "total stockholders equity", "net assets", "equity"],
+                   "kind": "currency"},
+        "cash_flow": {"labels": ["net cash from operating activities", "net cash provided by operating activities",
+                                 "net cash generated from operating activities", "cash generated from operations",
+                                 "operating cash flow", "cash flow from operations", "free cash flow"],
+                      "kind": "currency"},
+    }
+
+    FACT_METRICS = {
+        "gross_profit": {"labels": ["gross profit"], "kind": "currency"},
+        "operating_income": {"labels": ["operating income", "operating profit", "income from operations",
+                                        "ebit"], "kind": "currency"},
+        "ebitda": {"labels": ["ebitda", "adjusted ebitda"], "kind": "currency"},
+        "earnings_per_share": {"labels": ["earnings per share", "basic earnings per share",
+                                          "diluted earnings per share", "eps", "basic eps", "diluted eps"],
+                               "kind": "number"},
+        "dividend_per_share": {"labels": ["dividend per share", "dividends per share"], "kind": "number"},
+        "cash_and_equivalents": {"labels": ["cash and cash equivalents", "cash and equivalents",
+                                            "cash at bank"], "kind": "currency"},
+        "current_assets": {"labels": ["total current assets", "current assets"], "kind": "currency"},
+        "current_liabilities": {"labels": ["total current liabilities", "current liabilities"],
+                                "kind": "currency"},
+        "total_debt": {"labels": ["total debt", "total borrowings", "borrowings", "net debt"],
+                       "kind": "currency"},
+        "gross_margin": {"labels": ["gross margin", "gross profit margin"], "kind": "percent",
+                         "inputs": {"numerator": {"labels": ["gross profit"], "kind": "currency"},
+                                    "denominator": {"labels": ["revenue", "revenues", "total revenue",
+                                                               "net sales", "sales", "turnover"],
+                                                    "kind": "currency"}},
+                         "formula": "_percent_of"},
+        "operating_margin": {"labels": ["operating margin", "operating profit margin", "ebit margin"],
+                             "kind": "percent"},
+        "ebitda_margin": {"labels": ["ebitda margin"], "kind": "percent"},
+        "net_margin": {"labels": ["net margin", "net profit margin", "net income margin"], "kind": "percent",
+                       "inputs": {"numerator": {"labels": ["net income", "net profit", "profit for the year",
+                                                           "profit after tax", "net earnings"],
+                                                "kind": "currency"},
+                                  "denominator": {"labels": ["revenue", "revenues", "total revenue",
+                                                             "net sales", "sales", "turnover"],
+                                                  "kind": "currency"}},
+                       "formula": "_percent_of"},
+        "return_on_equity": {"labels": ["return on equity", "roe", "return on average equity"],
+                             "kind": "percent"},
+        "return_on_assets": {"labels": ["return on assets", "roa", "return on average assets"],
+                             "kind": "percent"},
+        "current_ratio": {"labels": ["current ratio"], "kind": "ratio",
+                          "inputs": {"numerator": {"labels": ["total current assets", "current assets"],
+                                                   "kind": "currency"},
+                                     "denominator": {"labels": ["total current liabilities",
+                                                                "current liabilities"], "kind": "currency"}},
+                          "formula": "_ratio_of"},
+        "debt_to_equity": {"labels": ["debt to equity", "debt-to-equity", "debt/equity", "gearing",
+                                      "debt to equity ratio"], "kind": "ratio"},
+        "revenue_growth": {"labels": ["revenue growth", "sales growth", "growth in revenue"], "kind": "percent"},
+        "cet1_ratio": {"labels": ["cet1 ratio", "common equity tier 1 ratio", "cet1"], "kind": "percent"},
+        "tier_1_capital_ratio": {"labels": ["tier 1 capital ratio", "tier 1 ratio"], "kind": "percent"},
+        "total_capital_ratio": {"labels": ["total capital ratio", "capital adequacy ratio"], "kind": "percent"},
+        "leverage_ratio": {"labels": ["leverage ratio"], "kind": "percent"},
+        "liquidity_coverage_ratio": {"labels": ["liquidity coverage ratio", "lcr"], "kind": "percent"},
+        "net_interest_margin": {"labels": ["net interest margin", "nim"], "kind": "percent"},
+        "notional_amount": {"labels": ["notional amount", "notional", "principal amount", "face amount"],
+                            "kind": "currency"},
+        "interest_rate": {"labels": ["interest rate", "coupon", "coupon rate", "fixed rate"], "kind": "percent"},
+    }
+
+    FACT_IDENTIFIERS = (
+        ("isin", r"\b([A-Z]{2}[A-Z0-9]{9}\d)\b", df.isin_ok),
+        ("lei", r"\b([A-Z0-9]{18}\d{2})\b", df.lei_ok),
+        ("cusip", r"\bCUSIP\s*(?:No\.?|Number|#)?\s*[:#]?\s*([0-9A-Z*@#]{9})\b", df.cusip_ok),
+        ("iban", r"\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?)\b", df.iban_ok),
+        ("bic", r"\b(?:SWIFT|BIC)(?:\s*(?:/\s*BIC|code))?\s*[:#]?\s*([A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b", None),
+        ("ticker", r"\b(?:NYSE|NASDAQ|Nasdaq|LSE|AMEX|TSX|ASX|HKEX|SGX|Euronext|XETRA)\s*:\s*([A-Z][A-Z.]{0,5})\b", None),
+    )
+
+    FACT_ROLES = (
+        "auditor", "auditors", "independent auditor", "statutory auditor", "issuer", "borrower", "lender",
+        "guarantor", "trustee", "custodian", "account holder", "account name", "beneficiary",
+        "beneficial owner", "arranger", "registrant", "client", "counterparty", "party a", "party b",
+        "calculation agent", "dealer",
+    )
+
+    CONCLUSION_RULES = (
+        {"category": "disclaimer", "label": "Disclaimer of opinion",
+         "patterns": [r"\bdisclaimer of opinion\b", r"\bdo not express an opinion\b",
+                      r"\bunable to obtain sufficient appropriate audit evidence to provide a basis for an"]},
+        {"category": "adverse", "label": "Adverse opinion",
+         "patterns": [r"\badverse opinion\b", r"\b(?:do|does) not present fairly\b",
+                      r"\b(?:do|does) not give a true and fair view\b"]},
+        {"category": "qualified", "label": "Qualified opinion",
+         "patterns": [r"\bqualified opinion\b", r"\bexcept for the (?:possible )?effects? of\b",
+                      r"\bexcept for the matters?\b"]},
+        {"category": "unmodified", "label": "Unmodified opinion",
+         "patterns": [r"\bpresents? fairly,? in all material respects\b",
+                      r"\bgives? a true and fair view\b", r"\bunqualified opinion\b",
+                      r"\bunmodified opinion\b"]},
+    )
+
+    CONCLUSION_FLAGS = (
+        ("going_concern", r"material uncertainty related to going concern|"
+                          r"indicates? that a material uncertainty exists|"
+                          r"(?<!no )substantial doubt about (?:the [A-Za-z ]+'s|its|the company's|the group's) "
+                          r"ability to continue as a going concern"),
+        ("emphasis_of_matter", r"\bemphasis of (?:a )?matter\b"),
+        ("key_audit_matters", r"\b(?:key|critical) audit matters?\b"),
+        ("material_weakness", r"(?<!no )\bmaterial weakness(?:es)?\b"),
+        ("other_matter", r"\bother matter\b"),
+    )
+
+    # ------------------------------------------------------------------
     # MAIN ENTRY POINT
     # ------------------------------------------------------------------
 
@@ -150,6 +277,12 @@ class FinanceBlockV2(DomainBlockV2):
         """Auto-detect financial document type from content."""
         text_lower = text[:5000].lower()
 
+        # An auditor's report quotes statement captions (revenue, total
+        # assets) but is an audit report first.
+        if re.search(r"independent auditor'?s'? report|report of independent registered public accounting firm"
+                     r"|auditor'?s'? report on the|basis for (?:qualified |adverse )?opinion|disclaimer of opinion",
+                     text_lower):
+            return "audit_report"
         if any(kw in text_lower for kw in ["balance sheet", "total assets", "total liabilities", "shareholders equity"]):
             return "balance_sheet"
         if any(kw in text_lower for kw in ["income statement", "profit and loss", "p&l", "revenue", "gross profit", "net income"]):
@@ -237,7 +370,10 @@ class FinanceBlockV2(DomainBlockV2):
             "currency_pairs": self._extract_currency_pairs(text),
             "counterparties": self._extract_counterparties(text),
         }
-        financials = self._extract_financials(text)
+        facts = self._document_facts(text)
+        figures = facts["key_figures"]
+        financials = self._document_financials(text, figures, self._extract_financials(text))
+        metrics = self._document_metrics(text, figures, {}, params)
         formulas = {
             "npv": self._extract_npv(
                 params.get("cash_flows") or self._extract_cash_flows(text),
@@ -275,10 +411,11 @@ class FinanceBlockV2(DomainBlockV2):
         }
         custom_rule_hits = _fk.check_custom_rules(text)
 
-        return {
+        return self._attach_facts({
             "document_type": "unknown",
             "entities": entities,
             "financials": financials,
+            "metrics": metrics,
             "formulas": formulas,
             "regulatory_flags": regulatory_flags,
             "risk_scores": risk_scores,
@@ -289,8 +426,21 @@ class FinanceBlockV2(DomainBlockV2):
                 "extracted_at": self._timestamp(),
                 "entity_count": sum(len(v) for v in entities.values()),
                 "formula_count": sum(1 for v in formulas.values() if v and v.get("value") is not None),
+                "metric_count": len(metrics),
             },
-        }
+        }, facts)
+
+    def _percent_of(self, numerator=None, denominator=None) -> Dict[str, Any]:
+        """numerator / denominator as a percentage (margins)."""
+        if numerator is None or not denominator:
+            return {"value": None, "inputs": {}, "error": "Insufficient inputs"}
+        return {"value": round(numerator / denominator * 100, 2), "unit": "%", "confidence": 0.85}
+
+    def _ratio_of(self, numerator=None, denominator=None) -> Dict[str, Any]:
+        """numerator / denominator (coverage and liquidity ratios)."""
+        if numerator is None or not denominator:
+            return {"value": None, "inputs": {}, "error": "Insufficient inputs"}
+        return {"value": round(numerator / denominator, 4), "unit": "x", "confidence": 0.85}
 
     # ------------------------------------------------------------------
     # ENTITY EXTRACTION (private)

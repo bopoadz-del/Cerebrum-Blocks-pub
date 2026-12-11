@@ -15,6 +15,7 @@ import math
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.domain_block_v2 import DomainBlockV2
+from app.core import document_facts as df
 from app.core.schema_registry import TextContent, MedicalAnalysis
 
 from app.core.medical_knowledge import MedicalKnowledge
@@ -85,6 +86,98 @@ class MedicalBlockV2(DomainBlockV2):
 
     # ------------------------------------------------------------------
     # MAIN ENTRY POINT
+    # ------------------------------------------------------------------
+    # DOCUMENT VOCABULARY (labels only; values are read from the document)
+    # ------------------------------------------------------------------
+
+    FACT_METRICS = {
+        "bmi": {"labels": ["bmi", "body mass index"], "kind": "number", "params": ("weight_kg", "height_m")},
+        "egfr": {"labels": ["egfr", "estimated gfr", "estimated glomerular filtration rate", "gfr"],
+                 "kind": "number", "params": ("creatinine", "age", "gender")},
+        "apgar": {"labels": ["apgar", "apgar score", "5-minute apgar", "apgar at 5 minutes"], "kind": "number",
+                  "params": ("apgar",)},
+        "glasgow": {"labels": ["gcs", "glasgow coma scale", "glasgow coma score"], "kind": "number",
+                    "params": ("gcs",)},
+        "chads2_vasc": {"labels": ["cha2ds2-vasc", "cha2ds2-vasc score", "chads2-vasc", "chads-vasc"],
+                        "kind": "number"},
+        "wells_score": {"labels": ["wells score", "wells criteria"], "kind": "number"},
+        "child_pugh": {"labels": ["child-pugh", "child-pugh score", "child pugh score"], "kind": "number"},
+        "hba1c": {"labels": ["hba1c", "hemoglobin a1c", "haemoglobin a1c", "a1c", "glycated hemoglobin"],
+                  "kind": "number"},
+        "ldl_cholesterol": {"labels": ["ldl", "ldl cholesterol", "ldl-c", "ldl-cholesterol"], "kind": "number"},
+        "hdl_cholesterol": {"labels": ["hdl", "hdl cholesterol", "hdl-c"], "kind": "number"},
+        "total_cholesterol": {"labels": ["total cholesterol", "cholesterol, total"], "kind": "number"},
+        "triglycerides": {"labels": ["triglycerides", "trig"], "kind": "number"},
+        "creatinine": {"labels": ["creatinine", "serum creatinine", "scr", "creat"], "kind": "number"},
+        "glucose": {"labels": ["glucose", "fasting glucose", "fasting plasma glucose", "blood glucose", "fpg"],
+                    "kind": "number"},
+        "hemoglobin": {"labels": ["hemoglobin", "haemoglobin", "hgb", "hb"], "kind": "number"},
+        "potassium": {"labels": ["potassium", "k+"], "kind": "number"},
+        "sodium": {"labels": ["sodium", "na+"], "kind": "number"},
+        "white_cell_count": {"labels": ["wbc", "white blood cell count", "white cell count", "leukocytes"],
+                             "kind": "number"},
+        "platelets": {"labels": ["platelets", "platelet count", "plt"], "kind": "number"},
+        "inr": {"labels": ["inr", "pt/inr"], "kind": "number"},
+        "heart_rate": {"labels": ["heart rate", "pulse", "hr"], "kind": "number"},
+        "oxygen_saturation": {"labels": ["spo2", "oxygen saturation", "o2 sat", "sao2"], "kind": "percent"},
+        "temperature": {"labels": ["temperature", "temp"], "kind": "number"},
+        "respiratory_rate": {"labels": ["respiratory rate", "resp rate", "rr"], "kind": "number"},
+        "ejection_fraction": {"labels": ["ejection fraction", "lvef", "ef"], "kind": "percent"},
+        "weight": {"labels": ["weight", "body weight"], "kind": "number"},
+        "length_of_stay": {"labels": ["length of stay", "los"], "kind": "duration"},
+    }
+
+    FACT_IDENTIFIERS = (
+        ("mrn", r"\b(?:MRN|Medical Record (?:No\.?|Number)|Med Rec #)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,15})\b", None),
+        ("patient_id", r"\bPatient\s*(?:ID|No\.?|Number|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,15})\b", None),
+        ("member_id", r"\b(?:Member|Subscriber|Policy|Insurance)\s*(?:ID|No\.?|Number|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,20})\b", None),
+        ("claim_number", r"\bClaim\s*(?:No\.?|Number|ID|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,20})\b", None),
+        ("account_number", r"\b(?:Account|Acct|Encounter|Visit|FIN)\s*(?:No\.?|Number|ID|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,20})\b", None),
+        ("prior_authorization", r"\b(?:Prior Auth(?:orization)?|PA|Authorization)\s*(?:No\.?|Number|#|ID)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,20})\b", None),
+        ("npi", r"\bNPI\s*(?:No\.?|Number|#)?\s*[:#]?\s*(\d{10})\b", df.npi_ok),
+        ("icd10", r"\b(?:ICD-?10(?:-CM)?|Dx|Diagnosis(?: code)?)\s*[:#]?\s*((?:[A-TV-Z]\d{2}(?:\.[A-Z0-9]{1,4})?)(?:\s*,\s*[A-TV-Z]\d{2}(?:\.[A-Z0-9]{1,4})?)*)", None),
+        ("icd10", r"\(([A-TV-Z]\d{2}\.[A-Z0-9]{1,4})\)", None),
+        ("cpt", r"\b(?:CPT|HCPCS)(?:\s*code)?\s*[:#]?\s*(\d{5}|[A-V]\d{4})\b", None),
+        ("ndc", r"\bNDC\s*[:#]?\s*(\d{4,5}-\d{3,4}-\d{1,2})\b", None),
+        ("clinical_trial_id", r"\b(NCT\d{8})\b", None),
+    )
+    _PHI_IDENTIFIERS = ("mrn", "patient_id", "member_id", "claim_number", "account_number",
+                        "prior_authorization")
+    _CLINICIAN_ROLES = ("attending", "attending physician", "physician", "provider", "referring physician",
+                        "ordering physician", "surgeon", "consultant", "nurse", "primary care physician", "pcp",
+                        "rendering provider", "facility", "hospital", "payer", "insurer", "health plan",
+                        "pharmacy", "laboratory", "lab", "prescriber", "radiologist", "pathologist")
+
+    FACT_ROLES = ("patient", "patient name", "member", "subscriber", "guarantor", "insured",
+                  *_CLINICIAN_ROLES)
+
+    CONCLUSION_RULES = (
+        {"category": "deceased", "label": "Patient deceased",
+         "patterns": [r"\b(?:patient )?(?:expired|deceased|pronounced dead)\b", r"\bdischarge disposition\s*:\s*expired\b"]},
+        {"category": "claim_denied", "label": "Claim / authorization denied",
+         "patterns": [r"\b(?:claim|request|authori[sz]ation|service)\b[^.]{0,60}\b(?:is|has been|was) denied\b",
+                      r"\bdenial reason\b", r"\bnot medically necessary\b"]},
+        {"category": "claim_approved", "label": "Claim / authorization approved",
+         "patterns": [r"\b(?:claim|request|authori[sz]ation|service)\b[^.]{0,60}\b(?:is|has been|was) approved\b",
+                      r"\bauthori[sz]ation (?:status\s*:\s*)?approved\b"]},
+        {"category": "transferred", "label": "Transferred",
+         "patterns": [r"\btransferred to\b", r"\bdischarge disposition\s*:\s*transfer"]},
+        {"category": "admitted", "label": "Admitted",
+         "patterns": [r"\b(?:was |is |will be )?admitted to\b", r"\bdisposition\s*:\s*admit"]},
+        {"category": "discharged_home", "label": "Discharged home",
+         "patterns": [r"\bdischarged (?:to )?home\b", r"\bdischarge disposition\s*:\s*home\b",
+                      r"\bdischarged in (?:good|stable|satisfactory) condition\b"]},
+        {"category": "normal_findings", "label": "No acute / normal findings",
+         "patterns": [r"\bno acute (?:abnormality|findings?|process|disease|intracranial)\b",
+                      r"\b(?:within normal limits|unremarkable study|normal study)\b"]},
+    )
+
+    CONCLUSION_FLAGS = (
+        ("critical_value", r"\bcritical (?:value|result)\b"),
+        ("readmission", r"\breadmi(?:tted|ssion)\b"),
+        ("follow_up", r"\bfollow[- ]up (?:in|with|appointment)\b"),
+    )
+
     # ------------------------------------------------------------------
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
@@ -265,6 +358,7 @@ class MedicalBlockV2(DomainBlockV2):
 
     def _build_analysis(self, text: str, params: Dict) -> Dict:
         """Run all extraction passes and return a working dict."""
+        self._redacting_phi = bool(params.get("redact_phi", self.default_config["redact_phi"]))
         entities = {
             "patient_id": self._extract_patient_id(text),
             "dob": self._extract_dates_of_birth(text),
@@ -298,8 +392,15 @@ class MedicalBlockV2(DomainBlockV2):
         )
         custom_rule_hits = self._request_knowledge.check_custom_rules(text)
         document_date = self._extract_document_date(text)
+        if document_date and self._redacting_phi:
+            # dates tied to a patient are PHI; the year alone is not
+            year = re.search(r"\b(?:19|20)\d{2}\b", document_date)
+            document_date = year.group(0) if year else "REDACTED"
 
-        return {
+        facts = self._phi_safe_facts(self._document_facts(text), params)
+        clinical_metrics = self._document_metrics(text, facts["key_figures"], clinical_metrics, params)
+
+        return self._attach_facts({
             "document_type": "unknown",
             "entities": entities,
             "clinical_metrics": clinical_metrics,
@@ -316,11 +417,41 @@ class MedicalBlockV2(DomainBlockV2):
                 "document_date": document_date,
                 "phi_redacted": params.get("redact_phi", self.default_config["redact_phi"]),
             },
-        }
+        }, facts)
 
     # ------------------------------------------------------------------
     # PHI-SAFE HELPERS
     # ------------------------------------------------------------------
+
+    def _phi_safe_facts(self, facts: Dict[str, Any], params: Dict) -> Dict[str, Any]:
+        """With PHI redaction on (the default), patient identifiers, patient
+        names, dates and the conclusion's own sentence do not leave the block;
+        clinical codes, clinicians, facilities and payers do."""
+        if not params.get("redact_phi", self.default_config["redact_phi"]):
+            return facts
+        identifiers = {}
+        for kind, values in facts["identifiers"].items():
+            if kind in self._PHI_IDENTIFIERS or kind.endswith("_number") and kind not in ("npi",):
+                identifiers[kind] = [{"value": "REDACTED", "count": len(values), "redacted": True}]
+            else:
+                identifiers[kind] = values
+        clinicians = set(self._CLINICIAN_ROLES)
+        parties = []
+        for party in facts["parties"]:
+            roles = set(party.get("roles") or [])
+            if roles & clinicians or (party.get("source") == "organisation" and not roles):
+                parties.append(party)
+            else:
+                parties.append({"name": "REDACTED", "role": party.get("role"), "roles": party.get("roles", []),
+                                "source": party.get("source"), "redacted": True})
+        figures = [f for f in facts["key_figures"]
+                   if f.get("kind") != "date"
+                   and not re.search(r"\b(?:birth|dob|age|born|zip|postcode|phone|ssn)\b", f["label"], re.IGNORECASE)]
+        conclusion = facts.get("conclusion")
+        if conclusion:
+            conclusion = {**conclusion, "statement": "REDACTED"}
+        return {**facts, "identifiers": identifiers, "parties": parties, "key_figures": figures,
+                "conclusion": conclusion}
 
     def _redacted_entity(self, entity_type: str, original_format: str = "", count: int = 1) -> Dict:
         """Return a redacted PHI entity placeholder."""
@@ -333,6 +464,14 @@ class MedicalBlockV2(DomainBlockV2):
             "context": "",
             "metadata": {"redacted": True},
         }
+
+    def _entity_context(self, text: str, start: int, end: int) -> str:
+        """The text around an entity, unless PHI is being redacted: the
+        neighbouring words of a clinical document are often the patient's
+        name, record number or dates."""
+        if getattr(self, "_redacting_phi", True):
+            return ""
+        return text[max(0, start):end]
 
     def _phi_context(self, text: str, start: int, end: int, radius: int = 0) -> str:
         """Return empty context for PHI fields (no leakage)."""
@@ -382,7 +521,7 @@ class MedicalBlockV2(DomainBlockV2):
                     "type": "icd10",
                     "value": code,
                     "confidence": 0.9,
-                    "context": text[max(0, match.start() - 30):match.end() + 30],
+                    "context": self._entity_context(text, match.start() - 30, match.end() + 30),
                 })
 
         # Common diagnoses
@@ -400,7 +539,7 @@ class MedicalBlockV2(DomainBlockV2):
                     "type": "diagnosis",
                     "value": dx,
                     "confidence": 0.8,
-                    "context": text[max(0, idx - 30):idx + len(dx) + 30],
+                    "context": self._entity_context(text, idx - 30, idx + len(dx) + 30),
                 })
 
         return self._deduplicate_entities(found)
@@ -434,7 +573,7 @@ class MedicalBlockV2(DomainBlockV2):
                     "type": "medication",
                     "value": med,
                     "confidence": 0.9,
-                    "context": text[max(0, start - 20):end + 60],
+                    "context": self._entity_context(text, start - 20, end + 60),
                     "metadata": metadata,
                 })
 
@@ -447,7 +586,7 @@ class MedicalBlockV2(DomainBlockV2):
                     "type": "medication",
                     "value": name,
                     "confidence": 0.75,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
+                    "context": self._entity_context(text, match.start() - 20, match.end() + 20),
                     "metadata": {"dose": match.group(2), "frequency": match.group(3)},
                 })
 
@@ -464,7 +603,7 @@ class MedicalBlockV2(DomainBlockV2):
                 "type": "allergy",
                 "value": "No known drug allergies",
                 "confidence": 0.95,
-                "context": text[max(0, text_lower.find("nkda") - 20):text_lower.find("nkda") + 30] if "nkda" in text_lower else "",
+                "context": self._entity_context(text, text_lower.find("nkda") - 20, text_lower.find("nkda") + 30) if "nkda" in text_lower else "",
             })
 
         # Allergy list pattern
@@ -477,7 +616,7 @@ class MedicalBlockV2(DomainBlockV2):
                         "type": "allergy",
                         "value": item,
                         "confidence": 0.85,
-                        "context": text[max(0, match.start() - 20):match.end() + 20],
+                        "context": self._entity_context(text, match.start() - 20, match.end() + 20),
                     })
 
         return self._deduplicate_entities(found)
@@ -502,7 +641,7 @@ class MedicalBlockV2(DomainBlockV2):
                     "type": vital_type,
                     "value": match.group(1),
                     "confidence": 0.9,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
+                    "context": self._entity_context(text, match.start() - 20, match.end() + 20),
                 })
 
         return found
@@ -535,7 +674,7 @@ class MedicalBlockV2(DomainBlockV2):
                     "type": "procedure",
                     "value": kw,
                     "confidence": 0.8,
-                    "context": text[max(0, idx - 30):idx + len(kw) + 30],
+                    "context": self._entity_context(text, idx - 30, idx + len(kw) + 30),
                 })
 
         return self._deduplicate_entities(found)
@@ -554,7 +693,7 @@ class MedicalBlockV2(DomainBlockV2):
                     "type": "provider",
                     "value": f"{name} ({cred})",
                     "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
+                    "context": self._entity_context(text, match.start() - 20, match.end() + 20),
                     "metadata": {"credential": cred},
                 })
 
@@ -581,7 +720,7 @@ class MedicalBlockV2(DomainBlockV2):
                     "type": "facility",
                     "value": name,
                     "confidence": 0.8,
-                    "context": text[max(0, match.start() - 30):match.end() + 30],
+                    "context": self._entity_context(text, match.start() - 30, match.end() + 30),
                 })
 
         return self._deduplicate_entities(found)

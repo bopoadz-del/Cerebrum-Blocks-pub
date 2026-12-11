@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from datetime import datetime, date
 
 from app.core.domain_block_v2 import DomainBlockV2
+from app.core import document_facts as df
 from app.core.schema_registry import TextContent, HotelAnalysis
 
 from app.core.hotel_knowledge import HotelKnowledge
@@ -80,6 +81,112 @@ class HotelBlockV2(DomainBlockV2):
 
     # ------------------------------------------------------------------
     # MAIN ENTRY POINT
+    # ------------------------------------------------------------------
+    # DOCUMENT VOCABULARY (labels only; values are read from the document)
+    # ------------------------------------------------------------------
+
+    FACT_FINANCIALS = {
+        "total_revenue": {"labels": ["total revenue", "total hotel revenue", "total operating revenue",
+                                     "total sales", "total revenues"], "kind": "currency"},
+        "room_revenue": {"labels": ["room revenue", "rooms revenue", "room sales", "accommodation revenue",
+                                    "rooms department revenue"], "kind": "currency"},
+        "f_b_revenue": {"labels": ["f&b revenue", "food and beverage revenue", "food & beverage revenue",
+                                   "food and beverage", "food & beverage", "f&b"], "kind": "currency"},
+        "other_revenue": {"labels": ["other revenue", "other operated departments", "miscellaneous revenue",
+                                     "other income"], "kind": "currency"},
+        "taxes": {"labels": ["taxes", "tax", "vat", "occupancy tax", "city tax", "tourism levy"], "kind": "currency"},
+        "total_charges": {"labels": ["total charges", "balance due", "amount due", "total amount", "folio total",
+                                     "grand total"], "kind": "currency"},
+    }
+
+    _HOTEL_INPUT_PARAMS = ("total_revenue", "room_revenue", "rooms_sold", "total_rooms", "gross_profit",
+                           "no_shows", "cancellations", "total_bookings", "walk_ins", "total_arrivals")
+    _ROOM_REVENUE = {"labels": ["room revenue", "rooms revenue", "room sales", "accommodation revenue"],
+                     "kind": "currency"}
+    _ROOMS_SOLD = {"labels": ["rooms sold", "room nights sold", "occupied rooms", "rooms occupied",
+                              "room nights"], "kind": "count"}
+    # Room nights available in the period (not the hotel's key count: a
+    # monthly RevPAR divides by available room nights).
+    _ROOMS_AVAILABLE = {"labels": ["rooms available", "available rooms", "available room nights",
+                                   "room nights available"], "kind": "count"}
+    _BOOKINGS = {"labels": ["total bookings", "total reservations", "reservations", "bookings"], "kind": "count"}
+
+    FACT_METRICS = {
+        "adr": {"labels": ["adr", "average daily rate", "average room rate", "arr", "average rate"],
+                "kind": "currency", "params": _HOTEL_INPUT_PARAMS,
+                "inputs": {"revenue": _ROOM_REVENUE, "rooms_sold": _ROOMS_SOLD}},
+        "revpar": {"labels": ["revpar", "revenue per available room", "rev par"], "kind": "currency",
+                   "params": _HOTEL_INPUT_PARAMS,
+                   "inputs": {"revenue": _ROOM_REVENUE, "total_rooms": _ROOMS_AVAILABLE}},
+        "occupancy_rate": {"labels": ["occupancy", "occupancy rate", "occupancy %", "occ", "occ %",
+                                      "room occupancy"], "kind": "percent", "params": _HOTEL_INPUT_PARAMS,
+                           "inputs": {"rooms_sold": _ROOMS_SOLD, "total_rooms": _ROOMS_AVAILABLE},
+                           "formula": "_extract_occupancy"},
+        "goppar": {"labels": ["goppar", "gross operating profit per available room"], "kind": "currency",
+                   "params": _HOTEL_INPUT_PARAMS,
+                   "inputs": {"gross_profit": {"labels": ["gross operating profit", "gop"], "kind": "currency"},
+                              "total_rooms": _ROOMS_AVAILABLE}},
+        "length_of_stay": {"labels": ["average length of stay", "alos", "length of stay", "nights"],
+                           "kind": "number", "params": _HOTEL_INPUT_PARAMS},
+        "no_show_rate": {"labels": ["no-show rate", "no show rate", "no-show %"], "kind": "percent",
+                         "params": _HOTEL_INPUT_PARAMS,
+                         "inputs": {"no_shows": {"labels": ["no-shows", "no shows"], "kind": "count"},
+                                    "total_bookings": _BOOKINGS}},
+        "cancellation_rate": {"labels": ["cancellation rate", "cancellation %"], "kind": "percent",
+                              "params": _HOTEL_INPUT_PARAMS,
+                              "inputs": {"cancellations": {"labels": ["cancellations", "cancelled bookings"],
+                                                           "kind": "count"},
+                                         "total_bookings": _BOOKINGS}},
+        "walk_in_rate": {"labels": ["walk-in rate", "walk in rate"], "kind": "percent",
+                         "params": _HOTEL_INPUT_PARAMS, "formula": "_extract_walk_ins",
+                         "inputs": {"walk_ins": {"labels": ["walk-ins", "walk ins"], "kind": "count"},
+                                    "total_arrivals": {"labels": ["total arrivals", "arrivals"], "kind": "count"}}},
+        "gop_margin": {"labels": ["gop margin", "gop %", "gross operating profit margin"], "kind": "percent"},
+        "trevpar": {"labels": ["trevpar", "total revenue per available room"], "kind": "currency"},
+        "guest_satisfaction": {"labels": ["guest satisfaction", "guest satisfaction score", "gss", "review score",
+                                          "overall satisfaction"], "kind": "number"},
+        "rgi": {"labels": ["rgi", "revpar index", "revenue generation index"], "kind": "number"},
+    }
+
+    FACT_IDENTIFIERS = (
+        ("confirmation_number", r"\bConfirmation\s*(?:No\.?|Number|#|Code)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,20})\b", None),
+        ("reservation_number", r"\b(?:Reservation|Booking)\s*(?:No\.?|Number|#|ID|Ref(?:erence)?)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,20})\b", None),
+        ("folio_number", r"\bFolio\s*(?:No\.?|Number|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,20})\b", None),
+        ("invoice_number", r"\bInvoice\s*(?:No\.?|Number|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,20})\b", None),
+        ("loyalty_number", r"\b(?:Loyalty|Member(?:ship)?|Rewards)\s*(?:No\.?|Number|#|ID)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,20})\b", None),
+        ("room_number", r"\bRoom\s*(?:No\.?|Number|#)?\s*[:#]\s*(\d{2,5}[A-Z]?)\b", None),
+        ("vat_number", r"\b(?:VAT|Tax|TRN|GST)\s*(?:Reg(?:istration)?\.?\s*)?(?:No\.?|Number|ID|#)\s*[:#]?\s*([A-Z]{0,2}\d[\d ]{6,15}\d)\b", None),
+    )
+
+    FACT_ROLES = (
+        "guest", "guest name", "hotel", "property", "management company", "operator", "owner", "franchisor",
+        "franchisee", "travel agent", "agent", "company", "booked by", "billing to", "inspector", "auditor",
+        "general manager", "brand",
+    )
+
+    CONCLUSION_RULES = (
+        {"category": "failed", "label": "Inspection / audit failed",
+         "patterns": [r"\b(?:inspection|audit|assessment) (?:result|outcome)?\s*:?\s*(?:fail(?:ed)?|unsatisfactory|not met)\b",
+                      r"\bfailed (?:the )?(?:inspection|audit|assessment)\b", r"\bdowngraded\b"]},
+        {"category": "conditional_pass", "label": "Conditional pass",
+         "patterns": [r"\bconditional(?:ly)? pass(?:ed)?\b", r"\bpass(?:ed)? with conditions\b"]},
+        {"category": "passed", "label": "Inspection / audit passed",
+         "patterns": [r"\b(?:inspection|audit|assessment) (?:result|outcome)?\s*:?\s*(?:pass(?:ed)?|satisfactory|met)\b",
+                      r"\bpassed (?:the )?(?:inspection|audit|assessment)\b", r"\b(?:star rating|grading) (?:is |was )?(?:confirmed|awarded|retained)\b"]},
+        {"category": "cancelled", "label": "Booking cancelled",
+         "patterns": [r"\b(?:reservation|booking) (?:has been |was |is )?cancell?ed\b"]},
+        {"category": "no_show", "label": "No-show",
+         "patterns": [r"\bmarked as (?:a )?no-?show\b", r"\bguest (?:was a )?no-?show\b"]},
+        {"category": "confirmed", "label": "Booking confirmed",
+         "patterns": [r"\b(?:reservation|booking) (?:is |has been |was )?confirmed\b", r"\bbooking confirmation\b"]},
+    )
+
+    CONCLUSION_FLAGS = (
+        ("chargeback", r"\bchargeback\b"),
+        ("overbooked", r"\boverbook(?:ed|ing)\b"),
+        ("health_violation", r"\b(?:health|hygiene|fire safety) (?:violation|breach|non-?compliance)\b"),
+    )
+
     # ------------------------------------------------------------------
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
@@ -249,7 +356,8 @@ class HotelBlockV2(DomainBlockV2):
             "loyalty_numbers": self._extract_loyalty_numbers(text),
             "ota_names": self._extract_ota_names(text),
         }
-        financials = self._extract_financials(text)
+        facts = self._document_facts(text)
+        financials = self._document_financials(text, facts["key_figures"], self._extract_financials(text))
         metrics = self._calculate_metrics(text, params, financials)
         compliance_flags = {
             "pci_dss": self._check_pci_dss(text),
@@ -268,7 +376,9 @@ class HotelBlockV2(DomainBlockV2):
         custom_rule_hits = _hk.check_custom_rules(text)
         hotel_name = self._extract_hotel_name(text)
 
-        return {
+        metrics = self._document_metrics(text, facts["key_figures"], metrics, params)
+
+        return self._attach_facts({
             "document_type": "unknown",
             "entities": entities,
             "metrics": metrics,
@@ -284,7 +394,7 @@ class HotelBlockV2(DomainBlockV2):
                 "metric_count": sum(1 for v in metrics.values() if v and v.get("value") is not None),
                 "hotel_name": hotel_name,
             },
-        }
+        }, facts)
 
     # ------------------------------------------------------------------
     # ENTITY EXTRACTION (private)

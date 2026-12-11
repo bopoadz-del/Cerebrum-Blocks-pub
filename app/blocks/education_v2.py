@@ -13,6 +13,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.core.domain_block_v2 import DomainBlockV2
+from app.core import document_facts as df
 from app.core.schema_registry import TextContent, EducationAnalysis
 from app.core.education_types import RiskScore
 
@@ -76,6 +77,116 @@ class EducationBlockV2(DomainBlockV2):
 
     # ------------------------------------------------------------------
     # MAIN ENTRY POINT
+    # ------------------------------------------------------------------
+    # DOCUMENT VOCABULARY (labels only; values are read from the document)
+    # ------------------------------------------------------------------
+
+    FACT_METRICS = {
+        "gpa": {"labels": ["gpa", "cumulative gpa", "grade point average", "cgpa", "term gpa", "overall gpa",
+                           "semester gpa"], "kind": "number",
+                "inputs": {"grade_points": {"labels": ["grade points", "quality points", "total grade points"],
+                                            "kind": "number"},
+                           "credit_hours": {"labels": ["gpa hours", "gpa credits", "credits attempted for gpa",
+                                                       "quality hours"], "kind": "number"}}},
+        "completion_rate": {"labels": ["completion rate", "course completion rate", "credit completion rate",
+                                       "pace"], "kind": "percent",
+                            "inputs": {"completed_credits": {"labels": ["credits earned", "earned credits",
+                                                                        "earned hours", "credits completed"],
+                                                             "kind": "number"},
+                                       "attempted_credits": {"labels": ["credits attempted", "attempted credits",
+                                                                        "attempted hours"], "kind": "number"}}},
+        "retention_rate": {"labels": ["retention rate", "first-year retention rate", "freshman retention rate",
+                                      "full-time retention rate", "persistence rate"], "kind": "percent",
+                           "inputs": {"returned_students": {"labels": ["returning students", "students retained"],
+                                                            "kind": "number"},
+                                      "previous_cohort": {"labels": ["entering cohort", "fall cohort", "cohort size"],
+                                                          "kind": "number"}}},
+        "graduation_rate": {"labels": ["graduation rate", "six-year graduation rate", "6-year graduation rate",
+                                       "four-year graduation rate", "4-year graduation rate", "150% graduation rate",
+                                       "completion rate within 150% of normal time"], "kind": "percent",
+                            "inputs": {"graduated": {"labels": ["graduates", "students graduated", "completers"],
+                                                     "kind": "number"},
+                                       "started": {"labels": ["entering cohort", "cohort size", "adjusted cohort"],
+                                                   "kind": "number"}}},
+        "student_faculty_ratio": {"labels": ["student-faculty ratio", "student to faculty ratio",
+                                             "student/faculty ratio", "student-to-faculty ratio",
+                                             "pupil-teacher ratio"], "kind": "ratio",
+                                  "inputs": {"total_students": {"labels": ["total enrollment", "total enrolment",
+                                                                           "total students", "headcount enrollment",
+                                                                           "enrolled students"], "kind": "number"},
+                                             "total_faculty": {"labels": ["full-time faculty", "total faculty",
+                                                                          "instructional faculty", "faculty fte",
+                                                                          "faculty"], "kind": "number"}}},
+        "average_class_size": {"labels": ["average class size", "mean class size", "average section size"],
+                               "kind": "number"},
+        "tuition_per_credit": {"labels": ["tuition per credit", "tuition per credit hour", "per credit hour",
+                                          "cost per credit"], "kind": "currency",
+                               "inputs": {"total_tuition": {"labels": ["total tuition", "tuition charged",
+                                                                       "tuition"], "kind": "currency"},
+                                          "credits": {"labels": ["credits billed", "billed credits",
+                                                                 "credit hours billed", "credit hours"],
+                                                      "kind": "number"}}},
+        "aid_percentage": {"labels": ["percent receiving aid", "students receiving financial aid",
+                                      "financial aid recipients", "aid percentage",
+                                      "percentage of students receiving aid"], "kind": "percent",
+                           "inputs": {"aid_received": {"labels": ["total aid", "financial aid", "aid awarded",
+                                                                  "grants and scholarships"], "kind": "currency"},
+                                      "total_cost": {"labels": ["cost of attendance", "total cost", "total charges"],
+                                                     "kind": "currency"}}},
+        "total_enrollment": {"labels": ["total enrollment", "total enrolment", "headcount enrollment",
+                                        "fall enrollment", "enrolled students", "total students"], "kind": "number"},
+        "acceptance_rate": {"labels": ["acceptance rate", "admit rate", "admission rate"], "kind": "percent"},
+        "credits_earned": {"labels": ["credits earned", "earned credits", "earned hours", "total credits earned"],
+                           "kind": "number"},
+    }
+
+    FACT_IDENTIFIERS = (
+        ("student_id", r"\b(?:Student|Learner|Pupil)\s*(?:ID|No\.?|Number|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,14})\b", None),
+        ("course_code", r"\b([A-Z]{2,4}[ -]?\d{3,4}[A-Z]?)\b(?=\s+[A-Z][a-z]|\s*[|\t]|\s{2,}|\s*[-–:]\s)", None),
+        ("cip_code", r"\bCIP\s*(?:Code)?\s*[:#]?\s*(\d{2}\.\d{4})\b", None),
+        ("ope_id", r"\bOPE\s*ID\s*[:#]?\s*(\d{6,8})\b", None),
+        ("ipeds_unit_id", r"\b(?:IPEDS\s*)?Unit\s*ID\s*[:#]?\s*(\d{6})\b", None),
+        ("transcript_number", r"\bTranscript\s*(?:No\.?|Number|ID|#)\s*[:#]?\s*([A-Z0-9-]{4,20})\b", None),
+    )
+
+    FACT_ROLES = (
+        "student", "student name", "institution", "school", "university", "college", "instructor", "professor",
+        "teacher", "advisor", "adviser", "academic advisor", "registrar", "dean", "provost", "principal",
+        "program director", "programme director", "accrediting agency", "accreditor", "commission",
+        "evaluator", "team chair", "examiner", "external examiner", "issued by", "prepared by",
+    )
+
+    CONCLUSION_RULES = (
+        {"category": "accreditation_withdrawn", "label": "Accreditation withdrawn",
+         "patterns": [r"\b(?:withdr[ae]w(?:n)?|terminat(?:e|ed|ion of)|revok(?:e|ed)) (?:the )?(?:institution's )?accreditation\b",
+                      r"\baccreditation (?:is|was|has been) (?:withdrawn|terminated|revoked)\b"]},
+        {"category": "show_cause", "label": "Show cause",
+         "patterns": [r"\bshow cause\b"]},
+        {"category": "probation", "label": "Placed on probation",
+         "patterns": [r"\b(?:placed|place|remains?|continued?|continuing)\b[^.]{0,80}?\bon (?:academic )?probation\b",
+                      r"\b(?:academic )?probation (?:status|is imposed)\b"]},
+        {"category": "warning", "label": "Warning issued",
+         "patterns": [r"\b(?:placed|place|remains?|continued?)\b[^.]{0,80}?\bon warning\b",
+                      r"\b(?:issued|issue) (?:a )?warning\b"]},
+        {"category": "dismissed", "label": "Academic dismissal",
+         "patterns": [r"\b(?:academically )?dismissed from the (?:university|college|institution|program|programme)\b",
+                      r"\bacademic dismissal\b"]},
+        {"category": "accreditation_reaffirmed", "label": "Accreditation reaffirmed / granted",
+         "patterns": [r"\b(?:reaffirm(?:ed)?|continu(?:e|ed)|grant(?:ed)?|award(?:ed)?)\s+(?:the institution's |initial |full )?accreditation\b",
+                      r"\baccreditation (?:is|was|has been) (?:reaffirmed|continued|granted|renewed)\b"]},
+        {"category": "degree_conferred", "label": "Degree conferred",
+         "patterns": [r"\bdegree (?:conferred|awarded)\b", r"\bconferred (?:the degree|upon)\b",
+                      r"\bhas (?:satisfactorily )?completed (?:all )?(?:the )?requirements for the degree\b"]},
+        {"category": "good_standing", "label": "Good academic standing",
+         "patterns": [r"\b(?:in )?good (?:academic )?standing\b", r"\bdean'?s list\b"]},
+    )
+
+    CONCLUSION_FLAGS = (
+        ("monitoring_report", r"\bmonitoring report\b"),
+        ("follow_up_visit", r"\bfollow-?up (?:visit|report)\b"),
+        ("financial_responsibility", r"\bfinancial responsibility\b"),
+    )
+
     # ------------------------------------------------------------------
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
@@ -243,7 +354,10 @@ class EducationBlockV2(DomainBlockV2):
         }
         custom_rule_hits = _rk.check_custom_rules(text)
 
-        return {
+        facts = self._document_facts(text)
+        metrics = self._document_metrics(text, facts["key_figures"], metrics, params)
+
+        return self._attach_facts({
             "document_type": "unknown",
             "entities": entities,
             "metrics": metrics,
@@ -259,7 +373,7 @@ class EducationBlockV2(DomainBlockV2):
                 "metric_count": sum(1 for v in metrics.values() if v and v.get("value") not in (None, [], "")),
                 "institution_name": self._extract_institution_name(text),
             },
-        }
+        }, facts)
 
     def _extract_institution_name(self, text: str) -> Optional[str]:
         """Best-effort extraction of institution name."""

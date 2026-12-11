@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from app.core.typed_block import TypedBlock
 from app.core.schema_registry import TextContent
 from app.core.confidence import assess_extraction_confidence
+from app.core import document_facts as _facts
 
 
 class DomainBlockV2(TypedBlock):
@@ -23,6 +24,117 @@ class DomainBlockV2(TypedBlock):
 
     input_schema = TextContent
     accepted_input_types = ["TextContent", "PDFContent"]
+
+    # Domain vocabulary for the structural reader (app.core.document_facts).
+    # Each block names its standard metrics (with the labels documents use
+    # for them, the kind of value, and, where the block computes the metric,
+    # the labels of the computation's inputs), its identifier formats, its
+    # party roles and its standard conclusion wording. The values themselves
+    # always come from the document.
+    FACT_METRICS: Dict[str, Dict[str, Any]] = {}
+    FACT_FINANCIALS: Dict[str, Dict[str, Any]] = {}
+    FACT_IDENTIFIERS: tuple = ()
+    FACT_ROLES: tuple = ()
+    CONCLUSION_RULES: tuple = ()
+    CONCLUSION_FLAGS: tuple = ()
+
+    def _document_facts(self, text: str) -> Dict[str, Any]:
+        """Figures, identifiers, parties and the conclusion the document states."""
+        figures = _facts.extract_figures(text)
+        return {
+            "key_figures": figures,
+            "identifiers": _facts.extract_identifiers(text, self.FACT_IDENTIFIERS),
+            "parties": _facts.extract_parties(text, self.FACT_ROLES),
+            "conclusion": _facts.classify_conclusion(
+                text, self.CONCLUSION_RULES, self.CONCLUSION_FLAGS),
+        }
+
+    def _stated(self, text: str, figures: List[Dict[str, Any]],
+                spec: Dict[str, Any]) -> Any:
+        """The document's own figure for one vocabulary entry, or None."""
+        labels = spec.get("labels") or ()
+        kind = spec.get("kind", "number")
+        fig = _facts.find_metric(figures, labels, kind) or _facts.find_near(text, labels, kind)
+        if fig is None and spec.get("loss_labels"):
+            # "Net loss: 2.3m" states a negative net income.
+            loss = spec["loss_labels"]
+            fig = _facts.find_metric(figures, loss, kind) or _facts.find_near(text, loss, kind)
+            if fig is not None and isinstance(fig["value"], (int, float)) and fig["value"] > 0:
+                fig = {**fig, "value": -fig["value"]}
+        return fig
+
+    def _document_metrics(self, text: str, figures: List[Dict[str, Any]],
+                          computed: Dict[str, Any], params: Dict) -> Dict[str, Any]:
+        """Merge the block's metrics with what the document states.
+
+        A metric the caller computed from explicit params stays as computed.
+        Otherwise the document's stated value is used; failing that, a metric
+        whose inputs the document states is computed from them with the
+        block's own formula. A metric neither stated nor computable keeps its
+        "insufficient inputs" answer.
+        """
+        out = dict(computed)
+        for name, spec in self.FACT_METRICS.items():
+            current = out.get(name)
+            from_caller = bool(params.get(name)) or any(
+                params.get(p) is not None for p in spec.get("params", ()))
+            if (isinstance(current, dict) and current.get("value") is not None
+                    and (from_caller or not spec.get("labels"))):
+                current.setdefault("source", "params" if from_caller else "computed")
+                continue
+            stated = self._stated(text, figures, spec) if spec.get("labels") else None
+            if stated is not None:
+                out[name] = _facts.metric_entry(name, stated)
+                continue
+            inputs = spec.get("inputs") or {}
+            formula = getattr(self, spec.get("formula", f"_extract_{name}"), None)
+            if inputs and callable(formula):
+                kwargs = {}
+                for arg, arg_spec in inputs.items():
+                    if arg_spec.get("param") and params.get(arg_spec["param"]) is not None:
+                        kwargs[arg] = params[arg_spec["param"]]
+                        continue
+                    fig = self._stated(text, figures, arg_spec)
+                    if fig is not None:
+                        kwargs[arg] = fig["value"]
+                if kwargs and all(arg in kwargs or arg_spec.get("optional")
+                                  for arg, arg_spec in inputs.items()):
+                    result = formula(**kwargs)
+                    if isinstance(result, dict) and result.get("value") is not None:
+                        result.setdefault("name", name)
+                        result["source"] = "computed_from_document"
+                        result["inputs"] = dict(kwargs)
+                        out[name] = result
+                        continue
+            if isinstance(current, dict) and current.get("value") is not None:
+                current.setdefault("source", "computed")
+        return out
+
+    def _document_financials(self, text: str, figures: List[Dict[str, Any]],
+                             financials: Dict[str, Any]) -> Dict[str, Any]:
+        """Headline amounts as the document states them (label/value lines,
+        tables, prose), falling back to the block's own label scan."""
+        out = dict(financials)
+        for name, spec in self.FACT_FINANCIALS.items():
+            fig = self._stated(text, figures, spec)
+            if fig is None:
+                out.setdefault(name, None)
+            elif isinstance(out.get(name), dict):
+                # blocks that report each amount as an entry keep that shape
+                out[name] = _facts.metric_entry(name, fig)
+            else:
+                out[name] = fig["value"]
+        return out
+
+    def _attach_facts(self, result: Dict[str, Any], facts: Dict[str, Any]) -> Dict[str, Any]:
+        """Put the structural reading into the declared output fields."""
+        result["key_figures"] = facts["key_figures"]
+        result["identifiers"] = facts["identifiers"]
+        result["parties"] = facts["parties"]
+        if facts.get("conclusion"):
+            result["conclusion"] = facts["conclusion"]
+        result.setdefault("metadata", {})["figure_count"] = len(facts["key_figures"])
+        return result
 
     def _extract_text(self, input_data: Any) -> str:
         """Extract text from dict/string/PDFContent/TextContent."""

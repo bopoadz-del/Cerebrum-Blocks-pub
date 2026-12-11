@@ -13,6 +13,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.core.domain_block_v2 import DomainBlockV2
+from app.core import document_facts as df
 from app.core.schema_registry import TextContent, AviationAnalysis
 from app.core.aviation_types import RiskScore
 
@@ -76,6 +77,111 @@ class AviationBlockV2(DomainBlockV2):
 
     # ------------------------------------------------------------------
     # MAIN ENTRY POINT
+    # ------------------------------------------------------------------
+    # DOCUMENT VOCABULARY (labels only; values are read from the document)
+    # ------------------------------------------------------------------
+
+    FACT_METRICS = {
+        "utilization_rate": {"labels": ["utilization", "utilisation", "utilization rate", "utilisation rate",
+                                        "aircraft utilization", "fleet utilization", "average daily utilization"],
+                             "kind": "number",
+                             "inputs": {"flight_hours": {"labels": ["flight hours", "block hours", "hours flown",
+                                                                    "total flight hours"], "kind": "number"},
+                                        "available_hours": {"labels": ["available hours", "hours available"],
+                                                            "kind": "number"}}},
+        "dispatch_reliability": {"labels": ["dispatch reliability", "technical dispatch reliability",
+                                            "operational reliability", "tdr"], "kind": "percent",
+                                 "inputs": {"dispatched_flights": {"labels": ["dispatched flights",
+                                                                              "flights dispatched"], "kind": "number"},
+                                            "scheduled_flights": {"labels": ["scheduled flights", "scheduled departures",
+                                                                             "flights scheduled"], "kind": "number"}}},
+        "on_time_performance": {"labels": ["on-time performance", "on time performance", "otp",
+                                           "on-time departures", "on-time arrivals", "punctuality"], "kind": "percent",
+                                "inputs": {"on_time": {"labels": ["on-time flights", "flights on time",
+                                                                  "on-time departures (count)"], "kind": "number"},
+                                           "total": {"labels": ["scheduled flights", "total flights", "flights operated",
+                                                                "departures"], "kind": "number"}}},
+        "mtbf": {"labels": ["mtbf", "mean time between failures", "mtbur", "mean time between unscheduled removals"],
+                 "kind": "number",
+                 "inputs": {"total_hours": {"labels": ["flight hours", "operating hours", "total hours",
+                                                       "fleet hours"], "kind": "number"},
+                            "failures": {"labels": ["failures", "unscheduled removals", "component failures"],
+                                         "kind": "number"}}},
+        "mttr": {"labels": ["mttr", "mean time to repair"], "kind": "number"},
+        "fuel_burn_per_hour": {"labels": ["fuel burn per hour", "fuel burn", "average fuel burn", "fuel flow"],
+                               "kind": "number",
+                               "inputs": {"total_fuel": {"labels": ["fuel uplift", "total fuel", "fuel used",
+                                                                    "fuel consumed", "trip fuel"], "kind": "number"},
+                                          "flight_hours": {"labels": ["flight time", "flight hours", "block time"],
+                                                           "kind": "number"}}},
+        "payload_utilization": {"labels": ["payload utilization", "payload utilisation", "load factor",
+                                           "passenger load factor", "cargo load factor"], "kind": "percent",
+                                "inputs": {"actual_payload": {"labels": ["actual payload", "payload"],
+                                                              "kind": "number"},
+                                           "max_payload": {"labels": ["maximum payload", "max payload"],
+                                                           "kind": "number"}}},
+        "lease_rate_factor": {"labels": ["lease rate factor", "lrf"], "kind": "percent",
+                              "inputs": {"monthly_lease": {"labels": ["monthly rent", "monthly lease rate",
+                                                                      "monthly lease rental", "basic rent"],
+                                                           "kind": "currency"},
+                                         "aircraft_value": {"labels": ["aircraft value", "purchase price",
+                                                                       "appraised value", "agreed value"],
+                                                            "kind": "currency"}}},
+        "total_time": {"labels": ["total time", "tt", "airframe total time", "total time since new", "tsn",
+                                  "total flight hours"], "kind": "number"},
+        "total_cycles": {"labels": ["total cycles", "cycles since new", "csn", "total landings"], "kind": "number"},
+        "time_since_overhaul": {"labels": ["time since overhaul", "tso", "time since shop visit", "tssv"],
+                                "kind": "number"},
+        "cancellation_rate": {"labels": ["cancellation rate", "cancellations"], "kind": "percent"},
+    }
+
+    FACT_IDENTIFIERS = (
+        ("aircraft_registration",
+         r"\b(?i:registration|reg\.|tail(?:\s+(?:no\.?|number))?|aircraft)\s*(?i:mark|no\.?|number)?\s*[:#]?\s*"
+         r"((?:N\d{1,5}[A-HJ-NP-Z]{0,2})|(?:[A-Z]{1,2}|\d[A-Z])-[A-Z0-9]{3,5})\b", None),
+        ("aircraft_registration", r"\b((?:G|D|F|C|I|EI|VH|ZK|9V|9H|A6|A7|HB|OE|OO|PH|SE|LN|OY|OH|EC|CS|SX|TC|VT|B|JA|HL)"
+                                  r"-[A-Z]{3,4})\b", None),
+        ("flight_number", r"\bFlight\s*(?:No\.?|Number|#)?\s*[:#]?\s*([A-Z0-9]{2}\s?\d{1,4}[A-Z]?)\b", None),
+        ("msn", r"\b(?:MSN|Manufacturer'?s Serial Number|Airframe S/N)\s*[:#]?\s*(\d{3,6})\b", None),
+        ("esn", r"\b(?:ESN|Engine Serial Number|Engine S/N)\s*[:#]?\s*([A-Z0-9-]{4,12})\b", None),
+        ("part_number", r"\b(?:P/N|Part\s*(?:No\.?|Number))\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,20})\b", None),
+        ("serial_number", r"\b(?:S/N|Serial\s*(?:No\.?|Number))\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{2,20})\b", None),
+        ("airworthiness_directive", r"\b(?:AD|Airworthiness Directive)\s*(?:No\.?)?\s*[:#]?\s*((?:19|20)\d{2}-\d{2,4}(?:-\d{2})?R?\d?)\b", None),
+        ("icao_airport", r"\b(?:ICAO|Departure|Arrival|Destination|Origin|From|To|Airport)\s*[:(]?\s*([A-Z]{4})\b(?=\s*[)/,\n]|\s)", None),
+        ("approval_reference", r"\b([A-Z]{2,3}\.(?:145|147|66|MG|CAO|CAMO|21G|21J)\.[A-Z]?\d{2,6})\b", None),
+    )
+
+    FACT_ROLES = (
+        "operator", "owner", "lessor", "lessee", "maintenance organisation", "maintenance organization",
+        "approved maintenance organisation", "mro", "camo", "manufacturer", "captain", "pilot in command",
+        "commander", "first officer", "co-pilot", "inspector", "certifying staff", "certifying engineer",
+        "licensed engineer", "accountable manager", "auditor", "lead auditor", "customer", "repair station",
+    )
+
+    CONCLUSION_RULES = (
+        {"category": "unairworthy", "label": "Not airworthy / grounded",
+         "patterns": [r"\b(?:is|was|declared|remains) (?:not airworthy|unairworthy)\b", r"\baircraft on ground\b",
+                      r"\b(?:is|was|remains) grounded\b", r"\bnot released to service\b", r"\bAOG\b"]},
+        {"category": "level_1_finding", "label": "Level 1 finding",
+         "patterns": [r"(?<!no )\blevel 1 (?:finding|non-?conformit)", r"(?<!no )\blevel one finding"]},
+        {"category": "level_2_finding", "label": "Level 2 finding",
+         "patterns": [r"(?<!no )\blevel 2 (?:finding|non-?conformit)", r"(?<!no )\blevel two finding"]},
+        {"category": "released_to_service", "label": "Released to service",
+         "patterns": [r"\b(?:considered )?ready for release to service\b", r"\bcertificate of release to service\b",
+                      r"\breleased to service\b", r"\breturn(?:ed)? to service\b", r"\bairworthiness release\b"]},
+        {"category": "airworthy", "label": "Airworthy",
+         "patterns": [r"\b(?:is|was|found|considered|remains) airworthy\b", r"\bcertificate of airworthiness (?:is|was) "
+                      r"(?:issued|valid|renewed)\b", r"\bairworthiness review certificate (?:is|was) (?:issued|extended)\b"]},
+        {"category": "no_findings", "label": "No findings",
+         "patterns": [r"\bno (?:level 1 or level 2 )?findings\b", r"\bno (?:non-?conformities|discrepancies) (?:were )?(?:found|raised|identified)\b"]},
+    )
+
+    CONCLUSION_FLAGS = (
+        ("deferred_defect", r"\b(?:deferred defect|MEL item|deferred under MEL|carried forward)\b"),
+        ("ad_overdue", r"\b(?:AD|airworthiness directive)s? (?:is |are )?overdue\b"),
+        ("incident", r"\b(?:serious incident|incident report|occurrence report)\b"),
+    )
+
     # ------------------------------------------------------------------
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
@@ -243,7 +349,10 @@ class AviationBlockV2(DomainBlockV2):
         }
         custom_rule_hits = _rk.check_custom_rules(text)
 
-        return {
+        facts = self._document_facts(text)
+        metrics = self._document_metrics(text, facts["key_figures"], metrics, params)
+
+        return self._attach_facts({
             "document_type": "unknown",
             "entities": entities,
             "metrics": metrics,
@@ -259,7 +368,7 @@ class AviationBlockV2(DomainBlockV2):
                 "metric_count": sum(1 for v in metrics.values() if v and v.get("value") not in (None, [], "")),
                 "aircraft_type": self._extract_aircraft_type(text),
             },
-        }
+        }, facts)
 
     def _extract_aircraft_type(self, text: str) -> Optional[str]:
         """Best-effort extraction of aircraft type."""
