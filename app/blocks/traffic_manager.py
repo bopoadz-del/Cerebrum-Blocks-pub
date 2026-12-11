@@ -17,15 +17,17 @@ class TrafficManagerBlock(UniversalBlock):
     tags = ["security", "governance", "traffic", "core"]
     requires = ["rate_limiter", "failover", "queue"]
 
+    #: Governance policy. Deployment configuration only: a caller must not be
+    #: able to switch off rate limiting or the circuit breaker for its own call.
     default_config = {
         "heavy_blocks": ["pdf", "construction"],
         "rate_limit_enabled": True,
         "circuit_breaker_enabled": True,
         "queue_enabled": True,
-        "default_quota": 1000,
         "circuit_threshold": 5,
         "circuit_timeout": 60
     }
+    OPERATIONS = ("route", "check_limit", "check_circuit", "reset_circuit", "get_stats")
 
     ui_schema = {
         "input": {
@@ -50,146 +52,226 @@ class TrafficManagerBlock(UniversalBlock):
         self._registry = {}
         self._instance_cache = {}
         self._create_block_fn = None
+        self._queue_handlers = set()
 
     def set_platform(self, registry, instance_cache, create_block_fn, memory_fn=None):
         self._registry = registry
         self._instance_cache = instance_cache
         self._create_block_fn = create_block_fn
 
+    @staticmethod
+    def _refuse(message: str, **extra) -> Dict[str, Any]:
+        return {"status": "error", "error": message, **extra}
+
+    def _dep(self, name: str):
+        return self.get_dep(name) or self.resolve_block(name)
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        operation = params.get("operation", "route")
+        params = params if isinstance(params, dict) else {}
+        if input_data is None:
+            input_data = {}
+        if not isinstance(input_data, dict):
+            return self._refuse(
+                "input must be an object like "
+                '{"source": ..., "target": ..., "payload": {...}} '
+                f"(got {type(input_data).__name__})"
+            )
+        operation = params.get("operation") or input_data.get("operation") or "route"
+        if operation not in self.OPERATIONS:
+            return self._refuse(
+                f"Unknown operation: {operation}", valid_operations=list(self.OPERATIONS)
+            )
+        target = input_data.get("target") or params.get("target_block") or input_data.get("target_block")
+        if target is not None and (not isinstance(target, str) or not target.strip()):
+            return self._refuse("target must be a block name (a non-empty string)")
 
         if operation == "route":
-            return await self._route(input_data, params)
-        elif operation == "check_limit":
-            return await self._check_limit(params.get("key", "default"), params.get("resource", "default"))
-        elif operation == "check_circuit":
-            return await self._check_circuit_state(params.get("target_block"))
-        elif operation == "reset_circuit":
-            return await self._reset_circuit(params.get("target_block"))
-        elif operation == "get_stats":
+            return await self._route(input_data, target)
+        if operation == "get_stats":
             return self._get_stats()
+        if operation == "check_limit":
+            key = input_data.get("key") or params.get("key")
+            if not isinstance(key, str) or not key:
+                return self._refuse("check_limit requires 'key'")
+            resource = input_data.get("resource") or params.get("resource") or "default"
+            return await self._check_limit(key, resource)
+        if not target:
+            return self._refuse(f"{operation} requires 'target'")
+        if operation == "check_circuit":
+            return await self._check_circuit_state(target)
+        return await self._reset_circuit(target)
 
-        return {"status": "error", "error": f"Unknown operation: {operation}"}
-
-    async def _route(self, input_data: Dict, params: Dict) -> Dict:
-        source_block = input_data.get("source", "unknown") if isinstance(input_data, dict) else "unknown"
-        target_block = input_data.get("target") or params.get("target_block")
-        payload = input_data.get("payload", {}) if isinstance(input_data, dict) else {}
+    async def _route(self, input_data: Dict, target_block: Optional[str]) -> Dict:
+        source_block = input_data.get("source", "unknown")
+        if not isinstance(source_block, str):
+            return self._refuse("source must be a string")
+        payload = input_data.get("payload", {})
+        target_params = input_data.get("params") or {}
+        if not isinstance(target_params, dict):
+            return self._refuse("params must be an object")
+        fallbacks = input_data.get("fallbacks") or []
+        if not isinstance(fallbacks, list) or not all(isinstance(f, str) and f for f in fallbacks):
+            return self._refuse("fallbacks must be a list of block names")
 
         if not target_block:
-            return {
-                "status": "success",
-                "mode": "help",
-                "note": "No target_block provided. Below are current traffic manager stats.",
-                "stats": self._get_stats(),
-                "usage": "Provide target_block to route traffic, or use operation='get_stats'.",
-            }
+            return self._refuse("route requires 'target' (the block to call)")
+        target_block = target_block.strip()
+        if target_block == self.name:
+            return self._refuse("traffic_manager cannot route to itself")
+        governance: Dict[str, Any] = {}
 
         # 1. Rate limiting
         if self.config.get("rate_limit_enabled", True):
-            rate_limiter = self.get_dep("rate_limiter")
-            if rate_limiter:
-                limit_result = await rate_limiter.execute({
-                    "action": "check_limit",
-                    "key": f"{source_block}:{target_block}",
-                    "resource": target_block
-                })
-                if isinstance(limit_result, dict) and limit_result.get("allowed") is False:
-                    return {
-                        "error": "quota exceeded",
-                        "retry_after": limit_result.get("retry_after", 60),
-                        "source": source_block,
-                        "target": target_block, "error_kind": UNAVAILABLE}
+            limit = await self._check_limit(f"{source_block}:{target_block}", target_block)
+            if limit.get("status") == "error":
+                return self._refuse(f"rate limit check failed: {limit.get('error')}",
+                                    source=source_block, target=target_block)
+            governance["rate_limit"] = {k: limit.get(k) for k in ("allowed", "remaining") if k in limit}
+            if limit.get("allowed") is False:
+                return self._refuse(
+                    "quota exceeded",
+                    retry_after=limit.get("retry_after", 60),
+                    source=source_block, target=target_block, error_kind=UNAVAILABLE,
+                )
+            # check_limit only inspects the window; count this call in it.
+            await self._dep("rate_limiter").execute({
+                "action": "record_hit",
+                "key": f"{source_block}:{target_block}",
+                "resource": target_block,
+            })
 
         # 2. Circuit breaker
         if self.config.get("circuit_breaker_enabled", True):
             circuit = await self._check_circuit_state(target_block)
-            if circuit.get("open"):
-                failover = self.get_dep("failover")
-                fallback = "ai_core"
-                if failover:
-                    try:
-                        fallback_result = await failover.execute({
-                            "block": target_block,
-                            "payload": payload
-                        })
-                        if "error" not in fallback_result:
-                            return {
-                                "error": "target_block unavailable",
-                                "fallback": fallback,
-                                "fallback_result": fallback_result,
-                                "source": source_block,
-                                "target": target_block
-                            }
-                    except Exception:
-                        pass
-                return {
-                    "error": "target_block unavailable",
-                    "fallback": fallback,
-                    "source": source_block,
-                    "target": target_block
-                }
+            governance["circuit"] = "open" if circuit["open"] else "closed"
+            if circuit["open"]:
+                return await self._fallback(source_block, target_block, payload,
+                                            target_params, fallbacks, circuit)
 
-        # 3. Queue management for heavy blocks
-        heavy_blocks = self.config.get("heavy_blocks", ["pdf", "construction"])
+        # 3. Queue for heavy blocks -- only where a worker will run the job.
+        heavy_blocks = self.config.get("heavy_blocks") or []
         if self.config.get("queue_enabled", True) and target_block in heavy_blocks:
-            queue = self.get_dep("queue")
-            if queue:
-                enqueue_result = await queue.execute({
-                    "action": "enqueue",
-                    "job_type": target_block,
-                    "payload": {"source": source_block, "payload": payload},
-                    "queue": "heavy_blocks"
-                })
-                if enqueue_result.get("enqueued"):
-                    return {
-                        "status": "queued",
-                        "job_id": enqueue_result.get("job_id"),
-                        "source": source_block,
-                        "target": target_block
-                    }
+            queued = await self._enqueue(source_block, target_block, payload, target_params)
+            if queued is not None:
+                return queued
+            governance["queue"] = "bypassed: no running queue worker, executed directly"
 
         # 4. Execute directly
-        block = await self._resolve_block(target_block)
-        if block:
-            try:
-                result = await block.execute(payload)
-                # Record success for circuit breaker
-                self._record_success(target_block)
-                return {
-                    "status": "success",
-                    "target": target_block,
-                    "result": result
-                }
-            except Exception as e:
-                self._record_failure(target_block)
-                return {
-                    "status": "error",
-                    "error": str(e), "error_kind": error_kind(e),
-                    "target": target_block
-                }
-
+        block = self.resolve_block(target_block)
+        if block is None:
+            return self._refuse(f"Target block '{target_block}' not found", target=target_block)
+        try:
+            envelope = await block.execute(payload, dict(target_params))
+        except Exception as e:
+            self._record_failure(target_block)
+            return self._refuse(str(e), error_kind=error_kind(e), target=target_block)
+        inner = envelope.get("result") if isinstance(envelope, dict) else envelope
+        if not isinstance(envelope, dict) or envelope.get("status") == "error":
+            self._record_failure(target_block)
+            message = inner.get("error") if isinstance(inner, dict) else None
+            return self._refuse(
+                f"target block '{target_block}' failed: {message or 'error'}",
+                target=target_block, source=source_block, target_result=inner,
+            )
+        self._record_success(target_block)
         return {
-            "status": "error",
-            "error": f"Target block '{target_block}' not found",
-            "target": target_block
+            "status": "success",
+            "source": source_block,
+            "target": target_block,
+            "result": inner,
+            "governance": governance,
         }
 
+    async def _fallback(self, source, target, payload, target_params, fallbacks, circuit):
+        """Circuit open: hand the call to failover over the caller's fallbacks."""
+        retry_after = round(max(circuit["open_until"] - time.time(), 0), 1)
+        if not fallbacks:
+            return self._refuse(
+                f"target block '{target}' unavailable: circuit open",
+                retry_after=retry_after, source=source, target=target,
+                error_kind=UNAVAILABLE,
+            )
+        failover = self._dep("failover")
+        if failover is None:
+            return self._refuse("circuit open and no failover block is available",
+                                target=target, retry_after=retry_after)
+        envelope = await failover.execute({
+            "chain": list(fallbacks), "payload": payload, "params": target_params,
+        })
+        inner = envelope.get("result") if isinstance(envelope, dict) else None
+        if not isinstance(envelope, dict) or envelope.get("status") == "error":
+            return self._refuse(
+                f"target block '{target}' unavailable (circuit open) and every fallback failed",
+                target=target, fallbacks=list(fallbacks), failover=inner,
+                retry_after=retry_after,
+            )
+        return {
+            "status": "success",
+            "source": source,
+            "target": target,
+            "served_by": inner.get("used"),
+            "circuit": "open",
+            "result": inner.get("result"),
+            "failover": {k: inner.get(k) for k in ("used", "chain", "attempts")},
+        }
+
+    async def _enqueue(self, source, target, payload, target_params) -> Optional[Dict]:
+        """Queue a heavy call when a running worker will execute it; else None."""
+        queue = self._dep("queue")
+        if queue is None or not getattr(queue, "_running", False) \
+                or not hasattr(queue, "register_handler"):
+            return None
+        if target not in self._queue_handlers:
+            queue.register_handler(target, self._job_runner(target))
+            self._queue_handlers.add(target)
+        envelope = await queue.execute({
+            "action": "enqueue",
+            "job_type": target,
+            "payload": {"source": source, "payload": payload, "params": target_params},
+            "queue": "heavy_blocks",
+        })
+        result = envelope.get("result") if isinstance(envelope, dict) else None
+        if not isinstance(result, dict) or not result.get("enqueued"):
+            return None
+        return {
+            "status": "queued",
+            "job_id": result.get("job_id"),
+            "queue": "heavy_blocks",
+            "source": source,
+            "target": target,
+        }
+
+    def _job_runner(self, target: str):
+        async def run(job_payload: Dict) -> Any:
+            block = self.resolve_block(target)
+            if block is None:
+                raise RuntimeError(f"block '{target}' not found")
+            envelope = await block.execute(job_payload.get("payload"),
+                                           dict(job_payload.get("params") or {}))
+            if envelope.get("status") == "error":
+                self._record_failure(target)
+                inner = envelope.get("result") or {}
+                raise RuntimeError(inner.get("error") if isinstance(inner, dict) else str(inner))
+            self._record_success(target)
+            return envelope.get("result")
+        return run
+
     async def _check_limit(self, key: str, resource: str) -> Dict:
-        rate_limiter = self.get_dep("rate_limiter")
-        if rate_limiter:
-            return await rate_limiter.execute({
-                "action": "check_limit",
-                "key": key,
-                "resource": resource
-            })
-        return {"allowed": True, "fallback": True}
+        rate_limiter = self._dep("rate_limiter")
+        if rate_limiter is None:
+            return self._refuse("no rate limiter block is available")
+        envelope = await rate_limiter.execute({
+            "action": "check_limit",
+            "key": key,
+            "resource": resource,
+        })
+        result = envelope.get("result") if isinstance(envelope, dict) else None
+        if not isinstance(envelope, dict) or envelope.get("status") == "error" \
+                or not isinstance(result, dict):
+            return self._refuse(str((result or {}).get("error") if isinstance(result, dict) else result))
+        return result
 
     async def _check_circuit_state(self, target_block: Optional[str]) -> Dict:
-        if not target_block:
-            return {"open": False, "error": "target_block required"}
         state = self._circuit_states.get(target_block, {"failures": 0, "open_until": 0})
         now = time.time()
         is_open = state["open_until"] > now
@@ -201,8 +283,6 @@ class TrafficManagerBlock(UniversalBlock):
         }
 
     async def _reset_circuit(self, target_block: Optional[str]) -> Dict:
-        if not target_block:
-            return {"reset": False, "error": "target_block required"}
         self._circuit_states[target_block] = {"failures": 0, "open_until": 0}
         return {"reset": True, "target_block": target_block}
 
@@ -226,12 +306,3 @@ class TrafficManagerBlock(UniversalBlock):
             "circuit_breaker_enabled": self.config.get("circuit_breaker_enabled"),
             "queue_enabled": self.config.get("queue_enabled"),
         }
-
-    async def _resolve_block(self, block_name: str):
-        if block_name in self._instance_cache:
-            return self._instance_cache[block_name]
-        if block_name in self._registry and self._create_block_fn:
-            instance = self._create_block_fn(self._registry[block_name])
-            self._instance_cache[block_name] = instance
-            return instance
-        return None
