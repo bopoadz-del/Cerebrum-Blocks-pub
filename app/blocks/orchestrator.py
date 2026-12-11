@@ -87,6 +87,15 @@ class OrchestratorBlock(UniversalBlock):
             "placeholder": '{"steps": [{"block": "chat", "params": {}}]}',
             "multiline": True
         },
+        "input_fields": [
+            {"name": "steps", "type": "array", "required": True,
+             "label": 'The chain: a list of steps {"block": name, "params": {...}, '
+                      '"input": ...?, "input_mapping": {...}?}. A step without "input" '
+                      "consumes the previous step's output; \"input\": null takes none. "
+                      "A step's params are its call params and fields of an object input"},
+            {"name": "initial_input", "type": "json",
+             "label": "Input of the first step (unless that step names its own)"},
+        ],
         "output": {
             "type": "json",
             "fields": [
@@ -312,9 +321,14 @@ class OrchestratorBlock(UniversalBlock):
             
             # Get type info
             input_type, output_type = self._get_block_type_info(block)
-            
+
+            # Type compatibility is demanded only where data flows: a step
+            # with its own "input" (null = it takes none) does not consume
+            # the previous step's output.
+            consumes_previous = not self._has_own_input(step_config)
+
             # Validate type compatibility with previous step
-            if i > 0 and prev_output_type != DataTransformer.UNKNOWN:
+            if consumes_previous and i > 0 and prev_output_type != DataTransformer.UNKNOWN:
                 compatible = DataTransformer.are_compatible(prev_output_type, input_type)
                 # Fallback: case-insensitive + known cross-type compatibilities
                 if not compatible:
@@ -357,6 +371,36 @@ class OrchestratorBlock(UniversalBlock):
     @staticmethod
     def _refuse(message: str, **extra) -> Dict[str, Any]:
         return {"status": "error", "error": message, **extra}
+
+    @staticmethod
+    def _has_own_input(step_config: Any) -> bool:
+        """A step that names its own ``input`` (``null`` meaning it takes
+        none) does not consume the previous step's output."""
+        return isinstance(step_config, dict) and "input" in step_config
+
+    @staticmethod
+    def _step_call(data: Any, step_params: Dict) -> tuple:
+        """The (input, params) a step block is called with.
+
+        The step's declared ``params`` are its call params and win over any
+        same-named key of the data it receives (a value that flowed from the
+        previous step never shadows what the chain declared for this step).
+        When the step's input is an object -- or there is none -- the params
+        are also fields of it, as when a Store caller passes a block's fields
+        individually, so a block that reads a field from its input object
+        honours a param given for it. The data's keys stay in the params for
+        blocks that read only params.
+        """
+        step_params = dict(step_params or {})
+        if isinstance(data, dict):
+            data = {**data, **step_params}
+            params = {**data}
+        elif data is None and step_params:
+            data = dict(step_params)
+            params = dict(step_params)
+        else:
+            params = step_params
+        return data, params
 
     @staticmethod
     def _check_steps(steps: Any) -> Optional[str]:
@@ -429,18 +473,21 @@ class OrchestratorBlock(UniversalBlock):
 
         for step in validated_steps:
             self._report_progress(step.index, step.block_name, "running")
-            explicit_input = steps[step.index].get("input")
-            if explicit_input is not None:
-                context = explicit_input
+            own_input = self._has_own_input(steps[step.index])
+            if own_input:
+                context = steps[step.index]["input"]
 
             # Transform input if needed (type conversion + field mapping)
             current_type = DataTransformer.detect_type(context)
-            
-            # Auto-adapt input to block's expected format
-            context = adapt_input(context, step.block)
-            
+
+            # A typed block takes its input in its schema's shape; an untyped
+            # block takes exactly what a direct caller would give it (its
+            # declared input), so its input is not re-wrapped here.
+            if getattr(step.block, "input_schema", None) is not None:
+                context = adapt_input(context, step.block)
+
             # Skip runtime type check for step 0 (initial input is caller-provided)
-            if step.index > 0 and explicit_input is None and current_type != step.input_type \
+            if step.index > 0 and not own_input and current_type != step.input_type \
                     and current_type != DataTransformer.UNKNOWN:
                 compatible = DataTransformer.are_compatible(current_type, step.input_type)
                 # Fallback: case-insensitive + known cross-type compatibilities
@@ -486,8 +533,9 @@ class OrchestratorBlock(UniversalBlock):
             if step.input_mapping and isinstance(context, dict):
                 context = DataTransformer._apply_field_mapping(context, step.input_mapping)
 
-            # Normalize parameter routing: merge step input into params for blocks that expect params
-            merged_params = {**(step.params or {}), **(context if isinstance(context, dict) else {})}
+            # The step's declared params reach the block as params and, for an
+            # object input, as fields of it; they win over flowed data.
+            context, merged_params = self._step_call(context, step.params)
 
             # Through the traffic manager when one is wired (it executes the
             # step), else directly -- never both.

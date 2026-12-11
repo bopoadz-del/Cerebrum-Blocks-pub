@@ -113,3 +113,130 @@ def test_with_traffic_manager_each_step_runs_exactly_once():
     assert env["status"] == "success", env
     assert len(calls) == 1
     assert env["result"]["final_output"] == {"count": 1}
+
+
+# -- a step's declared params are honoured; types checked only where data flows
+
+
+def _probe_platform():
+    from app.core.universal_base import UniversalBlock
+
+    seen = []
+
+    class Emit(UniversalBlock):
+        name = "emit_probe"
+        ui_schema = {"input": {"type": "json"}, "output": {"type": "json"}}
+
+        async def process(self, input_data, params=None):
+            return {"mode": "flowed", "value": 7}
+
+    class Record(UniversalBlock):
+        name = "record_probe"
+        ui_schema = {"input": {"type": "json"}, "output": {"type": "json"}}
+
+        async def process(self, input_data, params=None):
+            seen.append((input_data, dict(params or {})))
+            return {"input_mode": (input_data or {}).get("mode"),
+                    "param_mode": (params or {}).get("mode")}
+
+    class Text(UniversalBlock):
+        name = "text_probe"
+        ui_schema = {"input": {"type": "text"}, "output": {"type": "json"}}
+
+        async def process(self, input_data, params=None):
+            seen.append((input_data, dict(params or {})))
+            return {"got": input_data}
+
+    registry = {"emit_probe": Emit, "record_probe": Record, "text_probe": Text}
+    orch = OrchestratorBlock()
+    orch.set_platform(registry, {}, lambda cls: cls())
+    return orch, seen
+
+
+def test_step_params_win_over_flowed_data_in_input_and_params():
+    orch, seen = _probe_platform()
+    env = _exec({"steps": [{"block": "emit_probe"},
+                           {"block": "record_probe", "params": {"mode": "declared"}}]},
+                block=orch, persist_steps=False)
+    assert env["status"] == "success", env
+    assert env["result"]["final_output"] == {"input_mode": "declared", "param_mode": "declared"}
+    data, params = seen[-1]
+    assert data["value"] == 7  # the rest of the flowed data still arrives
+
+
+def test_step_params_are_fields_of_an_absent_input():
+    orch, seen = _probe_platform()
+    env = _exec({"steps": [{"block": "record_probe", "params": {"mode": "only_params"}}]},
+                block=orch, persist_steps=False)
+    assert env["result"]["final_output"] == {"input_mode": "only_params",
+                                             "param_mode": "only_params"}
+
+
+def test_untyped_text_block_gets_the_text_itself_not_a_wrapper():
+    orch, seen = _probe_platform()
+    env = _exec({"steps": [{"block": "text_probe", "params": {"action": "x"}}],
+                 "initial_input": "plain words"}, block=orch, persist_steps=False)
+    assert env["result"]["final_output"] == {"got": "plain words"}
+    assert seen[-1][1] == {"action": "x"}
+
+
+def test_skills_step_with_action_in_params_and_text_input():
+    """params={"action": "hints"} + the deliverable as text: answered, not
+    'No deliverable or workflow specified'."""
+    listed = _exec({"steps": [{"block": "skills", "params": {"action": "list"}}]})
+    name = listed["result"]["final_output"]["deliverables"][0]["type"]
+    env = _exec({"steps": [{"block": "skills", "params": {"action": "hints"}}],
+                 "initial_input": name})
+    assert env["status"] == "success", env
+    assert env["result"]["final_output"]["deliverable"] == name
+    env = _exec({"steps": [{"block": "skills", "params": {"action": "hints"}, "input": name}]})
+    assert env["result"]["final_output"]["deliverable"] == name
+
+
+def test_skills_step_params_override_what_flowed_from_the_previous_step():
+    listed = _exec({"steps": [{"block": "skills", "params": {"action": "list"}}]})
+    workflows = [w["type"] for w in listed["result"]["final_output"]["workflows"]]
+    first, second = workflows[0], workflows[1]
+    env = _exec({"steps": [
+        {"block": "skills", "params": {"action": "workflow", "workflow": first}},
+        {"block": "skills", "params": {"action": "workflow", "workflow": second}},
+    ]}, fail_fast=False)
+    assert env["result"]["final_output"]["workflow"] == second
+
+
+def test_step_with_its_own_input_is_not_type_checked_against_the_previous_output():
+    # emit_probe produces JSON and text_probe takes text, but the second step
+    # names its own input: nothing flows, so the chain is valid.
+    orch, _ = _probe_platform()
+    env = _exec({"steps": [{"block": "emit_probe"},
+                           {"block": "text_probe", "input": "own words"}]},
+                block=orch, persist_steps=False)
+    assert env["status"] == "success", env
+    assert env["result"]["validation_errors"] == []
+    assert env["result"]["final_output"] == {"got": "own words"}
+
+
+def test_step_that_takes_no_input_is_not_type_checked():
+    orch, seen = _probe_platform()
+    env = _exec({"steps": [{"block": "emit_probe"},
+                           {"block": "text_probe", "input": None, "params": {"k": 1}}]},
+                block=orch, persist_steps=False)
+    assert env["status"] == "success", env
+    assert seen[-1][0] == {"k": 1}
+
+
+def test_flowing_data_of_the_wrong_type_is_still_refused():
+    orch, _ = _probe_platform()
+    env = _exec({"steps": [{"block": "emit_probe"}, {"block": "text_probe"}]},
+                block=orch, persist_steps=False)
+    assert env["status"] == "error"
+    assert env["result"]["error"] == "Chain validation failed"
+
+
+def test_explicit_input_chain_passes_validation_with_fail_fast_on():
+    env = _exec({"steps": [
+        {"block": "skills", "params": {"action": "list"}},
+        {"block": "config", "input": {"action": "get", "block": "chat"}},
+    ]})
+    assert env["status"] == "success", env
+    assert env["result"]["validation_passed"] is True

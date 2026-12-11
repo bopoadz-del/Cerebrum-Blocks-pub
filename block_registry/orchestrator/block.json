@@ -20,6 +20,18 @@
       "type": "json"
     },
     {
+      "description": "The chain: a list of steps {\"block\": name, \"params\": {...}, \"input\": ...?, \"input_mapping\": {...}?}. A step without \"input\" consumes the previous step's output; \"input\": null takes none. A step's params are its call params and fields of an object input",
+      "name": "steps",
+      "required": true,
+      "type": "array"
+    },
+    {
+      "description": "Input of the first step (unless that step names its own)",
+      "name": "initial_input",
+      "required": false,
+      "type": "json"
+    },
+    {
       "default": true,
       "description": "Per-call override of the block setting 'fail_fast'",
       "name": "fail_fast",
@@ -94,6 +106,16 @@
     {
       "label": "{\"steps\": [{\"block\": \"chat\", \"params\": {}}]}",
       "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Steps",
+      "name": "steps",
+      "widget": "json"
+    },
+    {
+      "label": "Initial Input",
+      "name": "initial_input",
       "widget": "json"
     },
     {
