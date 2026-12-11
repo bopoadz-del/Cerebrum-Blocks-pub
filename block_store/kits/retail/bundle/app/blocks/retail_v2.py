@@ -13,6 +13,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.core.domain_block_v2 import DomainBlockV2
+from app.core import document_facts as df
 from app.core.schema_registry import TextContent, RetailAnalysis
 from app.core.retail_types import RiskScore
 
@@ -76,6 +77,121 @@ class RetailBlockV2(DomainBlockV2):
 
     # ------------------------------------------------------------------
     # MAIN ENTRY POINT
+    # ------------------------------------------------------------------
+    # DOCUMENT VOCABULARY (labels only; values are read from the document)
+    # ------------------------------------------------------------------
+
+    FACT_FINANCIALS = {
+        "total_revenue": {"labels": ["total revenue", "net sales", "total sales", "revenue", "sales", "net revenue",
+                                     "gross sales"], "kind": "currency"},
+        "cogs": {"labels": ["cogs", "cost of goods sold", "cost of sales", "cost of goods"], "kind": "currency"},
+        "gross_profit": {"labels": ["gross profit", "gross margin dollars"], "kind": "currency"},
+        "taxes": {"labels": ["sales tax", "vat", "tax", "taxes", "gst"], "kind": "currency"},
+        "total": {"labels": ["total due", "amount due", "grand total", "order total", "invoice total", "balance due",
+                             "total amount", "total"], "kind": "currency"},
+    }
+
+    FACT_METRICS = {
+        "gross_margin": {"labels": ["gross margin", "gross margin %", "gross margin rate", "gm%", "gm"],
+                         "kind": "percent", "params": ("gross_margin",),
+                         "inputs": {"selling_price": {"labels": ["net sales", "total sales", "revenue", "sales",
+                                                                 "selling price", "retail price"], "kind": "currency"},
+                                    "cost_price": {"labels": ["cost of goods sold", "cogs", "cost of sales",
+                                                              "cost price", "unit cost"], "kind": "currency"}}},
+        "inventory_turnover": {"labels": ["inventory turnover", "inventory turns", "stock turn", "stock turnover"],
+                               "kind": "ratio",
+                               "inputs": {"cogs": {"labels": ["cost of goods sold", "cogs", "cost of sales"],
+                                                   "kind": "currency"},
+                                          "average_inventory": {"labels": ["average inventory",
+                                                                           "average stock value"],
+                                                                "kind": "currency"}}},
+        "sell_through_rate": {"labels": ["sell-through", "sell through", "sell-through rate", "sell through rate",
+                                         "sell-thru"], "kind": "percent",
+                              "inputs": {"units_sold": {"labels": ["units sold", "unit sales", "qty sold"],
+                                                        "kind": "number"},
+                                         "units_received": {"labels": ["units received", "qty received",
+                                                                       "units delivered"], "kind": "number"}}},
+        "shrinkage": {"labels": ["shrinkage", "shrink", "shrink rate", "inventory shrinkage"], "kind": "percent",
+                      "inputs": {"recorded_inventory": {"labels": ["book inventory", "recorded inventory",
+                                                                   "system inventory"], "kind": "number"},
+                                 "actual_inventory": {"labels": ["physical count", "actual inventory",
+                                                                 "counted inventory"], "kind": "number"}}},
+        "return_rate": {"labels": ["return rate", "returns rate", "returns %", "rate of returns"], "kind": "percent",
+                        "inputs": {"returns": {"labels": ["returns", "units returned", "returned units"],
+                                               "kind": "number"},
+                                   "total_sales": {"labels": ["units sold", "orders shipped"], "kind": "number"}}},
+        "conversion_rate": {"labels": ["conversion rate", "conversion", "cvr", "store conversion"], "kind": "percent",
+                            "inputs": {"orders": {"labels": ["orders", "transactions", "number of orders"],
+                                                  "kind": "number"},
+                                       "visitors": {"labels": ["visitors", "sessions", "footfall", "store traffic",
+                                                               "traffic"], "kind": "number"}}},
+        "aov": {"labels": ["aov", "average order value", "average transaction value", "atv", "average basket",
+                           "average basket size"], "kind": "currency",
+                "inputs": {"total_revenue": {"labels": ["net sales", "total sales", "revenue", "sales"],
+                                             "kind": "currency"},
+                           "orders": {"labels": ["orders", "transactions", "number of orders"], "kind": "number"}}},
+        "cart_abandonment": {"labels": ["cart abandonment", "cart abandonment rate", "basket abandonment"],
+                             "kind": "percent",
+                             "inputs": {"carts_created": {"labels": ["carts created", "carts started"],
+                                                          "kind": "number"},
+                                        "orders_completed": {"labels": ["orders completed", "checkouts completed"],
+                                                             "kind": "number"}}},
+        "like_for_like_growth": {"labels": ["like-for-like sales growth", "like-for-like", "lfl",
+                                            "comparable store sales", "comp sales", "same-store sales"],
+                                 "kind": "percent"},
+        "sales_per_square_foot": {"labels": ["sales per square foot", "sales per sq ft", "sales density"],
+                                  "kind": "currency"},
+        "units_per_transaction": {"labels": ["units per transaction", "upt", "items per basket"], "kind": "number"},
+    }
+
+    FACT_IDENTIFIERS = (
+        ("sku", r"\bSKU\s*(?:No\.?|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{2,20})\b", None),
+        ("gtin", r"\b(?:UPC|EAN|GTIN|Barcode)(?:-1[23])?\s*[:#]?\s*(\d{8,14})\b", df.gtin_ok),
+        ("purchase_order", r"\b(?:PO|P\.O\.|Purchase Order)\s*(?:No\.?|Number|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,20})\b", None),
+        ("order_number", r"\bOrder\s*(?:No\.?|Number|ID|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,24})\b", None),
+        ("invoice_number", r"\bInvoice\s*(?:No\.?|Number|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,24})\b", None),
+        ("tracking_number", r"\b(1Z[0-9A-Z]{16})\b", None),
+        ("tracking_number", r"\bTracking\s*(?:No\.?|Number|#|ID)?\s*[:#]?\s*([A-Z0-9]{10,30})\b", None),
+        ("store_number", r"\bStore\s*(?:No\.?|Number|#)\s*[:#]?\s*(\d{2,6})\b", None),
+    )
+
+    FACT_ROLES = (
+        "vendor", "supplier", "buyer", "retailer", "store", "ship to", "bill to", "sold to", "ship from",
+        "carrier", "merchant", "seller", "distributor", "manufacturer", "brand", "auditor", "store manager",
+        "category manager",
+    )
+
+    CONCLUSION_RULES = (
+        {"category": "recall", "label": "Product recall",
+         "patterns": [r"\b(?:voluntary |product )?recall(?:ed|ing)?\b(?! policy)"]},
+        {"category": "cancelled", "label": "Order cancelled",
+         "patterns": [r"\border (?:has been |was |is )?cancell?ed\b", r"\bcancell?ation confirmed\b"]},
+        {"category": "audit_failed", "label": "Audit failed",
+         "patterns": [r"\b(?:audit|inspection) (?:result|outcome)?\s*:?\s*(?:fail(?:ed)?|unsatisfactory)\b",
+                      r"\bfailed (?:the )?(?:audit|inspection)\b"]},
+        {"category": "refunded", "label": "Refund issued",
+         "patterns": [r"\brefund (?:has been |was )?(?:issued|processed|approved)\b"]},
+        # an order's own status, not a metric label ("Units shipped: 8,412")
+        {"category": "delivered", "label": "Delivered",
+         "patterns": [r"\b(?:has been|have been|was|were|is|are)\s+(?:now\s+|successfully\s+)?delivered\b"
+                      r"(?! to the carrier)",
+                      r"\b(?:order|parcel|package|shipment|consignment|item)s?\s+delivered\b(?! to the carrier)",
+                      r"\bstatus\s*:\s*delivered\b", r"\bdelivered on\b"]},
+        {"category": "shipped", "label": "Shipped",
+         "patterns": [r"\b(?:has been|have been|was|were|is|are)\s+(?:now\s+)?shipped\b",
+                      r"\b(?:order|parcel|package|shipment|consignment|item)s?\s+shipped\b",
+                      r"\bstatus\s*:\s*shipped\b", r"\bshipped on\b", r"\bin transit\b"]},
+        {"category": "audit_passed", "label": "Audit passed",
+         "patterns": [r"\b(?:audit|inspection) (?:result|outcome)?\s*:?\s*(?:pass(?:ed)?|satisfactory)\b",
+                      r"\bpassed (?:the )?(?:audit|inspection)\b"]},
+    )
+
+    CONCLUSION_FLAGS = (
+        ("backorder", r"\bback-?order(?:ed)?\b"),
+        ("partial_shipment", r"\bpartial(?:ly)? shipp?(?:ed|ment)\b"),
+        ("damaged", r"\bdamaged\b"),
+    )
+
     # ------------------------------------------------------------------
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
@@ -250,7 +366,11 @@ class RetailBlockV2(DomainBlockV2):
         }
         custom_rule_hits = _rk.check_custom_rules(text)
 
-        return {
+        facts = self._document_facts(text)
+        metrics = self._document_metrics(text, facts["key_figures"], metrics, params)
+        financials = self._document_financials(text, facts["key_figures"], financials)
+
+        return self._attach_facts({
             "document_type": "unknown",
             "entities": entities,
             "metrics": metrics,
@@ -266,7 +386,7 @@ class RetailBlockV2(DomainBlockV2):
                 "metric_count": sum(1 for v in metrics.values() if v and v.get("value") not in (None, [], "")),
                 "store_name": self._extract_store_name(text),
             },
-        }
+        }, facts)
 
     def _extract_store_name(self, text: str) -> Optional[str]:
         """Best-effort extraction of store name."""

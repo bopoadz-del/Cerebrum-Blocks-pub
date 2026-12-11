@@ -44,6 +44,11 @@ class InputAdapter:
         if isinstance(input_data, str):
             return cls._wrap_string(input_data, block)
         
+        # Raw file content stays raw for a block that takes a file: wrapping
+        # it as {"data": ...} hides it from the block's file reader.
+        if isinstance(input_data, (bytes, bytearray)) and cls._takes_file(block):
+            return bytes(input_data)
+
         # If input is a list, wrap it
         if isinstance(input_data, list):
             return {"items": input_data}
@@ -180,6 +185,13 @@ class InputAdapter:
         
         return normalized
     
+    @classmethod
+    def _takes_file(cls, block: Any) -> bool:
+        from app.core.typed_block import ContentType
+
+        schema = getattr(block, "input_schema", None)
+        return getattr(schema, "content_type", None) == ContentType.FILE
+
     @classmethod
     def _get_schema(cls, block: Any) -> Optional[Any]:
         """Get input schema from block."""

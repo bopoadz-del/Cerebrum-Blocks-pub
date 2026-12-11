@@ -11,7 +11,7 @@
   "description": "",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "feb2bb4015491601e41ccf462456778b012d16a33f5a9c0871e5bf656324b893",
+    "block.json": "caadc59f1625e7f02512af3249d8167cf339c57204fa79c62663c2e5b850a94b",
     "block.py": "0a12a09833e081b98fe7c3e175f6b0d43126abaab2f7d0e204c0107f143e4660"
   },
   "execution": {
@@ -28,37 +28,20 @@
     },
     {
       "default": "enqueue",
-      "description": "Action",
+      "description": "What the block does; one of: enqueue, dequeue, ack, status, list; take no input payload: list",
+      "input_free": [
+        "list"
+      ],
       "name": "action",
       "options": [
         "enqueue",
         "dequeue",
+        "ack",
         "status",
         "list"
       ],
       "required": false,
       "type": "string"
-    },
-    {
-      "default": "memory",
-      "description": "Backend",
-      "name": "backend",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": null,
-      "description": "Redis Url",
-      "name": "redis_url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": 4,
-      "description": "Max Workers",
-      "name": "max_workers",
-      "required": false,
-      "type": "number"
     }
   ],
   "layer": 2,
@@ -68,14 +51,18 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "config",
+      "memory"
+    ],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -94,13 +81,17 @@
     {
       "kind": "queue",
       "scope": "jobs"
+    },
+    {
+      "kind": "network",
+      "scope": "http.outbound"
     }
   ],
   "requires": [
     "config",
     "memory"
   ],
-  "signature": "8xfNnA6vhbW4OkoCw921pLdIUljrueUNOpGCNhE4j/SRMhBKgkedCy/p13T+wBNfAsS/sP4tbDH6MMS/1TEtAA==",
+  "signature": "/KTSb5/+HAXVtny5022cG8XFAui2o3eGkUYFkyHgV580vPnVDSAl3t8UbdOaiC5NPAPx/cwK+YXEVtZFyQLnBQ==",
   "tags": [
     "queue",
     "jobs",
@@ -120,28 +111,14 @@
       "options": [
         "enqueue",
         "dequeue",
+        "ack",
         "status",
         "list"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Backend",
-      "name": "backend",
-      "widget": "text"
-    },
-    {
-      "label": "Redis Url",
-      "name": "redis_url",
-      "widget": "text"
-    },
-    {
-      "label": "Max Workers",
-      "name": "max_workers",
-      "widget": "number"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "writes": [
     {
       "kind": "caller",

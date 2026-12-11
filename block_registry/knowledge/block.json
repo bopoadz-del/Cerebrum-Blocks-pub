@@ -15,7 +15,7 @@
   "description": "Ask questions across stored captures and swarm runs using RAG",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "652e3eff7949884a7b5ae73a9cf35da22a40429fb5cd556e6bd5c7ae568e361a",
+    "block.json": "6f3d347ce528eb7cb57e651ccc1a3d49d006ad0b45462df31c64f8ffa491944a",
     "block.py": "d1dea88780e5c8a02184b6d4c55fa88fb63fed4d3656466bb76e31b66bc7192c"
   },
   "execution": {
@@ -31,14 +31,32 @@
       "type": "string"
     },
     {
-      "default": "ask",
-      "description": "Action",
-      "name": "action",
-      "options": [
-        "ask",
-        "search",
-        "summarize"
-      ],
+      "description": "Question",
+      "name": "question",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Query",
+      "name": "query",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Text",
+      "name": "text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Collections",
+      "name": "collections",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Collection",
+      "name": "collection",
       "required": false,
       "type": "string"
     },
@@ -50,77 +68,46 @@
       "type": "number"
     },
     {
-      "default": "deepseek",
       "description": "Configuration parameter: llm_provider",
       "name": "llm_provider",
       "required": false,
       "type": "string"
     },
     {
-      "default": "http://localhost:11434",
-      "description": "Configuration parameter: ollama_base_url",
-      "name": "ollama_base_url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "llama3.2:3b",
-      "description": "Configuration parameter: ollama_model",
-      "name": "ollama_model",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: deepseek_api_key",
-      "name": "deepseek_api_key",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "deepseek-chat",
-      "description": "Configuration parameter: deepseek_model",
-      "name": "deepseek_model",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: openrouter_api_key",
-      "name": "openrouter_api_key",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "anthropic/claude-3.5-sonnet",
-      "description": "Configuration parameter: openrouter_model",
-      "name": "openrouter_model",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "http://localhost:8001",
-      "description": "Configuration parameter: vector_db_url",
-      "name": "vector_db_url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": 5,
-      "description": "Configuration parameter: default_top_k",
-      "name": "default_top_k",
+      "description": "N Docs",
+      "name": "n_docs",
       "required": false,
       "type": "number"
     },
     {
-      "default": [
-        "cerebrum_captures",
-        "cerebrum_swarm"
-      ],
-      "description": "Configuration parameter: default_collections",
-      "name": "default_collections",
+      "description": "Project Id",
+      "name": "project_id",
       "required": false,
-      "type": "array"
+      "type": "string"
+    },
+    {
+      "description": "Corpus Total",
+      "name": "corpus_total",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Documents Indexed",
+      "name": "documents_indexed",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": "ask",
+      "description": "What the block does; one of: ask, search, summarize",
+      "name": "action",
+      "options": [
+        "ask",
+        "search",
+        "summarize"
+      ],
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -128,26 +115,109 @@
   "never": [],
   "outputs": [
     {
+      "description": "Status",
+      "name": "status",
+      "required": true,
+      "type": "json"
+    },
+    {
       "description": "Answer",
       "name": "answer",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Sources",
       "name": "sources",
+      "required": false,
       "type": "json"
     },
     {
       "description": "Confidence",
       "name": "confidence",
+      "required": false,
       "type": "percentage"
+    },
+    {
+      "description": "Query",
+      "name": "query",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Chunks Retrieved",
+      "name": "chunks_retrieved",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Results",
+      "name": "results",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Summary",
+      "name": "summary",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Total Found",
+      "name": "total_found",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Project Id",
+      "name": "project_id",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Collection",
+      "name": "collection",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Documents Summarized",
+      "name": "documents_summarized",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Grounded",
+      "name": "grounded",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Coverage Line",
+      "name": "coverage_line",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Source Class Rendered",
+      "name": "source_class_rendered",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Error",
+      "name": "error",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "vector_search"
+    ],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -177,13 +247,17 @@
     },
     {
       "kind": "credential",
-      "scope": "env"
+      "scope": "env:KIMI_API_KEY"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:MOONSHOT_API_KEY"
     }
   ],
   "requires": [
     "vector_search"
   ],
-  "signature": "LJd2zYuS2qDa895gRWQDjd5bgIg36mzv9eK567wgOkaMDERUFS3wAPzsqSfAA+Qgc6X2JXfvVoSGJHbVU9wAAw==",
+  "signature": "W37ZCgZBrHOwUodaNmkvu7M4L1TFiYTZMJ/lPKeVNcRpuOdWsOUVn14xq5eyEGYO5cyGNThtOXFhpmc8ngQHDw==",
   "tags": [
     "knowledge",
     "rag",
@@ -200,14 +274,29 @@
       "widget": "text"
     },
     {
-      "label": "Action",
-      "name": "action",
-      "options": [
-        "ask",
-        "search",
-        "summarize"
-      ],
-      "widget": "select"
+      "label": "Question",
+      "name": "question",
+      "widget": "text"
+    },
+    {
+      "label": "Query",
+      "name": "query",
+      "widget": "text"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Collections",
+      "name": "collections",
+      "widget": "json"
+    },
+    {
+      "label": "Collection",
+      "name": "collection",
+      "widget": "text"
     },
     {
       "label": "Top K",
@@ -220,49 +309,34 @@
       "widget": "text"
     },
     {
-      "label": "Ollama Base Url",
-      "name": "ollama_base_url",
-      "widget": "text"
-    },
-    {
-      "label": "Ollama Model",
-      "name": "ollama_model",
-      "widget": "text"
-    },
-    {
-      "label": "Deepseek Api Key",
-      "name": "deepseek_api_key",
-      "widget": "text"
-    },
-    {
-      "label": "Deepseek Model",
-      "name": "deepseek_model",
-      "widget": "text"
-    },
-    {
-      "label": "Openrouter Api Key",
-      "name": "openrouter_api_key",
-      "widget": "text"
-    },
-    {
-      "label": "Openrouter Model",
-      "name": "openrouter_model",
-      "widget": "text"
-    },
-    {
-      "label": "Vector Db Url",
-      "name": "vector_db_url",
-      "widget": "text"
-    },
-    {
-      "label": "Default Top K",
-      "name": "default_top_k",
+      "label": "N Docs",
+      "name": "n_docs",
       "widget": "number"
     },
     {
-      "label": "Default Collections",
-      "name": "default_collections",
-      "widget": "json"
+      "label": "Project Id",
+      "name": "project_id",
+      "widget": "text"
+    },
+    {
+      "label": "Corpus Total",
+      "name": "corpus_total",
+      "widget": "number"
+    },
+    {
+      "label": "Documents Indexed",
+      "name": "documents_indexed",
+      "widget": "number"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "ask",
+        "search",
+        "summarize"
+      ],
+      "widget": "select"
     }
   ],
   "version": "2.0.0",

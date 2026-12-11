@@ -20,7 +20,7 @@ Usage:
   python scripts/certify_block.py --all        # CI: every certified entry
   python scripts/certify_block.py --list
 
-Certifications live in ``block_certifications.json`` (this repo's root).
+Certifications live in ``control_delete_gate.json`` (this repo's root).
 New certifications must name a real fixture: the tests must exercise a real
 input artifact (file, image, schedule) — the single best predictor that a
 control-delete would have been caught by a human, per the audit.
@@ -40,7 +40,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
-REGISTRY_PATH = REPO_ROOT / "block_certifications.json"
+REGISTRY_PATH = REPO_ROOT / "control_delete_gate.json"
 
 GUT_RETURN = ast.Return(
     value=ast.Call(

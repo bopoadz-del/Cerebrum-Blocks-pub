@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "Axis-aligned overlap clash detection (Cerebrum VDC port): overlap volume, center, and penetration depth. No IFC/spatial tree \u2014 AABB boxes only.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3e46fd58b590dba854a3a188ee6d508cb7442f95076c41e5c58b1da29a0c5755",
     "block.py": "f902e0cb3b4ea25ad7c27641e7066820e5a375d801be6510f2151353c450e530"
   },
@@ -16,7 +17,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "VcA1Ul/2JT+carrOmEvodLdJ2wKAiq0hytXarEp/p+42DTyn+4l7HWZRWR+9oZEqxdqzb3eb8SmhzyGKft4UBw==",
+  "signature": "nViWXAMwu7hN8NLEZJRK4FyMVqBflCX6SZG+r6aOGRBbTlifXrxom/f1dn8Szjl+h88okkRGxCCxzkLDMIRACQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

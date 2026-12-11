@@ -10,7 +10,7 @@
   "description": "Fetch FHIR Patient, Observation, and MedicationRequest resources from an EHR",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3919b24c96aab9532537261d92097122df651a54c906c42e9b6b1d28846cc1cc",
+    "block.json": "3361e0d30e7bb544e8beb224b1a1897e86f07ff6f3783330b8cae9f1b216120b",
     "block.py": "438796091e07e5ac31ce45574167bb2b67614a15a46e84b0b0113e8106dfdc6a"
   },
   "execution": {
@@ -27,7 +27,11 @@
     },
     {
       "default": "fetch",
-      "description": "Action",
+      "description": "What the block does; one of: fetch, auth, health; take no input payload: auth, health",
+      "input_free": [
+        "auth",
+        "health"
+      ],
       "name": "action",
       "options": [
         "fetch",
@@ -41,11 +45,6 @@
       "default": "Patient",
       "description": "FHIR Resource",
       "name": "resource",
-      "options": [
-        "Patient",
-        "Observation",
-        "MedicationRequest"
-      ],
       "required": false,
       "type": "string"
     },
@@ -53,11 +52,6 @@
       "default": "Observation",
       "description": "Resource type (alias)",
       "name": "resource_type",
-      "options": [
-        "Patient",
-        "Observation",
-        "MedicationRequest"
-      ],
       "required": false,
       "type": "string"
     },
@@ -73,41 +67,6 @@
       "name": "limit",
       "required": false,
       "type": "number"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: fhir_base_url",
-      "name": "fhir_base_url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: fhir_access_token",
-      "name": "fhir_access_token",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: fhir_client_id",
-      "name": "fhir_client_id",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: fhir_client_secret",
-      "name": "fhir_client_secret",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": 30,
-      "description": "Configuration parameter: timeout_seconds",
-      "name": "timeout_seconds",
-      "required": false,
-      "type": "number"
     }
   ],
   "layer": 2,
@@ -117,11 +76,13 @@
     {
       "description": "Connector Event",
       "name": "event",
+      "required": false,
       "type": "json"
     },
     {
       "description": "FHIR Resources",
       "name": "resources",
+      "required": false,
       "type": "json"
     }
   ],
@@ -129,7 +90,7 @@
     "blocks": [],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -148,10 +109,18 @@
     {
       "kind": "network",
       "scope": "http.outbound"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:FHIR_ACCESS_TOKEN"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:FHIR_CLIENT_SECRET"
     }
   ],
   "requires": [],
-  "signature": "NQBz5vEOW1jBCjvE9ShByO4tygzbUrnnZu+mIClX/+je+iMSr3Lq+pgx+nZcTqOCs7W1668Yr8r5f+7bIhvrAw==",
+  "signature": "txzHdTADDW11yNIBSUmwzUqmPpRnAguAVut2iWMjyWNyrJ2Sc4FPEEx9ZlSjgiRT2DpKaG9Larc5KlWIF24GDQ==",
   "tags": [
     "connector",
     "medical",
@@ -179,21 +148,11 @@
     {
       "label": "FHIR Resource",
       "name": "resource",
-      "options": [
-        "Patient",
-        "Observation",
-        "MedicationRequest"
-      ],
       "widget": "select"
     },
     {
       "label": "Resource type (alias)",
       "name": "resource_type",
-      "options": [
-        "Patient",
-        "Observation",
-        "MedicationRequest"
-      ],
       "widget": "select"
     },
     {
@@ -204,31 +163,6 @@
     {
       "label": "Max results",
       "name": "limit",
-      "widget": "number"
-    },
-    {
-      "label": "Fhir Base Url",
-      "name": "fhir_base_url",
-      "widget": "text"
-    },
-    {
-      "label": "Fhir Access Token",
-      "name": "fhir_access_token",
-      "widget": "text"
-    },
-    {
-      "label": "Fhir Client Id",
-      "name": "fhir_client_id",
-      "widget": "text"
-    },
-    {
-      "label": "Fhir Client Secret",
-      "name": "fhir_client_secret",
-      "widget": "text"
-    },
-    {
-      "label": "Timeout Seconds",
-      "name": "timeout_seconds",
       "widget": "number"
     }
   ],

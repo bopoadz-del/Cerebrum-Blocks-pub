@@ -1,31 +1,160 @@
 {
   "acceptance": [],
+  "author": "Cerebrum Team",
   "capability_class": "shared_reasoning",
   "description": "LLM-assisted formula drafting with a deterministic validation gate and RestrictedPython sandbox execution; never authorizes on its own.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "0d6e6610e4de0a0968271e204e99b2b91bea11a2081ec74ee80fe39dd2bc1b75",
+    "block.json": "2769cedd19db5ae6a853c5f07342a094e08acbb71d40c4e8e672e2d5523fb784",
     "block.py": "de39dbf2a9bed10512e460e3bc729a487f787bd04cd286d825310d41e4d2f25e"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/formula_executor_v2:latest",
+    "type": "docker"
   },
   "factory_attach": {
     "cleared": false,
     "reason": "a Store runtime alias shared by the domain kits, not a part the Factory attaches to a product"
   },
   "id": "formula_executor_v2",
+  "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Plain-language description of the calculation (may instead be given as the input text)",
+      "name": "task",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Named input values (identifier -> value) the generated code may use",
+      "name": "variables",
+      "required": false,
+      "type": "json"
+    }
+  ],
+  "layer": 3,
   "name": "Formula Executor V2",
   "never": [],
+  "outputs": [
+    {
+      "description": "success or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The computed value",
+      "name": "result",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The Python the model generated and the sandbox ran",
+      "name": "generated_code",
+      "required": false,
+      "type": "code"
+    },
+    {
+      "description": "Captured sandbox output",
+      "name": "stdout",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Generation attempts used",
+      "name": "attempts",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Whether cached code was reused",
+      "name": "cache_hit",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "The task as executed",
+      "name": "task",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Formula definitions the generation was grounded on",
+      "name": "grounding",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Why the calculation failed",
+      "name": "error",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Sandbox traceback of the last failure",
+      "name": "traceback",
+      "required": false,
+      "type": "string"
+    }
+  ],
   "permissions": {
     "blocks": [],
-    "filesystem": true,
+    "filesystem": false,
     "imports": [
       "os"
     ],
     "network": true
   },
   "publisher_id": "cerebrum_platform",
-  "reads": [],
-  "signature": "Xok7Mvo3EkusroSBhPz/RLp7U/aOPRSW9n2TxQdI3Ub3a/hS7WqZVrTJMWCarcHzE7HPjn5oqN/2aQyfqkvcAQ==",
+  "reads": [
+    {
+      "kind": "network",
+      "scope": "http.outbound"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:KIMI_API_KEY"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:MOONSHOT_API_KEY"
+    }
+  ],
+  "requires": [],
+  "signature": "Qil7VQBWKhCO2gUJs6dHq57RcoM8m2TQGEOibJlMIQrfndL9GJ5kNi6SmpRjuZjwMXGrMTJz9kq4nYfxDGB7Bw==",
+  "tags": [
+    "domain",
+    "reasoning",
+    "calculation",
+    "codegen",
+    "llm",
+    "sandbox",
+    "deterministic",
+    "auditable"
+  ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Task",
+      "name": "task",
+      "widget": "text"
+    },
+    {
+      "label": "Variables",
+      "name": "variables",
+      "widget": "json"
+    }
+  ],
   "version": "2.0.0",
   "verticals": [
     "construction",

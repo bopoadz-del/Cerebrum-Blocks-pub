@@ -10,7 +10,7 @@
   "description": "",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "cfbbe6b660871a4cddcde929ac48d1b95dc0842aee087616f70da114516cc8ff",
+    "block.json": "87ca82328f31911ffc3bf10d36aeeb256e707be687b9026597a1deb0e65ef4ad",
     "block.py": "a706c667d2ee5c4636aeef8d99af6798efb0d1593714c98aac27c0093028381b"
   },
   "execution": {
@@ -20,14 +20,99 @@
   "id": "vector",
   "inputs": [
     {
-      "description": "Vector id, embedding, or query",
+      "description": "JSON object with the fields of the selected action (id, text, embedding, metadata, query, top_k, threshold); a bare string or list is refused",
       "name": "input",
       "required": false,
       "type": "json"
     },
     {
+      "actions": [
+        "add",
+        "get",
+        "delete"
+      ],
+      "description": "Document id; add derives one from the content when it is left out",
+      "name": "id",
+      "required": false,
+      "required_for": [
+        "get",
+        "delete"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "add"
+      ],
+      "description": "Text to index; embedded by the block unless 'embedding' is given, and kept with the vector either way",
+      "name": "text",
+      "required": false,
+      "required_unless": [
+        "embedding"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "add",
+        "search"
+      ],
+      "description": "Caller-supplied vector (a list of numbers): stored as-is by add, the query vector for search",
+      "name": "embedding",
+      "required": false,
+      "required_unless": [
+        "text",
+        "query"
+      ],
+      "type": "array"
+    },
+    {
+      "actions": [
+        "add"
+      ],
+      "description": "Metadata object stored with the document",
+      "name": "metadata",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "actions": [
+        "search"
+      ],
+      "description": "Query text, embedded by the block; or pass 'embedding'",
+      "name": "query",
+      "required": false,
+      "required_unless": [
+        "embedding"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "search"
+      ],
+      "default": 5,
+      "description": "Most results to return (positive integer)",
+      "name": "top_k",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "actions": [
+        "search"
+      ],
+      "default": 0.5,
+      "description": "Minimum cosine similarity of a result",
+      "name": "threshold",
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": "add",
-      "description": "Action",
+      "description": "What the block does; one of: add, search, delete, get, count; take no input payload: count",
+      "input_free": [
+        "count"
+      ],
       "name": "action",
       "options": [
         "add",
@@ -40,30 +125,16 @@
       "type": "string"
     },
     {
-      "default": "chroma",
-      "description": "Configuration parameter: backend",
+      "default": "local",
+      "description": "Per-call override of the block setting 'backend'",
       "name": "backend",
       "required": false,
       "type": "string"
     },
     {
-      "default": "all-MiniLM-L6-v2",
-      "description": "Configuration parameter: embedding_model",
-      "name": "embedding_model",
-      "required": false,
-      "type": "string"
-    },
-    {
       "default": "default",
-      "description": "Configuration parameter: collection",
+      "description": "Per-call override of the block setting 'collection'",
       "name": "collection",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "./data/vector",
-      "description": "Configuration parameter: persist_directory",
-      "name": "persist_directory",
       "required": false,
       "type": "string"
     }
@@ -75,11 +146,15 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "config",
+      "memory"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -103,7 +178,7 @@
     "config",
     "memory"
   ],
-  "signature": "J8JrHubtBbovYny64tM35bmRAKiSGbDGP0fybZQ3JifBKxsS+M22+hZ5Zp/LiKDWIjqFjske/sNsdEPNFow5BQ==",
+  "signature": "lUbNs+8GVcIs1bU6onjjTubs0F28ug+E2HFu3A1sWnbAYAOiteYQnFKid9ZZNDjLSn5lM/KBi8hIkhLHu/xGBA==",
   "tags": [
     "ai",
     "vector",
@@ -113,9 +188,44 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Vector id, embedding, or query",
+      "label": "JSON object with the fields of the selected action",
       "name": "input",
       "widget": "json"
+    },
+    {
+      "label": "Id",
+      "name": "id",
+      "widget": "text"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Embedding",
+      "name": "embedding",
+      "widget": "json"
+    },
+    {
+      "label": "Metadata",
+      "name": "metadata",
+      "widget": "json"
+    },
+    {
+      "label": "Query",
+      "name": "query",
+      "widget": "text"
+    },
+    {
+      "label": "Top K",
+      "name": "top_k",
+      "widget": "number"
+    },
+    {
+      "label": "Threshold",
+      "name": "threshold",
+      "widget": "number"
     },
     {
       "label": "Action",
@@ -135,18 +245,8 @@
       "widget": "text"
     },
     {
-      "label": "Embedding Model",
-      "name": "embedding_model",
-      "widget": "text"
-    },
-    {
       "label": "Collection",
       "name": "collection",
-      "widget": "text"
-    },
-    {
-      "label": "Persist Directory",
-      "name": "persist_directory",
       "widget": "text"
     }
   ],

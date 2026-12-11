@@ -11,7 +11,7 @@
   "description": "AI chat completions \u2014 DeepSeek primary, local LLM fallback",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "d2e5e15bd7bff424020f16dd156e269b327a6c1984d5a0a6eb2ce94ae8f58e91",
+    "block.json": "3f3a192d4bf28bb0301b906cf5110b34041dff059de93e68dc0dc9fbc5d47490",
     "block.py": "4ad716ecf46565771a0554fdbb1ea9e1c90af31b591762f66fcdcfdf0e57b38c"
   },
   "execution": {
@@ -31,9 +31,14 @@
       "type": "string"
     },
     {
-      "default": "deepseek",
-      "description": "Configuration parameter: default_provider",
-      "name": "default_provider",
+      "description": "Text",
+      "name": "text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Message",
+      "name": "message",
       "required": false,
       "type": "string"
     },
@@ -45,11 +50,53 @@
       "type": "number"
     },
     {
+      "description": "Per-call option read by the block: model",
+      "name": "model",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: project_id",
+      "name": "project_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: rag_k",
+      "name": "rag_k",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: stream",
+      "name": "stream",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Per-call option read by the block: system_prompt",
+      "name": "system_prompt",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: system_prompt_file",
+      "name": "system_prompt_file",
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": 0.7,
       "description": "Configuration parameter: temperature",
       "name": "temperature",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: use_rag",
+      "name": "use_rag",
+      "required": false,
+      "type": "boolean"
     }
   ],
   "layer": 2,
@@ -59,14 +106,39 @@
     {
       "description": "Response",
       "name": "text",
+      "required": true,
       "type": "markdown"
+    },
+    {
+      "description": "Provider",
+      "name": "provider",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Model",
+      "name": "model",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Tokens",
+      "name": "tokens",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Status",
+      "name": "status",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -96,11 +168,15 @@
     },
     {
       "kind": "credential",
-      "scope": "env"
+      "scope": "env:KIMI_API_KEY"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:MOONSHOT_API_KEY"
     }
   ],
   "requires": [],
-  "signature": "Ma4H7gp9dKAtH9qwNPTgMyKWIOCbnErvXGJ5uh2xZzkoo07xP6cWzGeX1aGSkufaZSBZGjAzw8ePdcljIuH7Bg==",
+  "signature": "2wfjB6zsMlM//tku9O7X0e/U+UhxcJgun5s/S5BAexbDU9ot6P8j9Roume00u0BfKI+ax6sY9Dt8BwEXGx37Bg==",
   "tags": [
     "ai",
     "core",
@@ -116,8 +192,13 @@
       "widget": "text"
     },
     {
-      "label": "Default Provider",
-      "name": "default_provider",
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Message",
+      "name": "message",
       "widget": "text"
     },
     {
@@ -126,9 +207,44 @@
       "widget": "number"
     },
     {
+      "label": "Model",
+      "name": "model",
+      "widget": "text"
+    },
+    {
+      "label": "Project Id",
+      "name": "project_id",
+      "widget": "text"
+    },
+    {
+      "label": "Rag K",
+      "name": "rag_k",
+      "widget": "number"
+    },
+    {
+      "label": "Stream",
+      "name": "stream",
+      "widget": "toggle"
+    },
+    {
+      "label": "System Prompt",
+      "name": "system_prompt",
+      "widget": "text"
+    },
+    {
+      "label": "System Prompt File",
+      "name": "system_prompt_file",
+      "widget": "text"
+    },
+    {
       "label": "Temperature",
       "name": "temperature",
       "widget": "number"
+    },
+    {
+      "label": "Use Rag",
+      "name": "use_rag",
+      "widget": "toggle"
     }
   ],
   "version": "3.0.0",

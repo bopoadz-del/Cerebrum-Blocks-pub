@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "BCF 2.1 zip export (Cerebrum VDC port): camera offset, zip layout, markup XML. Snapshot bytes only when supplied.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "f7104a7aabf7af6425566d2b5de051910cedef3800e1b68c4a3e180b2a314fc5",
     "block.py": "af418c9c0195e6a60db8b60c10f192c40566213e1090b20382cfdc5fee0f9afd"
   },
@@ -16,7 +17,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "sgJ1hj3QOISXa0uZL6LcmSOGxzgqSszHcnoAFm4c4WpakEZLC6dX31d+P0Yp92RDOVKGmtmwsXyz3k/D76DVAA==",
+  "signature": "wCA7ossclSQNRsCakv5qspnK3BzVd46Q4Cj6HxgvZMl1u5wa/aAfT6FuszC017kpSnfGf0g4PtArPE+8VXmdAw==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

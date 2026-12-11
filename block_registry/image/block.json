@@ -4,7 +4,7 @@
   "description": "Local image analysis \u2014 metadata + OCR (no cloud vision)",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "c634818904fabf4f4587fb580245abf16c618a8f1c0e9a29930763123efbcbd4",
+    "block.json": "7f22affb96a45cecaf0dd628242b4022d0f45e22a112ed45cd9a8b42d9d1a65f",
     "block.py": "9d6423edfc64da54155092e4bacc995ec4bcdd2c1608304f1d00d3aac790f0ab"
   },
   "execution": {
@@ -18,6 +18,22 @@
       "name": "input",
       "required": false,
       "type": "file"
+    },
+    {
+      "default": "analyze",
+      "description": "What the block does; one of: analyze, construction, metadata, extract_text, detect_objects, detect, detection",
+      "name": "operation",
+      "options": [
+        "analyze",
+        "construction",
+        "metadata",
+        "extract_text",
+        "detect_objects",
+        "detect",
+        "detection"
+      ],
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -27,24 +43,27 @@
     {
       "description": "Analysis",
       "name": "description",
+      "required": false,
       "type": "markdown"
     },
     {
       "description": "Text",
       "name": "extracted_text",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Metadata",
       "name": "metadata",
+      "required": false,
       "type": "object"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -70,7 +89,7 @@
     }
   ],
   "requires": [],
-  "signature": "633fxQpqKy44g2TBMAZNMtncnm05W0Lqm6CPDY1Ll2t0QSuBWWRt3n5fO+qKVmznsbhUdnvc49boGxdkgj2nDA==",
+  "signature": "3OGO3tLnnxMsNQrSAibKbHdcA+m5/7mRuYwx/QpbMHk6ZUNLTVJ7f2ij7tGcRT4oJbR+Obzu51O5kOMLGfS7BQ==",
   "tags": [
     "domain",
     "vision",
@@ -83,6 +102,20 @@
       "label": "Upload image to analyze...",
       "name": "input",
       "widget": "file"
+    },
+    {
+      "label": "Operation",
+      "name": "operation",
+      "options": [
+        "analyze",
+        "construction",
+        "metadata",
+        "extract_text",
+        "detect_objects",
+        "detect",
+        "detection"
+      ],
+      "widget": "select"
     }
   ],
   "version": "3.0",

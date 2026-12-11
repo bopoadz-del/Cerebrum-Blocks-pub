@@ -20,7 +20,10 @@ class ChainStep:
     output_type: str
     params: Dict
     input_mapping: Optional[Dict[str, str]] = None
-    
+    #: False when the step does not take the previous step's output as its
+    #: input (it names its own input, or its params fully set its work).
+    consumes_previous: bool = True
+
     def to_dict(self) -> Dict:
         return {
             "index": self.index,
@@ -28,7 +31,8 @@ class ChainStep:
             "input_type": self.input_type,
             "output_type": self.output_type,
             "params": self.params,
-            "input_mapping": self.input_mapping
+            "input_mapping": self.input_mapping,
+            "consumes_previous": self.consumes_previous,
         }
 
 
@@ -75,8 +79,10 @@ class OrchestratorBlock(UniversalBlock):
         "max_steps": 50,
         "persist_steps": True,
         "fail_fast": True,
-        "auto_convert": True
     }
+    #: max_steps is a resource guard: a caller may lower it per call
+    #: (params.max_steps), never raise it.
+    call_config_keys = ("fail_fast", "persist_steps")
 
     ui_schema = {
         "input": {
@@ -85,6 +91,18 @@ class OrchestratorBlock(UniversalBlock):
             "placeholder": '{"steps": [{"block": "chat", "params": {}}]}',
             "multiline": True
         },
+        "input_fields": [
+            {"name": "steps", "type": "array", "required": True,
+             "label": 'The chain: a list of steps {"block": name, "params": {...}, '
+                      '"input": ...?, "input_mapping": {...}?}. A step consumes the previous step\'s '
+                      'output unless it names its own "input" (null = none) or its params fully '
+                      "set its work: an action the block declares input-free (input_free), or "
+                      "every input field the block requires for that action. Types are checked "
+                      "only where output flows into a step. A step's params are its call params "
+                      "and fields of an object input"},
+            {"name": "initial_input", "type": "json",
+             "label": "Input of the first step (unless that step names its own)"},
+        ],
         "output": {
             "type": "json",
             "fields": [
@@ -250,14 +268,11 @@ class OrchestratorBlock(UniversalBlock):
         return type_mapping.get(output_type, DataTransformer.UNKNOWN)
 
     async def _resolve_block(self, block_name: str):
-        """Get or create block instance."""
-        if block_name in self._instance_cache:
-            return self._instance_cache[block_name]
-        if block_name in self._registry and self._create_block_fn:
-            instance = self._create_block_fn(self._registry[block_name])
-            self._instance_cache[block_name] = instance
-            return instance
-        return None
+        """Get or create block instance (platform when injected, else the
+        server's admitted registry, else the Store registry standalone)."""
+        if block_name == self.name:
+            return None  # a chain cannot recurse into the orchestrator
+        return self.resolve_block(block_name)
 
     async def build_execution_graph(self, steps: List[Dict], initial_input: Any = None) -> tuple[List[ChainStep], List[TypeValidationError]]:
         """Build execution plan and validate entire chain upfront.
@@ -313,9 +328,15 @@ class OrchestratorBlock(UniversalBlock):
             
             # Get type info
             input_type, output_type = self._get_block_type_info(block)
-            
+
+            # Type compatibility is demanded only where data flows: a step
+            # that names its own "input" (null = it takes none), or whose
+            # params fully set its work, does not consume the previous
+            # step's output.
+            consumes_previous = self._consumes_previous(step_config, block)
+
             # Validate type compatibility with previous step
-            if i > 0 and prev_output_type != DataTransformer.UNKNOWN:
+            if consumes_previous and i > 0 and prev_output_type != DataTransformer.UNKNOWN:
                 compatible = DataTransformer.are_compatible(prev_output_type, input_type)
                 # Fallback: case-insensitive + known cross-type compatibilities
                 if not compatible:
@@ -346,7 +367,8 @@ class OrchestratorBlock(UniversalBlock):
                 input_type=input_type,
                 output_type=output_type,
                 params=step_params,
-                input_mapping=input_mapping
+                input_mapping=input_mapping,
+                consumes_previous=consumes_previous,
             )
             validated_steps.append(chain_step)
             
@@ -355,43 +377,153 @@ class OrchestratorBlock(UniversalBlock):
         
         return validated_steps, validation_errors
 
+    @staticmethod
+    def _refuse(message: str, **extra) -> Dict[str, Any]:
+        return {"status": "error", "error": message, **extra}
+
+    @staticmethod
+    def _has_own_input(step_config: Any) -> bool:
+        """A step that names its own ``input`` (``null`` meaning it takes
+        none) does not consume the previous step's output."""
+        return isinstance(step_config, dict) and "input" in step_config
+
+    @staticmethod
+    def _dispatch_key(block: Any) -> Optional[str]:
+        """The key a caller uses to pick what ``block`` does, if any."""
+        for attr, key in (("ACTIONS", "action"), ("OPERATIONS", "operation")):
+            if getattr(block, attr, None):
+                return key
+        return None
+
+    @staticmethod
+    def _required_inputs(block: Any, action: Optional[str]) -> List[tuple]:
+        """``(field, alternatives)`` for every input field ``block`` declares
+        required for ``action``: its input schema's required fields, and its
+        documented input fields that are required (for every action, or for
+        this one through ``required_for``)."""
+        out: List[tuple] = []
+        schema = getattr(block, "input_schema", None)
+        required = getattr(schema, "required_fields", None)
+        if required is None and isinstance(schema, dict):
+            required = schema.get("required")
+        for name in required or ():
+            if isinstance(name, str):
+                out.append((name, ()))
+        ui = getattr(block, "ui_schema", None)
+        for entry in (ui.get("input_fields") if isinstance(ui, dict) else None) or []:
+            if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+                continue
+            applies = entry.get("actions")
+            if applies and action not in applies:
+                continue
+            if entry.get("required") or (action and action in (entry.get("required_for") or ())):
+                out.append((entry["name"], tuple(entry.get("required_unless") or ())))
+        return out
+
+    def _consumes_previous(self, step_config: Any, block: Any) -> bool:
+        """Does this step take the previous step's output as its input?
+
+        Not when it names its own ``input``, nor when its params fully set
+        its work: the action it selects is one the block declares
+        input-free (``INPUT_FREE_ACTIONS``: a list, a catalogue, a count, a
+        health check), or its params give every input field the block
+        requires for that action.
+        """
+        if self._has_own_input(step_config):
+            return False
+        params = step_config.get("params") if isinstance(step_config, dict) else None
+        params = params if isinstance(params, dict) else {}
+        key = self._dispatch_key(block)
+        action = params.get(key) if key else None
+        action = action if isinstance(action, str) else None
+        if action and action in (getattr(block, "INPUT_FREE_ACTIONS", ()) or ()):
+            return False
+        required = self._required_inputs(block, action)
+        if required and all(name in params or any(alt in params for alt in alts)
+                            for name, alts in required):
+            return False
+        return True
+
+    @staticmethod
+    def _step_call(data: Any, step_params: Dict) -> tuple:
+        """The (input, params) a step block is called with.
+
+        The step's declared ``params`` are its call params and win over any
+        same-named key of the data it receives (a value that flowed from the
+        previous step never shadows what the chain declared for this step).
+        When the step's input is an object -- or there is none -- the params
+        are also fields of it, as when a Store caller passes a block's fields
+        individually, so a block that reads a field from its input object
+        honours a param given for it. The data's keys stay in the params for
+        blocks that read only params.
+        """
+        step_params = dict(step_params or {})
+        if isinstance(data, dict):
+            data = {**data, **step_params}
+            params = {**data}
+        elif data is None and step_params:
+            data = dict(step_params)
+            params = dict(step_params)
+        else:
+            params = step_params
+        return data, params
+
+    @staticmethod
+    def _check_steps(steps: Any) -> Optional[str]:
+        if not isinstance(steps, list):
+            return f"steps must be a list of step objects (got {type(steps).__name__})"
+        if not steps:
+            return "steps must contain at least one step"
+        for i, step in enumerate(steps):
+            if not isinstance(step, dict):
+                return f"step {i} must be an object with a 'block' (got {type(step).__name__})"
+            block = step.get("block")
+            if not isinstance(block, str) or not block.strip():
+                return f"step {i} has no block: each step needs 'block' (a block name)"
+            if "params" in step and step["params"] is not None and not isinstance(step["params"], dict):
+                return f"step {i}: params must be an object"
+            mapping = step.get("input_mapping")
+            if mapping is not None and not isinstance(mapping, dict):
+                return f"step {i}: input_mapping must be an object"
+        return None
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Execute chain with type validation and conversion."""
-        params = params or {}
-        steps = params.get("steps", [])
-        
-        if not steps and isinstance(input_data, dict):
-            steps = input_data.get("steps", [])
-            input_data = input_data.get("initial_input", input_data)
+        params = params if isinstance(params, dict) else {}
+        steps = params.get("steps")
+        if steps is None:
+            if isinstance(input_data, dict):
+                steps = input_data.get("steps")
+                input_data = input_data.get("initial_input")
+            elif input_data is not None and not isinstance(input_data, str):
+                return self._refuse(
+                    "input must be an object with 'steps' (and optionally "
+                    f"'initial_input'), got {type(input_data).__name__}"
+                )
+        if steps is None:
+            return self._refuse("orchestrator requires 'steps': a list of {block, params}")
+        problem = self._check_steps(steps)
+        if problem:
+            return self._refuse(problem)
 
-        if not steps:
-            return {
-                "status": "success",
-                "mode": "help",
-                "note": "No steps provided. Below is an example chain you can execute.",
-                "example_chain": [
-                    {"block": "chat", "input": "Summarize this", "params": {}},
-                    {"block": "construction", "input": {"action": "auto_pipeline", "text": "Building area: 100m2"}, "params": {}},
-                ],
-                "usage": "Provide 'steps' array with block names, inputs, and params.",
-            }
-
-        max_steps = params.get("max_steps", self.config.get("max_steps", 50))
+        max_steps = int(self.config.get("max_steps") or 50)
+        requested = params.get("max_steps")
+        if isinstance(requested, int) and not isinstance(requested, bool) and requested > 0:
+            max_steps = min(max_steps, requested)
         if len(steps) > max_steps:
-            return {"status": "error", "error": f"Chain exceeds max_steps ({max_steps})"}
+            return self._refuse(f"Chain exceeds max_steps ({max_steps})")
+        fail_fast = bool(self.config.get("fail_fast", True))
 
         # Build execution graph and validate upfront
         self._report_progress(-1, "validation", "running", {"message": "Validating chain types..."})
         validated_steps, validation_errors = await self.build_execution_graph(steps, input_data)
         
-        if validation_errors and self.config.get("fail_fast", True):
-            error_messages = [e.message for e in validation_errors]
-            return {
-                "status": "error",
-                "error": "Chain validation failed",
-                "validation_errors": [e.to_dict() for e in validation_errors],
-                "details": "Fix the type mismatches above before executing the chain"
-            }
+        if validation_errors and fail_fast:
+            return self._refuse(
+                "Chain validation failed",
+                validation_errors=[e.to_dict() for e in validation_errors],
+                details="Fix the problems above before executing the chain",
+            )
 
         self._report_progress(-1, "validation", "done", {"steps_validated": len(validated_steps)})
 
@@ -399,42 +531,32 @@ class OrchestratorBlock(UniversalBlock):
         context = input_data
         results = []
         type_conversions = []
+        # Steps that could not be planned at all (fail_fast off) are failures;
+        # a tolerated type warning on a step that still runs is not.
+        planned = {v.index for v in validated_steps}
+        failed_steps = sorted({e.step_index for e in validation_errors if e.step_index not in planned})
+        stopped_early = False
 
         for step in validated_steps:
             self._report_progress(step.index, step.block_name, "running")
-            
-            # Check traffic manager if wired
-            traffic = self.get_dep("traffic_manager")
-            if traffic:
-                route_result = await traffic.process(
-                    {"source": self.name, "target": step.block_name, "payload": context},
-                    {"operation": "route"}
-                )
-                if isinstance(route_result, dict) and route_result.get("status") == "queued":
-                    return {
-                        "status": "queued",
-                        "step": step.index,
-                        "block": step.block_name,
-                        "job_id": route_result.get("job_id"),
-                        "partial_results": results
-                    }
-                if isinstance(route_result, dict) and route_result.get("error"):
-                    return {
-                        "status": "error",
-                        "step": step.index,
-                        "block": step.block_name,
-                        "error": route_result["error"],
-                        "partial_results": results
-                    }
+            own_input = not step.consumes_previous
+            if own_input:
+                # Nothing flows into this step: its own input (none when it
+                # names none; its params then are the fields of its input).
+                context = steps[step.index].get("input")
 
             # Transform input if needed (type conversion + field mapping)
             current_type = DataTransformer.detect_type(context)
-            
-            # Auto-adapt input to block's expected format
-            context = adapt_input(context, step.block)
-            
+
+            # A typed block takes its input in its schema's shape; an untyped
+            # block takes exactly what a direct caller would give it (its
+            # declared input), so its input is not re-wrapped here.
+            if getattr(step.block, "input_schema", None) is not None:
+                context = adapt_input(context, step.block)
+
             # Skip runtime type check for step 0 (initial input is caller-provided)
-            if step.index > 0 and current_type != step.input_type and current_type != DataTransformer.UNKNOWN:
+            if step.index > 0 and not own_input and current_type != step.input_type \
+                    and current_type != DataTransformer.UNKNOWN:
                 compatible = DataTransformer.are_compatible(current_type, step.input_type)
                 # Fallback: case-insensitive + known cross-type compatibilities
                 if not compatible:
@@ -468,54 +590,92 @@ class OrchestratorBlock(UniversalBlock):
                             "to": step.input_type,
                             "operation": conversion_op
                         })
-                else:
-                    # Type mismatch - fail or warn
-                    if self.config.get("fail_fast", True):
-                        return {
-                            "status": "error",
-                            "step": step.index,
-                            "block": step.block_name,
-                            "error": f"Type mismatch: {step.block_name} expects {step.input_type} but received {current_type}",
-                            "partial_results": results
-                        }
+                elif fail_fast:
+                    return self._refuse(
+                        f"Type mismatch: {step.block_name} expects {step.input_type} "
+                        f"but received {current_type}",
+                        step=step.index, block=step.block_name, partial_results=results,
+                    )
             
             # Apply field mapping if no type conversion happened
             if step.input_mapping and isinstance(context, dict):
                 context = DataTransformer._apply_field_mapping(context, step.input_mapping)
 
-            # Normalize parameter routing: merge step input into params for blocks that expect params
-            merged_params = {**(step.params or {}), **(context if isinstance(context, dict) else {})}
-            result = await step.block.execute(context, merged_params)
+            # The step's declared params reach the block as params and, for an
+            # object input, as fields of it; they win over flowed data.
+            context, merged_params = self._step_call(context, step.params)
 
+            # Through the traffic manager when one is wired (it executes the
+            # step), else directly -- never both.
+            traffic = self.get_dep("traffic_manager")
+            if traffic is not None:
+                routed = await traffic.execute(
+                    {"source": self.name, "target": step.block_name,
+                     "payload": context, "params": merged_params},
+                    {"operation": "route"},
+                )
+                route_result = routed.get("result") if isinstance(routed, dict) else None
+                if isinstance(route_result, dict) and route_result.get("status") == "queued":
+                    return {
+                        "status": "queued",
+                        "step": step.index,
+                        "block": step.block_name,
+                        "job_id": route_result.get("job_id"),
+                        "partial_results": results
+                    }
+                if routed.get("status") == "error":
+                    inner = (route_result or {}).get("target_result")
+                    result = {"status": "error",
+                              "result": inner if inner is not None else route_result}
+                else:
+                    result = {"status": "success", "result": route_result.get("result")}
+            else:
+                result = await step.block.execute(context, merged_params)
+
+            ok = isinstance(result, dict) and result.get("status") != "error"
             results.append({
                 "step": step.index,
                 "block": step.block_name,
-                "success": result.get("status") != "error",
+                "success": ok,
                 "result": result
             })
 
             # Extract typed output for next step
             context = self._extract_output(step.block, result)
             
-            self._report_progress(step.index, step.block_name, "done", {
-                "success": result.get("status") != "error"
-            })
+            self._report_progress(step.index, step.block_name, "done", {"success": ok})
 
             # Persist to memory
             if self.config.get("persist_steps", True):
                 await self._persist_step(step.index, step.block_name, context)
 
-            # Stop on error unless continue_on_error is set
-            if result.get("status") == "error" and not params.get("continue_on_error"):
-                break
+            if not ok:
+                failed_steps.append(step.index)
+                # Stop on error unless continue_on_error is set
+                if not params.get("continue_on_error"):
+                    stopped_early = step.index < len(steps) - 1
+                    break
 
-        return {
-            "status": "success",
+        summary = {
             "steps_executed": len(results),
+            "steps_total": len(steps),
             "final_output": context,
             "results": results,
             "type_conversions": type_conversions,
-            "validation_passed": len(validation_errors) == 0
+            "validation_passed": len(validation_errors) == 0,
+            "validation_errors": [e.to_dict() for e in validation_errors],
+            "failed_steps": sorted(failed_steps),
+        }
+        if not failed_steps:
+            return {"status": "success", **summary}
+        succeeded = [r for r in results if r["success"]]
+        if params.get("continue_on_error") and succeeded and not stopped_early:
+            # The caller asked to keep going: a partial chain is its answer.
+            return {"status": "partial", **summary}
+        return {
+            "status": "error",
+            "error": f"chain failed at step {min(failed_steps)}",
+            **summary,
         }
 
     def _extract_output(self, block: Any, result: Dict) -> Any:
@@ -542,7 +702,7 @@ class OrchestratorBlock(UniversalBlock):
 
     async def _persist_step(self, step_index: int, block_name: str, context: Any):
         """Persist chain step to memory."""
-        memory = self.get_dep("memory")
+        memory = self.get_dep("memory") or (None if self._memory_fn else self.resolve_block("memory"))
         if memory:
             try:
                 await memory.execute({

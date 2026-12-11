@@ -14,6 +14,7 @@
   "author": "Cerebrum Team",
   "description": "Deterministic insurance agency commission engine for life FYC, P&C new business, renewals, hierarchy overrides, chargebacks, and effective dating.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "dac4ce417ed45bca4c024ecc5b49efef83913195f0bcd32616747910523717c0",
     "block.py": "8400f50d0a485b80b3923077324d99ed155876581ecfe492580a79c328afe0e1"
   },
@@ -82,7 +83,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "SPVFnobC7KIodZ0q7wQpgvch38prrl63+aqNqG2XAy5WKcBmaDJDyczgJb0YkDHro2+hlTHoOyT9dPxqU82iAg==",
+  "signature": "mtBgcPBPq1WhgT1oXHZMbmVxY3eEL17x8yCr7lgNdI7aZfXaUrjY3bSZ6n4Lb9pRrfVTEO5e7bOKW+mBwkNPDQ==",
   "tags": [
     "domain",
     "insurance",

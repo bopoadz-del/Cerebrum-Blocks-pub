@@ -19,6 +19,7 @@
   "author": "Cerebrum Team",
   "description": "Aggregates property records ({id, value, status}) into total value, count, and per-status groupings; empty input yields honest zeros.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e38b76602097f7616dc0aed7cf45456c9783800e90219817aa46bb166fda9b3b",
     "block.py": "e22ee7f2209d1ebabd3e4e28a1c1fce3190b48454eeff27625a5a83e48cfec2e"
   },
@@ -73,7 +74,7 @@
     }
   ],
   "requires": [],
-  "signature": "7fuxIafBQHZq+WwOPh3L2XreM13bnst4mbZp/yPStWSlGng7RdKGp1irrKJdc9Luh6KSN478hXBjnKnWcZfQDw==",
+  "signature": "U+XBck6qxPTjwA3VWNoKN45ppwXjWval0qI/KsTT3XzwpBgZ71IfPi9xuEhkETXyIe4ysgxqBmQx8TYMtk1iBg==",
   "tags": [
     "estate",
     "private_estate_operations",

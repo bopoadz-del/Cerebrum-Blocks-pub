@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "Read-only revenue management intelligence: yield, load factor, and pricing analysis grounded in project documents.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "f49c09b1c9ff8da5bd46d99775bbeee02c7d568c17673587848ee3f0a848acf1",
     "block.py": "8f65bfc33463299ad7e3c6c755f934c9625d242fb6107ec2aa5f81195ac2c8ed"
   },
@@ -16,7 +17,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "UpKi/gw9hQTllZSdGbgFxJ+27ipDEMNmutRTJNN7YSMfLq0lZHbw9eOgLgXDakobzWfbI+epG3CBlc3XK9YqDg==",
+  "signature": "OiarZ9u7SclTg981p7z2u3Pf/R4bNsoq1d3tFBodY6SR4otcjV0zTylZJiqdw9H+XAXYDs23bLhbZCc6BYikDQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

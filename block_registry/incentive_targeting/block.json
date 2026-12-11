@@ -8,6 +8,7 @@
   ],
   "description": "Heuristic insurance producer incentive targeting and budget simulation.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "adf57f367aa00500170911a2e0e333853004b8f6831d8162ca5baf1764dc5185",
     "block.py": "98fd3bd734c5939fbca8bf5dd2c250d9c82f2c819f462c29080ee4c6878b794f"
   },
@@ -31,7 +32,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "LGU+ciOZq01KkBZoXZUGHdgB+7SGEIX5APB9t/ElmMRx2LttYpuvNhE2c/PMN5hlDOdPr+dGYroYeN9g8CkiAw==",
+  "signature": "/TCTM+62X2wRj2aCAnELHmNn4hWTBKQNIw2WuVVt3UzJLte0Wfm5IBMWDitTIiwY9fE2l+xJbgzZiYPTzUt+Ag==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": [

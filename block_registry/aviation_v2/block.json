@@ -15,16 +15,116 @@
   "description": "Aviation domain analysis: deterministic regex+math document intelligence for the aviation vertical.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "83fa776bc6640abdcdc46ea85160242435db5b4486738ce494b5b9df616d826c",
+    "block.json": "bf7dc00f5425b74c39fa15056865cfbccd0ff3cbbc0df0904146dd5114ad6095",
     "block.py": "742c0182834e7b383a8d3786c31702e221bee634e2460ad8a1c8704b099f59f6"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/aviation_v2:latest",
+    "type": "docker"
   },
   "id": "aviation_v2",
   "inputs": [
     {
-      "description": "Document text to analyze",
-      "name": "text",
+      "description": "Document text to analyse; a TextContent object ({\"text\": ...}) is also accepted, or pass 'text' on its own",
+      "name": "input",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Document text to analyse",
+      "name": "text",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: analysis_type",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: cancellation_rate",
+      "name": "cancellation_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: confidence_threshold",
+      "name": "confidence_threshold",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: custom_rules",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: dispatch_reliability",
+      "name": "dispatch_reliability",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: document_type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: fuel_burn_per_hour",
+      "name": "fuel_burn_per_hour",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: include_raw",
+      "name": "include_raw",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Per-call option read by the block: lease_rate_factor",
+      "name": "lease_rate_factor",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: mtbf",
+      "name": "mtbf",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: mttr",
+      "name": "mttr",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: on_time_performance",
+      "name": "on_time_performance",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: payload_utilization",
+      "name": "payload_utilization",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: rules",
+      "name": "rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: utilization_rate",
+      "name": "utilization_rate",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -32,8 +132,81 @@
   "never": [],
   "outputs": [
     {
-      "description": "Capability result",
-      "name": "result",
+      "description": "Document Type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Entities",
+      "name": "entities",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Metrics",
+      "name": "metrics",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Financials",
+      "name": "financials",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Compliance Flags",
+      "name": "compliance_flags",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Risk Scores",
+      "name": "risk_scores",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Key Figures",
+      "name": "key_figures",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Identifiers",
+      "name": "identifiers",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Parties",
+      "name": "parties",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Conclusion",
+      "name": "conclusion",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Confidence",
+      "name": "confidence",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Raw Text",
+      "name": "raw_text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
       "type": "json"
     }
   ],
@@ -51,14 +224,101 @@
     }
   ],
   "requires": [],
-  "signature": "oqaBN/pw/VFct5lxJZmU6L6LmOUPk6os1VvlQNj/9UuypRNwl/taivuN6pEgnX1LXyTRgMTyAeGQhJxZvQgCBw==",
+  "signature": "RZUe3mfrmcR1EhASk+lfvK5bGJk3Q4k4WUn3yfXXGWDfTpWL2FfQbEacan9gmQnS3aRtqHjpPyPPhUDiAYKkBQ==",
   "tags": [
     "domain",
     "vertical",
     "aviation"
   ],
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "ui_schema": [
+    {
+      "label": "Document text to analyse",
+      "name": "input",
+      "widget": "textarea"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Analysis Type",
+      "name": "analysis_type",
+      "widget": "text"
+    },
+    {
+      "label": "Cancellation Rate",
+      "name": "cancellation_rate",
+      "widget": "json"
+    },
+    {
+      "label": "Confidence Threshold",
+      "name": "confidence_threshold",
+      "widget": "number"
+    },
+    {
+      "label": "Custom Rules",
+      "name": "custom_rules",
+      "widget": "json"
+    },
+    {
+      "label": "Dispatch Reliability",
+      "name": "dispatch_reliability",
+      "widget": "json"
+    },
+    {
+      "label": "Document Type",
+      "name": "document_type",
+      "widget": "text"
+    },
+    {
+      "label": "Fuel Burn Per Hour",
+      "name": "fuel_burn_per_hour",
+      "widget": "json"
+    },
+    {
+      "label": "Include Raw",
+      "name": "include_raw",
+      "widget": "toggle"
+    },
+    {
+      "label": "Lease Rate Factor",
+      "name": "lease_rate_factor",
+      "widget": "json"
+    },
+    {
+      "label": "Mtbf",
+      "name": "mtbf",
+      "widget": "json"
+    },
+    {
+      "label": "Mttr",
+      "name": "mttr",
+      "widget": "json"
+    },
+    {
+      "label": "On Time Performance",
+      "name": "on_time_performance",
+      "widget": "json"
+    },
+    {
+      "label": "Payload Utilization",
+      "name": "payload_utilization",
+      "widget": "json"
+    },
+    {
+      "label": "Rules",
+      "name": "rules",
+      "widget": "json"
+    },
+    {
+      "label": "Utilization Rate",
+      "name": "utilization_rate",
+      "widget": "json"
+    }
+  ],
+  "version": "2.0",
   "writes": [
     {
       "kind": "caller",

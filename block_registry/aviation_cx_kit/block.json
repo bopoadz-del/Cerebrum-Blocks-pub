@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "Read-only customer-experience intelligence: policies, feedback, and service standards grounded in project documents.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "02cb577e4a7a764bc3bb5b2ac0114229c6e2864758ab6fc1b6999804b934da85",
     "block.py": "d5090f998be550c214a8ee344d65743a41385b861e3fe29a16613d37ce8732d8"
   },
@@ -16,7 +17,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "o5KCUvFeRO1v/03j5j1ogDp7sol2ksxJyXdmi/nM3DH4q2/70KVeQPwzuHYAKeAkYYJ8n2Dgp7ICFLAp67RADg==",
+  "signature": "99uHG5jURr8nXwGGbX3f8Fwe1aXxStnpfQBvV9gDfZb1+RokvySDcaiIWHHa/h6c8Sz4oK+ff2+c7HItS8jfDw==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

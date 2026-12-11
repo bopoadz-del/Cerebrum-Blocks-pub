@@ -196,7 +196,7 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     # Factory generates the adapter and asks only for this mapping. Precedent:
     # formula_executor died in CLONER for the same missing entry.
     #
-    # Module and class are taken from block_certifications.json where the block
+    # Module and class are taken from control_delete_gate.json where the block
     # is certified -- an authoritative mapping the control-delete already
     # exercises -- not from guesswork. All sixteen import (finance_v2 only under
     # an environment with sympy installed, which CI has).
@@ -520,12 +520,22 @@ def _resolve_module_block(name: str):
 
     from app.core.universal_base import UniversalBlock
 
-    if not name.isidentifier() or importlib.util.find_spec(f"app.blocks.{name}") is None:
+    if not name.isidentifier():
         return None
-    module = importlib.import_module(f"app.blocks.{name}")
-    for _, obj in inspect.getmembers(module, inspect.isclass):
-        if issubclass(obj, UniversalBlock) and obj.__module__ == module.__name__:
-            return obj
+    # A domain container (app/containers/<name>) is a block too: the registry
+    # publishes construction and insurance, and their per-block image runs
+    # the same adapter.
+    for package in ("app.blocks", "app.containers"):
+        module_name = f"{package}.{name}"
+        try:
+            if importlib.util.find_spec(module_name) is None:
+                continue
+        except (ImportError, ValueError):
+            continue
+        module = importlib.import_module(module_name)
+        for _, obj in inspect.getmembers(module, inspect.isclass):
+            if issubclass(obj, UniversalBlock) and obj.__module__ == module.__name__:
+                return obj
     return None
 
 

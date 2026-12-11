@@ -14,6 +14,7 @@
   "author": "Cerebrum Team",
   "description": "Chart of Accounts hierarchy, mapping, effective dating, and impact controls.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ffc21759e1efc4ddb390b60900477f1f60f31e0356f5af768be68afe45a43f0d",
     "block.py": "fb9bf803a81e1c10431082f41f8cf163624621d41da4d350d5ebce72bbbf0a83"
   },
@@ -53,7 +54,7 @@
       "scope": "input"
     }
   ],
-  "signature": "Fawpme4n082WqghU9/dwrDWRr61dCZ+Njd0OcO5wW7wNFp1e1DDz+9fW4ckL/HlupXzhZ2ErLsr+SOQJzizgAw==",
+  "signature": "f3kELjcc9P3NwFZ1Uk0jTzudxRA4/fAVfWvPKNtFoWaFoWCxIAPbSeh4Ef1FyFY0/ouxKSVSlXjGBlgGKeL3Bw==",
   "tags": [
     "domain",
     "finance_ops",

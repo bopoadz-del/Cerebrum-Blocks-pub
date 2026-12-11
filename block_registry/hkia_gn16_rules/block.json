@@ -14,6 +14,7 @@
   "author": "Cerebrum Team",
   "description": "Deterministic HKIA GN16/GL16 Layer-1 compliance rule checks for insurance evidence packages. Rule checks only; no live HKIA filing submission.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "543f5225884471930e552a70dc32f7e8dfc52681a3b2971986760ba37e1b926e",
     "block.py": "e19aec9481fcd100c985f1cde4bd0ed9c89e64bf9d097e13dddfb08d37cbf957"
   },
@@ -87,7 +88,7 @@
     }
   ],
   "requires": [],
-  "signature": "lHcoD06RTgspqkotZfnYnX8tQJWN5T8MfbEhjKH/c2+j8VL9c+TiGtmfX0l5J2lsbAuZoD2EsrNx/ceb2S+BCw==",
+  "signature": "Kp8uCdVMFF9LjjjvAGj9ijh9Z/9swmDp9k4+bFECQXsfTffQydq8XpEv7SGg2EqcwsPE2KA+rCNZKM/j50MdAw==",
   "tags": [
     "insurance",
     "compliance",

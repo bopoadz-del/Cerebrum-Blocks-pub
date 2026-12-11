@@ -3,7 +3,8 @@
   "author": "Cerebrum Team",
   "description": "Legal document analysis with typed input/output \u2014 extracts entities, clauses, risks, and compliance flags from contracts and pleadings",
   "digests": {
-    "block.json": "e685ccae1afcb95cb368b574ab1ef5a00f40c6d0780668e914bde65c4a7ff132",
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "5eaab39da6ba5de0e733360b5d7fcc40d8af163b624bae761bebadb3ae6ac9f2",
     "block.py": "500050a84db8562e16f3736631be8902e6daef93211d51ac93c0a94833b11293"
   },
   "execution": {
@@ -13,17 +14,34 @@
   "id": "legal_v2",
   "inputs": [
     {
-      "description": "Paste legal document text...",
+      "description": "Document text to analyse; a TextContent object ({\"text\": ...}) is also accepted, or pass 'text' on its own",
       "name": "input",
       "required": false,
       "type": "string"
     },
     {
-      "default": 0.85,
+      "description": "Document text to analyse",
+      "name": "text",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: analysis_type",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
       "description": "Configuration parameter: confidence_threshold",
       "name": "confidence_threshold",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: custom_rules",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
     },
     {
       "default": "contract",
@@ -31,6 +49,18 @@
       "name": "document_type",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: include_raw",
+      "name": "include_raw",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Per-call option read by the block: rules",
+      "name": "rules",
+      "required": false,
+      "type": "array"
     }
   ],
   "layer": 3,
@@ -38,24 +68,76 @@
   "never": [],
   "outputs": [
     {
+      "description": "Document Type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
       "description": "Entities",
       "name": "entities",
+      "required": false,
       "type": "object"
     },
     {
       "description": "Legal analysis",
       "name": "legal_analysis",
+      "required": false,
       "type": "object"
     },
     {
       "description": "Compliance flags",
       "name": "compliance_flags",
+      "required": false,
       "type": "object"
     },
     {
       "description": "Risk scores",
       "name": "risk_scores",
+      "required": false,
       "type": "object"
+    },
+    {
+      "description": "Key Figures",
+      "name": "key_figures",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Identifiers",
+      "name": "identifiers",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Parties",
+      "name": "parties",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Conclusion",
+      "name": "conclusion",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Confidence",
+      "name": "confidence",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Raw Text",
+      "name": "raw_text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
@@ -76,7 +158,7 @@
     }
   ],
   "requires": [],
-  "signature": "EMb5eD04IDQ7Vtzy3x6GHKf1i8fqyfnvCHS32btjERuLqsYRUzT6hjigtX7mKvnqw43EZxvbc3+v6+lX0CTLBw==",
+  "signature": "Y/qf6712dgdvyWOOzADwvn1yb3EpaQ9Dz1WyPJHWCMrKWhyQEBL6Z/4VXv4gR/FgZNqLFyaHW71ojgJomFsJAA==",
   "tags": [
     "domain",
     "legal",
@@ -88,9 +170,19 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Paste legal document text...",
+      "label": "Document text to analyse",
       "name": "input",
       "widget": "textarea"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Analysis Type",
+      "name": "analysis_type",
+      "widget": "text"
     },
     {
       "label": "Confidence Threshold",
@@ -98,12 +190,27 @@
       "widget": "number"
     },
     {
+      "label": "Custom Rules",
+      "name": "custom_rules",
+      "widget": "json"
+    },
+    {
       "label": "Document Type",
       "name": "document_type",
       "widget": "text"
+    },
+    {
+      "label": "Include Raw",
+      "name": "include_raw",
+      "widget": "toggle"
+    },
+    {
+      "label": "Rules",
+      "name": "rules",
+      "widget": "json"
     }
   ],
-  "version": "2.0.0",
+  "version": "2.0",
   "writes": [
     {
       "kind": "caller",

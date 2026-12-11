@@ -3,6 +3,10 @@
 from typing import Any, Dict, Optional
 from app.core.universal_base import UniversalBlock
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class ContextBrokerBlock(UniversalBlock):
     """Centralized session management and context coordination."""
@@ -17,6 +21,7 @@ class ContextBrokerBlock(UniversalBlock):
     default_config = {
         "default_ttl": 3600
     }
+    call_config_keys = ("default_ttl",)
 
     ui_schema = {
         "input": {
@@ -51,120 +56,113 @@ class ContextBrokerBlock(UniversalBlock):
         self._create_block_fn = create_block_fn
         self._memory_fn = memory_fn
 
+    ACTIONS = {
+        "get_context": "get", "get": "get",
+        "set_context": "set", "set": "set",
+        "merge_context": "merge", "merge": "merge",
+        "clear_context": "clear", "clear": "clear",
+    }
+
+    @staticmethod
+    def _refuse(message: str, **extra) -> Dict[str, Any]:
+        return {"status": "error", "error": message, **extra}
+
+    @staticmethod
+    def _ctx_key(session_id: str) -> str:
+        return f"ctx:{session_id}:memory"
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        action = params.get("action")
-        if not action and isinstance(input_data, dict):
-            action = input_data.get("action")
-        session_id = params.get("session_id")
-        if not session_id and isinstance(input_data, dict):
-            session_id = input_data.get("session_id")
+        params = params if isinstance(params, dict) else {}
+        if input_data is None:
+            input_data = {}
+        if not isinstance(input_data, dict):
+            return self._refuse(
+                f"input must be an object (got {type(input_data).__name__})"
+            )
+        fields = {**input_data, **{k: v for k, v in params.items() if v is not None}}
+        action = self.ACTIONS.get(fields.get("action"))
+        if action is None:
+            return self._refuse(
+                f"Unknown action: {fields.get('action')!r}. Valid actions: "
+                + ", ".join(sorted(self.ACTIONS))
+            )
+        session_id = fields.get("session_id")
+        if not isinstance(session_id, str) or not session_id.strip():
+            return self._refuse("session_id required (a non-empty string)")
+        memory = await self._get_memory_block()
+        if memory is None:
+            return self._refuse("Memory block not available")
+        try:
+            if action == "get":
+                return await self._get_context(memory, session_id)
+            if action == "set":
+                return await self._set_context(memory, session_id, fields)
+            if action == "merge":
+                return await self._merge_context(memory, session_id, fields)
+            return await self._clear_context(memory, session_id)
+        except RuntimeError as exc:
+            return self._refuse(str(exc))
 
-        if action in ("get_context", "get"):
-            return await self._get_context(session_id)
-        elif action in ("set_context", "set"):
-            return await self._set_context(session_id, input_data, params)
-        elif action in ("merge_context", "merge"):
-            return await self._merge_context(session_id, input_data, params)
-        elif action in ("clear_context", "clear"):
-            return await self._clear_context(session_id)
+    @staticmethod
+    async def _mem(memory, payload: Dict[str, Any]) -> Dict[str, Any]:
+        envelope = await memory.execute(payload)
+        if not isinstance(envelope, dict) or envelope.get("status") == "error":
+            raise RuntimeError(f"memory block error: {envelope}")
+        result = envelope.get("result", envelope)
+        return result if isinstance(result, dict) else {}
 
-        # Default: return help with available actions
+    async def _load(self, memory, session_id: str) -> Dict[str, Any]:
+        got = await self._mem(memory, {"action": "get", "key": self._ctx_key(session_id)})
+        value = got.get("value") if got.get("hit") else None
+        return dict(value) if isinstance(value, dict) else {}
+
+    def _ttl(self, fields: Dict[str, Any]):
+        ttl = fields.get("ttl", self.config.get("default_ttl", 3600))
+        if isinstance(ttl, bool) or not isinstance(ttl, (int, float)) or ttl < 0:
+            raise RuntimeError("ttl must be a non-negative number of seconds")
+        return ttl
+
+    async def _save(self, memory, session_id: str, context: Dict[str, Any], ttl) -> None:
+        await self._mem(memory, {"action": "set", "key": self._ctx_key(session_id),
+                                 "value": context, "ttl": ttl})
+
+    async def _get_context(self, memory, session_id: str) -> Dict:
+        mem_data = await self._load(memory, session_id)
         return {
             "status": "success",
-            "action": "help",
-            "available_actions": [
-                "get_context / get",
-                "set_context / set",
-                "merge_context / merge",
-                "clear_context / clear",
-            ],
-            "note": "Provide 'action' and 'session_id' to use context broker.",
-        }
-
-    async def _get_context(self, session_id: Optional[str]) -> Dict:
-        if not session_id:
-            return {"status": "error", "error": "session_id required"}
-
-        memory = await self._get_memory_block()
-        mem_data = {}
-        if memory:
-            result = await memory.execute({"action": "get", "key": f"ctx:{session_id}:memory"})
-            mem_data = result.get("value", {}) if isinstance(result, dict) else {}
-
-        context = {
             "session_id": session_id,
             "memory": mem_data,
+            "context": {"session_id": session_id, "memory": mem_data},
         }
 
-        return {"status": "success", "context": context}
+    async def _set_context(self, memory, session_id: str, fields: Dict) -> Dict:
+        key = fields.get("key")
+        if not isinstance(key, str) or not key:
+            return self._refuse("key required (a non-empty string)")
+        if "value" not in fields:
+            return self._refuse("value required")
+        ttl = self._ttl(fields)
+        context = await self._load(memory, session_id)
+        context[key] = fields["value"]
+        await self._save(memory, session_id, context, ttl)
+        return {"status": "success", "stored": True, "session_id": session_id,
+                "key": key, "memory": context}
 
-    async def _set_context(self, session_id: Optional[str], input_data: Dict, params: Dict) -> Dict:
-        if not session_id:
-            return {"status": "error", "error": "session_id required"}
+    async def _merge_context(self, memory, session_id: str, fields: Dict) -> Dict:
+        updates = fields.get("updates")
+        if not isinstance(updates, dict):
+            return self._refuse("updates required (an object of key/value pairs)")
+        ttl = self._ttl(fields)
+        context = await self._load(memory, session_id)
+        context.update(updates)
+        await self._save(memory, session_id, context, ttl)
+        return {"status": "success", "merged": True, "session_id": session_id,
+                "memory": context}
 
-        key = params.get("key")
-        if not key and isinstance(input_data, dict):
-            key = input_data.get("key")
-        value = params.get("value")
-        if value is None and isinstance(input_data, dict):
-            value = input_data.get("value")
-        ttl = params.get("ttl", self.config.get("default_ttl", 3600))
-
-        if not key:
-            return {"status": "error", "error": "key required"}
-
-        memory = await self._get_memory_block()
-        if memory:
-            await memory.execute({
-                "action": "set",
-                "key": f"ctx:{session_id}:memory:{key}",
-                "value": value,
-                "ttl": ttl
-            })
-            return {"status": "success", "stored": True, "session_id": session_id, "key": key}
-
-        return {"status": "error", "error": "Memory block not available"}
-
-    async def _merge_context(self, session_id: Optional[str], input_data: Dict, params: Dict) -> Dict:
-        if not session_id:
-            return {"status": "error", "error": "session_id required"}
-
-        updates = params.get("updates")
-        if updates is None and isinstance(input_data, dict):
-            updates = input_data.get("updates", {})
-        memory = await self._get_memory_block()
-
-        if memory:
-            # Get existing
-            existing = await memory.execute({"action": "get", "key": f"ctx:{session_id}:memory"})
-            merged = existing.get("value", {}) if isinstance(existing, dict) else {}
-            if not isinstance(merged, dict):
-                merged = {}
-            if isinstance(updates, dict):
-                merged.update(updates)
-            else:
-                merged = updates
-            await memory.execute({
-                "action": "set",
-                "key": f"ctx:{session_id}:memory",
-                "value": merged,
-                "ttl": self.config.get("default_ttl", 3600)
-            })
-            return {"status": "success", "merged": True, "session_id": session_id}
-
-        return {"status": "error", "error": "Memory block not available"}
-
-    async def _clear_context(self, session_id: Optional[str]) -> Dict:
-        if not session_id:
-            return {"status": "error", "error": "session_id required"}
-
-        memory = await self._get_memory_block()
-        if memory:
-            await memory.execute({"action": "delete", "key": f"ctx:{session_id}:memory"})
-            return {"status": "success", "cleared": True, "session_id": session_id}
-
-        return {"status": "error", "error": "Memory block not available"}
+    async def _clear_context(self, memory, session_id: str) -> Dict:
+        result = await self._mem(memory, {"action": "delete", "key": self._ctx_key(session_id)})
+        return {"status": "success", "cleared": bool(result.get("deleted")),
+                "session_id": session_id, "memory": {}}
 
     async def _get_memory_block(self):
         memory = self.get_dep("memory")
@@ -173,21 +171,7 @@ class ContextBrokerBlock(UniversalBlock):
         if self._memory_fn:
             try:
                 return self._memory_fn()
-            except Exception:
-                pass
-        return None
-
-    async def _call_block(self, block_name: str, payload: Dict) -> Any:
-        if block_name in self._instance_cache:
-            block = self._instance_cache[block_name]
-        elif block_name in self._registry and self._create_block_fn:
-            block = self._create_block_fn(self._registry[block_name])
-            self._instance_cache[block_name] = block
-        else:
-            return None
-
-        try:
-            result = await block.execute(payload)
-            return result.get("result", result)
-        except Exception:
-            return None
+            except Exception as e:
+                logger.warning("context_broker: platform memory unavailable, resolving the "
+                               "memory block instead: %s: %s", type(e).__name__, e)
+        return self.resolve_block("memory")

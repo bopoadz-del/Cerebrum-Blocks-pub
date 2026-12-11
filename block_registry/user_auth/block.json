@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "User authentication (<private-repo> port): bcrypt hashes, access token, refresh rotation (single-use), TOTP (RFC 6238). No backtest, no email.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "48f738d85017648af14f71bfc5a16cbf7c6802c7573a4f9bb6bebfd04938afd9",
     "block.py": "94152c6eb28a803f1210044ef8779825e1c96d54ecba2394de92e7b9b3ac85ce"
   },
@@ -16,7 +17,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "06rXmYBmFPH4a7iN6LTFe7cUR3Khs7RPlH880w3vef5Xyt+uIAwXiH85sype8CSpZvoFoJxBQvIXsV2JZ3qlDw==",
+  "signature": "AmXUYKVYE37FFuycvx6Rqf03S1ZB+qJ2CZjCveR9m8h7HTr0fw/RD072nDEtk+0ARy+PKbstYNIpRRwXiDe5CQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

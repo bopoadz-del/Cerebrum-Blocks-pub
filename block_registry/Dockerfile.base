@@ -18,8 +18,9 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the block wrapper and entrypoint
-COPY run.py /app/run.py
+# Copy the block wrapper and entrypoint. The build context is the repository
+# root (scripts/build_all_images.sh), where the wrapper is block_registry/run.py.
+COPY block_registry/run.py /app/run.py
 
 # Copy the platform core so blocks can import app.blocks
 COPY app/ /app/app/
