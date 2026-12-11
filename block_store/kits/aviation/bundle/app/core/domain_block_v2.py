@@ -68,8 +68,11 @@ class DomainBlockV2(TypedBlock):
         # to the ``near`` labels, if any.
         min_score = spec.get("min_score", 1)
         near = spec.get("near", labels if min_score <= 1 else ())
+        # a label that must be read whole is still read in prose, strictly:
+        # the number right before it, or after it and a link word
         fig = _facts.find_metric(figures, labels, kind, min_score) or (
-            _facts.find_near(text, near, kind) if near else None)
+            _facts.find_near(text, near, kind) if near else None) or (
+            _facts.find_near(text, labels, kind, strict=True) if min_score > 1 else None)
         if fig is None and spec.get("loss_labels"):
             # "Net loss: 2.3m" states a negative net income.
             loss = spec["loss_labels"]

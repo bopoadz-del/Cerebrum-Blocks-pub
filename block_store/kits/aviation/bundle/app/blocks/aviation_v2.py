@@ -101,7 +101,10 @@ class AviationBlockV2(DomainBlockV2):
         "on_time_performance": {"labels": ["on-time performance", "on time performance", "otp",
                                            "on-time departures", "on-time arrivals", "punctuality"], "kind": "percent",
                                 "inputs": {"on_time": {"labels": ["on-time flights", "flights on time",
-                                                                  "on-time departures (count)"], "kind": "number"},
+                                                                  "on-time departures (count)", "departed on time",
+                                                                  "flights departed on time", "arrived on time",
+                                                                  "flights arrived on time", "operated on time",
+                                                                  "flights operated on time"], "kind": "number"},
                                            "total": {"labels": ["scheduled flights", "total flights", "flights operated",
                                                                 "departures"], "kind": "number"}}},
         "mtbf": {"labels": ["mtbf", "mean time between failures", "mtbur", "mean time between unscheduled removals"],
@@ -114,7 +117,8 @@ class AviationBlockV2(DomainBlockV2):
         "fuel_burn_per_hour": {"labels": ["fuel burn per hour", "fuel burn", "average fuel burn", "fuel flow"],
                                "kind": "number",
                                "inputs": {"total_fuel": {"labels": ["fuel uplift", "total fuel", "fuel used",
-                                                                    "fuel consumed", "trip fuel"], "kind": "number"},
+                                                                    "fuel consumed", "trip fuel", "fuel burned",
+                                                                    "fuel burnt", "fuel uplifted"], "kind": "number"},
                                           "flight_hours": {"labels": ["flight time", "flight hours", "block time",
                                                                       "block hours", "hours flown"],
                                                            "kind": "number", "min_score": 2,
@@ -143,7 +147,10 @@ class AviationBlockV2(DomainBlockV2):
                                          "cancellation factor"], "kind": "percent",
                               "formula": "_extract_cancellation_rate",
                               "inputs": {"cancellations": {"labels": ["cancellations", "cancelled flights",
-                                                                      "flights cancelled", "total cancellations"],
+                                                                      "flights cancelled", "total cancellations",
+                                                                      "cancelled", "cancelled departures",
+                                                                      "departures cancelled", "cancelled sectors",
+                                                                      "sectors cancelled"],
                                                            "kind": "count", "min_score": 2},
                                          "scheduled": {"labels": ["scheduled flights", "scheduled departures",
                                                                   "flights scheduled", "scheduled sectors"],
@@ -558,6 +565,42 @@ class AviationBlockV2(DomainBlockV2):
                               "flights operated", "sectors flown", "total departures", "total flights"],
                    "kind": "count", "min_score": 2}
 
+    _AIRCRAFT_NOUN = (r"(?:aircraft|airframes?|air(?:planes?)|aeroplanes?|planes|jets|freighters|turboprops|"
+                      r"helicopters|tails)")
+    _FLEET_COUNT = r"(?P<n>\d{1,4}|" + df.COUNT_WORD + r")"
+    #: How reports state the size of the fleet in running text, most
+    #: explicit first.
+    _FLEET_PROSE = (
+        # "a fleet of 14", "fleet size stood at 14", "the fleet comprised 23 aircraft"
+        re.compile(r"(?i)\bfleet(?:\s+size)?\s+(?:of|was|is|stood at|comprised|comprises|comprising|consisted of|"
+                   r"consists of|consisting of|numbered|numbers|totall?ed|grew to|remained at|reached|=|:)\s+"
+                   r"(?:approximately\s+|about\s+|some\s+|an average of\s+)?" + _FLEET_COUNT + r"\b(?![-/.]\d)"),
+        # "its 6-aircraft fleet", "a twelve aircraft fleet"
+        re.compile(r"(?i)\b" + _FLEET_COUNT + r"[- ]" + _AIRCRAFT_NOUN + r"[- ]fleet\b"),
+        # "14 ATR 72-600 aircraft in service", "11 aircraft were operated"
+        re.compile(r"(?i)(?<![\w.,-])" + _FLEET_COUNT + r"\s+(?:[A-Z0-9][\w/-]*\s+){0,3}?" + _AIRCRAFT_NOUN +
+                   r"\s+(?:in (?:service|the fleet|operation)|on (?:strength|the aoc|the register|the certificate)|"
+                   r"were (?:operated|in service|active|flown)|operat(?:ed|ing))\b"),
+        # "operated 14 ATR 72-600 aircraft", "the airline's 11 Boeing 737 freighters"
+        re.compile(r"(?i)(?:\b(?:operat(?:ed|es|ing)|flew|flies|fly|deploy(?:ed|s)?|utili[sz](?:ed|es))\s+"
+                   r"(?:with\s+)?(?:its\s+|their\s+|a\s+total\s+of\s+)?|\b(?:its|their)\s+|['’]s\s+)"
+                   r"(?:entire\s+|whole\s+)?" + _FLEET_COUNT + r"\s+(?:[A-Z0-9][\w/-]*\s+){0,3}?" + _AIRCRAFT_NOUN +
+                   r"\b"),
+    )
+
+    def _fleet_in_prose(self, text: str) -> Optional[float]:
+        """The number of aircraft in the fleet as the report states it in a
+        sentence ("operated a fleet of 14", "its 6-aircraft fleet", "the
+        fleet comprised twenty-three aircraft"), or None."""
+        for rx in self._FLEET_PROSE:
+            for m in rx.finditer(text):
+                if df._starts_date(text, m.start("n")):
+                    continue
+                n = df.count_value(m.group("n"))
+                if n:
+                    return float(n)
+        return None
+
     def _count(self, text, figures, spec) -> Optional[float]:
         fig = self._stated(text, figures, spec)
         return float(fig["value"]) if fig is not None and isinstance(fig.get("value"), (int, float)) else None
@@ -572,8 +615,7 @@ class AviationBlockV2(DomainBlockV2):
             fleet = self._count(text, figures, self._FLEET)
             basis = "stated"
             if fleet is None:
-                m = re.search(r"\bfleet of (\d{1,4})\b", text, re.IGNORECASE)
-                fleet = float(m.group(1)) if m else None
+                fleet = self._fleet_in_prose(text)
             if fleet is None:
                 regs = df.extract_identifiers(text, self.FACT_IDENTIFIERS).get("aircraft_registration") or []
                 if len(regs) == 1:

@@ -90,6 +90,28 @@ _NUMBER = re.compile(
 )
 
 
+_UNITS_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+                "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen")
+_TENS_WORDS = ("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+#: A count written in words, up to ninety-nine: "eleven", "twenty-three".
+COUNT_WORD = (r"(?:(?:" + "|".join(_TENS_WORDS[2:]) + r")(?:[- ](?:" + "|".join(_UNITS_WORDS[1:10]) + r"))?|"
+              + "|".join(sorted(_UNITS_WORDS[1:], key=len, reverse=True)) + r")")
+
+
+def count_value(word: str) -> Optional[int]:
+    """The value of a count written in digits or words ("14", "1,612",
+    "eleven", "twenty-three"), or None."""
+    word = word.strip().lower()
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+|\d+", word):
+        return int(word.replace(",", ""))
+    parts = re.split(r"[- ]", word)
+    if len(parts) == 1 and parts[0] in _UNITS_WORDS:
+        return _UNITS_WORDS.index(parts[0])
+    if parts[0] in _TENS_WORDS[2:] and (len(parts) == 1 or len(parts) == 2 and parts[1] in _UNITS_WORDS[1:10]):
+        return _TENS_WORDS.index(parts[0]) * 10 + (_UNITS_WORDS.index(parts[1]) if len(parts) == 2 else 0)
+    return None
+
+
 def parse_date(text: str) -> Optional[Tuple[str, int, int]]:
     """The first date in ``text``: (ISO date, start, end) or None."""
     best = None
@@ -538,13 +560,16 @@ def _kv_pairs(lines: Sequence[str], skip: set) -> List[Tuple[str, str, str]]:
 
 
 _PROSE_VERBS = (
-    r"(?:was|were|is|are|stood at|came in at|totall?ed|amounted to|reached|of|at|"
+    r"(?:(?:was|were|is|are)(?:\s+(?:estimated|calculated|measured|recorded|reported|found|noted|documented|"
+    r"assessed|scored|confirmed|determined))?(?:\s+(?:at|as|to be))?|"
+    r"(?:estimated|calculated|measured|scored|assessed)(?:\s+(?:at|as))?|came back(?:\s+(?:at|as))?|"
+    r"stood at|came in at|totall?ed|amounted to|reached|of|at|"
     r"equal(?:l?ed)? to|averaged|recorded|reported|achieved|registered|hit|"
     r"(?:rose|increased|grew|climbed|improved|fell|decreased|declined|dropped|slipped|"
     r"went (?:up|down))(?:\s+(?:by\s+)?(?:[^.;]|\.(?=\d)){0,40}?)?\s+to)"
 )
 _PROSE = re.compile(
-    r"(?P<label>(?:(?:[A-Za-z][\w&'’/-]*|&|\([A-Za-z][A-Za-z0-9&/-]{1,9}\))\s+){0,5}?"
+    r"(?P<label>(?:(?:[A-Za-z][\w&'’/-]*|\d{1,3}-[A-Za-z]+|&|\([A-Za-z][A-Za-z0-9&/-]{1,9}\))\s+){0,5}?"
     r"(?:[A-Za-z][\w&'’/-]*|\([A-Za-z][A-Za-z0-9&/-]{1,9}\)))\s+"
     + _PROSE_VERBS +
     r"\s+(?:approximately\s+|about\s+|around\s+|nearly\s+|almost\s+|over\s+|some\s+|"
@@ -571,6 +596,8 @@ def _prose_label(raw: str) -> str:
     cut = 0
     for i, word in enumerate(words):
         low = word.lower().strip(".")
+        if re.fullmatch(r"\d{1,3}-(?:year|month|week|day|hour|minute)s?", low):
+            continue  # "Framingham 10-year risk": a qualifier of the label, not a figure
         if re.search(r"\d", word) or low in _SCALE_TOKENS or low in _CLAUSE_BREAK or (
                 low in UNIT_WORDS and len(low) > 2 and i < len(words) - 1):
             # "... 180,000 tablets and the actual yield": the label starts
@@ -590,6 +617,86 @@ def _starts_date(text: str, start: int) -> bool:
     return bool(date) and date[1] == 0
 
 
+#: A count stated with what happened to it: "22 flights were cancelled",
+#: "of these, 9 were diverted" (label "cancelled flights", "diverted").
+_PASSIVE_COUNT = re.compile(
+    r"(?<![\w.,/-])(?P<n>\d{1,3}(?:,\d{3})+|\d+)\s+(?P<noun>(?:[a-z][a-z-]*\s+){0,2}?)"
+    r"(?:were|was|had been|have been|has been|got)\s+(?:also\s+|subsequently\s+|later\s+)?"
+    r"(?P<verb>[a-z]{3,}ed)\b")
+#: A quantity stated as what was done: "the fleet consumed 3,870,000 kg of
+#: fuel", "the airline cancelled 22 flights" (label "fuel consumed",
+#: "flights cancelled").
+_ACTIVE_COUNT = re.compile(
+    r"\b(?P<verb>[a-z]{3,}ed)\s+(?:a total of\s+|approximately\s+|about\s+|some\s+|nearly\s+)?"
+    r"(?=\d)(?P<number>[\d,.]+(?:\s*(?:million|billion|thousand|m|bn|k))?)\s*"
+    r"(?:(?P<unit>[a-zA-Z]{1,6})\s+of\s+)?(?P<noun>[a-z][a-z-]+(?:\s+[a-z][a-z-]+)?)")
+#: A count stated as what its items were or had: "3 were technical
+#: cancellations", "21 suffered technical delays" (label "technical
+#: cancellations", "technical delays").
+_COUNT_IS = re.compile(
+    r"(?<![\w.,/-])(?P<n>\d{1,3}(?:,\d{3})+|\d+)\s+(?:of (?:them|these|those|which)\s+)?"
+    r"(?:were|was|had|suffered|experienced|incurred|involved|saw|recorded|logged|registered)\s+"
+    r"(?:a\s+|an\s+)?(?P<noun>[a-z][a-z-]+(?:\s+[a-z][a-z-]+){0,2})")
+#: A count stated with when it happened against its schedule: "3,312
+#: departed on time", "212 flights arrived late" (label "departed on
+#: time", "flights arrived late").
+_TIMELY_COUNT = re.compile(
+    r"(?<![\w.,/-])(?P<n>\d{1,3}(?:,\d{3})+|\d+)\s+(?P<noun>(?:[a-z][a-z-]*\s+){0,2}?)"
+    r"(?:were\s+|was\s+)?(?P<verb>[a-z]{3,}ed|ran|were|was|left)\s+"
+    r"(?P<when>on[- ]time|on schedule|late|early|ahead of schedule|behind schedule|delayed)\b")
+_NOUN_STOPS = frozenset({"of", "in", "for", "on", "at", "to", "from", "by", "with", "and", "or", "the", "a", "an",
+                         "per", "during", "over", "across", "than", "against", "between", "into", "after"})
+
+
+def _count_label(noun: str, verb: str, passive: bool) -> str:
+    words = []
+    for word in noun.split():
+        if word in _NOUN_STOPS:
+            break
+        words.append(word)
+    noun = " ".join(words)
+    if not noun:
+        return verb
+    if not verb:
+        return noun
+    return f"{verb} {noun}" if passive else f"{noun} {verb}"
+
+
+def _event_figures(sentence: str) -> List[Dict[str, Any]]:
+    figures = []
+    for m in _PASSIVE_COUNT.finditer(sentence):
+        number = parse_number(sentence, m.start("n"))
+        if number is None or _starts_date(sentence, m.start("n")):
+            continue
+        label = _count_label(m.group("noun"), m.group("verb"), passive=True)
+        figures.append(_figure(label, number, "prose", sentence))
+    for m in _TIMELY_COUNT.finditer(sentence):
+        number = parse_number(sentence, m.start("n"))
+        if number is None or _starts_date(sentence, m.start("n")):
+            continue
+        noun = _count_label(m.group("noun"), "", passive=False)
+        verb = "" if m.group("verb") in ("were", "was") else m.group("verb")
+        when = m.group("when").replace("-", " ")
+        label = " ".join(w for w in (noun, verb, when) if w)
+        figures.append(_figure(label, number, "prose", sentence))
+    for m in _COUNT_IS.finditer(sentence):
+        number = parse_number(sentence, m.start("n"))
+        if number is None or _starts_date(sentence, m.start("n")) or re.match(r"[a-z]+ed$", m.group("noun")):
+            continue
+        label = _count_label(m.group("noun"), "", passive=False).strip()
+        if label and not number.get("unit"):
+            figures.append(_figure(label, number, "prose", sentence))
+    for m in _ACTIVE_COUNT.finditer(sentence):
+        number = parse_number(sentence, m.start("number"))
+        if number is None or _starts_date(sentence, m.start("number")):
+            continue
+        label = _count_label(m.group("noun"), m.group("verb"), passive=False)
+        if label == m.group("verb"):
+            continue
+        figures.append(_figure(label, number, "prose", sentence))
+    return figures
+
+
 def _prose_figures(text: str) -> List[Dict[str, Any]]:
     figures = []
     for sentence in re.split(r"(?<=[.!?;])\s+(?=[A-Z(\"“])|\n{2,}", text):
@@ -602,11 +709,17 @@ def _prose_figures(text: str) -> List[Dict[str, Any]]:
             label = _prose_label(m.group("label"))
             if not _plausible_label(label) or len(label.split()) > 6:
                 continue
+            pressure = _pressure_figure(label, sentence[m.end():m.end() + 24], "prose", sentence)
+            if pressure:
+                figures.append(pressure)  # "blood pressure was 132/84 mmHg"
+                continue
             number = parse_number(sentence, m.end())
             if number is None or number["start"] - m.end() > 3:
                 continue
             if _starts_date(sentence, number["start"]):
                 continue  # "as at 31 December 2024" states a date, not a figure of 31
+            if re.match(r"[ \t]*(?::(?:\s|$)|(?:(?:was|were|is|are|of|=)[ \t]+)?[-(]?\d)", sentence[number["end"]:]):
+                continue  # "Apgar at 5 minutes: 9", "... at 5 minutes was 9": the number names the field
             between = sentence[m.start("label") + len(m.group("label")):m.end()]
             prev = None
             fm = re.search(r"\bfrom\s+", between)
@@ -614,6 +727,7 @@ def _prose_figures(text: str) -> List[Dict[str, Any]]:
                 prev_n = parse_number(between, fm.end())
                 prev = prev_n["value"] if prev_n else None
             figures.append(_figure(label, number, "prose", sentence, previous=prev))
+        figures.extend(_event_figures(sentence))
     return figures
 
 
@@ -802,33 +916,182 @@ def _label_pattern(labels: Iterable[str]) -> str:
     return "|".join(re.escape(lb).replace(r"\ ", r"\s+") for lb in sorted(labels, key=len, reverse=True))
 
 
-def labelled_items(text: str, labels: Iterable[str]) -> List[Dict[str, Any]]:
+#: Words that make a sentence running prose rather than one more item of a
+#: list ("Allergies: latex. Codeine." lists two; "Allergies: latex. The
+#: patient was admitted ..." lists one).
+_PROSE_WORDS = frozenset({
+    "the", "a", "an", "he", "she", "they", "it", "his", "her", "their", "its", "we", "i", "you", "this",
+    "that", "these", "those", "there", "was", "were", "is", "are", "has", "had", "have", "will", "would",
+    "should", "could", "been", "being", "be", "did", "does", "do", "who", "which", "patient", "pt",
+})
+#: A "Label:" field's colon (a clock time "08:30" has no space after it).
+_FIELD_COLON = re.compile(r"[ \t]*:(?=[ \t]|$)")
+
+
+#: Words that qualify a list's label ("Admitting Diagnosis", "Home
+#: medications", "Known allergies").
+_LIST_QUALIFIERS = frozenset({
+    "admitting", "admission", "discharge", "principal", "primary", "secondary", "final", "working",
+    "differential", "provisional", "home", "current", "active", "known", "drug", "past", "previous", "prior",
+    "new", "other", "additional", "chronic", "inpatient", "outpatient", "preoperative", "postoperative",
+    "pre-operative", "post-operative", "operative", "presenting", "medication", "food", "outstanding", "key",
+})
+
+
+def _next_label_start(seg: str, known: Optional["re.Pattern[str]"] = None) -> int:
+    """Where the next "Label:" begins in a run of text (``len(seg)`` if none).
+    A label the reader knows (``known``) is taken whole; otherwise the label
+    is the last capitalised word before a field colon outside parentheses,
+    with the qualifier words before it -- "... Full Code Allergies: NKDA"
+    -> at "Allergies", "... DNR Admitting Diagnosis: ..." -> at "Admitting"."""
+    depth = 0
+    for i, ch in enumerate(seg):
+        if ch in "([":
+            depth += 1
+        elif ch in ")]" and depth:
+            depth -= 1
+        elif ch == ":" and depth == 0 and _FIELD_COLON.match(seg, i):
+            head = seg[:i].rstrip()
+            words = list(re.finditer(r"[^\s]+", head))[-6:]
+            # the label's words follow the value's last punctuation
+            for k in range(len(words) - 1, -1, -1):
+                if re.search(r"[.;,)\]]$", words[k].group(0)):
+                    words = words[k + 1:]
+                    break
+            if not words:
+                continue
+            start = None
+            if known is not None:
+                for w in words:
+                    if known.fullmatch(head[w.start():]):
+                        start = w.start()
+                        break
+            if start is None:
+                caps = [k for k, w in enumerate(words) if re.match(r"[A-Z]", w.group(0))]
+                if not caps:
+                    continue
+                # a run of title-case words ("... NKDA Code Status:") is one
+                # label, unless it would take the whole value ("Full Code
+                # Allergies:"): then only its last word is
+                k = len(words)
+                while k > 0 and re.fullmatch(r"[A-Z][a-z][\w'’/-]*", words[k - 1].group(0)):
+                    k -= 1
+                if k == len(words) or k == 0:
+                    k = caps[-1]
+                while k > 0 and words[k - 1].group(0).lower() in _LIST_QUALIFIERS:
+                    k -= 1
+                start = words[k].start()
+            else:
+                k = next(j for j, w in enumerate(words) if w.start() == start)
+                while k > 0 and words[k - 1].group(0).lower() in _LIST_QUALIFIERS:
+                    k -= 1
+                start = words[k].start()
+            if start > 0:
+                return start
+    return len(seg)
+
+
+def _list_continues(sentence: str) -> bool:
+    """Is a sentence that follows a labelled list one more item of it?"""
+    words = re.findall(r"[A-Za-z][\w'’-]*", sentence)
+    return (bool(words) and len(sentence.split()) <= 8 and ":" not in sentence
+            and not any(w.lower() in _PROSE_WORDS for w in words))
+
+
+def _inline_value(text: str, start: int, known: Optional["re.Pattern[str]"] = None) -> str:
+    """The value of a "Label: ..." that starts at ``start``: up to the end of
+    its line, the next "Label:" or the end of the sentence (a following
+    sentence that is one more bare item is kept)."""
+    line_end = text.find("\n", start)
+    seg = text[start:len(text) if line_end < 0 else line_end]
+    seg = seg[:_next_label_start(seg, known)]
+    pieces = re.split(r"(?<=[.!?])\s+(?=[A-Z(\"“])", seg)
+    sentences: List[str] = []
+    current = ""
+    for piece in pieces:
+        current = f"{current} {piece}".strip() if current else piece
+        if not _ABBREV.search(current):
+            sentences.append(current)
+            current = ""
+    if current:
+        sentences.append(current)
+    if not sentences:
+        return ""
+    value = sentences[0]
+    for sentence in sentences[1:]:
+        if not _list_continues(sentence.rstrip(" .")):
+            break
+        value = f"{value.rstrip()} {sentence}"
+    return value.strip()
+
+
+def _split_sentence_items(value: str) -> List[str]:
+    """A list's items: semicolons, commas outside parentheses, the full
+    stops between items written as sentences ("Latex (hives). Codeine.") and
+    the "and" before a list's last item ("latex, codeine and sulfa")."""
+    parts: List[str] = []
+    current = ""
+    for piece in re.split(r"(?<=[A-Za-z)\]]\.)\s+(?=[A-Z(])", value):
+        current = f"{current} {piece}" if current else piece
+        if not _ABBREV.search(current):
+            parts.append(current)
+            current = ""
+    if current:
+        parts.append(current)
+    out: List[str] = []
+    for part in parts:
+        items = _split_items(part)
+        if len(items) >= 2:
+            last = re.split(r"\s+(?:and|&)\s+(?![^()]*\))", items[-1], maxsplit=1)
+            items = items[:-1] + [i for i in last if i.strip()]
+        out.extend(items)
+    return out
+
+
+def labelled_items(text: str, labels: Iterable[str],
+                   field_labels: Iterable[str] = ()) -> List[Dict[str, Any]]:
     """The items a document lists under one of ``labels``.
 
-    Read from a "Label: item; item (detail)" line (the label may carry a
-    qualifier: "Secondary Diagnoses", "Known allergies") or from the lines
-    under a "Label:" heading (bulleted, numbered or plain, up to the next
-    blank line or heading). Each item: ``value`` (the text before any
-    parenthesis), ``details`` (what the parentheses say), ``label`` (the
-    document's own label) and the ``line`` it came from."""
+    Read from a "Label: item; item (detail)" -- at the start of a line or in
+    the middle of a paragraph ("... admitted with dyspnoea. Allergies:
+    penicillin (rash), latex. Medications: ..."); the value runs to the end
+    of its sentence, the next "Label:" or the end of the line, and the label
+    may carry a qualifier ("Secondary Diagnoses", "Known allergies") -- or
+    from the lines under a "Label:" heading (bulleted, numbered or plain, up
+    to the next blank line or heading). Each item: ``value`` (the text before
+    any parenthesis), ``details`` (what the parentheses say), ``label`` (the
+    document's own label) and the ``line`` it came from. ``field_labels``
+    names the other fields the document may run on after a list (a block's
+    other labels), so a value ends where the next of them begins."""
     labels = [lb for lb in labels if lb]
     if not text or not labels:
         return []
     pattern = _label_pattern(labels)
+    known = re.compile(rf"(?:{_label_pattern([*labels, *(f for f in field_labels if f)])})\s*", re.IGNORECASE)
     line_re = re.compile(rf"^\s*(?:[-*•]\s*)?(?P<label>(?:[A-Za-z][\w/&-]*\s+){{0,2}}?(?:{pattern}))\s*"
                          rf"(?:[:\-–=]\s*(?P<value>\S.*)?)?$", re.IGNORECASE)
-    out: List[Dict[str, Any]] = []
-    lines = text.splitlines()
+    found: List[Tuple[int, str, List[str], List[str]]] = []
+    label_ends = set()
+    lines = text.splitlines(keepends=True)
+    offsets = []
+    pos = 0
+    for line in lines:
+        offsets.append(pos)
+        pos += len(line)
+    lines = [line.rstrip("\r\n") for line in lines]
     idx = 0
     while idx < len(lines):
         line = lines[idx]
+        line_start = offsets[idx]
         m = line_re.match(line)
         idx += 1
         if not m:
             continue
         label = re.sub(r"\s+", " ", m.group("label").strip())
+        label_ends.add(line_start + m.end("label"))
         if m.group("value"):
-            raw_items = _split_items(m.group("value"))
+            value = _inline_value(text, line_start + m.start("value"), known)
+            raw_items = _split_sentence_items(value)
             source_lines = [line.strip()] * len(raw_items)
         elif re.search(r":\s*$", line) or line.strip().isupper():
             raw_items, source_lines = [], []
@@ -848,6 +1111,35 @@ def labelled_items(text: str, labels: Iterable[str]) -> List[Dict[str, Any]]:
                 idx += 1
         else:
             continue
+        found.append((line_start + m.start("label"), label, raw_items, source_lines))
+    # a label in the middle of a line: a paragraph that runs its facts
+    # together, or two "Label:" fields on one line
+    inline_re = re.compile(rf"(?<![\w-])(?P<label>{pattern})(?:[ \t]*[:=][ \t]*|[ \t]+[-–][ \t]+|"
+                           rf"[ \t]+(?:include|includes|included|consist of|consists of|comprise|comprises)[ \t]+)"
+                           rf"(?=\S)", re.IGNORECASE)
+    for m in inline_re.finditer(text):
+        if m.end("label") in label_ends:
+            continue
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        before = text[line_start:m.start()]
+        if not before.strip(" \t-*•"):
+            continue  # a line's own label: read above
+        # qualifier words since the sentence (or field) began: "...
+        # stable. Discharge medications: ..."
+        lead = before.split()
+        qualifiers = []
+        while lead and lead[-1].lower() in _LIST_QUALIFIERS and len(qualifiers) < 2:
+            qualifiers.insert(0, lead.pop())
+        label = " ".join([*qualifiers, m.group("label")])
+        value = _inline_value(text, m.end(), known)
+        if not value:
+            continue
+        line_end = text.find("\n", m.end())
+        context = text[m.start():len(text) if line_end < 0 else line_end].strip()
+        raw_items = _split_sentence_items(value)
+        found.append((m.start(), re.sub(r"\s+", " ", label.strip()), raw_items, [context] * len(raw_items)))
+    out: List[Dict[str, Any]] = []
+    for _, label, raw_items, source_lines in sorted(found, key=lambda f: f[0]):
         for raw, src in zip(raw_items, source_lines):
             details = [d.strip() for d in re.findall(r"\(([^()]*)\)", raw) if d.strip()]
             value = re.sub(r"\s*\([^()]*\)", "", raw).strip(" .,;:-")
@@ -900,6 +1192,9 @@ def _label_score(label: str, synonym: str) -> int:
         return 4
     words = nl.split()
     syn = ns.split()
+    if (len(words) == len(syn) <= 3 and sorted(words) == sorted(syn)
+            and any(re.fullmatch(r"[a-z]{3,}ed", w) for w in words)):
+        return 3  # "flights cancelled" is "cancelled flights"
     if any(w in _CHANGE_WORDS for w in words) and not any(w in _CHANGE_WORDS for w in syn):
         return 0
     n = len(syn)
@@ -960,10 +1255,49 @@ def find_metric(figures: Sequence[Dict[str, Any]], synonyms: Iterable[str],
     return best
 
 
-def find_near(text: str, synonyms: Iterable[str], kind: str = "number") -> Optional[Dict[str, Any]]:
+def _containment_order(names: List[str]) -> List[str]:
+    """``names`` in their order, each moved after every name containing it."""
+    out = list(names)
+    changed = True
+    while changed:
+        changed = False
+        for i, name in enumerate(out):
+            for j in range(i + 1, len(out)):
+                if re.search(rf"(?<![\w-]){re.escape(name.lower())}(?![\w-])", out[j].lower()) \
+                        and name.lower() != out[j].lower():
+                    out.insert(j, out.pop(i))
+                    changed = True
+                    break
+            if changed:
+                break
+    return out
+
+
+#: What may stand between a metric's name and its value in a strict read:
+#: a period ("for the month", "in Q1 2026"), a link word and an
+#: approximation -- "Block hours for April 2026 totalled 5,320".
+_STRICT_GAP = re.compile(
+    r"^\s*(?:\([A-Za-z]{2,6}\)\s*)?(?:,?\s*(?:for|in|during|over|across|throughout)\s+(?:the\s+)?"
+    r"[A-Za-z0-9 ,'’-]{1,28}?\s*,?)?\s*(?:[:=]|was|were|is|are|of|totall?ed|stood at|came to|came in at|"
+    r"amounted to|numbered|reached|reached a total of|at)?\s*"
+    r"(?:approximately|approx\.?|about|around|some|nearly|almost|roughly|a total of)?\s*$", re.IGNORECASE)
+
+
+def find_near(text: str, synonyms: Iterable[str], kind: str = "number",
+              strict: bool = False) -> Optional[Dict[str, Any]]:
     """A metric stated around its name in running text: ``87.4% occupancy``,
-    ``occupancy for the month of 87.4%``, ``1,245 room nights sold``."""
-    for synonym in sorted(synonyms, key=len, reverse=True):
+    ``occupancy for the month of 87.4%``, ``1,245 room nights sold``.
+
+    ``strict`` reads only the number written right before the whole name
+    ("4,410 scheduled departures") or the name, a period and a link word
+    before the number ("Scheduled departures for April were 4,410") -- for
+    names that a longer label can contain ("departures" in "technical
+    departures delayed").
+
+    Names are tried in the order given (the caller's preference: "block
+    hours" before "flight hours"), except that a name contained in another
+    is tried after it ("total revenue" before "revenue")."""
+    for synonym in _containment_order(list(synonyms)):
         for m in re.finditer(rf"(?<![\w-]){re.escape(synonym)}(?![\w-])", text, re.IGNORECASE):
             # number right before the name (within a few characters)
             before = text[max(0, m.start() - 30):m.start()].rsplit("\n", 1)[-1]
@@ -979,10 +1313,30 @@ def find_near(text: str, synonyms: Iterable[str], kind: str = "number") -> Optio
             # number after the name, same clause
             after = text[m.end():m.end() + 70]
             clause = re.split(r"[.;\n](?!\d)", after)[0]
+            if kind == "pressure":
+                link = re.match(r"(?i)\s*(?:[:=]|was|is|of|at|measured at|recorded at|reading of)?\s*", clause)
+                fig = _pressure_figure(synonym, clause[link.end():], "near",
+                                       text[max(0, m.start() - 60):m.end() + 70])
+                if fig is not None:
+                    return fig
+                continue
             number = parse_number(clause)
+            # "occupancy for March 2026 was 87%": the year names the period
+            while number is not None and re.fullmatch(r"(?:19|20)\d{2}", number["raw"]) and re.search(
+                    r"(?i)\b(?:" + _MONTH_NAME + r"|q[1-4]|h[12]|fy|cy|year)\s*'?$", clause[:number["start"]]):
+                number = parse_number(clause, number["end"])
             if number is None or _starts_date(clause, number["start"]):
                 continue
             gap = clause[:number["start"]]
+            if strict and not _STRICT_GAP.match(gap):
+                continue
+            if strict and re.search(r"[\w-]", text[max(0, m.start() - 2):m.start()].strip()[-1:] or ""):
+                # "technical cancellations: 6" is not "cancellations": a
+                # qualifier written before the name makes another metric
+                lead = re.findall(r"[A-Za-z][\w-]*", text[max(0, m.start() - 40):m.start()].rsplit("\n", 1)[-1])
+                if lead and lead[-1].lower() not in _QUALIFIERS and lead[-1].lower() not in _LEAD_WORDS \
+                        and lead[-1].lower() not in ("of", "for", "in", "and", "with", "were", "was", "had"):
+                    continue
             if re.search(r"\b(?:by|from)\s*$", gap, re.IGNORECASE) or _CHANGE.search(gap):
                 to = re.search(r"\bto\s+", clause[number["end"]:])
                 if not to:
@@ -1058,6 +1412,40 @@ _DAYS_LABELS = ("days in period", "days in the period", "number of days", "no. o
                 "reporting days", "operating days", "period days")
 
 
+_MONTH_NAME = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+               r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?")
+#: A range whose first end borrows the second's month or year: "between 1
+#: January and 31 March 2026", "from 1 to 30 April 2026", "March 1 to
+#: March 31, 2026".
+_PARTIAL_RANGE = re.compile(
+    rf"(?:\b(?:from|between|cover(?:s|ing)?|spanning|for)\s+(?:the\s+period\s+)?|(?=\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTH_NAME}\s)|"
+    rf"(?={_MONTH_NAME}\s+\d))(?:"
+    rf"(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?(?:\s+(?P<m1>{_MONTH_NAME}))?\s+(?:to|and|until|through|thru|till|-|–)\s+"
+    rf"(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?\s+(?P<m2>{_MONTH_NAME}),?\s+(?P<y>(?:19|20)\d{{2}})\b"
+    rf"|(?P<m1b>{_MONTH_NAME})\s+(?P<d1b>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:to|and|until|through|thru|till|-|–)\s+"
+    rf"(?:(?P<m2b>{_MONTH_NAME})\s+)?(?P<d2b>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<yb>(?:19|20)\d{{2}})\b)",
+    re.IGNORECASE)
+#: A period stated as its length in days: "over the 31-day reporting
+#: period", "during the 28 days of February".
+_DAY_SPAN = re.compile(
+    r"\b(?P<n>\d{1,4})[- ]day\s+(?:reporting\s+|review\s+|measurement\s+|operating\s+)?(?:period|window|month|cycle)\b"
+    r"|\b(?:over|across|during|in|for|within|throughout)\s+(?:the|a|this|that)\s+(?:past\s+|last\s+|first\s+)?"
+    r"(?P<n2>\d{1,4})\s+(?:calendar\s+|operating\s+|reporting\s+)?days\b(?!\s+(?:before|after|later|earlier|ago))",
+    re.IGNORECASE)
+_HALF_YEAR = re.compile(r"\b(?:H(?P<h>[12])|(?P<hw>first|second) half(?: of)?)[ \t]*(?:FY)?[ \t]*'?(?P<y>(?:19|20)\d{2})\b",
+                        re.IGNORECASE)
+#: A calendar year stated in prose: "during calendar year 2025",
+#: "throughout 2025", "for the year 2025".
+_CALENDAR_YEAR = re.compile(
+    r"\b(?:calendar year|full year|(?:during|throughout|for|in|over)\s+(?:the\s+)?(?:calendar\s+|full\s+)?year|"
+    r"during|throughout)\s+(?P<y>(?:19|20)\d{2})\b(?!\s*[-/–]\s*\d)", re.IGNORECASE)
+
+
+def _month_number(name: str) -> int:
+    low = name.lower().rstrip(".")[:3]
+    return next(i for i, month in enumerate(_MONTHS, 1) if month.startswith(low))
+
+
 def _days_in_month(year: int, month: int) -> int:
     from datetime import date as _date
     if month == 12:
@@ -1098,21 +1486,49 @@ def reporting_period(text: str, figures: Optional[Sequence[Dict[str, Any]]] = No
     dates = _dates_with_positions(text)
     for (d1, s1, e1), (d2, s2, e2) in zip(dates, dates[1:]):
         join = text[e1:s2]
-        if not _RANGE_JOIN.match(join) or "\n" in join:
+        between = re.search(r"\bbetween\s+$", text[max(0, s1 - 12):s1], re.IGNORECASE)
+        if not (_RANGE_JOIN.match(join) or between and re.fullmatch(r"\s+and\s+", join)) or "\n" in join:
             continue
         a = datetime.strptime(d1, "%Y-%m-%d").date()
         b = datetime.strptime(d2, "%Y-%m-%d").date()
         if b >= a:
             return {"days": (b - a).days + 1, "basis": "range", "start": d1, "end": d2,
                     "raw": text[s1:e2]}
+    partial = _PARTIAL_RANGE.search(text)
+    if partial:
+        g = {k.rstrip("b"): v for k, v in partial.groupdict().items() if v and k.endswith("b")} \
+            or partial.groupdict()
+        year = int(g["y"])
+        m1 = _month_number(g["m1"]) if g.get("m1") else None
+        m2 = _month_number(g["m2"]) if g.get("m2") else m1
+        m1 = m1 or m2
+        try:
+            a = datetime(year, m1, int(g["d1"])).date()
+            b = datetime(year, m2, int(g["d2"])).date()
+        except ValueError:
+            a = b = None
+        if a and b and b >= a:
+            return {"days": (b - a).days + 1, "basis": "range", "start": a.isoformat(), "end": b.isoformat(),
+                    "raw": partial.group(0)}
+    span = _DAY_SPAN.search(text)
+    if span:
+        days = int(span.group("n") or span.group("n2"))
+        if 0 < days <= 3660:
+            return {"days": days, "basis": "stated", "raw": span.group(0)}
     lines = text.splitlines()
     first = next((i for i, line in enumerate(lines) if line.strip()), 0)
-    for idx, line in enumerate(lines):
+    # each sentence of a line on its own: a paragraph that states the month
+    # and, elsewhere, compares with last year is still a monthly report
+    units = [(idx, sentence) for idx, line in enumerate(lines) for sentence in (split_sentences(line) or [line])]
+    for idx, line in units:
         low = line.lower()
         monthly = re.search(r"\bmonth(?:ly)?\b|\bperiod\b|\bmtd\b|\breporting\b|\bsummary\b|\bstatement\b", low) or (
             idx - first < 2 and "report" in low) or re.search(
-            r"\b(?:for|during|in)\s+(?:the month of\s+)?" + _MONTH_YEAR.pattern, line, re.IGNORECASE)
-        if not monthly or re.search(r"\b(?:year|quarter|ytd)\b", low) and "month" not in low:
+            r"\b(?<!as )(?:for|during|in|of|over|across|throughout)\s+(?:the month of\s+)?" + _MONTH_YEAR.pattern,
+            line, re.IGNORECASE)
+        if not monthly or re.search(r"\b(?:year|quarter|half)[- ](?:ended|ending|to date)\b|\bytd\b|"
+                                    r"\b(?:full|financial|fiscal|calendar) year\b|\bq[1-4]\b", low) \
+                and "month" not in low:
             continue
         m = _MONTH_YEAR.search(line)
         if m and not _starts_date(line, max(0, m.start() - 3)) and not re.search(r"\d\s*$", line[:m.start()]):
@@ -1144,6 +1560,17 @@ def reporting_period(text: str, figures: Optional[Sequence[Dict[str, Any]]] = No
                 a = datetime(year, month, min(b.day, last)).date()
             return {"days": (b - a).days, "basis": "year" if months == 12 else "quarter" if months == 3 else
                     f"{months}_months", "end": end[0], "raw": text[y.start():y.end() + end[2]]}
+    h = _HALF_YEAR.search(text)
+    if h:
+        half = int(h.group("h")) if h.group("h") else (1 if h.group("hw").lower() == "first" else 2)
+        year = int(h.group("y"))
+        days = sum(_days_in_month(year, mo) for mo in range(6 * half - 5, 6 * half + 1))
+        return {"days": days, "basis": "half_year", "raw": h.group(0)}
+    cy = _CALENDAR_YEAR.search(text)
+    if cy:
+        year = int(cy.group("y"))
+        days = 366 if year % 4 == 0 and (year % 100 != 0 or year % 400 == 0) else 365
+        return {"days": days, "basis": "year", "raw": cy.group(0)}
     d = _DAY_MARKERS.search(text)
     if d:
         return {"days": 1, "basis": "day", "raw": d.group(0)}
