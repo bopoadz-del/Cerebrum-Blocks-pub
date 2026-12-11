@@ -387,6 +387,17 @@ class AviationBlockV2(DomainBlockV2):
         custom_rule_hits = _rk.check_custom_rules(text)
 
         facts = self._document_facts(text)
+        period_hours = self._period_hours(text, facts["key_figures"])
+        if period_hours is not None:
+            # the period's hours as a labelled figure ("Block hours: 1,204.5")
+            entities["flight_hours"] = self._deduplicate_entities(entities["flight_hours"] + [{
+                "type": "flight_hours",
+                "value": str(int(period_hours["value"])) if float(period_hours["value"]).is_integer()
+                else str(period_hours["value"]),
+                "confidence": 0.85,
+                "context": period_hours.get("context") or period_hours.get("raw"),
+                "metadata": {"unit": "hours", "label": period_hours.get("label")},
+            }])
         self._document_rates(text, facts["key_figures"], metrics, params)
         metrics = self._document_metrics(text, facts["key_figures"], metrics, params)
 
@@ -431,6 +442,15 @@ class AviationBlockV2(DomainBlockV2):
                     "confidence": 0.85,
                     "context": text[max(0, match.start() - 20):match.end() + 20],
                 })
+        # marks in every national format ("ZK-MPA", "5Y-KQM", "B-30EL")
+        for mark in df.extract_identifiers(text, self.FACT_IDENTIFIERS).get("aircraft_registration") or []:
+            at = text.find(mark)
+            found.append({
+                "type": "aircraft_registrations",
+                "value": mark,
+                "confidence": 0.85,
+                "context": text[max(0, at - 20):at + len(mark) + 20] if at >= 0 else mark,
+            })
         return self._deduplicate_entities(found)
 
     def _extract_serial_numbers(self, text: str) -> List[Dict]:
@@ -480,7 +500,9 @@ class AviationBlockV2(DomainBlockV2):
         "1,204.5 flight hours"), with the whole number, thousands included."""
         found = []
         for match in re.finditer(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*"
-                                 r"(flight hours|block hours|fh|bh|cycles|fc|landings)\b", text, re.IGNORECASE):
+                                 r"(flight hours|block hours|fh|bh|cycles|fc|landings)\b"
+                                 r"(?![ \t]*(?:/[ \t]*(?:day|d)\b|per[ \t]+(?:aircraft[ \t]+(?:per[ \t]+)?)?day\b|"
+                                 r"a[ \t]+day\b|each[ \t]+day\b|daily\b))", text, re.IGNORECASE):
             found.append({
                 "type": "flight_hours",
                 "value": match.group(1).replace(",", ""),
@@ -488,6 +510,7 @@ class AviationBlockV2(DomainBlockV2):
                 "context": text[max(0, match.start() - 20):match.end() + 20],
                 "metadata": {"unit": match.group(2)},
             })
+        found.extend(self._prose_flight_hours(text))
         return self._deduplicate_entities(found)
 
     def _extract_airports(self, text: str) -> List[Dict]:
@@ -569,6 +592,8 @@ class AviationBlockV2(DomainBlockV2):
 
     _AIRCRAFT_NOUN = (r"(?:aircraft|airframes?|air(?:planes?)|aeroplanes?|planes|jets|freighters|turboprops|"
                       r"helicopters|tails)")
+    #: A type designator in the plural: "ATR 72s", "Q400s", "A320neos".
+    _PLURAL_TYPE = r"(?-i:(?=[A-Za-z0-9-]*\d)[A-Z0-9][A-Za-z0-9-]*?['’]?s)\b"
     _FLEET_COUNT = r"(?P<n>\d{1,4}|" + df.COUNT_WORD + r")"
     #: How reports state the size of the fleet in running text, most
     #: explicit first.
@@ -585,9 +610,9 @@ class AviationBlockV2(DomainBlockV2):
                    r"were (?:operated|in service|active|flown)|operat(?:ed|ing))\b"),
         # "operated 14 ATR 72-600 aircraft", "the airline's 11 Boeing 737 freighters"
         re.compile(r"(?i)(?:\b(?:operat(?:ed|es|ing)|flew|flies|fly|deploy(?:ed|s)?|utili[sz](?:ed|es))\s+"
-                   r"(?:with\s+)?(?:its\s+|their\s+|a\s+total\s+of\s+)?|\b(?:its|their)\s+|['’]s\s+)"
-                   r"(?:entire\s+|whole\s+)?" + _FLEET_COUNT + r"\s+(?:[A-Z0-9][\w/-]*\s+){0,3}?" + _AIRCRAFT_NOUN +
-                   r"\b"),
+                   r"(?:with\s+)?(?:its\s+|their\s+|our\s+|a\s+total\s+of\s+)?|\b(?:its|their|our)\s+|['’]s\s+)"
+                   r"(?:entire\s+|whole\s+)?" + _FLEET_COUNT + r"\s+(?:[A-Z0-9][\w/-]*\s+){0,3}?(?:" + _AIRCRAFT_NOUN +
+                   r"\b|" + _PLURAL_TYPE + r")"),
     )
 
     def _fleet_in_prose(self, text: str) -> Optional[float]:
@@ -603,6 +628,214 @@ class AviationBlockV2(DomainBlockV2):
                     return float(n)
         return None
 
+    # -- utilisation stated in running text -------------------------------
+    #: A number of hours: "212.5 flight hours", "148 hours", "84.0 hrs",
+    #: "61 FH". The qualifier (flight / block / ...) marks flying time by
+    #: itself; a bare "hours" needs a flying verb in its sentence.
+    _HOURS_NUM = re.compile(
+        r"(?<![\w.,/-])(?P<v>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)[ \t]*"
+        r"(?:(?P<q>flight|block|flying|airborne|revenue)[ \t]+)?(?P<u>hours?|hrs?\.?|h|fh|bh)(?![\w-])",
+        re.IGNORECASE)
+    #: "... per day", "/day", "a day", "each day", "daily", "per aircraft per day"
+    _PER_DAY = re.compile(
+        r"\A[ \t]*(?:(?:/|per|a|an|each|every)[ \t]*(?P<ac1>(?:aircraft|airframe|tail)[ \t]*(?:/|per|a|each)[ \t]*)?"
+        r"(?:calendar[ \t]+|operating[ \t]+)?day\b|daily\b|per[ \t]+(?P<ac2>aircraft|airframe|tail)[ \t]+daily\b)",
+        re.IGNORECASE)
+    #: Verbs that make a bare number of hours time in the air.
+    _FLYING_VERB = re.compile(
+        r"(?i)\b(?:fl(?:ew|own|ies|y|ying)|logg(?:ed|ing)|accumulat(?:ed|ing)|clock(?:ed|ing)|amass(?:ed|ing)|"
+        r"airborne|utili[sz](?:ed|ation|isation))\b")
+    #: Hours that are not flying time in the period: work and ground time,
+    #: intervals, limits and delays.
+    _NOT_FLYING_BEFORE = re.compile(
+        r"(?i)\b(?:man|labou?r|maintenance|duty|rest|work(?:ing)?|repair|downtime|ground|training|simulator|"
+        r"sim|shop|inspection|delay(?:ed)?|late|turnaround|interval|every|within|after|before|limit|took|lasted)"
+        r"[\s-]*(?:of\s+|for\s+|by\s+|time\s+|hours?\s+)?(?:about\s+|approximately\s+|some\s+|nearly\s+)?$")
+    _NOT_FLYING_AFTER = re.compile(
+        r"(?i)\A[\s.]*(?:of\s+(?:maintenance|work|labou?r|delay|downtime|ground|rest|training|repair|inspection)\b|"
+        r"(?:late|behind|delay(?:ed)?|ago|before|after|later|earlier|prior|notice|since|tsn|tso|tsr|"
+        r"remaining|left|until|overdue|interval|limit|man|labou?r)\b|to\s+go\b)")
+    _HOURS_FLOWN_AFTER = re.compile(r"(?i)\A[ \t]+(?:were\s+|was\s+|have\s+been\s+|had\s+been\s+)?"
+                                    r"(?:flown|logged|accumulated)\b")
+    #: The length of the period a sentence speaks of: "over 30 days",
+    #: "across fourteen days", "a period of 30 days", "a 21-day deployment".
+    _SPAN_DAYS = re.compile(
+        r"(?i)\b(?:over|across|during|in|for|within|throughout|spanning|covering)\s+(?:the\s+|a\s+|this\s+|that\s+)?"
+        r"(?:(?:time\s+)?(?:period|span|window)\s+of\s+)?(?:(?:past|last|first|previous|following)\s+)?"
+        r"(?P<n>\d{1,4}|" + df.COUNT_WORD + r")\s+(?:calendar\s+|consecutive\s+|operating\s+|flying\s+|reporting\s+)?"
+        r"days?\b(?!\s+(?:before|after|later|earlier|ago|notice|prior|overdue|late))"
+        r"|\b(?P<n2>\d{1,4}|" + df.COUNT_WORD + r")[- ]day\s+(?:[a-z]+\s+){0,2}?"
+        r"(?:period|window|month|stretch|span|deployment|contract|campaign|cycle|programme|program|season|"
+        r"detachment|charter|lease|trial|tour|operation)\b")
+    #: Phrasings that say one aircraft flew the hours: "our sole E175",
+    #: "the company's single PC-12", "one aircraft", "a lone King Air".
+    _ONE_AIRCRAFT = re.compile(
+        r"(?i)\b(?:single|sole|only|lone|one)\s+(?:[\w/-]+\s+){0,4}?"
+        r"(?:aircraft|airframe|aeroplane|airplane|plane|jet|helicopter|freighter|turboprop|tail)\b(?!s)"
+        r"|(?:\b(?:its|their|our|the|his|her)|['’]s)\s+(?:only|sole|single|lone)\s+[A-Z0-9]")
+    #: A singular named type as the subject: "The King Air 350 logged",
+    #: "the Cessna 208B (VH-...) accumulated" -- a capitalised name with a
+    #: model designator, not followed by a plural or a fleet word.
+    _NAMED_TYPE = re.compile(
+        r"(?:^|(?<=\s))(?i:the|this|that|our|its|their|a|an)\s+"
+        r"(?:(?:[A-Z][\w'’-]*\s+){1,3}?(?=[A-Z0-9-]*\d)|(?=[A-Za-z-]*\d)(?=[0-9-]*[A-Z]))"
+        r"[A-Z0-9][A-Za-z0-9-]*(?:\s+[A-Z][a-z]+){0,2}\b(?!['’]?s\b)"
+        r"(?!\s+(?i:fleet|family|series|aircraft|airframes|jets|planes|types?|operators?|variants?|and|or)\b)"
+        r"(?!\s*&)")
+    #: Words that put a per-day figure of hours on aircraft.
+    _AIRCRAFT_CONTEXT = re.compile(
+        r"(?i)\b(?:aircraft|airframes?|aeroplanes?|airplanes?|planes?|jets?|helicopters?|freighters?|turboprops?|"
+        r"fleet|tails?|utili[sz]ation|utili[sz]ed|block|sorties?|sectors?)\b")
+    _COMBINED = re.compile(r"(?i)\b(?:combined|altogether|in aggregate|aggregate|fleet[- ]wide|between them)\b")
+
+    def _sentence_hours(self, sentence: str) -> List[Dict[str, Any]]:
+        """Hour figures in one sentence, each marked as a total for the
+        period or a per-day rate; hours that are not flying time are left out."""
+        out = []
+        for m in self._HOURS_NUM.finditer(sentence):
+            if df._starts_date(sentence, m.start("v")):
+                continue
+            before = sentence[max(0, m.start() - 40):m.start()]
+            after = sentence[m.end():]
+            if self._NOT_FLYING_BEFORE.search(before) or re.search(r"[-–]\s*$", before):
+                continue
+            per_day = self._PER_DAY.match(after)
+            if not per_day and self._NOT_FLYING_AFTER.match(after):
+                continue
+            unit = m.group("u").lower().rstrip(".")
+            qualified = bool(m.group("q")) or unit in ("fh", "bh")
+            if unit == "h" and not (per_day or qualified):
+                continue  # a bare "h" is too thin to be a total of flying time
+            flying = qualified or bool(self._FLYING_VERB.search(sentence[:m.start()])) or bool(
+                self._HOURS_FLOWN_AFTER.match(after)) or bool(per_day and (
+                    self._FLYING_VERB.search(sentence) or self._AIRCRAFT_CONTEXT.search(sentence)))
+            if not flying:
+                continue
+            value = float(m.group("v").replace(",", ""))
+            if value <= 0:
+                continue
+            rate = None
+            if per_day:
+                rate = "per_aircraft_day" if (per_day.group("ac1") or per_day.group("ac2")) else "per_day"
+            end = m.end() + (per_day.end() if per_day else 0)
+            out.append({"value": value, "rate": rate, "raw": sentence[m.start():end].strip(),
+                        "number": m.group("v").replace(",", ""), "start": m.start(), "end": end,
+                        "unit": (m.group("q") + " hours").lower() if m.group("q") else unit})
+        return out
+
+    def _span_days(self, sentence: Optional[str]) -> Optional[Dict[str, Any]]:
+        """The number of days a sentence says its figures cover, or None."""
+        for m in self._SPAN_DAYS.finditer(sentence or ""):
+            group = "n" if m.group("n") else "n2"
+            if df._starts_date(sentence, m.start(group)):
+                continue
+            n = df.count_value(m.group(group))
+            if n and 0 < n <= 3660:
+                return {"days": int(n), "basis": "stated", "raw": m.group(0).strip()}
+        return None
+
+    def _one_aircraft(self, sentence: str, regs: List[str]) -> Optional[str]:
+        """Why a sentence speaks of a single aircraft, or None."""
+        named = {r for r in regs if re.search(r"(?<![\w-])" + re.escape(r) + r"(?![\w-])", sentence)}
+        if len(named) == 1:
+            return "one aircraft registration"
+        if named:
+            return None
+        if self._ONE_AIRCRAFT.search(sentence):
+            return "one aircraft stated"
+        if self._NAMED_TYPE.search(sentence) and not re.search(
+                r"(?i)\bfleet\b|\b(?:aircraft|airframes|jets|planes)\s+(?:were|have|are)\b", sentence):
+            return "one named aircraft"
+        return None
+
+    def _utilisation(self, text: str, figures: List[Dict[str, Any]], hours: Optional[float],
+                     fleet: Optional[float], fleet_basis: str) -> Optional[Dict[str, Any]]:
+        """Utilisation as the document gives it: a per-day figure it states,
+        else the period's hours over its aircraft and days.
+
+        A single aircraft named by its registration or type, or said to be
+        the only one, is a fleet of one. None when the document does not give
+        enough to say."""
+        regs = list(dict.fromkeys(df.extract_identifiers(text, self.FACT_IDENTIFIERS).get("aircraft_registration")
+                                  or []))
+        several = (fleet is not None and fleet > 1) or len(regs) > 1
+        sentences = df.split_sentences(text)
+        read = [(s, self._sentence_hours(s)) for s in sentences]
+
+        # 1. a per-day figure the document states
+        for sentence, found in read:
+            for h in found:
+                if not h["rate"]:
+                    continue
+                combined = h["rate"] == "per_day" and self._COMBINED.search(sentence)
+                if combined and not fleet:
+                    continue  # a fleet's daily hours, with no fleet to share them over
+                if combined:
+                    result = self._extract_utilization_rate(flight_hours=h["value"], aircraft=fleet, days=1)
+                    result["inputs"].update({"aircraft_basis": fleet_basis, "period": h["raw"]})
+                    result["source"] = "computed_from_document"
+                    return result
+                aircraft = fleet or (1.0 if not several and (len(regs) == 1 or self._one_aircraft(sentence, regs))
+                                     else None)
+                return {"name": "utilization_rate", "value": h["value"], "unit": "hours/day", "source": "document",
+                        "label": "hours per day", "raw": h["raw"], "confidence": 0.8,
+                        "inputs": {"aircraft": aircraft}}
+
+        # 2. hours / (aircraft x days)
+        totals = [(s, h["value"]) for s, found in read for h in found if not h["rate"]]
+        candidates = []
+        if hours is not None:
+            candidates.append((next((s for s, v in totals if v == hours), None), hours))
+        candidates += [(s, v) for s, v in totals if v != hours]
+        for sentence, value in candidates:
+            aircraft, basis = fleet, fleet_basis
+            if aircraft is None and not several:
+                if len(regs) == 1:
+                    aircraft, basis = 1.0, "one aircraft registration"
+                elif sentence is not None:
+                    why = self._one_aircraft(sentence, regs)
+                    if why:
+                        aircraft, basis = 1.0, why
+            if not aircraft:
+                continue
+            period = self._span_days(sentence) or df.reporting_period(text, figures) or next(
+                (p for p in map(self._span_days, sentences) if p), None)
+            if not period:
+                continue
+            result = self._extract_utilization_rate(flight_hours=value, aircraft=aircraft, days=period["days"])
+            result["inputs"].update({"aircraft_basis": basis, "period": period.get("raw")})
+            result["source"] = "computed_from_document"
+            return result
+        return None
+
+    def _prose_flight_hours(self, text: str) -> List[Dict[str, Any]]:
+        """Totals of flying hours stated in running text ("flew 148 hours")."""
+        found = []
+        for sentence in df.split_sentences(text):
+            for h in self._sentence_hours(sentence):
+                if h["rate"]:
+                    continue
+                found.append({
+                    "type": "flight_hours",
+                    "value": h["number"],
+                    "confidence": 0.8,
+                    "context": sentence[max(0, h["start"] - 20):h["end"] + 20],
+                    "metadata": {"unit": h["unit"]},
+                })
+        return found
+
+    def _period_hours(self, text: str, figures: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        """The period's flying hours as a labelled figure, or None -- a
+        per-day rate ("5.1 flight hours per day") is not the period's total."""
+        fig = self._stated(text, figures, self._PERIOD_HOURS)
+        if fig is None or not isinstance(fig.get("value"), (int, float)) or fig.get("per"):
+            return None
+        read = [h for sentence in df.split_sentences(text) for h in self._sentence_hours(sentence)]
+        if any(h["value"] == fig["value"] and h["rate"] for h in read) and not any(
+                h["value"] == fig["value"] and not h["rate"] for h in read):
+            return None
+        return fig
+
     def _count(self, text, figures, spec) -> Optional[float]:
         fig = self._stated(text, figures, spec)
         return float(fig["value"]) if fig is not None and isinstance(fig.get("value"), (int, float)) else None
@@ -613,20 +846,14 @@ class AviationBlockV2(DomainBlockV2):
         definitions, from the figures the document states (a metric the
         document states itself, or the caller computed, is left as it is)."""
         if metrics["utilization_rate"].get("value") is None and "utilization_rate" not in params:
-            hours = self._count(text, figures, self._PERIOD_HOURS)
+            fig = self._period_hours(text, figures)
+            hours = float(fig["value"]) if fig is not None else None
             fleet = self._count(text, figures, self._FLEET)
             basis = "stated"
             if fleet is None:
                 fleet = self._fleet_in_prose(text)
-            if fleet is None:
-                regs = df.extract_identifiers(text, self.FACT_IDENTIFIERS).get("aircraft_registration") or []
-                if len(regs) == 1:
-                    fleet, basis = 1.0, "one aircraft registration"
-            period = df.reporting_period(text, figures)
-            if hours is not None and fleet and period:
-                result = self._extract_utilization_rate(flight_hours=hours, aircraft=fleet, days=period["days"])
-                result["inputs"].update({"aircraft_basis": basis, "period": period.get("raw")})
-                result["source"] = "computed_from_document"
+            result = self._utilisation(text, figures, hours, fleet, basis)
+            if result is not None:
                 metrics["utilization_rate"] = result
         if metrics["dispatch_reliability"].get("value") is None and "dispatch_reliability" not in params:
             departures = self._count(text, figures, self._DEPARTURES)

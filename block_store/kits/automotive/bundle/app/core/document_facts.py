@@ -177,6 +177,10 @@ def parse_number(text: str, start: int = 0) -> Optional[Dict[str, Any]]:
         if re.match(r"[-/]\d", text[m.end("num"):m.end("num") + 2]) or re.search(
                 r"\d[-/]$", text[max(0, m.start("num") - 2):m.start("num")]):
             continue
+        # the leading digit of a hyphenated mark ("5Y-KQM", "9H-AEL", "4X-EKB"),
+        # not a quantity followed by a unit
+        if re.match(r"[A-Z]{1,2}-[A-Z][A-Z0-9]{1,4}\b", text[m.end("num"):m.end("num") + 10]):
+            continue
         try:
             value = float(num.replace(",", ""))
         except ValueError:
