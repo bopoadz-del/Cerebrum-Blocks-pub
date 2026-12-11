@@ -37,18 +37,6 @@
       "type": "string"
     },
     {
-      "description": "Source",
-      "name": "source",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "description": "Metadata",
-      "name": "metadata",
-      "required": false,
-      "type": "json"
-    },
-    {
       "description": "Per-call option read by the block: age",
       "name": "age",
       "required": false,
@@ -241,16 +229,6 @@
       "label": "Text",
       "name": "text",
       "widget": "text"
-    },
-    {
-      "label": "Source",
-      "name": "source",
-      "widget": "text"
-    },
-    {
-      "label": "Metadata",
-      "name": "metadata",
-      "widget": "json"
     },
     {
       "label": "Age",

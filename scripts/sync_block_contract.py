@@ -190,8 +190,13 @@ def scan_module(source: str) -> Dict[str, Any]:
     facts: Dict[str, Any] = {
         "network": False, "filesystem": False, "env": set(),
         "data_keys": set(), "param_keys": set(), "produced": set(),
-        "resolved": set(), "fallbacks": {},
+        "resolved": set(), "fallbacks": {}, "reads_by_name": {},
+        "field_tables": set(),
     }
+
+    def read_from(receiver: ast.AST, key: str) -> None:
+        if isinstance(receiver, ast.Name):
+            facts["reads_by_name"].setdefault(receiver.id, set()).add(key)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -221,6 +226,8 @@ def scan_module(source: str) -> Dict[str, Any]:
                 if key:
                     facts["env"].add(key)
             elif name == "get" and key is not None:
+                if isinstance(func, ast.Attribute):
+                    read_from(func.value, key)
                 if receiver not in _CONFIG_RECEIVERS:
                     facts["data_keys"].add(key)
                 if receiver == "params":
@@ -238,6 +245,7 @@ def scan_module(source: str) -> Dict[str, Any]:
                         facts["produced"].add(sl.value)
                     else:
                         facts["data_keys"].add(sl.value)
+                        read_from(node.value, sl.value)
         elif isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):
             # ``x.get("operation") or ... or "route"``: the literal the code
             # falls back to when the caller leaves the key out.
@@ -251,12 +259,16 @@ def scan_module(source: str) -> Dict[str, Any]:
             if (isinstance(node.left, ast.Constant) and isinstance(node.left.value, str)
                     and any(isinstance(op, (ast.In, ast.NotIn)) for op in node.ops)):
                 facts["data_keys"].add(node.left.value)
+                for comparator in node.comparators:
+                    read_from(comparator, node.left.value)
         elif isinstance(node, ast.Assign) and any(
                 isinstance(t, ast.Name) and t.id.endswith("_FIELDS") for t in node.targets):
             # A field-name table the code iterates over the input with.
             if isinstance(node.value, (ast.Tuple, ast.List, ast.Set)):
-                facts["data_keys"] |= {e.value for e in node.value.elts
-                                       if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+                table = {e.value for e in node.value.elts
+                         if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+                facts["data_keys"] |= table
+                facts["field_tables"] |= table
         elif isinstance(node, ast.Dict):
             for k in node.keys:
                 if isinstance(k, ast.Constant) and isinstance(k.value, str):
@@ -306,6 +318,75 @@ def inherited_param_keys(cls) -> Set[str]:
         except (KeyError, OSError, TypeError):
             continue
         keys |= scan_module(source)["param_keys"]
+    return keys
+
+
+def _input_aliases(tree: ast.AST, input_name: str) -> Set[str]:
+    """Names that hold the block's input object: the input parameter, names
+    assigned from it (``data = input_data or {}``, ``x = input_data if ...
+    else {}``) and the parameters of the module's own functions it is passed
+    to positionally (``self._send(data)`` -> ``_send(self, data)``)."""
+    defs: Dict[str, List[str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            defs.setdefault(node.name, [a.arg for a in node.args.args])
+
+    def holds(expr: ast.AST, names: Set[str]) -> bool:
+        if isinstance(expr, ast.Name):
+            return expr.id in names
+        if isinstance(expr, ast.BoolOp):
+            return any(holds(v, names) for v in expr.values)
+        if isinstance(expr, ast.IfExp):
+            return holds(expr.body, names) or holds(expr.orelse, names)
+        return False
+
+    aliases = {input_name}
+    while True:
+        before = len(aliases)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and holds(node.value, aliases):
+                aliases |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+            elif isinstance(node, ast.Call):
+                fname = (node.func.attr if isinstance(node.func, ast.Attribute)
+                         else getattr(node.func, "id", None))
+                params = defs.get(fname)
+                if not params:
+                    continue
+                offset = 1 if params and params[0] in ("self", "cls") else 0
+                for i, arg in enumerate(node.args):
+                    if holds(arg, aliases) and i + offset < len(params):
+                        aliases.add(params[i + offset])
+        if len(aliases) == before:
+            return aliases
+
+
+def input_reads(cls, facts: Dict[str, Any]) -> Set[str]:
+    """Keys the block's code reads from its input object -- ``.get``,
+    subscript and ``in`` on the names that hold it (see ``_input_aliases``)
+    in the block's module and its own (non-framework) base modules -- and the
+    field-name tables (``*_FIELDS``) the code walks its input with."""
+    try:
+        names = [n for n in inspect.signature(cls.process).parameters
+                 if n not in ("self", "cls")]
+    except (TypeError, ValueError):
+        return set()
+    if not names:
+        return set()
+    sources = [_module_source(cls)[0]]
+    for base in cls.__mro__[1:]:
+        module = getattr(base, "__module__", "")
+        if not module.startswith("app.") or module in FRAMEWORK_MODULES:
+            continue
+        try:
+            sources.append(inspect.getsource(sys.modules[module]))
+        except (KeyError, OSError, TypeError):
+            continue
+    keys = set(facts["field_tables"])
+    for source in sources:
+        tree = ast.parse(source)
+        reads = scan_module(source)["reads_by_name"]
+        for alias in _input_aliases(tree, names[0]):
+            keys |= reads.get(alias, set())
     return keys
 
 
@@ -446,7 +527,12 @@ def derive(block_id: str, manifest: Dict[str, Any]) -> Dict[str, Any]:
             continue
         add(field)
 
+    # An optional schema field is an input only when the code reads it -- a
+    # field the shared schema lists but no code consumes is not a contract.
+    read = input_reads(cls, facts) | facts["param_keys"] | inherited_param_keys(cls)
     for name, required, ftype in in_fields:
+        if not required and name not in read:
+            continue
         entry = carried(name, type=ftype or "json")
         entry["required"] = required
         if required:

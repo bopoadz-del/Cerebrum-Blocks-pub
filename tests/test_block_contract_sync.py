@@ -77,6 +77,8 @@ def test_required_schema_fields_are_declared_required(block_id):
     inputs = {i["name"]: i for i in manifest["inputs"]}
     outputs = {o["name"]: o for o in manifest["outputs"]}
     for name, required, _ in GEN.schema_fields(getattr(cls, "input_schema", None)):
+        if not required and name not in inputs:
+            continue  # an optional schema field the code never reads
         assert name in inputs, f"{block_id}: input {name} undeclared"
         assert inputs[name]["required"] is required, f"{block_id}: input {name}"
     for name, required, _ in GEN.schema_fields(getattr(cls, "output_schema", None)):
@@ -269,3 +271,49 @@ def test_input_fields_are_declared_only_when_the_code_reads_them(tmp_path, monke
     assert inputs["beta"]["actions"] == ["x"] and inputs["beta"]["type"] == "array"
     assert "gamma" not in inputs  # documented but never read: not a contract
     assert [w["name"] for w in derived["ui_schema"]] == [i["name"] for i in derived["inputs"]]
+
+
+V2_DOMAIN = ("finance_v2", "hotel_v2", "retail_v2", "legal_v2", "medical_v2",
+             "pharma_v2", "aviation_v2", "education_v2")
+
+
+@pytest.mark.parametrize("block_id", V2_DOMAIN)
+def test_v2_manifest_declares_no_schema_field_the_code_never_reads(block_id):
+    """TextContent lists 'source' and 'metadata'; no v2 block reads either
+    from its input, so neither is a declared input. 'text' is."""
+    inputs = {i["name"]: i for i in _manifest(block_id)["inputs"]}
+    assert "source" not in inputs and "metadata" not in inputs
+    assert inputs["text"]["required"] is True
+
+
+def test_optional_schema_fields_follow_the_codes_reads(tmp_path, monkeypatch):
+    import importlib.util
+    import sys as _sys
+
+    path = tmp_path / "typed_probe_mod.py"
+    path.write_text(
+        "from app.core.typed_block import TypedBlock\n"
+        "class TypedProbe(TypedBlock):\n"
+        "    name = 'typed_probe'\n"
+        "    version = '1.0.0'\n"
+        "    input_schema = {'type': 'object', 'required': ['body'], 'properties': {\n"
+        "        'body': {'type': 'string'}, 'lang': {'type': 'string'},\n"
+        "        'origin': {'type': 'string'}, 'via_alias': {'type': 'string'}}}\n"
+        "    async def process(self, input_data, params=None):\n"
+        "        data = input_data or {}\n"
+        "        self._helper(data)\n"
+        "        return {'b': input_data['body'], 'l': data.get('lang')}\n"
+        "    def _helper(self, payload):\n"
+        "        return 'via_alias' in payload\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(_sys, "dont_write_bytecode", True)
+    spec = importlib.util.spec_from_file_location("typed_probe_mod", path)
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(_sys.modules, "typed_probe_mod", module)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(GEN, "_load_class", lambda block_id: module.TypedProbe)
+    derived = GEN.derive("typed_probe", {"inputs": [], "outputs": []})
+    names = [i["name"] for i in derived["inputs"]]
+    assert {"body", "lang", "via_alias"} <= set(names)
+    assert "origin" not in names  # in the schema, read by nothing

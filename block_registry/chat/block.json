@@ -43,12 +43,6 @@
       "type": "string"
     },
     {
-      "description": "Context",
-      "name": "context",
-      "required": false,
-      "type": "json"
-    },
-    {
       "default": 2048,
       "description": "Configuration parameter: max_tokens",
       "name": "max_tokens",
@@ -206,11 +200,6 @@
       "label": "Message",
       "name": "message",
       "widget": "text"
-    },
-    {
-      "label": "Context",
-      "name": "context",
-      "widget": "json"
     },
     {
       "label": "Max Tokens",
