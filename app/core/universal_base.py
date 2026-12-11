@@ -7,6 +7,7 @@ All blocks inherit from this. No more dual systems.
 from abc import ABC, abstractmethod
 from contextvars import ContextVar
 from typing import Any, Dict, List, Optional
+import sys
 import time
 import uuid
 
@@ -200,10 +201,12 @@ class UniversalBlock(ABC):
         """Return a usable instance of sibling block ``name`` or None.
 
         Order: a wired dependency; the platform's instance cache / registry
-        when the server injected one (``set_platform``); otherwise -- the
-        standalone container, where nothing is injected -- the Store's own
-        registry (``app.blocks.get_block``), constructed in-process and kept
-        for the life of this instance so repeated calls share state.
+        when the server injected one (``set_platform``); inside the API server
+        otherwise, the server's ``get_block_instance`` (admitted blocks only,
+        tier gate applied); otherwise -- the standalone container, where
+        nothing is injected -- the Store's own registry
+        (``app.blocks.get_block``), constructed in-process and kept for the
+        life of this instance so repeated calls share state.
         """
         if not isinstance(name, str) or not name.strip():
             return None
@@ -224,11 +227,25 @@ class UniversalBlock(ABC):
                     cache[name] = instance
                 return instance
             return None
+        server = sys.modules.get("app.dependencies")
+        if server is not None and hasattr(server, "get_block_instance"):
+            # Inside the API server (block not platform-injected): resolve
+            # through the server's own path -- admitted registry only, tier
+            # gate, capability proxy and dependency wiring all apply.
+            if name not in server.BLOCK_REGISTRY:
+                return None
+            return server.get_block_instance(name)
         local = self.__dict__.setdefault("_standalone_blocks", {})
         if name in local:
             return local[name]
         from app.blocks import get_block
 
+        try:
+            from app.core.security import enforce_restricted_resolution
+        except ImportError:  # minimal container image without the security module
+            enforce_restricted_resolution = None
+        if enforce_restricted_resolution is not None:
+            enforce_restricted_resolution(name)
         try:
             block_class = get_block(name)
         except Exception:

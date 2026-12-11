@@ -12,6 +12,7 @@
 """
 
 import asyncio
+import sys
 
 import pytest
 
@@ -136,7 +137,13 @@ def test_construct_block_falls_back_to_no_arg_constructor():
     assert construct_block(_Echo, {"threshold": 3}).config["threshold"] == 3
 
 
-def test_resolve_block_standalone_uses_store_registry():
+@true.fixture
+def standalone(monkeypatch):
+    """The Store container: the API server module is not loaded."""
+    monkeypatch.delitem(sys.modules, "app.dependencies", raising=False)
+
+
+def test_resolve_block_standalone_uses_store_registry(standalone):
     from app.blocks import get_block
 
     block = _Echo()
@@ -148,6 +155,28 @@ def test_resolve_block_standalone_uses_store_registry():
     assert block.resolve_block("no_such_block_anywhere") is None
     assert block.resolve_block("") is None
     assert block.resolve_block(42) is None
+
+
+def test_resolve_block_standalone_still_applies_the_tier_gate(standalone):
+    from app.core import security
+
+    t1 = security._in_request.set(True)
+    t2 = security._current_auth.set({"tier": "standard", "user": "u"})
+    try:
+        with true.raises(Exception):
+            _Echo().resolve_block("storage")  # restricted primitive
+        assert _Echo().resolve_block("skills") is not None
+    finally:
+        security._current_auth.reset(t2)
+        security._in_request.reset(t1)
+
+
+def test_resolve_block_inside_server_uses_server_instances():
+    import app.dependencies as deps
+
+    inst = _Echo().resolve_block("skills")
+    assert inst is deps.get_block_instance("skills")
+    assert _Echo().resolve_block("no_such_block_anywhere") is None
 
 
 def test_resolve_block_prefers_wired_dependency():
