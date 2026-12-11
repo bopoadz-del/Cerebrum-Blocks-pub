@@ -4,7 +4,7 @@
   "description": "Chain execution engine with type validation",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "713fa42c9c57952eeca781c39bcb2a97dbff7abb827d8b74e66c39c55fb1146d",
+    "block.json": "006436057d0f58de9702f2db6ca2d24bd5f3f7b60459b533409051bccebb942b",
     "block.py": "59ecdf5f90eb9f025fde0b88788492d19929734e6308050c60af3e3c1d0e9d30"
   },
   "execution": {
@@ -93,7 +93,7 @@
     "memory",
     "traffic_manager"
   ],
-  "signature": "GE6ilSU/rFNyvmaEFdIvSr8+jpS5nI68EySgK5vpDNKfG8nww0NM7LvnEDZo/Rkw1fcL7EN8N7fbvbm+xv3pAA==",
+  "signature": "w/1Ttpu87VeGrUxj+LxFbJcD9wR0xjPbAMYtcPxqsxyM1pIi2k6uUJD7SIEVKbf9ZDk9nCgoUgQmafQCRBzmCg==",
   "tags": [
     "ai",
     "core",

@@ -5,7 +5,7 @@
   "description": "LLM-assisted formula drafting with a deterministic validation gate and RestrictedPython sandbox execution; never authorizes on its own.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "0d6e6610e4de0a0968271e204e99b2b91bea11a2081ec74ee80fe39dd2bc1b75",
+    "block.json": "2769cedd19db5ae6a853c5f07342a094e08acbb71d40c4e8e672e2d5523fb784",
     "block.py": "de39dbf2a9bed10512e460e3bc729a487f787bd04cd286d825310d41e4d2f25e"
   },
   "execution": {
@@ -126,7 +126,7 @@
     }
   ],
   "requires": [],
-  "signature": "Xok7Mvo3EkusroSBhPz/RLp7U/aOPRSW9n2TxQdI3Ub3a/hS7WqZVrTJMWCarcHzE7HPjn5oqN/2aQyfqkvcAQ==",
+  "signature": "Qil7VQBWKhCO2gUJs6dHq57RcoM8m2TQGEOibJlMIQrfndL9GJ5kNi6SmpRjuZjwMXGrMTJz9kq4nYfxDGB7Bw==",
   "tags": [
     "domain",
     "reasoning",

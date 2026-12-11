@@ -15,7 +15,7 @@
   "description": "Pharma domain analysis: deterministic document-type detection and entity extraction for the pharma vertical.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "6c25b3c7531a6831de78a8847e362f8bbff3042727a205206b505cf68b3d452c",
+    "block.json": "830554446c133b390c9b53bdff069146755234fa8740cf4dd2f9f995c4537def",
     "block.py": "07ed49b1b6835c12141d59d86074acb2ccc282a074a6d5520492b80a52ffba8d"
   },
   "execution": {
@@ -212,7 +212,7 @@
     }
   ],
   "requires": [],
-  "signature": "ZqIU8PLd+bEyZqpoj0Y7odF9YxoatMBDtY2y/r+dlmgj9Plh1sOBeIY0IGtj+czqA30hASZeaeibUukx79ewBg==",
+  "signature": "AucL0oLqO0xulB0dIk8IYOGLJESzk0k0xiabNgbd3C9pomMGf7z0y1M96gc5NuGezyAfYT52DVtDjhcd+QH9AQ==",
   "tags": [
     "domain",
     "vertical",

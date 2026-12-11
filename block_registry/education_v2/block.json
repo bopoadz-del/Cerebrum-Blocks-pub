@@ -15,7 +15,7 @@
   "description": "Education domain analysis: deterministic document-type detection and entity extraction for the education vertical.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "22509d6d6c72c3b452f0e64a342cdd5aad7b352b63dcacae61482b3de0b89197",
+    "block.json": "569dfcdeb5b5e412aed5d825ca09a97b8e3ec22520aff690fc66a74067c3b2b6",
     "block.py": "0ed0a88f184cc0cfd56ff02338a77c8302caffb4300e75019a157db01b28f228"
   },
   "execution": {
@@ -218,7 +218,7 @@
     }
   ],
   "requires": [],
-  "signature": "QB9s3IMb1+EsjnqCjwPklbko1DxMm9jg/tLza+aHM31S5RzIu8dYIrw0MriPc0Lubb0PwR539vOcoO8XY5ZNDA==",
+  "signature": "t96Gw3RvIg0f2vQCyh58oCKKOg7Pzd9YOeUuQchdV96c9XO2PNpkmn1OI6COB/Nge4kKRP/gxBrY31KndddsDw==",
   "tags": [
     "domain",
     "vertical",

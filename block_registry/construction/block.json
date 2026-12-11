@@ -18,7 +18,9 @@
   ],
   "description": "Construction domain container adapter.",
   "digests": {
-    "block.json": "ba77eb21fcbd99733435f012b07aeed786b278ea1390d5ad14970bcfcbfb6c8e"
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "ba77eb21fcbd99733435f012b07aeed786b278ea1390d5ad14970bcfcbfb6c8e",
+    "block.py": "47a4cef3aa9331ba34c7ed323cd0ab15ce4aaffa1e6594f5c66e5a6d91c8bb70"
   },
   "id": "construction",
   "name": "Construction Container",
@@ -60,7 +62,7 @@
       "scope": "peer"
     }
   ],
-  "signature": "5ehlKYJq3xroagTaUl7w1D9DQ7UNv8whpHEIcOrgu8PM+n6zTgd7xRToA1ojydDY90g0Q97eHxuK1+bFUgL2BA==",
+  "signature": "MI5Vs6okDunvcGj8CDN7btpPc8/YjZryY0uBv6Zri0x6iWIOBtEzpQCvXiZtREPNlOxWMXzaPUhSYr7025zMCw==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": [

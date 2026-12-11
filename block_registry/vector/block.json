@@ -10,7 +10,7 @@
   "description": "",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "cfbbe6b660871a4cddcde929ac48d1b95dc0842aee087616f70da114516cc8ff",
+    "block.json": "87ca82328f31911ffc3bf10d36aeeb256e707be687b9026597a1deb0e65ef4ad",
     "block.py": "a706c667d2ee5c4636aeef8d99af6798efb0d1593714c98aac27c0093028381b"
   },
   "execution": {
@@ -178,7 +178,7 @@
     "config",
     "memory"
   ],
-  "signature": "J8JrHubtBbovYny64tM35bmRAKiSGbDGP0fybZQ3JifBKxsS+M22+hZ5Zp/LiKDWIjqFjske/sNsdEPNFow5BQ==",
+  "signature": "lUbNs+8GVcIs1bU6onjjTubs0F28ug+E2HFu3A1sWnbAYAOiteYQnFKid9ZZNDjLSn5lM/KBi8hIkhLHu/xGBA==",
   "tags": [
     "ai",
     "vector",

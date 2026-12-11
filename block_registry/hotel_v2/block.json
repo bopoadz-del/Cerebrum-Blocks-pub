@@ -15,7 +15,7 @@
   "description": "Hotel domain analysis: keyword-based document-type detection across 8 hotel document types with ADR/RevPAR/GOPPAR/risk extraction.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "fe3e11eb4d37b0cf3140cb1f7a3c182621225c96463c6752fb66a19dcb2251f8",
+    "block.json": "c751faaa2ea9c6b51db7e570480d775fb5e8bc6ecfc407f822a6e8406cfed421",
     "block.py": "e9f8b5bdcd7791ddb6f55fa72135985b3e0f4eb2064640d48a53455973bcb28e"
   },
   "execution": {
@@ -230,7 +230,7 @@
     }
   ],
   "requires": [],
-  "signature": "dhJp0Lcp0NV8NHvlwuDj0UQdmnvZk/2n/bHUHfBOgkzdU8DCqCAkeKzqAL6QFb5H1oUH77D+jhB8MDeK+ytZAA==",
+  "signature": "rD+a/QAPIYZeSWro90p1BJzt24jJ6Pm/gWS3LzEZu1/pNDeoCj5MR+hCgGg85mfYwErPSpa/HPmUvrRZbKkqAA==",
   "tags": [
     "domain",
     "vertical",

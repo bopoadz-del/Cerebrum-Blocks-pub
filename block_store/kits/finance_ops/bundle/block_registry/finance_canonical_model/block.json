@@ -14,6 +14,7 @@
   "author": "Cerebrum Team",
   "description": "Governed FinanceOps dimensions, fact types, normalization, and validation.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3c9d660385fd9f536e395d22dc886921506497562a8a5596211ceef9aeeee1f1",
     "block.py": "272679b8570f56d467b1cc27b440aa3b2c5c4e632400bc7be488737cc56ffd66"
   },
@@ -55,7 +56,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "TR1QQXoHIR/hfh3KxGfv0kuowlhaQwH+5Dbr+s41Cay7UwEjARhyrXSWcfT5MGpjugmr805nWPs+L1Zn0M4zDg==",
+  "signature": "+A8Z1fAqYnR3my3XI/YDhoCodr5pQZ4KNJpWy6kqu+e70eLFQoxjEQLtqpSgslpomrqqVGajnSp38hME6ebACA==",
   "tags": [
     "domain",
     "finance_ops",

@@ -14,6 +14,7 @@
   "author": "Cerebrum Team",
   "description": "Insurance producer record Store block for licenses, agency assignment, status, and carrier appointments",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e10fca2d456eabf5de4278ca801ae8d3e124dd54e93b7d3c2ce1b343559ecf10",
     "block.py": "20ec5a7e3f431c30a43d92ccbe2b26235bd0046a3bae014121f1d280aba8c0c0"
   },
@@ -71,7 +72,7 @@
     }
   ],
   "requires": [],
-  "signature": "6K+x5KdvZGyWk6Afl6GkehqIaCwdZEiVOqu5GNVceMK1Uxo480tx4M3R1ZQliI3HnjvQNjQn8xR409tX8t+1Bw==",
+  "signature": "c4VadJ+Vgg/83Cnk8qkHnK+zi5uLKcG0IRNtTMrTSMTwvd3vgCSOSpxBTZe4iVjQbaSmjVNe9++ZkbHi59YaAw==",
   "tags": [
     "domain",
     "insurance",

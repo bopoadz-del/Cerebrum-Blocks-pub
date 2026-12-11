@@ -10,7 +10,7 @@
   "description": "Extract text from PDF files",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "afc6e1bdcb94abda519d86dce1374838907feee0aaace6c7d1f9bccab13e9811",
+    "block.json": "69c196e3abb1db32a3f5091976948531c8f2a92c94531076c0519ec86d00f9a0",
     "block.py": "8fcd5aab23db85e34e9beadcf65a0dfd5c8ff0d29fa79bc04aacdd8b0268a537"
   },
   "execution": {
@@ -113,7 +113,7 @@
     }
   ],
   "requires": [],
-  "signature": "+XplQHsZgyZcxB8/R+k4PWz5O5WB/AozIbM8n5F059ADS+rxUU5v4ccWHr/9GjvMhZD+XgTkSsLuMis0Fc/tAg==",
+  "signature": "TrWfYEKpREDStEjcOj0YJSlpzJ4FpTN6Wuf4qxW8d47nBGjHFMwFO41K4DCkIipiDG0AUSrWssT/cAyJXOE0Ag==",
   "tags": [
     "domain",
     "documents",

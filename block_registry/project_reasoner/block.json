@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "LLM agent for project planning and reasoning. The LLM drafts plans and answers; deterministic gates stay in the caller. Missing provider credentials raise by name (tests/blocks/test_project_reasoner_fail_loud.py).",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "bc8270cea6e7d8a5d0343889da76d926277a932f04fc9bc3745e960cadd27d79",
     "block.py": "b2685028a2fcefadc85fa8f47a812ce3f8d7f0399f9c85a9a1bfb64e8c073212"
   },
@@ -58,7 +59,7 @@
     }
   ],
   "requires": [],
-  "signature": "aYaymXev5jAZ44h0EGI7mekBuA1b2xW7uCBPUxiZOgRRW6ohUFIryKKkAIBnzngrt5mSoCUB2stMoC60JJt6Bg==",
+  "signature": "cbJwHGgUtsiuGB1L5ngd+rR0KOFHRkulTzdpNWRtalY/ZraArFdlTpX1Va7larHBCme3Sah0Nbqabi0vlmXfDA==",
   "tags": [
     "domain",
     "construction",

@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "Read-only passenger service system (PSS) intelligence: fares, availability, and booking policy grounded in project documents.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "523bc6b189513987bf93186eaa819c16693b86df18e9f03b36172827a947f1d7",
     "block.py": "c4f7440f115fed61149a407fced63e923632625dd4d951ca0ad2b892eac91ab2"
   },
@@ -16,7 +17,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "HpC1JhASWdlKWt+7lEQEuoWhZv+SUILkLS8xkfZ+Cj8vQUoHX0MGnh1Rr9ejMft2AYckO6XXHYI3CNheNtHxAg==",
+  "signature": "2RQiSo6tg8RtEEu9JdAF8t4Xjg80GcRlv8JbrvX+paByqg2hNVIfWN3hINDksE4ax4cnybT264kKmkRVFtZ6Cw==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

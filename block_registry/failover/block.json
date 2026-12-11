@@ -4,7 +4,7 @@
   "description": "",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "daf5bf9b7479c8b69593028bb3cc7773bbec1c62536b0b76ca9587de473d05f1",
+    "block.json": "fd81c908a7914786fb28da90029c7f6c8dbb6bd44f0bf4d62b7855de9c6358e9",
     "block.py": "0e1ed9703f0911770e20ece81ddb921ac8e6451035faf09d745b421feeb95905"
   },
   "execution": {
@@ -109,7 +109,7 @@
     "config",
     "monitoring"
   ],
-  "signature": "Jjgu8bhHd4m0O0gQdvlweqNcpt7H+oUWP2+eCdO06ra7hxOztwFrwRbPZ3Z+N4A5DHmw/FYACnvjUFwKgWwpDQ==",
+  "signature": "splQ4mYqa0StDETUwETKXRacWQudtGRs276AJ0oJdQb/yVTO07YDJo9ftrtwaYMK5ZNUoBnd8JnU9kOtUw+6Aw==",
   "tags": [
     "resilience",
     "failover",

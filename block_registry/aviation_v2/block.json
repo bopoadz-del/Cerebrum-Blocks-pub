@@ -15,7 +15,7 @@
   "description": "Aviation domain analysis: deterministic regex+math document intelligence for the aviation vertical.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "83fa776bc6640abdcdc46ea85160242435db5b4486738ce494b5b9df616d826c",
+    "block.json": "bf7dc00f5425b74c39fa15056865cfbccd0ff3cbbc0df0904146dd5114ad6095",
     "block.py": "742c0182834e7b383a8d3786c31702e221bee634e2460ad8a1c8704b099f59f6"
   },
   "execution": {
@@ -224,7 +224,7 @@
     }
   ],
   "requires": [],
-  "signature": "oqaBN/pw/VFct5lxJZmU6L6LmOUPk6os1VvlQNj/9UuypRNwl/taivuN6pEgnX1LXyTRgMTyAeGQhJxZvQgCBw==",
+  "signature": "RZUe3mfrmcR1EhASk+lfvK5bGJk3Q4k4WUn3yfXXGWDfTpWL2FfQbEacan9gmQnS3aRtqHjpPyPPhUDiAYKkBQ==",
   "tags": [
     "domain",
     "vertical",

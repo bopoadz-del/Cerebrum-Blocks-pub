@@ -10,7 +10,7 @@
   "description": "",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "2b64fafb6dc5f53491461e88c7c18bacb195ae4bd1beaf7e997db7c008d96eff",
+    "block.json": "1ff9d2d06a0f1f05e472dec6d046bf270d077031de8351d58bf865f92dece05e",
     "block.py": "8b121df4483e1dbdd29a9bd9d137a29e7d2c3e0fd27947f3d8bd3352a0585401"
   },
   "execution": {
@@ -109,7 +109,7 @@
     "config",
     "memory"
   ],
-  "signature": "8rPDU0J5FjSRlmzicqfTFkThjQOpUc+Q3KGwQYi4t1X01jJN9T6aXhXJ019exmO6pYU9h4tH7BIyYsudES0oDA==",
+  "signature": "Gz3bPH7SENeAYZ/dBvNWaQnuLJXfmivBG+V21ExgrrmreAJmSaTPknb8vHyANXAgGUBqznuSCSezfLZ5WlOyAQ==",
   "tags": [
     "monitoring",
     "observability",

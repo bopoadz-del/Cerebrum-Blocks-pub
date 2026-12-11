@@ -10,7 +10,7 @@
   "description": "Governance layer between block-to-block calls",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "a8ac6153d38388e2d1b43ef426536abdbc820d89b5cc896fe187e6214f3f29ad",
+    "block.json": "ea23fc59a9a641e59f86a9495943587369dbe5bfd477b5373a52e7d14ddb437e",
     "block.py": "7077019e0de8bb5692d4f7663bde75843f74df95347af284ae024e607af61c62"
   },
   "execution": {
@@ -84,7 +84,7 @@
     "failover",
     "queue"
   ],
-  "signature": "UqAcZoS7TmNsHw/dE78TvdIazDIYIzx1LuaKGdvOsw1teWTeD3dJmFv60mKuDu3pXdmE8t/1Dbe1Cof3yi0ZBg==",
+  "signature": "pGxmMxrznEryeeszdY7EVBVw6CEpAJ1u6yFTTRR74ezPWG6Od6D3f+XceJvCGQg8rgod4L1k+c/t+MPzd1vyBw==",
   "tags": [
     "security",
     "governance",

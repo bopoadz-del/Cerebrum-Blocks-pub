@@ -4,7 +4,7 @@
   "description": "Memory coordinator for cross-block session state",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "0e77fb98bf5aff9b38b949b9e766a0c9e73ac6c1327f47be632c3e3cf43947ad",
+    "block.json": "023208ee53a1b18c59be6d46598db089453547c3c41349a1808b197d85956343",
     "block.py": "449a29cd8fdf3a2463e091f795f1d1ac9259ff6c4bb6dfa01e51def3c934530b"
   },
   "execution": {
@@ -112,7 +112,7 @@
   "requires": [
     "memory"
   ],
-  "signature": "0Ym2ysKMQafXt0guh6/geFpSSHvDISgEkXnCvx9Vp4tNJweEO5etU2Rc0dXp6MuLXSrx+Z8OOdxBmCoX0AVKCw==",
+  "signature": "YOqSgOhD1C9CTvE5h4w/ePXcqEOWn5yFq4GHGJYP94rcyEwU/TB0I9Zvnjat+SJSer5w2OiIG7s5pJZBk/E+Dw==",
   "tags": [
     "infrastructure",
     "memory",

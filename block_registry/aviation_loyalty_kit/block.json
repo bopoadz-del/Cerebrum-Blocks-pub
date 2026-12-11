@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "Read-only loyalty intelligence: points, miles, tiers, and benefits grounded in project documents.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3810dae680fab81c1eb12a18e44c69bba3835e9d9b0905d4ee570f75087a14d3",
     "block.py": "65731d5d5c8ebce6019e7ce835436e24ccc6472bf292b8a32b443ac75347f4cd"
   },
@@ -16,7 +17,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "oHZ9/esI38ZeHNthnG38AkFFlgD2k28RDlzrz6IZrBxHt+hgW7tSEdwS5JnP5+RnchpXrqL7i+yeNT83lF26DA==",
+  "signature": "pFgpp4gtmBNESkEQHbG+l0nqvSS4cgU5wbmvyoxPvIHFTkQawUhE5SGeJk7UuFty8Id8XgQRFg3215BAxQIdBQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

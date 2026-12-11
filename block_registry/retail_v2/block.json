@@ -4,7 +4,7 @@
   "description": "Retail document analysis with typed input/output \u2014 deterministic regex + math (entities, metrics, compliance flags, risk scores). No LLM, no external APIs.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "19d3d165c0b9dd7544ed92b730a1d79f85181f1b757b5f135a87761c4d80d85e",
+    "block.json": "1c1f9cabd2ca6101a6075d72ff6e51c9841d929f54ee820417f46c6eb8a43870",
     "block.py": "cf19f240b66e1e7e7331977bc8e25b7705ed372f5ff567314592e0a86bae7bbb"
   },
   "execution": {
@@ -202,7 +202,7 @@
   "publisher_id": "cerebrum_platform",
   "reads": [],
   "requires": [],
-  "signature": "8v7udpP7TStrh7P9ACHubSV9QBxnGCesneHXtZjJsgko1AVCPGg/lkNcgaKlHXPQAvrDkSZJil0WCnmhHV46Bg==",
+  "signature": "wf7TonJQq9DDgpsxoiQp6ejkIMManbiSF7pU8Gf9FLKO/BAZPVZr/v2s5DyJhYEbMIPU4DT8vVXmQlByMtNBAg==",
   "tags": [
     "domain",
     "retail",

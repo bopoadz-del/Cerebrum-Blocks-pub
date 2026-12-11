@@ -24,6 +24,7 @@
   "author": "Cerebrum Team",
   "description": "Maintenance work orders: create(title, due), list sorted by due date, and complete(id); unknown work-order ids fail.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "7d2b1f177b508c571b47d299c1281c4cf123b9edd3b680c230fbe698f6365680",
     "block.py": "b08f889a32de07dd1a484427a1f41e3620a6e43b97ae4077bad45377f8f780de"
   },
@@ -92,7 +93,7 @@
     }
   ],
   "requires": [],
-  "signature": "7wCskGKzueG0BN2+kOF6Tp66Fa86SWxUo9WF+m3Q4TTwQVFJQzEgXpz3HKWc5Y+l9W35k58Kbjd0o9+str37Aw==",
+  "signature": "vJuAjaNCrRc60vtsP9i8rOAt+bHL4N3QRQ7Hns0dsQWO+czl3OQCNGLmpZB5JV9dGwPGuNMvbvWz5RAH5sX9CA==",
   "tags": [
     "estate",
     "private_estate_operations",

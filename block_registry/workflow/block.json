@@ -11,7 +11,7 @@
   "description": "Chain blocks into pipelines with variable interpolation and scheduling",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "ef44ac53c983597b93169e86961289578c985b644be949907e77b14f7ab409a4",
+    "block.json": "98b0bd48a839e76810d48e230a977b8f856e0e177e5d4e949765f7b136dcd754",
     "block.py": "e988d40c86822c769b033d8ed299e4fe63dfe278324169510dc36ad7f8cec26e"
   },
   "execution": {
@@ -174,7 +174,7 @@
     }
   ],
   "requires": [],
-  "signature": "mrjfYix33UoqgC5lZQSCFPhSZfqEDh04WZkKFA1VSEn2JNjrIeuyVFLf6Uowk28St86hWuAf0BIueRjJ2+n9CA==",
+  "signature": "DiGfIkxkhj9IzI7SU2fibg63iFXG2ZZwD8nVKXoY0aZESzbIZsH0/0/OCK7JzMStvFpNSW400NbQRQ82JrbJCA==",
   "tags": [
     "workflow",
     "pipeline",

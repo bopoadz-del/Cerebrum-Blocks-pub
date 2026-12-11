@@ -3,7 +3,8 @@
   "author": "Cerebrum Team",
   "description": "Typed financial document analysis for statements, audit reports, KYC/AML, formulas, regulatory flags, and risk scoring.",
   "digests": {
-    "block.json": "cfacc14494e88b0d992f80cbdd093578128e2c4bb197e2c88182d4a415a2dbcd",
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "1be0db2ea9d5a39fffae5de460b7352d40bc512bfc9ac6e7066dc715d8b8b326",
     "block.py": "c96ee4f46335315ef8b4074fae7c290801efb685ad117bec6cd9ed8527e0c419"
   },
   "execution": {
@@ -241,7 +242,7 @@
     }
   ],
   "requires": [],
-  "signature": "WGmlzeAP71TiIQkttCbRSac3pYQ7d2HbWX9I8rFtnW/NsqhN9qOnI5rafd0LHm2At14FMIyfwZtrs4ErII56BQ==",
+  "signature": "gi86O1oKIkbFvZZc+Grvvp0McRr7eO9PetXha54eudbw6jXJnIB2O3GsGH7s9ML0YUmpTVlEv8wBLub0N8s/Aw==",
   "tags": [
     "domain",
     "finance",

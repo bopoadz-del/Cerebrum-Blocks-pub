@@ -24,6 +24,7 @@
   "author": "Cerebrum Team",
   "description": "SHA-256 tamper evidence: hashes content into chained integrity records (store) and verifies them, failing on tampered content (verify).",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "0d13691c29ec2aa9bfc78a7fd8a68c27b323610b3dbf7e74272b10fa39aa85a7",
     "block.py": "7ea96ebe5a7edeb37f31e8f9304b857356505d6e68c831a4a59f65bfb971293e"
   },
@@ -86,7 +87,7 @@
     }
   ],
   "requires": [],
-  "signature": "/ULkyGCksV/tJQDyoXbzay5b6xjhgM+pclxjJFJBJS6YxjIN/O3S5Q3iFMQgK3kNNo/7nBRjf9Y0+/5sO8QxDw==",
+  "signature": "0D6pcQT3yp9kt/95hacjHguk8HGXHdgdK01+uZ6GP8tHm3syVH1ZHkym2bumJLdqySQHj2Qxcn752LOSyYeEDQ==",
   "tags": [
     "estate",
     "private_estate_operations",

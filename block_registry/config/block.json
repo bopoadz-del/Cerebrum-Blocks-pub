@@ -10,7 +10,7 @@
   "description": "",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "5d84232a7211bbe0f10fa21512e28e30622b04740c3e4e4a990710063d8f227c",
+    "block.json": "b47ad17cb21f402200a67a82609c59b18fe01f52f975160c205d9b0e2b874b2f",
     "block.py": "d8cf6be4f0d340e69a4ef55c6065c572931b821dd233800235e2093b54e6ed73"
   },
   "execution": {
@@ -82,7 +82,7 @@
   "requires": [
     "hal"
   ],
-  "signature": "iwoNm0G0qaA1tk5P50YRVPaIgCGCdgMvzoHx4mO2J1Ih5o20DzoPvtC9OLVHLy5mCcfolD4mzmKMW1MD6qfECQ==",
+  "signature": "rUxG8RRvOxWFD1npdIeqo7Tn1tc3dRfDEUCdKt4dZng7Q2yiqH2TJzpdQvlf36NFj2v2o34yzTwUYQ4WUTSRDw==",
   "tags": [
     "infrastructure",
     "core"
