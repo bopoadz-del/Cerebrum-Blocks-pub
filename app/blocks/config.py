@@ -32,7 +32,9 @@ class ConfigBlock(UniversalBlock):
         'quick_actions': [],
     }
     
-    def __init__(self, hal_block, config: Dict[str, Any]):
+    ACTIONS = ("get", "get_all", "set")
+
+    def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block, config)
         self.hal = hal_block
         self.configs = {}
@@ -53,10 +55,8 @@ class ConfigBlock(UniversalBlock):
                 "max_tokens": 1024,
             },
             "vector": {
-                "backend": "chroma",
+                "backend": "memory",
                 "collection": "default",
-                "embedding_model": "all-MiniLM-L6-v2",
-                "dimension": 384,
             },
             "storage": {
                 "backend": "local",
@@ -68,25 +68,15 @@ class ConfigBlock(UniversalBlock):
             },
             "monitoring": {
                 "enabled": True,
-                "metrics_window": 100,
+                "window_size": 100,
             },
-            "auth": {
-                "rate_limit_default": 100,
-                "rate_limit_window": 60,
-            }
         }
         
         # Adjust for hardware profile
         if profile:
             if "edge" in profile.value:
-                # Edge optimizations
-                self.configs["chat"]["default_provider"] = "local_ollama"
-                self.configs["vector"]["backend"] = "memory"
                 self.configs["memory"]["max_size"] = 1000
             elif "embedded" in profile.value:
-                # Minimal config
-                self.configs["chat"]["default_provider"] = "kimi"
-                self.configs["vector"]["backend"] = "memory"
                 self.configs["memory"]["max_size"] = 100
     
     async def _legacy_initialize(self):
@@ -95,25 +85,45 @@ class ConfigBlock(UniversalBlock):
         print(f"   Loaded configs for: {list(self.configs.keys())}")
         return True
     
+    @staticmethod
+    def _refuse(message: str) -> Dict[str, Any]:
+        return {"status": "error", "error": message}
+
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Get or set configuration"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
-        
-        if action == "get":
-            block = input_data.get("block")
-            return self.configs.get(block, {})
-        elif action == "get_all":
+        params = params if isinstance(params, dict) else {}
+        if input_data is None:
+            input_data = {}
+        if not isinstance(input_data, dict):
+            return self._refuse(
+                f"input must be an object (got {type(input_data).__name__})"
+            )
+        action = params.get("action") or input_data.get("action")
+        if action not in self.ACTIONS:
+            return self._refuse(
+                f"Unknown action: {action!r}. Valid actions: {', '.join(self.ACTIONS)}"
+            )
+        if action == "get_all":
             return self.configs
-        elif action == "set":
-            block = input_data.get("block")
-            key = input_data.get("key")
-            value = input_data.get("value")
+
+        block = input_data.get("block")
+        if not isinstance(block, str) or not block.strip():
+            return self._refuse(f"{action} requires 'block' (a block name)")
+        if action == "get":
             if block not in self.configs:
-                self.configs[block] = {}
-            self.configs[block][key] = value
-            return {"set": True, "block": block, "key": key}
-        
-        return {"error": f"Unknown action: {action}"}
+                return self._refuse(
+                    f"no configuration for block {block!r}; known: "
+                    + ", ".join(sorted(self.configs))
+                )
+            return self.configs[block]
+
+        key = input_data.get("key")
+        if not isinstance(key, str) or not key.strip():
+            return self._refuse("set requires 'key' (a string)")
+        if "value" not in input_data:
+            return self._refuse("set requires 'value'")
+        self.configs.setdefault(block, {})[key] = input_data["value"]
+        return {"set": True, "block": block, "key": key}
     
     def get_block_config(self, block_name: str) -> Dict[str, Any]:
         """Get configuration for a specific block"""
