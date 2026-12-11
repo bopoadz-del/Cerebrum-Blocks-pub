@@ -17,12 +17,19 @@ class EventBusBlock(UniversalBlock):
     description = "Event bus for synchronous and asynchronous block communication"
     layer = 5
     tags = ["interface", "messaging", "events", "core"]
-    requires = ["memory"]
+    requires = []
 
     default_config = {
         "default_timeout": 30,
         "max_pending": 1000
     }
+
+    # How long a request waits for its response is the caller's to choose;
+    # the pending/history cap is a resource limit.
+    call_config_keys = ("default_timeout",)
+
+    ACTIONS = ("publish", "subscribe", "request", "respond", "get_topology")
+    MAX_TIMEOUT = 300
 
     ui_schema = {
         "input": {
@@ -45,11 +52,10 @@ class EventBusBlock(UniversalBlock):
                 "name": "action",
                 "type": "select",
                 "label": "Action",
-                "options": ["publish", "subscribe", "request", "respond", "get_topology"],
+                "options": list(ACTIONS),
                 "default": "publish",
             },
             {"name": "default_timeout", "type": "number", "label": "Default Timeout", "default": 30},
-            {"name": "max_pending", "type": "number", "label": "Max Pending", "default": 1000},
         ],
         "quick_actions": [
             {"icon": "📢", "label": "Publish Event", "prompt": '{"topic":"chat.response","payload":{}}'},
@@ -63,12 +69,37 @@ class EventBusBlock(UniversalBlock):
         self._pending = {}      # correlation_id -> asyncio.Future
         self._event_history = []
 
+    @staticmethod
+    def _refuse(error: str, **extra) -> Dict:
+        return {"status": "error", "error": error, **extra}
+
+    @staticmethod
+    def _field(name: str, input_data: Any, params: Dict, default: Any = None) -> Any:
+        """A request field from params first, then the input object."""
+        if params.get(name) is not None:
+            return params[name]
+        if isinstance(input_data, dict) and input_data.get(name) is not None:
+            return input_data[name]
+        return default
+
+    @staticmethod
+    def _topic_problem(topic: Any) -> Optional[str]:
+        if not isinstance(topic, str) or not topic.strip():
+            return "topic required (a non-empty string)"
+        if "*" in topic[:-1]:
+            return "'*' is only allowed as the last character of a topic pattern"
+        return None
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
+        if input_data is not None and not isinstance(input_data, dict):
+            return self._refuse(
+                f"event_bus input must be an object (got {type(input_data).__name__})"
+            )
         action = params.get("action")
         if not action and isinstance(input_data, dict):
             action = input_data.get("action")
-
+        action = action or "publish"
         if action == "publish":
             return await self._publish(input_data, params)
         elif action == "subscribe":
@@ -79,18 +110,19 @@ class EventBusBlock(UniversalBlock):
             return await self._respond(input_data, params)
         elif action == "get_topology":
             return self._get_topology()
-
-        return {"status": "error", "error": f"Unknown action: {action}"}
+        return self._refuse(f"Unknown action: {action}", valid_actions=list(self.ACTIONS))
 
     async def _publish(self, input_data: Dict, params: Dict) -> Dict:
-        topic = params.get("topic") or (input_data.get("topic") if isinstance(input_data, dict) else None)
-        payload = params.get("payload")
-        if payload is None and isinstance(input_data, dict):
-            payload = input_data.get("payload", {})
-        correlation_id = params.get("correlation_id") or (input_data.get("correlation_id") if isinstance(input_data, dict) else None)
-
-        if not topic:
-            return {"status": "error", "error": "topic required"}
+        topic = self._field("topic", input_data, params)
+        problem = self._topic_problem(topic)
+        if problem:
+            return self._refuse(problem)
+        if topic.endswith("*"):
+            return self._refuse("publish to a concrete topic, not a pattern")
+        payload = self._field("payload", input_data, params, {})
+        correlation_id = self._field("correlation_id", input_data, params)
+        if correlation_id is not None and (not isinstance(correlation_id, str) or not correlation_id):
+            return self._refuse("correlation_id must be a non-empty string")
 
         cid = correlation_id or str(uuid.uuid4())[:16]
         event = {
@@ -110,6 +142,7 @@ class EventBusBlock(UniversalBlock):
                 handlers.extend(sub_handlers)
 
         delivered = 0
+        failed = 0
         for handler in handlers:
             try:
                 if asyncio.iscoroutinefunction(handler):
@@ -118,6 +151,7 @@ class EventBusBlock(UniversalBlock):
                     handler(event)
                 delivered += 1
             except Exception:
+                failed += 1
                 logger.exception("event_bus: handler raised on topic=%s", topic)
 
         return {
@@ -125,21 +159,24 @@ class EventBusBlock(UniversalBlock):
             "published": True,
             "topic": topic,
             "correlation_id": cid,
-            "delivered": delivered
+            "delivered": delivered,
+            "handler_errors": failed,
         }
 
     async def _subscribe(self, input_data: Dict, params: Dict) -> Dict:
-        topic = params.get("topic") or (input_data.get("topic") if isinstance(input_data, dict) else None)
-        handler = params.get("handler") or (input_data.get("handler") if isinstance(input_data, dict) else None)
-
-        if not topic:
-            return {"status": "error", "error": "topic required"}
-
-        if topic not in self._subscribers:
-            self._subscribers[topic] = []
-        if handler:
-            self._subscribers[topic].append(handler)
-
+        topic = self._field("topic", input_data, params)
+        problem = self._topic_problem(topic)
+        if problem:
+            return self._refuse(problem)
+        handler = self._field("handler", input_data, params)
+        if not callable(handler):
+            # A subscription is an in-process callable; a JSON value cannot
+            # receive events, so registering one would only pretend.
+            return self._refuse(
+                "handler must be a callable (subscriptions are in-process; "
+                "a JSON caller cannot receive events)"
+            )
+        self._subscribers.setdefault(topic, []).append(handler)
         return {
             "status": "success",
             "subscribed": True,
@@ -148,25 +185,22 @@ class EventBusBlock(UniversalBlock):
         }
 
     async def _request(self, input_data: Dict, params: Dict) -> Dict:
-        target_block = params.get("target_block") or (input_data.get("target_block") if isinstance(input_data, dict) else None)
-        payload = params.get("payload")
-        if payload is None and isinstance(input_data, dict):
-            payload = input_data.get("payload", {})
-        timeout = params.get("timeout")
-        if timeout is None and isinstance(input_data, dict):
-            timeout = input_data.get("timeout")
-        if timeout is None:
-            timeout = self.config.get("default_timeout", 30)
-
-        if not target_block:
-            return {"status": "error", "error": "target_block required"}
+        target_block = self._field("target_block", input_data, params)
+        if not isinstance(target_block, str) or not target_block.strip():
+            return self._refuse("target_block required (a non-empty string)")
+        payload = self._field("payload", input_data, params, {})
+        timeout = self._field("timeout", input_data, params, self.config.get("default_timeout", 30))
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) \
+                or not 0 < timeout <= self.MAX_TIMEOUT:
+            return self._refuse(f"timeout must be a number of seconds in (0, {self.MAX_TIMEOUT}]")
+        if len(self._pending) >= self.config.get("max_pending", 1000):
+            return self._refuse("too many pending requests", pending=len(self._pending))
 
         correlation_id = str(uuid.uuid4())[:16]
         future = asyncio.get_event_loop().create_future()
         self._pending[correlation_id] = future
 
-        # Publish request
-        await self._publish({}, {
+        published = await self._publish({}, {
             "topic": f"request.{target_block}",
             "payload": {
                 "from": self.name,
@@ -175,6 +209,14 @@ class EventBusBlock(UniversalBlock):
             },
             "correlation_id": correlation_id
         })
+        if published.get("delivered", 0) == 0:
+            # Nobody is listening: waiting out the timeout would only delay
+            # the same answer.
+            self._pending.pop(correlation_id, None)
+            return self._refuse(
+                f"no responder subscribed to request.{target_block}",
+                correlation_id=correlation_id,
+            )
 
         try:
             response = await asyncio.wait_for(future, timeout=timeout)
@@ -193,25 +235,20 @@ class EventBusBlock(UniversalBlock):
             }
 
     async def _respond(self, input_data: Dict, params: Dict) -> Dict:
-        correlation_id = params.get("correlation_id") or (input_data.get("cid") if isinstance(input_data, dict) else None)
-        if not correlation_id and isinstance(input_data, dict):
-            correlation_id = input_data.get("correlation_id")
-        response = params.get("response")
-        if response is None and isinstance(input_data, dict):
-            response = input_data.get("response", {})
-
-        if not correlation_id:
-            return {"status": "error", "error": "correlation_id required"}
-
+        correlation_id = self._field("correlation_id", input_data, params) \
+            or self._field("cid", input_data, params)
+        if not isinstance(correlation_id, str) or not correlation_id:
+            return self._refuse("correlation_id required (a non-empty string)")
+        response = self._field("response", input_data, params, {})
         future = self._pending.pop(correlation_id, None)
         if future and not future.done():
             future.set_result(response)
             return {"status": "success", "delivered": True, "correlation_id": correlation_id}
-
-        return {"status": "error", "error": "Unknown correlation_id", "correlation_id": correlation_id}
+        return self._refuse("Unknown correlation_id", correlation_id=correlation_id)
 
     def _get_topology(self) -> Dict:
         return {
+            "status": "success",
             "topics": list(self._subscribers.keys()),
             "subscriber_counts": {t: len(h) for t, h in self._subscribers.items()},
             "pending_requests": len(self._pending),
