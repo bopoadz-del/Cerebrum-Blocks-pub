@@ -20,7 +20,7 @@
   "id": "llm_enhancer",
   "inputs": [
     {
-      "description": "{\"action\": \"status\"}  \u2014 or {\"action\": \"enhance_quantities\", \"text\": \"...\", \"baseline\": {...}}",
+      "description": "{\"action\": \"status\"}  — or {\"action\": \"enhance_quantities\", \"text\": \"...\", \"baseline\": {...}}",
       "name": "input",
       "required": false,
       "type": "json"
@@ -31,20 +31,6 @@
       "name": "model",
       "required": false,
       "type": "string"
-    },
-    {
-      "default": 4000,
-      "description": "Configuration parameter: max_output_tokens",
-      "name": "max_output_tokens",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 30.0,
-      "description": "Configuration parameter: timeout_seconds",
-      "name": "timeout_seconds",
-      "required": false,
-      "type": "number"
     }
   ],
   "layer": 3,
@@ -54,16 +40,19 @@
     {
       "description": "LLM additions",
       "name": "additions",
+      "required": false,
       "type": "array"
     },
     {
       "description": "Skipped",
       "name": "skipped",
+      "required": false,
       "type": "boolean"
     },
     {
       "description": "Reason",
       "name": "reason",
+      "required": false,
       "type": "string"
     }
   ],
@@ -71,7 +60,7 @@
     "blocks": [],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -97,7 +86,7 @@
     },
     {
       "kind": "credential",
-      "scope": "env"
+      "scope": "env:LLM_API_KEY"
     }
   ],
   "requires": [],
@@ -111,7 +100,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"action\": \"status\"}  \u2014 or {\"action\": \"enhance_quantities\", \"text\": \"...\", \"baseline\": {...}}",
+      "label": "{\"action\": \"status\"}  — or {\"action\": \"enhance_quantities\", \"text\": \"...\", \"baseline\": {...}}",
       "name": "input",
       "widget": "json"
     },
@@ -119,16 +108,6 @@
       "label": "Model",
       "name": "model",
       "widget": "text"
-    },
-    {
-      "label": "Max Output Tokens",
-      "name": "max_output_tokens",
-      "widget": "number"
-    },
-    {
-      "label": "Timeout Seconds",
-      "name": "timeout_seconds",
-      "widget": "number"
     }
   ],
   "version": "1.0",

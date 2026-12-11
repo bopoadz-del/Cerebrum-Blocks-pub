@@ -7,10 +7,8 @@ answer from the executed results).
 
 import json
 import logging
-import os
 from typing import Any, Dict
 
-import httpx
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +54,7 @@ from app.core.plan_executor import PlanExecutor
 from app.prompts.reasoner_system import build_reasoner_prompt
 from app.schemas.execution_plan import ExecutionPlan
 from app.schemas.project_session import ProjectSession
-from app.core.http_errors import mark_unavailable
+from app.core import llm_client
 
 
 def _extract_json(text: str) -> dict:
@@ -117,7 +115,7 @@ class ProjectReasonerBlock(UniversalBlock):
     tags = ["domain", "construction", "reasoning", "agent", "llm"]
     requires = []
 
-    default_config = {"model": "kimi-k2-0905-preview"}
+    default_config: Dict[str, Any] = {}
 
     ui_schema = {
         "input": {
@@ -139,30 +137,17 @@ class ProjectReasonerBlock(UniversalBlock):
     }
 
     async def _call_llm(self, prompt: str) -> str:
-        """Kimi (Moonshot) call. Overridden by test doubles.
+        """One call to the configured LLM provider (app.core.llm_client).
 
-        Routes via app.core.llm_config (the platform's single Kimi provider).
+        A ``model`` config entry overrides LLM_MODEL. Raises LLMNotConfigured
+        (unavailable) with no provider configured. Overridden by test doubles.
         """
-        from app.core.llm_config import _llm_config  # local import: avoid cycle at module load
-        cfg = _llm_config()
-        api_key = os.getenv(cfg["env_key"])
-        if not api_key:
-            raise mark_unavailable(RuntimeError(f"{cfg['env_key']} not configured"))
-        model = self.config.get("model") or cfg["default_model"]
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(
-                cfg["url"],
-                headers={"Authorization": f"Bearer {api_key}",
-                         "Content-Type": "application/json"},
-                json={"model": model,
-                      "messages": [{"role": "user", "content": prompt}],
-                      "temperature": 0.2},
-            )
-            if resp.status_code != 200:
-                raise RuntimeError(
-                    f"{cfg['provider']} API error (HTTP {resp.status_code})"
-                )
-            return resp.json()["choices"][0]["message"]["content"]
+        reply = await llm_client.chat(
+            [{"role": "user", "content": prompt}],
+            model=self.config.get("model") or None,
+            temperature=0.2,
+        )
+        return reply.text
 
     async def _fallback_answer(self, request: str, excerpts: list) -> tuple:
         """Direct answer used when the planner can't produce a JSON plan.

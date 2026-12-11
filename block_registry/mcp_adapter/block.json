@@ -1,11 +1,15 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Exposes every registered Cerebrum block as MCP-style tool descriptions to MCP-aware agents. Read-only catalog: list_tools and describe only \u2014 it never executes a block on behalf of a client.",
+  "description": "Exposes every registered Cerebrum block as MCP-style tool descriptions to MCP-aware agents. Read-only catalog: list_tools and describe only — it never executes a block on behalf of a client.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "130882c0c6382faacfabf3fdcc808485befea97aeae0905de223ec8f2c69a7cb",
     "block.py": "1a6501d2c3c56bfe2cc1fa48fc0ad3ca212c27f87ffc276a9a001ab6273184e3"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/mcp_adapter:latest",
+    "type": "docker"
   },
   "id": "mcp_adapter",
   "inputs": [
@@ -19,10 +23,6 @@
       "default": "list_tools",
       "description": "Action",
       "name": "action",
-      "options": [
-        "list_tools",
-        "describe"
-      ],
       "required": false,
       "type": "string"
     },
@@ -41,12 +41,14 @@
       "scope": "tool_invocation"
     }
   ],
-  "outputs": {
-    "result": {
-      "description": "tools (catalog) or tool (description) \u2014 read-only metadata",
+  "outputs": [
+    {
+      "description": "tools (catalog) or tool (description) — read-only metadata",
+      "name": "result",
+      "required": false,
       "type": "json"
     }
-  },
+  ],
   "permissions": {
     "blocks": [],
     "filesystem": false,
@@ -69,6 +71,23 @@
     "interop"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "widget": "text"
+    },
+    {
+      "label": "Tool",
+      "name": "tool",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": []
 }

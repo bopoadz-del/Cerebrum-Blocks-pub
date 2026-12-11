@@ -1,27 +1,52 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Bounded coding-agent workbench: a brief plus mutable paths, a Kimi CLI run, unified diff, and deterministic safety gates on changed files. The agent edits only the declared paths; gates refuse unsafe changes.",
+  "description": "Bounded coding-agent workbench: a brief plus mutable paths, a run of the operator-configured coding-agent CLI (WORKBENCH_AGENT_COMMAND), unified diff, and deterministic safety gates on changed files. The agent edits only the declared paths; gates refuse unsafe changes.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "342b854184c4f0e589d27a02b73b15c889ae1f2b9485c42ea7a9e77341df82c4",
     "block.py": "6eb618303831cd625586e414815fadbd7e83f8efff27fbcc39d22afa9395d006"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/workbench:latest",
+    "type": "docker"
   },
   "id": "workbench",
   "inputs": [
     {
       "description": "brief + mutable_paths payload",
       "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Brief",
+      "name": "brief",
       "required": true,
+      "type": "json"
+    },
+    {
+      "description": "Mutable Paths",
+      "name": "mutable_paths",
+      "required": true,
+      "type": "json"
+    },
+    {
+      "description": "Prompt Template",
+      "name": "prompt_template",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Timeout Seconds",
+      "name": "timeout_seconds",
+      "required": false,
       "type": "json"
     },
     {
       "default": "run",
       "description": "Action",
       "name": "action",
-      "options": [
-        "run"
-      ],
       "required": false,
       "type": "string"
     }
@@ -34,12 +59,56 @@
       "scope": "outbound"
     }
   ],
-  "outputs": {
-    "result": {
+  "outputs": [
+    {
+      "description": "Status",
+      "name": "status",
+      "required": true,
+      "type": "json"
+    },
+    {
       "description": "status, diff, changed_paths, gate_report",
+      "name": "result",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Diff",
+      "name": "diff",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Changed Paths",
+      "name": "changed_paths",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Gate Report",
+      "name": "gate_report",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Cli Stdout",
+      "name": "cli_stdout",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Cli Stderr",
+      "name": "cli_stderr",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Error",
+      "name": "error",
+      "required": false,
       "type": "json"
     }
-  },
+  ],
   "permissions": {
     "blocks": [],
     "filesystem": true,
@@ -67,6 +136,38 @@
     "code"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Brief",
+      "name": "brief",
+      "widget": "json"
+    },
+    {
+      "label": "Mutable Paths",
+      "name": "mutable_paths",
+      "widget": "json"
+    },
+    {
+      "label": "Prompt Template",
+      "name": "prompt_template",
+      "widget": "json"
+    },
+    {
+      "label": "Timeout Seconds",
+      "name": "timeout_seconds",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

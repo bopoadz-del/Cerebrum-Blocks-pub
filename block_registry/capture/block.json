@@ -32,102 +32,70 @@
       "type": "file"
     },
     {
-      "default": "ara+eng",
-      "description": "Configuration parameter: ocr_languages",
-      "name": "ocr_languages",
+      "description": "Image",
+      "name": "image",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "tesseract",
-      "description": "Configuration parameter: ocr_engine",
-      "name": "ocr_engine",
+      "description": "File Path",
+      "name": "file_path",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "deepseek",
-      "description": "Configuration parameter: llm_provider",
-      "name": "llm_provider",
+      "description": "Bytes",
+      "name": "bytes",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "http://localhost:11434",
-      "description": "Configuration parameter: ollama_base_url",
-      "name": "ollama_base_url",
+      "description": "Base64",
+      "name": "base64",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "llama3.2:3b",
-      "description": "Configuration parameter: ollama_model",
-      "name": "ollama_model",
+      "description": "Source",
+      "name": "source",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "",
-      "description": "Configuration parameter: deepseek_api_key",
-      "name": "deepseek_api_key",
+      "description": "User Id",
+      "name": "user_id",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "",
-      "description": "Configuration parameter: openrouter_api_key",
-      "name": "openrouter_api_key",
+      "description": "Capture Id",
+      "name": "capture_id",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "deepseek-chat",
-      "description": "Configuration parameter: deepseek_model",
-      "name": "deepseek_model",
+      "description": "Per-call option read by the block: collection",
+      "name": "collection",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "anthropic/claude-3.5-sonnet",
-      "description": "Configuration parameter: openrouter_model",
-      "name": "openrouter_model",
+      "description": "Per-call option read by the block: languages",
+      "name": "languages",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "",
-      "description": "Configuration parameter: anthropic_api_key",
-      "name": "anthropic_api_key",
+      "description": "Per-call option read by the block: max_chars",
+      "name": "max_chars",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "claude-3-5-sonnet-20241022",
-      "description": "Configuration parameter: anthropic_model",
-      "name": "anthropic_model",
+      "description": "Per-call option read by the block: n_results",
+      "name": "n_results",
       "required": false,
-      "type": "string"
-    },
-    {
-      "default": "http://localhost:8001",
-      "description": "Configuration parameter: vector_db_url",
-      "name": "vector_db_url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: store_captures",
-      "name": "store_captures",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": "cerebrum_captures",
-      "description": "Configuration parameter: capture_collection",
-      "name": "capture_collection",
-      "required": false,
-      "type": "string"
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -137,39 +105,89 @@
     {
       "description": "Capture ID",
       "name": "capture_id",
+      "required": true,
       "type": "text"
+    },
+    {
+      "description": "Status",
+      "name": "status",
+      "required": true,
+      "type": "json"
     },
     {
       "description": "OCR Raw Text",
       "name": "raw_text",
-      "type": "text"
-    },
-    {
-      "description": "Entities",
-      "name": "entities",
-      "type": "json"
-    },
-    {
-      "description": "Tags",
-      "name": "tags",
-      "type": "array"
-    },
-    {
-      "description": "Summary",
-      "name": "summary",
+      "required": true,
       "type": "text"
     },
     {
       "description": "Clean Text",
       "name": "clean_text",
+      "required": true,
       "type": "text"
+    },
+    {
+      "description": "Summary",
+      "name": "summary",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "description": "Entities",
+      "name": "entities",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Tags",
+      "name": "tags",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Language Detected",
+      "name": "language_detected",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Ocr Confidence",
+      "name": "ocr_confidence",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Ocr Engine",
+      "name": "ocr_engine",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Memory Id",
+      "name": "memory_id",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Provider",
+      "name": "provider",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Model",
+      "name": "model",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
-    "filesystem": false,
+    "blocks": [
+      "vector_search"
+    ],
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -203,7 +221,7 @@
     },
     {
       "kind": "credential",
-      "scope": "env"
+      "scope": "env:LLM_API_KEY"
     }
   ],
   "requires": [
@@ -226,74 +244,59 @@
       "widget": "file"
     },
     {
-      "label": "Ocr Languages",
-      "name": "ocr_languages",
-      "widget": "text"
+      "label": "Image",
+      "name": "image",
+      "widget": "json"
     },
     {
-      "label": "Ocr Engine",
-      "name": "ocr_engine",
-      "widget": "text"
+      "label": "File Path",
+      "name": "file_path",
+      "widget": "json"
     },
     {
-      "label": "Llm Provider",
-      "name": "llm_provider",
-      "widget": "text"
+      "label": "Bytes",
+      "name": "bytes",
+      "widget": "json"
     },
     {
-      "label": "Ollama Base Url",
-      "name": "ollama_base_url",
-      "widget": "text"
+      "label": "Base64",
+      "name": "base64",
+      "widget": "json"
     },
     {
-      "label": "Ollama Model",
-      "name": "ollama_model",
-      "widget": "text"
+      "label": "Source",
+      "name": "source",
+      "widget": "json"
     },
     {
-      "label": "Deepseek Api Key",
-      "name": "deepseek_api_key",
-      "widget": "text"
+      "label": "User Id",
+      "name": "user_id",
+      "widget": "json"
     },
     {
-      "label": "Openrouter Api Key",
-      "name": "openrouter_api_key",
-      "widget": "text"
+      "label": "Capture Id",
+      "name": "capture_id",
+      "widget": "json"
     },
     {
-      "label": "Deepseek Model",
-      "name": "deepseek_model",
-      "widget": "text"
+      "label": "Collection",
+      "name": "collection",
+      "widget": "json"
     },
     {
-      "label": "Openrouter Model",
-      "name": "openrouter_model",
-      "widget": "text"
+      "label": "Languages",
+      "name": "languages",
+      "widget": "json"
     },
     {
-      "label": "Anthropic Api Key",
-      "name": "anthropic_api_key",
-      "widget": "text"
+      "label": "Max Chars",
+      "name": "max_chars",
+      "widget": "json"
     },
     {
-      "label": "Anthropic Model",
-      "name": "anthropic_model",
-      "widget": "text"
-    },
-    {
-      "label": "Vector Db Url",
-      "name": "vector_db_url",
-      "widget": "text"
-    },
-    {
-      "label": "Store Captures",
-      "name": "store_captures",
-      "widget": "toggle"
-    },
-    {
-      "label": "Capture Collection",
-      "name": "capture_collection",
-      "widget": "text"
+      "label": "N Results",
+      "name": "n_results",
+      "widget": "json"
     }
   ],
   "version": "1.0.0",

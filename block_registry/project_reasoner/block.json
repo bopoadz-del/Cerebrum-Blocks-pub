@@ -6,12 +6,16 @@
     "block.json": "bc8270cea6e7d8a5d0343889da76d926277a932f04fc9bc3745e960cadd27d79",
     "block.py": "b2685028a2fcefadc85fa8f47a812ce3f8d7f0399f9c85a9a1bfb64e8c073212"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/project_reasoner:latest",
+    "type": "docker"
+  },
   "id": "project_reasoner",
   "inputs": [
     {
       "description": "Project reasoning request payload (question or plan request)",
       "name": "input",
-      "required": true,
+      "required": false,
       "type": "json"
     },
     {
@@ -24,9 +28,17 @@
   "layer": 3,
   "name": "Project Reasoner",
   "never": [],
+  "outputs": [
+    {
+      "description": "The block's result payload",
+      "name": "result",
+      "required": true,
+      "type": "json"
+    }
+  ],
   "permissions": {
     "blocks": [],
-    "filesystem": true,
+    "filesystem": false,
     "imports": [
       "httpx",
       "json",
@@ -56,6 +68,10 @@
     {
       "kind": "llm",
       "scope": "provider"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:LLM_API_KEY"
     }
   ],
   "requires": [],
@@ -68,6 +84,18 @@
     "llm"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Document Excerpts",
+      "name": "document_excerpts",
+      "widget": "json"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

@@ -30,61 +30,8 @@
       "default": "track_event",
       "description": "Action",
       "name": "action",
-      "options": [
-        "track_event",
-        "leaderboard",
-        "usage_report",
-        "predict_failure",
-        "cost_analysis",
-        "get_metrics",
-        "compare_providers"
-      ],
       "required": false,
       "type": "string"
-    },
-    {
-      "default": 100,
-      "description": "Window Size",
-      "name": "window_size",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 0.3,
-      "description": "Prediction Threshold",
-      "name": "prediction_threshold",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 168,
-      "description": "Configuration parameter: retention_hours",
-      "name": "retention_hours",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 300,
-      "description": "Configuration parameter: aggregation_interval",
-      "name": "aggregation_interval",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 10,
-      "description": "Configuration parameter: prediction_window",
-      "name": "prediction_window",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": {
-        "deepseek": 0.14
-      },
-      "description": "Configuration parameter: cost_per_1k_requests",
-      "name": "cost_per_1k_requests",
-      "required": false,
-      "type": "json"
     }
   ],
   "layer": 2,
@@ -94,11 +41,15 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "database",
+      "monitoring"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -139,46 +90,7 @@
     {
       "label": "Action",
       "name": "action",
-      "options": [
-        "track_event",
-        "leaderboard",
-        "usage_report",
-        "predict_failure",
-        "cost_analysis",
-        "get_metrics",
-        "compare_providers"
-      ],
       "widget": "select"
-    },
-    {
-      "label": "Window Size",
-      "name": "window_size",
-      "widget": "number"
-    },
-    {
-      "label": "Prediction Threshold",
-      "name": "prediction_threshold",
-      "widget": "number"
-    },
-    {
-      "label": "Retention Hours",
-      "name": "retention_hours",
-      "widget": "number"
-    },
-    {
-      "label": "Aggregation Interval",
-      "name": "aggregation_interval",
-      "widget": "number"
-    },
-    {
-      "label": "Prediction Window",
-      "name": "prediction_window",
-      "widget": "number"
-    },
-    {
-      "label": "Cost Per 1K Requests",
-      "name": "cost_per_1k_requests",
-      "widget": "json"
     }
   ],
   "version": "1.0.0",

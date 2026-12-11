@@ -13,12 +13,10 @@ runaway snippet leaves the daemon thread orphaned but cannot block the process;
 RestrictedPython already bars I/O and dangerous builtins.
 """
 
-import os
 import re
 import threading
 from typing import Any, Dict, Optional
 
-import httpx
 
 from app.core.universal_base import UniversalBlock
 from app.core.sandbox import run_sandboxed, SandboxResult
@@ -31,7 +29,9 @@ from app.core.formula_definitions import (
 )
 
 from app.prompts.codegen_system import build_codegen_prompt
-from app.core.http_errors import UNAVAILABLE, error_kind, mark_unavailable
+from app.core.http_errors import UNAVAILABLE, error_kind
+from app.core import llm_client
+from app.core.llm_client import LLMReply
 
 _FENCE_RE = re.compile(r"```(?:python)?\s*(.*?)\s*```", re.DOTALL)
 
@@ -139,7 +139,6 @@ class FormulaExecutorV2Block(UniversalBlock):
     default_config = {
         "max_retries": 2,        # extra attempts after the first
         "timeout_seconds": 10,
-        "model": "kimi-k2-0905-preview",
     }
 
     ui_schema = {
@@ -166,35 +165,20 @@ class FormulaExecutorV2Block(UniversalBlock):
         ],
     }
 
-    async def _call_llm(self, prompt: str) -> str:
-        """Send the code-gen prompt to Kimi (Moonshot) and return the reply.
+    async def _call_llm(self, prompt: str) -> LLMReply:
+        """Send the code-gen prompt to the configured LLM provider.
 
-        Routes via app.core.llm_config (the platform's single Kimi provider).
-        Overridden by test doubles. Raises RuntimeError when no key is set so
-        callers get a clear, non-secret error.
+        Goes through app.core.llm_client (LLM_PROVIDER / LLM_BASE_URL /
+        LLM_MODEL / LLM_API_KEY); a ``model`` config entry overrides the
+        configured model. Raises ``LLMNotConfigured`` (unavailable) when no
+        provider is configured and ``LLMCallError`` when the call fails.
+        Overridden by test doubles, which may return the code as a plain str.
         """
-        from app.core.llm_config import _llm_config  # local import: avoid cycle at module load
-        cfg = _llm_config()
-        api_key = os.getenv(cfg["env_key"])
-        if not api_key:
-            raise mark_unavailable(RuntimeError(f"{cfg['env_key']} not configured"))
-        model = self.config.get("model") or cfg["default_model"]
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(
-                cfg["url"],
-                headers={"Authorization": f"Bearer {api_key}",
-                         "Content-Type": "application/json"},
-                json={
-                    "model": model,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0.0,   # deterministic code generation
-                },
-            )
-            if resp.status_code != 200:
-                raise RuntimeError(
-                    f"{cfg['provider']} API error (HTTP {resp.status_code})"
-                )
-            return resp.json()["choices"][0]["message"]["content"]
+        return await llm_client.chat(
+            [{"role": "user", "content": prompt}],
+            model=self.config.get("model") or None,
+            temperature=0.0,   # deterministic code generation
+        )
 
     TASK_FIELDS = ("task", "formula_description", "text", "input")
 
@@ -303,7 +287,7 @@ class FormulaExecutorV2Block(UniversalBlock):
                 definitions_block=definitions_block,
             )
             try:
-                raw = await self._call_llm(prompt)
+                reply = await self._call_llm(prompt)
             except Exception as e:
                 # Transient LLM/network failure: record and retry until
                 # ``max_attempts`` is exhausted, then surface the last error.
@@ -326,6 +310,10 @@ class FormulaExecutorV2Block(UniversalBlock):
                 out["error_kind"] = error_kind(e)
                 return out
 
+            if isinstance(reply, LLMReply):
+                raw, served_by = reply.text, reply.describe()
+            else:
+                raw, served_by = reply, {}
             code = _strip_fences(raw)
             last_code = code
             sandbox = _run_sandboxed_with_timeout(
@@ -350,6 +338,7 @@ class FormulaExecutorV2Block(UniversalBlock):
                     "cache_hit": False,
                     "task": task,
                     "grounding": grounding,
+                    **served_by,
                 }
             # failed — carry context into the next attempt
             last_error = sandbox.error or "Sandbox execution failed"
