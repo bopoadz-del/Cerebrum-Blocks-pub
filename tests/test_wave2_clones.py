@@ -97,8 +97,9 @@ async def test_estate_bearer_denies_other_estate():
 
 
 @pytest.mark.asyncio
-async def test_user_auth_rotates_refresh_and_checks_totp():
-    block = UserAuthBlock(None, {"jwt_secret": "unit-secret"})
+async def test_user_auth_rotates_refresh_and_checks_totp(tmp_path):
+    # The people are saved now, so it needs a database; and a secret short enough to guess is refused.
+    block = UserAuthBlock(None, {"jwt_secret": "a-secret-for-this-test-only-0123456789", "database_url": str(tmp_path / "people.db")})
     assert (await block.process({"action": "register", "email": "a@b.co", "password": "password1"}))["status"] == "ok"
     login = await block.process({"action": "login", "email": "a@b.co", "password": "password1"})
     assert login["status"] == "ok"
