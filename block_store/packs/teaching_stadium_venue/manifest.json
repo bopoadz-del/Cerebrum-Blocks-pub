@@ -3,7 +3,7 @@
   "id": "teaching_stadium_venue",
   "type": "pack",
   "name": "Teaching: stadiums and venues",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "What an AI assistant for stadiums and venues has to know, as teaching: capacity and stewarding, entry and exit, pitch, lighting, rigging. 8 methods in plain steps and 6 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no site's figures: each one is read from the customer's own files, or asked for.",
   "author": "Cerebrum Team",
   "tags": [

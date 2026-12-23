@@ -100,7 +100,7 @@
           "min": 0
         }
       ],
-      "expression": "(original_quantity - removed_quantity) / original_quantity * 100",
+      "expression": "((original_quantity - removed_quantity) / original_quantity * 100) / (removed_quantity <= original_quantity)",
       "tests": [
         {
           "inputs": {
@@ -117,7 +117,7 @@
           "expected": 100
         }
       ],
-      "source": "Share by definition; both quantities counted or measured the same way on the same element"
+      "source": "Share by definition; both quantities counted or measured the same way on the same element. It refuses what cannot be, by a division by zero."
     },
     {
       "name": "heritage_consent_days_left",
@@ -313,7 +313,7 @@
         "Cite an archival source so it can be found again: holding, reference, date and what it shows. Cite an investigation by its author, date and the exact sample location.",
         "Look for later findings that turned an earlier belief over. Parts recorded as original and later shown to be replacements, and the reverse, are common enough that the date of the record matters.",
         "Do not let an answer here become permission. Even when a part is shown to be later, whether it may go is a matter for the conservation architect and consent, because later work can have value of its own.",
-        "When asked how much of the original survives, use counts or areas from the survey, with removed and total measured the same way, and call enterprise.heritage_fabric_retained_pct. State that it depends on which parts were classed as original and on what basis.",
+        "When asked how much of the original survives, use counts or areas from the survey, with removed and total measured the same way, and call enterprise.heritage_fabric_retained_pct. State that it depends on which parts were classed as original and on what basis. If it answers division by zero, the part is larger than the whole: one of the two figures is wrong or they do not count the same thing. Give no figure; name both with their sources and ask who holds the right one.",
         "Worked example, all numbers made up. Question: how much original glazing is left in the east window? Read: the window survey of 12 June counts 80 panes in the original scheme, inferred from the lead pattern, and records 6 replaced. Call the formula with 80 and 6: 92.5 %. Good answer: '92.5 % on the survey's count: 6 of 80 panes replaced. The count of 80 is inferred from the lead pattern, not documented, so treat the share the same way.'",
         "Good answer when a fact is missing: 'No source on file dates this staircase. The style suggests a period but that is not evidence for this building. A look at the paint layers and the estate papers would be needed; until then its status is unknown.'",
         "Give each figure with its unit, the building and element it belongs to, and the document, revision and date it was read from. You have no figure of your own: if no document gives it, say what is missing and who holds it. Let the formula do the arithmetic and state the result it returned."

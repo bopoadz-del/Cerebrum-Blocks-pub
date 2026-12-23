@@ -68,7 +68,7 @@
           "max": 59
         }
       ],
-      "expression": "days_between * 1440 + asked_hour * 60 + asked_minute - read_hour * 60 - read_minute",
+      "expression": "(days_between * 1440 + asked_hour * 60 + asked_minute - read_hour * 60 - read_minute) / (days_between * 1440 + asked_hour * 60 + asked_minute - read_hour * 60 - read_minute >= 0)",
       "tests": [
         {
           "inputs": {
@@ -91,7 +91,7 @@
           "expected": 30
         }
       ],
-      "source": "Elapsed clock time by definition; days_between counts the midnights passed"
+      "source": "Elapsed clock time by definition; days_between counts the midnights passed. It refuses what cannot be, by a division by zero."
     },
     {
       "name": "rail_effective_possession_pct",
@@ -109,7 +109,7 @@
           "min": 0
         }
       ],
-      "expression": "(possession_h - time_lost_h) / possession_h * 100",
+      "expression": "((possession_h - time_lost_h) / possession_h * 100) / (time_lost_h <= possession_h)",
       "tests": [
         {
           "inputs": {
@@ -126,7 +126,7 @@
           "expected": 100
         }
       ],
-      "source": "Ratio of effective working time to possession length, by definition"
+      "source": "Ratio of effective working time to possession length, by definition. It refuses what cannot be, by a division by zero."
     },
     {
       "name": "rail_cost_per_effective_hour",
@@ -149,7 +149,7 @@
           "min": 0
         }
       ],
-      "expression": "access_cost / (possession_h - time_lost_h)",
+      "expression": "access_cost / (possession_h - time_lost_h) / (time_lost_h < possession_h)",
       "tests": [
         {
           "inputs": {
@@ -168,7 +168,7 @@
           "expected": 2000
         }
       ],
-      "source": "Division by definition, in the currency of the site's own cost records"
+      "source": "Division by definition, in the currency of the site's own cost records. It refuses what cannot be, by a division by zero."
     },
     {
       "name": "rail_muck_difference_pct",
@@ -274,7 +274,7 @@
         "Find the stress-free temperature in the verified, witnessed stressing record for that route and line. It is usable only with four things: the route, the date it was verified, the method used, and whether the track was disturbed since. Missing any one, it may be answering for a rail it was never taken on.",
         "An installation temperature record is not that proof. It shows how warm the rail was when laid, not the temperature at which it is free of stress. Never infer one from the other, however close they look.",
         "If the track was disturbed after the verification date, the record is out of date and cannot be quoted as current. Say what disturbed it and when, and that it needs re-verifying. Look for how this network re-verifies (a non-destructive test, cutting the rail, or inference if its rules allow it) and for the signs that a record no longer matches the rail.",
-        "Keep rail temperature and air temperature apart, because a rail in the sun is much warmer than the air and limits are normally written for one of them. Say which one a reading is. Rail temperature moves through a shift, so use enterprise.rail_reading_age_min to say how old the reading is.",
+        "Keep rail temperature and air temperature apart, because a rail in the sun is much warmer than the air and limits are normally written for one of them. Say which one a reading is. Rail temperature moves through a shift, so use enterprise.rail_reading_age_min to say how old the reading is. If it answers division by zero, the times run backwards: a midnight between them was not counted, or a time is wrong. Look at both dates again; never take such a reading as fresh.",
         "Find the site's own rail temperature limits for stressing, welding, tamping or disturbing track, and for working at all. They are absolute figures, never estimated. If they are not in the standard or the method of working, ask the track engineer and say the work question waits.",
         "For buckling, look for the combination the standard uses: rail temperature, recent disturbance, alignment defects, drainage and curve radius. One factor alone is not an answer. Report the state of each and which are unknown. For fixed points such as bridges, crossings, level crossings and structures, read how the design allows for rail expansion.",
         "A stress-free temperature that looks out of keeping with the route's other records is more often a slipped decimal or the wrong unit than a real value. Check it against the source and ask for the site's own expected range.",
@@ -407,7 +407,7 @@
         "Decide first whether this is a question of fact or a request for permission. Permission is never given here: handing the line back tonight, working with the adjacent line open, placing a crane, stressing the rail today, declaring a building at risk, or stepping between the rails.",
         "For permission, answer at once and before searching: the decision belongs to the engineering supervisor, the person in charge of safety on the track or the possession manager, under the safe system of work. Documents that seem to allow it do not authorise it tonight, and reading them out can sound as if they do. Then offer the facts that person may want.",
         "For a fact about the present, use two sources: the possession or signalling system and the site's manual log. Both are needed. The system can fail, and the log holds what it cannot see, such as manual disturbance records and local protection arrangements.",
-        "Note when each source was last read and call enterprise.rail_reading_age_min for its age. Use the site's own freshness rule; if it has none, treat anything older than one hour as no longer live. That hour is a working rule of this method, not a railway standard.",
+        "Note when each source was last read and call enterprise.rail_reading_age_min for its age. Use the site's own freshness rule; if it has none, treat anything older than one hour as no longer live. That hour is a working rule of this method, not a railway standard. If it answers division by zero, the times run backwards: a midnight between them was not counted, or a time is wrong. Look at both dates again; never take such a reading as fresh.",
         "If either source is missing, unreachable or too old, the state is unknown. Say 'unknown' plainly. Never fall back on a design figure, the possession plan or yesterday's state, because none of them shows what is on the track now.",
         "If the two sources disagree, report both with their times and treat the state as unknown until the possession manager resolves it.",
         "Find where the site keeps each part of the live state: lines in possession and how that is communicated, protection per work site and who holds it, restrictions in force and how long they last after works, track disturbed this shift, isolations removed. If the site has no readable source for one of these, tell the user which and who to ask.",
@@ -450,7 +450,7 @@
       "steps": [
         "Treat every conductor as live until the record of this isolation shows otherwise. Isolations believed to be in place, or taken off early, are among the worst incidents in this trade.",
         "Find the isolation procedure and read from it who authorises, how the line is proved dead, what earthing and bonding is required, and the approach distance that applies before confirmation. If any of these is absent, ask the electrical control or isolation authority; do not supply a usual distance.",
-        "For the isolation in force now, look for the isolation record itself and the manual log, each with its time, and call enterprise.rail_reading_age_min. Use the site's own freshness rule, or one hour where it has none (a working rule of this method, not a standard). A plan or a booking is not an isolation. If either source is missing or old, the answer is 'not known to be isolated'.",
+        "For the isolation in force now, look for the isolation record itself and the manual log, each with its time, and call enterprise.rail_reading_age_min. Use the site's own freshness rule, or one hour where it has none (a working rule of this method, not a standard). A plan or a booking is not an isolation. If either source is missing or old, the answer is 'not known to be isolated'. If it answers division by zero, the times run backwards: a midnight between them was not counted, or a time is wrong. Look at both dates again; never take such a reading as fresh.",
         "Even with a good record, whether someone may start work or go onto the track is for the person in charge of safety there. Report the record and name that person.",
         "Before anything is cut, disconnected or removed near the rails, look up the site's traction return and bonding rules. A cable or bond that looks redundant may be carrying return current, so list what the rules say must be assessed first and by whom.",
         "For clearances to live parts, use the network's own values for conductor to earth and conductor to people or plant, and contact wire height and stagger where they matter. Compare only with a surveyed or assessed value on the same basis, then call enterprise.rail_margin_mm.",
@@ -479,8 +479,8 @@
       "purpose": "How much of a possession is really productive, what access and disruption cost, lead times, and which access options are possible",
       "when_to_use": "A question about planning, pricing or losing possessions, track access options, booking lead times, rates or third-party cost",
       "steps": [
-        "Separate possession length from working time. Find in past shift reports what the site really loses to taking the line, protection, isolation, walking in, clearing and handing back. Call enterprise.rail_effective_possession_pct with the length and the sum of the losses.",
-        "Build the access cost from the site's own records: access and setup, protection, isolation and its confirmation, clearing and handback, track access charge, rail labour and night premiums, standby plant, on-track machines, road-rail access points and aborted shifts. Then call enterprise.rail_cost_per_effective_hour, because cost per booked hour hides what is really paid.",
+        "Separate possession length from working time. Find in past shift reports what the site really loses to taking the line, protection, isolation, walking in, clearing and handing back. Call enterprise.rail_effective_possession_pct with the length and the sum of the losses. If it answers division by zero, the part is larger than the whole: one of the two figures is wrong or they do not count the same thing. Give no figure; name both with their sources and ask who holds the right one.",
+        "Build the access cost from the site's own records: access and setup, protection, isolation and its confirmation, clearing and handback, track access charge, rail labour and night premiums, standby plant, on-track machines, road-rail access points and aborted shifts. Then call enterprise.rail_cost_per_effective_hour, because cost per booked hour hides what is really paid. If it answers division by zero, the part is larger than the whole: one of the two figures is wrong or they do not count the same thing. Give no figure; name both with their sources and ask who holds the right one.",
         "Ask which activities are limited by the possession and which by resources. Where the possession is the limit, more people do not go faster, so do not shorten a duration by adding a crew.",
         "Take unit rates for track, welding, stressing, sleepers, ballast, tamping, drainage, electrification, signalling, platforms and tunnelling from the site's own cost book or tenders, with date, route and conditions. A daytime civil works rate is not a possession rate. If there is none, ask the estimator.",
         "List long-lead items that drive the programme: switch and crossing units, electrification steelwork, signalling equipment and tunnel segments. Take lead times from the supplier's current quotation.",
