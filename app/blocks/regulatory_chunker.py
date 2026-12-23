@@ -165,21 +165,36 @@ class RegulatoryChunkerBlock(UniversalBlock):
     }
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        if not isinstance(input_data, dict):
+            return _envelope(
+                "error",
+                error=f"input must be an object with a 'text' field (got {type(input_data).__name__})",
+            )
+        payload = input_data
         action = str(payload.get("action", "chunk_regulatory")).lower()
         try:
             if action in ("chunk_regulatory", "regulatory", "by_section"):
-                chunks = chunk_regulatory_by_section(str(payload.get("text", "")), doc=str(payload.get("doc", "doc")))
+                text = str(payload.get("text", ""))
+                if not text.strip():
+                    return _envelope("error", error="text must be a non-empty string")
+                chunks = chunk_regulatory_by_section(text, doc=str(payload.get("doc", "doc")))
                 return _envelope("ok", {"chunks": [{"text": c.text, "section": c.section, "meta": c.meta} for c in chunks], "count": len(chunks)})
             if action in ("chunk_free_text", "free_text"):
+                text = str(payload.get("text", ""))
+                if not text.strip():
+                    return _envelope("error", error="text must be a non-empty string")
                 chunks = chunk_free_text(
-                    str(payload.get("text", "")),
+                    text,
                     tokens=int(payload.get("tokens", self.default_config["tokens"])),
                     overlap_ratio=float(payload.get("overlap_ratio", self.default_config["overlap_ratio"])),
                 )
                 return _envelope("ok", {"chunks": chunks, "count": len(chunks)})
             if action in ("chunk_qa", "qa_atomic"):
-                c = chunk_qa_atomic(str(payload.get("question", "")), str(payload.get("answer", "")), doc_id=str(payload.get("doc_id", "qa")))
+                question = str(payload.get("question", ""))
+                answer = str(payload.get("answer", ""))
+                if not question.strip() and not answer.strip():
+                    return _envelope("error", error="chunk_qa requires a non-empty question or answer")
+                c = chunk_qa_atomic(question, answer, doc_id=str(payload.get("doc_id", "qa")))
                 return _envelope("ok", {"chunk": {"text": c.text, "section": c.section, "meta": c.meta}})
             return _envelope("error", error=f"unknown action: {action}", detail={"known": ["chunk_regulatory", "chunk_free_text", "chunk_qa"]})
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers

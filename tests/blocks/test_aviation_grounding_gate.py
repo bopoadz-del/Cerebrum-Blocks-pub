@@ -118,3 +118,84 @@ async def test_gate_does_not_alter_numeric_value(gate):
     })
     assert "30 kg" in result["allowed_response"]
     assert "25 kg" not in result["allowed_response"]
+
+
+# ---------------------------------------------------------------------------
+# Bad-input / "success on nothing" guards. A safety gate must never return a
+# `pass` verdict when there is no answer to verify. These reproduce the fault
+# the owner found (verdict: pass on a text of spaces) and the related
+# wrong-type / missing-field cases.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_gate_refuses_empty_answer(gate):
+    result = await gate.process({
+        "query": "What is the baggage allowance?",
+        "answer": "",
+        "citations": [{"text": "Allowance is 30 kg."}],
+        "query_type": "weight",
+    })
+    assert result["verdict"] != "pass"
+    assert result.get("allowed_response") is None
+
+
+@pytest.mark.asyncio
+async def test_gate_refuses_whitespace_answer(gate):
+    result = await gate.process({
+        "query": "What is the baggage allowance?",
+        "answer": "   ",
+        "citations": [{"text": "Allowance is 30 kg."}],
+        "query_type": "weight",
+    })
+    assert result["verdict"] != "pass"
+
+
+@pytest.mark.asyncio
+async def test_gate_refuses_whitespace_query_and_no_answer(gate):
+    # The exact degenerate case: a whitespace query with no answer previously
+    # returned verdict: pass. A gate cannot pass an empty answer.
+    result = await gate.process({"query": "   "})
+    assert result["verdict"] != "pass"
+
+
+@pytest.mark.asyncio
+async def test_gate_refuses_non_string_answer(gate):
+    result = await gate.process({
+        "query": "fare?",
+        "answer": 12345,
+        "citations": [],
+        "query_type": "fare",
+    })
+    assert result["verdict"] != "pass"
+    assert result["status"] == "error"
+
+
+@pytest.mark.asyncio
+async def test_gate_refuses_non_dict_input(gate):
+    result = await gate.process(12345)
+    assert result["verdict"] != "pass"
+    assert result["status"] == "error"
+
+
+@pytest.mark.asyncio
+async def test_gate_refuses_non_list_citations(gate):
+    result = await gate.process({
+        "query": "fare?",
+        "answer": "The fare is 1,250 SAR.",
+        "citations": "not-a-list",
+        "query_type": "fare",
+    })
+    assert result["verdict"] != "pass"
+    assert result["status"] == "error"
+
+
+@pytest.mark.asyncio
+async def test_gate_still_passes_a_grounded_answer_after_guards(gate):
+    # Regression: the guards must not break the normal grounded-answer path.
+    result = await gate.process({
+        "query": "What is the checked baggage allowance?",
+        "answer": "Passengers may check up to 30 kg of baggage.",
+        "citations": [{"text": "Checked baggage allowance is 30 kg per passenger."}],
+        "query_type": "weight",
+    })
+    assert result["verdict"] == "pass"
