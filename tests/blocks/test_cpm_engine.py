@@ -74,6 +74,7 @@ def test_resource_histogram_periods():
     b = CpmEngineBlock()
     r = _run(b.process({
         "action": "histogram", "activities": _linear(), "period_unit": "week",
+        "work_weekdays": [0, 1, 2, 3, 4],
     }))
     assert r["status"] == "ok"
     assert r["result"]["period_unit"] == "week"

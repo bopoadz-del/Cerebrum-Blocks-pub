@@ -29,10 +29,20 @@
       "check": "compressing an activity id that is not in the network fails loudly",
       "id": "unknown_activity",
       "status": "failed"
+    },
+    {
+      "check": "dates or weekly periods without a declared working week are refused and the refusal says what is missing; no week is assumed",
+      "id": "no_working_week",
+      "status": "refused"
+    },
+    {
+      "check": "lookahead with no activities is refused",
+      "id": "nothing_to_look_at",
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real (clone of The_Fork app/blocks/cpm_engine.py + app/lib/pm_computations.py): Critical Path Method engine - ES/EF/LS/LF, total/free float, critical path, resource histograms, schedule compression, Primavera P6 XER parsing, look-ahead windowing and schedule Excel export. Circular-dependency detection refuses a cycle instead of computing nonsense; an unknown activity id is refused. Pure computation, no AI, no network.",
+  "description": "Critical Path Method engine - ES/EF/LS/LF, total/free float, critical path, near-critical band, people on site by the busiest day, schedule compression, Primavera P6 XER parsing, look-ahead windowing and schedule Excel export. Circular-dependency detection refuses a cycle instead of computing nonsense; an unknown activity id is refused. The working week and the band are declared by the caller, never assumed. Pure computation, no AI, no network.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "094fc4efd5adcf54164a473027bfebcee9981c3acc97a94459f425355f62364e",
@@ -56,6 +66,88 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Activities: id, name, duration in working days, predecessors (predecessor_id, type FS/SS/FF/SF, lag), resources (trade, count)",
+      "name": "activities",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The first day, YYYY-MM-DD; dates need it and work_weekdays",
+      "name": "project_start",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The weekdays worked, Monday=0 .. Sunday=6",
+      "name": "work_weekdays",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Days not worked, each YYYY-MM-DD",
+      "name": "holidays",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The float within which an activity is near-critical",
+      "name": "near_critical_band_days",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "compress: the working days to take from each activity, by id",
+      "name": "reductions",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "histogram: week or month",
+      "name": "period_unit",
+      "options": [
+        "week",
+        "month"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "histogram: for man-hours; parse_xer: used where the file's calendars give none",
+      "name": "hours_per_day",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "parse_xer: the text of the .xer",
+      "name": "text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "parse_xer: one project by id or name, when the file holds several",
+      "name": "project",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "lookahead: the first day, YYYY-MM-DD; today when not given, and the answer says so",
+      "name": "as_of",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "lookahead: how many days",
+      "name": "window_days",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "description": "write_excel: the .xlsx file to write",
+      "name": "path",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -70,8 +162,11 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "openpyxl",
+      "pydantic"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -88,8 +183,7 @@
     "schedule",
     "cpm",
     "critical-path",
-    "primavera",
-    "the-fork"
+    "primavera"
   ],
   "trust_tier": "platform",
   "version": "1.0.0",
@@ -97,6 +191,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

@@ -1,30 +1,41 @@
-"""Primavera Parser Block - Parse Oracle Primavera P6 XER schedule files"""
+"""Primavera Parser Block - Parse Oracle Primavera P6 XER schedule files
 
-import logging
+The file is read and the critical path worked out by the primavera block's code
+(``block_registry/primavera/kprimavera``); this block keeps its own actions, fields and refusals.
+"""
+
 import os
-import re
-from datetime import datetime
-from typing import Any, Dict, List, Optional
-from app.core.universal_base import UniversalBlock
+from typing import Any, ClassVar
 
-_logger = logging.getLogger(__name__)
+from app.core.universal_base import UniversalBlock
+from block_registry.primavera.kprimavera.models import Refused, exact, plain
+from block_registry.primavera.kprimavera.network import (
+    compute_cpm,
+    parse_near_critical_band,
+)
+from block_registry.primavera.kprimavera.programme import (
+    Programme,
+    decode,
+    network_input,
+    open_schedule,
+)
 
 
 class PrimaveraParserBlock(UniversalBlock):
     auto_validate = False
     name = "primavera_parser"
     version = "1.0.0"
-    description = "Parse Primavera P6 .xer schedule files: low-float activities, milestones, resource definitions"
+    description = "Parse Primavera P6 .xer schedule files: critical path, low-float activities, milestones, resource definitions"
     layer = 3
-    tags = ["domain", "construction", "schedule", "primavera", "xer", "cpm"]
-    requires = []
+    tags: ClassVar[list[str]] = ["domain", "construction", "schedule", "primavera", "xer", "cpm"]
+    requires: ClassVar[list[str]] = []
 
-    default_config = {
+    default_config: ClassVar[dict[str, Any]] = {
         "include_resources": True,
         "critical_float_days": 0,
     }
 
-    ui_schema = {
+    ui_schema: ClassVar[dict[str, Any]] = {
         "input": {
             "type": "file",
             "accept": [".xer"],
@@ -34,6 +45,7 @@ class PrimaveraParserBlock(UniversalBlock):
             "type": "table",
             "fields": [
                 {"name": "activity_count", "type": "number", "label": "Activities"},
+                {"name": "critical_path", "type": "list", "label": "Critical Path"},
                 {"name": "low_float_activities", "type": "list", "label": "Low-Float Activities"},
                 {"name": "milestones", "type": "list", "label": "Milestones"},
                 {"name": "schedule_data", "type": "json", "label": "Schedule Summary"},
@@ -46,121 +58,96 @@ class PrimaveraParserBlock(UniversalBlock):
         ],
     }
 
-    async def process(self, input_data: Any, params: Dict = None) -> Dict:
+    async def process(self, input_data: Any, params: dict | None = None) -> dict:
         params = params or {}
         data = input_data if isinstance(input_data, dict) else {}
 
         file_path = data.get("file_path") or params.get("file_path") or data.get("text") or data.get("input") or (input_data if isinstance(input_data, str) else "")
         if not file_path:
             return {"status": "error", "error": "No file_path provided — requires a Primavera P6 .xer file"}
-        if not os.path.exists(file_path):
+        if not isinstance(file_path, str):
+            return {"status": "error", "error": f"file_path is {file_path!r}; give the path of a .xer file"}
+        if not os.path.isfile(file_path):
             return {"status": "error", "error": f"File not found: {file_path}"}
         if not file_path.lower().endswith(".xer"):
             return {"status": "error", "error": "File must be a .xer Primavera export"}
 
+        def given(name: str, default: Any = None) -> Any:
+            value = data.get(name)
+            return value if value is not None else params.get(name, default)
+
         try:
-            # open_plaintext transparently decrypts when DATA_ENCRYPTION_KEY is
-            # set; plaintext files short-circuit. Primavera P6 exports XER in
-            # Windows-1252; UTF-8 mangles Arabic / European chars.
-            from app.core.file_crypto import open_plaintext
-            with open_plaintext(file_path) as plain_path:
-                with open(plain_path, "r", encoding="cp1252", errors="replace") as f:
-                    xer_text = f.read()
-            tables = self._parse_xer_text(xer_text)
-        except Exception as e:
+            text = _text(file_path)
+            if not text.strip():
+                return {"status": "error", "error": f"the file is empty: {file_path}"}
+            schedule = open_schedule(text, given("project"), given("hours_per_day"))
+            band = parse_near_critical_band(given("near_critical_band_days"))
+        except Refused as exc:
+            return {"status": "error", "error": str(exc)}
+        except Exception as e:  # noqa: BLE001 - a file that cannot be opened or decrypted is an answer, not a crash
             return {"status": "error", "error": f"XER parse error: {e}"}
+        if schedule.source != "xer":
+            return {"status": "error", "error": "the file is XML, not a .xer export; the primavera block reads P6 XML"}
 
-        float_threshold = int(
-            params.get("critical_float_days", self.config.get("critical_float_days", 0))
-        )
-        include_resources = params.get(
-            "include_resources", self.config.get("include_resources", True)
-        )
+        threshold = given("critical_float_days", self.config.get("critical_float_days", 0))
+        try:
+            threshold = exact(threshold)
+        except ValueError:
+            return {"status": "error", "error": f"critical_float_days is {threshold!r}; give a number of days"}
+        include_resources = given("include_resources", self.config.get("include_resources", True))
 
-        activities = self._extract_activities(tables)
-        wbs = self._extract_wbs(tables)
-        resource_definitions = self._extract_resources(tables) if include_resources else []
-        project_meta = self._extract_project(tables)
+        activities = _activities(schedule)
+        parents = {w["id"]: w["parent"] for w in schedule.wbs}
+        wbs = [{"id": w["id"], "code": w["code"], "name": w["name"], "parent_id": w["parent"], "level": _depth(w, parents)}
+               for w in schedule.wbs]
+        resources = [{"id": r["id"], "name": r["name"], "short_name": r["code"], "type": r["type"], "unit_type": r["unit"]}
+                     for r in schedule.resources.values()] if include_resources else []
+        # The low-float filter is over the floats the file states; the critical path is worked out below.
+        low_float = [a for a in activities if a["total_float_days"] is not None and a["total_float_days"] <= threshold]
+        milestones = [a for a in activities if a["type"] in ("TT_Mile", "TT_FinMile", "TT_StartMile")]
+        starts = [a["start"] for a in activities if a["start"]]
+        finishes = [a["finish"] for a in activities if a["finish"]]
+        project = schedule.project
 
-        # Low-float filter remains a useful display field, but it is not the
-        # CPM critical path. The real driving-path analysis below runs the
-        # forward+backward pass via app.lib.pm_computations.
-        low_float_activities = [
-            a for a in activities
-            if a.get("total_float_days", 999) <= float_threshold
-        ]
-        milestones = [
-            a for a in activities
-            if a.get("type") in ("TT_Mile", "TT_FinMile", "TT_StartMile", "milestone")
-        ]
-
-        # Project date range
-        start_dates = [a["start"] for a in activities if a.get("start")]
-        end_dates = [a["finish"] for a in activities if a.get("finish")]
-        project_start = min(start_dates) if start_dates else None
-        project_finish = max(end_dates) if end_dates else None
-
-        schedule_data = {
-            "project": project_meta,
-            "activity_count": len(activities),
-            "wbs_count": len(wbs),
-            "resource_definition_count": len(resource_definitions),
-            "project_start": project_start,
-            "project_finish": project_finish,
-            "low_float_activity_count": len(low_float_activities),
-            "milestone_count": len(milestones),
-        }
-
-        # Response payload caps. PR #3 flagged the original hardcoded
-        # ``activities[:200]`` as a known follow-up — it silently
-        # truncated real-world P6 schedules (often 1000+ activities) so
-        # downstream CPM consumers saw ~80 % of the work disappear. The
-        # caps are now generous defaults and operator-configurable per
-        # call via ``params``; ``max_*=0`` returns the full list.
-        #
-        # ``activity_count`` already reports the true total so callers
-        # can detect truncation. The defaults below cover real EPC-scale
-        # schedules without forcing every caller to opt in.
-        # Codex P2 fix on PR #28: the earlier implementation returned
-        # ``len(activities)`` for the "unlimited" (0) case regardless of
-        # which list the cap would be applied to. For an XER whose RSRC
-        # table has more rows than TASK, ``resource_definitions[:max_resources]``
-        # with ``max_resources == len(activities)`` STILL truncated.
-        # Returning None means "no cap" — ``lst[:None]`` is the full list in
-        # Python, so the slice always reflects the caller's actual list size.
-        def _cap(name: str, default: int) -> Optional[int]:
+        # The caps are the caller's (``max_*``, 0 for all of them). ``activity_count`` is always the true total.
+        def cap(name: str, default: int) -> int | None:
             try:
-                v = int(params.get(name, default))
+                n = int(given(name, default))
             except (TypeError, ValueError):
-                v = default
-            return v if v > 0 else None  # 0 → unlimited (lst[:None] == lst)
+                n = default
+            return n if n > 0 else None
 
-        max_activities = _cap("max_activities", 5000)
-        max_wbs = _cap("max_wbs", 2000)
-        max_low_float = _cap("max_low_float_activities", 500)
-        max_milestones = _cap("max_milestones", 500)
-        max_resources = _cap("max_resources", 200)
-
-        response: Dict[str, Any] = {
+        response: dict[str, Any] = {
             "status": "success",
-            "schedule_data": schedule_data,
-            "low_float_activities": low_float_activities[:max_low_float],
+            "schedule_data": {
+                "project": {
+                    "id": project["id"], "name": project["name"], "planned_start": _iso(project["planned_start"]),
+                    # P6's data date; the planned start stands in for it as an as-of date when the file has none
+                    "data_date": _iso(project["data_date"] or project["planned_start"]),
+                    "must_finish": _iso(project["must_finish"]), "scheduled_finish": _iso(project["scheduled_finish"]),
+                },
+                "projects_in_file": schedule.projects,
+                "activity_count": len(activities),
+                "wbs_count": len(wbs),
+                "resource_definition_count": len(resources),
+                "project_start": min(starts, default=None),
+                "project_finish": max(finishes, default=None),
+                "low_float_activity_count": len(low_float),
+                "milestone_count": len(milestones),
+            },
+            "critical_path": [],
+            "low_float_activities": low_float[:cap("max_low_float_activities", 500)],
             "_note": "computed via real CPM forward+backward pass",
-            "milestones": milestones[:max_milestones],
-            "activities": activities[:max_activities],
-            "wbs": wbs[:max_wbs],
-            "resource_definitions": resource_definitions[:max_resources],
+            "milestones": milestones[:cap("max_milestones", 500)],
+            "activities": activities[:cap("max_activities", 5000)],
+            "wbs": wbs[:cap("max_wbs", 2000)],
+            "resource_definitions": resources[:cap("max_resources", 200)],
             "activity_count": len(activities),
+            "notes": list(schedule.notes),
         }
-        # Say TRUNCATED out loud. activity_count already carried the true
-        # total, but detecting the cap required a caller to compare it against
-        # len(activities) -- and a live run against an 11,149-task baseline
-        # was nearly reported as "5,000 activities" because nothing stated the
-        # list was cut. A cap that has to be inferred reads as completeness.
+        # Say a cut list out loud: a cap that has to be inferred reads as completeness.
         response["activities_returned"] = len(response["activities"])
-        response["activities_truncated"] = (
-            len(response["activities"]) < len(activities)
-        )
+        response["activities_truncated"] = len(response["activities"]) < len(activities)
         if response["activities_truncated"]:
             response["truncation_note"] = (
                 f"activities list capped at {len(response['activities'])} of "
@@ -168,195 +155,67 @@ class PrimaveraParserBlock(UniversalBlock):
                 "all); CPM below is computed on the FULL network regardless."
             )
 
-        # ── Real CPM via app.lib.pm_computations ─────────────────────────
-        # The block's "activities" list keys by task_id (numeric P6 row id);
-        # the CPM library keys by task_code (the human "A1010"-style id).
-        # The CPM output below therefore references task_codes — callers can
-        # join via the "code" field on each activity dict.
+        # The critical path names activities by code: join on activities[].code.
         try:
-            from app.lib.pm_computations import compute_cpm, parse_xer_full
-            from app.schemas.cpm import CPMInput
-
-            parsed = parse_xer_full(xer_text)
-            cpm_activities = parsed.get("activities") or []
-            if cpm_activities:
-                cpm_input = CPMInput(activities=cpm_activities)
-                cpm_out = compute_cpm(cpm_input)
-                per_activity_float = {
-                    r.id: r.total_float for r in cpm_out.results
-                }
-                near_critical_ids = [
-                    r.id for r in cpm_out.results
-                    if not r.is_critical and 0 < r.total_float <= 5
-                ]
-                response["cpm"] = {
-                    "total_duration_days": cpm_out.project_duration,
-                    "critical_path_activity_ids": list(cpm_out.critical_path),
-                    "near_critical_activity_ids": near_critical_ids,
-                    "per_activity_float": per_activity_float,
-                    "id_space": "task_code (matches activities[].code)",
-                }
-            else:
-                response["cpm"] = {
-                    "total_duration_days": 0,
-                    "critical_path_activity_ids": [],
-                    "near_critical_activity_ids": [],
-                    "per_activity_float": {},
-                }
-            # Surface calendar + TASKRSRC parse results for downstream callers.
-            response["calendars_parsed"] = parsed.get("calendars_parsed", {})
-            response["task_resources_count"] = len(parsed.get("task_resources") or [])
-        except Exception as cpm_exc:  # noqa: BLE001 — never crash the parser
-            _logger.warning(
-                "primavera_parser: CPM computation failed (%s); "
-                "falling back to low-float filter only",
-                cpm_exc,
-            )
-            response["cpm_error"] = f"{type(cpm_exc).__name__}: {cpm_exc}"
-            # Preserve the original semantic of the legacy field for the fallback.
+            rows, said = schedule.network()
+            out = compute_cpm(network_input(rows, None, None, band))
+            response["notes"] += said
+            response["critical_path"] = list(out.critical_path)
+            response["cpm"] = {
+                "total_duration_days": plain(out.project_duration),
+                "critical_path_activity_ids": list(out.critical_path),
+                "near_critical_activity_ids": out.near_critical,
+                "near_critical_band_days": band,
+                "per_activity_float": {r.id: plain(r.total_float) for r in out.results},
+                "id_space": "task_code (matches activities[].code)",
+            }
+            if band is None:
+                response["notes"].append("near-critical activities were not picked out: the band is the caller's to "
+                                         "choose, as near_critical_band_days")
+        except Refused as exc:
+            response["cpm_error"] = str(exc)
             response["_note"] = (
                 "low_float_activities is a total_float filter, "
                 "not a CPM driving-path analysis (CPM failed; see cpm_error)"
             )
-
+        response["calendars_parsed"] = {
+            c["id"]: {"name": c["name"], "hours_per_day": None if c["hours_per_day"] is None else float(c["hours_per_day"]),
+                      "work_weekdays": c["data"]["week"] if c["data"] else None,
+                      "holidays": [d.isoformat() for d in c["data"]["holidays"]] if c["data"] else None}
+            for c in schedule.calendars.values()}
+        response["task_resources_count"] = len(schedule.assignments)
         return response
 
-    def _parse_xer(self, file_path: str) -> Dict[str, List[Dict]]:
-        """Parse XER tab-delimited table format into dict of table_name → rows.
 
-        Retained as a convenience for callers that pass a path directly; the
-        new ``process()`` flow reads the text once and uses
-        :meth:`_parse_xer_text` to avoid a second file open.
-        """
-        # Primavera P6 exports XER files in Windows-1252 by default; UTF-8 mangles Arabic / European chars.
-        with open(file_path, "r", encoding="cp1252", errors="replace") as f:
-            return self._parse_xer_text(f.read())
+def _text(path: str) -> str:
+    """The export's text; decrypted when DATA_ENCRYPTION_KEY is set, as it is otherwise."""
+    from app.core.file_crypto import open_plaintext
 
-    def _parse_xer_text(self, text: str) -> Dict[str, List[Dict]]:
-        """Parse XER tab-delimited table text into dict of table_name → rows."""
-        tables: Dict[str, List[Dict]] = {}
-        current_table: Optional[str] = None
-        headers: List[str] = []
-
-        for line in text.splitlines():
-            line = line.rstrip("\r\n")
-            if not line:
-                continue
-            if line.startswith("%T"):
-                current_table = line[3:].strip()
-                tables[current_table] = []
-                headers = []
-            elif line.startswith("%F"):
-                headers = line[3:].split("\t")
-            elif line.startswith("%R") and current_table and headers:
-                values = line[3:].split("\t")
-                row = dict(zip(headers, values + [""] * max(0, len(headers) - len(values))))
-                tables[current_table].append(row)
-        return tables
-
-    def _extract_activities(self, tables: Dict) -> List[Dict]:
-        rows = tables.get("TASK", [])
-        activities = []
-        for r in rows:
-            tf = r.get("total_float_hr_cnt", "")
-            try:
-                float_days = float(tf) / 8.0 if tf else 999
-            except ValueError:
-                float_days = 999
-
-            activities.append({
-                "id": r.get("task_id", ""),
-                "code": r.get("task_code", ""),
-                "name": r.get("task_name", ""),
-                "type": r.get("task_type", ""),
-                "status": r.get("status_code", ""),
-                "start": _parse_date(r.get("act_start_date") or r.get("early_start_date", "")),
-                "finish": _parse_date(r.get("act_end_date") or r.get("early_end_date", "")),
-                "original_duration_days": _orig_dur_days(r),
-                "remaining_duration_days": _to_float(r.get("remain_drtn_hr_cnt", "0")) / 8,
-                "total_float_days": round(float_days, 1),
-                "percent_complete": _to_float(r.get("phys_complete_pct", "0")),
-                "wbs_id": r.get("wbs_id", ""),
-            })
-        return sorted(activities, key=lambda x: x.get("start") or "9999")
-
-    def _extract_wbs(self, tables: Dict) -> List[Dict]:
-        rows = tables.get("PROJWBS", [])
-        return [
-            {
-                "id": r.get("wbs_id", ""),
-                "code": r.get("wbs_short_name", ""),
-                "name": r.get("wbs_name", ""),
-                "parent_id": r.get("parent_wbs_id", ""),
-                "level": int(_to_float(r.get("seq_num", "0"))),
-            }
-            for r in rows
-        ]
-
-    def _extract_resources(self, tables: Dict) -> List[Dict]:
-        rows = tables.get("RSRC", [])
-        return [
-            {
-                "id": r.get("rsrc_id", ""),
-                "name": r.get("rsrc_name", ""),
-                "short_name": r.get("rsrc_short_name", ""),
-                "type": r.get("rsrc_type", ""),
-                "unit_type": r.get("unit_id", ""),
-            }
-            for r in rows
-        ]
-
-    def _extract_project(self, tables: Dict) -> Dict:
-        rows = tables.get("PROJECT", [])
-        if not rows:
-            return {}
-        r = rows[0]
-        # P6 data date is last_recalc_date when present; plan_start is only a
-        # fallback for look-ahead / as-of defaults.
-        data_date = (
-            _parse_date(r.get("last_recalc_date", ""))
-            or _parse_date(r.get("plan_start_date", ""))
-        )
-        return {
-            "id": r.get("proj_id", ""),
-            "name": r.get("proj_short_name", ""),
-            "planned_start": _parse_date(r.get("plan_start_date", "")),
-            "data_date": data_date,
-            "must_finish": _parse_date(r.get("scd_end_date", "")),
-            "status": r.get("status_code", ""),
-        }
+    with open_plaintext(path) as plain_path, open(plain_path, "rb") as f:
+        return decode(f.read())
 
 
-def _parse_date(val: str) -> Optional[str]:
-    if not val or val.strip() == "":
-        return None
-    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d", "%d-%b-%y %H:%M", "%d-%b-%y"):
-        try:
-            return datetime.strptime(val.strip(), fmt).strftime("%Y-%m-%d")
-        except ValueError:
-            continue
-    return val.strip() or None
+def _activities(schedule: Programme) -> list[dict]:
+    """Each activity in this block's own fields, by start. Days are of the activity's own calendar; what the file
+    does not give is None."""
+    rows = [{
+        "id": t["id"], "code": t["code"], "name": t["name"], "type": t["type"], "status": t["status"],
+        "start": _iso(t["start"]), "finish": _iso(t["finish"]),
+        "original_duration_days": plain(t["days"]), "remaining_duration_days": plain(t["remaining_days"]),
+        "total_float_days": plain(t["float_days"]), "percent_complete": plain(t["percent"]), "wbs_id": t["wbs"],
+        "hours_per_day": plain(t["hours_per_day"]),
+    } for t in schedule.tasks]
+    return sorted(rows, key=lambda a: a["start"] or "9999")
 
 
-def _to_float(val: str) -> float:
-    try:
-        return float(str(val).replace(",", "").strip())
-    except (ValueError, TypeError) as exc:
-        _logger.debug("primavera _to_float: unparseable %r: %s", val, exc)
-        return 0.0
+def _iso(day: Any) -> str | None:
+    return day.isoformat() if day is not None else None
 
 
-def _orig_dur_days(row: Dict) -> float:
-    """Original duration in days from P6 row.
-
-    Real P6 column is ``target_drtn_hr_cnt`` (hours). Fall back to legacy ``orig_dur``
-    for backward compat.
-    """
-    raw = row.get("target_drtn_hr_cnt")
-    if raw is None or str(raw).strip() == "":
-        raw = row.get("orig_dur", "0")
-    try:
-        return float(str(raw).replace(",", "").strip()) / 8.0
-    except (ValueError, TypeError) as exc:
-        _logger.debug("primavera _orig_dur_days: unparseable %r: %s", raw, exc)
-        return 0.0
+def _depth(wbs: dict[str, Any], parents: dict[str, str]) -> int:
+    """How far down the breakdown a node stands: 0 at the top."""
+    seen, node = set(), wbs["id"]
+    while parents.get(node) in parents and node not in seen:
+        seen.add(node)
+        node = parents[node]
+    return len(seen)

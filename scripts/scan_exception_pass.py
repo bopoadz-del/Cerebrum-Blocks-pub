@@ -155,7 +155,6 @@ RETURN_ALLOWLIST: dict[str, str] = {
     # no longer a silent empty return and no longer needs a line here. Removed
     # rather than moved: the baseline only ever gets smaller.
     "app/dependencies.py:125": "baseline 2026-09-11",
-    "app/lib/pm_computations.py:340": "baseline 2026-09-11",
     "app/routers/health.py:140": "baseline 2026-09-11",
     "app/routers/health.py:142": "baseline 2026-09-11",
     "app/routers/health.py:157": "baseline 2026-09-11",

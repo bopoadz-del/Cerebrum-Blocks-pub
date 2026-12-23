@@ -422,9 +422,9 @@ class ConstructionScheduleMixin:
                 "start": a.get("start") or "",
                 "finish": a.get("finish") or "",
                 "duration": (a.get("original_duration_days") or 0) * 8,
-                "total_float": a.get("total_float_days", 999),
-                "free_float": a.get("total_float_days", 0),
-                "percent_complete": a.get("percent_complete", 0),
+                "total_float": 999 if a.get("total_float_days") is None else a["total_float_days"],
+                "free_float": a.get("total_float_days") or 0,
+                "percent_complete": a.get("percent_complete") or 0,
                 "wbs": a.get("wbs_id", ""),
                 "type": a.get("type", ""),
                 "status": a.get("status", ""),
@@ -1994,15 +1994,8 @@ class ConstructionScheduleMixin:
         )
         from app.schemas.cpm import (
             Activity as CPMActivity, CPMInput, Dependency,
-            ResourceAssignment, WorkCalendar,
+            ResourceAssignment,
         )
-
-        project_start = None
-        if start_date:
-            try:
-                project_start = datetime.fromisoformat(start_date).date()
-            except (ValueError, TypeError):
-                project_start = None
 
         cpm_acts: List["CPMActivity"] = []
         for a in activities:
@@ -2020,12 +2013,8 @@ class ConstructionScheduleMixin:
             ))
 
         try:
-            cpm_input = CPMInput(
-                activities=cpm_acts,
-                project_start=project_start,
-                calendar=WorkCalendar(),
-            )
-            cpm_out = compute_cpm(cpm_input)
+            # Working days only: no date is worked out here, so no week is needed.
+            cpm_out = compute_cpm(CPMInput(activities=cpm_acts))
         except (CircularDependencyError, ValueError) as exc:
             summary = {
                 "total_duration_days": 0,

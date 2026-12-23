@@ -1,7 +1,23 @@
 {
-  "acceptance": [],
+  "acceptance": [
+    {
+      "check": "no file, a missing file or one that is not .xer is refused",
+      "id": "no_file",
+      "status": "error"
+    },
+    {
+      "check": "a .xer without tables or without activities is refused, never an empty schedule",
+      "id": "no_activities",
+      "status": "error"
+    },
+    {
+      "check": "a file that holds several projects is refused until project names one",
+      "id": "several_projects",
+      "status": "error"
+    }
+  ],
   "author": "Cerebrum Team",
-  "description": "Parse Primavera P6 .xer schedule files: critical path, milestones, resource loading",
+  "description": "Parse Primavera P6 .xer schedule files: critical path, low-float activities, milestones, resource definitions. Days are those of each activity's own calendar.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e486854d621da74e760792b36c3ac9aecddf888bc95e4ba8c0b2f1fabab53c48",
@@ -33,6 +49,24 @@
       "name": "critical_float_days",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "The id or name of one project, when the file holds several",
+      "name": "project",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The float within which an activity is near-critical; none is assumed",
+      "name": "near_critical_band_days",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Hours of a working day, used only where the file's calendars give none",
+      "name": "hours_per_day",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -58,11 +92,26 @@
       "description": "Schedule Summary",
       "name": "schedule_data",
       "type": "json"
+    },
+    {
+      "description": "Activities whose float in the file is at or below critical_float_days",
+      "name": "low_float_activities",
+      "type": "list"
+    },
+    {
+      "description": "Duration, critical and near-critical ids, float of each activity",
+      "name": "cpm",
+      "type": "json"
+    },
+    {
+      "description": "What in the file was left out, not applied or not readable",
+      "name": "notes",
+      "type": "list"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

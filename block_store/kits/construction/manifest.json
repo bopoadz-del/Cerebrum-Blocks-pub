@@ -123,6 +123,50 @@
       "dest": "app/schemas/cpm.py"
     },
     {
+      "src": "block_registry/primavera/kprimavera/__init__.py",
+      "dest": "block_registry/primavera/kprimavera/__init__.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/actions.py",
+      "dest": "block_registry/primavera/kprimavera/actions.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/excel.py",
+      "dest": "block_registry/primavera/kprimavera/excel.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/models.py",
+      "dest": "block_registry/primavera/kprimavera/models.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/network.py",
+      "dest": "block_registry/primavera/kprimavera/network.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/p6xml.py",
+      "dest": "block_registry/primavera/kprimavera/p6xml.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/programme.py",
+      "dest": "block_registry/primavera/kprimavera/programme.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/reports.py",
+      "dest": "block_registry/primavera/kprimavera/reports.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/rows.py",
+      "dest": "block_registry/primavera/kprimavera/rows.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/week.py",
+      "dest": "block_registry/primavera/kprimavera/week.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/xer.py",
+      "dest": "block_registry/primavera/kprimavera/xer.py"
+    },
+    {
       "src": "app/schemas/execution_plan.py",
       "dest": "app/schemas/execution_plan.py"
     },
