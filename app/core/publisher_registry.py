@@ -226,7 +226,9 @@ class PublisherRegistry:
 class BlockSigner:
     """Sign a block folder with an Ed25519 private key."""
 
-    SIGNED_FILES = ("block.json", "block.py", "requirements.txt", "Dockerfile")
+    #: ``certificate.json`` is what testing and grading said of the block: signed
+    #: with it, so it cannot be edited alone, and carried into a product with it.
+    SIGNED_FILES = ("block.json", "block.py", "requirements.txt", "Dockerfile", "certificate.json")
 
     @staticmethod
     def _compute_digests(
