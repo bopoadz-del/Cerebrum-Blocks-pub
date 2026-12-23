@@ -45,3 +45,37 @@ def test_delta_without_clock_refused():
     b = AgentStateSyncBlock()
     r = _run(b.process({"action": "apply", "deltas": [{"key": "k"}]}))
     assert r["status"] == "error"
+
+
+# ---------------------------------------------------------------------------
+# Bad-input guards: an empty/missing deltas list previously returned
+# status ok with applied: 0 — success on nothing.
+# ---------------------------------------------------------------------------
+
+def test_apply_refuses_empty_deltas():
+    b = AgentStateSyncBlock()
+    assert _run(b.process({"action": "apply", "deltas": []}))["status"] == "error"
+
+
+def test_apply_refuses_missing_deltas():
+    b = AgentStateSyncBlock()
+    assert _run(b.process({"action": "apply"}))["status"] == "error"
+
+
+def test_refuses_non_dict_input():
+    b = AgentStateSyncBlock()
+    assert _run(b.process(12345))["status"] == "error"
+    assert _run(b.process(None))["status"] == "error"
+
+
+def test_get_refuses_blank_key():
+    b = AgentStateSyncBlock()
+    assert _run(b.process({"action": "get", "key": "  "}))["status"] == "error"
+
+
+def test_apply_still_applies_a_real_delta():
+    b = AgentStateSyncBlock()
+    r = _run(b.process({"action": "apply", "deltas": [
+        {"key": "k", "value": "v", "origin": "a1", "vector_clock": {"a1": 1}, "operation": "put"}]}))
+    assert r["status"] == "ok"
+    assert r["result"]["applied"] == 1
