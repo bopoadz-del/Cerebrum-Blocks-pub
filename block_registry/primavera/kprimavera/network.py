@@ -85,19 +85,20 @@ def compute_cpm(data: CPMInput) -> CPMOutput:
     for i in done.order:
         p, a = done.placed[i], acts[i]
         es, ef, ls, lf, total = p.early_start, p.early_finish, p.late_start, p.late_finish, p.total_float
-        worked_last = on(max(days_through(ef) - 1, 0))
+        worked_last, latest_last = on(max(days_through(ef) - 1, 0)), on(max(days_through(lf) - 1, 0))
+        # a day of its own for a milestone: the one that opens, or the one that ends
+        opens, ends = not a.duration and a.type == "start_milestone", not a.duration and a.type != "start_milestone"
         results.append(CPMResult(
             id=a.id, name=a.name, duration=a.duration, early_start_day=es, early_finish_day=ef,
             late_start_day=ls, late_finish_day=lf, total_float=total, free_float=p.free_float,
             is_critical=total <= 0,
-            early_start=worked_last if not a.duration and a.type != "start_milestone" else on(first_day(es)),
-            early_finish=on(days_through(ef)),
-            late_start=on(first_day(ls)), late_finish=on(days_through(lf)),
-            last_worked_day=on(first_day(es)) if not a.duration and a.type == "start_milestone" else worked_last,
+            early_start=worked_last if ends else on(first_day(es)), early_finish=on(first_day(es)) if opens else worked_last,
+            late_start=latest_last if ends else on(first_day(ls)), late_finish=on(first_day(ls)) if opens else latest_last,
+            last_worked_day=on(first_day(es)) if opens else worked_last,
         ))
     critical = sorted((r for r in results if r.is_critical), key=lambda r: (r.early_start_day, r.early_finish_day))
     return CPMOutput(
-        results=results, project_duration=duration, project_finish=on(days_through(duration)),
+        results=results, project_duration=duration, project_finish=max((r.last_worked_day for r in results if r.last_worked_day), default=None),
         critical_path=[r.id for r in critical],
         critical_percentage=round(len(critical) / len(results) * 100, 1),
         near_critical=None if band is None else [r.id for r in results if 0 < r.total_float <= exact(band)],

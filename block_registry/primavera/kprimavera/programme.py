@@ -34,6 +34,11 @@ KNOWN = {
     "early_start_day", "early_finish_day", "late_start_day", "late_finish_day", "late_start", "late_finish", "remaining_start",
     "total_float", "total_float_hours", "free_float", "critical", "on_longest_path", "float_in_file",
 }
+#: An entry that holds one of these is an answer of this block handed back: its start and finish were worked out, not asked for.
+ANSWERED = ("early_start_day", "duration_hours")
+#: What the status of an activity of a list may be, and what it says. Capitals, "_" and "-" make no difference.
+STATUSES = {"not started": "not started", "in progress": "in progress", "complete": "complete", "completed": "complete",
+            "tk notstart": "not started", "tk active": "in progress", "tk complete": "complete"}
 _LINK = {"id", "predecessor_id", "type", "lag", "lag_days", "lag_hours", "lag_calendar"}
 #: These follow the activities they are linked to, or sum the ones under them: they drive no date.
 SUMMARIES = ("level_of_effort", "wbs_summary")
@@ -476,11 +481,11 @@ def given_activities(activities: Any) -> list[dict[str, Any]]:
             if days < 0:
                 raise Refused(f"the duration of {code} is {entry.get('duration', entry.get('duration_days'))!r}; give a "
                               "number of working days, zero or more")
-        slack = entry.get("total_float_days")
+        slack, progress = entry.get("total_float_days"), _progress(entry, days, code)
         out.append({
             "id": code, "name": a_text(entry.get("name"), f"the name of {code}"), "duration": days,
             "wbs_code": a_text(entry.get("wbs", entry.get("wbs_code")), f"the wbs of {code}"), "type": _kind(entry.get("type"), code),
-            "beyond": _beyond(entry, days, code), "calendar": a_text(entry.get("calendar"), f"the calendar of {code}"),
+            "progress": progress, "constrained": bool(entry.get("constraints")), "answered": any(k in entry for k in ANSWERED), "calendar": a_text(entry.get("calendar"), f"the calendar of {code}"),
             "predecessors": _links(entry.get("predecessors"), code), "resources": _crew(entry, code),
             "cost": money(entry.get("cost"), code), "total_float_days": slack if isinstance(slack, (int, float)) else None,
             "start": a_date(entry["start"], f"the start of {code}") if entry.get("start") not in (None, "") else None,
@@ -498,18 +503,37 @@ def _kind(given: Any, code: str) -> str:
     return kind
 
 
-def _beyond(entry: Mapping[str, Any], days: Any, code: str) -> str:
-    """What an entry says that a network of plain days cannot hold: progress, or a constraint. Empty when nothing."""
-    left = entry.get("remaining_duration")
+def _progress(entry: Mapping[str, Any], days: Any, code: str) -> str:
+    """How far an activity of a list is: not started, in progress or complete. Whatever says that work has begun counts,
+    and what cannot be read is refused by its name: left out in silence, it would be worked out as if nothing had begun."""
+    left, text = entry.get("remaining_duration"), a_text(entry.get("status"), f"the status of {code}")
     try:
         same = left is None or days is None or plain(exact(left)) == plain(days)
     except ValueError:
         raise Refused(f"the remaining duration of {code} is {left!r}; give a number of working days") from None
-    status = a_text(entry.get("status"), f"the status of {code}").lower()
-    begun = any(entry.get(k) for k in ("started", "finished", "actual_start", "actual_finish"))
-    if begun or not same or status in ("in progress", "complete", "completed", "tk_active", "tk_complete"):
-        return "progress"
-    return "constraint" if entry.get("constraints") else ""
+    status = STATUSES.get(re.sub(r"[\s_-]+", " ", text.lower()).strip()) if text else ""
+    if status is None:
+        raise Refused(f"the status of {code} is {entry['status']!r}; it is one of not started, in progress, complete, or is left out")
+    percent, given = 0, entry.get("percent_complete")
+    if given not in (None, "") or given is False:
+        try:
+            percent = exact(given.strip().removesuffix("%") if isinstance(given, str) else given)
+        except ValueError:
+            percent = -1
+        if not 0 <= percent <= 100:
+            raise Refused(f"the percent complete of {code} is {given!r}; give a number from 0 to 100")
+    said = {}
+    for key in ("started", "finished"):
+        if entry.get(key) not in (None, "", True, False):
+            raise Refused(f"{key} on {code} is {entry[key]!r}; give true or false")
+        said[key] = bool(entry.get(key))
+    for key, name in (("actual_start", "started"), ("actual_finish", "finished")):
+        if entry.get(key) not in (None, ""):
+            a_date(entry[key], f"the {key.replace('_', ' ')} of {code}")
+            said[name] = True
+    if status == "complete" or said["finished"] or percent == 100:
+        return "complete"
+    return "in progress" if status == "in progress" or said["started"] or percent or not same else "not started"
 
 
 def plain_network(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
@@ -520,12 +544,18 @@ def plain_network(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], lis
     kept = [r for r in rows if r["id"] not in summaries]
     if not kept:
         raise Refused("the list holds only level-of-effort and WBS summary activities: there is no network")
-    begun, held = ([r["id"] for r in kept if r["beyond"] == what] for what in ("progress", "constraint"))
+    begun, held = [r["id"] for r in kept if r["progress"] != "not started"], [r["id"] for r in kept if r["constrained"]]
     if begun:
         raise Refused(f"work has started or finished on {shown(begun)}: the critical path runs over what remains from the data "
-                      f"date, which a list does not hold; {file}")
+                      f"date, which a list does not hold; {file}. Or give a list of what remains: the finished activities left out, the days "
+                      "left as the duration of the started ones, and the data date as project_start")
     if held:
         raise Refused(f"date constraints stand on {shown(held)}, and a list of working days cannot place them; {file}")
+    for key in ("start", "finish"):
+        dated = [r["id"] for r in kept if r[key] and not r["answered"]]
+        if dated:
+            raise Refused(f"{key} is given on {shown(dated)}: here the days and the links of a list place its activities and no date does, "
+                          f"so leave {key} out; look_ahead and compare read it. Where a date must be kept, {file}")
     calendars = {r["calendar"] for r in kept if r["calendar"]}
     if len(calendars) > 1:
         raise Refused(f"the activities are on {len(calendars)} calendars, whose days are not the same days: the critical path "
@@ -534,6 +564,10 @@ def plain_network(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], lis
     if apart:
         raise Refused(f"the lags of {shown(apart)} are counted on another calendar than the activities; {file}")
     said = [_LEFT_OUT + shown(sorted(summaries))] if summaries else []
+    again = [r["id"] for r in kept if r["start"] or r["finish"]]
+    if again:
+        said.append(f"the start and finish on {shown(again)} are those of an earlier answer: they were not used, and are worked out anew "
+                    "from the days and the links")
     return [{**r, "predecessors": [{k: v for k, v in x.items() if k != "lag_calendar"} for x in r["predecessors"]
                                    if x["predecessor_id"] not in summaries]} for r in kept], said
 

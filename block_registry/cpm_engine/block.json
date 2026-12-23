@@ -39,10 +39,15 @@
       "check": "lookahead with no activities is refused",
       "id": "nothing_to_look_at",
       "status": "refused"
+    },
+    {
+      "check": "a list on which a status, a percent or an actual date says that work has begun is refused, and so is a status that is not one of the stated words",
+      "id": "list_under_way",
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Critical Path Method engine - ES/EF/LS/LF, total/free float, critical path, near-critical band, people on site by the busiest day, schedule compression, Primavera P6 XER parsing, look-ahead windowing and schedule Excel export. Circular-dependency detection refuses a cycle instead of computing nonsense; an unknown activity id is refused. The working week and the band are declared by the caller, never assumed. A list counts plain working days of one week; for work under way, date constraints or several calendars compute takes the text of the .xer. It runs on the primavera block's code. No AI, no network. lookahead looks 21 days ahead when no window_days is given, and the answer says so.",
+  "description": "Critical Path Method engine - ES/EF/LS/LF, total/free float, critical path, near-critical band, people on site by the busiest day, schedule compression, Primavera P6 XER parsing, look-ahead windowing and schedule Excel export. Circular-dependency detection refuses a cycle instead of computing nonsense; an unknown activity id is refused. The working week and the band are declared by the caller, never assumed. A list counts plain working days of one week; for work under way, date constraints or several calendars compute takes the text of the .xer. A finish, of an activity or of the project, is always the last day worked, in this block and in primavera: five days from a Monday end on the Friday. Total float is what an activity can slip before the project ends later or a date it must keep is missed. It runs on the primavera block's code. No AI, no network. lookahead looks 21 days ahead when no window_days is given, and the answer says so.",
   "digests": {
     "Dockerfile": "1361beab85d89282ea2f06cfa3e83486b758abc081f2a815b7a2107b942ae815",
     "block.json": "25cce6e76b86daca542a163839d1d07d2293212840c8ea4141b8e64b555001d0",
@@ -68,7 +73,7 @@
       "type": "string"
     },
     {
-      "description": "Activities: id, name, duration in working days, predecessors (predecessor_id, type FS/SS/FF/SF, lag), type (a level of effort is left out), resources (trade, count: both given). A field that is not known is refused, and so is a list with progress, constraints or several calendars",
+      "description": "Activities: id, name, duration in working days, predecessors (predecessor_id, type FS/SS/FF/SF, lag), type (a level of effort is left out), resources (trade, count: both given). A field that is not known is refused, and so is a list with progress, constraints or several calendars. On a list status is one of not started, in progress, complete (or Primavera's TK_NotStart, TK_Active, TK_Complete) and any other word is refused; a list on which a status, percent_complete, started, finished, an actual date or a shorter remaining_duration says that work has begun is refused, with what to give in its place. start and finish are read by lookahead; they are not date constraints, and the other actions refuse them by name, but for the activities of parse_xer or an earlier answer handed back, whose dates are worked out anew",
       "name": "activities",
       "required": false,
       "type": "array"

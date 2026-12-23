@@ -343,6 +343,80 @@ def test_a_list_that_cannot_hold_what_was_read_is_refused_not_answered_wrong(con
     assert refused["status"] == "refused" and reason in refused["error"]
 
 
+BEGUN = [{"status": s} for s in ("In Progress", "in_progress", "IN-PROGRESS", "TK_Active", "complete", "Completed", "TK_Complete")] + [
+    {"percent_complete": 60}, {"percent_complete": "0.5%"}, {"percent_complete": 100}, {"started": True}, {"finished": True},
+    {"actual_start": "2026-03-02"}, {"actual_finish": "2026-03-04"}, {"remaining_duration": 4}, {"status": "not started", "percent_complete": 5}]
+UNREAD = [({"status": s}, f"the status of A is {s!r}; it is one of not started, in progress, complete") for s in (
+    "Active", "Started", "Finished", "Done", "60%", "on hold")] + [
+    ({"percent_complete": p}, f"the percent complete of A is {p!r}") for p in ("half", -5, 160, True)] + [
+    ({"started": "yes"}, "started on A is 'yes'"), ({"actual_start": "last week"}, "the actual start of A is 'last week'")]
+
+
+def every_way(entry, tmp_path):
+    """A of ten days with what is said of it, then B: by every action that works a list out, and through both blocks."""
+    activities = [{"id": "A", "duration": 10, "resources": [{"trade": "steel", "count": 2}], **entry}, {"id": "B", "duration": 5, "predecessors": ["A"]}]
+    week = {"work_weekdays": [0, 1, 2, 3, 4], "project_start": "2026-03-02"}
+    yield answer("critical_path", {"activities": activities})
+    yield answer("manpower", {"activities": activities, **week})
+    yield answer("write_excel", {"activities": activities, "output_path": str(tmp_path / "a.xlsx")})
+    for action, more in (("compute", {}), ("histogram", week), ("gantt", {}), ("compress", {"reductions": {"B": 1}}), ("write_excel", {"path": str(tmp_path / "b.xlsx")})):
+        yield engine(action=action, activities=activities, **more)
+
+
+@pytest.mark.parametrize("entry", BEGUN, ids=str)
+def test_a_list_under_way_is_refused_however_it_is_said(entry, tmp_path):
+    for out in every_way(entry, tmp_path):
+        reason = out.get("reason") or out.get("error") or ""
+        assert out["status"] == "refused" and "work has started or finished on A" in reason, out
+        assert "file_path or content" in reason and "what remains" in reason and "project_start" in reason
+
+
+@pytest.mark.parametrize("entry,reason", UNREAD, ids=str)
+def test_a_word_that_says_how_far_work_is_is_read_from_a_stated_set_or_refused(entry, reason, tmp_path):
+    for out in every_way(entry, tmp_path):
+        assert out["status"] == "refused" and reason in (out.get("reason") or out.get("error")), out
+
+
+@pytest.mark.parametrize("entry", [{"status": "Not Started"}, {"status": "not_started", "percent_complete": 0}, {"status": "TK_NotStart"},
+                                   {"percent_complete": "0%", "started": False, "actual_start": None, "status": ""}], ids=str)
+def test_a_list_not_begun_is_worked_out(entry, tmp_path):
+    outs = list(every_way(entry, tmp_path))
+    assert [out["status"] for out in outs] == ["ok"] * len(outs) and outs[0]["project_duration"] == 15 == outs[3]["result"]["project_duration"]
+
+
+def test_the_look_ahead_over_a_list_leaves_out_what_is_finished_and_says_how_far_the_rest_is():
+    dates = {"duration": 3, "start": "2026-03-02", "finish": "2026-03-04"}
+    activities = [{"id": "a", **dates, "status": "Completed"}, {"id": "b", **dates, "percent_complete": 100}, {"id": "c", **dates, "percent_complete": 20},
+                  {"id": "d", **dates}]
+    out = answer("look_ahead", {"activities": activities, "as_of": "2026-03-02", "weeks": 1})
+    assert {a["id"]: a["status"] for a in out["activities"]} == {"c": "in progress", "d": "not started"} and out["finished_left_out"] == 2
+
+
+@pytest.mark.parametrize("key", ["start", "finish"])
+def test_a_date_on_a_list_is_refused_by_name_where_it_would_not_be_kept(key, tmp_path):
+    for out in every_way({key: "2026-04-01"}, tmp_path):
+        assert out["status"] == "refused" and f"{key} is given on A" in (out.get("reason") or out.get("error")), out
+    # an answer handed back holds the dates that were worked out: they are worked out anew, and that is said
+    week = {"work_weekdays": [0, 1, 2, 3, 4], "project_start": "2026-03-02"}
+    placed = answer("critical_path", {"activities": [{"id": "A", "duration": 3}, {"id": "B", "duration": 2, "predecessors": ["A"]}], **week})["activities"]
+    again = answer("critical_path", {"activities": [{**a, "predecessors": ["A"] if a["id"] == "B" else []} for a in placed], **{**week, "project_start": "2026-03-03"}})
+    assert again["project_finish"] == "2026-03-09" and "worked out anew" in " ".join(again["notes"])
+
+
+@pytest.mark.parametrize("days,week,finish", [(5, [0, 1, 2, 3, 4], "2026-03-06"), (6, [0, 1, 2, 3, 4], "2026-03-09"), (4, [6, 0, 1, 2, 3], "2026-03-05"),
+                                              (5, [6, 0, 1, 2, 3], "2026-03-08"), (1, [0], "2026-03-02")])
+def test_both_blocks_give_one_finish_the_last_day_worked(days, week, finish):
+    given = {"activities": [{"id": "A", "duration": days}, {"id": "M", "duration": 0, "type": "finish_milestone", "predecessors": ["A"]}],
+             "work_weekdays": week, "project_start": "2026-03-02"}
+    ours, theirs = answer("critical_path", given), engine(**given)["result"]
+    assert ours["project_finish"] == finish == theirs["project_finish"]
+    for row in theirs["results"]:
+        assert row["early_finish"] == row["last_worked_day"] == row["late_finish"] == finish
+    if week == [0, 1, 2, 3, 4]:  # and the same work out of a file
+        text = xer({"A": {"days": days}})
+        assert engine(text=text)["result"]["project_finish"] == finish == worked(text)[0]["project_finish"]
+
+
 @pytest.mark.parametrize("entry,named", [
     ({"id": "b", "duration": 3, "predecesors": ["a"]}, "'predecessors'"), ({"id": "b", "duratoin": 3}, "'duration'"),
     ({"id": "b", "duration": 3, "predecessors": [{"id": "a", "typ": "SS"}]}, "'type'"),

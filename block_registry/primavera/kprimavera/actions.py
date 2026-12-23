@@ -218,7 +218,8 @@ def look_ahead(given: Mapping[str, Any]) -> dict[str, Any]:
         entries = [programme.activity(t) for t in programme.tasks if t["finished"] is None]
         done = len(programme.tasks) - len(entries)
     else:
-        entries, done = [{**r, "wbs": r["wbs_code"]} for r in rows], 0
+        entries = [{**r, "wbs": r["wbs_code"], "status": r["progress"]} for r in rows if r["progress"] != "complete"]
+        done = len(rows) - len(entries)
     out = select_look_ahead(entries, as_of=as_of, window_days=length * (7 if name == "weeks" else 1))
     out.pop("as_of_is_today")
     return {**out, "as_of_from": whence, "finished_left_out": done, "notes": programme.notes if programme else []}

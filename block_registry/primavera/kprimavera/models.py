@@ -189,12 +189,13 @@ class CPMResult(BaseModel):
     total_float: Days | None
     free_float: Days | None
     is_critical: bool
+    #: Dates are days that are worked: a finish is the last of them. (The ``_day`` figures count from 0, so an early
+    #: finish on day 5 is five days worked.)
     early_start: date | None = None
-    #: The working day AFTER the last one worked (the early-finish offset on the calendar).
     early_finish: date | None = None
     late_start: date | None = None
     late_finish: date | None = None
-    #: The last day the activity is worked: the finish a reader is shown.
+    #: The same day as the early finish.
     last_worked_day: date | None = None
 
 
@@ -210,6 +211,7 @@ class CPMInput(BaseModel):
 class CPMOutput(BaseModel):
     results: list[CPMResult]
     project_duration: Days
+    #: The last day worked, as everywhere in this package.
     project_finish: date | None = None
     critical_path: list[str]
     critical_percentage: float

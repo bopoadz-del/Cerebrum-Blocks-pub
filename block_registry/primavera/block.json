@@ -39,10 +39,20 @@
       "check": "a list with progress, constraints or several calendars is refused, never given a critical path of plain days",
       "id": "list_with_progress",
       "status": "refused"
+    },
+    {
+      "check": "a status that is not one of the stated words, or a percent that is not a number from 0 to 100, is refused by name",
+      "id": "status_not_known",
+      "status": "refused"
+    },
+    {
+      "check": "start or finish on an activity of a list is refused by critical_path, manpower and write_excel, never left out in silence",
+      "id": "list_with_dates",
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Primavera schedules from files, for a product that plans or follows a programme of work. It reads a .xer or P6 XML export and works out the critical path the way Primavera does: every activity on its own calendar with its days off and short days, lags on the calendar the file names, date constraints, the must-finish date, and for work under way the actual dates and what remains from the data date, by retained logic or progress override as the file asks. Critical is what the file defines: a float limit or the longest path; the longest path is always given. A level of effort drives nothing. Where the file holds Primavera's own finish, dates and float, the answer says how many agree; when the finish or the critical activities do not, it says that first and names what was not worked out. Its dates and floats were checked against Primavera's own on files where no work had started; for work under way it follows Primavera's published rules. Not worked out, and named when a file has them: scheduling by actual dates, expected finish dates, calendars of resources, a suspension with no resume date. It also gives the activities of the coming weeks from the data date, people on site by the busiest day, and what moved between a baseline and an update. It builds a schedule from rows whose every figure says where it comes from, and writes Excel: a simple sheet with bars, or a cost-loaded workbook with an S-curve and live totals. A plain list of activities can be given with no file: it counts working days of one week, and one that holds progress, constraints or several calendars is refused. It does not connect to a Primavera server and does not write .xer or P6 XML.",
+  "description": "Primavera schedules from files, for a product that plans or follows a programme of work. It reads a .xer or P6 XML export and works out the critical path the way Primavera does: every activity on its own calendar with its days off and short days, lags on the calendar the file names, date constraints, the must-finish date, and for work under way the actual dates and what remains from the data date, by retained logic or progress override as the file asks. Critical is what the file defines: a float limit or the longest path; the longest path is always given. A level of effort drives nothing. Where the file holds Primavera's own finish, dates and float, the answer says how many agree; when the finish or the critical activities do not, it says that first and names what was not worked out. Its dates and floats were checked against Primavera's own on files where no work had started; for work under way it follows Primavera's published rules. Not worked out, and named when a file has them: scheduling by actual dates, expected finish dates, calendars of resources, a suspension with no resume date. It also gives the activities of the coming weeks from the data date, people on site by the busiest day, and what moved between a baseline and an update. It builds a schedule from rows whose every figure says where it comes from, and writes Excel: a simple sheet with bars, or a cost-loaded workbook with an S-curve and live totals. A plain list of activities can be given with no file: it counts working days of one week, and one that holds progress, constraints or several calendars is refused. A finish, of an activity or of the project, is always the last day worked, in this block and in cpm_engine: five days from a Monday end on the Friday. Total float is what an activity can slip before the project ends later than it does (than its must-finish date, where the file has one) or a date it must keep is missed. It does not connect to a Primavera server and does not write .xer or P6 XML.",
   "digests": {
     "Dockerfile": "919431472602d588dafa7cc3ff410fe1704bb16155b1ec03d5cc7a073ed69991",
     "block.json": "c83d72f1baae748349b27acc141f7c5c9b336e37fc7f8de92d3c2ca10c8c6434",
@@ -95,7 +105,7 @@
       "type": "string"
     },
     {
-      "description": "A list in place of a file: id, name, duration in working days, predecessors (id, type FS/SS/FF/SF, lag), type (a level of effort is left out of the network), and where they are needed resources (trade, count) or manpower, cost, wbs, start, finish. A field that is not known is refused",
+      "description": "A list in place of a file: id, name, duration in working days, predecessors (id, type FS/SS/FF/SF, lag), type (a level of effort is left out of the network), and where they are needed resources (trade, count) or manpower, cost, wbs. A field that is not known is refused. On a list status is one of not started, in progress, complete (or Primavera's TK_NotStart, TK_Active, TK_Complete) and any other word is refused; a list on which a status, percent_complete, started, finished, an actual date or a shorter remaining_duration says that work has begun is refused, with what to give in its place. start and finish are read by look_ahead and compare; they are not date constraints, and critical_path, manpower and write_excel refuse them by name, but for the activities of an earlier answer handed back, whose dates are worked out anew",
       "name": "activities",
       "required": false,
       "type": "array"
@@ -329,7 +339,7 @@
       "type": "list"
     },
     {
-      "description": "The last day worked",
+      "description": "The last day worked; cpm_engine gives the same",
       "name": "project_finish",
       "required": false,
       "type": "string"
