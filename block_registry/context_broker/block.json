@@ -5,8 +5,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "023208ee53a1b18c59be6d46598db089453547c3c41349a1808b197d85956343",
-    "block.py": "449a29cd8fdf3a2463e091f795f1d1ac9259ff6c4bb6dfa01e51def3c934530b",
-    "certificate.json": "6e6b16e89a233186590b2cb5d58a820cbcdd4b667f1eda9378db04342001b223"
+    "block.py": "449a29cd8fdf3a2463e091f795f1d1ac9259ff6c4bb6dfa01e51def3c934530b"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/context_broker:latest",
@@ -113,7 +112,7 @@
   "requires": [
     "memory"
   ],
-  "signature": "tRCDKlRk+VlJv8EpQQkGwW22yERBRKpIE7pEmyAc9GjaQa53gDxL5SKTTMRxbhXRwkBd5VAJe8LWE1l2cGrfBw==",
+  "signature": "YOqSgOhD1C9CTvE5h4w/ePXcqEOWn5yFq4GHGJYP94rcyEwU/TB0I9Zvnjat+SJSer5w2OiIG7s5pJZBk/E+Dw==",
   "tags": [
     "infrastructure",
     "memory",

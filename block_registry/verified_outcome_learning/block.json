@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "1231d8685bbe5d5c95481095189125d6fb0ef67f8b4f0ffa0ba1f0fb8fd9855a",
-    "block.py": "29f9f5c3f1f7d6be816fb82b7a85bdd6acdfe0cdfcdff7f60474079b8ed3828b",
-    "certificate.json": "c05696cfa929c20f7a4b7ab73803d16c12ed16b669fab116a2faf494d9913525"
+    "block.py": "29f9f5c3f1f7d6be816fb82b7a85bdd6acdfe0cdfcdff7f60474079b8ed3828b"
   },
   "id": "verified_outcome_learning",
   "inputs": [
@@ -58,7 +57,7 @@
     }
   ],
   "requires": [],
-  "signature": "QuNZDPGbJm8g7rsK/0xWLXYOFbm9p8pvUFxo8rW7tvl7z1TxJHSLhXgsgJ2oeuPiU9qAPJ1QUjqd9W46Zm1+Ag==",
+  "signature": "p3ZBFb3XU3EPCnruJRVEshnv4UR5YLh1gMno9OUqFhgqIo86BT5LrivFbewrcZJsKsSOmW/rRHlU33BTPe9eDg==",
   "tags": [
     "learning",
     "verified-outcome",

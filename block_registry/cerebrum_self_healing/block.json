@@ -21,8 +21,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "b9e84196a8981e99104709bdc5e1e7e101950037fdacbae5055428fdb773b37c",
-    "block.py": "3fc8f7a8f0bbddcd4d60153e19715b5d2abd70023f9e0e7aa65f885f5960c81a",
-    "certificate.json": "e13ce46f64b4f40baa42c9756bc231b61625188f17eeda9818bd1665a8a8b7a6"
+    "block.py": "3fc8f7a8f0bbddcd4d60153e19715b5d2abd70023f9e0e7aa65f885f5960c81a"
   },
   "id": "cerebrum_self_healing",
   "inputs": [
@@ -68,7 +67,7 @@
     }
   ],
   "requires": [],
-  "signature": "u3GzWWE/gED5Vn6TWqKh0343OtYliDHPhmPhzc09IRk7uvuR2PKFy/KfUP2Uvk+VBGdY5GIfoqt+crP3xkARBw==",
+  "signature": "Mtb+BcIVdqRbEQ97RXOv5LnuNIv7u6w6JD0l42ktZOKAGqrb+ZlyN+gUdHQoS9MtohaKDM0fNMiQxMlRnYv2DA==",
   "tags": [
     "cerebrum",
     "self-healing",

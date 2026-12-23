@@ -11,8 +11,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ddbd0f6169d208b1b43b2aa698ad792d7b40ae02842bc564d73636143679aa12",
-    "block.py": "fec83a849ebce37c4843cd40308ee19e88ac137fd4415b7ec53c4ad4b4128930",
-    "certificate.json": "78dacce4ecd20e826fb0418e71ad6dc4b8a7ae7883ac6f5383397d1248c872a0"
+    "block.py": "fec83a849ebce37c4843cd40308ee19e88ac137fd4415b7ec53c4ad4b4128930"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/library_container:latest",
@@ -70,7 +69,7 @@
     }
   ],
   "requires": [],
-  "signature": "vGhztiNXjNoFo6ZxU5ONt3Z/YWEsYFGZ3EiX0p0Q00V5M8F9dFzltmtLYTpF2aH+UWQEvVqwl3uGwfd465kWDQ==",
+  "signature": "RLZzLN8PBbdOJkx/MQN8CQxdNi5xz1OYloSJ/qZJKJWYdi+fVl17tT2OV+ETVHD6g7AWxraEZs0XrFiA6b4mCA==",
   "tags": [
     "library",
     "formula",

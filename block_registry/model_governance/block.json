@@ -26,8 +26,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "b2eb5da799525286c59781212fdd909952b818402ac45ae49ae9980dfd67a5f2",
-    "block.py": "ef12f5719a47284ca9d21dc67f60a116055849f0740d41658a044d437bedb5f9",
-    "certificate.json": "a3230943d7832b444971c6723067fa783e3ddb245fdee844875bcfc3dace314e"
+    "block.py": "ef12f5719a47284ca9d21dc67f60a116055849f0740d41658a044d437bedb5f9"
   },
   "id": "model_governance",
   "inputs": [
@@ -61,7 +60,7 @@
     }
   ],
   "requires": [],
-  "signature": "7sF78zcMyDU4BgOImR8NOPbY6C/ECJt2cREVLG0em70Xyfasgjw5DcaHoKwRktvT6hsdxDH4zh3RTSxzXXe2Dg==",
+  "signature": "r8Qpyy6QZL6s6DsIPOKgh0QtKJBj6UigmsVX0k2ALfgl9eGBMQrBy9VQYtaFKwcvKiQFWD/RsjOUcEoQPv31BA==",
   "tags": [
     "governance",
     "ai-governance",

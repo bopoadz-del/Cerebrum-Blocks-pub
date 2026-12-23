@@ -11,8 +11,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "19d3aed4142a94413cd7e37096404cd38f6e27c3ef7ef585bf8947c6734fc2aa",
-    "block.py": "5eaf59ba17e4b9b71041b8b9b8e6be0c444fd5c53d317f96880a647af639f86f",
-    "certificate.json": "81ceadcc8f3bf971416ed4f24c987cd09910b56288ace798b86d567d402c9ffe"
+    "block.py": "5eaf59ba17e4b9b71041b8b9b8e6be0c444fd5c53d317f96880a647af639f86f"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/file_hasher:latest",
@@ -78,7 +77,7 @@
     }
   ],
   "requires": [],
-  "signature": "RxYcu6OorVkJVLkFXbRGGY4I9uKLEd1FVRD7HrdNbnIjLMCbR9w8XuIeJ021viJWNqTKjcfi+b2aga4mWIZwBw==",
+  "signature": "Rlc0CZJLohYnbgH42jpfP8Z8KJ3yc8jQc2JPGyNYZv4E9kthrqBv91eCdfjV60QsIVf1x4JGb6VOtNIeACigAg==",
   "tags": [
     "infrastructure",
     "security",

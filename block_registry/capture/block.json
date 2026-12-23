@@ -17,8 +17,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "89e35e7a08f25367f1b4e46845d8cbd1aedd421da4fd8e937c11401fd6be42de",
-    "block.py": "d92c96a63046ec7dd62667eeb4291dcce52c17ca9c2af71d9514acef71a093f1",
-    "certificate.json": "b1f5f173105a5fd002f9f4d4ead31ee3a1b4161d7e30de3903f8d9fa69fe9290"
+    "block.py": "d92c96a63046ec7dd62667eeb4291dcce52c17ca9c2af71d9514acef71a093f1"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/capture:latest",
@@ -210,7 +209,7 @@
   "requires": [
     "vector_search"
   ],
-  "signature": "lkw61San8lb997KLPepizBrG+xoPvajXAw+gWGtE7gg8rMUB+7p9tHPZ2rfUIGV7qjYtKtZV3SfJMpdfUu+TAA==",
+  "signature": "S11COH5X9ag4J4BxZ88hBx8yznaAgo6z/thbUlq6zdmpvQmIJ7a6ihZP2oPwwKxjNbW6BLOkURLimF70w2QCDA==",
   "tags": [
     "capture",
     "ocr",

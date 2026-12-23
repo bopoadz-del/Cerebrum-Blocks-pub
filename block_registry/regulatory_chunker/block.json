@@ -11,8 +11,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "7449af2eac9782a39fa5a22af32dd58a028503952002ccba5d3a8999b67042e3",
-    "block.py": "813e74b92e4e77dc0d1e14bbbf9c180c937b38b735a730f9dac188e0c3f4e7ba",
-    "certificate.json": "1273941cdc3dddef44c1c95665f9950489c192789670764afd2d1b02a8f1163d"
+    "block.py": "813e74b92e4e77dc0d1e14bbbf9c180c937b38b735a730f9dac188e0c3f4e7ba"
   },
   "id": "regulatory_chunker",
   "inputs": [
@@ -52,7 +51,7 @@
     }
   ],
   "requires": [],
-  "signature": "iKIDbk26/IOSnI/K8ds8YFago3gPhre5x9OHxA+F2aZJxNt6EcPm29nUrAyJf7A6vCWQgaiM1QJ/M4asLWIvCg==",
+  "signature": "UXM5C5qXGyWfKIxXA7bWf4/27y0MfbJin1R5d0qCsrTgaeMPyENBvFNd4XlbCu9/wapJrlVedz510plieOjlBg==",
   "tags": [
     "rag",
     "chunking",

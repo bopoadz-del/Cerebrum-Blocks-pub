@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "76b7257bd4e6250bf72c59334e83d2df5504f84fcde9f1e4573d3ea7e36547b4",
-    "block.py": "c0ee3052a5e680690087a646cdaa8581b45959cfdd8c000b6b07aa824798010c",
-    "certificate.json": "407aebffd315bb958ca9b7d915ca8a915dd601a18ac47e00bcb1cf824fa50460"
+    "block.py": "c0ee3052a5e680690087a646cdaa8581b45959cfdd8c000b6b07aa824798010c"
   },
   "id": "agriculture_v2",
   "inputs": [
@@ -52,7 +51,7 @@
     }
   ],
   "requires": [],
-  "signature": "WC5UhWWsBUc/msW0zI89Treo+2Q5b9RSQ/18e7ttBDx/72xHtwd0EPqAnGmAIhZzN2YT2DdYno5JsIuR/7+MAA==",
+  "signature": "HRJVLsfq/XcXRaFK1hWpXqy28vfB1LbySIl1gia1HRIM08271wcleILjhh7aCNcFDPFACkZ2oTyF3Y8gBgHJDQ==",
   "tags": [
     "domain",
     "vertical",

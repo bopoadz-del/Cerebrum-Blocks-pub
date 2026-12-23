@@ -5,8 +5,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "fd81c908a7914786fb28da90029c7f6c8dbb6bd44f0bf4d62b7855de9c6358e9",
-    "block.py": "0e1ed9703f0911770e20ece81ddb921ac8e6451035faf09d745b421feeb95905",
-    "certificate.json": "65e0e69184dba5f905794604cda1f9aecb184dab12226904a038fbdc75bdbe43"
+    "block.py": "0e1ed9703f0911770e20ece81ddb921ac8e6451035faf09d745b421feeb95905"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/failover:latest",
@@ -110,7 +109,7 @@
     "config",
     "monitoring"
   ],
-  "signature": "fT19sEoWYdJBVATfBPRQIU2BAaWAYwmjS6ckEtOej1Hix2abQ+wELUzN42hVbmPdIXLMoVj1XlE3mMUIpLKuCg==",
+  "signature": "splQ4mYqa0StDETUwETKXRacWQudtGRs276AJ0oJdQb/yVTO07YDJo9ftrtwaYMK5ZNUoBnd8JnU9kOtUw+6Aw==",
   "tags": [
     "resilience",
     "failover",
