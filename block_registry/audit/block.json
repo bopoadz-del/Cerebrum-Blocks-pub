@@ -12,8 +12,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "057085e19147fed8a68525285214c26209c97e3bc09808ea599e2c896e3091d0",
-    "block.py": "aad94861d5f61fcdf76281da62d8eccadcc6d0e2617e2587c9e1abfa79c2353a",
-    "certificate.json": "5d5f7ad031ac720189f6cd2576a36aac3b700072684824e34f69101b25dae22d"
+    "block.py": "aad94861d5f61fcdf76281da62d8eccadcc6d0e2617e2587c9e1abfa79c2353a"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/audit:latest",
@@ -118,7 +117,7 @@
     "database",
     "auth"
   ],
-  "signature": "xvOVzGj/XNw0sWV+ftkxXsTV132rYkxZiINNTCT3EQi+dDyRuw1zzX5MJP8huyUmLQBi6vZvOxF3f/lkK/nBAg==",
+  "signature": "33NY3WPCCZLoeopyjoiKOzuSloxZTFRTY9UHmtzu9wJSQVvuAMoszaF5dXtJScL3v0XNqeB6FU1XQ9h2TdhtDQ==",
   "tags": [
     "security",
     "compliance",
