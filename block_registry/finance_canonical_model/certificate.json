@@ -1,0 +1,39 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "1607dd85371d7619dbc5f0ff78ae3681c873783846407f521d7c175459241a0c",
+  "files": [
+    "block_registry/finance_canonical_model/block.py",
+    "app/blocks/finance_canonical_model.py",
+    "app/core/finance_ops.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "app/core/metric_utils.py",
+    "app/core/http_errors.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "finance_canonical_model",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Any non-dict or unrecognized input returns the schema catalog (default operation=schema), not an input error; the data operations validate_record/normalize_record/validate_dataset do refuse missing or wrong-type input."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 8,
+    "ran": 8
+  },
+  "verdict": "pass_with_limits"
+}
