@@ -6,6 +6,7 @@ refused, for a camera must look at something real. A snapshot is written only wh
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import uuid
@@ -14,6 +15,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
+
+from .onecall import NotOneCall, one_call
 
 _IFC_GUID = re.compile(r"[0-3][0-9A-Za-z_$]{21}")
 _PNG = b"\x89PNG\r\n\x1a\n"
@@ -166,3 +169,25 @@ def _write(out: Path, topics: list[dict[str, Any]]) -> None:
             zf.writestr(f"{topic['guid']}/viewpoint.bcfv", viewpoint_xml(topic))
             if topic["snapshot_png"]:
                 zf.writestr(f"{topic['guid']}/snapshot.png", topic["snapshot_png"])
+
+
+TAKES = ("clashes", "output_path", "author", "action")
+
+
+def ask(inside: Any, beside: Any = None) -> dict[str, Any]:
+    """``export`` for a call of two places: ``inside`` is the input, an object or its JSON text, and may be what a request sent;
+    ``beside`` is what the product says. Where the two differ the call is refused."""
+    if isinstance(inside, (str, bytes)):
+        try:
+            inside = json.loads(inside)
+        except ValueError:
+            return _error(f"input must be an object, not {inside!r}.")
+    if inside is not None and not isinstance(inside, dict):
+        return _error(f"input must be an object, not {inside!r}.")
+    try:
+        given = one_call(inside, beside, TAKES)
+    except NotOneCall as exc:
+        return _error(f"{exc}.")
+    if given.get("action", "export") != "export":
+        return _error(f"Unknown action: {given['action']!r}. The only one is export.")
+    return export(given.get("clashes"), given.get("output_path"), author=given.get("author") or "store")

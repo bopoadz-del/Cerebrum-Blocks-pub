@@ -6,11 +6,13 @@ no rule covers is counted, what is no box or no known kind is named, and a call 
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Sequence
 from typing import Any
 
 from .classes import kinds_of
+from .onecall import NotOneCall, one_call
 
 Vec = Sequence[float]
 #: A nanometre. Smaller than this is the rounding of the numbers, not a length.
@@ -173,3 +175,25 @@ def detect(elements: Any) -> dict[str, Any]:
         # overlaps between types that no rule speaks of: not judged, and not hidden
         "overlaps_without_a_rule": no_rule,
     }
+
+
+TAKES = ("elements", "action")
+
+
+def ask(inside: Any, beside: Any = None) -> dict[str, Any]:
+    """``detect`` for a call of two places: ``inside`` is the input, an object or its JSON text, and may be what a request sent;
+    ``beside`` is what the product says. Where the two differ the call is refused."""
+    if isinstance(inside, (str, bytes)):
+        try:
+            inside = json.loads(inside)
+        except ValueError:
+            return _error(f"input must be an object, not {inside!r}.")
+    if inside is not None and not isinstance(inside, dict):
+        return _error(f"input must be an object, not {inside!r}.")
+    try:
+        given = one_call(inside, beside, TAKES)
+    except NotOneCall as exc:
+        return _error(f"{exc}.")
+    if given.get("action", "detect") != "detect":
+        return _error(f"Unknown action: {given['action']!r}. The only one is detect.")
+    return detect(given.get("elements"))

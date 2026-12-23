@@ -23,7 +23,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "messaging",
-  "description": "Provider-agnostic messaging connector: inbound provider payloads to structured turns, and egress-classed outbound send gated by a destination allowlist and a consent hook.",
+  "description": "Provider-agnostic messaging connector: inbound provider payloads to structured turns, and egress-classed outbound send gated by a destination allowlist and a consent hook. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "00279bf01d2c6f74b6c49694924b3ff027e51367e3abb706010ce9588e51e769",

@@ -33,6 +33,7 @@ from kmigration import (
     Refused,
     StepFailed,
     act,
+    gather,
 )
 
 __all__ = ["ACTIONS", "MigrationError", "Migrations", "NotSetUp", "Refused", "StepFailed", "act", "run"]
@@ -40,14 +41,17 @@ _WHERE = ("database", "steps", "copies", "table")
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One action: ``run(action="migrate", database="data/app.db", steps="steps")``, or on what the environment names."""
-    given = kwargs.get("input", {k: v for k, v in kwargs.items() if k != "action"})
-    action = kwargs.get("action") or (given.get("action") if isinstance(given, dict) else None)
-    where = {k: given[k] for k in _WHERE if k in given} if isinstance(given, dict) else {}
+    """One action: ``run(action="migrate", database="data/app.db", steps="steps")``, or on what the environment names. What a request sent goes in
+    ``input``; what stands beside it is the product's word, and where the two differ the call is refused."""
+    try:
+        action, given = gather(kwargs.pop("input", None), kwargs)
+    except Refused as error:
+        return {"status": error.status, "error": str(error)}
+    where = {k: given.pop(k) for k in _WHERE if k in given}
 
     def opens() -> Migrations:
         if not where:
             return Migrations.from_env()
         return Migrations(**{"database": None, "steps": None, **where})
 
-    return act(opens, action, {k: v for k, v in given.items() if k not in _WHERE} if isinstance(given, dict) else given)
+    return act(opens, action, given)

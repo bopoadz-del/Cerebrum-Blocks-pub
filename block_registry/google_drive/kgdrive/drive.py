@@ -16,6 +16,11 @@ from typing import Any
 
 from . import files as drive
 from . import signin
+from .onecall import NotOneCall, one_call
+
+TAKES = ("operation", "query", "folder_id", "file_id", "limit", "max_depth", "access_token")
+#: Names of one field: a Store that is handed a bare text puts it under ``text``, and every other block calls its operation an action.
+SAME = (("query", "text", "input", "url"), ("operation", "action"))
 
 
 def _reject_quote(value: str, field: str) -> dict[str, Any] | None:
@@ -78,22 +83,24 @@ class DriveReader:
         return row
 
     async def process(self, input_data: Any, params: dict | None = None) -> dict[str, Any]:
-        params = params or {}
         if input_data is not None and not isinstance(input_data, (str, dict)):
             return {"status": "error", "error": f"The input must be text or a record, not {type(input_data).__name__}"}
-        data = input_data if isinstance(input_data, dict) else {"text": input_data or ""}
-
-        def setting(name: str, default: Any = None) -> Any:
-            value = data.get(name)
-            if value is None:
-                value = params.get(name)
-            return default if value is None else value
+        # params is what the program says, the input may be what a request sent; where they differ it is refused
+        try:
+            data = one_call({"text": input_data} if isinstance(input_data, str) else input_data, params, TAKES, SAME)
+        except NotOneCall as exc:
+            return {"status": "error", "error": str(exc)}
+        setting = data.get
 
         operation = setting("operation", "list")
-        text = data.get("query") or data.get("text") or ""
+        text = data.get("query") or ""
         if not isinstance(text, str) or (text and not text.strip()):
             return {"status": "error", "operation": operation, "error": "The search text or file id must be text, and not only spaces"}
         text = text.strip()
+        # the text of a walk is its folder and the text of a download its file: named twice, both must be one
+        named = {"walk": "folder_id", "download": "file_id"}.get(operation) if isinstance(operation, str) else None
+        if named and text and setting(named) not in (None, "", text):
+            return {"status": "error", "operation": operation, "error": f"the text and {named} name two different ones; give one"}
 
         # ── Auth status / URL ─────────────────────────────────────────────────
         if operation in ("auth", "status"):

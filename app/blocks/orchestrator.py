@@ -601,6 +601,13 @@ class OrchestratorBlock(UniversalBlock):
             if step.input_mapping and isinstance(context, dict):
                 context = DataTransformer._apply_field_mapping(context, step.input_mapping)
 
+            # A block's answer holds more than the next one takes. What flowed
+            # here and the block has no field for stays behind; what the chain
+            # itself says for this step is handed on whole.
+            takes = getattr(step.block, "takes", None)
+            if takes and step.index > 0 and not own_input and isinstance(context, dict):
+                context = {k: v for k, v in context.items() if k in takes}
+
             # The step's declared params reach the block as params and, for an
             # object input, as fields of it; they win over flowed data.
             context, merged_params = self._step_call(context, step.params)

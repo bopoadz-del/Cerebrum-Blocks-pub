@@ -10,6 +10,7 @@ import re
 from typing import Any
 
 from .money import contract_sums
+from .onecall import NotOneCall, one_call
 from .quantities import read_quantities, sentences
 from .wording import stated
 
@@ -149,6 +150,29 @@ def _schedule(text: str, times: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 _KEPT = ("item", "value", "low", "high", "unit", "per", "bound", "bound_unsure", "bound_words", "negated", "negated_unsure", "measure", "sides")
+
+
+#: The settings of a call, each with its name in ``analyse``.
+SETTINGS = {"analysis_type": "kind", "max_measurements": "most", "extract_measurements": "measurements",
+            "extract_quantities": "quantities", "extract_materials": "materials", "include_raw": "raw"}
+#: Names of one field: a Store that is handed a bare text or an address puts it under ``text``.
+TEXTS = ("text", "content", "message", "body", "input", "url")
+#: What a record that a pdf or ocr block made holds beside its text. It is taken and not read.
+_CARRIED = ("source", "metadata", "pages", "file_path", "filename")
+TAKES = (*TEXTS, *SETTINGS, *_CARRIED)
+
+
+def ask(inside: Any, beside: Any = None, defaults: dict[str, Any] | None = None) -> dict[str, Any]:
+    """``analyse`` for a call of two places: ``inside`` is the input, the text or a record with it, and may be what a request
+    sent; ``beside`` is what the product says. Where the two differ the call is refused."""
+    if inside is not None and not isinstance(inside, dict):
+        inside = {"text": inside}
+    try:
+        given = one_call(inside, beside, TAKES, (TEXTS,))
+    except NotOneCall as exc:
+        return refused(str(exc))
+    text = given.get("text", {k: given[k] for k in _CARRIED if k in given} or None)
+    return analyse(text, **{SETTINGS[k]: v for k, v in {**(defaults or {}), **given}.items() if k in SETTINGS})
 
 
 def analyse(text: Any, kind: str | None = None, most: int = 1000, *, measurements: bool = True, quantities: bool = True,

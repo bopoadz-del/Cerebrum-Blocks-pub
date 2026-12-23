@@ -6,10 +6,23 @@ from decimal import Decimal
 from typing import Any
 
 from .errors import NotSetUp, ODataError, Refused
+from .onecall import NotOneCall, one_call
 from .sap import Sap
 
 ASK = ("select", "where", "order", "top", "expand", "max_rows")
 ACTIONS = {"status": (), "capabilities": (), "list_gl_accounts": ASK, "list_po_headers": ASK, "read": ("service", "entity", "version", *ASK)}
+
+
+def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
+    """``(action, fields)`` of a call. ``inside`` is the input, which may be what a request sent; ``beside`` is what the product
+    says. Where the two differ the call is refused."""
+    if inside is not None and not isinstance(inside, dict):
+        raise Refused("the input has to be an object with an action")
+    try:
+        given = one_call(inside, beside)
+    except NotOneCall as exc:
+        raise Refused(str(exc)) from None
+    return given.pop("action", None), given
 
 
 def act(sap: Sap, action: Any, given: Any) -> dict[str, Any]:

@@ -21,19 +21,16 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from ifcmodels import ACTIONS, ModelError, answer
+from ifcmodels import ACTIONS, ModelError, answer, gather, refusal
 
 __all__ = ["ACTIONS", "ModelError", "answer", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``action`` with its inputs, in ``input`` or beside it. ``input`` may also be the model's path."""
-    given = dict(kwargs)
-    source = given.pop("input", None)
-    if isinstance(source, dict):
-        given = {**source, **given}
-    elif isinstance(source, str):
-        given.setdefault("file_path", source)
-    elif source is not None:
-        return {"status": "error", "error": f"The input must be a model's path or an object with file_path, not {source!r}."}
-    return answer(given.pop("action", None), given)
+    """One call: ``action`` with its inputs, in ``input`` or beside it. ``input`` may also be the model's path. What stands
+    beside ``input`` is the product's word: where a request's input says otherwise the call is refused."""
+    try:
+        action, given = gather(kwargs.pop("input", None), kwargs)
+    except ModelError as exc:
+        return refusal(exc)
+    return answer(action, given)

@@ -41,6 +41,7 @@ from kwhatsapp import (
     WhatsApp,
     WhatsAppError,
     act,
+    gather,
 )
 
 __all__ = ["ACTIONS", "Delivery", "NotAuthentic", "NotSent", "NotSetUp", "OutcomeUnknown", "Refused", "Settings", "WhatsApp",
@@ -48,9 +49,8 @@ __all__ = ["ACTIONS", "Delivery", "NotAuthentic", "NotSent", "NotSetUp", "Outcom
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One action on the number the environment names: ``run(action="window", to="+15550100")``."""
-    given = kwargs.get("input", {k: v for k, v in kwargs.items() if k != "action"})
-    action = kwargs.get("action") or (given.get("action") if isinstance(given, dict) else None)
+    """One action on the number the environment names: ``run(action="window", to="+15550100")``. What a request sent goes in
+    ``input``; what stands beside it is the product's word, and where the two differ the call is refused."""
     opened: list[WhatsApp] = []
 
     def number() -> WhatsApp:
@@ -58,7 +58,10 @@ def run(**kwargs: Any) -> dict[str, Any]:
         return opened[0]
 
     try:
+        action, given = gather(kwargs.pop("input", None), kwargs)
         return act(number, action, given)
+    except Refused as error:
+        return {"status": error.status, "reason": str(error), "sent": error.sent}
     finally:
         for whatsapp in opened:
             whatsapp.close()

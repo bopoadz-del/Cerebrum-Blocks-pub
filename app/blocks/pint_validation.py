@@ -47,6 +47,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.core.one_call import NotOneCall, one_call
 from app.core.universal_base import UniversalBlock
 import logging
 
@@ -542,6 +543,13 @@ def _envelope(status, result=None, error=None, detail=None):
     return {"block_id": "pint_validation", "status": status, "result": result, "error": error, "detail": detail}
 
 
+#: What says of what the figure is: in ``context``, or beside the figure as every other field.
+_OF_CONTEXT = ("slack_factor", "strict", "currency", "metric", "material_type")
+TAKES = ("value", "unit", "context", "claim", "span", "depth", *_OF_CONTEXT)
+#: Names of one field: the Store puts a bare text under ``text``.
+SAME = (("claim", "text", "description", "input", "url"),)
+
+
 class PintValidationBlock(UniversalBlock):
     """Checks one figure in five stages, and says which of them it could not check."""
 
@@ -555,6 +563,8 @@ class PintValidationBlock(UniversalBlock):
     layer = 3
     tags = ["domain", "construction", "validation", "reasoning"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *(name for names in SAME for name in names))
 
     ui_schema = {
         "input": {
@@ -586,39 +596,36 @@ class PintValidationBlock(UniversalBlock):
         return _envelope("ok", result=payload)
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        if not data and not params:
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        both = [{} if place is None else dict(place) if isinstance(place, dict) else {"claim": place} for place in (input_data, params)]
+        if not any(both):
             return {"status": "error", "error": "Provide {value, unit?, context?} as input"}
-
-        value = data.get("value", params.get("value"))
-        unit = data.get("unit", params.get("unit"))
-        ctx = data.get("context") or params.get("context") or {}
-        if not isinstance(ctx, dict):
+        contexts = [place.pop("context", None) or {} for place in both]
+        if not all(isinstance(context, dict) for context in contexts):
             return {"status": "error", "error": "context must be an object, such as {\"metric\": \"volume_m3\"}"}
-        ctx = dict(ctx)
+        try:
+            data = one_call(*both, TAKES, SAME)
+            ctx = one_call(*contexts)
+            # one of these may stand in the context or beside the figure, and is one word in both
+            ctx = one_call({k: data[k] for k in (*_OF_CONTEXT, "span", "depth") if k in data}, ctx)
+        except NotOneCall as exc:
+            return {"status": "error", "error": str(exc)}
+        value, unit = data.get("value"), data.get("unit")
         if unit is not None and not isinstance(unit, str):
             return {"status": "error", "error": f"unit must be text such as \"m3\" (got {type(unit).__name__})"}
         if unit and not unit.strip():
             return {"status": "error", "error": "unit is only spaces: give one such as \"m3\", or leave it out"}
         if unit and (len(unit) > _LONGEST_UNIT or _WORKED_POWER_RE.search(_plain_unit(unit))):
             return {"status": "error", "error": f"unit {unit[:40]!r} is not a unit: write it as m3, kN/m2 or m**3"}
-        claim = data.get("claim") or data.get("text") or data.get("description") or params.get("claim")
-        if isinstance(input_data, str) and not claim:
-            claim = input_data
+        claim = data.get("claim")
         member = None
-        named = {name: data.get(name, params.get(name, ctx.get(name))) for name in ("span", "depth")}
+        named = {name: ctx.get(name) for name in ("span", "depth")}
         if any(v is not None for v in named.values()):
             try:
                 member = _metres("span", named["span"]), _metres("depth", named["depth"])
             except ValueError as exc:
                 return {"status": "error", "error": f"{exc}; span and depth are given together"}
 
-        # Params can promote slack_factor / strict / currency without
-        # forcing every caller to nest them under `context`.
-        for k in ("slack_factor", "strict", "currency", "metric", "material_type"):
-            if k not in ctx and k in params:
-                ctx[k] = params[k]
         if why := _bad_context(ctx):
             return {"status": "error", "error": why}
 

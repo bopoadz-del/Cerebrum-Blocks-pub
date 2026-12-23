@@ -10,9 +10,14 @@ from typing import Any
 from .actions import DATES, make_plan
 from .models import Refused, exact, plain
 from .network import parse_near_critical_band
+from .onecall import NotOneCall, one_call
 from .programme import Programme, decode, open_schedule
 
 DEFAULTS = {"include_resources": True, "critical_float_days": 0}
+#: The path goes by several names: a Store that is handed a bare text puts it under ``text``.
+PATHS = ("file_path", "text", "input", "url")
+TAKES = ("file_path", "project", "hours_per_day", "near_critical_band_days", *DEFAULTS, *DATES, "max_activities", "max_low_float_activities",
+         "max_milestones", "max_wbs", "max_resources")
 
 
 def _bytes(path: str) -> bytes:
@@ -27,12 +32,14 @@ def _error(why: str) -> dict[str, Any]:
 def answer(input_data: Any, params: Mapping[str, Any] | None = None, config: Any = None,
            read: Callable[[str], bytes] = _bytes) -> dict[str, Any]:
     """The schedule in a .xer: ``status`` success with its tables, or error with the reason. ``read`` opens the file; a
-    product that keeps its files encrypted gives its own."""
-    params, config = params or {}, config if config is not None else DEFAULTS
-    data = input_data if isinstance(input_data, Mapping) else {}
-
-    file_path = data.get("file_path") or params.get("file_path") or data.get("text") or data.get("input") or (
-        input_data if isinstance(input_data, str) else "")
+    product that keeps its files encrypted gives its own. ``params`` is what the product says beside the input; where the two
+    differ the call is refused."""
+    config = config if config is not None else DEFAULTS
+    try:
+        call = one_call({"file_path": input_data} if isinstance(input_data, str) else input_data, params, TAKES, (PATHS,))
+    except NotOneCall as exc:
+        return _error(str(exc))
+    file_path = call.get("file_path")
     if not file_path:
         return _error("No file_path provided — requires a Primavera P6 .xer file")
     if not isinstance(file_path, str):
@@ -42,9 +49,7 @@ def answer(input_data: Any, params: Mapping[str, Any] | None = None, config: Any
     if not file_path.lower().endswith(".xer"):
         return _error("File must be a .xer Primavera export")
 
-    def given(name: str, default: Any = None) -> Any:
-        value = data.get(name)
-        return value if value is not None else params.get(name, default)
+    given = call.get
 
     try:
         text = decode(read(file_path))

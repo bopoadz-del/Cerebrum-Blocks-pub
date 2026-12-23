@@ -17,6 +17,7 @@ from .needs import code_of
 
 _ifc = code_of("bim_extractor", "ifcread")
 ModelError, boxes, extract, global_id = _ifc.ModelError, _ifc.boxes, _ifc.extract, _ifc.global_id
+NotOneCall, one_call = _ifc.NotOneCall, _ifc.one_call
 number, of_types, opened_model, refusal = _ifc.number, _ifc.of_types, _ifc.opened_model, _ifc.refusal
 
 DWG_NOT_SUPPORTED = "DWG is not supported. Export an IFC model from your CAD software, or DXF or PDF for a drawing."
@@ -41,16 +42,41 @@ SUPPORTED_FORMATS = {".ifc": "bim_model", ".dxf": "cad_exchange", ".pdf": "drawi
 ACTIONS = ("index_folder", "parse_ifc", "extract_dwg_metadata", "process_pdf", "get_elements", "spatial_query", "compare_versions")
 
 
+#: What each action takes. Anything else is refused by its name.
+TAKES = {
+    "index_folder": ("folder_path", "project_id"), "parse_ifc": ("file_path", "element_types"), "extract_dwg_metadata": ("file_path",),
+    "process_pdf": ("file_path",), "get_elements": ("file_path", "element_type", "properties"),
+    "spatial_query": ("file_path", "bbox", "timeout_s", "element_types"), "compare_versions": ("old_version", "new_version"),
+}
+#: Names of one field: a Store that is handed a bare text puts the path under ``text``.
+SAME = (("file_path", "path", "text", "input", "url"), ("bbox", "bounding_box"))
+
+
+def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
+    """``(action, inputs)`` of a call. ``inside`` is the input, a model's path or an object, and may be what a request sent;
+    ``beside`` is what the product says. Where the two differ the call is refused."""
+    if isinstance(inside, str):
+        inside = {"file_path": inside}
+    elif inside is not None and not isinstance(inside, dict):
+        raise ModelError(f"The input must be a model's path or an object with file_path, not {inside!r}.")
+    try:
+        given = one_call(inside, beside, ("action", *(name for names in TAKES.values() for name in names)), SAME)
+    except NotOneCall as exc:
+        raise ModelError(f"{exc}.") from None
+    return given.pop("action", None), given
+
+
 def answer(action: Any, data: dict[str, Any], *, plain: Callable[[str], Any] = contextlib.nullcontext,
            read_drawing: Callable[[Any], dict[str, Any]] | None = None) -> dict[str, Any]:
     """One action with its inputs. ``plain``: a context that gives the path of a plain copy of a file. ``read_drawing``: what
     reads a PDF drawing, when it is not the drawing_qto block beside this one."""
-    if data.get("file_path") is None:
-        data = {**data, "file_path": next((data[k] for k in ("path", "text", "input") if data.get(k) is not None), None)}
     do = {"index_folder": _index_folder, "parse_ifc": _parse, "extract_dwg_metadata": _dwg, "get_elements": _get_elements,
           "spatial_query": _spatial_query, "compare_versions": _compare}
     if action not in ACTIONS or not isinstance(action, str):
         return {"status": "error", "error": f"Unknown action: {action!r}. Valid actions: {', '.join(ACTIONS)}.", "valid_actions": list(ACTIONS)}
+    strange = sorted(k for k in data if k not in TAKES[action])
+    if strange:
+        return {"status": "error", "error": f"{action} does not take {', '.join(strange)}; it takes {', '.join(TAKES[action])}."}
     try:
         return _pdf(data, read_drawing) if action == "process_pdf" else do[action](data, plain)
     except ModelError as exc:

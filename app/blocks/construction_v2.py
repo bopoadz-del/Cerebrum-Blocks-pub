@@ -10,7 +10,7 @@ from typing import Any, Dict
 
 from app.core.schema_registry import ConstructionAnalysis, TextContent
 from app.core.typed_block import TypedBlock
-from block_registry.construction_v2.ksitetext import analyse
+from block_registry.construction_v2.ksitetext import TAKES, ask
 
 
 class ConstructionBlockV2(TypedBlock):
@@ -39,6 +39,8 @@ class ConstructionBlockV2(TypedBlock):
         "extract_quantities": True,
         "extract_materials": True
     }
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = TAKES
     call_config_keys = ("extract_measurements", "extract_quantities", "extract_materials")
     
     # Input: TextContent from pdf_v2, ocr_v2, etc.
@@ -76,16 +78,6 @@ class ConstructionBlockV2(TypedBlock):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Input: TextContent, or a plain string. Output: ConstructionAnalysis, or an error that says why nothing was read."""
-        params = params or {}
-        given = None if isinstance(input_data, dict) and not input_data else input_data
-        result = analyse(
-            given,
-            params.get("analysis_type"),
-            params.get("max_measurements", 1000),
-            measurements=self.config.get("extract_measurements"),
-            quantities=self.config.get("extract_quantities"),
-            materials=self.config.get("extract_materials"),
-            raw=bool(params.get("include_raw")),
-        )
+        result = ask(input_data, params, {name: self.config.get(name) for name in self.default_config})
         result["metadata"]["extracted_at"] = datetime.now(timezone.utc).isoformat()
         return result

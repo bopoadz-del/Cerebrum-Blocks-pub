@@ -1,6 +1,6 @@
 {
   "acceptance": [],
-  "description": "Reads the documents and the questions (RFIs) of a Procore project, every page of them. It writes nothing and downloads no file: those actions refuse. The account is set by PROCORE_BASE_URL and PROCORE_TOKEN; the token goes over https only, and to no other address. Without an account nothing is asked. Tested against a stand-in, not with a real account. Needs only Python.",
+  "description": "Reads the documents and the questions (RFIs) of a Procore project, every page of them. It writes nothing and downloads no file: those actions refuse. The account is set by PROCORE_BASE_URL and PROCORE_TOKEN; the token goes over https only, and to no other address. Without an account nothing is asked. Tested against a stand-in, not with a real account. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1ca20e3e6508235051bf35f4d49a38aa36631a96fde6de37d22c14b5a37e3039",
     "block.json": "7a1448b52c7b693e18450be1d07292da944f96d6f530bc1074f69f7496c71178",

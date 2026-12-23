@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. The whole code is in the block's folder; it needs the ifcopenshell package.",
+  "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. The whole code is in the block's folder; it needs the ifcopenshell package. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "8ea6d4aa1cd82f65391f25033152e247b1a2e54c92d5642d81a04036529f9395",
     "block.json": "97d77e363282ea7eb7dd8f2c5f47c19cbae67a8ba76b05e41d545914761529bb",

@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Reads what a construction text states. Each quantity with its unit, its multiplier (2.5 million m3), its direction (do not place more than 50 m3 is at most 50 m3) and the words it belongs to; the materials it names; of a contract the sum, retention, clauses and duties, of a schedule the activities. A figure that can be read more than one way, is written in words or has letters behind it that are no unit is listed as not read, with the reason; a limit whose direction is open is marked unsure. It estimates nothing and adds nothing up. Needs only Python.",
+  "description": "Reads what a construction text states. Each quantity with its unit, its multiplier (2.5 million m3), its direction (do not place more than 50 m3 is at most 50 m3) and the words it belongs to; the materials it names; of a contract the sum, retention, clauses and duties, of a schedule the activities. A figure that can be read more than one way, is written in words or has letters behind it that are no unit is listed as not read, with the reason; a limit whose direction is open is marked unsure. It estimates nothing and adds nothing up. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "45f76a6698fe101e9556c4623539e9b32a7b9e90eb3388b0ad264ab75a43feb6",
     "block.json": "85404c870eb2007349370ca6b7fa7c520806c8b2a1bdcaa593d0af007db1a6bf",

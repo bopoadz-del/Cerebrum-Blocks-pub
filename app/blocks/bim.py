@@ -7,7 +7,16 @@ from typing import Any
 
 from app.core.file_crypto import open_plaintext
 from app.core.universal_base import UniversalBlock
-from block_registry.bim.ifcmodels import ACTIONS, SUPPORTED_FORMATS, answer
+from block_registry.bim.ifcmodels import (
+    ACTIONS,
+    SAME,
+    SUPPORTED_FORMATS,
+    TAKES,
+    ModelError,
+    answer,
+    gather,
+    refusal,
+)
 
 
 class BIMBlock(UniversalBlock):
@@ -22,6 +31,8 @@ class BIMBlock(UniversalBlock):
     layer = 6  # Domain layer
     tags = ["construction", "bim", "cad", "domain"]
     default_config = {}
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = ("action", *(name for names in (*TAKES.values(), *SAME) for name in names))
 
     ACTIONS = ACTIONS
     SUPPORTED_FORMATS = SUPPORTED_FORMATS
@@ -34,14 +45,11 @@ class BIMBlock(UniversalBlock):
     }
 
     async def process(self, input_data: Any, params: dict | None = None) -> dict:
-        params = params or {}
-        if isinstance(input_data, str):
-            data: dict[str, Any] = {**params, "file_path": input_data}
-        elif isinstance(input_data, dict) or input_data is None:
-            data = {**params, **(input_data or {})}
-        else:
-            return {"status": "error", "error": f"The input must be a model's path or an object with file_path, not {input_data!r}."}
-        action = params.get("action") or data.get("action")
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        try:
+            action, data = gather(input_data, params)
+        except ModelError as exc:
+            return refusal(exc)
         if action != "process_pdf":
             return answer(action, data, plain=open_plaintext)
         # a drawing goes to the drawing_qto block as this server holds it, with its own gate and its own way to its files

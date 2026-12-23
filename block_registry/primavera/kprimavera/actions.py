@@ -24,6 +24,7 @@ from .models import (
     plain,
 )
 from .network import compute_cpm, parse_near_critical_band, resource_histogram
+from .onecall import NotOneCall, one_call
 from .programme import (
     Programme,
     a_text,
@@ -405,4 +406,13 @@ def answer(action: Any, given: Any) -> dict[str, Any]:
         return {"status": "refused", "action": action if isinstance(action, str) else None, "reason": str(exc)}
 
 
-__all__ = ["ACTIONS", "WorkCalendar", "answer"]
+def ask(inside: Any, beside: Any = None) -> dict[str, Any]:
+    """``answer`` for a call of two places: the input, which may be what a request sent, and what the product says beside it."""
+    try:
+        given = one_call(inside, beside)
+    except NotOneCall as exc:
+        return {"status": "refused", "action": None, "reason": str(exc)}
+    return answer(given.pop("action", None), given)
+
+
+__all__ = ["ACTIONS", "WorkCalendar", "answer", "ask"]

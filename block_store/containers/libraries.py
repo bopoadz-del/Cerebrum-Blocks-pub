@@ -246,17 +246,17 @@ class LibrariesContainer(UniversalContainer):
     # ── Formula helpers ────────────────────────────────────────────────────────
 
     async def _formula_list(self, input_data: Any, params: Dict) -> Dict:
-        return await self._ask("formula_executor", {"operation": "list"}, params)
+        return await self._ask("formula_executor", {"operation": "list"}, {k: v for k, v in (params or {}).items() if k != "action"})
 
     # ── Rule helpers ───────────────────────────────────────────────────────────
 
     async def _rule_list(self, input_data: Any, params: Dict) -> Dict:
-        return await self._ask("recommendation_template", {"operation": "list_rules"}, params)
+        return await self._ask("recommendation_template", {"operation": "list_rules"}, {k: v for k, v in (params or {}).items() if k != "action"})
 
     # ── Learning helpers ───────────────────────────────────────────────────────
 
     async def _tier_status(self, input_data: Any, params: Dict) -> Dict:
-        return await self._ask("learning_engine", {"operation": "status"}, params)
+        return await self._ask("learning_engine", {"operation": "status"}, {k: v for k, v in (params or {}).items() if k != "action"})
 
     # ── Domain library actions ─────────────────────────────────────────────────
 

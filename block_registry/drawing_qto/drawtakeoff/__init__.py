@@ -16,10 +16,11 @@ from typing import Any
 
 from . import checks, dxf, dxftext, pdf, sheet, tables, titleblock
 from .checks import DWG_NOT_SUPPORTED, Refused
+from .onecall import NotOneCall, one_call
 from .tables import markups_on, tables_on
 from .titleblock import fields_from_text
 
-__all__ = ["ACTIONS", "DWG_NOT_SUPPORTED", "Refused", "fields_from_text", "markups_on", "tables_on", "take_off"]
+__all__ = ["ACTIONS", "DWG_NOT_SUPPORTED", "PATHS", "TAKES", "Refused", "fields_from_text", "gather", "markups_on", "tables_on", "take_off"]
 
 _DXF = ("drawing_unit", "unit_scale", "area_layer_filter", "min_area_m2", "height_m", "max_rows")
 _PDF = ("page", "pdf_scale_factor", "max_pages", "max_rows", "max_page_bytes", "ocr", "ocr_language")
@@ -34,6 +35,23 @@ ACTIONS: dict[str, tuple[str, ...]] = {
     "tables": ("page",),
     "markups": ("page",),
 }
+
+
+#: The drawing's path goes by several names: a Store that is handed a bare text puts it under ``text``.
+PATHS = ("file_path", "text", "input", "url")
+TAKES = ("action", "file_path", *dict.fromkeys(name for names in ACTIONS.values() for name in names))
+
+
+def gather(inside: Any, beside: Any) -> tuple[Any, Any, dict[str, Any]]:
+    """``(path, action, settings)`` of a call. ``inside`` is the input, a path or an object, and may be what a request sent;
+    ``beside`` is what the product says. Where the two differ the call is refused."""
+    if inside is not None and not isinstance(inside, dict):
+        inside = {"file_path": inside}
+    try:
+        given = one_call(inside, beside, TAKES, (PATHS,))
+    except NotOneCall as exc:
+        raise Refused(f"{exc}.") from None
+    return given.pop("file_path", None), given.pop("action", None), given
 
 
 def _setting(name: str, value: Any) -> Any:

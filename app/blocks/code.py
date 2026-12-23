@@ -17,6 +17,7 @@ import tempfile
 import time
 from typing import Any, Dict
 
+from app.core.one_call import NotOneCall, one_call
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import UNAVAILABLE, error_kind
 from app.core.sandbox import end_process, in_process_allowed, refusal, runner_url
@@ -133,6 +134,11 @@ def _run_here(command: list[str], code: str, suffix: str, timeout: int) -> Dict:
             logger.warning("code: the temporary file %s could not be removed", tmpfile)
 
 
+TAKES = ("code", "language", "operation", "timeout", "input_values")
+#: Names of one field: the Store puts a bare text under ``text``, and every other block calls its operation an action.
+SAME = (("code", "text", "input", "url"), ("operation", "action"))
+
+
 class CodeBlock(UniversalBlock):
     """Python and JavaScript code execution with static analysis"""
 
@@ -142,6 +148,8 @@ class CodeBlock(UniversalBlock):
     layer = 3
     tags = ["domain", "code", "execution"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *(name for names in SAME for name in names))
 
     ui_schema = {
         "input": {
@@ -165,15 +173,17 @@ class CodeBlock(UniversalBlock):
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
         if input_data is not None and not isinstance(input_data, (str, dict)):
             return {"status": "error", "error": f"The input must be code or a record, not {type(input_data).__name__}"}
-        data = input_data if isinstance(input_data, dict) else {"code": input_data}
-        code = data.get("code") or data.get("text") or data.get("input") or params.get("code") or ""
-        language = data.get("language") or params.get("language") or "python"
-        operation = data.get("operation") or params.get("operation") or "execute"
-        timeout = data.get("timeout") or params.get("timeout") or _TIMEOUT
+        try:
+            data = one_call({"code": input_data} if isinstance(input_data, str) else input_data, params, TAKES, SAME)
+        except NotOneCall as exc:
+            return {"status": "error", "error": str(exc)}
+        code = data.get("code") or ""
+        language = data.get("language") or "python"
+        operation = data.get("operation") or "execute"
+        timeout = data.get("timeout") or _TIMEOUT
 
         if not isinstance(code, str) or not code.strip():
             return {"status": "error", "operation": operation, "error": "No code provided"}
@@ -194,7 +204,7 @@ class CodeBlock(UniversalBlock):
         result = None
         url = runner_url()
         if python and url:
-            values = data.get("input_values") or params.get("input_values") or {}
+            values = data.get("input_values") or {}
             if not isinstance(values, dict):
                 return {"status": "error", "operation": operation, "error": "input_values must be an object of name -> value"}
             result = await self._exec_via_runner(url, language="python", code=code, input_values=values, timeout_s=timeout)

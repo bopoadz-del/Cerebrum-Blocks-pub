@@ -19,6 +19,29 @@ def one_call(inside: Any, beside: Any) -> Tuple[Dict[str, Any], Optional[str]]:
     return {**inside, **beside}, None
 
 
+#: What the container's own call says of itself; no block of it is told.
+_OWN_WORDS = ("action", "tenant_id", "user_id", "_namespace")
+
+
+def handed_on(block: Any, input_data: Any, params: Any) -> Tuple[Any, Dict[str, Any]]:
+    """The container's call as one of its blocks is given it: without the container's own action, and without a project's id
+    where the block has no use for one. A field the block does not know goes with the rest, and the block refuses it by name."""
+    own = _OWN_WORDS if "project_id" in (getattr(block, "takes", None) or ("project_id",)) else (*_OWN_WORDS, "project_id")
+    without = lambda fields: {k: v for k, v in fields.items() if k not in own}
+    return without(input_data) if isinstance(input_data, dict) else input_data, without(params or {})
+
+
+#: Names under which a block is given its file or its text; the container says that one itself.
+_SOURCES = ("file_path", "file", "bytes", "path", "text", "input", "url")
+
+
+def for_block(block: Any, fields: Dict[str, Any]) -> Dict[str, Any]:
+    """Of an analysis' own fields, the settings that the block it asks has. ``ifc_file`` or a list of models is this container's,
+    and which file the block reads is said beside these."""
+    takes = getattr(block, "takes", None)
+    return dict(fields) if takes is None else {k: v for k, v in fields.items() if k in takes and k not in ("action", *_SOURCES)}
+
+
 def _safe_float(value: Any, default: float = 0.0) -> float:
     """Convert anything to a float without crashing on bad input.
 

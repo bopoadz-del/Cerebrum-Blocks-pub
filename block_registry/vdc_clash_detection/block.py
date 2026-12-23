@@ -12,7 +12,6 @@ Every answer is a dict with ``status``: "ok", or "error" with the reason in ``er
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -21,24 +20,12 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from boxclash import detect
+from boxclash import ask, detect
 
-__all__ = ["detect", "run"]
+__all__ = ["ask", "detect", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: the inputs of the card, in ``input`` (an object, or its JSON text) or beside it."""
-    given = dict(kwargs)
-    source = given.pop("input", None)
-    if isinstance(source, (str, bytes)):
-        try:
-            source = json.loads(source)
-        except ValueError:
-            return {"status": "error", "error": f"input must be an object, not {source!r}."}
-    if source is not None and not isinstance(source, dict):
-        return {"status": "error", "error": f"input must be an object, not {source!r}."}
-    given = {**(source or {}), **given}
-    action = given.get("action") or "detect"
-    if action != "detect":
-        return {"status": "error", "error": f"Unknown action: {action!r}. The only one is detect."}
-    return detect(given.get("elements"))
+    """One call: the inputs of the card, in ``input`` (an object, or its JSON text) or beside it. What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    return ask(kwargs.pop("input", None), kwargs)

@@ -4,7 +4,7 @@ gives it the Store's way of being called."""
 from __future__ import annotations
 
 from app.core.universal_base import UniversalBlock
-from block_registry.vdc_bcf_export.bcfwrite import export
+from block_registry.vdc_bcf_export.bcfwrite import TAKES, ask, export
 
 
 class VdcBcfExportBlock(UniversalBlock):
@@ -17,6 +17,8 @@ class VdcBcfExportBlock(UniversalBlock):
     layer = 2
     tags = ["vdc", "bim", "bcf"]
     default_config = {}
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = TAKES
     ui_schema = {
         "input": {"type": "json"},
         "output": {"type": "json"},
@@ -28,9 +30,6 @@ class VdcBcfExportBlock(UniversalBlock):
         data, refused = self.input_object(input_data, 'give {"clashes": [...], "output_path": "issues.bcfzip"}')
         if refused:
             return {"status": "error", "error": refused}
-        action = (params or {}).get("action") or data.get("action") or "export"
-        if action != "export":
-            return {"status": "error", "error": f"Unknown action: {action!r}. The only one is export."}
-        return export(data.get("clashes"), data.get("output_path"), author=data.get("author") or "store")
+        return ask(data, params)
 
     export = staticmethod(export)

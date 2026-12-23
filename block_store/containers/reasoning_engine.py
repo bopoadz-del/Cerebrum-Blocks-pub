@@ -71,7 +71,9 @@ class ReasoningEngineContainer(UniversalContainer):
         cls = get_block(_BLOCK)
         if not cls:
             return {"status": "error", "error": f"the Store holds no block '{_BLOCK}'"}
-        return await cls().process(data, params)
+        # "action" named what this container does; the block has none
+        given, settings = ({k: v for k, v in (source or {}).items() if k != "action"} for source in (data, params))
+        return await cls().process(given, settings)
 
     async def _health_check(self, data: Dict, params: Dict) -> Dict:
         from app.blocks import get_block

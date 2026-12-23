@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 from app.core.universal_base import UniversalBlock
-from block_registry.primavera.kprimavera import ACTIONS, answer
+from block_registry.primavera.kprimavera import ACTIONS, ask
 
 
 class PrimaveraBlock(UniversalBlock):
@@ -25,6 +25,7 @@ class PrimaveraBlock(UniversalBlock):
     tags: ClassVar[list[str]] = ["domain", "construction", "schedule", "primavera", "xer", "cpm"]
     requires: ClassVar[list[str]] = []
     server_words: ClassVar[tuple[str, ...]] = ()  # a word it does not know is refused, the server's too
+    takes: ClassVar[tuple[str, ...]] = ("action", *dict.fromkeys(name for _, names in ACTIONS.values() for name in names))
 
     default_config: ClassVar[dict[str, Any]] = {}
 
@@ -38,16 +39,9 @@ class PrimaveraBlock(UniversalBlock):
     }
 
     async def process(self, input_data: Any, params: dict | None = None) -> dict:
-        """``action`` and that action's inputs, in ``input_data`` or in ``params``. A refusal carries ``error``."""
-        params = params or {}
-        given = dict(input_data) if isinstance(input_data, dict) else {}
-        if input_data is not None and not isinstance(input_data, dict):
-            return self._refused({"status": "refused", "action": None,
-                                  "reason": f"the input is {input_data!r}; give a mapping with an action and its inputs"})
-        action = given.pop("action", None) or params.get("action")
-        known = ACTIONS[action][1] if isinstance(action, str) and action in ACTIONS else ()
-        # the platform adds parameters of its own; only the action's inputs are taken from them
-        out = answer(action, {**{k: v for k, v in params.items() if k in known}, **given})
+        """``action`` and that action's inputs, in ``input_data`` or in ``params``; where the two differ it is refused. A
+        refusal carries ``error``."""
+        out = ask(input_data, params)
         return out if out["status"] == "ok" else self._refused(out)
 
     @staticmethod

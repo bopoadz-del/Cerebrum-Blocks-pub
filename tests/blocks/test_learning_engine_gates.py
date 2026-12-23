@@ -80,7 +80,7 @@ def test_a_figure_of_nothing_is_a_figure(predicted, actual):
 @pytest.mark.parametrize("given", [{}, None, 12345, "   ", {"text": "  ", "input": " ", "query": " "}, {"formula_id": "rate"}, {"action": "learn"}, {"operation": ""}])
 def test_no_operation_is_refused(given):
     out = _run(_block(), given)
-    assert out["status"] == "error" and "name the operation" in out["error"]
+    assert out["status"] == "error" and any(why in out["error"] for why in ("name the operation", "must be an object", "are given and differ", "Unknown operation: learn"))
 
 
 @pytest.mark.parametrize("given,says", [
@@ -263,7 +263,8 @@ def test_the_adapter_learns_from_call_to_call_in_a_file(tmp_path):
 
 def test_the_place_is_the_programs_to_name_and_never_the_requests(tmp_path):
     out = _adapter()(input={**_record(), "store_path": str(tmp_path / "theirs.json")})
-    assert out["saved"] is False and list(tmp_path.iterdir()) == []
+    assert out["status"] == "error" and "'store_path'" in out["error"] and list(tmp_path.iterdir()) == []
+    assert _adapter()(input=_record())["saved"] is False
     assert _adapter()(input=_record(), store_path="  ")["status"] == _adapter()(input=_record(), store_path=5)["status"] == "error"
 
 

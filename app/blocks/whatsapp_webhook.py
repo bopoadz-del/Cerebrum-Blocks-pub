@@ -11,9 +11,11 @@ from app.core.universal_base import UniversalBlock
 from block_registry.whatsapp_webhook.kwhatsapp import (
     ACTIONS,
     SETTINGS,
+    Refused,
     Settings,
     WhatsApp,
     act,
+    gather,
 )
 
 
@@ -50,8 +52,13 @@ class WhatsappWebhookBlock(UniversalBlock):
             return self._whatsapp
 
     async def process(self, input_data, params=None):
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
-        out = await asyncio.to_thread(act, self._open, action, input_data)
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        try:
+            action, given = gather(input_data, params)
+        except Refused as error:
+            out = {"status": error.status, "reason": str(error), "sent": error.sent}
+        else:
+            out = await asyncio.to_thread(act, self._open, action, given)
         status, reason = out.pop("status"), out.pop("reason", None)
         done = status == "ok"
         return {"block_id": self.name, "status": status, "result": out if done else None, "error": reason, "detail": None if done else out}

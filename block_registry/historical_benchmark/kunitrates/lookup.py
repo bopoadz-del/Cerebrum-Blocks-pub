@@ -16,6 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
+from .onecall import NotOneCall, one_call
 from .rates import RATES, Rate
 
 SOURCE_NOTE = ("Indicative general-knowledge rates, from no publication and without a date \u2014 a day-one fallback. Replace with your "
@@ -95,6 +96,25 @@ def load_location_factors(path: Any) -> tuple[dict[str, tuple[float, dict[str, A
 
 def _refused(message: str, **more: Any) -> dict[str, Any]:
     return {"status": "error", "action": "lookup", "error": message, **more}
+
+
+TAKES = ("item", "location", "unit", "project_type", "action")
+#: Names of one field: a Store that is handed a bare text puts it under ``text``.
+SAME = (("item", "text", "input", "url"),)
+
+
+def ask(inside: Any, beside: Any, factors_path: Any = None) -> dict[str, Any]:
+    """``look_up`` for a call of two places: ``inside`` is the input, the item's name or a record, and may be what a request
+    sent; ``beside`` is what the product says. Where the two differ the call is refused."""
+    if inside is not None and not isinstance(inside, (str, dict)):
+        return {"action": "lookup", **_refused(f"the input must be the item's name or a record, not {type(inside).__name__}")}
+    try:
+        given = one_call({"item": inside} if isinstance(inside, str) else inside, beside, TAKES, SAME)
+    except NotOneCall as exc:
+        return _refused(str(exc))
+    if given.pop("action", "lookup") != "lookup":
+        return _refused("this block looks rates up; a sample of a real price is kept by the learning_engine block")
+    return look_up(given.pop("item", None), **given, factors_path=factors_path)
 
 
 def look_up(item: Any, location: Any = None, unit: Any = None, project_type: Any = None, factors_path: Any = None) -> dict[str, Any]:

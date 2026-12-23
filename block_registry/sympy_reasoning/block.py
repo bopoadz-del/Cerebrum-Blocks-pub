@@ -27,5 +27,6 @@ __all__ = ["answer", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``input`` holds the request (or its fields are given as they are), beside it variance_threshold_pct."""
-    return answer(kwargs.get("input", kwargs), {k: v for k, v in kwargs.items() if k != "input"})
+    """One call: ``input`` holds the request (or its fields are given as they are), beside it variance_threshold_pct. What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    return answer(kwargs.pop("input", None), kwargs)

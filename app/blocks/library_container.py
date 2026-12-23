@@ -38,6 +38,7 @@ from typing import Any, Dict, List, Optional
 
 from app.core.http_errors import UNAVAILABLE
 from app.core.sandbox import IN_PROCESS_SETTING, NOT_RUN, run_here
+from app.core.one_call import NotOneCall, one_call
 from app.core.universal_base import UniversalBlock
 
 
@@ -248,24 +249,27 @@ class LibraryContainerBlock(UniversalBlock):
         ],
     }
 
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = ("action", "backend", "expression", "variables")
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        try:
+            data = one_call(input_data, params, self.takes)
+        except NotOneCall as exc:
+            return {"status": "error", "error": str(exc)}
 
+        action = data.get("action") or "list_backends"
         # Health check used by the platform's wake-up probe.
-        if params.get("action") in ("status", "health") or data.get("action") in ("status", "health"):
+        if action in ("status", "health"):
             return {"status": "success", "ready": True}
-
-        action = params.get("action") or data.get("action") or "list_backends"
 
         if action == "list_backends":
             return self._list_backends()
         if action == "formula_catalogue":
             return self._formula_catalogue()
         if action == "evaluate":
-            backend = params.get("backend") or data.get("backend")
-            expression = params.get("expression") if params.get("expression") is not None else data.get("expression")
-            variables = params.get("variables") or data.get("variables") or {}
+            backend, expression, variables = data.get("backend"), data.get("expression"), data.get("variables") or {}
             if not backend:
                 return {"status": "error", "error": "Missing 'backend' (one of sympy/pint/coolprop/quantlib)"}
             if expression is None:

@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Parse Primavera P6 .xer schedule files: critical path, low-float activities, milestones, resource definitions. Days are those of each activity's own calendar. The critical path is worked out the way Primavera does, with calendars, constraints and progress, and set against Primavera's own finish and float in the file; where they do not agree the answer says so first. It runs on the primavera block's code: take the folders of both blocks and keep them side by side.",
+  "description": "Parse Primavera P6 .xer schedule files: critical path, low-float activities, milestones, resource definitions. Days are those of each activity's own calendar. The critical path is worked out the way Primavera does, with calendars, constraints and progress, and set against Primavera's own finish and float in the file; where they do not agree the answer says so first. It runs on the primavera block's code: take the folders of both blocks and keep them side by side. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1361beab85d89282ea2f06cfa3e83486b758abc081f2a815b7a2107b942ae815",
     "block.json": "7d28191d01af4b46a680803f6b1fa29d332ebe56d9044976383d4bf7c7aa11fc",

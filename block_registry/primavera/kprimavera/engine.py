@@ -24,6 +24,7 @@ from .network import (
     parse_near_critical_band,
     resource_histogram,
 )
+from .onecall import NotOneCall, one_call
 from .programme import given_activities, network_input, open_schedule, plain_network
 from .reports import select_look_ahead
 from .week import a_date, declared_week, needs_working_week
@@ -36,13 +37,22 @@ def _envelope(status: str, result: Any = None, error: str | None = None, detail:
     return {"block_id": "cpm_engine", "status": status, "success": status == "ok", "result": result, "error": error, "detail": detail}
 
 
-def answer(given: Any) -> dict[str, Any]:
+def answer(inside: Any, beside: Any = None) -> dict[str, Any]:
     """Do one ``action`` (compute when none is named). Always a mapping with ``status``: ok with a ``result``; refused,
-    failed (a loop, an activity that is not there) or error (no such action) with an ``error``."""
-    given = given if isinstance(given, Mapping) else {}
+    failed (a loop, an activity that is not there) or error (no such action) with an ``error``.
+
+    ``inside`` is the input, which may be what a request sent; ``beside`` is what the product says. Where they differ the
+    call is refused, and so is a field that its action does not take."""
+    try:
+        given = one_call(inside, beside)
+    except NotOneCall as exc:
+        return _envelope("refused", error=str(exc))
     action = str(given.get("action") or "compute").lower()
     if action not in ACTIONS:
         return _envelope("error", error=f"unknown action: {action}", detail={"known": list(ACTIONS)})
+    strange = sorted(str(k)[:60] for k in given if k != "action" and k not in TAKES[action])
+    if strange:
+        return _envelope("refused", error=f"{action} does not take {', '.join(strange)}; it takes {', '.join(TAKES[action])}")
     try:
         return _envelope("ok", ACTIONS[action](given))
     except (CircularDependencyError, UnknownActivityError) as exc:
@@ -88,6 +98,9 @@ def _compute(given: Mapping[str, Any]) -> dict[str, Any]:
         found = critical_path({"content": str(text), **{k: given[k] for k in names if given.get(k) is not None}})
         rows = found.pop("activities")
         return {**found, "results": [{**{k: v for k, v in a.items() if k != "critical"}, "is_critical": a["critical"]} for a in rows]}
+    idle = [k for k in _FILE if k != "text" and given.get(k) is not None]
+    if idle:
+        raise Refused(f"{', '.join(idle)} is for the text of a .xer; the activities given are one schedule in plain working days")
     network, said = _network(given)
     return _figures(compute_cpm(network), said)
 
@@ -189,4 +202,12 @@ def _number(text: Any, notes: list[str]) -> Any:
 ACTIONS = {
     "compute": _compute, "histogram": _histogram, "gantt": _gantt, "compress": _compress, "parse_xer": _parse_xer,
     "parse_xer_full": _parse_xer_full, "lookahead": _lookahead, "write_excel": _write_excel,
+}
+_NETWORK = ("activities", "project_start", "work_weekdays", "holidays", "near_critical_band_days")
+_FILE = ("text", "project", "hours_per_day", "data_date")
+#: What each action takes. Anything else is refused by its name.
+TAKES = {
+    "compute": (*_NETWORK, *_FILE), "histogram": (*_NETWORK, "period_unit", "task_resources", "hours_per_day"), "gantt": _NETWORK,
+    "compress": (*_NETWORK, "reductions"), "parse_xer": _FILE[:3], "parse_xer_full": _FILE[:3],
+    "lookahead": ("activities", "as_of", "window_days"), "write_excel": (*_NETWORK, "path"),
 }

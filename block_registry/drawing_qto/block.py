@@ -30,6 +30,7 @@ from drawtakeoff import (
     ACTIONS,
     Refused,
     fields_from_text,
+    gather,
     markups_on,
     tables_on,
     take_off,
@@ -39,11 +40,10 @@ __all__ = ["ACTIONS", "Refused", "fields_from_text", "markups_on", "run", "table
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``input`` (or ``file_path``) is the drawing's path, ``action`` one of ``ACTIONS``, the rest its settings."""
-    given = dict(kwargs)
-    source = given.pop("input", None)
-    if isinstance(source, dict):
-        given = {**source, **given}
-        source = None
-    path = given.pop("file_path", None)
-    return take_off(source if path is None else path, given.pop("action", None), **given)
+    """One call: ``input`` (or ``file_path``) is the drawing's path, ``action`` one of ``ACTIONS``, the rest its settings.
+    What stands beside ``input`` is the product's word: where a request's input says otherwise the call is refused."""
+    try:
+        path, action, settings = gather(kwargs.pop("input", None), kwargs)
+    except Refused as exc:
+        return {"status": "error", "error": str(exc)}
+    return take_off(path, action, **settings)

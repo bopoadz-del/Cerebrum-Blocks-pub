@@ -25,7 +25,7 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from kprimavera import answer
+from kprimavera import answer, ask
 
 
 class Primavera:
@@ -61,6 +61,8 @@ class Primavera:
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call without a product around it: ``action`` and the inputs of that action."""
-    given = kwargs.get("input") if isinstance(kwargs.get("input"), dict) else kwargs
-    return answer(given.get("action"), {k: v for k, v in given.items() if k != "action"})
+    """One call without a product around it: ``action`` and the inputs of that action.
+
+    What a request sent goes in ``input``; what stands beside it is the product's word and is used as well. Where the two
+    differ the call is refused: ``run(input=body, action="critical_path", holidays=["2026-03-04"])``."""
+    return ask(kwargs.pop("input", None), kwargs)

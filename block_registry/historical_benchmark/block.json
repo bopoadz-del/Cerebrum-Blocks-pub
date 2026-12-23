@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Indicative unit rates in USD for eleven common construction items (concrete, reinforcing and structural steel, formwork, blockwork, plaster, paint, tiles, excavation, backfill, asphalt), each per its own unit and with what it covers. They are general knowledge from no publication, and every answer says so. An item that only shares a word with a rate gets no figure: the candidates are listed and the caller chooses. Another unit is refused. A figure is given only at a place whose location factor names its published source, from the table at LOCATION_FACTORS_PATH; a kind of project changes no price. Needs only Python.",
+  "description": "Indicative unit rates in USD for eleven common construction items (concrete, reinforcing and structural steel, formwork, blockwork, plaster, paint, tiles, excavation, backfill, asphalt), each per its own unit and with what it covers. They are general knowledge from no publication, and every answer says so. An item that only shares a word with a rate gets no figure: the candidates are listed and the caller chooses. Another unit is refused. A figure is given only at a place whose location factor names its published source, from the table at LOCATION_FACTORS_PATH; a kind of project changes no price. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "ead98186c52586c7998f608b675e250d315e59b0857b06b70e049e35efdfbbb3",
     "block.json": "311a5e815159a1decbef91f9af9c152af2da37ac3378234b4bff2360201fcc5f",

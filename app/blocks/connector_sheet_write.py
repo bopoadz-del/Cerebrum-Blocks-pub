@@ -202,6 +202,18 @@ def _fingerprint(target: str) -> str:
 ConsentHook = Callable[[str, Dict[str, Any]], Optional[bool]]
 
 
+#: What each action takes beside the product's settings. Anything else is refused by its name.
+_TAKES = {"diff": ("target", "updates", "current"), "commit": ("target", "stage_id", "staged_updates"), "health": ()}
+
+
+def _strange(action: str, fields: Dict[str, Any], settings: Any) -> Optional[str]:
+    """Why a field this action does not have is refused, or None."""
+    if action == "receive" and "payload" not in fields:
+        return None
+    strange = sorted(str(k)[:60] for k in fields if k not in (*_TAKES[action], *settings, "action"))
+    return "%s does not take %s; it takes %s" % (action, ", ".join(strange), ", ".join(_TAKES[action]) or "nothing") if strange else None
+
+
 def _one_call(inside: Any, beside: Dict[str, Any], settings: Dict[str, Any]) -> Tuple[Dict[str, Any], Optional[str]]:
     """The call's fields from both places, and why it is refused.
 
@@ -436,6 +448,7 @@ class ConnectorSheetWriteBlock(UniversalBlock):
     layer = 3
     tags = ["connector", "sheet", "records", "egress"]
     requires: List[str] = []
+    server_words = ()  # a word it does not know is refused, the server's too
 
     default_config: Dict[str, Any] = {
         "provider": "google_sheets",
@@ -483,6 +496,7 @@ class ConnectorSheetWriteBlock(UniversalBlock):
                 data=spans_payload([]),
             ).to_dict()
 
+        refusal = refusal or _strange(action, payload, self.default_config)
         if refusal is not None:
             if _ACTIONS_EGRESS[action]:
                 target = (params or {}).get("target", payload.get("target"))

@@ -1,6 +1,6 @@
 {
   "acceptance": [],
-  "description": "Writes clashes as a BCF 2.1 zip: for each a topic with title, author and figures, its severity as the priority, and a camera that looks at the clash. A clash without a severity is written without a priority and named in the answer. A snapshot is written only when a PNG is given. Nothing is written for an empty list or for a clash without a place.",
+  "description": "Writes clashes as a BCF 2.1 zip: for each a topic with title, author and figures, its severity as the priority, and a camera that looks at the clash. A clash without a severity is written without a priority and named in the answer. A snapshot is written only when a PNG is given. Nothing is written for an empty list or for a clash without a place. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "6ded24d87bb11fbb5fc7401a26e300b5ea955635959a436c18f9ef30cac1dacd",
     "bcfwrite/__init__.py": "0a1465d34ffb878a1176309b8c553b1c78c5704c269d7c8287efb79c2546c16e",

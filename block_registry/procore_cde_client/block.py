@@ -26,8 +26,9 @@ __all__ = ["NEEDS", "ProcoreReader", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``action``, ``project_id`` and ``document_id``, by name or as a record under ``input``."""
-    given = kwargs.get("input")
+    """One call: ``action``, ``project_id`` and ``document_id``, by name or as a record under ``input``. What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    given = kwargs.pop("input", None)
     if isinstance(given, str):
         try:
             given = json.loads(given)
@@ -35,4 +36,4 @@ def run(**kwargs: Any) -> dict[str, Any]:
             pass
     if given is not None and not isinstance(given, dict):
         return {"status": "error", "error": f"input must be an object, not {type(given).__name__}; give {{'action': ..., 'project_id': ...}}"}
-    return ProcoreReader().ask({**kwargs, **(given or {})})
+    return ProcoreReader().ask(given, kwargs)

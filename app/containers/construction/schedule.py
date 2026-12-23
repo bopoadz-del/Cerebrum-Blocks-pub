@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from . import sheet_schedule
-from .helpers import one_call
+from .helpers import handed_on, one_call
 
 logger = logging.getLogger(__name__)
 
@@ -1111,7 +1111,7 @@ class ConstructionScheduleMixin:
         block = self._resolve_block("primavera_parser")
         if block is None:
             return {"status": "error", "error": "primavera_parser block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     _WBS_TEMPLATES: Dict[str, List[Tuple[str, List[Tuple[str, List[Tuple[str, int, List[str], bool]]]]]]] = {
         "data_center": [
             ("Site Preparation", [

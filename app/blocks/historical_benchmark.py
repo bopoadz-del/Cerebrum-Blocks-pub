@@ -12,9 +12,19 @@ import os
 from typing import Any, Dict
 
 from app.core.universal_base import UniversalBlock
-from block_registry.historical_benchmark.kunitrates import load_location_factors, look_up
+from block_registry.historical_benchmark.kunitrates import (
+    SAME,
+    TAKES,
+    NotOneCall,
+    load_location_factors,
+    look_up,
+    one_call,
+)
 
 __all__ = ["HistoricalBenchmarkBlock", "load_location_factors"]
+#: The settings and the figures that ``record`` hands on to the learning_engine block.
+_SETTINGS = ("promotion_mae_threshold", "min_samples_for_training")
+_RECORD = ("correction_data", "formula_id", "predicted", "actual", *_SETTINGS)
 
 
 class HistoricalBenchmarkBlock(UniversalBlock):
@@ -24,6 +34,8 @@ class HistoricalBenchmarkBlock(UniversalBlock):
     layer = 2
     tags = ["construction", "cost", "benchmark", "unit-rates"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *_RECORD, *(name for names in SAME for name in names))
 
     def _learning_engine(self) -> Any:
         """The one engine every sample goes to: with the storage this block was given, or the platform's own. A new one for
@@ -38,13 +50,20 @@ class HistoricalBenchmarkBlock(UniversalBlock):
         return self._own_engine
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
         if isinstance(input_data, str) and not input_data.lstrip().startswith("{"):
             input_data = {"item": input_data}
         input_data, refusal = self.input_object(input_data, "give {'item': 'concrete', 'location': ...}")
         if refusal:
             return {"status": "error", "error": refusal}
-        action = params.get("action") or input_data.get("action") or "lookup"
+        try:
+            given = one_call(input_data, params, (*TAKES, *_RECORD), SAME)
+            correction = given.get("correction_data", {})
+            if isinstance(correction, dict):  # a figure of the sample may stand in it or beside it, and is one figure
+                correction = one_call(correction, {k: given[k] for k in ("formula_id", "predicted", "actual") if k in given})
+        except NotOneCall as exc:
+            return {"status": "error", "error": str(exc)}
+        action = given.get("action", "lookup")
         if action not in ("lookup", "record"):
             return {"status": "error", "error": f"Unknown action: {action}. Use: lookup, record"}
 
@@ -52,16 +71,9 @@ class HistoricalBenchmarkBlock(UniversalBlock):
             # Delegate to the learning engine's real correction path — a
             # recorded sample must actually land in the credibility ledger,
             # not return a vacuous success.
-            correction = input_data.get("correction_data") or {}
             if not isinstance(correction, dict):
                 return {"status": "error", "action": "record", "error": "correction_data must be a record"}
-            formula_id = (
-                correction.get("formula_id")
-                or input_data.get("formula_id")
-                or params.get("formula_id")
-            )
-            predicted = correction.get("predicted", input_data.get("predicted"))
-            actual = correction.get("actual", input_data.get("actual"))
+            formula_id, predicted, actual = (correction.get(name) for name in ("formula_id", "predicted", "actual"))
             if not formula_id or predicted is None or actual is None:
                 return {
                     "status": "error",
@@ -89,7 +101,7 @@ class HistoricalBenchmarkBlock(UniversalBlock):
                             "actual": actual,
                         },
                     },
-                    params,
+                    {name: given[name] for name in _SETTINGS if name in given},
                 )
                 if result.get("status") == "success" and type(getattr(engine, "_store", None)).__name__ == "MemoryLearningStore":
                     result["saved"] = False
@@ -103,5 +115,5 @@ class HistoricalBenchmarkBlock(UniversalBlock):
                              f"{type(exc).__name__}: {exc}",
                 }
 
-        asked = {name: params.get(name) or input_data.get(name) for name in ("item", "location", "unit", "project_type")}
+        asked = {name: given.get(name) for name in ("item", "location", "unit", "project_type")}
         return look_up(**asked, factors_path=self.config.get("location_factors_path") or os.environ.get("LOCATION_FACTORS_PATH"))

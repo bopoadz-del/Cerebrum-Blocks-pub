@@ -8,7 +8,15 @@ import logging
 from typing import Any, Dict
 
 from app.core.universal_base import UniversalBlock
-from block_registry.spec_analyzer.kspecread import answer, no_text, read_pdf, wrong_input
+from block_registry.spec_analyzer.kspecread import (
+    SAME,
+    TAKES,
+    answer,
+    gather,
+    no_text,
+    read_pdf,
+    wrong_input,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +33,8 @@ class SpecAnalyzerBlock(UniversalBlock):
     # When the text layer comes back below the threshold, _extract_text falls
     # back to OCR via the wired dep — mirroring document_engine.
     requires = ["ocr"]
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *(name for names in SAME for name in names))
 
     default_config = {
         "max_pages": 100,
@@ -58,11 +68,12 @@ class SpecAnalyzerBlock(UniversalBlock):
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        file_path = data.get("file_path") if data.get("file_path") is not None else params.get("file_path")
-        text = data.get("text") or data.get("input") or (input_data if isinstance(input_data, str) else "")
-        max_pages = params.get("max_pages", self.config.get("max_pages", 100))
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        given, refusal = gather(input_data, params)
+        if refusal:
+            return refusal
+        file_path, text = given.get("file_path"), given.get("text", "")
+        max_pages = given.get("max_pages", self.config.get("max_pages", 100))
         wrong = wrong_input(file_path, text, max_pages)
         if wrong:
             return wrong

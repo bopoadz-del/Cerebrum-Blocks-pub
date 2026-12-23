@@ -27,8 +27,9 @@ __all__ = ["answer", "list_rules", "load_rules", "recommend", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``variance_data`` and the settings on the card, by name or as a record under ``input``."""
-    given = kwargs.get("input")
+    """One call: ``variance_data`` and the settings on the card, by name or as a record under ``input``. What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    given = kwargs.pop("input", None)
     if given is not None and not isinstance(given, dict):
         return {"status": "error", "error": f"input must be a record with variance_data, not {type(given).__name__}"}
-    return answer({**kwargs, **(given or {})}, {}, os.environ.get("RECOMMENDATION_RULES_PATH", ""))
+    return answer(given, kwargs, os.environ.get("RECOMMENDATION_RULES_PATH", ""))

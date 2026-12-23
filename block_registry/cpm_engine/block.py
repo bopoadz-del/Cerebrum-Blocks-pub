@@ -35,9 +35,9 @@ __all__ = ["answer", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One ``action`` with its inputs, in ``input`` or beside it. A refusal is raised with its reason."""
-    given = kwargs.pop("input", None)
-    out = answer({**kwargs, **{k: v for k, v in (given if isinstance(given, dict) else {}).items() if v is not None}})
+    """One ``action`` with its inputs, in ``input`` or beside it. What a request sent goes in ``input``; what stands beside
+    it is the product's word, and where the two differ the call is refused. A refusal is raised with its reason."""
+    out = answer(kwargs.pop("input", None), kwargs)
     if out["status"] != "ok":
         raise RuntimeError(out["error"])
     return out

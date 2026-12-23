@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Reads a specification, a text or a PDF with a text layer: strengths with their unit and direction (f'c, fy, MPa, psi, ksi, N/mm2, kg/cm2), grades and classes, the standards it names with part and year, materials and duties. What a sentence rules out (shall not be Grade 40) is listed apart and never among what is asked for; what can be read two ways is listed as not read, with the reason. What a grade or a standard means is given for the common ones only. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first.",
+  "description": "Reads a specification, a text or a PDF with a text layer: strengths with their unit and direction (f'c, fy, MPa, psi, ksi, N/mm2, kg/cm2), grades and classes, the standards it names with part and year, materials and duties. What a sentence rules out (shall not be Grade 40) is listed apart and never among what is asked for; what can be read two ways is listed as not read, with the reason. What a grade or a standard means is given for the common ones only. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1ecba21547d6cf03a2c3f346923c24e7edb65f1476d08c16eeab138e563110be",
     "block.json": "ca23051d3d48ee9888bb4edaacd780c3629b1bc6ad5f02897dea8326b128bd9c",

@@ -4,7 +4,13 @@ import asyncio
 from typing import Any, ClassVar
 
 from app.core.universal_base import UniversalBlock
-from block_registry.migration.kmigration import ACTIONS, Migrations, act
+from block_registry.migration.kmigration import (
+    ACTIONS,
+    Migrations,
+    Refused,
+    act,
+    gather,
+)
 
 
 class MigrationBlock(UniversalBlock):
@@ -14,6 +20,7 @@ class MigrationBlock(UniversalBlock):
     version = "2.0.0"
     description = "Applies numbered SQL or Python steps to a SQLite file: a checked copy before every change, all of them or none, and a record in the file itself."
     requires: ClassVar = []
+    server_words: ClassVar = ()  # a word it does not know is refused, the server's too
     layer = 0  # Infrastructure - must initialize early
     tags: ClassVar = ["infra", "database", "devops", "migrations"]
     default_config: ClassVar = {  # where the files are is the operator's to say, never a caller's
@@ -37,8 +44,13 @@ class MigrationBlock(UniversalBlock):
         return Migrations(database, steps, self.config.get("copies_dir"), self.config.get("migration_table"))
 
     async def process(self, input_data: Any, params: dict | None = None) -> dict:
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
-        out = await asyncio.to_thread(act, self._open, action, input_data)
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        try:
+            action, given = gather(input_data, params)
+        except Refused as error:
+            out = {"status": error.status, "error": str(error)}
+        else:
+            out = await asyncio.to_thread(act, self._open, action, given)
         if out["status"] == "ok":
             return out
         return {**out, "status": "error", "error_kind": "unavailable" if out["status"] == "unavailable" else "input"}

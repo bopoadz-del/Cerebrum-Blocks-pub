@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 from app.core.universal_base import UniversalBlock
-from block_registry.primavera.kprimavera.engine import answer
+from block_registry.primavera.kprimavera.engine import TAKES, answer
 
 
 class CpmEngineBlock(UniversalBlock):
@@ -29,6 +29,8 @@ class CpmEngineBlock(UniversalBlock):
     layer = 3
     tags: ClassVar[list[str]] = ["construction", "schedule", "cpm", "critical-path", "primavera"]
     requires: ClassVar[list[str]] = ["primavera"]
+    server_words: ClassVar[tuple[str, ...]] = ()  # a word it does not know is refused, the server's too
+    takes: ClassVar[tuple[str, ...]] = ("action", *dict.fromkeys(name for names in TAKES.values() for name in names))
 
     default_config: ClassVar[dict[str, Any]] = {}
 
@@ -42,6 +44,5 @@ class CpmEngineBlock(UniversalBlock):
     }
 
     async def process(self, input_data: Any, params: dict | None = None) -> dict:
-        data = input_data if isinstance(input_data, dict) else {}
-        # what the call says itself wins over the parameters beside it
-        return answer({**(params or {}), **{k: v for k, v in data.items() if v is not None}})
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        return answer(input_data, params)

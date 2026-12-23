@@ -8,6 +8,7 @@ from dataclasses import asdict
 from typing import Any
 
 from .errors import Refused, WhatsAppError
+from .onecall import NotOneCall, one_call
 from .whatsapp import RECEIVES, SENDS, WhatsApp
 
 _SAVE = ("Nothing of this is marked as seen yet. Save the messages and statuses, each under its message_id, then call the action saved with this "
@@ -53,6 +54,18 @@ ACTIONS = {
     "media": _media,
     "status": _status,
 }
+
+
+def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
+    """``(action, fields)`` of a call. ``inside`` is the input, which may be what a request sent; ``beside`` is what the product
+    says. Where the two differ the call is refused."""
+    if inside is not None and not isinstance(inside, dict):
+        raise Refused("the input has to be an object with an action")
+    try:
+        given = one_call(inside, beside)
+    except NotOneCall as exc:
+        raise Refused(str(exc)) from None
+    return given.pop("action", None), given
 
 
 def act(whatsapp: Any, action: Any, given: Any) -> dict[str, Any]:

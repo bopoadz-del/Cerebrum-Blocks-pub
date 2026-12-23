@@ -17,6 +17,7 @@ from urllib.parse import quote
 
 import httpx
 
+from app.core.one_call import NotOneCall, one_call
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import INPUT, UNAVAILABLE, BlockUnavailable, error_kind
 
@@ -83,6 +84,11 @@ async def _get_access_token() -> str:
     )
 
 
+TAKES = ("operation", "query", "folder_id", "file_id", "limit", "access_token")
+#: Names of one field: the Store puts a bare text under ``text``, and every other block calls its operation an action.
+SAME = (("query", "text", "input", "url"), ("operation", "action"))
+
+
 class OneDriveBlock(UniversalBlock):
     """OneDrive: list, read, download files via Microsoft Graph"""
 
@@ -92,6 +98,8 @@ class OneDriveBlock(UniversalBlock):
     layer = 4
     tags = ["integration", "storage", "cloud", "microsoft"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *(name for names in SAME for name in names))
 
     ui_schema = {
         "input": {
@@ -111,24 +119,24 @@ class OneDriveBlock(UniversalBlock):
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
         if input_data is not None and not isinstance(input_data, (str, dict)):
             return {"status": "error", "error": f"The input must be text or a record, not {type(input_data).__name__}"}
-        data = input_data if isinstance(input_data, dict) else {"text": input_data or ""}
-
-        def setting(name: str, default: Any = None) -> Any:
-            value = data.get(name)
-            if value is None:
-                value = params.get(name)
-            return default if value is None else value
+        # params is what the program says, the input may be what a request sent; where they differ it is refused
+        try:
+            data = one_call({"text": input_data} if isinstance(input_data, str) else input_data, params, TAKES, SAME)
+        except NotOneCall as exc:
+            return {"status": "error", "error": str(exc)}
+        setting = data.get
 
         operation = setting("operation", "list")
-        query = data.get("query") or data.get("text") or ""
+        query = data.get("query") or ""
         if not isinstance(query, str):
             return {"status": "error", "error": f"The search text or file id must be text, not {type(query).__name__}"}
         if query and not query.strip():
             return {"status": "error", "error": "The search text or file id is only spaces"}
         query = query.strip()
+        if operation == "download" and query and setting("file_id") not in (None, "", query):
+            return {"status": "error", "operation": operation, "error": "the text and file_id name two different files; give one"}
 
         # ── Auth / status ─────────────────────────────────────────────────────
         if operation in ("auth", "status"):

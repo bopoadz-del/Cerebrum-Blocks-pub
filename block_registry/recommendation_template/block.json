@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Judges measured rows and lists the findings, the gravest first: cost against a benchmark (variance_pct), delay_days, test_result, risk_level and carbon_kgco2e. Each finding names the limit it is past; the limits are the block's own, from no standard, and list_rules gives them. What to do is said by your rules file (RECOMMENDATION_RULES_PATH), for its own findings and for the built-in ones, or left to a person: no step is built in. A row without a figure is named as not judged, and a rules file that is missing or cannot be applied is told. Needs only Python.",
+  "description": "Judges measured rows and lists the findings, the gravest first: cost against a benchmark (variance_pct), delay_days, test_result, risk_level and carbon_kgco2e. Each finding names the limit it is past; the limits are the block's own, from no standard, and list_rules gives them. What to do is said by your rules file (RECOMMENDATION_RULES_PATH), for its own findings and for the built-in ones, or left to a person: no step is built in. A row without a figure is named as not judged, and a rules file that is missing or cannot be applied is told. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "7a23ba30702767164e150257938996b3d16b3711b078f98da8cbdbe3e93d1073",
     "block.json": "8bb04a394cf28831c39f388d9dc0802af27a86c935ba0714a739b77ef8b1b712",

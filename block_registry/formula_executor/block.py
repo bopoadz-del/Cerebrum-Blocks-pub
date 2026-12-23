@@ -21,11 +21,23 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from kformulas import ask, calculate, describe, list_formulas, nearest
+from kformulas import (
+    NotOneCall,
+    ask,
+    calculate,
+    describe,
+    gather,
+    list_formulas,
+    nearest,
+)
 
 __all__ = ["calculate", "describe", "list_formulas", "nearest", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``formula_key`` and ``input_values``, or ``operation`` ``list`` or ``describe``."""
-    return ask(kwargs.get("input", kwargs))
+    """One call: ``formula_key`` and ``input_values``, or ``operation`` ``list`` or ``describe``. What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    try:
+        return ask(gather(kwargs.pop("input", None), kwargs))
+    except NotOneCall as exc:
+        return {"status": "error", "error": str(exc)}

@@ -4,7 +4,7 @@ Files only: nothing here talks to a Primavera server. The working week, the holi
 the caller's or the file's own; none is assumed.
 """
 
-from .actions import ACTIONS, answer
+from .actions import ACTIONS, answer, ask
 from .models import (
     Activity,
     CPMInput,
@@ -25,5 +25,5 @@ from .network import CircularDependencyError, compute_cpm
 __all__ = [
     "ACTIONS", "Activity", "CPMInput", "CPMOutput", "CPMResult", "CircularDependencyError", "Dependency",
     "DependencyType", "GanttBar", "HistogramPeriod", "Refused", "ResourceAssignment", "ResourceHistogram",
-    "WorkCalendar", "WorkingWeekError", "answer", "compute_cpm",
+    "WorkCalendar", "WorkingWeekError", "answer", "ask", "compute_cpm",
 ]

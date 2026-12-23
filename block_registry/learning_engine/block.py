@@ -33,6 +33,7 @@ __all__ = ["FileLearningStore", "LearningEngine", "MemoryLearningStore", "run"]
 def run(**kwargs: Any) -> dict[str, Any]:
     """One call. ``input`` holds the request (or its fields are given as they are). ``store_path``, a file, or
     ``storage_backend``, a store, is where it is kept: the program names it, a name inside ``input`` is not followed.
+    What stands beside ``input`` is the product's word: where the request says otherwise the call is refused.
     Without one this call has a memory of its own, and what it records is gone with it: ``saved`` is false."""
     store, path = kwargs.pop("storage_backend", None), kwargs.pop("store_path", None)
     if store is None and path is not None:
@@ -40,11 +41,10 @@ def run(**kwargs: Any) -> dict[str, Any]:
             store = FileLearningStore(path)
         except ValueError:
             return {"status": "error", "error": "store_path must be the path of a file"}
-    request = kwargs.get("input", kwargs)
-    params = {name: value for name, value in kwargs.items() if name != "input"}
+    request = kwargs.pop("input", None)
 
     def work() -> dict[str, Any]:
-        return asyncio.run(LearningEngine(store).process(request, params))
+        return asyncio.run(LearningEngine(store).process(request, kwargs))
 
     try:
         asyncio.get_running_loop()

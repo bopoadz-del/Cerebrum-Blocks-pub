@@ -26,7 +26,7 @@
     "max_cpu_time": 5,
     "max_memory_mb": 512
   },
-  "description": "Runs a caller's Python, JavaScript or one listed command in the separate sandbox runner (SANDBOX_RUNNER_URL), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither it refuses, at every level; level isolated takes the runner only. The runner has Python's own library only. A time limit always holds. The check for risky calls before a run catches the careless only.",
+  "description": "Runs a caller's Python, JavaScript or one listed command in the separate sandbox runner (SANDBOX_RUNNER_URL), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither it refuses, at every level; level isolated takes the runner only. The runner has Python's own library only. A time limit always holds. The check for risky calls before a run catches the careless only. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "cc9748d271e7546b80312968cbb759f7a8ed62806787691e9d8ee0ba637a85da",

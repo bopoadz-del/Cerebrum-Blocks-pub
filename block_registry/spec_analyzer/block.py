@@ -20,14 +20,13 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from kspecread import analyse, lookup_grade, lookup_standard, read_spec
+from kspecread import analyse, gather, lookup_grade, lookup_standard, read_spec
 
 __all__ = ["analyse", "lookup_grade", "lookup_standard", "read_spec", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``input`` is the text, or a record with ``text`` or ``file_path``; ``max_pages`` is for a PDF."""
-    given = kwargs.get("input")
-    given = {**kwargs, **given} if isinstance(given, dict) else {**kwargs, **({"text": given} if given is not None else {})}
-    path = given.get("file_path")
-    return analyse(path, given.get("text"), given["max_pages"] if given.get("max_pages") is not None else 100)
+    """One call: ``input`` is the text, or a record with ``text`` or ``file_path``; ``max_pages`` is for a PDF. What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    given, refusal = gather(kwargs.pop("input", None), kwargs)
+    return refusal or analyse(given.get("file_path"), given.get("text"), given.get("max_pages", 100))

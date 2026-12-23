@@ -434,8 +434,10 @@ async def test_the_store_answers_as_the_folder_does(primavera):
 
     door = PrimaveraBlock()
     assert await door.process({"action": "critical_path", "content": yard_xer()}, {}) == primavera.critical_path(content=yard_xer())
-    envelope = await door.execute({"content": yard_xer(data_date="2026-03-08 07:00")}, {"action": "look_ahead", "weeks": 1, "session_id": "s"})
+    envelope = await door.execute({"content": yard_xer(data_date="2026-03-08 07:00")}, {"action": "look_ahead", "weeks": 1})
     assert envelope["status"] == "success" and envelope["result"]["count"] == 5
+    strange = await door.execute({"content": yard_xer(data_date="2026-03-08 07:00")}, {"action": "look_ahead", "weeks": 1, "session_id": "s"})
+    assert strange["status"] == "error" and "session_id" in strange["result"]["error"]
     for nothing in ({}, None, 12345, {"text": "  "}, {"action": "critical_path"}, {"action": "build", "rows": []}):
         envelope = await door.execute(nothing, {})
         assert envelope["status"] == "error" and envelope["result"]["error"], nothing

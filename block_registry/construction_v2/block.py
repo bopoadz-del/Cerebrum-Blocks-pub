@@ -19,15 +19,12 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from ksitetext import KINDS, analyse, contract_sums, read_quantities
+from ksitetext import KINDS, analyse, ask, contract_sums, read_quantities
 
 __all__ = ["KINDS", "analyse", "contract_sums", "read_quantities", "run"]
 
-_SETTINGS = {"analysis_type": "kind", "max_measurements": "most", "extract_measurements": "measurements",
-             "extract_quantities": "quantities", "extract_materials": "materials", "include_raw": "raw"}
-
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``input`` is the text, or a record with ``text``; the rest are the settings on the card."""
-    settings = {_SETTINGS[k]: v for k, v in kwargs.items() if k in _SETTINGS and v is not None}
-    return analyse(kwargs["input"] if "input" in kwargs else kwargs.get("text"), **settings)
+    """One call: ``input`` is the text, or a record with ``text``; the rest are the settings on the card. What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    return ask(kwargs.pop("input", None), kwargs)

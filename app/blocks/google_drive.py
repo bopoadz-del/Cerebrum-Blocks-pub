@@ -8,6 +8,7 @@ from typing import Any, Dict
 
 from app.core.universal_base import UniversalBlock
 from block_registry.google_drive.kgdrive import DriveReader, signin
+from block_registry.google_drive.kgdrive.drive import SAME, TAKES
 
 _auth_mode = signin.auth_mode
 _get_access_token = signin.get_access_token
@@ -24,6 +25,8 @@ class GoogleDriveBlock(DriveReader, UniversalBlock):
     layer = 4
     tags = ["integration", "storage", "cloud", "google"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *(name for names in SAME for name in names))
 
     ui_schema = {
         "input": {

@@ -27,9 +27,10 @@ __all__ = ["DriveError", "DriveReader", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``operation`` auth, list, walk or download, with the settings on the card. Also from inside a running loop."""
-    settings = {k: v for k, v in kwargs.items() if k != "input"}
-    asked = DriveReader().process(settings if kwargs.get("input") is None else kwargs["input"], settings)
+    """One call: ``operation`` auth, list, walk or download, with the settings on the card. Also from inside a running loop.
+    What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    asked = DriveReader().process(kwargs.pop("input", None), kwargs)
     try:
         asyncio.get_running_loop()
     except RuntimeError:

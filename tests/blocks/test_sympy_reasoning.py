@@ -112,7 +112,8 @@ def test_a_threshold_is_read_and_a_wrong_one_refused():
     given = {"boq_data": BILL, "historical_benchmarks": BENCHMARKS}
     assert _run(given, {"variance_threshold_pct": 5})["high_variance_count"] == 1
     assert [v["severity"] for v in _run(given, {"variance_threshold_pct": 5})["variances"]] == ["critical", "medium"]
-    for wrong in (-1, "wide", None, True):
+    assert _run(given, {"variance_threshold_pct": None}) == _run(given)  # None is nothing said
+    for wrong in (-1, "wide", True):
         assert _run(given, {"variance_threshold_pct": wrong})["status"] == "error"
 
 

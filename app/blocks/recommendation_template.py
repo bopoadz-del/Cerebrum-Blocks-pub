@@ -8,7 +8,7 @@ import os
 from typing import Any, Dict
 
 from app.core.universal_base import UniversalBlock
-from block_registry.recommendation_template.kadvise import answer
+from block_registry.recommendation_template.kadvise import SAME, TAKES, answer
 
 
 class RecommendationTemplateBlock(UniversalBlock):
@@ -18,6 +18,8 @@ class RecommendationTemplateBlock(UniversalBlock):
     layer = 3
     tags = ["domain", "construction", "recommendations", "analytics", "reporting"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *(name for names in SAME for name in names))
 
     default_config = {
         "max_recommendations": 20,
@@ -50,4 +52,4 @@ class RecommendationTemplateBlock(UniversalBlock):
         if refusal:
             return {"status": "error", "error": refusal}
         rules_path = os.environ.get(self.config.get("custom_rules_env") or "RECOMMENDATION_RULES_PATH", "")
-        return answer(data, params or {}, rules_path, self.config.get("max_recommendations", 20), self.config.get("include_action_items", True))
+        return answer(data, params, rules_path, self.config.get("max_recommendations", 20), self.config.get("include_action_items", True))

@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.core.universal_base import UniversalBlock
-from block_registry.vdc_clash_detection.boxclash import detect, intersection
+from block_registry.vdc_clash_detection.boxclash import TAKES, ask, detect, intersection
 
 __all__ = ["VdcClashDetectionBlock", "intersection"]
 
@@ -21,6 +21,8 @@ class VdcClashDetectionBlock(UniversalBlock):
     layer = 2
     tags = ["vdc", "bim", "clash"]
     default_config: dict[str, Any] = {}
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = TAKES
     ui_schema = {
         "input": {"type": "json"},
         "output": {"type": "json"},
@@ -32,9 +34,6 @@ class VdcClashDetectionBlock(UniversalBlock):
         data, refused = self.input_object(input_data, 'give {"elements": [{"id", "element_type", "discipline", "min", "max"}, ...]}')
         if refused:
             return {"status": "error", "error": refused}
-        action = (params or {}).get("action") or data.get("action") or "detect"
-        if action != "detect":
-            return {"status": "error", "error": f"Unknown action: {action!r}. The only one is detect."}
-        return detect(data.get("elements"))
+        return ask(data, params)
 
     detect = staticmethod(detect)

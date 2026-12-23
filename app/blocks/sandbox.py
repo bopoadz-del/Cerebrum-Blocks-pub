@@ -6,6 +6,7 @@ reach what the server can, though it is given none of the server's secrets and i
 it is refused, whatever the level. ``level: isolated`` takes the runner only, also where the setting is on.
 See app/core/sandbox.py.
 """
+from app.core.one_call import NotOneCall, one_call
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import UNAVAILABLE
 from app.core.sandbox import NOT_RUN, end_process, in_process_allowed, refusal, run_here, runner_url
@@ -94,10 +95,26 @@ class SandboxBlock(UniversalBlock):
         self.initialized = True
         return True
     
+    #: What each action takes.
+    FIELDS = {
+        "execute": ("code", "language", "inputs", "policy", "level"), "validate_code": ("code", "language"),
+        "create_policy": ("name", "max_memory_mb", "max_cpu_time", "allowed_modules"), "wrap_block": ("block_name", "policy"),
+        "get_stats": (), "check_safety": ("code", "language"),
+    }
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = ("action", *dict.fromkeys(name for names in FIELDS.values() for name in names))
+
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Handle sandbox actions"""
-        input_data = input_data if isinstance(input_data, dict) else {}
-        action = (params or {}).get("action") or input_data.get("action")
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        try:
+            input_data = one_call(input_data, params, self.takes)
+        except NotOneCall as exc:
+            return {"error": str(exc)}
+        action = input_data.pop("action", None)
+        strange = [name for name in input_data if name not in self.FIELDS.get(action, input_data)] if isinstance(action, str) else []
+        if strange:
+            return {"error": f"{action} does not take {', '.join(sorted(strange))}"}
 
         if action == "execute":
             return await self._execute_sandboxed(input_data)

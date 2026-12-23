@@ -22,6 +22,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from .onecall import NotOneCall, one_call
+
 logger = logging.getLogger("kprocore")
 #: The kind of a failure that is not the caller's: no account, a service that is down.
 UNAVAILABLE = "unavailable"
@@ -190,11 +192,19 @@ class ProcoreReader:
     def post_mail(self, project_id: Any, draft: Any = None) -> dict[str, Any]:
         return _refused("read-only; post not implemented", project_id=project_id)
 
-    def ask(self, data: dict[str, Any], action: Any = None) -> dict[str, Any]:
-        """One call by the name of its ``action``."""
-        action = action or data.get("action")
+    def ask(self, inside: Any, beside: Any = None) -> dict[str, Any]:
+        """One call by the name of its ``action``. ``inside`` is the input, which may be what a request sent; ``beside`` is what
+        the product says. Where the two differ the call is refused, and so is a field its action does not take."""
+        try:
+            data = one_call(inside, beside)
+        except NotOneCall as exc:
+            return _refused(str(exc))
+        action = data.pop("action", None)
         if not isinstance(action, str) or action not in NEEDS:
             return _refused(f"{'action is required' if not action else f'Unknown action: {action}'}. Use: {', '.join(NEEDS)}")
         given = {name: data.get(name) for name in NEEDS[action]}
         bad = next((refusal for name, value in given.items() if (refusal := bad_id(name, value))), None)
+        strange = sorted(str(k)[:60] for k in data if k not in NEEDS[action])
+        if not bad and strange and not action.startswith("post_"):  # those refuse whatever they are given
+            return _refused(f"{action} does not take {', '.join(strange)}; it takes {', '.join(NEEDS[action])}")
         return bad or getattr(self, "post_mail" if action == "post_rfi" else action)(**{k: str(v) for k, v in given.items()})

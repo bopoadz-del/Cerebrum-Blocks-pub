@@ -21,17 +21,12 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from kunitrates import RATES, look_up
+from kunitrates import RATES, ask, look_up
 
 __all__ = ["RATES", "look_up", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``item``, ``unit`` and ``location``, by name or as a record under ``input``."""
-    given = kwargs.get("input")
-    if given is not None and not isinstance(given, (str, dict)):
-        return {"status": "error", "action": "lookup", "error": f"the input must be the item's name or a record, not {type(given).__name__}"}
-    given = {**kwargs, **(given if isinstance(given, dict) else {} if given is None else {"item": given})}
-    if given.get("action") not in (None, "lookup"):
-        return {"status": "error", "error": "this block looks rates up; a sample of a real price is kept by the learning_engine block"}
-    return look_up(given.get("item"), given.get("location"), given.get("unit"), given.get("project_type"), os.environ.get("LOCATION_FACTORS_PATH"))
+    """One call: ``item``, ``unit`` and ``location``, by name or as a record under ``input``. What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    return ask(kwargs.pop("input", None), kwargs, os.environ.get("LOCATION_FACTORS_PATH"))

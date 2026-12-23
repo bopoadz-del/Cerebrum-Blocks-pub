@@ -231,7 +231,8 @@ def test_a_save_without_an_id_or_a_place_is_refused(fake, file_id, path):
 
 
 def test_no_caller_of_the_block_can_name_a_path_to_write():
-    assert "Unknown operation" in _ask("plan", operation="save", path="x")["error"]
+    assert "Unknown operation" in _ask("plan", operation="save")["error"]
+    assert "'path'" in _ask("plan", operation="download", path="x")["error"]
 
 
 # ── Refusals, before any request ─────────────────────────────────────────────

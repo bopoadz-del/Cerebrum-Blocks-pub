@@ -33,12 +33,17 @@ from kodata import (
     Sap,
     ServiceError,
     act,
+    gather,
 )
 
 __all__ = ["ACTIONS", "Answer", "NotSetUp", "OData", "ODataError", "Refused", "Sap", "ServiceError", "act", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One reading from the SAP the environment names: ``run(action="list_gl_accounts", top=20)``."""
-    given = kwargs.get("input", {k: v for k, v in kwargs.items() if k != "action"})
-    return act(Sap(), kwargs.get("action") or (given.get("action") if isinstance(given, dict) else None), given)
+    """One reading from the SAP the environment names: ``run(action="list_gl_accounts", top=20)``. What a request sent goes in
+    ``input``; what stands beside it is the product's word, and where the two differ the call is refused."""
+    try:
+        action, given = gather(kwargs.pop("input", None), kwargs)
+    except Refused as error:
+        return {"status": error.status, "reason": str(error)}
+    return act(Sap(), action, given)

@@ -8,6 +8,7 @@ from typing import Any
 
 from .errors import MigrationError, Refused, StepFailed
 from .migrations import Migrations
+from .onecall import NotOneCall, one_call
 
 
 def _migrate(m: Migrations, to_version: Any = None, dry_run: Any = False) -> dict[str, Any]:
@@ -36,6 +37,18 @@ ACTIONS: dict[str, Callable[..., dict[str, Any]]] = {
     "force_version": lambda m, to_version=None: m.adopt(to_version),
     "create_migration": lambda m, name=None, kind="sql": {"created": m.new_step(name, kind).name},
 }
+
+
+def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
+    """``(action, fields)`` of a call. ``inside`` is the input, which may be what a request sent; ``beside`` is what the product
+    says. Where the two differ the call is refused."""
+    if inside is not None and not isinstance(inside, dict):
+        raise Refused("the input has to be an object with an action")
+    try:
+        given = one_call(inside, beside)
+    except NotOneCall as exc:
+        raise Refused(str(exc)) from None
+    return given.pop("action", None), given
 
 
 def act(opens: Callable[[], Migrations], action: Any, given: Any) -> dict[str, Any]:

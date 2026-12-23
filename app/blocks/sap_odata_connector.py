@@ -4,7 +4,14 @@ import asyncio
 from typing import Any, ClassVar
 
 from app.core.universal_base import UniversalBlock
-from block_registry.sap_odata_connector.kodata import ACTIONS, SETTINGS, Sap, act
+from block_registry.sap_odata_connector.kodata import (
+    ACTIONS,
+    SETTINGS,
+    Refused,
+    Sap,
+    act,
+    gather,
+)
 
 
 class SapOdataConnectorBlock(UniversalBlock):
@@ -16,6 +23,7 @@ class SapOdataConnectorBlock(UniversalBlock):
     layer = 2
     tags: ClassVar = ["connector", "sap", "odata", "erp", "finance"]
     requires: ClassVar = []
+    takes: ClassVar = ("action", *dict.fromkeys(name for names in ACTIONS.values() for name in names))
     server_words: ClassVar = ()  # a word it does not know is refused, the server's too
     default_config: ClassVar = {}  # the settings of kodata by name in small letters; without one, the environment's
 
@@ -31,8 +39,13 @@ class SapOdataConnectorBlock(UniversalBlock):
         self._sap = Sap(given, client)
 
     async def process(self, input_data, params=None):
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
-        out = await asyncio.to_thread(act, self._sap, action, input_data)
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        try:
+            action, given = gather(input_data, params)
+        except Refused as error:
+            action, out = None, {"status": error.status, "reason": str(error)}
+        else:
+            out = await asyncio.to_thread(act, self._sap, action, given)
         status, reason = out.pop("status"), out.pop("reason", None)
         for key in [k for k in out if k.endswith("missing")]:
             out[key] = [name.lower() for name in out[key]]  # as this block's config names them

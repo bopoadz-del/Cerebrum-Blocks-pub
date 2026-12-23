@@ -7,7 +7,7 @@ id, and a download is not there. It is not a certified live Procore integration.
 from __future__ import annotations
 
 from app.core.universal_base import UniversalBlock
-from block_registry.procore_cde_client.kprocore import ProcoreReader
+from block_registry.procore_cde_client.kprocore import NEEDS, ProcoreReader
 
 
 class ProcoreCdeClientBlock(ProcoreReader, UniversalBlock):
@@ -22,6 +22,8 @@ class ProcoreCdeClientBlock(ProcoreReader, UniversalBlock):
     layer = 2
     tags = ["cde", "procore", "readonly"]
     default_config = {"read_only": True}
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = ("action", *dict.fromkeys(name for names in NEEDS.values() for name in names))
     ui_schema = {"input": {"type": "json"}, "output": {"type": "json"}, "params": [], "quick_actions": []}
 
     def __init__(self, hal_block=None, config=None):
@@ -32,4 +34,4 @@ class ProcoreCdeClientBlock(ProcoreReader, UniversalBlock):
         data, refusal = self.input_object(input_data, "give {'action': ..., 'project_id': ...}")
         if refusal:
             return {"status": "error", "error": refusal}
-        return self.ask({**(params or {}), **data}, (params or {}).get("action"))
+        return self.ask(data, params)

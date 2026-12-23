@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Reads OneDrive: lists the top level or a folder, searches by name, downloads a file. Each caller's own access_token opens that person's OneDrive; without one the deployment's sign-in is used, the same for every caller: ONEDRIVE_CLIENT_ID + ONEDRIVE_CLIENT_SECRET + ONEDRIVE_REFRESH_TOKEN, or ONEDRIVE_ACCESS_TOKEN.",
+  "description": "Reads OneDrive: lists the top level or a folder, searches by name, downloads a file. Each caller's own access_token opens that person's OneDrive; without one the deployment's sign-in is used, the same for every caller: ONEDRIVE_CLIENT_ID + ONEDRIVE_CLIENT_SECRET + ONEDRIVE_REFRESH_TOKEN, or ONEDRIVE_ACCESS_TOKEN. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ff686961bb4384e9735e1dcea8d19a94fa427b56d05c5b94a4948c822b531694",

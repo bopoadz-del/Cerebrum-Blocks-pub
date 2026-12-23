@@ -44,9 +44,9 @@ def _bytes(path: str) -> bytes:
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """The schedule in a file: its path in ``input`` or as ``file_path``. A refusal is raised with its reason."""
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-    out = answer(kwargs.get("input", kwargs), params, read=_bytes)
+    """The schedule in a file: its path in ``input`` or as ``file_path``. What stands beside ``input`` is the product's word,
+    and where the two differ the call is refused. A refusal is raised with its reason."""
+    out = answer(kwargs.pop("input", None), kwargs, read=_bytes)
     if out["status"] == "error":
         raise RuntimeError(out["error"])
     return out
