@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "446c25ac9d2e2bdbd02872c7a8e8b7111cfa0f26f82dbae555bf652a91c69a31",
-    "block.py": "196c2bd12646d30a3453cac4f97e8e43146a1a48bf28f32ea4a41bdc66b9fbdb"
+    "block.py": "196c2bd12646d30a3453cac4f97e8e43146a1a48bf28f32ea4a41bdc66b9fbdb",
+    "certificate.json": "526f50ce3285374f1041f8c3fa39d8d5ba8306624119c1f04a55521e8236accc"
   },
   "id": "agent_state_sync",
   "inputs": [
@@ -51,7 +52,7 @@
     }
   ],
   "requires": [],
-  "signature": "TXA83pAnGaaFMzaT8eeb9m9Cxy8io34PrreU3dhDwOVpVWrDILXRUBP1E63XSp+wRIE1BtKbSRJ1WitV9YxwDw==",
+  "signature": "EPuisl3pcV3CLRGQrbHaQdADyFHX9dFnLOk4/duHi9sW5fzdqybGy3G6IuXtv7ny2PPlZqcmcre7F/ChKQjfAw==",
   "tags": [
     "agent",
     "state-sync",

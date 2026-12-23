@@ -5,7 +5,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "6b0a47d6e272c4b3b6adee8da92a16154c62af5fa555e5635fc6e6c8ba838cfb",
-    "block.py": "df5a267a3aa44ff217ca1c9ffb0a3024383bf507f42316dd745f0fee9e366f7b"
+    "block.py": "df5a267a3aa44ff217ca1c9ffb0a3024383bf507f42316dd745f0fee9e366f7b",
+    "certificate.json": "e79fbe32b695db7db0d635ddee5166238e87aa31ec179fecd3ea34cd898bc300"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/boq_processor:latest",
@@ -77,7 +78,7 @@
     }
   ],
   "requires": [],
-  "signature": "vjfg+PuimySBS1tq+doQsgzsNFivIdaoksJf6ACdTzi4xA3NFfjaevMtlEoqjYxuLpydVymE2OFOvVXYnvrbBA==",
+  "signature": "pAielZWnA31OPwqE+DWPCFgLRK48fbCzyvGyW0867z1UUPWeWmSI7ng/B1R3Yq97u0PTQUuckdTHLCDz2NFrCw==",
   "tags": [
     "domain",
     "construction",

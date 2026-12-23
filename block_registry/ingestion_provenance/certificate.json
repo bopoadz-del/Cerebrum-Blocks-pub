@@ -1,0 +1,33 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "d420173d68b5dbeef4ebbd9a0b7bd0da5dafbab7eb1271278cb9ef6e4d78d8cc",
+  "files": [
+    "block_registry/ingestion_provenance/block.py",
+    "app/blocks/ingestion_provenance.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "ingestion_provenance",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [],
+    "passed": 10,
+    "ran": 10
+  },
+  "verdict": "pass"
+}
