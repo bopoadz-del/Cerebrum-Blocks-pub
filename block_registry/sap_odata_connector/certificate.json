@@ -1,0 +1,33 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "d5fdb0d9262b80c4bed56a4e9fdc97a68c326a90db3a5e62a3aad4beb23254c7",
+  "files": [
+    "app/blocks/sap_odata_connector.py",
+    "app/core/universal_base.py",
+    "block_registry/sap_odata_connector/block.py"
+  ],
+  "graded_at": "2026-12-23T10:46:16Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "not_run",
+    "is_real": "pass",
+    "of_its_kind": "not_run",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "sap_odata_connector",
+  "kind": "block",
+  "level": null,
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "Honest stub: the connector declares implemented:False and performs no real SAP OData calls. It refuses bad input cleanly, but exposes no keyless working surface to grade.",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [],
+    "passed": 5,
+    "ran": 5
+  },
+  "verdict": "not_run"
+}

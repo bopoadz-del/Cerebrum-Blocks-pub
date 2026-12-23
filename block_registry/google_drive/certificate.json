@@ -1,0 +1,38 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "535a98dde3f748c42358c58d9f114902cc18cafb18782348b1b11ecc568a3874",
+  "files": [
+    "app/blocks/google_drive.py",
+    "app/core/__init__.py",
+    "app/core/universal_base.py",
+    "block_registry/google_drive/block.py"
+  ],
+  "graded_at": "2026-12-23T10:46:16Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "google_drive",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "Needs Google OAuth credentials (GOOGLE_* env); graded the request-shaping and validation surface keyless."
+  ],
+  "needs_account": [
+    "Google OAuth (GOOGLE_* credentials)"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [],
+    "passed": 7,
+    "ran": 7
+  },
+  "verdict": "pass_with_limits"
+}
