@@ -9,7 +9,7 @@
     "app/core/universal_base.py",
     "app/core/block_result.py"
   ],
-  "graded_at": "2026-12-23T08:08:20Z",
+  "graded_at": "2026-12-23",
   "graded_by": "FMTAKE",
   "grading": {
     "does_its_job": "pass",
@@ -21,9 +21,7 @@
   "id": "boq_processor",
   "kind": "block",
   "level": "pilot",
-  "limits": [
-    "CSV and .xlsx fully tested; .pdf (pdfplumber) and .xls (xlrd) paths not exercised this pass"
-  ],
+  "limits": [],
   "needs_account": [],
   "packages": [
     "pandas==2.3.3",
@@ -35,12 +33,9 @@
   "schema": "store_certificate.v1",
   "tested_by": "FMTAKE",
   "testing": {
-    "not_covered": [
-      "PDF parsing (.pdf via pdfplumber) — needs a real BoQ PDF",
-      "legacy .xls parsing (via xlrd) — needs a real .xls BoQ"
-    ],
-    "passed": 8,
-    "ran": 8
+    "not_covered": [],
+    "passed": 12,
+    "ran": 12
   },
-  "verdict": "pass_with_limits"
+  "verdict": "pass"
 }
