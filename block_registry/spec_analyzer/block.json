@@ -104,7 +104,7 @@
     "blocks": [],
     "filesystem": true,
     "imports": [
-      "fitz",
+      "pymupdf",
       "sys"
     ],
     "network": false

@@ -289,7 +289,7 @@ def read_spec(text: str) -> dict[str, Any]:
 def read_pdf(path: str, most: int = 100) -> dict[str, Any]:
     """``text``, how many pages were read and are in the file, and the pages without text (a scan). ValueError for a file
     that is cut short; ImportError without pymupdf."""
-    import fitz
+    import pymupdf as fitz  # its old name prints a warning on standard output from 1.28.2 on
 
     with fitz.open(path) as doc:
         in_file = len(doc)

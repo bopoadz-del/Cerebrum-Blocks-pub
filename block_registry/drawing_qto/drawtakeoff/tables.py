@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-import fitz  # PyMuPDF
+import pymupdf as fitz
 
 from .checks import Refused
 from .pdf import is_drawn_letters, is_picture, opened, page_of, upright_turn

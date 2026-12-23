@@ -337,8 +337,8 @@ class NotificationBlock(TypedBlock):
                     "error": f"MCP dispatch failed: {e}"}
         if not isinstance(result, dict) or result_is_refusal(result):
             inner = result.get("result") if isinstance(result, dict) else None
-            reason = (inner.get("error") if isinstance(inner, dict) else None) or (
-                result.get("error") if isinstance(result, dict) else None) or "block refused the call"
+            reason = next((source[key] for source in (inner, result) if isinstance(source, dict) for key in ("error", "reason") if source.get(key)),
+                          "block refused the call")
             return {"status": "error", "channel": "mcp", "sent": False, "block": block_name,
                     "error": f"block '{block_name}' refused: {reason}", "result": result}
         return {

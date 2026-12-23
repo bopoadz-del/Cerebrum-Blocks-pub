@@ -188,6 +188,7 @@ def test_the_number_of_the_drawing_and_the_number_of_the_sheet_are_told_apart(sh
     # pairs and ranges: a range gives its two ends
     ("SEE DRAWINGS E-101 / E-102", ["E-101", "E-102"]), ("SEE DWG M-7/M-8 FOR PUMPS", ["M-7", "M-8"]), ("REFER TO DRAWINGS A-101 THRU A-104", ["A-101", "A-104"]),
     ("SEE SHEETS S-101 - S-104", ["S-101", "S-104"]), ("SEE DWGS QT-CV-410 - QT-CV-418", ["QT-CV-410", "QT-CV-418"]), ("SEE DRAWING MVP/ST/0042", ["MVP/ST/0042"]),
+    ("SEE DRAWINGS A-101..A-103", ["A-101", "A-103"]), ("REFER TO DRAWINGS M-7 ... M-9 FOR PUMPS", ["M-7", "M-9"]), ("SEE DWG A-101.. 2ND FLOOR", ["A-101"]),
     ("SEE DRAWING A-101 - 2ND FLOOR", ["A-101"]), ("SEE SHEET 5 / 7", ["5"]),
     # a detail over its sheet, and a number with no word before it that says it is a drawing's
     ("SEE DETAIL 5/A-501", ["A-501"]), ("DETAILS 2/S-301 AND 3/S-302", ["S-301", "S-302"]), ("SECTION B/S-210", ["S-210"]), ("SEE 12/K-7.02", ["K-7.02"]),

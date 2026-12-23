@@ -302,8 +302,8 @@
     "imports": [
       "PIL",
       "ezdxf",
-      "fitz",
       "numpy",
+      "pymupdf",
       "pytesseract",
       "shapely",
       "sys"
