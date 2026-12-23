@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Literal, Optional
 
+from app.core.block_package import PackageError, package_files
+
 try:
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives import serialization
@@ -250,6 +252,9 @@ class BlockSigner:
         calculation independent of the checkout's line endings. This is
         required because signatures produced on a Windows CRLF checkout must
         still verify on a Linux LF checkout, and vice versa.
+
+        A card that names a ``package`` has every file of that folder covered
+        too (``app/core/block_package.py``).
         """
         digests: Dict[str, str] = {}
 
@@ -265,7 +270,8 @@ class BlockSigner:
             canonical = _canonical_json(manifest).encode("utf-8")
             digests["block.json"] = hashlib.sha256(canonical).hexdigest().lower()
 
-        for filename in BlockSigner.SIGNED_FILES:
+        carried = package_files(block_path, manifest) if manifest is not None else []
+        for filename in (*BlockSigner.SIGNED_FILES, *carried):
             if filename == "block.json":
                 continue
             file_path = block_path / filename
@@ -398,7 +404,10 @@ class BlockVerifier:
         stored_digests: Dict[str, str] = manifest["digests"]
         # Canonical form first (LF-normalized, matching sign_block); legacy
         # raw and CRLF forms accepted for blocks signed before normalization.
-        computed_digests = BlockSigner._compute_digests(block_path, normalize_eol="\n")
+        try:
+            computed_digests = BlockSigner._compute_digests(block_path, normalize_eol="\n")
+        except PackageError as exc:
+            return {"verified": False, "publisher_id": publisher_id, "reason": str(exc)}
         digests_match = computed_digests == stored_digests
         if not digests_match:
             for legacy in (None, "\r\n"):
