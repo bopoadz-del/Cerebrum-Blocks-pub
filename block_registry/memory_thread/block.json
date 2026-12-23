@@ -22,7 +22,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e03b94407c2a7fbdf6fae5b622c904bdd210f50376d3ab04047724189cd77851",
-    "block.py": "1a74532cb49c098b871bbd2b30418ad9639de54c336034fcd65cff4121ae8e6a"
+    "block.py": "1a74532cb49c098b871bbd2b30418ad9639de54c336034fcd65cff4121ae8e6a",
+    "certificate.json": "73cd46881ef5adc1bc37a9d961bd3effda737410d59952741326d03ccc6faf6c"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/memory_thread:latest",
@@ -148,7 +149,7 @@
       "why": "memory is thread-scoped; every write, read and list names its thread"
     }
   ],
-  "signature": "4f8WTcqalPuViIvJQ+HbeylJVKa4uT4IvjRetmorJYgJhs89qZh/APxyWzNZAwW3MvCrpvQdofriamigJesGCw==",
+  "signature": "8jCxKKeZGlkBd0DPLM4/oHKkMGeKc+8FoGvx54Qme9pAZi7glIQ//aecN9u6UYsS8fsbBpmIJ2GbwnCci0WYCA==",
   "tags": [
     "memory",
     "thread",
