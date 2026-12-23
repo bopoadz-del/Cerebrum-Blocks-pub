@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
 """
-Auto-generated adapter for Cerebrum block: connector_sheet_write
-Wraps app.blocks.connector_sheet_write.ConnectorSheetWriteBlock.execute() into a synchronous run() function.
+Adapter for Cerebrum block: connector_sheet_write
+Wraps app.blocks.connector_sheet_write.ConnectorSheetWriteBlock into a synchronous run() function.
 """
 
-import sys
 import asyncio
-
-sys.path.insert(0, "/app")
-
-from app.blocks import BLOCK_REGISTRY
+from app.blocks.connector_sheet_write import ConnectorSheetWriteBlock
 
 
 def _run_async(coro):
@@ -26,11 +22,17 @@ def _run_async(coro):
 def run(**kwargs):
     """
     Execute the connector_sheet_write block.
-    Accepts keyword args matching the block's inputs/params.
+    Accepts keyword args matching the block's inputs/params, and the product's own
+    functions ``transport(provider, request)`` and ``consent(destination, input)``.
     Returns the standardized block result payload.
     """
-    block_cls = BLOCK_REGISTRY["connector_sheet_write"]
-    instance = block_cls()
+    config = {k: kwargs.pop(k) for k in ("provider", "target_allowlist") if k in kwargs}
+    transport, consent = kwargs.pop("transport", None), kwargs.pop("consent", None)
+    instance = ConnectorSheetWriteBlock(config=config)
+    if callable(transport):
+        instance.wire_transport(transport)
+    if callable(consent):
+        instance.wire_consent_hook(consent)
 
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}
@@ -39,6 +41,6 @@ def run(**kwargs):
     if envelope.get("status") == "error":
         inner = envelope.get("result", {})
         message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or f"connector_sheet_write block failed")
+        raise RuntimeError(message or "connector_sheet_write block failed")
 
     return envelope.get("result", envelope)

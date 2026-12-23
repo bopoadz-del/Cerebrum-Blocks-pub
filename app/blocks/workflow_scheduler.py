@@ -13,7 +13,7 @@ WHAT IT DOES
     schedule stands and the duplicate is reported, not stored again.
 
 ``due``       List schedules whose ``trigger_at`` is at or before a given
-    ``now`` and which have not yet fired. Reads nothing external.
+    ``now`` and which have not yet fired. A ``now`` that is no time is refused.
 
 ``fire``      Fire a due schedule by running a wired executor. **No model is in
     the execution path** — the executor is plain code. Firing is idempotent: a
@@ -23,9 +23,20 @@ WHAT IT DOES
     fired happens once and is never retried. Exactly one trace event per
     execution.
 
+    A schedule is claimed before its work runs, so two workers never run it
+    twice. If the program stops in the middle, the schedule stays ``firing``: it
+    may or may not have been done, so a person looks and then fires it again with
+    ``run_again: true``, or cancels it.
+
 ``cancel``    Mark a scheduled trigger cancelled so it will not fire.
 
 ``health``    Report store size and wiring without firing anything.
+
+WHERE IT IS KEPT
+----------------
+Give the block ``config={"store_path": "<file>"}``: the schedules live in that
+SQLite file and survive a restart. Without it they live in memory, are lost when
+the program stops, and every answer about them says ``"durable": false``.
 
 FAIL CLOSED
 -----------
@@ -37,10 +48,13 @@ success and never a fabricated execution.
 from __future__ import annotations
 
 import logging
+import sqlite3
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
 
 from app.core.block_result import BlockResult
 from app.core.universal_base import UniversalBlock
@@ -51,6 +65,7 @@ _ACTIONS = ("schedule", "due", "fire", "cancel", "health")
 
 # States a schedule moves through. Writes between them happen once each.
 _SCHEDULED = "scheduled"
+_FIRING = "firing"
 _FIRED = "fired"
 _CANCELLED = "cancelled"
 _FAILED = "failed"
@@ -188,6 +203,8 @@ class WorkflowSchedulerBlock(UniversalBlock):
         # Bounded retries for the notify/execute step only. The durable state
         # write is never retried.
         "max_notify_retries": 2,
+        # The SQLite file the schedules are kept in. None: in memory only.
+        "store_path": None,
     }
 
     ui_schema: Dict[str, Any] = {
@@ -198,13 +215,19 @@ class WorkflowSchedulerBlock(UniversalBlock):
 
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block, config)
-        # Durable store (per block instance / wired backend). In a live
-        # deployment a persistent backend is wired; the contract is the same.
-        self._store: Dict[str, Schedule] = {}
-        self._by_idem: Dict[str, str] = {}
+        path = self.config.get("store_path")
+        self._durable = bool(path)
+        if path:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(str(path) if path else ":memory:", timeout=30, check_same_thread=False, isolation_level=None)
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS workflow_schedules (number INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "trigger_at TEXT NOT NULL, payload_ref TEXT NOT NULL, idempotency_key TEXT NOT NULL UNIQUE, "
+            "state TEXT NOT NULL, attempts INTEGER NOT NULL, created_at TEXT NOT NULL, fired_at TEXT)"
+        )
         self._executor: Optional[Executor] = None
         self._trace_log: List[TraceEvent] = []
-        self._seq = 0
 
     # -- wiring -------------------------------------------------------------
 
@@ -215,7 +238,32 @@ class WorkflowSchedulerBlock(UniversalBlock):
         return [e.to_dict() for e in self._trace_log]
 
     def schedules(self) -> List[Dict[str, Any]]:
-        return [s.to_dict() for s in self._store.values()]
+        return [s.to_dict() for s in self._read()]
+
+    def close(self) -> None:
+        self._db.close()
+
+    # -- the store ----------------------------------------------------------
+
+    def _read(self, where: str = "1=1", *values: Any) -> List[Schedule]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT number, trigger_at, payload_ref, idempotency_key, state, attempts, created_at, fired_at "
+                "FROM workflow_schedules WHERE " + where + " ORDER BY number", values,
+            ).fetchall()
+        return [Schedule("sch-%d" % row[0], *row[1:]) for row in rows]
+
+    def _move(self, record: Schedule, state: str, *from_states: str, fired_at: Optional[str] = None) -> bool:
+        """Move a schedule on, only if it still is where the caller saw it."""
+        marks = ",".join("?" for _ in from_states)
+        with self._lock:
+            moved = self._db.execute(
+                "UPDATE workflow_schedules SET state=?, attempts=?, fired_at=? WHERE idempotency_key=? AND state IN (" + marks + ")",
+                (state, record.attempts, fired_at, record.idempotency_key, *from_states),
+            ).rowcount
+        if moved:
+            record.state, record.fired_at = state, fired_at
+        return bool(moved)
 
     # -- dispatch -----------------------------------------------------------
 
@@ -261,32 +309,31 @@ class WorkflowSchedulerBlock(UniversalBlock):
             return self._fail("schedule", "idempotency_key must be a non-empty string", started_at, started)
         idem = idem.strip()
 
-        # Duplicate suppression: the first schedule for a key stands.
-        if idem in self._by_idem:
-            existing = self._store[self._by_idem[idem]]
+        # One write. Duplicate suppression: the first schedule for a key stands.
+        with self._lock:
+            stored = self._db.execute(
+                "INSERT INTO workflow_schedules (trigger_at, payload_ref, idempotency_key, state, attempts, created_at) "
+                "VALUES (?,?,?,?,0,?) ON CONFLICT(idempotency_key) DO NOTHING",
+                (_parse_iso(trigger_at).isoformat(), payload_ref.strip(), idem, _SCHEDULED, _utc_now_iso()),
+            ).rowcount
+        record = existing = self._read("idempotency_key=?", idem)[0]
+        if not stored:
             self._emit_trace("schedule", {"idempotency_key": idem}, "suppressed_duplicate", started_at, started)
             return BlockResult.ok(
                 data={
                     "suppressed": True,
+                    "durable": self._durable,
                     "schedule": existing.to_dict(),
                     **spans_payload([Span("schedule", _schedule_locator(existing.schedule_id), "existing")]),
                 },
             ).to_dict()
 
-        self._seq += 1
-        schedule_id = "sch-%d" % self._seq
-        record = Schedule(
-            schedule_id=schedule_id,
-            trigger_at=_parse_iso(trigger_at).isoformat(),
-            payload_ref=payload_ref.strip(),
-            idempotency_key=idem,
-        )
-        self._store[schedule_id] = record           # one write
-        self._by_idem[idem] = schedule_id
+        schedule_id = record.schedule_id
         self._emit_trace("schedule", {"schedule_id": schedule_id}, "ok", started_at, started)
         return BlockResult.ok(
             data={
                 "suppressed": False,
+                "durable": self._durable,
                 "schedule": record.to_dict(),
                 **spans_payload([Span("schedule", _schedule_locator(schedule_id), "created")]),
             },
@@ -297,15 +344,14 @@ class WorkflowSchedulerBlock(UniversalBlock):
     def _due(self, payload: Dict[str, Any]) -> Dict:
         started = time.time()
         started_at = _utc_now_iso()
-        now = _parse_iso(payload.get("now")) or datetime.now(timezone.utc)
-        due = [
-            s for s in self._store.values()
-            if s.state == _SCHEDULED and _parse_iso(s.trigger_at) <= now
-        ]
+        now = self._now(payload)
+        if now is None:
+            return self._fail("due", "now must be an ISO-8601 time, or be left out", started_at, started)
+        due = [s for s in self._read("state=?", _SCHEDULED) if _parse_iso(s.trigger_at) <= now]
         spans = [Span("schedule", _schedule_locator(s.schedule_id), "due") for s in due]
         self._emit_trace("due", {"count": len(due)}, "ok", started_at, started)
         return BlockResult.ok(
-            data={"due": [s.to_dict() for s in due], **spans_payload(spans)},
+            data={"due": [s.to_dict() for s in due], "durable": self._durable, **spans_payload(spans)},
         ).to_dict()
 
     # -- fire (one execution) ----------------------------------------------
@@ -333,7 +379,14 @@ class WorkflowSchedulerBlock(UniversalBlock):
         if record.state == _CANCELLED:
             return self._refuse("fire", "schedule is cancelled", record, started_at, started)
 
-        now = _parse_iso(payload.get("now")) or datetime.now(timezone.utc)
+        if record.state == _FIRING and payload.get("run_again") is not True:
+            return self._refuse(
+                "fire", "it is running now, or the program stopped while it ran: see whether the work was done, "
+                "then fire it with run_again true or cancel it", record, started_at, started)
+
+        now = self._now(payload)
+        if now is None:
+            return self._fail("fire", "now must be an ISO-8601 time, or be left out", started_at, started)
         if _parse_iso(record.trigger_at) > now:
             return self._refuse("fire", "schedule is not due yet", record, started_at, started)
 
@@ -342,6 +395,10 @@ class WorkflowSchedulerBlock(UniversalBlock):
                 "fire", "no executor is wired; refusing to report a trigger that did not run",
                 started_at, started,
             )
+
+        # Claimed before the work runs: of two workers, one gets it.
+        if not self._move(record, _FIRING, record.state):
+            return self._refuse("fire", "another worker took it first", record, started_at, started)
 
         # Bounded retries on the notify/execute step ONLY.
         max_retries = int(self.config.get("max_notify_retries") or 0)
@@ -359,8 +416,7 @@ class WorkflowSchedulerBlock(UniversalBlock):
 
         # The durable state write happens ONCE here, not inside the retry loop.
         if succeeded:
-            record.state = _FIRED
-            record.fired_at = _utc_now_iso()
+            self._move(record, _FIRED, _FIRING, fired_at=_utc_now_iso())
             self._emit_trace(
                 "fire", {"schedule_id": record.schedule_id}, "ok",
                 started_at, started, attempts=record.attempts,
@@ -374,7 +430,7 @@ class WorkflowSchedulerBlock(UniversalBlock):
                 },
             ).to_dict()
 
-        record.state = _FAILED
+        self._move(record, _FAILED, _FIRING)
         self._emit_trace(
             "fire", {"schedule_id": record.schedule_id}, "failed",
             started_at, started, attempts=record.attempts,
@@ -394,7 +450,8 @@ class WorkflowSchedulerBlock(UniversalBlock):
             return self._fail("cancel", "no schedule matches the given schedule_id/idempotency_key", started_at, started)
         if record.state == _FIRED:
             return self._refuse("cancel", "schedule already fired; cannot cancel", record, started_at, started)
-        record.state = _CANCELLED
+        if not self._move(record, _CANCELLED, _SCHEDULED, _FIRING, _FAILED, _CANCELLED):
+            return self._refuse("cancel", "schedule already fired; cannot cancel", record, started_at, started)
         self._emit_trace("cancel", {"schedule_id": record.schedule_id}, "ok", started_at, started)
         return BlockResult.ok(
             data={
@@ -409,12 +466,14 @@ class WorkflowSchedulerBlock(UniversalBlock):
         started = time.time()
         started_at = _utc_now_iso()
         counts: Dict[str, int] = {}
-        for s in self._store.values():
+        everything = self._read()
+        for s in everything:
             counts[s.state] = counts.get(s.state, 0) + 1
-        self._emit_trace("health", {"total": len(self._store)}, "ok", started_at, started)
+        self._emit_trace("health", {"total": len(everything)}, "ok", started_at, started)
         return BlockResult.ok(
             data={
-                "total": len(self._store),
+                "total": len(everything),
+                "durable": self._durable,
                 "by_state": counts,
                 "executor_wired": self._executor is not None,
                 "max_notify_retries": int(self.config.get("max_notify_retries") or 0),
@@ -426,12 +485,18 @@ class WorkflowSchedulerBlock(UniversalBlock):
 
     def _locate(self, payload: Dict[str, Any]) -> Optional[Schedule]:
         sid = payload.get("schedule_id")
-        if isinstance(sid, str) and sid in self._store:
-            return self._store[sid]
+        if isinstance(sid, str) and sid.startswith("sch-") and sid[4:].isdecimal():
+            found = self._read("number=?", int(sid[4:]) if len(sid) < 20 else -1)
+            if found:
+                return found[0]
         idem = payload.get("idempotency_key")
-        if isinstance(idem, str) and idem in self._by_idem:
-            return self._store[self._by_idem[idem]]
-        return None
+        found = self._read("idempotency_key=?", idem.strip()) if isinstance(idem, str) else []
+        return found[0] if found else None
+
+    @staticmethod
+    def _now(payload: Dict[str, Any]) -> Optional[datetime]:
+        given = payload.get("now")
+        return datetime.now(timezone.utc) if given is None else _parse_iso(given)
 
     def _emit_trace(
         self, call: str, arguments: Dict[str, Any], result: str, started_at: str,

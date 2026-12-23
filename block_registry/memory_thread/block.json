@@ -18,7 +18,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "records",
-  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation.",
+  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation. Kept in a SQLite file, so it survives a restart; forget deletes a thread.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "951a67ae3453ea8f5567a5aba04ea55f8c00189415afdba5538f605f60deb32a",
@@ -65,8 +65,15 @@
         "write",
         "read",
         "list",
+        "forget",
         "health"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Configuration parameter: the SQLite file the records are kept in. Without it, and with no DATA_DIR setting, run() refuses; the class keeps them in memory and says durable: false.",
+      "name": "store_path",
       "required": false,
       "type": "string"
     }
@@ -98,8 +105,10 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "os"
+    ],
     "network": false
   },
   "produces": [
@@ -160,6 +169,7 @@
         "write",
         "read",
         "list",
+        "forget",
         "health"
       ],
       "widget": "select"

@@ -7,6 +7,7 @@ Gutting ``process`` to a plausible success turns these RED.
 """
 
 import asyncio
+import threading
 
 from app.blocks.workflow_scheduler import WorkflowSchedulerBlock
 
@@ -175,3 +176,109 @@ def test_unknown_action_fails_closed():
     res = _result(block, {}, {"action": "frobnicate"})
     assert res["status"] == "failed"
     assert "unknown action" in res["reason"]
+
+
+# -- kept in a file ---------------------------------------------------------
+
+
+def _kept(tmp_path):
+    return WorkflowSchedulerBlock(config={"store_path": str(tmp_path / "deep" / "jobs.db")})
+
+
+def test_a_schedule_survives_a_restart_and_still_fires_once(tmp_path):
+    first = _kept(tmp_path)
+    assert _schedule(first)["data"]["durable"] is True
+    first.close()
+
+    ran = []
+    second = _kept(tmp_path)
+    second.wire_executor(lambda ref: ran.append(ref) or "sent")
+    assert [s["idempotency_key"] for s in _result(second, {}, {"action": "due"})["data"]["due"]] == ["k1"]
+    assert _schedule(second)["data"]["suppressed"] is True
+    assert _result(second, {"idempotency_key": "k1"}, {"action": "fire"})["data"]["schedule"]["state"] == "fired"
+    second.close()
+
+    third = _kept(tmp_path)
+    third.wire_executor(lambda ref: ran.append(ref))
+    assert _result(third, {"schedule_id": "sch-1"}, {"action": "fire"})["data"]["suppressed"] is True
+    assert ran == ["ref-1"]
+
+
+def test_in_memory_it_says_it_is_not_durable():
+    assert _schedule(WorkflowSchedulerBlock())["data"]["durable"] is False
+
+
+def test_two_workers_do_not_run_the_same_schedule_twice(tmp_path):
+    one, two = _kept(tmp_path), _kept(tmp_path)
+    _schedule(one)
+    ran, seen_by_two = [], []
+    two.wire_executor(lambda ref: ran.append("two"))
+
+    def slow(ref):
+        ran.append("one")
+        other = threading.Thread(target=lambda: seen_by_two.append(_result(two, {"idempotency_key": "k1"}, {"action": "fire"})["status"]))
+        other.start()
+        other.join()
+
+    one.wire_executor(slow)
+    _result(one, {"idempotency_key": "k1"}, {"action": "fire"})
+    assert ran == ["one"] and seen_by_two == ["refused"]
+
+
+def test_one_cut_off_while_it_ran_waits_for_a_person(tmp_path):
+    class Killed(BaseException):
+        pass
+
+    def dies(ref):
+        raise Killed
+
+    first = _kept(tmp_path)
+    _schedule(first)
+    first.wire_executor(dies)
+    try:
+        _result(first, {"idempotency_key": "k1"}, {"action": "fire"})
+    except Killed:
+        pass
+    first.close()
+
+    second = _kept(tmp_path)
+    second.wire_executor(lambda ref: "sent")
+    assert second.schedules()[0]["state"] == "firing"
+    assert _result(second, {"idempotency_key": "k1"}, {"action": "fire"})["status"] == "refused"
+    again = _result(second, {"idempotency_key": "k1", "run_again": True}, {"action": "fire"})
+    assert again["data"]["schedule"]["state"] == "fired"
+
+
+def test_a_now_that_is_no_time_is_refused():
+    block = WorkflowSchedulerBlock()
+    _schedule(block)
+    block.wire_executor(lambda ref: "sent")
+    for bad in ("tomorrow", "", 5):
+        assert _result(block, {"now": bad}, {"action": "due"})["status"] == "failed"
+        assert _result(block, {"idempotency_key": "k1", "now": bad}, {"action": "fire"})["status"] == "failed"
+    assert block.schedules()[0]["state"] == "scheduled"
+
+
+def _adapter(name):
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("adapter_" + name, Path(__file__).resolve().parents[2] / "block_registry" / name / "block.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_adapter_finds_on_the_next_call_what_it_stored(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.delenv("DATA_DIR", raising=False)
+    run = _adapter("workflow_scheduler").run
+    job = {"trigger_at": PAST, "payload_ref": "visit:1", "idempotency_key": "k1"}
+    with pytest.raises(RuntimeError, match="store_path"):
+        run(action="schedule", input=job)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    assert run(action="schedule", input=job)["status"] == "ok"
+    assert len(run(action="due", input={})["data"]["due"]) == 1
+    assert run(action="fire", input={"idempotency_key": "k1"}, executor=lambda ref: "did " + ref)["data"]["result"] == "did visit:1"
+    assert run(action="due", input={})["data"]["due"] == []

@@ -21,7 +21,15 @@ WHAT IT DOES
 ``list``   Summarise a thread's items: ids, categories, retention, taint,
     citability.
 
+``forget`` Delete a thread, or only its items with one retention rule.
+
 ``health`` Report store size without exposing content.
+
+WHERE IT IS KEPT
+----------------
+Give the block ``config={"store_path": "<file>"}``: the items live in that SQLite
+file and survive a restart. Without it they live in memory, are lost when the
+program stops, and every answer says ``"durable": false``.
 
 FAIL CLOSED
 -----------
@@ -32,22 +40,25 @@ explicit refusals — never a quiet success.
 
 from __future__ import annotations
 
+import json
 import re
-import time
+import sqlite3
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app.core.block_result import BlockResult
 from app.core.universal_base import UniversalBlock
 
-_ACTIONS = ("write", "read", "list", "health")
+_ACTIONS = ("write", "read", "list", "forget", "health")
 
 #: Where an item came from. ``protected`` is the one that spreads taint: an item
 #: derived from a protected read must stay tainted wherever it is later loaded.
 PROVENANCE_CATEGORIES = ("user_input", "derived", "retrieved", "protected", "system")
 
-#: How long an item may be kept. (This block labels; a sweeper enforces TTL.)
+#: How long an item may be kept. (The product ends a session with ``forget``.)
 RETENTION_RULES = ("ephemeral", "session", "durable")
 
 #: A citation must be a span reference: a non-empty locator string.
@@ -156,7 +167,10 @@ class MemoryThreadBlock(UniversalBlock):
     tags = ["memory", "thread", "provenance", "taint"]
     requires: List[str] = []
 
-    default_config: Dict[str, Any] = {}
+    default_config: Dict[str, Any] = {
+        # The SQLite file the items are kept in. None: in memory only.
+        "store_path": None,
+    }
 
     ui_schema: Dict[str, Any] = {
         "input": {"type": "json", "placeholder": "{'action': 'write', 'thread_id': '...'}"},
@@ -166,13 +180,45 @@ class MemoryThreadBlock(UniversalBlock):
 
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block, config)
-        # thread_id -> list[MemoryItem]; item_id -> MemoryItem (global index).
-        self._threads: Dict[str, List[MemoryItem]] = {}
-        self._items: Dict[str, MemoryItem] = {}
-        self._seq = 0
+        path = self.config.get("store_path")
+        self._durable = bool(path)
+        if path:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(str(path) if path else ":memory:", timeout=30, check_same_thread=False, isolation_level=None)
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS memory_thread_items (number INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "thread_id TEXT NOT NULL, content TEXT NOT NULL, provenance_category TEXT NOT NULL, retention_rule TEXT NOT NULL, "
+            "tainted INTEGER NOT NULL, taint_reason TEXT, is_figure INTEGER NOT NULL, citation TEXT, uncitable INTEGER NOT NULL, "
+            "created_at TEXT NOT NULL)"
+        )
+        self._db.execute("CREATE INDEX IF NOT EXISTS memory_thread_by_thread ON memory_thread_items (thread_id)")
 
     def items(self) -> List[Dict[str, Any]]:
-        return [i.to_dict() for i in self._items.values()]
+        return [i.to_dict() for i in self._select()]
+
+    def close(self) -> None:
+        self._db.close()
+
+    # -- the store ----------------------------------------------------------
+
+    def _select(self, where: str = "1=1", *values: Any) -> List[MemoryItem]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT number, thread_id, content, provenance_category, retention_rule, tainted, taint_reason, is_figure, "
+                "citation, uncitable, created_at FROM memory_thread_items WHERE " + where + " ORDER BY number", values,
+            ).fetchall()
+        return [
+            MemoryItem("mem-%d" % r[0], r[1], json.loads(r[2]), r[3], r[4], bool(r[5]), r[6], bool(r[7]), r[8], bool(r[9]), r[10])
+            for r in rows
+        ]
+
+    def _item(self, item_id: Any) -> Optional[MemoryItem]:
+        text = str(item_id)
+        if not (text.startswith("mem-") and text[4:].isdecimal() and len(text) < 20):
+            return None
+        found = self._select("number=?", int(text[4:]))
+        return found[0] if found else None
 
     # -- dispatch -----------------------------------------------------------
 
@@ -193,6 +239,8 @@ class MemoryThreadBlock(UniversalBlock):
             return self._read(payload)
         if action == "list":
             return self._list(payload)
+        if action == "forget":
+            return self._forget(payload)
         return self._health()
 
     # -- write --------------------------------------------------------------
@@ -204,6 +252,14 @@ class MemoryThreadBlock(UniversalBlock):
         if "content" not in payload:
             return BlockResult.failed("write needs content", data=spans_payload([])).to_dict()
         content = payload["content"]
+        if content is None or content == {} or content == [] or (isinstance(content, str) and not content.strip()):
+            return BlockResult.failed("write needs content: it is empty", data=spans_payload([])).to_dict()
+        try:
+            stored_content = json.dumps(content, ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError):
+            return BlockResult.failed(
+                "content must be text, numbers, lists or records that JSON can hold", data=spans_payload([])
+            ).to_dict()
 
         category = payload.get("provenance_category")
         if category not in PROVENANCE_CATEGORIES:
@@ -233,7 +289,7 @@ class MemoryThreadBlock(UniversalBlock):
         if derived_from and not isinstance(derived_from, list):
             return BlockResult.failed("derived_from must be a list of item ids", data=spans_payload([])).to_dict()
         for src_id in derived_from:
-            src = self._items.get(str(src_id))
+            src = self._item(src_id)
             if src is None:
                 return BlockResult.failed(
                     "derived_from names unknown item %r" % src_id, data=spans_payload([])
@@ -254,8 +310,14 @@ class MemoryThreadBlock(UniversalBlock):
         citation = citation if _valid_citation(citation) else None
         uncitable = bool(is_figure and citation is None)
 
-        self._seq += 1
-        item_id = "mem-%d" % self._seq
+        created_at = _utc_now_iso()
+        with self._lock:
+            number = self._db.execute(
+                "INSERT INTO memory_thread_items (thread_id, content, provenance_category, retention_rule, tainted, taint_reason, "
+                "is_figure, citation, uncitable, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (thread_id, stored_content, category, retention, tainted, taint_reason, is_figure, citation, uncitable, created_at),
+            ).lastrowid
+        item_id = "mem-%d" % number
         item = MemoryItem(
             item_id=item_id,
             thread_id=thread_id,
@@ -267,11 +329,10 @@ class MemoryThreadBlock(UniversalBlock):
             is_figure=is_figure,
             citation=citation,
             uncitable=uncitable,
+            created_at=created_at,
         )
-        self._threads.setdefault(thread_id, []).append(item)
-        self._items[item_id] = item
         return BlockResult.ok(
-            data={"item": item.to_dict(), **spans_payload([Span("memory_item", _item_locator(thread_id, item_id), "written")])},
+            data={"item": item.to_dict(), "durable": self._durable, **spans_payload([Span("memory_item", _item_locator(thread_id, item_id), "written")])},
         ).to_dict()
 
     # -- read ---------------------------------------------------------------
@@ -283,7 +344,7 @@ class MemoryThreadBlock(UniversalBlock):
 
         item_id = payload.get("item_id")
         if item_id is not None:
-            item = self._items.get(str(item_id))
+            item = self._item(item_id)
             if item is None or item.thread_id != thread_id:
                 return BlockResult.failed(
                     "no item %r in thread %r" % (item_id, thread_id), data=spans_payload([])
@@ -293,11 +354,12 @@ class MemoryThreadBlock(UniversalBlock):
                 data={"items": [item.to_dict()], **spans_payload([Span("memory_item", _item_locator(thread_id, item.item_id), "read")])},
             ).to_dict()
 
-        items = self._threads.get(thread_id, [])
+        items = self._select("thread_id=?", thread_id)
         spans = [Span("memory_item", _item_locator(thread_id, i.item_id), "read") for i in items]
         return BlockResult.ok(
             data={
                 "items": [i.to_dict() for i in items],
+                "durable": self._durable,
                 "citable_figures": [i.item_id for i in items if i.is_figure and not i.uncitable],
                 "uncitable_figures": [i.item_id for i in items if i.is_figure and i.uncitable],
                 **spans_payload(spans),
@@ -310,7 +372,7 @@ class MemoryThreadBlock(UniversalBlock):
         thread_id = str(payload.get("thread_id") or "").strip()
         if not thread_id:
             return BlockResult.failed("list needs a thread_id", data=spans_payload([])).to_dict()
-        items = self._threads.get(thread_id, [])
+        items = self._select("thread_id=?", thread_id)
         spans = [Span("memory_item", _item_locator(thread_id, i.item_id)) for i in items]
         return BlockResult.ok(
             data={
@@ -322,16 +384,35 @@ class MemoryThreadBlock(UniversalBlock):
             },
         ).to_dict()
 
+    # -- forget -------------------------------------------------------------
+
+    def _forget(self, payload: Dict[str, Any]) -> Dict:
+        thread_id = str(payload.get("thread_id") or "").strip()
+        if not thread_id:
+            return BlockResult.failed("forget needs a thread_id", data=spans_payload([])).to_dict()
+        rule = payload.get("retention_rule")
+        if rule is not None and rule not in RETENTION_RULES:
+            return BlockResult.failed(
+                "retention_rule %r is not one of %s" % (rule, ", ".join(RETENTION_RULES)), data=spans_payload([])
+            ).to_dict()
+        with self._lock:
+            gone = self._db.execute(
+                "DELETE FROM memory_thread_items WHERE thread_id=? AND (? IS NULL OR retention_rule=?)", (thread_id, rule, rule)
+            ).rowcount
+        return BlockResult.ok(data={"thread_id": thread_id, "forgotten": gone, **spans_payload([])}).to_dict()
+
     # -- health -------------------------------------------------------------
 
     def _health(self) -> Dict:
-        total = len(self._items)
+        everything = self._select()
+        total = len(everything)
         return BlockResult.ok(
             data={
-                "threads": len(self._threads),
+                "threads": len({i.thread_id for i in everything}),
+                "durable": self._durable,
                 "items": total,
-                "tainted_items": sum(1 for i in self._items.values() if i.tainted),
-                "uncitable_figures": sum(1 for i in self._items.values() if i.is_figure and i.uncitable),
+                "tainted_items": sum(1 for i in everything if i.tainted),
+                "uncitable_figures": sum(1 for i in everything if i.is_figure and i.uncitable),
                 **spans_payload([]),
             },
         ).to_dict()

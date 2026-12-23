@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
 """
-Auto-generated adapter for Cerebrum block: connector_messaging
-Wraps app.blocks.connector_messaging.ConnectorMessagingBlock.execute() into a synchronous run() function.
+Adapter for Cerebrum block: connector_messaging
+Wraps app.blocks.connector_messaging.ConnectorMessagingBlock into a synchronous run() function.
 """
 
-import sys
 import asyncio
-
-sys.path.insert(0, "/app")
-
-from app.blocks import BLOCK_REGISTRY
+from app.blocks.connector_messaging import ConnectorMessagingBlock
 
 
 def _run_async(coro):
@@ -26,11 +22,17 @@ def _run_async(coro):
 def run(**kwargs):
     """
     Execute the connector_messaging block.
-    Accepts keyword args matching the block's inputs/params.
+    Accepts keyword args matching the block's inputs/params, and the product's own
+    functions ``transport(provider, request)`` and ``consent(destination, input)``.
     Returns the standardized block result payload.
     """
-    block_cls = BLOCK_REGISTRY["connector_messaging"]
-    instance = block_cls()
+    config = {k: kwargs.pop(k) for k in ("provider", "destination_allowlist") if k in kwargs}
+    transport, consent = kwargs.pop("transport", None), kwargs.pop("consent", None)
+    instance = ConnectorMessagingBlock(config=config)
+    if callable(transport):
+        instance.wire_transport(transport)
+    if callable(consent):
+        instance.wire_consent_hook(consent)
 
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}
@@ -39,6 +41,6 @@ def run(**kwargs):
     if envelope.get("status") == "error":
         inner = envelope.get("result", {})
         message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or f"connector_messaging block failed")
+        raise RuntimeError(message or "connector_messaging block failed")
 
     return envelope.get("result", envelope)

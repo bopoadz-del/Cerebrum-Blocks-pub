@@ -47,7 +47,7 @@ import logging
 import re
 import time
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -541,6 +541,17 @@ class ConnectorSheetWriteBlock(UniversalBlock):
             )
             return BlockResult.failed(
                 "transport failed to write: %s" % exc, data=spans_payload([])
+            ).to_dict()
+
+        # A write counts only when the provider confirmed it.
+        if not isinstance(response, dict) or not response or response.get("error") or response.get("errors"):
+            self._emit_trace(
+                "commit", {"action": "commit", "target": target}, "failed",
+                started_at, started, consent_decision="granted", egress=True,
+            )
+            return BlockResult.failed(
+                "the provider did not confirm the write; see the sheet before trying again",
+                data=spans_payload([]),
             ).to_dict()
 
         # One row span per touched row, with a stable locator.
