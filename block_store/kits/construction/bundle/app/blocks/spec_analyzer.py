@@ -67,7 +67,8 @@ class SpecAnalyzerBlock(UniversalBlock):
         (r"\bEN\s+(\d+(?:[-:]\d+)?)", "en_standard"),
         (r"\bSASO\s+(\d+(?:[-:]\d+)?)", "saso_standard"),
         # AS (Australian Standard), e.g. "AS 3600", "AS 1170.4", "AS 1170-2002".
-        (r"\bAS\s+(\d+(?:\.\d+)?(?:-\d+)?)", "as_standard"),
+        # In capitals only: "applied as 2 coats" names no standard.
+        (r"\b(?-i:AS)\s+(\d+(?:\.\d+)?(?:-\d+)?)", "as_standard"),
         # IBC year code, e.g. "IBC 2021".
         (r"\bIBC\s+(\d{4})", "ibc_standard"),
         (r"\b(\d+)\s*MPa\s*(?:concrete|compressive)", "concrete_strength_mpa"),
@@ -111,13 +112,20 @@ class SpecAnalyzerBlock(UniversalBlock):
         data = input_data if isinstance(input_data, dict) else {}
 
         file_path = data.get("file_path") or params.get("file_path")
+        if file_path is not None and (not isinstance(file_path, str) or not file_path.strip()):
+            return {"status": "error", "error": "file_path must be the path of a PDF file"}
 
         # Accept raw text directly (InputAdapter may wrap it as {"text": "..."})
-        raw_text = data.get("text") or data.get("input") or (str(input_data) if isinstance(input_data, str) else "")
+        raw_text = data.get("text") or data.get("input") or (input_data if isinstance(input_data, str) else "")
+        if not file_path and raw_text and not isinstance(raw_text, str):
+            return {"status": "error", "error": f"The spec text must be text, not {type(raw_text).__name__}"}
 
         if file_path:
             if not os.path.exists(file_path):
                 return {"status": "error", "error": f"File not found: {file_path}"}
+            max_pages = params.get("max_pages", self.config.get("max_pages", 100))
+            if isinstance(max_pages, bool) or not str(max_pages).isdecimal() or int(max_pages) < 1:
+                return {"status": "error", "error": "max_pages must be a whole number of 1 or more"}
             try:
                 text, page_count = self._extract_text(file_path, params)
             except ImportError:
@@ -130,17 +138,22 @@ class SpecAnalyzerBlock(UniversalBlock):
             # empty lists with status: success — the LLM gets "no specs
             # found" for a perfectly valid scanned PDF.
             min_chars = int(self.config.get("ocr_fallback_min_chars", 200))
+            ocr_said = "no OCR block is connected"
             if len(text.strip()) < min_chars:
                 ocr_block = self.get_dep("ocr")
                 if ocr_block is not None:
+                    ocr_said = "OCR read nothing either"
                     try:
                         ocr_result = await ocr_block.process({"file_path": file_path})
                         ocr_text = (ocr_result.get("text") or "").strip()
+                        if ocr_result.get("error"):
+                            ocr_said = f"OCR failed: {ocr_result['error']}"
                         if len(ocr_text) > len(text.strip()):
                             text = ocr_text
                             # Page count from OCR if available (PDF → N images).
                             page_count = ocr_result.get("pages") or page_count
-                    except Exception:
+                    except Exception as exc:
+                        ocr_said = f"OCR failed: {exc}"
                         # OCR is best-effort — if it fails, fall through with
                         # whatever the text layer gave us (may still be empty
                         # but at least we don't crash the spec analysis).
@@ -148,7 +161,15 @@ class SpecAnalyzerBlock(UniversalBlock):
                             "swallowed %s in process() — continuing",
                             "Exception", exc_info=True,
                         )
-        elif raw_text:
+            if not text.strip():
+                # A scan nobody could read is not a specification without requirements.
+                return {
+                    "status": "error",
+                    "error": f"The PDF gives no text: its {page_count} page(s) hold no text layer and {ocr_said}. "
+                             "Nothing was analysed.",
+                    "page_count": page_count,
+                }
+        elif raw_text.strip():
             text = raw_text
             page_count = 0
         else:
