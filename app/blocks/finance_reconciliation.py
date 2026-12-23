@@ -10,6 +10,16 @@ from app.core.typed_block import TypedBlock
 from app.core.http_errors import error_kind
 
 
+def _any_real_group(groups: Dict) -> bool:
+    """True when at least one grouped key carries a non-empty field value.
+
+    ``group_decimal_sum`` maps a record with none of the group_by fields to a
+    single all-blank key, so a list of empty records yields exactly one such
+    key. A side holds a real record only when some key part is non-empty.
+    """
+    return any(any(part for part in key) for key in groups)
+
+
 class FinanceReconciliationBlock(TypedBlock):
     """Reconcile two finance datasets using exact Decimal aggregation."""
 
@@ -50,6 +60,12 @@ class FinanceReconciliationBlock(TypedBlock):
             right = group_decimal_sum(right_records, group_by, amount_field)
         except ValueError as exc:
             return {"status": "validation_error", "error": str(exc), "error_kind": error_kind(exc)}
+        # Records that carry none of the group_by fields (e.g. empty objects)
+        # all collapse into a single blank key, so two such lists "reconcile"
+        # with no real data — success on nothing by another shape. Refuse when
+        # neither side holds a record with any group_by field present.
+        if not _any_real_group(left) and not _any_real_group(right):
+            return {"status": "validation_error", "error": "no records to reconcile: neither side holds a record with any of the group_by fields"}
         matched: List[Dict[str, Any]] = []
         variances: List[Dict[str, Any]] = []
         left_only: List[Dict[str, Any]] = []
