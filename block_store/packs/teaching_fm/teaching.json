@@ -16,7 +16,7 @@
           "min": 0
         }
       ],
-      "expression": "elapsed - stopped",
+      "expression": "(elapsed - stopped) / (stopped <= elapsed)",
       "tests": [
         {
           "inputs": {
@@ -26,7 +26,7 @@
           "expected": 7
         }
       ],
-      "source": "Definition: time from clock start to clock stop, less the time the contract lets the clock stand still"
+      "source": "Definition: time from clock start to clock stop, less the time the contract lets the clock stand still. It refuses what cannot be, by a division by zero."
     },
     {
       "name": "fm_margin",
@@ -281,7 +281,7 @@
         "Find the priority of the call and the limit for it in the contract's table. If the client disagrees on the priority, find who decides; show the result under each priority until they have.",
         "Read the times from the job record: reported, sent, arrived, made safe, repaired. A job closed days later by a clerk is not a repair time; look for the engineer's note.",
         "Find pauses the contract allows, such as waiting for parts, no access, or a third party. Count one only if it is evidenced (order date, access refusal, message) and the contract lets it stop the clock.",
-        "Call enterprise.fm_counted_time with the hours from start to stop and the hours paused, then enterprise.fm_margin with the limit as available and the counted time as needed. Say whether hours are clock hours or working hours, as the contract has it.",
+        "Call enterprise.fm_counted_time with the hours from start to stop and the hours paused, then enterprise.fm_margin with the limit as available and the counted time as needed. Say whether hours are clock hours or working hours, as the contract has it. If it answers division by zero, the part is larger than the whole: one of the two figures is wrong or they do not count the same thing. Give no figure; name both with their sources and ask who holds the right one.",
         "Give the deduction only from the contract's table. Whether it is claimed or disputed is for the contract managers of both sides.",
         "When reporting a KPI, say what it does not show. A response target can be met every month while the same plant keeps failing; mention repeats if the records show them.",
         "Worked case, with made-up numbers. Question: \"Did we miss the target on the lift job?\" Read: the contract counts repair from report to permanent repair, stops for parts on evidence, and allows 24 clock hours for this priority; the job record runs 31 hours; the supplier's order shows 9 hours waiting. Calls: counted time 22; margin 2. Answer: \"It was met by 2 hours. From report to permanent repair took 31 hours, less 9 waiting for the part, which the contract allows with proof [contract definitions, job record, supplier order]. Keep the order with the job; without it the time is 31 against 24.\"",

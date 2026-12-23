@@ -47,3 +47,25 @@ def test_two_teaching_packs_live_in_one_company(block, tmp_path):
 def test_no_word_of_the_old_rule_engine_is_left():
     for pack in PACKS:
         assert not re.search(r"INV-[A-Z]|design_basis|invariants\.yaml|kit_engine", (pack / "teaching.json").read_text(encoding="utf-8")), pack.name
+
+
+@pytest.mark.parametrize("pack,formula,wrong,right,expected", [
+    ("rail", "rail_reading_age_min", {"days_between": 0, "asked_hour": 0, "asked_minute": 20, "read_hour": 21, "read_minute": 0}, {"days_between": 1}, 200),
+    ("fire_protection", "fire_protection_elapsed_minutes", {"days_between": 0, "start_hour": 23, "start_minute": 50, "end_hour": 0, "end_minute": 5}, {"days_between": 1}, 15),
+    ("rail", "rail_effective_possession_pct", {"possession_h": 8, "time_lost_h": 9}, {"time_lost_h": 8}, 0),
+    ("rail", "rail_cost_per_effective_hour", {"access_cost": 10000, "possession_h": 8, "time_lost_h": 9}, {"time_lost_h": 3}, 2000),
+    ("fm", "fm_counted_time", {"elapsed": 20, "stopped": 30}, {"stopped": 20}, 0),
+    ("heritage", "heritage_fabric_retained_pct", {"original_quantity": 80, "removed_quantity": 90}, {"removed_quantity": 60}, 25),
+    ("og_construction", "og_construction_weld_share", {"welds_counted": 60, "welds_in_total": 50}, {"welds_counted": 50}, 1),
+    ("og_construction", "og_construction_tool_time_ratio", {"tool_time": 12, "shift_length": 10}, {"tool_time": 4}, 0.4),
+])
+def test_a_formula_refuses_what_cannot_be(block, tmp_path, pack, formula, wrong, right, expected):
+    """A negative age passed for a fresh reading; more lost than there was gave a figure below nothing."""
+    assistant = block.Assistant(tmp_path / "company", "Any company")
+    raw = (ROOT / "block_store" / "packs" / f"teaching_{pack}" / "teaching.json").read_bytes()
+    assert assistant.load_knowledge([("teaching.json", raw)], publish=True)["status"] == "ok"
+    registry = assistant.harness.registry
+    taught = registry.get(f"enterprise.{formula}")
+    with pytest.raises(Exception, match="division by zero"):
+        registry.evaluate(taught, wrong)
+    assert registry.evaluate(taught, {**wrong, **right}) == pytest.approx(expected)

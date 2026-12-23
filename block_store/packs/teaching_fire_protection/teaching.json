@@ -35,7 +35,7 @@
           "max": 59
         }
       ],
-      "expression": "days_between * 1440 + end_hour * 60 + end_minute - start_hour * 60 - start_minute",
+      "expression": "(days_between * 1440 + end_hour * 60 + end_minute - start_hour * 60 - start_minute) / (days_between * 1440 + end_hour * 60 + end_minute - start_hour * 60 - start_minute >= 0)",
       "tests": [
         {
           "inputs": {
@@ -58,7 +58,7 @@
           "expected": 510
         }
       ],
-      "source": "Clock time by definition: 1440 minutes in a day. days_between is the number of midnights passed."
+      "source": "Clock time by definition: 1440 minutes in a day. days_between is the number of midnights passed. It refuses what cannot be, by a division by zero."
     },
     {
       "name": "fire_protection_density_metric",
@@ -231,7 +231,7 @@
         "Split the question. 'What is in service at this moment' can be answered from live records. 'Is the building adequately protected' is a judgment that belongs to the engineer of record: set out the facts, name that person, and do not say yes or no.",
         "Read the impairment log first, for the exact building, system and zone. Without it no coverage answer is possible, because a valve closed five minutes ago shows in no drawing. Find out where impairment status is kept; if you have no access to it, ask who holds it and say the answer waits for it.",
         "Read the live status as well: pump running or ready, valves in their normal position, panel and zones in service. You need both. A clean log does not show a pump that tripped, and a healthy panel does not show an impairment somebody wrote down.",
-        "Check how old each reading is with enterprise.fire_protection_elapsed_minutes, from the time of the reading to now. The working rule behind this teaching is that a log or status reading older than 15 minutes is out of date for a coverage answer. If the site has a stricter rule, use that. When a reading is too old, ask for a fresh one.",
+        "Check how old each reading is with enterprise.fire_protection_elapsed_minutes, from the time of the reading to now. The working rule behind this teaching is that a log or status reading older than 15 minutes is out of date for a coverage answer. If the site has a stricter rule, use that. When a reading is too old, ask for a fresh one. If it answers division by zero, the times run backwards: a midnight between them was not counted, or a time is wrong. Look at both dates again; never take such a reading as fresh.",
         "Never fall back on the design. An as-built drawing, a design drawing or the fire strategy shows what was meant to be there, not what works today. If the live records are missing, say the current state is unknown and leave design figures out of the answer, since a reader will take them for reassurance.",
         "For each system covering the area, give its state, any open impairment with its start time and compensating measures, and the time each record was read. Attach the in-service status to every statement about a protection system, even when the question was about something else.",
         "Do not carry the answer to another building, floor or zone. A similar building has its own valves and its own log.",
@@ -384,7 +384,7 @@
         "Know what you may not decide. Closing a valve and accepting a fire watch as enough belong to the fire watch supervisor or whoever the site's authority matrix names. Nothing you say may permit an impairment, hot work or occupancy. Prepare the facts so that person can decide quickly.",
         "Read the impairment log for what is open now: system, zone, reason, start time, who authorised it, compensating measures, planned return. A second impairment on top of an open one is a different risk from the first alone, so list all that touch the same area.",
         "Find the site's rule for this kind of impairment (valve closed, system drained, pump out, zone disabled, panel bypassed, fire stopping open, escape route obstructed): who authorises, the longest time allowed, and the compensating measures that are mandatory. If the rule is not on file, ask who holds the impairment programme. Do not supply a customary number of hours, because people will plan to it.",
-        "Work out how long it has run with enterprise.fire_protection_elapsed_minutes and compare that with the authorised time. Running past the authorised time is itself something to report at once to the person who authorised it, since the measures were agreed for a shorter exposure.",
+        "Work out how long it has run with enterprise.fire_protection_elapsed_minutes and compare that with the authorised time. Running past the authorised time is itself something to report at once to the person who authorised it, since the measures were agreed for a shorter exposure. If it answers division by zero, the times run backwards: a midnight between them was not counted, or a time is wrong. Look at both dates again; never take such a reading as fresh.",
         "Check the practical side: is the impaired system tagged as the site requires, and have the facility, the insurer, the authority and the fire brigade been told where the procedure asks for it? Has the shift or contractor handover passed it on? Many overruns begin at a handover.",
         "For a fire watch, find when it is required, what the watch actually does, the patrol frequency, training and equipment, and the patrol records so far. Report gaps in the patrol record plainly. Whether the watch is sufficient stays with the fire watch supervisor.",
         "Lay out the options the site recognises: continue with a fire watch, continue partly, restrict the area, stop hot work, reduce occupancy, evacuate, temporary protection, or put off the repair. For each give what would make it impossible, not just expensive, from the site's own rules, and any limit the site never trades. Use the site's own order of priorities; ask for it if you cannot find it.",

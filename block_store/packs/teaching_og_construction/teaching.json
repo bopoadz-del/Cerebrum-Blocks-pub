@@ -129,7 +129,7 @@
           "min": 0.001
         }
       ],
-      "expression": "tool_time / shift_length",
+      "expression": "(tool_time / shift_length) / (tool_time <= shift_length)",
       "tests": [
         {
           "inputs": {
@@ -139,7 +139,7 @@
           "expected": 0.375
         }
       ],
-      "source": "Ratio by definition: hours with tools in hand over the length of the shift"
+      "source": "Ratio by definition: hours with tools in hand over the length of the shift. It refuses what cannot be, by a division by zero."
     },
     {
       "name": "og_construction_weld_share",
@@ -157,7 +157,7 @@
           "min": 1
         }
       ],
-      "expression": "welds_counted / welds_in_total",
+      "expression": "(welds_counted / welds_in_total) / (welds_counted <= welds_in_total)",
       "tests": [
         {
           "inputs": {
@@ -167,7 +167,7 @@
           "expected": 0.9
         }
       ],
-      "source": "Ratio by definition: welds examined, accepted or repaired over all the welds in the same group"
+      "source": "Ratio by definition: welds examined, accepted or repaired over all the welds in the same group. It refuses what cannot be, by a division by zero."
     }
   ],
   "kernels": [
@@ -303,7 +303,7 @@
         "Read preheat, interpass and post-weld heat treatment temperatures and the hold time from that procedure for this thickness. They are absolute, so do not interpolate between table rows unless the project says that is allowed. Give the unit each time.",
         "Do not mix pipe schedule and wall thickness. One is a class that gives different walls at different sizes; read the wall in millimetres from the pipe table or the material record.",
         "Find how the line's service class is set, then the NDT extent for that class and the methods (radiography, ultrasonic, dye penetrant, magnetic particle) in the specification. An extent without its class cannot be used.",
-        "Compare the extent required with what has been done: call enterprise.og_construction_weld_share with examined welds over all welds in the same class, line and welder group the rule is written for. Do not mix classes, because a high share in one hides a low share in another.",
+        "Compare the extent required with what has been done: call enterprise.og_construction_weld_share with examined welds over all welds in the same class, line and welder group the rule is written for. Do not mix classes, because a high share in one hides a low share in another. If it answers division by zero, the part is larger than the whole: one of the two figures is wrong or they do not count the same thing. Give no figure; name both with their sources and ask who holds the right one.",
         "Find the acceptance criteria, and for sour service the hardness limits, in the specification. Where they apply, find also the material identity checks (PMI) and their extent, the ferrite limits for duplex, and hydrogen bake-out. Ask for the site's own limit where one is missing.",
         "For repairs find how many times one weld may be repaired and read the count for this weld in the weld log. Use the same formula for the repair rate, by discipline. A repair costs more than the weld: include repeated NDT and heat treatment when the cost is asked for, from the project's own rates.",
         "Check consumables in storage, baking and issue records against the procedure, since damp electrodes can spoil a joint that has every other paper in order.",
@@ -329,7 +329,7 @@
       "purpose": "Planning work in a live plant or turnaround: real tool time, permit delays, tie-in options, hard limits, cost of overrun, rates and long lead items",
       "when_to_use": "A question about how long or how much brownfield work takes, whether to tie in live or wait for a shutdown, or what a delay costs",
       "steps": [
-        "Find the real tool time from shift and permit records, not from the plan. In a live plant the shift goes on waiting for the permit, gas tests, isolation, simultaneous operations and breaks. Call enterprise.og_construction_tool_time_ratio and list what took the rest.",
+        "Find the real tool time from shift and permit records, not from the plan. In a live plant the shift goes on waiting for the permit, gas tests, isolation, simultaneous operations and breaks. Call enterprise.og_construction_tool_time_ratio and list what took the rest. If it answers division by zero, the part is larger than the whole: one of the two figures is wrong or they do not count the same thing. Give no figure; name both with their sources and ask who holds the right one.",
         "Separate work held up by permits from work held up by people. More crew does not speed up the first, so say which kind each item is.",
         "Find the causes of permits refused or withdrawn in mid-shift (process upset, gas detected, work next door, wind) and what each cost, from the site's records. Say if the programme carries no allowance for them.",
         "For a turnaround find the critical path and how much scope is found only on opening the equipment. Use this facility's past turnarounds; if there are none on file, ask, because discovery work is what most often moves the end date.",
@@ -366,7 +366,7 @@
         "Find how the contract defines each stage: construction complete, mechanical completion, pre-commissioning, system handover, commissioning, ready for start-up, first hydrocarbons, performance test. The same words mean different things on different contracts, so quote this one's and what may not go ahead before each stage.",
         "Work by system, using the marked-up boundaries. A figure for the whole area hides the one system that is not ready.",
         "List what is still open for the system: tests, NDT, heat treatment, reinstatement after test, loop checks, Ex inspections, punch items. Read each from its own register with the date, because punch status goes out of date quickly.",
-        "For weld clearance call enterprise.og_construction_weld_share for the system's own welds, and name the open ones from the log.",
+        "For weld clearance call enterprise.og_construction_weld_share for the system's own welds, and name the open ones from the log. If it answers division by zero, the part is larger than the whole: one of the two figures is wrong or they do not count the same thing. Give no figure; name both with their sources and ask who holds the right one.",
         "Find how punch items are classified and which categories allow the next stage. Read the item as it was first raised, not only its present category; if it was lowered, look for who approved it and why. Lowering an item to pass a milestone is a known way for a fault to reach start-up, so report any lowered without approval.",
         "For a nitrogen purge find the target oxygen level, how and where it is measured, and the controls against asphyxiation in the site's procedure. The target is absolute: ask for the site's own limit if it is missing. Remind the reader that a purged space cannot be breathed in, and that entry belongs to the permit process.",
         "For first fill and chemical cleaning find the sequence and what must be verified before each step. If a step has no record, treat it as not done.",
