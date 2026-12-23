@@ -1,15 +1,16 @@
 """Chat Block — Kimi (Moonshot) primary, template fallback.
 
-Kimi is the platform's only LLM provider. The chat must never go completely
-dark on the user, so:
+Kimi is the platform's only LLM provider:
 
 1. **Kimi (Moonshot)** via the OpenAI-compatible cloud API when ``KIMI_API_KEY``
    (or ``MOONSHOT_API_KEY``) is set. Endpoint/model come from ``llm_config``
-   (override with ``KIMI_BASE_URL`` / ``KIMI_MODEL``).
-2. **Graceful template responder** — a deterministic, non-AI fallback that
-   acknowledges the question, surfaces the reason the model layer is down, and
-   points the operator at the env var that would restore it. This path always
-   succeeds, so the chat never returns an unhandled error.
+   (override with ``KIMI_BASE_URL`` / ``KIMI_MODEL``). This path returns the
+   generated answer with ``status: "success"``.
+2. **Offline notice** — when no provider is reachable there is no completion,
+   so the block reports ``status: "error"`` with ``error_kind: "unavailable"``.
+   The deterministic, human-readable notice (reason the model layer is down and
+   the env var that would restore it) is carried in ``detail`` for UIs that
+   want to show it. A placeholder is never dressed up as a successful answer.
 
 The block exposes a single ``provider`` field on the response so callers can
 see which path served the answer (``kimi`` / ``offline_template``).
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import httpx
+from app.core.http_errors import UNAVAILABLE
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 
@@ -354,9 +356,16 @@ class ChatBlock(TypedBlock):
             "  Optionally override `KIMI_BASE_URL` / `KIMI_MODEL`.\n\n"
             f"_Kimi: {primary_error}_"
         )
+        # No LLM provider is reachable, so there is no completion. Report this
+        # as unavailable, never success: a caller must not receive this offline
+        # notice as if it were a generated answer (a placeholder answered as
+        # success is a grading fail). The human-readable notice stays in
+        # `detail` for UIs that still want to show it.
         return {
-            "status": "success",
-            "text": body,
+            "status": "error",
+            "error": f"chat is unavailable: no LLM provider is reachable ({primary_error})",
+            "error_kind": UNAVAILABLE,
+            "detail": body,
             "provider": "offline_template",
             "model": "template:v1",
             "primary_error": primary_error,

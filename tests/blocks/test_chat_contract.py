@@ -52,8 +52,11 @@ def test_empty_object_is_not_a_prompt():
 
 def test_prompt_field_is_accepted():
     env = _exec({"prompt": "hello there"})
-    assert env["status"] == "success"
-    assert "> hello there" in env["result"]["text"]
+    # No key in the test env, so chat is unavailable; the prompt is still
+    # accepted and echoed in the offline notice (now carried in `detail`).
+    assert env["status"] == "error"
+    assert env["result"]["error_kind"] == "unavailable"
+    assert "> hello there" in env["result"]["detail"]
 
 
 def test_default_provider_is_not_a_decorative_setting():
