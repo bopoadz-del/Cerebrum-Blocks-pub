@@ -39,6 +39,7 @@ in code, in the trace event, or in the audit record.
 
 from __future__ import annotations
 
+import logging
 import re
 import time
 from abc import ABC, abstractmethod
@@ -48,6 +49,8 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.core.block_result import BlockResult
 from app.core.universal_base import UniversalBlock
+
+logger = logging.getLogger(__name__)
 
 # --------------------------------------------------------------------------
 # Egress classification (vendored — this block owns its own definition)
@@ -617,8 +620,10 @@ class ConnectorMessagingBlock(UniversalBlock):
             return None
         try:
             return self._consent_hook(destination, payload)
-        except Exception:
+        except Exception as exc:
             # A consent hook that errors is treated as "no decision" => deny.
+            # The failure is logged, not swallowed silently.
+            logger.warning("consent hook raised; treating as no decision: %s", exc)
             return None
 
     def _deny(

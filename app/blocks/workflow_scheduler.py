@@ -36,6 +36,7 @@ success and never a fabricated execution.
 
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -43,6 +44,8 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.core.block_result import BlockResult
 from app.core.universal_base import UniversalBlock
+
+logger = logging.getLogger(__name__)
 
 _ACTIONS = ("schedule", "due", "fire", "cancel", "health")
 
@@ -147,6 +150,9 @@ def _parse_iso(value: Any) -> Optional[datetime]:
     try:
         dt = datetime.fromisoformat(value.strip())
     except ValueError:
+        # A malformed timestamp is a validation failure the caller sees as a
+        # refusal; it is logged rather than swallowed silently.
+        logger.debug("could not parse ISO datetime %r", value)
         return None
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)

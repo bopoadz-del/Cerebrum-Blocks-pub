@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import time
 from abc import ABC, abstractmethod
@@ -52,6 +53,8 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.core.block_result import BlockResult
 from app.core.universal_base import UniversalBlock
+
+logger = logging.getLogger(__name__)
 
 # --------------------------------------------------------------------------
 # Egress classification (vendored)
@@ -597,7 +600,10 @@ class ConnectorSheetWriteBlock(UniversalBlock):
             return None
         try:
             return self._consent_hook(target, payload)
-        except Exception:
+        except Exception as exc:
+            # A consent hook that errors is treated as "no decision" => deny.
+            # Logged, not swallowed silently.
+            logger.warning("consent hook raised; treating as no decision: %s", exc)
             return None
 
     def _deny(
