@@ -1,0 +1,33 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "ab092b1773048b7a14654b78f266df4352953bf5d3f71f9ee40ddf4c72666978",
+  "files": [
+    "block_registry/model_governance/block.py",
+    "app/blocks/model_governance.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "model_governance",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 14,
+    "ran": 14
+  },
+  "verdict": "pass"
+}

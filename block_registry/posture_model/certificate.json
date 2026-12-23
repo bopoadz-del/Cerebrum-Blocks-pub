@@ -1,0 +1,46 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "06eb499e77f368f4e3f1d64d99b5ed29b643a11c5be0c20e20fceebe2ba4e850",
+  "files": [
+    "block_registry/posture_model/block.py",
+    "app/blocks/posture_model.py",
+    "app/core/universal_base.py",
+    "app/vendor/cerebrum_slm/__init__.py",
+    "app/vendor/cerebrum_slm/posture_model/__init__.py",
+    "app/vendor/cerebrum_slm/posture_model/client.py",
+    "app/vendor/cerebrum_slm/configs/serve/posture-epoch2.json"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "not_run",
+    "is_real": "pass",
+    "of_its_kind": "not_run",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "posture_model",
+  "kind": "block",
+  "level": null,
+  "limits": [
+    "refusal path (missing/null fork_context) and input validation (missing user_text) verified without the account",
+    "with fork_context attached but no key it fails loud: 'TINKER_API_KEY is not set' — never fabricates an answer"
+  ],
+  "needs_account": [
+    "TINKER_API_KEY"
+  ],
+  "packages": [
+    "httpx"
+  ],
+  "reason": "needs account: the only real output (a sampled final answer) requires TINKER_API_KEY and a network call to the Tinker checkpoint; the block does not expose a test injection point, so does_its_job cannot be graded here. Never a fail for a missing key.",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [
+      "final-answer sampling of sample_posture against the Tinker checkpoint (the block's core job) — needs TINKER_API_KEY and network to tinker.thinkingmachines.dev"
+    ],
+    "passed": 5,
+    "ran": 5
+  },
+  "verdict": "not_run"
+}
