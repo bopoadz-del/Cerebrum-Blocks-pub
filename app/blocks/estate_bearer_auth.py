@@ -127,6 +127,11 @@ class EstateBearerAuthBlock(UniversalBlock):
         return {"status": "ok", "principal": principal}
 
     async def process(self, input_data, params=None):
+        if input_data is not None and not isinstance(input_data, dict):
+            return {
+                "status": "error",
+                "error": "input must be an object (got %s)" % type(input_data).__name__,
+            }
         data = input_data or {}
         action = (params or {}).get("action") or data.get("action")
         if action == "issue":
