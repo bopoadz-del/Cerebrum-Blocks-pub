@@ -220,7 +220,7 @@
   "description": "Replaced by the teaching pack teaching_stadium_venue, which the kernel_harness block loads: a new product takes that. Declarative stadium venue reasoning kit on the shared reasoning layer. 43 invariants declared in app/blocks/stadium_venue/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/stadium_venue/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/stadium_venue/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "1bbe4375eff554ed0763855ee8f79dd8eeae6e122d64742386429023d41778eb",
+    "block.json": "f42110b9cc0278c7877d87c2a71ead297654a027f0ecb5276680042f92abf129",
     "block.py": "97ed0ffdd6ef246e7ca53e141931cf0b10d003bfdd2df63cef45b2a7cb5fe5b3"
   },
   "execution": {
@@ -284,7 +284,7 @@
     }
   ],
   "requires": [],
-  "signature": "dYdduZ9g7Qw9e/mflMUMrr9mb5q6xeJ+YkBrk0XIDqyLSM/jUqIVocWruX6fS2gCoYmAAwvto8B1s1aJ+iO6Ag==",
+  "signature": "K4FIkhSkD+fITu31dUkyhzW9boBbjajk+QxpSN5+RRbf21+4QYGUQ8yTAtbmaYgXwOiKPAckAmZFEKoKvVVLBg==",
   "tags": [
     "gate",
     "kit",

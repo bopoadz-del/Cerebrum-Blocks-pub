@@ -70,7 +70,7 @@
   "description": "Replaced by the teaching pack teaching_pump_station, which the kernel_harness block loads: a new product takes that. Declarative pump station reasoning kit on the shared reasoning layer. 13 invariants declared in app/blocks/pump_station/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/pump_station/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/pump_station/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "90f0a523627d07bf886cb82654ed6f1a3b9f2ff777b2b58fa0e2f0da73d690ac",
+    "block.json": "52bdc6f0e8594082b5e47b5799f87f6bbebe5c066d4169f5f07568b314954fa2",
     "block.py": "d1ed46d21ea0770bc5a98378f7260e54f575ffd2c294d5d14b0724316fcd8b31"
   },
   "execution": {
@@ -134,7 +134,7 @@
     }
   ],
   "requires": [],
-  "signature": "ICop8eUkD2DUcCQOzLOHGyrzunGenZERvdSr4gBTR8CAdimL/FeT9FrRWGeQdHe5fNC+c+eye/3zZqEtcY+8CQ==",
+  "signature": "9oJBe9I60yX4RVq15QzCLou9OP4VeKZM6nNMR4DcF1/DH0d5UsFAmYswu15Pn2glkObggKZCl+0IRXrqKo2jCQ==",
   "tags": [
     "gate",
     "kit",

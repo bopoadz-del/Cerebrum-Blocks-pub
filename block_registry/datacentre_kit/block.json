@@ -75,7 +75,7 @@
   "description": "Replaced by the teaching pack teaching_datacentre, which the kernel_harness block loads: a new product takes that. Declarative datacentre reasoning kit on the shared reasoning layer. 14 invariants declared in app/blocks/datacentre/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/datacentre/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/datacentre/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "bcfcdc9fe90c52ee2d999c92aba302fa154ba85ef2fb989c4141d9cfbb9d92f5",
+    "block.json": "448dd878e95fbf6a226a4b5c6ac6825536c13bcd0e3ad15f6f51a6a78170b0f8",
     "block.py": "f2719c90b77f5fd405a701a48a3508d822ea9a32a4acdc63e15b261b046c2eff"
   },
   "execution": {
@@ -139,7 +139,7 @@
     }
   ],
   "requires": [],
-  "signature": "uV88gafnbDKSFAfH06MSrtubpMeWdgcjNUcWtHQLZXWM5OUlAIyCtEiQkP9Lwr3s/JCJuK/29AZGgkmQOzSVAg==",
+  "signature": "pKWprRhQsAvcX42JkSSdOvD/e7D/5lcCaYIDtj7Bdf12GDabBWTFwQdQyrmbPtYAH33KFD0ln/SFJRQkH4sPAg==",
   "tags": [
     "datacentre",
     "gate",

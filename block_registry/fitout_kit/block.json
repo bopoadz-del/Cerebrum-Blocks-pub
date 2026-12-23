@@ -60,7 +60,7 @@
   "description": "Replaced by the teaching pack teaching_fitout, which the kernel_harness block loads: a new product takes that. Declarative fitout reasoning kit on the shared reasoning layer. 11 invariants declared in app/blocks/fitout/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/fitout/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/fitout/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "7aa64bdb7be17dabaee3361b73f7025c0c69d54c308f9567873775c5ed96bb67",
+    "block.json": "612d50b677781eed7076cad29a084282d4580674d4c8de3e534f8b9f14d2e0bf",
     "block.py": "0d6b438ed086e3c3a024453613881c46dc1325f1b4387c0d36aa369c7c8d6e31"
   },
   "execution": {
@@ -124,7 +124,7 @@
     }
   ],
   "requires": [],
-  "signature": "pA+bI4/YXccUKuxxOP5AYmYQrcaKuwL5f6IsPlAbeDk/Ym4j5zz1pm0o7RBcygbzCjuO78icoh8MGaKAPiT/Dw==",
+  "signature": "sQp2DE+FJK6VW6tgr6bY+NlPIn8Yce8J4RwE2noeTR4KdVKhipaXzkfe4Or0sBWP2pkd2EGFxu4oYCvGM3DeDg==",
   "tags": [
     "fitout",
     "gate",

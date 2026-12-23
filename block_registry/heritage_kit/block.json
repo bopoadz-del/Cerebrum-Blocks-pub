@@ -40,7 +40,7 @@
   "description": "Replaced by the teaching pack teaching_heritage, which the kernel_harness block loads: a new product takes that. Declarative heritage reasoning kit on the shared reasoning layer. 7 invariants declared in app/blocks/heritage/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/heritage/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/heritage/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "85f50a0b6a86dd5e1f4168252131a52aecf07566caf7536c6a57afad36e24b09",
+    "block.json": "33f4aa89e6b8fe600133a54d6bd7604fd97bb392deb15b2fc466d5ddf30b2587",
     "block.py": "ac175f7c8d9a569801388a00f8d3761481188e6ec79f8acf073ea8d26532c784"
   },
   "execution": {
@@ -104,7 +104,7 @@
     }
   ],
   "requires": [],
-  "signature": "To7mk0eC5dhN9VPey/wyHgIau/hSOZGyMVu2yeBby+mZXMtptV508TZy3ufnD9L82WGNkHfGOOJ9W0f6LUwqDw==",
+  "signature": "xEc1iDIXacAWIPkTtdDdRhQvoh2wh0erTOqEp5hvLYZ0Tv1CXFwOe7+gxHOmw0OnvSY2uA/9nPkxUrV2szVXAw==",
   "tags": [
     "gate",
     "heritage",

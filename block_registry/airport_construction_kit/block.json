@@ -85,7 +85,7 @@
   "description": "Replaced by the teaching pack teaching_airport_construction, which the kernel_harness block loads: a new product takes that. Declarative airport construction reasoning kit on the shared reasoning layer. 16 invariants declared in app/blocks/airport_construction/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/airport_construction/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/airport_construction/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "5b9bc8245ac44a7af6b243be7f0c1108c9ff4456377df2b8113fda86bf418df2",
+    "block.json": "688d23830e4276f2e58e7383de0757c3a85dd06e591eab7d205a88be34786b12",
     "block.py": "f9dde4a54184cb8c79e8058d6e72127a9d2019077de408324494ccb98bebfeb2"
   },
   "execution": {
@@ -149,7 +149,7 @@
     }
   ],
   "requires": [],
-  "signature": "f7Gp8GU1pudRNmxHnOTkuwpGXBTHmg42lVo7sFu7WVE25Y4uYqn810XW2rPLMzXqRBMR0wz5NRmcDJc0s9PGBg==",
+  "signature": "Li6OJS19c9u/w7zZUiqfD2OypeZjlji1ObUH69tuWOu4C/l/9rCQucl1vLRVJx/KIjyuV8FexBDgtb118Y1mBQ==",
   "tags": [
     "airport",
     "gate",
