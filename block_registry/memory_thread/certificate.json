@@ -1,0 +1,34 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "bce6d68482ffcf65de5b62abef57a1e432edbded75fc84b761b6d27ad8e59ffe",
+  "files": [
+    "app/blocks/memory_thread.py",
+    "app/core/block_result.py",
+    "app/core/universal_base.py",
+    "block_registry/memory_thread/block.py"
+  ],
+  "graded_at": "2026-12-23T17:10:57Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "memory_thread",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [],
+    "passed": 16,
+    "ran": 16
+  },
+  "verdict": "pass"
+}
