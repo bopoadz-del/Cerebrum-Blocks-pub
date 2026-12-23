@@ -1,0 +1,43 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "e67136121f147fe4ca58b5d26d54f53a9745c75b8a1e4c4d84a8a4a0f7d3da65",
+  "files": [
+    "block_registry/cpm_engine/block.py",
+    "app/blocks/cpm_engine.py",
+    "app/core/universal_base.py",
+    "app/core/security.py",
+    "app/core/http_errors.py",
+    "app/core/auth.py",
+    "app/core/api_keys.py",
+    "app/lib/pm_computations.py",
+    "app/lib/excel_templates.py",
+    "app/schemas/cpm.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "cpm_engine",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [],
+  "needs_account": [],
+  "packages": [
+    "pydantic==2.14.1",
+    "openpyxl==3.1.5"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 23,
+    "ran": 23
+  },
+  "verdict": "pass"
+}
