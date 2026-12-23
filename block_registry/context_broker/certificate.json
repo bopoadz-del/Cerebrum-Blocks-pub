@@ -1,0 +1,35 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "6bb7f8d63df0ea1681c0ce591fec92f1c0cd14b56dce995e648c66b8ffb95ff0",
+  "files": [
+    "app/blocks/context_broker.py",
+    "app/core/universal_base.py",
+    "block_registry/context_broker/block.py"
+  ],
+  "graded_at": "2026-12-23T10:54:01Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "context_broker",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "Requires a memory dependency resolved from the platform; verified via the block's own context-contract suite (14 tests, all passed): set->get round-trip, merge preserving prior fields, and per-session isolation."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [],
+    "passed": 14,
+    "ran": 14
+  },
+  "verdict": "pass_with_limits"
+}
