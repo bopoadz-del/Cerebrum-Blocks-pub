@@ -414,8 +414,8 @@ class ConnectorMessagingBlock(UniversalBlock):
 
     async def process(self, input_data: Any, params: Dict[str, Any] = None) -> Dict:
         params = params or {}
-        action = str(params.get("action") or (input_data or {}).get("action") or "").strip()
         payload = input_data if isinstance(input_data, dict) else {}
+        action = str(params.get("action") or payload.get("action") or "").strip()
 
         if action not in _ACTIONS_EGRESS:
             return BlockResult.failed(

@@ -185,3 +185,10 @@ def test_health_reports_wiring(action, expected_egress):
     assert res["data"]["provider"] == "whatsapp"
     assert res["data"]["transport_wired"] is False
     assert res["data"]["allowlist_size"] == 1
+
+
+@pytest.mark.parametrize("given", [12345, "hello", ["send"], None])
+def test_what_is_no_record_is_refused_and_never_crashes(given):
+    res = _result(ConnectorMessagingBlock(), given, {})
+    assert res["status"] == "failed"
+    assert "unknown action" in res["reason"]
