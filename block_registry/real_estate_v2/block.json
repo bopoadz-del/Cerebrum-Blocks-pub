@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "cc703127d96e71bcd09978a17207c6559907009c09dd361165d8dbeab92dbcb2",
-    "block.py": "0d94e69d446272231c34ab4d150fd5b17030b2ed33e98ced4bd77896313f4491"
+    "block.py": "0d94e69d446272231c34ab4d150fd5b17030b2ed33e98ced4bd77896313f4491",
+    "certificate.json": "02bb4c02f6e1825a89d4b83c47ea3b075808861e8b8f3a2fd0cd44135d49314a"
   },
   "id": "real_estate_v2",
   "inputs": [
@@ -51,7 +52,7 @@
     }
   ],
   "requires": [],
-  "signature": "qkngWxBzwUkPorKVoQvMsP9X3jpUmzYnypoEa+PSd+dIb+YToftah+GDBlLDzeY843pLpQAb6mOxC8OAMKL0Cg==",
+  "signature": "aUhTD8RJCgOwadh2dnFtEk0qvnsYWJ/+ebsFe2rDYOPKegFYeIF1mwJfM+HItRXfIR6sXkezC9Y9+IjSEcNSBQ==",
   "tags": [
     "domain",
     "vertical",

@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "9e042dd34813cdefebe7402e1039b91b0fdb0e2f850b0fca34a833e8754fa8a0",
-    "block.py": "b85baf8696971c3fa3771cef7e7ad91d29068a52547a7fcb01985338a88ae21b"
+    "block.py": "b85baf8696971c3fa3771cef7e7ad91d29068a52547a7fcb01985338a88ae21b",
+    "certificate.json": "529f7d4e8e9238e99671155f08000936d152aaea6f233b0ae07c06bdb0656eee"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/auth:latest",
@@ -88,7 +89,7 @@
   "requires": [
     "memory"
   ],
-  "signature": "UKyLq79QneAZkMPbFinGkJt/o8x+rPjtpvHNtWcChSJtUZYxs+L+Su3NRs+s/bHIaBcrLzA2+AcTHlW75POQDQ==",
+  "signature": "UdPXEBroYXLowSUPmsCW2XT7okfXRNh3ShXaKzOP5dnPjJViWpX6Pu/N06llE03Fdik3bOsQwmsM3Y/lm2hvDA==",
   "tags": [
     "security",
     "auth",

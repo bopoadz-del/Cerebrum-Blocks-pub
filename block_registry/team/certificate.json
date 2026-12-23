@@ -1,0 +1,35 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "0658c9dc1a4be036b1c0a55e8726d0c224f91a1b2be39755c1895b9fb2aeb84a",
+  "files": [
+    "app/blocks/team.py",
+    "app/core/universal_base.py",
+    "block_registry/team/block.py"
+  ],
+  "graded_at": "2026-12-23T10:54:01Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "team",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "Live auth and billing back ends need accounts; verified in-memory: create/list, authorization-gated mutating actions, and the unknown-action refusal (auth/billing wired as stubs)."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [],
+    "passed": 8,
+    "ran": 8
+  },
+  "verdict": "pass_with_limits"
+}

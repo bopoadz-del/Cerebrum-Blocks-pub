@@ -5,7 +5,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ed8d71f07f00da0e2a9bb9a0706823b821cff67224ddadff77ffd48ad2435c53",
-    "block.py": "469864c13b4dcccb21835c12feb34a29f0c0f222aca1bad031e532e7b414a4c3"
+    "block.py": "469864c13b4dcccb21835c12feb34a29f0c0f222aca1bad031e532e7b414a4c3",
+    "certificate.json": "de7cfda72a264c75f896189fa2f365e27d9910d4db9c6d467c3389e87816b659"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/web:latest",
@@ -58,7 +59,7 @@
     }
   ],
   "requires": [],
-  "signature": "10QQwKD+w95elV2nV7dhObwWab4PwmgUjsogEsPyP8/JqMf7nLm1CZhriSSEngLw7dpu+g+0Mx7MDXZLvTpiCQ==",
+  "signature": "ajyfrlyAUalBQjlCKHKZfulf9iSydfEafEpf9p+KC6Z6pSaUD0Uche6BsEHuH8T3ZJDLMY6TVVZV6ozUUiHbBQ==",
   "tags": [
     "domain",
     "web",

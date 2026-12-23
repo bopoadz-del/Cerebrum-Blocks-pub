@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "b3b37e67fcfbdbce5e04905917b2e06491c7b074ef832166615435417f22285e",
-    "block.py": "9202b2fd1477f4c93dd777c0a0ad735ff09ad5dbc3cdc6487b10189519812532"
+    "block.py": "9202b2fd1477f4c93dd777c0a0ad735ff09ad5dbc3cdc6487b10189519812532",
+    "certificate.json": "01b01b3b55f604487305b44c31716c8ac06a499491391d92c09ca852421dd297"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/voice:latest",
@@ -59,7 +60,7 @@
     }
   ],
   "requires": [],
-  "signature": "sEoChEOaXfUd5471kzg7Jr5CbNOKyYHNB552b9aAeXWuZarsdRlTXiuKXOXLECmy/Hd0RTAOklzPU399JolwDg==",
+  "signature": "+gBtIABaBSEBrk4FeTSDgMhNKRKEStOZkzg/Hv1/ead48DIo/ARuVg1PIDFeTq3RW8khXOn1fJI4YLQkx6eiDg==",
   "tags": [
     "domain",
     "audio",

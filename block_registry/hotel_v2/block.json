@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "c751faaa2ea9c6b51db7e570480d775fb5e8bc6ecfc407f822a6e8406cfed421",
-    "block.py": "e9f8b5bdcd7791ddb6f55fa72135985b3e0f4eb2064640d48a53455973bcb28e"
+    "block.py": "e9f8b5bdcd7791ddb6f55fa72135985b3e0f4eb2064640d48a53455973bcb28e",
+    "certificate.json": "34e49afc6d3c835e25c5601d48522aea713410c323c9ec0061cda14af0eaa4ca"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/hotel_v2:latest",
@@ -230,7 +231,7 @@
     }
   ],
   "requires": [],
-  "signature": "rD+a/QAPIYZeSWro90p1BJzt24jJ6Pm/gWS3LzEZu1/pNDeoCj5MR+hCgGg85mfYwErPSpa/HPmUvrRZbKkqAA==",
+  "signature": "0hZuaeFN1HAYoydS03IBmOHBxB59b4nUbIDUw/fLNOLwUs1X3It42bhBXpXHLA5IrXyGMsNzgLA+IS3Y+tzPAQ==",
   "tags": [
     "domain",
     "vertical",

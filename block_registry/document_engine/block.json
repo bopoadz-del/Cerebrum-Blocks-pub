@@ -12,7 +12,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3906c31ba80aa8707b020788f909589588007cc853e92574d2e3b85126e2ac0f",
-    "block.py": "cd38b29fc7f53f8eac94f33d9367098ccadb15a3dc93a3bd9a2ed6884ea91b91"
+    "block.py": "cd38b29fc7f53f8eac94f33d9367098ccadb15a3dc93a3bd9a2ed6884ea91b91",
+    "certificate.json": "03a1632e70da7a6528bc45c12b9d9f616691af61abde67a384c6948de6933bfc"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/document_engine:latest",
@@ -149,7 +150,7 @@
       "why": "document_engine parses a document. With no path or text field it answers 'No input files provided (pdf/docx/xlsx). Pass file_path as pdf_path, docx_path, or xlsx_path.'"
     }
   ],
-  "signature": "2Pi9hVFjjOHHUfX072wA6zHVWcEjZfv7YWEk3ju0uf4yPz4qVgrlje67mo6ij1SSd9slAG/aC9bmQULBnb5RDg==",
+  "signature": "kQ7LOeSiIoLRmze3K8M0P+d8xhCyIjGnftn3IdJZrb6nzxMHyx2TUIlCY9liJy+XDAbxifOetBJxWzgutfv+CA==",
   "tags": [
     "domain",
     "construction",

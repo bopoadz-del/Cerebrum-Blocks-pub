@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "bf7dc00f5425b74c39fa15056865cfbccd0ff3cbbc0df0904146dd5114ad6095",
-    "block.py": "742c0182834e7b383a8d3786c31702e221bee634e2460ad8a1c8704b099f59f6"
+    "block.py": "742c0182834e7b383a8d3786c31702e221bee634e2460ad8a1c8704b099f59f6",
+    "certificate.json": "60b86193f9a2e75bec47e571c14d6f63d4b7411167a1be7c8598b61e6e31526e"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/aviation_v2:latest",
@@ -224,7 +225,7 @@
     }
   ],
   "requires": [],
-  "signature": "RZUe3mfrmcR1EhASk+lfvK5bGJk3Q4k4WUn3yfXXGWDfTpWL2FfQbEacan9gmQnS3aRtqHjpPyPPhUDiAYKkBQ==",
+  "signature": "/iUffIfi/Xr9qw4JRtVLpv+KhY+EwXE2Q3AgoqaSRcGyci9UrDVN3ygmcrNkjwIAPWBVflzXDU56IWqlgD/lDQ==",
   "tags": [
     "domain",
     "vertical",
