@@ -12,7 +12,7 @@ python-dotenv==1.2.2
 redis==8.0.1
 
 # Marketplace security — publisher identity and Ed25519 block signing.
-# Must stay >=43,<51: mlflow 3.17.2 declares cryptography<51,>=43.0.0.
+# Must stay >=43,<51: mlflow 3.18.0 declares cryptography<51,>=43.0.0.
 # 50.0.1 is the Linux fix for PYSEC-2026-3552/3553/3554 (highest fix 50.0.0).
 cryptography==50.0.1
 
@@ -116,7 +116,7 @@ QuantLib==1.43  # quantitative finance — PyPI name is `QuantLib` (imports as `
 
 # ML experiment tracking — used by app/core/mlflow_tracker.py.
 # No-ops gracefully when MLFLOW_TRACKING_URI is unset.
-mlflow==3.17.2
+mlflow==3.18.0
 
 # PostgreSQL async driver — activates the Postgres backend for the
 # historical_benchmark block when DATABASE_URL is set; otherwise the block
