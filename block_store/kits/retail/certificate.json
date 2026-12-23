@@ -1,0 +1,36 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "590afcd744d2a24068d6789e5dabed336c7ad8b2b07d11abf6610c3df12072ae",
+  "files": [
+    "block_store/kits/retail/manifest.json",
+    "app/containers/retail.py"
+  ],
+  "graded_at": "2026-12-23T13:11:18Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "not_run",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "retail",
+  "kind": "kit",
+  "level": "prototype",
+  "limits": [
+    "composes the retail container + shared doc/image blocks; inherits the retail container's off-domain classifier limit."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "see the retail container certificate"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}

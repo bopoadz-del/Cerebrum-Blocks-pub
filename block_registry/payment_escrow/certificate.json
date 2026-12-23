@@ -1,0 +1,34 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "b57a18a3ff5af065fac62cea954bdca172e0e5611f5ec64ef5993695e5e14b61",
+  "files": [
+    "block_registry/payment_escrow/block.py",
+    "app/blocks/payment_escrow.py",
+    "app/core/universal_base.py",
+    "app/core/http_errors.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "payment_escrow",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 15,
+    "ran": 15
+  },
+  "verdict": "pass"
+}

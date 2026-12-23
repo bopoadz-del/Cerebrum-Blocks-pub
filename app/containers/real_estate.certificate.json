@@ -1,0 +1,36 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "8202ace5530ea59a9c5bce89c7228b6d84280b96c68654e5e304e41b614f1221",
+  "files": [
+    "app/containers/real_estate.py",
+    "app/containers/base.py"
+  ],
+  "graded_at": "2026-12-23T13:11:18Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "not_run",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "real_estate",
+  "kind": "container",
+  "level": "prototype",
+  "limits": [
+    "the metric catalog (cap_rate, DSCR, loan_to_value, gross_rent_multiplier, net_operating_income) is declared but the entity extractor does not supply their inputs from free text, so metrics return explicit 'Insufficient inputs' (honest, not fabricated). Document-type classification and the entity schema work."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "metric computation from free-text input"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}

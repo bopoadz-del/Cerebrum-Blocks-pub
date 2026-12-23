@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3a9cd870dae839cf3c3d2f569a179e710eabbc1a98ae5c58b2b8a972ac4835a1",
-    "block.py": "494c6cc16f0556ecc83f802aae7629248efab0b631f15001c0c73f6b1a84df6b"
+    "block.py": "494c6cc16f0556ecc83f802aae7629248efab0b631f15001c0c73f6b1a84df6b",
+    "certificate.json": "ff88d1e7ba3ab9b238f6c2232bdbedaa68f8496a78eeae32ffccc1b398fa0a53"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/billing:latest",
@@ -102,7 +103,7 @@
     "auth",
     "memory"
   ],
-  "signature": "kyDx1odom9N0g1u0ZnKPqjmr6fXMybQn4nFp3BVRBxIklv8mb/sTjGdRUeMvTHEr/ROZiMAdeLNeBzbYNN+8Cg==",
+  "signature": "3GclZL2WcBwFx2p+jd7K9NLKyf10pECvzCaWpcUD5JIoWQs3qByz68TTdi8WeZfDkZ0MGig57aaBnkYCl3bPBA==",
   "tags": [
     "billing",
     "usage",

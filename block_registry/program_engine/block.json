@@ -4,7 +4,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "19a723f410e7cc7af2671d8bb4cf476484688c9da46b63d5698bd4d8ae026919",
-    "block.py": "204f96ceca5457f49b92e7641c1822c4fd3cc08da054e9e4c2dd8d2cafbdec49"
+    "block.py": "204f96ceca5457f49b92e7641c1822c4fd3cc08da054e9e4c2dd8d2cafbdec49",
+    "certificate.json": "c1b3b0b89ffa99c499132e1699f220032b6a55a08ce63013cfa97d486ef6c20e"
   },
   "id": "program_engine",
   "inputs": [
@@ -41,7 +42,7 @@
     }
   ],
   "requires": [],
-  "signature": "mkrVXZwvD1/nzBKiOldfE7+Zx8qS35OQY/b0G6T+YA7t6AL0X1q23hhsRLKErAU4n2nSV9Uhqx/vj4v9pAxrAw==",
+  "signature": "xgsX2p+d3gMaJyoTuy2QeuoqF6xFDoPf80OW8KfE7KPADXU0KL4btDFdidlT5LiiAbk5Wkgkk27zn5KKR7L+Dg==",
   "tags": [
     "domain",
     "program",

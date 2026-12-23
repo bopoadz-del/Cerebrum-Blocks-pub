@@ -1,0 +1,47 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "57bb1641f05bb9b232855ce500da36316b164078baed92c3f3275c9a326fe59d",
+  "files": [
+    "block_registry/program_engine/block.py",
+    "app/blocks/program_engine/__init__.py",
+    "app/blocks/program_engine/block.py",
+    "app/blocks/program_engine/calendar.py",
+    "app/blocks/program_engine/export.py",
+    "app/blocks/program_engine/modes.py",
+    "app/blocks/program_engine/prompts.py",
+    "app/blocks/program_engine/rubric.py",
+    "app/blocks/program_engine/schema.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "program_engine",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Malformed and empty input is refused by the typed schema across all probes; exercising the track-loading and prompt/markdown/restore operations needs a valid Track/YAML definition, not constructed this pass."
+  ],
+  "needs_account": [],
+  "packages": [
+    "PyYAML==6.0.3"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [
+      "load_track / session_prompt / defense_prompt / jury_prompt / markdown / restore with a valid Track"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}

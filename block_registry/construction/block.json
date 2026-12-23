@@ -20,7 +20,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ba77eb21fcbd99733435f012b07aeed786b278ea1390d5ad14970bcfcbfb6c8e",
-    "block.py": "47a4cef3aa9331ba34c7ed323cd0ab15ce4aaffa1e6594f5c66e5a6d91c8bb70"
+    "block.py": "47a4cef3aa9331ba34c7ed323cd0ab15ce4aaffa1e6594f5c66e5a6d91c8bb70",
+    "certificate.json": "4769264c2a60f651ffc2d93dff9e0ff9e47640f931dda34f0104e40e4c8d7d82"
   },
   "id": "construction",
   "name": "Construction Container",
@@ -62,7 +63,7 @@
       "scope": "peer"
     }
   ],
-  "signature": "MI5Vs6okDunvcGj8CDN7btpPc8/YjZryY0uBv6Zri0x6iWIOBtEzpQCvXiZtREPNlOxWMXzaPUhSYr7025zMCw==",
+  "signature": "BrnUZ5CzDhF5Jh9pDT+NXvC8ZM2GNSrVw6OS9kEBfHnFd72Sd1Lk3/dfPkbXQ8wqX541fK9+JFEAnC+xNjniDA==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": [
