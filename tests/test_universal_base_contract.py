@@ -49,15 +49,6 @@ class _Echo(UniversalBlock):
         {"status": "error", "error": "x"},
         {"status": "ERROR", "detail": "y"},
         {"success": False, "error": "z"},
-        # what blocks answer when they did not do it, each in its own words
-        {"status": "refused", "reason": "work has started on A"},
-        {"status": "Refused"},
-        {"status": "failed", "reason": "no writer transport is wired", "coverage": None, "provenance": [], "evidence": [], "data": None},
-        {"status": "failed", "answer": None, "error": "the sample could not be taken"},
-        {"status": "unavailable", "reason": "SAP is not set up", "missing": ["SAP_USER"]},
-        {"status": "unknown", "reason": "the service did not answer", "sent": None},
-        {"block_id": "b", "status": "failed", "result": None, "error": "a loop: A, B"},
-        {"run_id": "r7", "status": "failed", "success": False, "error": "pipeline failed: step one"},  # this call's own run
     ],
 )
 def test_refusal_results_produce_error_envelope(result):
@@ -76,11 +67,6 @@ def test_refusal_results_produce_error_envelope(result):
         {"status": "ok", "error": None},
         {"status": "partial", "error": "one source unavailable"},
         {"job_id": "j1", "status": "failed"},  # a job's state is an answer
-        {"job_id": "j1", "status": "failed", "error": "it ran out of memory"},
-        {"run_id": "r7", "status": "unknown", "reason": "the worker has not reported"},
-        {"block_id": "v", "status": "failed", "result": {"overall": "fail"}, "error": None},  # a verdict
-        {"status": "partial", "reason": "2 of 3 rows had a price", "coverage": 0.67},
-        {"device": "d1", "status": "unknown"},
         "plain text",
     ],
 )

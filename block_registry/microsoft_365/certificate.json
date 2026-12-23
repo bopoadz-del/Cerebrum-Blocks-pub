@@ -1,0 +1,37 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "92232bbc7a4d7def67a5b65276a709d10048a696ef769396c101cedca58142b9",
+  "files": [
+    "app/blocks/microsoft_365.py",
+    "app/core/universal_base.py",
+    "block_registry/microsoft_365/block.py"
+  ],
+  "graded_at": "2026-12-23T10:46:16Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "microsoft_365",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "Needs a Microsoft 365 account/token; graded the request-shaping and validation surface keyless. A no-input call returns connector status (configured:false), the documented default."
+  ],
+  "needs_account": [
+    "Microsoft 365 account"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [],
+    "passed": 7,
+    "ran": 7
+  },
+  "verdict": "pass_with_limits"
+}

@@ -364,8 +364,8 @@ class WorkflowBlock(TypedBlock):
             return f"block returned {type(result).__name__}, not an envelope"
         inner = result.get("result")
         for source in (inner, result):
-            if isinstance(source, dict) and (source.get("error") or source.get("reason")):
-                return str(source.get("error") or source["reason"])
+            if isinstance(source, dict) and source.get("error"):
+                return str(source["error"])
         return "block reported an error"
 
     # ── Scheduling ─────────────────────────────────────────────────────────────

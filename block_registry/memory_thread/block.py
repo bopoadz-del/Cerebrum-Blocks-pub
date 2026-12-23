@@ -41,10 +41,8 @@ def run(**kwargs):
         envelope = _run_async(instance.execute(input_data, params))
     finally:
         instance.close()
-    inner = envelope.get("result", {})
-    # a refusal with its reason is this block's answer and is handed back; only an error is raised
-    told = isinstance(inner, dict) and inner.get("status") in ("refused", "failed")
-    if envelope.get("status") == "error" and not told:
+    if envelope.get("status") == "error":
+        inner = envelope.get("result", {})
         message = inner.get("error") if isinstance(inner, dict) else str(inner)
         raise RuntimeError(message or "memory_thread block failed")
 

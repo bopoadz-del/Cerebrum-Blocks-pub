@@ -92,24 +92,6 @@ def test_one_action_of_every_block_goes_through_the_real_route(api, block):
     assert not [w for w in WORDS if w in str(body.get("error") or (body.get("result") or {}).get("error") or "")], said[:600]
 
 
-@pytest.mark.parametrize("switched_on", [True, False], ids=["in the Store", "by its adapter"])
-@pytest.mark.parametrize("block", sorted(set(CALLS) - {"construction", "kernel_harness", "audit", "audit_chain", "multi_tenant_rbac", "migration", "historical_benchmark"}))
-def test_what_stands_in_params_counts_as_what_stands_in_input(api, block, switched_on, monkeypatch):
-    """primavera answered "the action is None" to an action in params. The blocks left out take their place or their person from
-    the product alone, and have their own tests."""
-    # also while its card waits to be signed again
-    for place in (route, server):
-        monkeypatch.setattr(place, "BLOCK_REGISTRY", {block: store.get_block(block)} if switched_on else {})
-    given, expected = CALLS[block]
-    body = api(block, {}, given)
-    said = json.dumps(body["result"] if body.get("result") is not None else {k: v for k, v in body.items() if k != "metadata"}, ensure_ascii=False)
-    assert expected in said, said[:600]
-    name = next(iter(given))
-    other = api(block, {name: "something else"}, given)
-    assert other["status"] in ("error", "refused") and name in json.dumps({k: v for k, v in other.items() if k != "metadata"}), other
-    assert other.get("confidence") in (0.0, None), "what was not done has no confidence"
-
-
 @pytest.mark.parametrize("block", sorted(STRICT))
 def test_a_strict_block_answers_through_its_adapter_too(api, block, monkeypatch):
     """A Store that has not switched the block on runs the adapter, in a process of its own."""

@@ -211,7 +211,7 @@ class FailoverBlock(UniversalBlock):
                 if callable(runner) and not hasattr(runner, "execute"):
                     result = await asyncio.wait_for(runner(payload), timeout=timeout_ms / 1000)
                     if isinstance(result, dict) and result_is_refusal(result):
-                        error = str(result.get("error") or result.get("reason") or "refused")
+                        error = str(result.get("error") or "refused")
                 else:
                     envelope = await asyncio.wait_for(
                         runner.execute(payload, dict(params)), timeout=timeout_ms / 1000
@@ -219,7 +219,7 @@ class FailoverBlock(UniversalBlock):
                     result = envelope.get("result") if isinstance(envelope, dict) else envelope
                     if not isinstance(envelope, dict) or envelope.get("status") == "error":
                         inner = result if isinstance(result, dict) else {}
-                        error = str(inner.get("error") or inner.get("reason") or "block returned an error")
+                        error = str(inner.get("error") or "block returned an error")
             except asyncio.TimeoutError:
                 error, error_type = f"timeout after {timeout_ms:.0f} ms", "TimeoutError"
             except Exception as exc:  # an executor crash is a failed attempt
