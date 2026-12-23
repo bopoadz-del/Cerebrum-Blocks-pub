@@ -9,6 +9,7 @@ from __future__ import annotations
 from bisect import bisect_left, bisect_right
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta
+from math import ceil, floor
 from typing import Any
 
 from .models import Refused
@@ -42,7 +43,7 @@ class Even:
     def work(self, at: Any) -> Any:
         return at
 
-    begin = end = work
+    begin = end = whole = up = work
 
 
 class Shifts:
@@ -105,6 +106,14 @@ class Shifts:
             self._wider()
         i = bisect_left(self._before, amount) - 1
         return self._starts[i] + amount - self._before[i]
+
+    def whole(self, amount: Any) -> Any:
+        """The whole minutes in an amount."""
+        return floor(amount)
+
+    def up(self, amount: Any) -> Any:
+        """The whole minutes an amount comes up to."""
+        return ceil(amount)
 
     def on(self, day: int, after: Any = None, until: Any = None) -> Any:
         """The minutes worked on a date (its ordinal), between two moments when they are given."""

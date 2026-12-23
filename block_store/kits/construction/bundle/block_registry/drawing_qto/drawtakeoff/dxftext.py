@@ -12,7 +12,7 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 
 from .cells import Rules
-from .labels import FIELDS, LABEL, settle_sheet_no, valid
+from .labels import FIELDS, LABEL, settle_sheet_no, told_field, valid
 from .titleblock import read_page, together
 
 #: A letter is about this much of its height wide.
@@ -88,7 +88,7 @@ def _lines_of(entity: Any) -> Iterator[dict[str, Any]]:
     ux, uy = math.cos(math.radians(angle)), math.sin(math.radians(angle))
     down = {0: 0.0, 1: 0.5, 2: 1.0}[(spot - 1) // 3] * ((len(words) - 1) * spacing + 1) * height
     for n, line in enumerate(words):
-        text = line.strip()
+        text = line.replace(_NO_BREAK, " ").strip()
         if not text:
             continue
         back = (0.0, 0.5, 1.0)[(spot - 1) % 3] * len(text) * _WIDE * height
@@ -96,6 +96,8 @@ def _lines_of(entity: Any) -> Iterator[dict[str, Any]]:
         yield _text(text, at.x - ux * back + uy * drop, at.y - uy * back - ux * drop, height, angle)
 
 
+#: A blank at which a line is not broken, as MTEXT writes it; ezdxf leaves it in the words.
+_NO_BREAK = "\\~"
 _TEXTS = ("TEXT", "MTEXT", "ATTRIB", "MULTILEADER", "MLEADER")
 
 
@@ -103,30 +105,38 @@ def _label_of(tag: str) -> str | None:
     """The field an attribute's tag names: DRAWING_NO, DRG-NUMBER, Title."""
     words = " ".join(re.split(r"[\s_\-.:]+", tag.upper())).strip()
     m = LABEL.fullmatch(words)
-    return m.lastgroup if m else {"DRAWINGNO": "drawing_number", "DWGNO": "drawing_number", "DRGNO": "drawing_number", "SHEETNO": "sheet_no", "REVNO": "revision",
+    return m.lastgroup if m else {"DRAWINGNO": "drawing_number", "DWGNO": "drawing_number", "DRGNO": "drawing_number", "SHEETNO": "sheet_no", "PLANNO": "document_no",
+                                  "DOCUMENTNO": "document_no", "DOCNO": "document_no", "REVNO": "revision",
                                   "DRAWNBY": "drawn_by", "CHECKEDBY": "checked_by", "APPROVEDBY": "approved_by"}.get(words.replace(" ", ""))
 
 
-def _layout(name: str, walk: Iterable[tuple[Any, str, str | None]], number_pattern: re.Pattern | None, codes: dict[str, str]) -> dict[str, Any] | None:
-    """One layout's words as a page, or None when it holds none."""
+def _cell(content: Any) -> str:
+    """What a cell of a table says, without the codes of its letters: "{\\fArial|b1;BAR}" is BAR."""
+    from ezdxf.tools.text import fast_plain_mtext
+
+    return " ".join(fast_plain_mtext(str(content or "").replace(_NO_BREAK, " ")).split())
+
+
+def _layout(name: str, walk: Any, number_pattern: re.Pattern | None, codes: dict[str, str]) -> dict[str, Any] | None:
+    """One layout's words as a page, or None when it holds none. ``walk`` gives its entities, placed blocks opened."""
     texts: list[dict[str, Any]] = []
     lines: list[tuple[Any, Any]] = []
     tables: list[dict[str, Any]] = []
     unread = 0
-    by_block: dict[Any, list[tuple[str, str]]] = {}
+    by_block: dict[int, list[tuple[str, str]]] = {}
     for entity, _, _ in walk:
         kind = entity.dxftype()
         try:
             if kind == "ATTRIB":
                 if not entity.is_invisible and entity.plain_text().strip():
-                    by_block.setdefault(entity.dxf.get("owner"), []).append((entity.dxf.get("tag", ""), entity.plain_text().strip()))
-                    texts += [{**t, "attribute": (entity.dxf.get("owner"), entity.dxf.get("tag", ""))} for t in _lines_of(entity)]
+                    by_block.setdefault(walk.placing, []).append((entity.dxf.get("tag", ""), entity.plain_text().strip()))
+                    texts += [{**t, "attribute_of": walk.placing} for t in _lines_of(entity)]
             elif kind in _TEXTS:
                 texts += list(_lines_of(entity))
             elif kind == "ACAD_TABLE":
                 from ezdxf.entities.acad_table import read_acad_table_content
 
-                rows = [row for r in read_acad_table_content(entity) if any(row := [" ".join(str(c or "").split()) for c in r])]
+                rows = [row for r in read_acad_table_content(entity) if any(row := [_cell(c) for c in r])]
                 if rows:
                     tables.append({"layout": name, "header": rows[0] if len(rows) > 1 else [], "rows": rows[1:] or rows, "row_count": max(1, len(rows) - 1),
                                    "column_count": max(len(r) for r in rows)})
@@ -141,23 +151,31 @@ def _layout(name: str, walk: Iterable[tuple[Any, str, str | None]], number_patte
         return {"unread": unread, "layout": name} if unread else None
     # the attributes of a title block name their fields; a door's number does not
     blocks = {owner: held for owner, held in by_block.items() if len({f for tag, _ in held if (f := _label_of(tag))}) >= 2}
-    sheet = _Sheet([t for t in texts if t.get("attribute", (None,))[0] not in blocks], lines)
+    sheet = _Sheet([t for t in texts if "attribute_of" not in t or t["attribute_of"] not in blocks], lines)
     page = read_page(sheet, sheet.rules, [], number_pattern, codes)
     page["_tables"] = tables
     fields: dict[str, Any] = {}
+    tags: dict[str, str] = {}
     for held in blocks.values():
         for tag, text in held:
             field = _label_of(tag)
             value = valid(field, text) if field else None
+            field = told_field(field, value) if value is not None else field
             if value is not None and field not in fields:
                 fields[field] = value
-                page["labels"].setdefault(field if field in FIELDS else "sheet_number", []).append(tag)
+                tags[field] = tag
                 if value != " ".join(text.split()):
                     page["title_block_texts"].append(text)
             else:
                 known = page["other_fields"].get(tag)
                 page["other_fields"][tag] = text if known in (None, text) else [*(known if isinstance(known, list) else [known]), text]
+    document, sheet_no = fields.get("document_no"), fields.get("sheet_no")
     settle_sheet_no(fields)
+    if document is not None and fields.get("drawing_number") != document:
+        page["other_values"]["document_number"] = [document]
+    for field, tag in tags.items():
+        page["labels"].setdefault({"sheet_no": "drawing_number" if sheet_no is not None and fields.get("drawing_number") == sheet_no else "sheet_number",
+                                   "document_no": "document_number" if "document_number" in page["other_values"] else "drawing_number"}.get(field, field), []).append(tag)
     for field, value in fields.items():
         if page[field] not in (None, value):
             page["other_values"].setdefault(field, []).append(page[field])
@@ -170,7 +188,7 @@ def _layout(name: str, walk: Iterable[tuple[Any, str, str | None]], number_patte
     return page
 
 
-def read(layouts: Iterable[tuple[str, Iterable[tuple[Any, str, str | None]]]], number_pattern: re.Pattern | None = None,
+def read(layouts: Iterable[tuple[str, Any]], number_pattern: re.Pattern | None = None,
          codes: dict[str, str] | None = None) -> dict[str, Any]:
     """The words of a drawing, layout by layout. ``layouts``: each name with its entities, placed blocks opened."""
     pages, errors = [], []

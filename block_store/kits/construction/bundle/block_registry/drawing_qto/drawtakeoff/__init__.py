@@ -30,7 +30,7 @@ ACTIONS: dict[str, tuple[str, ...]] = {
     "read": tuple(dict.fromkeys((*_DXF, *_PDF, *_WORDS))),
     "measure": tuple(dict.fromkeys((*_DXF, *_PDF))),
     "sheet": ("page", "dimension_unit", "zone", "dimensions", "max_page_bytes"),
-    "title_block": _WORDS,
+    "title_block": (*_WORDS, "max_page_bytes"),
     "tables": ("page",),
     "markups": ("page",),
 }

@@ -2,12 +2,17 @@
 
 A network is ``Work`` items, each on its own clock, tied by ``Tie`` links. Under way, finished work stands on its actual
 dates, started work has only its remaining duration left, and nothing that is left starts before the data date.
+
+Total float is what an activity can slip before the project ends later than it does (than its must-finish date, where the
+file has one) or a date it must keep is broken. So the backward pass undoes the forward one, link by link: a late date is
+the last one from which the forward pass still keeps every limit.
 """
 
 from __future__ import annotations
 
 import heapq
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Any
 
 from .models import Refused
@@ -20,6 +25,8 @@ HOLDS = {
 }
 FORCED = {"mandatory start": START, "mandatory finish": FINISH}
 LATE = "as late as possible"
+#: Every moment is a whole minute, so half a minute less says "before it, not at it".
+HALF = Fraction(1, 2)
 
 
 class CircularDependencyError(Refused):
@@ -146,13 +153,17 @@ def run(items: list[Work], data_date: Any, *, must_finish: Any = None, override:
 
     live = [i for i in order if by_id[i].finished is None]
     finish = max([placed[i].early_finish for i in live] or [w.finished for w in items])
+    until = lambda i, limits: _until(by_id[i], after[i], placed, limits, data_date, lag_from_actual_start)
+    stands: dict[str, tuple[Any, Any]] = {}
     for i in reversed(order):  # as late as possible: up to what follows, or the end of all, latest first
         w = by_id[i]
         if any(name == LATE for name, _ in w.holds) and w.finished is None and w.started is None:
-            limit = _latest(w, after[i], placed, "early", data_date, lag_from_actual_start)
-            begin, end = _span(w, FINISH, finish if limit is None else limit)
-            if end > placed[i].early_finish:
-                placed[i] = Placed(begin, end)
+            begin, end = until(i, stands)
+            end = finish if end is None else min(end, finish)
+            later = _latest_place(w, placed[i], w.clock.whole(_most(w, begin, end)), begin, end)
+            if later[1] > placed[i].early_finish:
+                placed[i] = Placed(*later, free_float=0)
+        stands[i] = until(i, stands) if w.finished is not None else (placed[i].early_start, placed[i].early_finish)
     for i in order:
         if by_id[i].finished is None and _forced(by_id[i], by_id[i].started is not None) is None:
             placed[i].drivers = _drivers(by_id[i], placed[i], [
@@ -160,33 +171,33 @@ def run(items: list[Work], data_date: Any, *, must_finish: Any = None, override:
                 for t in ties[i]])
 
     last = finish if must_finish is None else must_finish
+    limits: dict[str, tuple[Any, Any]] = {}
     for i in reversed(order):
-        w, p = by_id[i], placed[i]
-        limit = _latest(w, after[i], placed, "late", data_date, lag_from_actual_start)
-        if limit is None:
-            limit = p.early_finish if open_ends_critical and w.finished is None else last
-        if w.not_after is not None:
-            limit = min(limit, w.not_after)
+        w, p, clock = by_id[i], placed[i], by_id[i].clock
+        begin, end = limits[i] = until(i, limits)
         if w.finished is not None:
-            p.late_start = p.late_finish = limit
             continue
         begun = w.started is not None
-        for name, at in w.holds:
-            end, _, no_later = HOLDS.get(name, (None, False, False))
-            if no_later and end == FINISH:
-                limit = min(limit, at)
-            elif no_later and not begun:
-                limit = min(limit, _span(w, START, at)[1])
-        p.late_start, p.late_finish = _span(w, FINISH, limit)
         forced = _forced(w, begun)
         if forced:
-            p.late_start, p.late_finish = _span(w, *forced)
-        clock = w.clock
+            limits[i] = p.late_start, p.late_finish = _span(w, *forced)
+        else:
+            ends = [at for at in (end, w.not_after, last, p.early_finish if open_ends_critical and not after[i] else None) if at is not None]
+            begins = [] if begin is None else [begin]
+            for name, at in w.holds:
+                side, no_sooner, no_later = HOLDS.get(name, (None, False, False))
+                if no_later and not (begun and side == START):
+                    # "on" a date is where that date puts it; "on or before" is the date itself
+                    (begins if side == START else ends).append(at if not no_sooner else _on(w, side, at))
+            begin, end = limits[i] = min(begins, default=None), min(ends)
+            p.late_start, p.late_finish = _latest_place(w, p, clock.up(_most(w, begin, end)), begin, end)
         by_start = clock.work(p.late_start) - clock.work(p.early_start)
         by_finish = clock.work(p.late_finish) - clock.work(p.early_finish)
         p.total_float = {FINISH: by_finish, START: by_start}.get(float_kind, min(by_start, by_finish))
-        room = _latest(w, after[i], placed, "early", data_date, lag_from_actual_start)
-        p.free_float = max(0, clock.work(finish if room is None else room) - clock.work(p.early_finish))
+        if p.free_float is not None:
+            continue
+        begin, end = until(i, stands)
+        p.free_float = max(0, clock.up(_most(w, begin, finish if end is None else min(end, finish))) - clock.work(p.early_finish))
     return Passed(order, placed, finish, sorted(held))
 
 
@@ -251,23 +262,89 @@ def _reaches(before: Work, p: Placed, t: Tie, data_date: Any, from_actual: bool,
     return _later(t.clock, p.early_start, t.lag)
 
 
-def _latest(w: Work, after: list, placed: dict[str, Placed], which: str, data_date: Any, from_actual: bool) -> Any:
-    """The latest finish that everything after ``w`` allows, by their early or their late dates; None: nothing is after."""
-    limits = []
+# ---------- backwards: what each step of the forward pass still allows ----------
+def _until(w: Work, after: list, placed: dict[str, Placed], limits: dict[str, tuple[Any, Any]], data_date: Any,
+           from_actual: bool) -> tuple[Any, Any]:
+    """The latest start and the latest finish of ``w`` that keep everything after it within ``limits``; None: no limit."""
+    starts, finishes = [], []
     for later, t in after:
-        p = placed[later.id]
-        start, finish = (p.early_start, p.early_finish) if which == "early" else (p.late_start, p.late_finish)
-        at = start if t.kind in ("FS", "SS") else finish
-        if t.kind in ("FS", "FF"):
-            limits.append(_later(t.clock, at, -t.lag))
+        limit = _asked(later, placed[later.id], t.kind in ("FS", "SS"), *limits[later.id])
+        if limit is None:
             continue
-        lag = t.lag
-        if w.started is not None and lag > 0:
+        if later.finished is not None:  # it hands on what it waits for only when that is after the data date
+            limit = max(limit, data_date)
+        if w.finished is not None:
+            finishes.append(limit)
+            continue
+        lag, by_start = t.lag, t.kind in ("SS", "SF")
+        if by_start and w.started is not None and lag > 0:
             if from_actual:
                 continue
             lag = max(0, lag - max(0, t.clock.work(data_date) - t.clock.work(w.started)))
-        limits.append(_span(w, START, _later(t.clock, at, -lag))[1])
-    return min(limits) if limits else None
+        if lag:
+            limit = t.clock.begin((t.clock.work(limit) if lag > 0 else _before(t.clock, limit)) - lag)
+        (starts if by_start else finishes).append(limit)
+    return min(starts, default=None), min(finishes, default=None)
+
+
+def _asked(w: Work, p: Placed, start: bool, begin: Any, end: Any) -> Any:
+    """The latest moment a link may ask of ``w``, as its start or as its finish, so that ``w`` starts by ``begin`` and
+    ends by ``end``."""
+    if w.finished is not None:
+        return end
+    clock = w.clock
+    if not w.left:
+        end = end if begin is None else min(begin, end)
+        if start and w.kind == "start_milestone":
+            return clock.begin(_before(clock, end))
+        return _kept(clock, end)
+    most = _most(w, begin, end)
+    if start:
+        return clock.begin(most - w.left)
+    # Primavera ends work with a shift, never in the break after it; only what already stands after the break may stay there
+    after_it = p.early_finish != clock.end(clock.work(p.early_finish)) and clock.begin(most) <= end
+    return clock.begin(most) if after_it else clock.end(most)
+
+
+def _most(w: Work, begin: Any, end: Any) -> Any:
+    """The work that lies before the finish of ``w`` when it starts by ``begin`` and ends by ``end``, whichever is first."""
+    most = w.clock.work(end)
+    if begin is None:
+        return most
+    return min(most, _before(w.clock, begin) + w.left if w.left else w.clock.work(begin))
+
+
+def _before(clock: Any, at: Any) -> Any:
+    """The most work after which going on is not later than a moment: in a break, going on is after the break."""
+    done = clock.work(at)
+    return done if clock.begin(done) <= at else done - HALF
+
+
+def _kept(clock: Any, at: Any) -> Any:
+    """The latest moment that stands, on this clock, not later than ``at``: what falls in a break stands after it."""
+    done = clock.work(at)
+    return at if clock.begin(done) <= at else clock.end(done)
+
+
+def _on(w: Work, side: str, at: Any) -> Any:
+    """Where a date that is asked for puts the start, or the finish."""
+    if side == START:
+        return max(at, _span(w, START, at)[0])
+    done = w.clock.work(at)
+    return at if w.clock.end(done) == at else w.clock.begin(done)
+
+
+def _latest_place(w: Work, p: Placed, most: Any, begin: Any, end: Any) -> tuple[Any, Any]:
+    """Start and finish of ``w`` with so much work before its finish, within the latest start and finish. A milestone that
+    cannot slip stands on its early date; one that can, on the side of a break its kind stands on in Primavera."""
+    opens, closes = w.clock.begin(most - w.left), w.clock.end(most)
+    if w.left:
+        return opens, closes
+    end = end if begin is None else min(begin, end)
+    if w.clock.work(p.early_finish) == most and p.early_finish <= end:
+        return p.early_finish, p.early_finish
+    at = opens if w.kind != "finish_milestone" and opens <= end else closes
+    return at, at
 
 
 def _later(clock: Any, at: Any, lag: Any) -> Any:

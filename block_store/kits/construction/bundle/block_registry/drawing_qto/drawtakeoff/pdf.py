@@ -24,6 +24,9 @@ TOUCH = 0.01
 SHORTEST = 0.5
 #: A page's drawing instructions beyond this size are not measured: each line becomes a record in memory.
 MOST_PAGE_BYTES = 8_000_000
+#: The ruled lines of a title block are looked for on a page up to this size, and among so many lines: read one by one they take
+#: about two seconds for each 8,000,000 bytes and hardly more memory than the page's own text; among more lines each look takes long.
+MOST_RULE_BYTES, MOST_RULES = 64_000_000, 200_000
 MOST_PAGES = 50
 MOST_ROWS = 500
 #: A page with less text than this is a plot whose letters are drawn, or a scan.
@@ -248,7 +251,6 @@ class Reader:
     def __init__(self, ocr: bool = True, language: str = "eng") -> None:
         self.ocr, self.language = ocr, language
         self._pages: dict[int, Written] = {}
-        self.rules: dict[int, list[tuple[Any, Any]]] = {}
 
     def written(self, page: Any) -> Written:
         if page.number not in self._pages:
@@ -261,14 +263,45 @@ def is_picture(page: Any) -> bool:
     return bool(page.get_images()) and len(page.get_text().strip()) < LITTLE_TEXT
 
 
+def ruled_lines(page: Any, most_bytes: int = MOST_RULE_BYTES) -> tuple[list[tuple[Any, Any]], str]:
+    """``(the level and upright straight lines of a page, each as its two ends; why they were not looked at)``: what a ruled
+    cell is bounded by, whatever shape a line is a part of. Each stroke is looked at and let go, so a heavy page takes no memory."""
+    if len(page.read_contents() or b"") > most_bytes:
+        return [], (f"Its drawing instructions are over {most_bytes:,} bytes, so its ruled lines were not looked at: a title of several lines can "
+                    "be cut short, and a field can lack its value. Give a higher max_page_bytes.")
+    m, out = tuple(page.rotation_matrix), []
+
+    def sides(*corners: Any) -> None:
+        points = [(x * m[0] + y * m[2] + m[4], x * m[1] + y * m[3] + m[5]) for x, y in corners]
+        for a, b in zip(points, points[1:] + (points[:1] if len(points) > 2 else [])):
+            x, y = abs(a[0] - b[0]), abs(a[1] - b[1])
+            if len(out) <= MOST_RULES and ((y <= 0.5 and x >= LEAST_RULE) or (x <= 0.5 and y >= LEAST_RULE)):
+                out.append((a, b))
+
+    def stroke(path: dict[str, Any]) -> None:
+        for kind, *what in path.get("items", ()):
+            if kind == "l":
+                sides(*what)
+            elif kind == "re":
+                x0, y0, x1, y1 = what[0]
+                sides((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+            elif kind == "qu":
+                upper_left, upper_right, lower_left, lower_right = what[0]
+                sides(upper_left, upper_right, lower_right, lower_left)
+
+    page.get_cdrawings(callback=stroke)
+    if len(out) > MOST_RULES:
+        return [], (f"It has more than {MOST_RULES:,} level and upright lines, so the ones of its title block were not looked for: a title of several "
+                    "lines can be cut short, and a field can lack its value.")
+    return out, ""
+
+
 class PageShapes:
     """The open lines and the closed shapes a page draws, in points."""
 
     def __init__(self, page: Any, most_bytes: int = MOST_PAGE_BYTES) -> None:
         self.lines: list[dict[str, Any]] = []
         self.shapes: list[dict[str, Any]] = []
-        #: The level and upright straight lines, each as its two ends: what a ruled cell is bounded by.
-        self.rules: list[tuple[Any, Any]] = []
         self.short = 0
         self.crossed = 0
         self.too_dense = len(page.read_contents() or b"") > most_bytes
@@ -305,12 +338,6 @@ class PageShapes:
         m, (x, y) = self._seen, point
         return (x * m[0] + y * m[2] + m[4], x * m[1] + y * m[3] + m[5])
 
-    def _side(self, a: tuple[float, float], b: tuple[float, float]) -> None:
-        """Keep a level or upright line that is long enough to bound a cell, whatever shape it is a part of."""
-        x, y = abs(a[0] - b[0]), abs(a[1] - b[1])
-        if (y <= 0.5 and x >= LEAST_RULE) or (x <= 0.5 and y >= LEAST_RULE):
-            self.rules.append((a, b))
-
     def _runs(self, path: dict[str, Any]) -> tuple[list[list[Edge]], list[list[Edge]]]:
         """``(open runs, closed outlines)`` of one path: its pieces joined where one goes on from the last."""
         runs: list[list[Edge]] = []
@@ -319,23 +346,15 @@ class PageShapes:
             if item[0] == "re":
                 r = item[1]
                 corners = [self._at(p) for p in ((r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1))]
-                sides = list(zip(corners, corners[1:] + corners[:1]))
-                rings.append([line(a, b) for a, b in sides])
-                for side in sides:
-                    self._side(*side)
+                rings.append([line(a, b) for a, b in zip(corners, corners[1:] + corners[:1])])
                 continue
             if item[0] == "qu":
                 q = item[1]
                 corners = [self._at(p) for p in (q.ul, q.ur, q.lr, q.ll)]
-                sides = list(zip(corners, corners[1:] + corners[:1]))
-                rings.append([line(a, b) for a, b in sides])
-                for side in sides:
-                    self._side(*side)
+                rings.append([line(a, b) for a, b in zip(corners, corners[1:] + corners[:1])])
                 continue
             points = [self._at(p) for p in item[1:]]
             edge = line(*points) if item[0] == "l" else cubic(*points)
-            if item[0] == "l":
-                self._side(*points)
             if runs and near(runs[-1][-1].end, edge.start, TOUCH) and not (
                     len(runs[-1]) > 1 and near(runs[-1][-1].end, runs[-1][0].start, TOUCH)):
                 runs[-1].append(edge)
@@ -455,8 +474,6 @@ def measure(path: str, *, page: int | None = None, pdf_scale_factor: float | Non
             sheet = page_of(doc, number)
             written = reader.written(sheet)  # it takes the reviewers' marks off, so that they are not measured
             drawn = PageShapes(sheet, max_page_bytes)
-            if whole_sheet:
-                reader.rules[sheet.number] = drawn.rules
             text = sheet.get_text() if not written.ocr else ""
             here, others = _rooms(text)
             source, unread = "text", written.unread

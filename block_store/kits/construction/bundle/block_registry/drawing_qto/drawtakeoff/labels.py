@@ -19,6 +19,8 @@ _LABELS = (
     ("drawing_number", r"(?:DRAWING|DRG|DWG)\.?\s*(?:NUMBER|NUM|NO|REF|#)\.?"),
     # some offices number the sheet and some write the drawing's number here: the value tells which
     ("sheet_no", r"(?:SHEET|SHT)\.?\s*(?:NUMBER|NUM|NO|#)\.?"),
+    # the number of a plan or of a document is the drawing's own where no other label gives one
+    ("document_no", r"(?:PLAN|DOCUMENT|DOC)\.?\s*(?:NUMBER|NUM|NO|REF|#)\.?"),
     ("drawing_title", r"(?:DRAWING\s+|SHEET\s+|DWG\.?\s+)?TITLE"),
     ("project_name", r"PROJECT(?:\s+(?:NAME|TITLE))?"),
     ("drawn_by", r"DRAWN(?:\s+BY)?|DRAFTED(?:\s+BY)?|DRAFTER|DRAFTSMAN"),
@@ -44,7 +46,7 @@ _OTHER_ALONE = re.compile(r"(?:PAPER\s+|SHEET\s+)?SIZE|STATUS|DESCRIPTION|SIGNAT
 _FREE_SEPARATOR = re.compile(r"\s*[:=]\s*|\s+-\s+")
 _SEPARATOR = re.compile(r"\s*[:=\-]\s*|\s*")
 #: Fields whose value has a shape that can be checked, so that no separator is needed before it.
-_SHAPED = frozenset({"drawing_number", "sheet_no", "scale", "revision", "date", "sheet_number"})
+_SHAPED = frozenset({"drawing_number", "sheet_no", "document_no", "scale", "revision", "date", "sheet_number"})
 PEOPLE = frozenset({"drawn_by", "checked_by", "verified_by", "reviewed_by", "approved_by", "designed_by"})
 _MAY_WRAP = frozenset({"drawing_title", "project_name"})
 
@@ -53,6 +55,8 @@ _SCALE_WORD = re.compile(r"(?:AS\s+)?(?:SHOWN|NOTED|INDICATED)|VARIES", re.IGNOR
 DATE = re.compile(r"(?<!\d)(?:\d{1,2}[/.\-]\d{1,2}[/.\-](?:\d{4}|\d{2})|\d{4}[/.\-]\d{1,2}[/.\-]\d{1,2}|"
                   r"\d{1,2}[ \-](?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?[ \-]\d{2,4})(?!\d)", re.IGNORECASE)
 _OF = re.compile(r"\d{1,4}\s*(?:OF|/)\s*\d{1,4}", re.IGNORECASE)
+#: A sheet that is told by a number of its own and not by its place in a set: "A-101", "S4.1".
+_CODED = re.compile(r"(?=[A-Z0-9\-_./]*\d)[A-Z]{1,5}[A-Z0-9]*(?:[-_./][A-Z0-9]+)*", re.IGNORECASE)
 _SHEET = re.compile(r"\d{1,4}(?:\s*(?:OF|/)\s*\d{1,4})?(?![A-Z0-9])", re.IGNORECASE)
 _NAME = re.compile(r"[^\W\d_][\w.'\-]*\.?", re.UNICODE)
 
@@ -68,6 +72,10 @@ def valid(field: str, value: str) -> str | None:
         return value if fits and any(c.isdigit() for c in value) and not _OF.fullmatch(value) else None
     if field == "sheet_no":
         return _OF.match(value).group(0) if _OF.match(value) else valid("drawing_number", value)
+    if field == "document_no":
+        return valid("drawing_number", value)
+    if field == "sheet_number" and _CODED.fullmatch(value) and not _OF.fullmatch(value):
+        return value
     if field == "revision":
         return value.upper() if re.fullmatch(r"[A-Za-z0-9]{1,3}(?:\.\d)?", value) else None
     if field in ("scale", "date", "sheet_number"):
@@ -80,6 +88,11 @@ def valid(field: str, value: str) -> str | None:
     if field in PEOPLE and (len(value) > 40 or len(value.split()) > 5 or LABEL.match(value.upper())):
         return None  # a sentence is nobody's name, and nor is "SCALE A1"
     return value
+
+
+def told_field(field: str, value: str) -> str:
+    """The field a value belongs to: what stands by SHEET is a place in the set, or a number as by SHEET NO."""
+    return "sheet_no" if field == "sheet_number" and re.search("[A-Za-z]", value) and not _OF.fullmatch(value) else field
 
 
 def inline(text: str) -> tuple[dict[str, str], str | None]:
@@ -113,13 +126,15 @@ def inline(text: str) -> tuple[dict[str, str], str | None]:
             value = valid(field, rest[free.end():])
         elif field in _SHAPED:
             value = valid(field, rest[_SEPARATOR.match(rest).end():])
+            if value is not None and told_field(field, value) != field:
+                value = None  # "SHEET A-102" with no colon points at another sheet
         elif field in PEOPLE and label.endswith("BY"):
             words = rest.split()
             value = valid(field, rest) if len(words) <= 4 and all(_NAME.fullmatch(w) for w in words) else None
         else:
             value = None  # a label word that goes on without a separator is a sentence, not a field
         if value is not None:
-            found.setdefault(field, value)
+            found.setdefault(told_field(field, value), value)
     return found, waiting
 
 
@@ -132,9 +147,11 @@ def _first(field: str, rest: str) -> str:
 
 
 def settle_sheet_no(fields: dict[str, Any]) -> bool:
-    """What stood by SHEET NO: "3 OF 12" is the sheet's place in the set, "A-101" the drawing's own number when no other
+    """What stood by SHEET NO, or by PLAN NO and DOCUMENT NO: "3 OF 12" is the sheet's place in the set, "A-101" the drawing's own number when no other
     label gives one. True when it was taken for the drawing's number."""
-    value = fields.pop("sheet_no", None)
+    value, document = fields.pop("sheet_no", None), fields.pop("document_no", None)
+    if document is not None and not fields.get("drawing_number") and not (value and re.search("[A-Za-z]", value) and not _OF.fullmatch(value)):
+        fields["drawing_number"] = document
     if value is None:
         return False
     if re.search("[A-Za-z]", value) and not _OF.fullmatch(value) and not fields.get("drawing_number"):
@@ -161,7 +178,7 @@ class Found:
     """One value a label gave: the cell of the label and the cells of the value."""
 
     def __init__(self, field: str, value: str, label: int, cells: list[int], ruled: bool = False) -> None:
-        self.field, self.value, self.label, self.cells, self.ruled = field, value, label, cells, ruled
+        self.field, self.value, self.label, self.cells, self.ruled = told_field(field, value), value, label, cells, ruled
 
 
 class Labelled:
