@@ -1,0 +1,39 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "6a39a3cbdd5f956ac810428b163858e98ee5d48016bd232fc3d3982003e287df",
+  "files": [
+    "block_store/kits/universal_kernel/wave2/llm_provider/__init__.py",
+    "block_store/kits/universal_kernel/wave2/llm_provider/code.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "not_run",
+    "is_real": "fail",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "fail",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "llm_provider",
+  "kind": "kernel",
+  "level": null,
+  "limits": [],
+  "needs_account": [
+    "KIMI_API_KEY",
+    "MOONSHOT_API_KEY",
+    "OPENAI_API_KEY"
+  ],
+  "packages": [],
+  "reason": "refuses_bad_input FAIL: DeterministicStubProvider returns a completion for empty/None/whitespace prompts (success on nothing). is_real FAIL: the only provider that runs without a key is an explicit placeholder stub returning canned-pattern text ('Stub answer for: ...'); OpenAI raises NotImplementedError and Kimi needs a key, so no real completion can be graded. Token/cost accounting is real but the completion itself is a placeholder.",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [
+      "Live Kimi completion (needs KIMI_API_KEY/MOONSHOT_API_KEY)",
+      "OpenAI completion (needs OPENAI_API_KEY; raises NotImplementedError)"
+    ],
+    "passed": 9,
+    "ran": 12
+  },
+  "verdict": "fail"
+}
