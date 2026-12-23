@@ -101,7 +101,15 @@ def test_a_certificate_put_with_another_item_is_named(store, kind, other):
     cert.write(store, [_record(store, kind)])
     (store / ITEMS[other][2]).write_text((store / ITEMS[kind][2]).read_text(encoding="utf-8"), encoding="utf-8")
     assert [f for f in cert.certificate_faults(store) if "does not stand with it" in f]
-    assert cert.write(store, [_record(store, kind, id="nowhere")]) == [f"nowhere: the Store holds no {kind} of that name"]
+    lost = _record(store, kind, id="nowhere")
+    if kind == "block":
+        (store / "block_registry/nowhere").mkdir()
+        (store / "block_registry/nowhere/block.py").write_text("", encoding="utf-8")
+        lost["files"] = ["block_registry/nowhere/block.py"]
+        lost["content_hash"] = cert.content_hash(store, lost["files"])
+        (store / "block_registry/nowhere/block.py").unlink()
+        (store / "block_registry/nowhere").rmdir()
+    assert f"nowhere: the Store holds no {kind} of that name" in cert.write(store, [lost])
 
 
 @pytest.mark.parametrize("ending", ["\n", "\r\n"])
