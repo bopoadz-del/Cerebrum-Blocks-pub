@@ -2,6 +2,7 @@
 
 import logging
 import math
+import re
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -32,6 +33,8 @@ def _number(value: Any) -> Optional[float]:
     """The finite number a prediction or a measurement is, or None. 0 is a number; True and "abc" are not."""
     if isinstance(value, bool):
         return None
+    if isinstance(value, str) and "," in value and not re.fullmatch(r"\s*[-+]?\d{1,3}(,\d{3})+(\.\d*)?\s*", value):
+        return None  # "12,5" is not 125
     try:
         number = float(value.replace(",", "") if isinstance(value, str) else value)
     except (TypeError, ValueError, OverflowError):
@@ -93,6 +96,7 @@ class LearningEngineBlock(UniversalBlock):
         # save over each other. Re-entrant: one operation may call another.
         self._state_lock = threading.RLock()
         self._saved = True
+        self._loaded = True
         self._state: Dict = self._load_state()
         # Shared credibility scorer — pure functions; safe to memoise.
         self._credibility_scorer = CredibilityScorer()
@@ -243,10 +247,15 @@ class LearningEngineBlock(UniversalBlock):
         }
 
     def _load_state(self) -> Dict:
+        """What is stored. While the storage cannot be read, ``_loaded`` is False and nothing is worked or saved:
+        an empty state saved over a stored one would lose it."""
         try:
             loaded = self._store.load()
         except Exception:
+            logger.exception("learning: the stored state cannot be read; it is left as it is")
+            self._loaded = False
             return {"formulas": {}, "history": []}
+        self._loaded = True
         if isinstance(loaded, dict):
             loaded.setdefault("formulas", {})
             loaded.setdefault("history", [])
@@ -254,6 +263,9 @@ class LearningEngineBlock(UniversalBlock):
         return {"formulas": {}, "history": []}
 
     def _save_state(self):
+        if not self._loaded:
+            self._saved = False
+            return
         try:
             self._store.save(self._state)
             self._saved = True
@@ -281,6 +293,10 @@ class LearningEngineBlock(UniversalBlock):
             return _error("formula_id must be the formula's name")
 
         with self._state_lock:
+            if not self._loaded:
+                self._state = self._load_state()
+            if not self._loaded:
+                return _error("what was learned before cannot be read from the storage; nothing is worked and nothing is written over it")
             if operation == "status":
                 return self._get_status()
             if operation == "reset":

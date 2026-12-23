@@ -143,3 +143,49 @@ def test_a_storage_that_fails_is_said():
 
     assert _correct(_block(), "rate", 1, 2)["saved"] is True
     assert _correct(_block(Broken()), "rate", 1, 2)["saved"] is False
+
+
+# ── found by a second pair of eyes ─────────────────────────────────────
+
+
+def test_a_stored_file_cut_in_half_is_not_written_over(tmp_path):
+    """It was taken for an empty history, and the next correction saved over all that was learned."""
+    path = tmp_path / "learning.json"
+    first = _block(FileLearningStore(str(path)))
+    for predicted, actual in ((10, 12), (20, 24), (30, 36)):
+        _correct(first, "rate", predicted, actual)
+    whole = path.read_text(encoding="utf-8")
+    path.write_text(whole[: len(whole) // 2], encoding="utf-8")
+
+    second = _block(FileLearningStore(str(path)))
+    assert _correct(second, "rate", 40, 48)["status"] == "error"
+    assert _run(second, {"operation": "status"})["status"] == "error"
+    assert path.read_text(encoding="utf-8") == whole[: len(whole) // 2]
+
+    path.write_text(whole, encoding="utf-8")  # put right by whoever holds it: the same block goes on from there
+    assert _correct(second, "rate", 40, 48)["sample_count"] == 4
+
+
+def test_a_storage_away_for_a_moment_loses_nothing():
+    class Away(MemoryLearningStore):
+        away = False
+
+        def load(self):
+            if self.away:
+                raise OSError("away")
+            return super().load()
+
+    store = Away()
+    assert _correct(_block(store), "rate", 10, 11)["sample_count"] == 1
+    store.away = True
+    block = _block(store)
+    assert _correct(block, "rate", 20, 22)["status"] == "error"
+    store.away = False
+    assert _correct(block, "rate", 20, 22)["sample_count"] == 2
+
+
+def test_a_decimal_comma_is_not_read_ten_times_too_large():
+    block = _block()
+    assert _correct(block, "rate", "12,5", 13)["status"] == "error"
+    assert _correct(block, "rate", "1,250.5", "1,300")["status"] == "success"
+    assert block.get_correction_history("rate")[0]["predicted"] == 1250.5

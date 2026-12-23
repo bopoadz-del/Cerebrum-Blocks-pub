@@ -14,6 +14,8 @@ memory rung.
 from __future__ import annotations
 
 import json
+import os
+import threading
 from pathlib import Path
 from typing import Any, Dict
 
@@ -58,15 +60,17 @@ class FileLearningStore:
         target = Path(self.path)
         if not target.is_file():
             return {"formulas": {}, "history": []}
-        try:
-            payload = json.loads(target.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {"formulas": {}, "history": []}
+        # A file that is there and cannot be read is no empty history: answering
+        # "nothing yet" would let the next save write over all that was learned.
+        payload = json.loads(target.read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
-            return {"formulas": {}, "history": []}
+            raise ValueError(f"{target.name} holds no learning state")
         return payload
 
     def save(self, state: Dict[str, Any]) -> None:
         target = Path(self.path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        # Written beside and moved into place, so a stop half way leaves the old file whole.
+        beside = target.with_name(f"{target.name}.{os.getpid()}-{threading.get_ident()}.tmp")
+        beside.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        os.replace(beside, target)
