@@ -1,30 +1,60 @@
-#!/usr/bin/env python3
+"""WhatsApp for a product: messages come in checked and taken apart, and texts and templates go out.
+
+The whole code is in ``kwhatsapp/`` beside this file. The operator gives one number's settings, each an environment
+variable: WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN and
+WHATSAPP_API_VERSION. Without them it says which is missing. It does not judge what a person means: the product does.
+
+    wa = WhatsApp.from_env()                                             # keeps what has come in DATA_DIR/whatsapp.db
+    wa.handshake(dict(request.query_params))                             # GET: send the answer back as plain text
+    news = wa.receive(request.headers, raw_body, then=save_order)        # POST: each message once, also when it comes twice
+    for m in news.messages: print(m.sender, m.text, m.media)
+    wa.send_text(news.messages[0].sender, "We have your order.")         # within 24 hours of the person's last message
+    wa.send_template("+15550100", "order_ready", "en", ["No. 41"])       # at any time
+
+A wrong call raises ``Refused``, a missing setting ``NotSetUp``; ``NotSent`` says nothing went out, ``OutcomeUnknown`` that
+nobody can tell. The calls wait for the service: from async code, run them in a thread.
 """
-Adapter for Cerebrum block: whatsapp_webhook
-"""
 
-import asyncio
+from __future__ import annotations
 
-from app.blocks.whatsapp_webhook import WhatsappWebhookBlock
+import sys
+from pathlib import Path
+from typing import Any
+
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from kwhatsapp import (
+    ACTIONS,
+    Delivery,
+    NotAuthentic,
+    NotSent,
+    NotSetUp,
+    OutcomeUnknown,
+    Refused,
+    Settings,
+    WhatsApp,
+    WhatsAppError,
+    act,
+)
+
+__all__ = ["ACTIONS", "Delivery", "NotAuthentic", "NotSent", "NotSetUp", "OutcomeUnknown", "Refused", "Settings", "WhatsApp",
+           "WhatsAppError", "act", "run"]
 
 
-def _run_async(coro):
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One action on the number the environment names: ``run(action="window", to="+15550100")``."""
+    given = kwargs.get("input", {k: v for k, v in kwargs.items() if k != "action"})
+    action = kwargs.get("action") or (given.get("action") if isinstance(given, dict) else None)
+    opened: list[WhatsApp] = []
+
+    def number() -> WhatsApp:
+        opened.append(WhatsApp.from_env())
+        return opened[0]
+
     try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
-
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
-
-
-def run(**kwargs):
-    """Execute the whatsapp_webhook block."""
-    instance = WhatsappWebhookBlock()
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") in ("error", "refused"):
-        raise RuntimeError(envelope.get("error") or "whatsapp_webhook block failed")
-    return envelope.get("result", envelope)
+        return act(number, action, given)
+    finally:
+        for whatsapp in opened:
+            whatsapp.close()

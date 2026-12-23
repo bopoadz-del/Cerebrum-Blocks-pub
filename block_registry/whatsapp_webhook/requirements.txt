@@ -1,0 +1,2 @@
+# kwhatsapp uses the standard library; httpx sends when the product gives no HTTP client of its own.
+httpx>=0.28.1,<1

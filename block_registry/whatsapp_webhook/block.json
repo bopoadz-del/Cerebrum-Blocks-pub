@@ -1,23 +1,29 @@
 {
   "acceptance": [
     {
-      "check": "unwired scoring engine is refused with the donor could-not-score text, never a fabricated number",
-      "id": "scorer_unconfigured",
+      "check": "a delivery without the service's signature, or with a wrong one, is refused and nothing of it is kept",
+      "id": "bad_signature",
       "status": "refused"
     },
     {
-      "check": "screenshot without an injected OCR service is refused with the donor failure text",
-      "id": "ocr_unconfigured",
+      "check": "a free text more than 24 hours after the person's last message is refused, and the reason names the window",
+      "id": "window_closed",
       "status": "refused"
     },
     {
-      "check": "NumMedia>0 without MediaUrl0 is refused",
-      "id": "media_url_missing",
+      "check": "an empty input, an unknown action, a number that is none and an empty text are refused with a reason",
+      "id": "nothing_given",
       "status": "refused"
+    },
+    {
+      "check": "without its settings it names the missing ones and sends nothing",
+      "id": "not_set_up",
+      "status": "failed"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Twilio WhatsApp webhook handler ported from <private-repo> src/web/whatsapp.ts (real): Twilio Body/From/NumMedia/MediaUrl0 form fields, the COMMON_WORDS/GREETINGS ticker + intent parser, score/explain/screenshot reply formatters with the experimental-study disclaimer, and the TwiML envelope. The OpenBox scoring engine, quote feed and OCR are dependency boundaries (wire scorer/quote/ocr); an unwired scorer answers the donor could-not-score text - never a fabricated number. Media downloads use httpx with basic auth when TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN are set. NEVER the backtest.",
+  "capability_class": "messaging",
+  "description": "WhatsApp for any product, whole, through the WhatsApp Cloud API: the check at the set-up, the signature of each delivery, and messages, media references and delivery statuses as plain records. A delivery sent twice counts once, also after a restart, and when the product fails to save it, it comes again. It sends texts and approved template messages, each once; outside the 24 hours after a person's last message a free text is refused and the reason names that window. It never decides what a person means. The operator sets the number's id, access token, app secret, verify word and API version in the environment; it says which is missing. For a product whose customers write or are told things on WhatsApp.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "29c7a9d0d3c5523d6d3eeab3f967d15c51acb359438903b78701ca9e5bd52e53",
@@ -26,31 +32,189 @@
   "id": "whatsapp_webhook",
   "inputs": [
     {
-      "description": "message | parse_intent | help",
+      "description": "What to do",
       "name": "action",
       "options": [
-        "message",
-        "parse_intent",
-        "help"
+        "handshake",
+        "receive",
+        "send_text",
+        "send_template",
+        "window",
+        "message_status",
+        "media",
+        "status"
       ],
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "For handshake: the names and values of the request's query",
+      "name": "query",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "For receive: the request's headers",
+      "name": "headers",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "For receive: the request's raw body, exactly as it came",
+      "name": "body",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "description": "For send_text, send_template and window: a phone number in international form",
+      "name": "to",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "For send_text: the text",
+      "name": "text",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "description": "For send_text: the id of the message it answers",
+      "name": "reply_to",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For send_template: the approved template's name",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For send_template: its language, such as en or en_US",
+      "name": "language",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For send_template: the texts for its places, a list or names with texts",
+      "name": "values",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "For send_template: a header's or a button's component as the service writes it",
+      "name": "extra",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "For message_status: the id of a sent message",
+      "name": "message_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For media: the reference in a message",
+      "name": "ref",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For media: how many bytes at most",
+      "name": "limit",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 5,
-  "name": "whatsapp_webhook",
-  "never": [],
-  "outputs": [
+  "name": "WhatsApp Webhook",
+  "never": [
     {
-      "description": "Capability result",
-      "name": "result",
-      "type": "json"
+      "kind": "database",
+      "scope": "the text of a message"
     }
   ],
+  "outputs": [
+    {
+      "description": "ok, refused, unavailable, error, or unknown when nobody can tell whether a message went out",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Why it was not done",
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "With a reason: false when nothing went out, null when nobody can tell",
+      "name": "sent",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "New messages: id, sender, time, kind, text, media reference, chosen button, message answered",
+      "name": "messages",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "What became of sent messages: sent, delivered, read or failed with the service's error",
+      "name": "statuses",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "Records that had come before and were not given again",
+      "name": "repeated",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Records that could not be taken apart, each with the reason",
+      "name": "unread",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The id of the sent message",
+      "name": "message_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For window: whether a free text may be sent now",
+      "name": "open",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "For window: until when",
+      "name": "closes_at",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For media: the content",
+      "name": "content_base64",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For status: the settings that are not given",
+      "name": "missing",
+      "required": false,
+      "type": "list"
+    }
+  ],
+  "package": "kwhatsapp",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "httpx"
+    ],
     "network": true
   },
   "publisher_id": "cerebrum_platform",
@@ -58,23 +222,42 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "env",
+      "scope": "WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_API_VERSION, WHATSAPP_BASE_URL, WHATSAPP_FILE, DATA_DIR"
+    },
+    {
+      "kind": "secrets",
+      "scope": "WHATSAPP_ACCESS_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN"
+    },
+    {
+      "kind": "database",
+      "scope": "whatsapp.db"
     }
   ],
   "requires": [],
   "signature": "q/LEVvloocPEzjpFJgYBdpySo4YIy2O3XTFtw1Z58zCA0Ak7KognCEQovScEDAYOseuskcKaKNpamv7wISOgBQ==",
   "tags": [
     "whatsapp",
-    "twilio",
     "webhook",
     "messaging",
-    "<private-repo>"
+    "notifications"
   ],
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "database",
+      "scope": "whatsapp.db"
+    },
+    {
+      "kind": "network",
+      "scope": "WhatsApp Cloud API"
     }
   ]
 }
