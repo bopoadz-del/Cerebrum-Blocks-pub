@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "830554446c133b390c9b53bdff069146755234fa8740cf4dd2f9f995c4537def",
-    "block.py": "07ed49b1b6835c12141d59d86074acb2ccc282a074a6d5520492b80a52ffba8d"
+    "block.py": "07ed49b1b6835c12141d59d86074acb2ccc282a074a6d5520492b80a52ffba8d",
+    "certificate.json": "04a21c97110d265b9f803a9c119f0806efd8af5760f57ac7bfafb7734cb76f14"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/pharma_v2:latest",
@@ -212,7 +213,7 @@
     }
   ],
   "requires": [],
-  "signature": "AucL0oLqO0xulB0dIk8IYOGLJESzk0k0xiabNgbd3C9pomMGf7z0y1M96gc5NuGezyAfYT52DVtDjhcd+QH9AQ==",
+  "signature": "yoBmDBHOCcc2am6nS1szfKQtmxjhCzacJWVuVm+qVO9IK84y7zy4mstzDW5kuuRe4NYUA1QMNnWH76CGC5p3CQ==",
   "tags": [
     "domain",
     "vertical",

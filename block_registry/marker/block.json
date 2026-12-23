@@ -12,6 +12,7 @@
     "Dockerfile": "70e53651ddc62a3acfa3095348f6a77ee5fff1dd809a6d5c4f0f10801059c54e",
     "block.json": "b61ae2a696ff68affdf1744db6a7f1335aff90081c4c3c3852c8ed2342f92c4a",
     "block.py": "ccdb712d531cb0d753f12aa7f40f2a72c7908fccf21e3c99d92ec87f6c65ae01",
+    "certificate.json": "476aef0b36bda02c88547fde2b24a7027019ea243dc784b9dd7ef8dd8799ad3e",
     "requirements.txt": "2130af8cf44d9f9696fc471aa06af46b330da52da9942445f832b24279c7f691"
   },
   "execution": {
@@ -75,7 +76,7 @@
     }
   ],
   "requires": [],
-  "signature": "qzyiX9POBJfuqWk6ZZw3CKg+hBGiLTY0lkypk+Sh68P/3lPKZBMXhhXg/+MfPgYZdXujifmzXH9nNpLn+dNLDA==",
+  "signature": "UUHkBnpObcyzbPJluDRvW9EvLzCojnpQWvxcuPcpO4Brempl41Bfs4IOs0toN9kpFIETxyo779yb6r2nSIDgAw==",
   "tags": [
     "domain",
     "documents",

@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "4507f51ec738d3e1e0427bcf38d733a9100c82df617cd812c4bbb36c80c6ab21",
-    "block.py": "fd02feccea158d04ad9b70e56d6e8a90463c5cafb56aa14f7d4592e3b8def090"
+    "block.py": "fd02feccea158d04ad9b70e56d6e8a90463c5cafb56aa14f7d4592e3b8def090",
+    "certificate.json": "6ac548c71aa5783e53405876bb8bebf54007f2d1c2aba53d0179941be2121f46"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/version:latest",
@@ -113,7 +114,7 @@
     "database",
     "storage"
   ],
-  "signature": "OtiimBTnWkqJ8eQZ59vfycL7GBTHAK10arz3AJnjDxRY9TqfDLtYSjsQH5juG/nnojVgtCGHDMPQloqC2KSaBQ==",
+  "signature": "G15jYPyb/NhPLmNBjxkz3Z3w+G11h5v7drWcIDMyXA+IgjHhFNo7+4JG2BXsL10KcAWR5KpW3dpOzW/2pmGNAw==",
   "tags": [
     "platform",
     "devops",

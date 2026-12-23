@@ -5,7 +5,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "1c1f9cabd2ca6101a6075d72ff6e51c9841d929f54ee820417f46c6eb8a43870",
-    "block.py": "cf19f240b66e1e7e7331977bc8e25b7705ed372f5ff567314592e0a86bae7bbb"
+    "block.py": "cf19f240b66e1e7e7331977bc8e25b7705ed372f5ff567314592e0a86bae7bbb",
+    "certificate.json": "c150616706f7749d1e244f4c2a2637867ec1309b9614398ebe5c4d75daed778e"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/retail_v2:latest",
@@ -202,7 +203,7 @@
   "publisher_id": "cerebrum_platform",
   "reads": [],
   "requires": [],
-  "signature": "wf7TonJQq9DDgpsxoiQp6ejkIMManbiSF7pU8Gf9FLKO/BAZPVZr/v2s5DyJhYEbMIPU4DT8vVXmQlByMtNBAg==",
+  "signature": "fl+mnnDIpS5u6cIqiZPsA1iuqQh4pf9pdz0jTXUWzUWwaDjrTzgj4TF0EuAt1RXBuwQ2JHvMDt7EsmxtKw7kDw==",
   "tags": [
     "domain",
     "retail",
