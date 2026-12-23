@@ -134,3 +134,35 @@ def test_a_bill_worked_undone_and_worked_again_gives_the_same_total():
     assert worth(300) == 37000.0
     assert worth(310) == 7000 - 8000 + 9300 + 30000
     assert worth(300) == 37000.0
+
+
+# ── found by a second pair of eyes ─────────────────────────────────────
+
+
+@pytest.mark.parametrize("expression", ["12,5 + 1", "2 * 0,250", "1250,000 / 2", "1,2,3"])
+def test_a_decimal_comma_is_not_read_ten_times_too_large(expression):
+    """ "12,5 + 1" was answered 126."""
+    out = _run({"expression": expression})
+    assert out["status"] == "error" and "comma" in out["error"]
+
+
+def test_a_comma_that_groups_thousands_is_read():
+    assert _run({"expression": "1,250 + 1"})["value"] == 1251
+    assert _run({"expression": "(2,500,000.50 - 0.5) / 1,000"})["value"] == 2500
+
+
+@pytest.mark.parametrize("figure", ["1,5", "1e400", "1e999999999", "3/4", "1_0"])
+def test_a_figure_no_bill_holds_is_refused(figure):
+    """ "1,5" was read as 15, "1e400" broke the block and "1e999999999" never came back."""
+    bill = [{"item_key": "a", "quantity": figure, "rate": 10}]
+    assert _run({"boq_data": bill, "historical_benchmarks": {"a": {"avg_cost": 8}}})["status"] == "error"
+
+
+def test_an_expression_too_large_or_too_small_to_state_is_refused():
+    assert _run({"expression": "1e308 * 1e308"})["status"] == "error"
+    assert _run({"expression": "1e-300 * 1e-300"})["status"] == "error"
+
+
+def test_one_unit_in_two_spellings_is_one_unit():
+    out = _run({"boq_data": [{"item_key": "a", "quantity": 100, "unit": "m³", "rate": 10}], "drawing_data": {"a": {"qty": 110, "unit": "m3"}}})
+    assert (out["variances"][0]["variance_pct"], out["variances"][0]["cost_impact"]) == (10.0, 100.0)

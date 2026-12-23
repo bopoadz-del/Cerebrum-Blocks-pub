@@ -50,6 +50,13 @@ def _rounded(value: Fraction, places: int) -> float:
     return float(Fraction(-whole if value < 0 else whole, 10 ** places))
 
 
+#: A comma groups thousands and nothing else: "1,250" is a figure, "12,5" is not one (it would be read ten times too large).
+_WRITTEN_FIGURE = re.compile(r"[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d*)?(?:[eE][-+]?\d{1,3})?")
+_LOOSE_COMMA = re.compile(r"(?<!\d),|,(?!\d{3}(?!\d))|(?<![\d,])0\d*,|\d{4,},|\.\d*,")
+#: The figures a bill, a benchmark or a drawing can hold: past this no amount can be stated.
+_LARGEST = Fraction(10) ** 15
+
+
 class _Refused(ValueError):
     """Why the input cannot be worked, in words."""
 
@@ -60,12 +67,16 @@ def _figure(value: Any, what: str, *, least: Optional[int] = 0, above: bool = Fa
         return None
     number = None
     if isinstance(value, (int, float, str, Decimal)) and not isinstance(value, bool):
-        try:
-            number = Fraction(str(value).replace(",", "").strip())
-        except (ValueError, ZeroDivisionError):
-            number = None
+        text = str(value).strip()
+        if _WRITTEN_FIGURE.fullmatch(text) and any(c.isdigit() for c in text):
+            try:
+                number = Fraction(text.replace(",", ""))
+            except ValueError:
+                number = None
     if number is None:
         raise _Refused(f"{what} must be a number (got {str(value)[:40]!r})")
+    if abs(number) > _LARGEST:
+        raise _Refused(f"{what} is too large (got {str(value)[:40]!r})")
     if least is not None and (number < least or (above and number == least)):
         raise _Refused(f"{what} must be {'more than' if above else 'at least'} {least} (got {value})")
     return number
@@ -87,7 +98,8 @@ def _severity(variance_pct: Fraction, threshold: Fraction) -> str:
 
 def _differs(item: Dict, other: Any, field: str) -> bool:
     """Both name a unit (or a currency) and not the same one."""
-    mine, theirs = (str(d.get(field) or "").strip().lower() for d in (item, other if isinstance(other, dict) else {}))
+    mine, theirs = (str(d.get(field) or "").strip().lower().replace("²", "2").replace("³", "3").replace("^", "")
+                    for d in (item, other if isinstance(other, dict) else {}))
     return bool(mine and theirs and mine != theirs)
 
 
@@ -332,12 +344,17 @@ class SymPyReasoningBlock(UniversalBlock):
         """Digits and + - * / // % ** ( ) only, worked exactly: (18.4 - 16) x 2850 is 6840."""
         if not isinstance(expression, str) or not expression.strip():
             raise _Refused("expression must be text such as (18.4 - 16) * 2850")
+        if _LOOSE_COMMA.search(expression):
+            raise _Refused("a comma only groups thousands here, as in 1,250; write a decimal with a point, as in 12.5")
         cleaned = expression.replace(",", "").replace("×", "*").replace("−", "-").replace("÷", "/").strip()
         if len(cleaned) > 500 or not re.fullmatch(r"[0-9+\-*/%().eE\s]+", cleaned):
             raise _Refused("expression must be arithmetic of up to 500 characters: digits and + - * / // % ** ( ) only")
         try:
             value = self._work_node(ast.parse(cleaned, mode="eval").body)
+            float(value)  # past the largest float there is no figure to state
             answer = value.numerator if value.denominator == 1 else float(value)
+            if value and not answer:
+                raise _Refused("the figure is too small to state")
         except ZeroDivisionError:
             raise _Refused("the expression divides by zero") from None
         except (SyntaxError, RecursionError, MemoryError):
