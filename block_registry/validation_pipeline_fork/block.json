@@ -36,7 +36,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "c575436dbfdc8d48cb4cb2726a45fee3b3affff4a46f4e730dc8e37a91ff4e23",
-    "block.py": "dcbc15229e5f8a0ef7a3f4bc17f93f002d60b14ec103e3734c5bd1a2d20a1d17"
+    "block.py": "dcbc15229e5f8a0ef7a3f4bc17f93f002d60b14ec103e3734c5bd1a2d20a1d17",
+    "certificate.json": "7dba8715bbacd088b916decbbed8dc39f2b2fdb398f8ec733bfdf767895b5b95"
   },
   "id": "validation_pipeline_fork",
   "inputs": [
@@ -74,7 +75,7 @@
     }
   ],
   "requires": [],
-  "signature": "xw1elRFhf6WTjghH5iae4aXNd1d8ibjmcObL89/pSiSBCnosEohbcx+zxsVfEKg6NbYBBs3eO9mcd2O0wb/dDg==",
+  "signature": "M0KiertThhob5cFT2sBcD3g5KFJqtihAWSkyLxCkwlNnfW2+sC5RALtGJ75SOEZyPtnxlZFcINlWA0BdAXo7Cg==",
   "tags": [
     "construction",
     "validation",

@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ab9c283763edcc7a1ff0b340ae49c4fc8d0cd7810389a1fea7d3a00e0bf1d1ff",
-    "block.py": "2772f9953c1cd27c815fd7ced9965caf54cba88e800d5526c1af0742bda053c4"
+    "block.py": "2772f9953c1cd27c815fd7ced9965caf54cba88e800d5526c1af0742bda053c4",
+    "certificate.json": "4a6346226a82eb2c73d82c23c2e9a4fb8db0c1f70c2f7c0dcecbefce4bf211ef"
   },
   "id": "finance_import",
   "inputs": [
@@ -47,7 +48,7 @@
       "scope": "input"
     }
   ],
-  "signature": "p/ta7QjkcsZapnQ90Fb+AjwiL0Jt7U9S3PJO4TV378M3i05YKsCOnJBU5CdMM0TBetH0XYk/SMV0dQeyV8Q3BA==",
+  "signature": "VYkqUfq7f2fRrzBVPm7HiZbdkYrxHYaz4tinPxBaGeME2SJc1LJ/0gcgG38/n+viDco04/IdNJEZs17PpDNIBw==",
   "tags": [
     "domain",
     "finance_ops",

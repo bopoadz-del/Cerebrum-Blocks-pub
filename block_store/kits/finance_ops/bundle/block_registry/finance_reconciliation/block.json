@@ -5,7 +5,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "c0956dd5004300e4907dff4696f8d5d57455d3901d1f3d866a3d1f2fc5852123",
-    "block.py": "e7c6dd873eb6b9f408b234ae6eec50b2330f8a2b14246057bd870d487e59ccf8"
+    "block.py": "e7c6dd873eb6b9f408b234ae6eec50b2330f8a2b14246057bd870d487e59ccf8",
+    "certificate.json": "00480d17d418db0c569ac6522d9548aaf1018799f4f6e1da539fd6819ef70d45"
   },
   "id": "finance_reconciliation",
   "inputs": [
@@ -46,7 +47,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "0/Ldaggvjt/+Uor1JHosxwDD83CC4+buckWWtlw7BOTn6x/csA6Hl2Z/WFiDla9/XIdnWx+4qNGUVSm2H33WBA==",
+  "signature": "p8carz4gIk0wQU0MHRWJEAph1noEjh3BaOCYn8HoNtNlUxJV8DnSL4k4T3jyl1ZNnocIIy7DrKmCQ8/QOguPBA==",
   "tags": [
     "domain",
     "finance_ops",

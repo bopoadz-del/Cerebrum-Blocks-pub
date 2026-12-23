@@ -21,7 +21,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "1d9255dfe4cccd2632957a9ea4ba381f84281f219cbb9381e95240a1b3912e7a",
-    "block.py": "71d9eccfda8a9c6b7e29cb4230a99650d93fd8ac4edb23027e07af013a9cd1d5"
+    "block.py": "71d9eccfda8a9c6b7e29cb4230a99650d93fd8ac4edb23027e07af013a9cd1d5",
+    "certificate.json": "76f59a6c7d29c90f98ce1e32afbb4fd070a8f876db7fefd6f120cf4aa5eadf78"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -88,7 +89,7 @@
     "billing",
     "payment_split"
   ],
-  "signature": "TE0ajOwJMd9U7QE4FXJolEhD4B6YhL+Cz5IJbGT1NLFfJW4PMvTqoCdUXoB4HogwDJgeV/Z/hapH6dUvPn3vBw==",
+  "signature": "BiaV3XA8iFDjWrP8SU0LcXDwIRMtIsKZIfVR7q6MqkgqxQK5YgJxMrqQ95/cCKloQF8TkLkAG6mmRshpdOEpAQ==",
   "tags": [
     "domain",
     "marketplace",

@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3c9d660385fd9f536e395d22dc886921506497562a8a5596211ceef9aeeee1f1",
-    "block.py": "272679b8570f56d467b1cc27b440aa3b2c5c4e632400bc7be488737cc56ffd66"
+    "block.py": "272679b8570f56d467b1cc27b440aa3b2c5c4e632400bc7be488737cc56ffd66",
+    "certificate.json": "1595ef818f99a71a6c7513da0f9ae0b88bb33f0cfa4df05da59ebcb806b31936"
   },
   "id": "finance_canonical_model",
   "inputs": [
@@ -56,7 +57,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "+A8Z1fAqYnR3my3XI/YDhoCodr5pQZ4KNJpWy6kqu+e70eLFQoxjEQLtqpSgslpomrqqVGajnSp38hME6ebACA==",
+  "signature": "lUKL7yocN7oSvlan8tYBlKT0OMTPrenJTvUVExeEdH7A7kWATzQ67+IySwqRF+75ZX3rle78ynTO7G/P5892AQ==",
   "tags": [
     "domain",
     "finance_ops",

@@ -36,7 +36,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "094fc4efd5adcf54164a473027bfebcee9981c3acc97a94459f425355f62364e",
-    "block.py": "d67135c0bd7e0ccd61a61a802075a46f3cf2982724311d9cd11a7b84747d01a0"
+    "block.py": "d67135c0bd7e0ccd61a61a802075a46f3cf2982724311d9cd11a7b84747d01a0",
+    "certificate.json": "dee0fa003152829579358bdf9551dbd8b1a3ed3c4897444b270b7f53b19143be"
   },
   "id": "cpm_engine",
   "inputs": [
@@ -81,7 +82,7 @@
     }
   ],
   "requires": [],
-  "signature": "ja8AmBqrIeTdKx9gLTbX6vfsjI9XZIDlehhpnclRvVdZb+pK90OIyaDCGQOoz5y7N6qcXDWoxOoTrhS93H1dBw==",
+  "signature": "TY8aEe0kFtVs1COZLdHTzDrF2QqmbYl+CbTAjNlRqNypC7wGd7eaa3yrJPM9rpFXPv4EbUXXmugSp/kacznZAQ==",
   "tags": [
     "construction",
     "schedule",

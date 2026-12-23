@@ -21,7 +21,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "a8b71547f3687a53d993aa2eae9cadf8a8d939bb613cce448819312df8a76499",
-    "block.py": "02081f21169622810b6b97b456d11bc2cad5199d715b40b9fa41fd1ac5169943"
+    "block.py": "02081f21169622810b6b97b456d11bc2cad5199d715b40b9fa41fd1ac5169943",
+    "certificate.json": "f9ec2bfbe4953db62bf9762a9a62c67c7debc2e33b045975e58acf658f02f7b9"
   },
   "id": "finance_reconciliation_workflow",
   "inputs": [
@@ -55,7 +56,7 @@
     }
   ],
   "requires": [],
-  "signature": "/Pak3aXajvpojIkU191pVYPJvj+I8Fhd1QuTl09bKXd27eesiZoOygih7DqTNoh2caxCKndzuLete5TSghfjCg==",
+  "signature": "KxjQB+wT1hGff36UdJn2gRZBhJBjQ8/7hzwb/azOo/dPew6bjIJxYK1nzk6Zngj1MfbM5mfkI9VLyjySDP4+Bw==",
   "tags": [
     "finance",
     "reconciliation",
