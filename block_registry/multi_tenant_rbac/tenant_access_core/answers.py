@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy.exc import SQLAlchemyError
 
 from .access import MEMBER, WHOLE_CUSTOMER, Access
-from .call import CUSTOMER, Act, the_action, the_fields
+from .call import CUSTOMER, SERVER, Act, the_action, the_fields
 from .store import Refused
 
 
@@ -29,13 +29,23 @@ def _resource(data: dict[str, Any]) -> Any:
     return _one_of(data, "resource_id", "project_id")
 
 
+def _person(data: dict[str, Any]) -> Any:
+    """The person an action is about. A server keeps ``user_id`` for who is signed in, so there it is ``member_id``."""
+    return _one_of(data, "user_id", "member_id")
+
+
+def _rights(data: dict[str, Any]) -> Any:
+    """The permissions of a role or a customer. A server takes ``permissions`` out of a request, so there they are ``rights``."""
+    return _one_of(data, "permissions", "rights")
+
+
 def _by(data: dict[str, Any]) -> dict[str, Any]:
     return {"asked_by": data.get("asked_by")}
 
 
 def _create_tenant(access: Access, data: dict[str, Any]) -> dict[str, Any]:
     made = access.create_customer(data.get("tenant_id"), data.get("owner_id"), data.get("name"),
-                                  permissions=data.get("permissions"), roles=data.get("roles"))
+                                  permissions=_rights(data), roles=data.get("roles"))
     return {"tenant_id": made["customer"], "name": made["name"], "owner_id": made["owner"]}
 
 
@@ -62,12 +72,12 @@ def _list_members(access: Access, data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _member(access: Access, data: dict[str, Any], change: Callable[..., dict[str, str]], role: Any) -> dict[str, Any]:
-    out = change(data.get("tenant_id"), data.get("user_id"), role, **_by(data))
+    out = change(data.get("tenant_id"), _person(data), role, **_by(data))
     return {"user_id": out["person"], "role": out["role"]}
 
 
 def _put_on(access: Access, data: dict[str, Any]) -> dict[str, Any]:
-    out = access.put_on(data.get("tenant_id"), _resource(data), data.get("user_id"), data.get("role"), **_by(data))
+    out = access.put_on(data.get("tenant_id"), _resource(data), _person(data), data.get("role"), **_by(data))
     return {"resource_id": out["resource"], "user_id": out["person"], "role": out["role"]}
 
 
@@ -84,30 +94,44 @@ def _done(result: None) -> dict[str, Any]:
     return {}
 
 
+def _signed_in(beside: dict[str, Any]) -> dict[str, Any]:
+    """The words of a server that calls every block in one way, as this block says them: its ``user_id`` is the signed-in
+    person, who is the one that asks. Nobody asks in another's name."""
+    if SERVER not in beside:
+        return beside
+    person = beside.get("user_id")
+    for name in ("asked_by", "owner_id"):
+        if beside.get(name) is not None and beside[name] != person:
+            raise Refused(f"{name} names another person than the one who is signed in; what is asked is asked by the person signed in", 403)
+    return {**{field: value for field, value in beside.items() if field not in ("asked_by", "owner_id")}, "asked_by": person}
+
+
 _BY, _RESOURCE = ("asked_by",), ("resource_id", "project_id")
+#: The names a field goes by: the second one is for a server that keeps the first for itself.
+_PERSON, _RIGHTS = ("user_id", "member_id"), ("permissions", "rights")
 #: Who it is asked for and who asks are one person here: nobody asks what another one sees.
 _SELF = ("user_id", "asked_by")
 #: Each action: what it answers beside ``status``, the fields it takes, and those of them that say who asks.
 ACTIONS: dict[str, Act] = {
     # who asks for a customer is its first owner
-    "create_tenant": Act(_create_tenant, (CUSTOMER, "owner_id", "asked_by", "name", "permissions", "roles"), ("owner_id", "asked_by")),
+    "create_tenant": Act(_create_tenant, (CUSTOMER, "owner_id", "asked_by", "name", *_RIGHTS, "roles"), ("owner_id", "asked_by")),
     "list_tenants": Act(_list_tenants, _SELF, _SELF),
-    "add_permissions": Act(lambda a, d: {"added": a.add_permissions(d.get("tenant_id"), d.get("permissions"), **_by(d))},
-                           (CUSTOMER, "permissions", *_BY), _BY),
-    "set_role": Act(lambda a, d: a.set_role(d.get("tenant_id"), d.get("role"), d.get("permissions"), **_by(d)),
-                    (CUSTOMER, "role", "permissions", *_BY), _BY),
+    "add_permissions": Act(lambda a, d: {"added": a.add_permissions(d.get("tenant_id"), _rights(d), **_by(d))},
+                           (CUSTOMER, *_RIGHTS, *_BY), _BY),
+    "set_role": Act(lambda a, d: a.set_role(d.get("tenant_id"), d.get("role"), _rights(d), **_by(d)),
+                    (CUSTOMER, "role", *_RIGHTS, *_BY), _BY),
     "remove_role": Act(lambda a, d: _done(a.remove_role(d.get("tenant_id"), d.get("role"), **_by(d))), (CUSTOMER, "role", *_BY), _BY),
     "list_roles": Act(lambda a, d: {"roles": a.roles(d.get("tenant_id"), **_by(d))}, (CUSTOMER, *_BY), _BY),
-    "add_member": Act(lambda a, d: _member(a, d, a.add_member, d.get("role", MEMBER)), (CUSTOMER, "user_id", "role", *_BY), _BY),
-    "change_member": Act(lambda a, d: _member(a, d, a.change_member, d.get("role")), (CUSTOMER, "user_id", "role", *_BY), _BY),
-    "remove_member": Act(lambda a, d: _done(a.remove_member(d.get("tenant_id"), d.get("user_id"), **_by(d))), (CUSTOMER, "user_id", *_BY), _BY),
+    "add_member": Act(lambda a, d: _member(a, d, a.add_member, d.get("role", MEMBER)), (CUSTOMER, *_PERSON, "role", *_BY), _BY),
+    "change_member": Act(lambda a, d: _member(a, d, a.change_member, d.get("role")), (CUSTOMER, *_PERSON, "role", *_BY), _BY),
+    "remove_member": Act(lambda a, d: _done(a.remove_member(d.get("tenant_id"), _person(d), **_by(d))), (CUSTOMER, *_PERSON, *_BY), _BY),
     "list_members": Act(_list_members, (CUSTOMER, *_BY), _BY),
     # who asks for a resource is its owner
     "create_project": Act(_create_project, (CUSTOMER, *_RESOURCE, "name", "asked_by", "owner_id"), ("asked_by", "owner_id")),
     "remove_project": Act(lambda a, d: _done(a.remove_resource(d.get("tenant_id"), _resource(d), **_by(d))), (CUSTOMER, *_RESOURCE, *_BY), _BY),
-    "put_on_project": Act(_put_on, (CUSTOMER, *_RESOURCE, "user_id", "role", *_BY), _BY),
-    "take_off_project": Act(lambda a, d: _done(a.take_off(d.get("tenant_id"), _resource(d), d.get("user_id"), **_by(d))),
-                            (CUSTOMER, *_RESOURCE, "user_id", *_BY), _BY),
+    "put_on_project": Act(_put_on, (CUSTOMER, *_RESOURCE, *_PERSON, "role", *_BY), _BY),
+    "take_off_project": Act(lambda a, d: _done(a.take_off(d.get("tenant_id"), _resource(d), _person(d), **_by(d))),
+                            (CUSTOMER, *_RESOURCE, *_PERSON, *_BY), _BY),
     "list_projects": Act(_list_projects, (CUSTOMER, *_SELF), _SELF),
     "check": Act(_check, (CUSTOMER, *_SELF, "permission", *_RESOURCE), _SELF),
 }
@@ -127,7 +151,7 @@ def answer(access: Access | Callable[[], Access] | None, action: Any, data: Any,
         if not isinstance(action, str) or action not in ACTIONS:
             raise Refused(f"unknown action {action!r}; there are: {', '.join(ACTIONS)}")
         no = {"allowed": False} if action == "check" else {}
-        said = the_fields(action, ACTIONS[action], beside, inside, () if access else ("database_url",), rights_checked=True)
+        said = the_fields(action, ACTIONS[action], _signed_in(beside), inside, () if access else ("database_url",), rights_checked=True)
         if access is None:
             access = Access(said.get("database_url"))
         return {"status": "ok", **ACTIONS[action].do(access if isinstance(access, Access) else access(), said)}

@@ -375,8 +375,35 @@ def test_the_scope_a_server_puts_on_every_call_is_no_unknown_field(way):
     scope = {"tenant_id": "yard", "user_id": "bo", "_namespace": "tenant:yard"}
     assert way({"permission": "invoice.read", **scope}, action="check", **scope)["allowed"] is True
     assert way(dict(scope), action="list_tenants", **scope)["tenants"] == ["yard"]
-    out = way({"role": "member", **scope}, action="change_member", asked_by="ana", **scope)
+    out = way({"role": "member", **scope}, action="change_member", **scope)
     assert out["status"] == "error" and "the person is missing" in out["error"], "bo is who is signed in, not whom it is about"
+
+
+@pytest.mark.parametrize("action,sent", [
+    ("change_member", {"member_id": "bo", "role": "owner"}), ("add_member", {"member_id": "eve"}), ("set_role", {"role": "lead", "rights": ["invoice.approve"]}),
+    ("remove_project", {"project_id": "north"}), ("create_project", {"resource_id": "x"}), ("list_members", {}), ("check", {"permission": "invoice.approve"}),
+])
+@pytest.mark.parametrize("asker", ["asked_by", "owner_id"])
+def test_behind_a_server_only_the_signed_in_person_asks(access, way, action, sent, asker):
+    """bo is signed in and says that ana, the owner, asks: in the input or, for a server that hands on a request's own
+    parameters, beside it."""
+    before, scope = standing(access), {"tenant_id": "yard", "user_id": "bo", "_namespace": "tenant:yard"}
+    for given, beside in (({**sent, asker: "ana"}, scope), (sent, {**scope, asker: "ana"})):
+        out = way({**given, **scope}, action=action, **beside)
+        assert out["status"] == "error" and (out["code"] in (400, 403)), out
+        assert out.get("allowed") is not True and standing(access) == before
+
+
+def test_behind_a_server_its_own_words_say_who_asks_and_the_other_names_whom_and_what(access, way):
+    ana = {"tenant_id": "yard", "user_id": "ana", "_namespace": "tenant:yard"}
+    ask = lambda action, **sent: way({**sent, **ana}, action=action, **ana)
+    assert ask("set_role", role="clerk", rights=["invoice.read"])["status"] == "ok"
+    assert ask("add_member", member_id="eve", role="clerk") == {"status": "ok", "user_id": "eve", "role": "clerk"}
+    assert access.check("yard", "eve", "invoice.read") and not access.check("yard", "eve", "invoice.approve")
+    assert ask("change_member", member_id="eve", role="member")["role"] == "member" and ask("remove_member", member_id="eve")["status"] == "ok"
+    # and the first names stay for run() and the class, one or the other
+    assert way({}, action="add_member", tenant_id="yard", user_id="zoe", asked_by="ana")["status"] == "ok"
+    assert "different things" in way({}, action="add_member", tenant_id="yard", user_id="zoe", member_id="bo", asked_by="ana")["error"]
 
 
 def test_the_card_names_every_field_and_the_packages(block):

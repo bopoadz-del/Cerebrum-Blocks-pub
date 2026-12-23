@@ -1,6 +1,9 @@
 """Multi-tenant RBAC for the Store. The code is the block's own, in block_registry/multi_tenant_rbac/tenant_access_core;
 this class only gives it the Store's way of being called.
 
+Through the Store's API the signed-in person asks, whatever a request says. The API keeps ``user_id`` and ``permissions``
+for itself and takes them out of a request, so there the person an action is about is ``member_id`` and a role's list ``rights``.
+
 It saves to ``config["database"]`` (a database URL or an SQLAlchemy engine), or else to a file in DATA_DIR.
 """
 from __future__ import annotations
@@ -26,6 +29,9 @@ class MultiTenantRbacBlock(UniversalBlock):
     requires = []
     layer = 1
     tags = ["rbac", "tenant"]
+    #: The Store's server says who is signed in and for which customer: ``user_id`` is the person who asks, ``tenant_id`` the
+    #: customer, and ``_namespace`` marks both as the server's. A request that names another asker is refused.
+    server_words = ("tenant_id", "user_id", "_namespace")
     default_config = {"database": None}
     ui_schema = {
         "input": {"type": "json"}, "output": {"type": "json"}, "quick_actions": [],

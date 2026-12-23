@@ -33,7 +33,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "governance",
-  "description": "Who may do what, for each customer of a product. Customers, members, roles, permissions and resources are saved in the product's own database (a URL or an SQLAlchemy engine) and are still there after a restart. The first owner is made with the customer; every change names who asks and is checked against that person's own rights; the last owner stays; another customer's things are answered as if they did not exist. The product keeps its own sign-in and hands over the signed-in person's id. Who asks and for which customer are the product's own words: they stand beside input, and a request's words in input. Where the two differ the call is refused. A call that says neither beside input is taken as the product's own, whole. An unknown or misspelt field is refused. The input alone may name the customer when the product names the person, because that person's rights there are looked up. Whoever creates a resource is its owner and holds every permission of the customer on that one resource, also those they lack on the customer; only the permissions that speak of the customer as a whole stay out. Packages: SQLAlchemy, and psycopg[binary] for a PostgreSQL address; for MySQL or MariaDB add PyMySQL and start the address with mysql+pymysql://.",
+  "description": "Who may do what, for each customer of a product. Customers, members, roles, permissions and resources are saved in the product's own database (a URL or an SQLAlchemy engine) and are still there after a restart. The first owner is made with the customer; every change names who asks and is checked against that person's own rights; the last owner stays; another customer's things are answered as if they did not exist. The product keeps its own sign-in and hands over the signed-in person's id. Who asks and for which customer are the product's own words: they stand beside input, and a request's words in input. Where the two differ the call is refused. A call that says neither beside input is taken as the product's own, whole. Behind a server that calls every block in one way and marks the call with _namespace, as the Store's API does, its tenant_id is the customer and its user_id the person who asks, and a call that names another asker is refused. An unknown or misspelt field is refused. The input alone may name the customer when the product names the person, because that person's rights there are looked up. Whoever creates a resource is its owner and holds every permission of the customer on that one resource, also those they lack on the customer; only the permissions that speak of the customer as a whole stay out. Packages: SQLAlchemy, and psycopg[binary] for a PostgreSQL address; for MySQL or MariaDB add PyMySQL and start the address with mysql+pymysql://.",
   "digests": {
     "Dockerfile": "9b3d10c2119bd44045f47a9966bb99f9e9b58d6f71b3d94d9263a21164b17a46",
     "block.json": "59b55eafffbb9bd31efb9e668f7b6565fceae0cb43eb510ea76efb9f2828b856",
@@ -96,8 +96,14 @@
       "type": "string"
     },
     {
-      "description": "The person the action is about; for check, list_tenants and list_projects the person who asks, from the product",
+      "description": "The person the action is about; for check, list_tenants and list_projects the person who asks, from the product. Through the Store's API it is the signed-in person, who is the one that asks, and a request's own is taken out",
       "name": "user_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The person the action is about, the same field as user_id, for add_member, change_member, remove_member, put_on_project and take_off_project; the name to use through the Store's API",
+      "name": "member_id",
       "required": false,
       "type": "string"
     },
@@ -126,8 +132,14 @@
       "type": "string"
     },
     {
-      "description": "The product's own permissions (create_tenant, add_permissions), or those a role holds (set_role)",
+      "description": "The product's own permissions (create_tenant, add_permissions), or those a role holds (set_role). The Store's API takes this name out of a request: there it is rights",
       "name": "permissions",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The same field as permissions; the name to use through the Store's API",
+      "name": "rights",
       "required": false,
       "type": "array"
     },
