@@ -1,0 +1,36 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "5daee093223fab9388e789921b946588c5ac73bd9d635fdca0af5e694751a27f",
+  "files": [
+    "app/containers/retail.py",
+    "app/containers/base.py"
+  ],
+  "graded_at": "2026-12-23T13:11:18Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "not_run",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "retail",
+  "kind": "container",
+  "level": "prototype",
+  "limits": [
+    "on off-domain input the document-type classifier can assign a domain label (off-domain text was labelled 'purchase_order'); no metric values were fabricated. On-domain extraction and metrics are correct."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "off-domain document-type discrimination"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}

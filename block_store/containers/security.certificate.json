@@ -1,0 +1,31 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "9da984353c2b0361ec335ee165cf8d23fab4b43e46e610cf15910648edd593e2",
+  "files": [
+    "block_store/containers/security.py"
+  ],
+  "graded_at": "2026-12-23T13:11:18Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "security",
+  "kind": "store_container",
+  "level": "pilot",
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass"
+}
