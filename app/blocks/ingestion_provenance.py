@@ -79,10 +79,26 @@ class IngestionProvenanceBlock(UniversalBlock):
         self._labels: List[Dict[str, Any]] = []
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        if not isinstance(input_data, dict):
+            return _envelope(
+                "error",
+                error=f"input must be an object (got {type(input_data).__name__})",
+            )
+        payload = input_data
         action = str(payload.get("action", "build")).lower()
         try:
             if action == "build":
+                # build_provenance requires these identity fields; without them
+                # the payload is an empty provenance, so refuse rather than
+                # emitting a record with every field blank.
+                required = ("product_id", "blueprint_id", "factory_commit", "blocks_commit", "inputs_hash")
+                missing = [k for k in required if not str(payload.get(k, "")).strip()]
+                if missing:
+                    return _envelope(
+                        "error",
+                        error="build requires non-empty fields: " + ", ".join(missing),
+                        detail={"missing": missing},
+                    )
                 prov = build_provenance(
                     product_id=str(payload.get("product_id", "")),
                     blueprint_id=str(payload.get("blueprint_id", "")),
