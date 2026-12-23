@@ -1,0 +1,64 @@
+"""The rows out of an answer of either version, without the service's own marks, exact numbers kept exact."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import UTC, datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Any
+
+from .errors import ServiceError
+
+_DATE = re.compile(r"/Date\((-?\d+)([+-]\d{1,4})?\)/", re.ASCII)
+_NEXT = ("__next", "@odata.nextLink", "@nextLink")
+
+
+def page(text: str) -> tuple[list[dict[str, Any]], str | None]:
+    """The rows of one page, and the link to the next one."""
+    try:
+        data = json.loads(text, parse_float=Decimal)
+    except ValueError:
+        raise ServiceError("the service's answer is no JSON; it may be a sign-in page") from None
+    if isinstance(data, dict) and "error" in data:
+        raise ServiceError(f"the service answered: {reason(text)}")
+    inner = data.get("d") if isinstance(data, dict) and "d" in data else data
+    rows, link = inner, None
+    if isinstance(inner, dict):
+        rows, link = inner.get("results", inner.get("value")), next((inner[k] for k in _NEXT if inner.get(k)), None)
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows) or not (link is None or isinstance(link, str)):
+        raise ServiceError("the service's answer is no list of rows")
+    return [clean(r) for r in rows], link
+
+
+def reason(text: str) -> str:
+    """The service's own words for what went wrong, or nothing."""
+    try:
+        message = json.loads(text)["error"]["message"]
+    except (ValueError, KeyError, TypeError):
+        return ""
+    return str(message.get("value", "") if isinstance(message, dict) else message)[:300]
+
+
+def clean(value: Any) -> Any:
+    if isinstance(value, list):
+        return [clean(v) for v in value]
+    if isinstance(value, dict):
+        if set(value) <= {"results", "__count", "__next"} and isinstance(value.get("results"), list):
+            return clean(value["results"])
+        return {k: clean(v) for k, v in value.items()
+                if k != "__metadata" and "@" not in k and not (isinstance(v, dict) and set(v) == {"__deferred"})}
+    if isinstance(value, str) and (found := _DATE.fullmatch(value)):
+        return _moment(int(found[1]), found[2]) or value
+    return value
+
+
+def _moment(milliseconds: int, minutes: str | None) -> str | None:
+    """Version 2 writes a time as milliseconds since 1970; with minutes behind it, it is a time in that zone."""
+    try:
+        at = datetime(1970, 1, 1) + timedelta(milliseconds=milliseconds)
+        if minutes is not None:
+            at = at.replace(tzinfo=UTC).astimezone(timezone(timedelta(minutes=int(minutes))))
+    except (OverflowError, ValueError):
+        return None
+    return at.isoformat()
