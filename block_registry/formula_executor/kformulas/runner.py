@@ -26,8 +26,10 @@ from .registry import (
     all_specs,
     get,
     normalise_inputs,
+    of_a_crew,
     parameters,
     recording_constants,
+    two_currencies,
     value_and_unit,
     written_method,
     written_number,
@@ -88,6 +90,9 @@ _UNITS = {
     ("crane_cost_estimate", "crane_capacity_tons"): "t",
     ("mobilization_cost_estimate", "duration_months"): "month",
 }
+
+#: Two names a formula takes for one figure. Both may be given when they say the same.
+_ONE_FIGURE = {"calculate_evm": (("pv", "bcws"), ("ev", "bcwp"), ("ac", "acwp"))}
 
 #: What a formula says in a code, in words.
 _CODES_IN_WORDS = {
@@ -156,6 +161,7 @@ def _in_words(row: dict[str, Any], p: ParamSpec | None) -> str:
         "wrong_time": f"it needs a rate in {unit}, and that is per another time",
         "percent_whole_or_more": "it is a factor, and 100% or more can be read two ways; write the factor itself",
         "percent_not_read": "it is not a percentage; write the plain number",
+        "crew_time": f"that is the time of a whole crew; write the figure in {unit}, for the number of people in the crew",
     }.get(reason, f"that unit is not one it takes; it needs {needs}")
 
 
@@ -286,6 +292,10 @@ def calculate(name: Any, inputs: Any = None) -> dict[str, Any]:
             values[f"{done['parameter']}_unit"] = done["to_unit"]
     missing = [k for k, p in params.items() if p.required and values.get(k) is None]
     missing += [group[0] for group in spec.required_groups if not any(values.get(k) is not None for k in group)]
+    problems += [f"{_label(one, params[one])} is {written_number(values[one])} and {_label(other, params[other])} is "
+                 f"{written_number(values[other])}: they are two names of one figure"
+                 for one, other in _ONE_FIGURE.get(spec.name, ()) if not problems and None not in (values.get(one), values.get(other))
+                 and values[one] != values[other]]
     if spec.name == "pe_unit_convert" and not problems and not missing:
         problems = [why] if (why := _worked_rate(values["from_unit"], values["to_unit"])) else []
     if problems or missing:
@@ -306,8 +316,12 @@ def _units_beside(params: dict[str, ParamSpec], given: dict[str, Any]) -> list[s
             continue
         declared, named, written = parse_unit(p.unit), parse_unit(beside), value_and_unit(given.get(key))
         if declared is not None and declared.dimension not in ("count", "ratio"):
+            in_figure = parse_unit(written[1]) if written else None
             if named is None or named.dimension != declared.dimension:
                 out.append(f"{_label(f'{key}_unit', params[f'{key}_unit'])} is {beside!r}: it needs a unit like {p.unit}")
+            elif in_figure is not None and named.scale not in (in_figure.scale, declared.scale):
+                # the figure is read in the declared unit, so an answer per any other would be out by the two units
+                out.append(f"{_label(key, p)} is written in {written[1]} and its unit is given as {beside}")
         elif written and unit_key(written[1]) != unit_key(beside):
             out.append(f"{_label(key, p)} is written in {written[1]} and its unit is given as {beside}")
     return out
@@ -315,7 +329,12 @@ def _units_beside(params: dict[str, ParamSpec], given: dict[str, Any]) -> list[s
 
 def _worked_rate(from_unit: Any, to_unit: Any) -> str:
     """Why the unit converter is not asked: it multiplies by the hours of a day also where the working day stands under
-    the line, so a rate per man-day would come out per hour the wrong way round. ("" when it can be asked.)"""
+    the line, so a rate per man-day would come out per hour the wrong way round. It also holds every currency,
+    and a crew's day and one man's, at the same size. ("" when it can be asked.)"""
+    if two_currencies(from_unit, to_unit):
+        return f"{from_unit} and {to_unit} are different currencies and no exchange rate is given: multiply by the rate with arithmetic_step"
+    if of_a_crew(from_unit) != of_a_crew(to_unit):
+        return "a crew's time is not converted here: multiply the crew's days by its people and by the hours of the day with arithmetic_step"
     under = [sorted(n for part in normalise_rate(text).split("/")[1:] if (u := parse_unit(part)) for n in u.needs) for text in (from_unit, to_unit)]
     if under[0] == under[1]:
         return ""

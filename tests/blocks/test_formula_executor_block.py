@@ -405,3 +405,66 @@ def test_the_card_names_what_the_block_answers():
     listed = {o["name"] for o in card["outputs"]}
     assert set(out) <= listed
     assert FormulaExecutorBlock.version == card["version"]
+
+
+# ── found by a second pair of eyes ─────────────────────────────────────
+
+
+@pytest.mark.parametrize("length", ["5 m 20 cm", "5 m or 6 m", "5 m x 3 m", "5 m - 1 m", "7 ft 6 in"])
+def test_a_second_figure_in_one_value_is_never_dropped(length):
+    """ "5 m 20 cm" was worked as 5 m."""
+    out = calculate("concrete_volume", {"length_m": length, "width_m": 3, "thickness_m": 1})
+    assert out["status"] == "error" and length in out["error"]
+
+
+@pytest.mark.parametrize("quantity, rate", [("3 x 4", "5 SAR"), ("3 bags or 4", "5 SAR"), (3, "5 SAR + 3 SAR"), (3, "5 SAR 50 halalas")])
+def test_a_second_figure_in_a_count_or_an_amount_is_never_dropped(quantity, rate):
+    assert calculate("unit_cost_total", {"quantity": quantity, "unit_rate": rate})["status"] == "error"
+
+
+def test_a_digit_in_a_name_and_words_after_a_unit_are_no_second_figure():
+    assert calculate("unit_cost_total", {"quantity": "10 M20 bolts", "unit_rate": "5 SAR"})["execution_result"] == 50
+    assert calculate("concrete_volume", {"length_m": "5 m long", "width_m": 3, "thickness_m": 2})["result"]["volume_m3"] == 30
+
+
+@pytest.mark.parametrize("given", [
+    {"value": 100, "from_unit": "SAR", "to_unit": "USD"},
+    {"value": 40, "from_unit": "EUR/m2", "to_unit": "GBP/m2"},
+    {"value": "100 SAR", "from_unit": "USD", "to_unit": "USD"},
+])
+def test_one_currency_is_never_renamed_into_another(given):
+    """100 SAR came out as 100 USD."""
+    assert calculate("pe_unit_convert", given)["status"] == "error"
+
+
+def test_a_price_is_put_per_another_area_in_its_own_currency():
+    # 1 sf is 0.09290304 m2
+    out = calculate("pe_unit_convert", {"value": 100, "from_unit": "SAR/m2", "to_unit": "SAR/sf"})
+    assert (out["execution_result"], out["unit"]) == (9.290304, "SAR/sf")
+
+
+@pytest.mark.parametrize("name, given", [
+    ("pe_unit_convert", {"value": 1, "from_unit": "crew-day", "to_unit": "man-hour", "hours_per_day": 10, "crew_size": 5}),
+    ("pe_unit_convert", {"value": 30, "from_unit": "man-hour", "to_unit": "crew-day", "hours_per_day": 10}),
+    ("productivity_rate", {"output_quantity": 120, "labor_hours": "5 crew-days", "crew_size": 4, "hours_per_day": 8}),
+])
+def test_the_day_of_a_crew_is_not_the_day_of_one_man(name, given):
+    """A day of a crew of 5 at 10 hours is 50 man-hours; it came out as 10 with the crew size given and not used."""
+    out = calculate(name, given)
+    assert out["status"] == "error" and "crew" in out["error"]
+
+
+def test_a_cost_per_area_is_never_per_a_unit_the_area_was_not_read_in():
+    """1,000,000 over 100 m2 was answered as 10,000 per sf; it is 929.03."""
+    assert calculate("cost_per_area", {"total_cost": "1000000 SAR", "area": "100 m2", "area_unit": "sf"})["status"] == "error"
+    per_m2 = calculate("cost_per_area", {"total_cost": "9290304 SAR", "area": "1000000 sf", "area_unit": "m2"})
+    assert (per_m2["result"]["cost_per_area"], per_m2["units"]["cost_per_area"]) == (100, "SAR/m2")
+    per_sf = calculate("cost_per_area", {"total_cost": "5000 SAR", "area": 1000, "area_unit": "sf"})
+    assert (per_sf["result"]["cost_per_area"], per_sf["units"]["cost_per_area"]) == (5, "SAR/sf")
+
+
+def test_two_names_of_one_figure_must_say_the_same():
+    """pv 100 beside bcws 50 was worked on 50, and nothing said so."""
+    out = calculate("calculate_evm", {"pv": 100, "bcws": 50, "ev": 90, "ac": 95})
+    assert out["status"] == "error" and "one figure" in out["error"]
+    assert calculate("calculate_evm", {"pv": 100, "bcws": "100", "ev": 90, "ac": 100})["result"]["SPI"] == 0.9

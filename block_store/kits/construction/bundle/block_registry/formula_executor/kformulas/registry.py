@@ -613,10 +613,14 @@ def _unit_head(text: str) -> str:
     return text.strip()
 
 
+#: A second figure after the unit: "5 m 20 cm", "5 m or 6 m", "3 x 4". A digit inside a word ("M20 bolts") is a name.
+_SECOND_FIGURE_RE = re.compile(r"(?<![A-Za-z\d])\.?\d|^[xX×]\s*\d")
+
+
 def value_and_unit(value: Any) -> Optional[Tuple[float, str]]:
     """``"20 ft"`` -> (20.0, "ft"); ``{"value": 20, "unit": "ft"}`` likewise;
-    ``"AED 5,000"`` -> (5000.0, "AED"). None for anything without a written unit."""
-    from .base.units import normalise_rate
+    ``"AED 5,000"`` -> (5000.0, "AED"). None for anything without a written unit, or with a second figure."""
+    from .base.units import normalise_rate, parse_unit
     if isinstance(value, dict) and "value" in value and value.get("unit"):
         number = _number(value["value"])
         if number is None and isinstance(value["value"], str):
@@ -636,8 +640,12 @@ def value_and_unit(value: Any) -> Optional[Tuple[float, str]]:
     m = _VALUE_UNIT_RE.match(value)
     if not m or not m.group(2):
         return None
-    number = figure_value(m.group(1))
-    return (number, _unit_head(m.group(2))) if number is not None else None
+    number, head = figure_value(m.group(1)), _unit_head(m.group(2))
+    # Two figures in one value are not one figure: the second is never dropped, the whole is refused.
+    tail = m.group(2).strip()
+    if _SECOND_FIGURE_RE.search(tail[len(head):].strip() if parse_unit(head) else tail):
+        return None
+    return (number, head) if number is not None else None
 
 
 def conversion_context(values: Dict[str, Any]) -> Dict[str, Any]:
@@ -750,6 +758,14 @@ def _on_working_time(number: float, unit: str, target: str,
     return number, left[0], left[1], needs, used
 
 
+def of_a_crew(unit: Any) -> bool:
+    """A unit that counts the time of a whole crew ("crew-days", "crew-day/m2"). The unit table holds a crew-day at one
+    person's hours, so it is not put into man-hours: how many people the crew has would be lost."""
+    from .base.units import normalise_rate, unit_key
+
+    return unit_key(normalise_rate(unit).split("/")[0]).startswith("crew")
+
+
 def convert_figure(spec: ParamSpec, number: float, unit: str,
                    context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One figure written in ``unit``, put into the unit ``spec`` declares by
@@ -759,6 +775,8 @@ def convert_figure(spec: ParamSpec, number: float, unit: str,
 
     shown = f"{written_number(number)} {unit}"
     declared, written = parse_unit(spec.unit), parse_unit(unit)
+    if of_a_crew(unit) and not of_a_crew(spec.unit) and written is not None and declared is not None:
+        return {"rejection": _unit_rejection(spec, shown, "crew_time", given_unit=unit)}
     if declared is not None and declared.dimension.split("/")[0] == "currency":
         # Money is written with a currency's code, in capitals or not. Any
         # other word on it ("bags", "ABC") is no currency and is refused.
@@ -878,6 +896,18 @@ def convert_figure(spec: ParamSpec, number: float, unit: str,
                            "to_unit": spec.unit, "value_out": value, "note": out.get("note", "")}}
 
 
+def two_currencies(one: Any, other: Any) -> bool:
+    """Both name a currency and not the same one: the unit table holds every currency at one scale, so putting one into
+    the other would only change the name on the amount."""
+    from .base.units import normalise_rate, parse_unit
+
+    units = [parse_unit(u) for u in (one, other)]
+    if any(u is None or u.dimension.split("/")[0] != "currency" for u in units):
+        return False
+    heads = {normalise_rate(u).split("/")[0].strip().upper() for u in (one, other)} - {"CURRENCY"}
+    return len(heads) > 1
+
+
 def _convert_to_sibling_unit(spec: ParamSpec, value: Any, values: Dict[str, Any],
                              context: Dict[str, Any]) -> Dict[str, Any]:
     """``value`` of an input whose unit is the value of its sibling input
@@ -905,7 +935,7 @@ def _convert_to_sibling_unit(spec: ParamSpec, value: Any, values: Dict[str, Any]
             given_unit=unit)}
     target = replace(spec, unit=sibling_unit)
     declared, written = parse_unit(sibling_unit), parse_unit(unit)
-    if written is not None and written.dimension != declared.dimension:
+    if written is not None and (written.dimension != declared.dimension or two_currencies(unit, sibling_unit)):
         # Another kind of quantity than the sibling names (an area against a
         # count of "nr"): refused, not carried through as a count would be.
         return {"rejection": _unit_rejection(
