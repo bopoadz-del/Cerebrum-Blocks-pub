@@ -305,7 +305,8 @@
       "fitz",
       "numpy",
       "pytesseract",
-      "shapely"
+      "shapely",
+      "sys"
     ],
     "network": false
   },

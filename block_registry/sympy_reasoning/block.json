@@ -100,7 +100,8 @@
     "blocks": [],
     "filesystem": false,
     "imports": [
-      "sympy"
+      "sympy",
+      "sys"
     ],
     "network": false
   },

@@ -74,6 +74,7 @@
     "blocks": [],
     "filesystem": false,
     "imports": [
+      "sys",
       "urllib.request"
     ],
     "network": true

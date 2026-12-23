@@ -104,7 +104,8 @@
     "filesystem": true,
     "imports": [
       "cryptography",
-      "httpx"
+      "httpx",
+      "sys"
     ],
     "network": true
   },

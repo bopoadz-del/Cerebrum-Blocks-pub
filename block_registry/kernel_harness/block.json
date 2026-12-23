@@ -139,14 +139,15 @@
     "blocks": [],
     "filesystem": true,
     "imports": [
-      "fcntl",
       "fastapi",
+      "fcntl",
       "httpx",
       "openpyxl",
       "pydantic",
       "pypdf",
       "pypdfium2",
       "regex",
+      "sys",
       "uvicorn"
     ],
     "network": true

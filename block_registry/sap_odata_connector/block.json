@@ -192,7 +192,8 @@
     "blocks": [],
     "filesystem": false,
     "imports": [
-      "httpx"
+      "httpx",
+      "sys"
     ],
     "network": true
   },

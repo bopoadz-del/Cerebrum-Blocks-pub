@@ -40,7 +40,7 @@ def _ask(container, path, **params):
 def test_the_activities_of_the_file_are_there(container, tmp_path):
     """It looked for fields P6 does not write, and answered success with no activity."""
     out = container._parse_xml_schedule(_put(tmp_path, _with_floats(depot_xml(), B1=0, B3=16)))
-    assert (out["status"], out["file_type"], out["project_name"], out["data_date"]) == ("success", "xml", "DEPOT", "2026-06-01")
+    assert (out["status"], out["file_type"], out["project_name"], out["data_date"]) == ("success", "xml", "DEPOT", "2026-06-01T08:00:00")
     rows = {a["id"]: a for a in out["activities"]}
     assert set(rows) == {"B1", "B2", "B3", "B4"} and all(FIELDS <= set(a) for a in rows.values())
     first = rows["B1"]

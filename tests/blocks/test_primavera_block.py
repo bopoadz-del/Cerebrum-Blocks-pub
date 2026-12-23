@@ -41,11 +41,18 @@ def block(tmp_path_factory):
     shutil.copytree(ROOT / "block_registry" / "primavera", here, ignore=shutil.ignore_patterns("__pycache__"))
     spec = importlib.util.spec_from_file_location("primavera_block", here / "block.py")
     module = importlib.util.module_from_spec(spec)
+    # Another test may have loaded the Store's own copy first: set it aside, and put it back.
+    aside = {name: sys.modules.pop(name) for name in list(sys.modules) if name.split(".")[0] == "kprimavera"}
+    path = list(sys.path)
     spec.loader.exec_module(module)
     import kprimavera
 
     assert Path(kprimavera.__file__).is_relative_to(here), "the code that runs is the block's own"
-    return module
+    yield module
+    for name in [name for name in sys.modules if name.split(".")[0] == "kprimavera"]:
+        del sys.modules[name]
+    sys.modules.update(aside)
+    sys.path[:] = path
 
 
 @pytest.fixture(scope="module")

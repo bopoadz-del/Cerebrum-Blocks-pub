@@ -112,7 +112,8 @@
     "filesystem": true,
     "imports": [
       "fcntl",
-      "msvcrt"
+      "msvcrt",
+      "sys"
     ],
     "network": false
   },

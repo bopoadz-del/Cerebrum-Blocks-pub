@@ -124,7 +124,8 @@
     ],
     "filesystem": true,
     "imports": [
-      "ifcopenshell"
+      "ifcopenshell",
+      "sys"
     ],
     "network": false
   },

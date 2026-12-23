@@ -1,7 +1,6 @@
 """Construction container — schedule submodule."""
 
 import logging
-import math
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -287,14 +286,6 @@ class ConstructionScheduleMixin:
                 d = _safe_iso_date(a.get("target_start_date"))
                 return (d is None, d or datetime.max)
             activities.sort(key=_sort_key)
-            sorted_by_dur = sorted(
-                activities, key=lambda a: a.get("duration", 0), reverse=True
-            )
-            top_n = max(1, len(sorted_by_dur) // 4)
-            critical_ids = {id(a) for a in sorted_by_dur[:top_n]}
-            for a in activities:
-                if id(a) in critical_ids:
-                    a["near_critical"] = True
 
         return {
             "status": "success",
@@ -302,7 +293,7 @@ class ConstructionScheduleMixin:
             "engine": "xlsx-heuristic",
             "sheet": chosen_sheet,
             "activities": activities,
-            "data_date": datetime.now(timezone.utc).date().isoformat() if activities else None,
+            "data_date": None,  # a plain sheet holds none, and today is not one
             "summary": {
                 "total_activities": len(activities),
                 "with_dates": with_dates,
@@ -440,7 +431,7 @@ class ConstructionScheduleMixin:
             "file_type": "xer",
             "project_id": project_meta.get("id", ""),
             "project_name": project_meta.get("name", ""),
-            "data_date": project_meta.get("planned_start") or "",
+            "data_date": project_meta.get("data_date"),
             "activities": flat_activities,
         }
     def _analyze_delays(self, current: Dict, baseline: Dict) -> Dict:
@@ -782,7 +773,7 @@ class ConstructionScheduleMixin:
     async def commissioning_checklist(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
-        spec_file = data.get("spec_file") or p.get("spec_file")
+        data.get("spec_file") or p.get("spec_file")
         equipment_list = data.get("equipment_list") or p.get("equipment_list", [])
         systems = p.get("systems") or data.get("systems", ["electrical", "mechanical", "fire", "lift", "facade"])
         substantial_completion = p.get("substantial_completion_date") or data.get("substantial_completion_date")

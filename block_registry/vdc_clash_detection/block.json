@@ -72,7 +72,9 @@
   "permissions": {
     "blocks": [],
     "filesystem": false,
-    "imports": [],
+    "imports": [
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",

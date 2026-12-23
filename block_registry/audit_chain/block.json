@@ -231,7 +231,8 @@
       "fcntl",
       "msvcrt",
       "psycopg",
-      "sqlalchemy"
+      "sqlalchemy",
+      "sys"
     ],
     "network": true
   },

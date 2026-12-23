@@ -104,7 +104,8 @@
     "blocks": [],
     "filesystem": true,
     "imports": [
-      "fitz"
+      "fitz",
+      "sys"
     ],
     "network": false
   },

@@ -101,7 +101,10 @@
   "permissions": {
     "blocks": [],
     "filesystem": true,
-    "imports": [],
+    "imports": [
+      "os",
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
