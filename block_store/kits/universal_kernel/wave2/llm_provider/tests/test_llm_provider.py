@@ -1,6 +1,5 @@
 """Tests for the neutral LLM provider sub-kit."""
 
-import io
 import json
 
 import pytest
@@ -85,7 +84,7 @@ def test_kimi_provider_completes_over_openai_compatible_api(monkeypatch):
 
     def _fake_urlopen(request, timeout=0):
         captured["url"] = request.full_url
-        captured["auth"] = request.headers.get("Authorization")
+        captured["auth"] = request.get_header("Authorization")  # held apart, so a redirect does not carry it
         captured["body"] = json.loads(request.data.decode("utf-8"))
         return _FakeResp(
             {

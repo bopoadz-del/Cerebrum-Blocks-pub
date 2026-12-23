@@ -48,7 +48,6 @@ provider is the real default. The main app runtime does handler security via
 - block_store/recommendation_template.py :: __missing__  — dict fallback hook.
 - block_store/kits/universal_kernel/wave1/rate_limit_guard/code.py :: reset  — test/reset helper.
 - block_store/kits/universal_kernel/wave2/embedding_provider/code.py :: embed  — OpenAI provider stub; raises NotImplementedError honestly. Default is HashEmbeddingProvider.
-- block_store/kits/universal_kernel/wave2/llm_provider/code.py :: complete  — the OpenAI provider is still a stub (raises NotImplementedError honestly); the kit's real provider is `KimiProvider` (Moonshot, live over the OpenAI-compatible API) via `get_provider("kimi")`.
 - block_store/kits/universal_kernel/wave4/block_runner/code.py :: _check_handler_security  — neutral-kit runner hook; the shipping runtime validates handlers in app/core/block_validation.py.
 
 - block_store/kits/automotive :: `evaluation/` — declared as an install artifact and as `data` by #64, but never authored: absent at the kit root and in `bundle/`. Install raised `ContainerKitError("bundle incomplete")` while the store listed the kit `available`. Removed from `artifacts` and `data` so the manifest stops claiming a path that does not exist. `rag.evaluation` still names `evaluation/golden_questions.jsonl` as the intended eval set — that is a statement of intent for the kit author (pipeline stage K6), not an existence claim the installer checks. Restore both when the eval is written.
