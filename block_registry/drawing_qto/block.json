@@ -9,9 +9,23 @@
   "author": "Cerebrum Team",
   "description": "Reads a construction drawing, DXF or PDF, and gives facts with their units. measure: lengths, areas and a count of placed blocks by name and layer in metres from a DXF, with arcs, holes in hatches and everything inside placed blocks; from a PDF the lines and closed shapes in page points and the room sizes it writes. sheet: a PDF page's texts and shapes with their places, its printed scale checked against its own dimensions, and square metres only when they agree. title_block: number, title, revision, scale, date and names by their labels; what no label tells is null, with the texts it could be beside it. tables: ruled schedules cell by cell, with a hint of their kind. markups: review comments with their author; they are not measured and not among the notes. read: all of these but sheet in one answer, and every text written on the sheet in one place of it: a field, a note, a dimension, a tag, a table, or a list of what was not placed. What cannot be measured or read is listed with the reason. A DWG is refused: export DXF or PDF. A scan is read only where the tesseract program is installed, and its answer says that it was read from a picture. No key is needed.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "08f9df1ad0eca982ad963235a71b3c95cbb10f78f3ef7658d1167acaa87a1f46",
-    "block.py": "7bd43f91dff3d083c3105f4f5d14f578e7f1580bd43fc32d0453ac75492d98c1"
+    "Dockerfile": "65cbf29d6dea054547e152643cbba7fbecd2d5897006776b583bce1208477ec2",
+    "block.json": "f8bc88a6cd593b5a3062fe4af38ca74153604d4c510632d84d0438d8c4637e11",
+    "block.py": "0c7ec17b2791f639fa1571bdc680f98b2a8e18ac228b611d8625df85ad7ecb7e",
+    "drawtakeoff/__init__.py": "dc9702f34178cc0fb342e6b3c56406d6dbe537149388c85188e96c49635c8428",
+    "drawtakeoff/cells.py": "6763c1a7b33f6c17084c0187dd748da357318dda7ef55d17d511457b3559d5cf",
+    "drawtakeoff/checks.py": "025d6b300e564eaeda141a9dd562f616a29c8a13d9cfd5cf5f5b000b468c84ef",
+    "drawtakeoff/dxf.py": "56ace4a9b51e83d692d177ce32253f9a916a8c06536c6651234fc87c606ccdea",
+    "drawtakeoff/dxftext.py": "f5203ee45ca36f280909a6b5c393bb24301162f0e0d1dc8e6b0b3b875859c7e7",
+    "drawtakeoff/labels.py": "afeea2b2f1a98cfbf3aeb14cf3f3cacc979006fb85052edfd2050d4fac782b31",
+    "drawtakeoff/outline.py": "06f13197dc2decbd6d268e06c3975ea8aea5cc7506218634cf3ce7ba0d0e8db3",
+    "drawtakeoff/pdf.py": "d9a38639d61305e0ab7984a3df4c044750fd833576c976e5a90e7054721fa666",
+    "drawtakeoff/references.py": "c506f5ec5f6d1e6d4b807b6d91abb2e251738c3ec4cacc619d248e776a86ba9c",
+    "drawtakeoff/scan.py": "f1468d1f61cbb97dadebd8ef07b0851b37d54fb711c4e7633ad4c661ce715b4c",
+    "drawtakeoff/sheet.py": "380721428c66ab04cf3097fde01be5463de33369df624abf395cb506fad93f47",
+    "drawtakeoff/tables.py": "6397d91429d51007836960fdfe26dfb4f0ab5e08ef8d552d9ce045575f4dd1e7",
+    "drawtakeoff/titleblock.py": "d1a64c652c7a81abaf122d78933a9977d7063fd1255f82d108215f712dd98fb5",
+    "requirements.txt": "99e3c65ce9ce538bd66f36585542db49a4eebaf3bf69c6e886d16bdf748c6e45"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/drawing_qto:latest",
@@ -307,7 +321,7 @@
     }
   ],
   "requires": [],
-  "signature": "xnnAb3m/RLrNJaDGOo0LRlVeyWtXpJAKdTcBdqzi+BnE8AjMO3rw3wjTw4up6K7XaTwtsftVMG86/UWGU7N0AQ==",
+  "signature": "bOCXjARk5lAtcj67NDFvvreteHnbD8D3tFRN2S6PaYcNrqZjb14XgEb9TT5CqgWTBhKhO33qh061bA8JGVw/DA==",
   "tags": [
     "domain",
     "construction",

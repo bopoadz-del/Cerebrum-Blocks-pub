@@ -10,9 +10,8 @@
   "description": "Formula backends SymPy, Pint, CoolProp and QuantLib: which are installed, a catalogue of formulas, and evaluate. evaluate works out a plain sum of numbers and given names and the catalogue's own formulas. Any other text is read by the library itself, which can run it as code, so only where the operator has set SANDBOX_ALLOW_IN_PROCESS=1; else it is refused with what to set. The separate sandbox runner cannot take it: it has Python's own library only.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "ddbd0f6169d208b1b43b2aa698ad792d7b40ae02842bc564d73636143679aa12",
-    "block.py": "fec83a849ebce37c4843cd40308ee19e88ac137fd4415b7ec53c4ad4b4128930",
-    "certificate.json": "78dacce4ecd20e826fb0418e71ad6dc4b8a7ae7883ac6f5383397d1248c872a0"
+    "block.json": "6bb974f5f2fc052b344ddfd02359b42055c151f3717ba648b5559037b5b5487f",
+    "block.py": "fec83a849ebce37c4843cd40308ee19e88ac137fd4415b7ec53c4ad4b4128930"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/library_container:latest",
@@ -75,7 +74,7 @@
     }
   ],
   "requires": [],
-  "signature": "vGhztiNXjNoFo6ZxU5ONt3Z/YWEsYFGZ3EiX0p0Q00V5M8F9dFzltmtLYTpF2aH+UWQEvVqwl3uGwfd465kWDQ==",
+  "signature": "aF7W1RnAA3f36ltWmR8MiRjODbJLzUTd1POY03sSqNiKbeMJR3o3NDBicstgjDk/gvcVCD9sekz9IElAwcC1Ag==",
   "tags": [
     "library",
     "formula",

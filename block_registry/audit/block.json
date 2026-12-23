@@ -25,9 +25,18 @@
   "capability_class": "governance",
   "description": "Who did what and when, for each customer of a product, saved in the product's own database (a URL or an SQLAlchemy engine). An entry without who, what and when is refused. Each entry carries the hash of the one before it, so an entry that was changed, removed, inserted or cut off is found and named, also after a restart. With a secret kept outside the database, a chain worked out again by somebody who can write to the database is found too. Entries wait in a file while the database is away. Nothing is ever deleted. Who asks and for which customer are the product's own words: they stand beside input, and a request's words in input. Where the two differ the call is refused. A call that says neither beside input is taken as the product's own, whole. An unknown or misspelt field is refused. If somebody deletes every entry of a customer and the record of where the chain ends, the next entry begins a clean chain: only the number and hash of an entry kept somewhere else, given as known, show that, and verify_chain says so in not_seen. Packages: SQLAlchemy, and psycopg[binary] for a PostgreSQL address; for MySQL or MariaDB add PyMySQL and start the address with mysql+pymysql://.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "057085e19147fed8a68525285214c26209c97e3bc09808ea599e2c896e3091d0",
-    "block.py": "aad94861d5f61fcdf76281da62d8eccadcc6d0e2617e2587c9e1abfa79c2353a"
+    "Dockerfile": "c8cae7414a04c4a5534a0071497c4fb881c0457c5b9925d95a57e9874bf5bac4",
+    "audit_trail_core/__init__.py": "3b88ee4fdac0b3e200267a919396a6934c6baa7f63ccc3c29fe69444f6908534",
+    "audit_trail_core/answers.py": "8b3211c687b65c49313e076ba3fe2cb09ada2a454d51257bff5025c4fa093c21",
+    "audit_trail_core/call.py": "ad19548254d36e887a475d7655d6c7c69ca04fe540376c4542771cb4ea9e56b0",
+    "audit_trail_core/chain.py": "98b015c624d3c35dff62f3032552169d5bd47146a7ab3ce25296964e7d258dd2",
+    "audit_trail_core/entry.py": "32111489f00a7f843736c699d87e3069368246451cc5168f559be51c2e005d66",
+    "audit_trail_core/evidence.py": "1e682bd65ebaac7d7910f33a798bcb32326dbdd842b2f85d00c799ae70c0d314",
+    "audit_trail_core/trail.py": "7f6a26e4a43450efe01d6f6adf27469cc3b27a480ce3823dcc2d3b70ea0e35cd",
+    "audit_trail_core/waiting.py": "b93ec21b6ce8eb35ca2e130a01826c1dba5185c584f420863417fa669edcee70",
+    "block.json": "dbaac26e329d0311bcb07a177ca7046e3647bb241e7b2028d3ac9a084c1c23ac",
+    "block.py": "9e236a18ebdf4fa4ca5433cba816ad389c2d7c45f79f9416cf5cdd95ff81ce1b",
+    "requirements.txt": "dc736f63e138aac6540b264d565cb800d29ca4944ead51a5c5fe79570388afb8"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/audit:latest",
@@ -314,7 +323,7 @@
     }
   ],
   "requires": [],
-  "signature": "33NY3WPCCZLoeopyjoiKOzuSloxZTFRTY9UHmtzu9wJSQVvuAMoszaF5dXtJScL3v0XNqeB6FU1XQ9h2TdhtDQ==",
+  "signature": "P0YKgjVZhks7WiQiA/1steFXeO01VlA6/s5aURLXOK8k5P/oq/zmKCAsGHd1BZ2yqCFIygc6B6MuUVQzQQs5Dw==",
   "tags": [
     "security",
     "compliance",

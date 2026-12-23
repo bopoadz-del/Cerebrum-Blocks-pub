@@ -30,7 +30,7 @@
   "description": "Checks one figure in five stages. Syntactic: it is a finite number. Dimensional: its unit is one, and fits the metric. Physical: the caller's own bounds, nothing below absolute zero, and a member's span over its depth when both are named. Empirical: the caller's own range, or the rough range held for the material, metric and currency, with a slack; the unit's own currency is used, and no other currency's range. Operational: weeks needed against weeks there are. A stage that could not be checked says so. A sentence alone is answered not_judged, never pass.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "53fec9c2140c530b489f536afd86af138e1694d0c01c768837521b0f0ba50cab",
+    "block.json": "f512249f68e9ed01311f526cc4fe95dedce780c4723cb63b6fbcc692a28e5cef",
     "block.py": "a666b790945fea7018e01f1bfbce0dfbc9bff393cf7eee6fcea6e5ce0c9853a1"
   },
   "id": "pint_validation",
@@ -102,7 +102,7 @@
     }
   ],
   "requires": [],
-  "signature": "ycgaORUZTJau4yP+iRWGYyLjMNcQqM4uypI/VjYbgicoaMFAABp3dKJv2iv1wP8sUc2lg/ReQnQww5tQ87A6Bg==",
+  "signature": "lqTYaAm9SK9eGH0fVfq7gcCyJSy6+egN4uv3xXPpas61Ud09154XIRg92D6zdPJD3fhzc4uuSYPc7Vym4zcPCA==",
   "tags": [
     "validation",
     "pint",

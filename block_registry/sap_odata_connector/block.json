@@ -19,9 +19,17 @@
   "author": "Cerebrum Team",
   "description": "Reads from SAP, or any service that speaks OData version 2 or 4, whole and read only: the general ledger's accounts, purchase order headers, and any other entity set. Fields, conditions with every value safely quoted, order and a number of rows; pages are followed until none is left, and rows are never left out in silence. Basic sign-in or a bearer token, a time limit, and another try when the service is busy. Amounts stay exact. The host, the sign-in, and which service and entity hold accounts and orders are the operator's settings; it says which is missing or would be refused. For a product whose user keeps books or purchasing in SAP. It never writes.",
   "digests": {
-    "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "8fcaf6c2566892ccc155fdf29341bf70c9d7f04ce235a8d95aec4598511c342d",
-    "block.py": "acad4ca71f7453339e0afbabf4eadaaa86c3843f3519bd490ad3887f79e132c1"
+    "Dockerfile": "7b71e7ec83f6a0183301d085d4b6f38ebcc36f9228be078f1b00b5104957b48f",
+    "block.json": "990af812a7a7c7cfdd4653086d259f638e6325a1cd9d4f7624746aa600d02031",
+    "block.py": "703c396ae2e9f6d7db5b2df75792cdd2a2f59f2e7899000f849601d8676fb766",
+    "kodata/__init__.py": "c1a226f5b79a2881e623aaa67480821c697c456b7036c648930ddfa6bcec5fb1",
+    "kodata/actions.py": "de277e0137f4a7a1e6a3d5ff0121c7f5c0e8a17ec4c060b73904424aaf1151ea",
+    "kodata/answers.py": "d7de74ed0f53a7f7dd8dbe4dadd080925b9ac33a0284b24fa3808c00e6610c77",
+    "kodata/client.py": "b12e4ee29fc08368793dcf3e2b3e448203efc573cfcb52f91b814b448caa6be5",
+    "kodata/errors.py": "24f2d55d619a4f913d7c62614d87fe43b97e263537ecbb2c08c83099e8456872",
+    "kodata/query.py": "543fd2175b742adefbb7f2f4bd94c7c5185e13f4659aa63ccdd950b19570dd0e",
+    "kodata/sap.py": "94bbc27671ce8a069afba449a4bbfa28727840cd791a3c31a0f932e49bf658ee",
+    "requirements.txt": "08e1f5211f5bd01635a967109f7ce29203a784c574d3ebcb537d1831cd07292c"
   },
   "id": "sap_odata_connector",
   "inputs": [
@@ -208,7 +216,7 @@
     }
   ],
   "requires": [],
-  "signature": "bCdm6ECnwBf3gCiufQUjJT1TSIib9uMEybmw+WH3Lcwt/Mthf6ekWyBphv4H5k3LwNrdEU+3MqZfmd3GG0ZDDQ==",
+  "signature": "phQwjKkrvf40cZRmX6l69aF8HNbmtrAfGNlPMl1ABOMqX28XH7ENwJjYP1MKziZvIzI+GdjXNBQshlEIJ2EzAA==",
   "tags": [
     "connector",
     "sap",

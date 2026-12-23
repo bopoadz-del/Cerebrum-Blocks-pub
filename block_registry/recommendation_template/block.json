@@ -3,9 +3,12 @@
   "author": "Cerebrum Team",
   "description": "Judges measured rows and lists the findings, the gravest first: cost against a benchmark (variance_pct), delay_days, test_result, risk_level and carbon_kgco2e. Each finding names the limit it is past; the limits are the block's own, from no standard, and list_rules gives them. What to do is said by your rules file (RECOMMENDATION_RULES_PATH), for its own findings and for the built-in ones, or left to a person: no step is built in. A row without a figure is named as not judged, and a rules file that is missing or cannot be applied is told. Needs only Python.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "092af1651e1e607978721702c2ca63e3a26bbcf30aef1b0616bd4e5eb40fd1b1",
-    "block.py": "f586e5038eb689fa47dd995add27cd2bc26c6fb8e155754762a7292fc1ac73ef"
+    "Dockerfile": "7a23ba30702767164e150257938996b3d16b3711b078f98da8cbdbe3e93d1073",
+    "block.json": "6c6d84a1da4fc0d224b84cbef2cdfabb78a05d1ac5b2ad955b281c828c8863d7",
+    "block.py": "87cc7a70449d20b3bf3e8923fd9f99dbede75a228711c6bfae4f12256b539aaf",
+    "kadvise/__init__.py": "7042b382b4c7492404de00d4babb11b4313ff314c59000dcd6feff847cbf8e65",
+    "kadvise/advise.py": "0dfed1708f4138f143179ec215bbe578a1342d4432a29b5c41c5ed268d7c34b9",
+    "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/recommendation_template:latest",
@@ -116,7 +119,7 @@
     }
   ],
   "requires": [],
-  "signature": "UXMBl+plyyve4YmGVqUO+cr45VO0gvX9hf7CLhfpz6SSwUywQzrfWAa+a/ZPEkW83yq7FRbHsbdXjzS4oCYGAA==",
+  "signature": "uqD+dzpWXEmtiCPOIwHXytb3bNRrLu/F4qj6/BNedkMxKTYxaZyaUf0UgbyaAKoZDy/giXSJbVOCN5Hdr0PDAg==",
   "tags": [
     "domain",
     "construction",

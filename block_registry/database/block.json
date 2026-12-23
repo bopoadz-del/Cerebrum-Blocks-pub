@@ -1,33 +1,33 @@
 {
   "acceptance": [
     {
-      "id": "unknown_action",
       "check": "errors on an unknown or missing action",
+      "id": "unknown_action",
       "status": "failed"
     },
     {
-      "id": "empty_where",
       "check": "a change or a removal without a condition is refused, and nothing is changed",
+      "id": "empty_where",
       "status": "refused"
     },
     {
-      "id": "name_with_sql",
       "check": "a table or column name that is not letters, digits and _ is refused",
+      "id": "name_with_sql",
       "status": "refused"
     },
     {
-      "id": "read_only_query",
       "check": "an SQL statement that would change anything is refused by the database itself",
+      "id": "read_only_query",
       "status": "refused"
     },
     {
-      "id": "waited_too_long",
       "check": "a change that waits longer than 30 seconds for another one is not saved, and is told to try again",
+      "id": "waited_too_long",
       "status": "failed"
     },
     {
-      "id": "beside_the_input",
       "check": "what the program says beside the input is used, and refused where the input says otherwise",
+      "id": "beside_the_input",
       "status": "refused"
     }
   ],
@@ -35,9 +35,16 @@
   "capability_class": "records",
   "description": "The product's own database, whole: one folder that opens a SQLite file or PostgreSQL from one setting (DATABASE_URL) and keeps every row on disk, for any number of threads. It makes tables, saves, reads, changes, removes, counts and adds up; a transaction does all or nothing, and what is read in it (rows, a count, a total, that there is no row) stays true until it ends, in SQLite and in PostgreSQL. So a product puts a check and the change that rests on it in one transaction and keeps it short, for other changes wait for it; one that waits longer than 30 seconds is told to try again (TryAgain, or try_again in the answer): nothing was saved, and the whole transaction is done again. A program that writes to PostgreSQL past this block does not wait. One customer's rows can be held apart. Money and quantities are exact, and a total is given apart for each currency or unit. A name can never carry SQL, a change or removal without a condition is refused, and own SQL can only read. What the program says beside the input is used; where the two differ, or a word is not known, the call is refused. It does not change the columns of a table that is there. For any product that keeps records.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "5025bc6b4f0687db4d3219826e5fa1b6ea5801e1c0aa9f9fa39582abc5d19f49",
-    "block.py": "d16a3e3f63e46aa761577d96b9cc23bf7485a3c951d16a796f16881119dc66d6"
+    "Dockerfile": "71c85a3acec01f0279a8ace07d949e34d2b4159138e2c42b3ac6637668388168",
+    "block.json": "84d6db1d694af9b02d277aaaf638efe104ebbac0fbdf38254b247f65e7bb1fc9",
+    "block.py": "9e1d8dfd00627f8b6849d17bdd6d3197e138ea9f6efb7b57d1d895c597cc659d",
+    "kdatabase/__init__.py": "26e2bf4557f3d06d6c9eb90fbff9ba787f15bedb8d1c76312c24d1f2ee00785e",
+    "kdatabase/actions.py": "17ba2e9e444c932f3903677c4eace79da04e5be7a345a5d79bf8d9ed51dcba28",
+    "kdatabase/columns.py": "f14cec4254ae75b05c2e938e503b9787bcb2de758647c4276a2253caf704c6a1",
+    "kdatabase/errors.py": "da5c5c33af64b6dd5590ccc09b2ac8581de2368f5439e4458133b95ca9677d1b",
+    "kdatabase/opening.py": "9809caf7d05ae541c2416bbf0ffcd36940f27a7b80bbbd4add730dc170819eef",
+    "kdatabase/store.py": "60a3d28279de3dd36627a9175e8bc644ffe575c5a62a1439b8afea232b0a60b8",
+    "requirements.txt": "6a7e067b5b742bbf60bc99d5fb45105585acb77561e95e43318e0860c0cf7909"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/database:latest",
@@ -48,8 +55,6 @@
     {
       "description": "What to do",
       "name": "action",
-      "required": true,
-      "type": "string",
       "options": [
         "create_table",
         "insert",
@@ -62,7 +67,9 @@
         "describe",
         "query",
         "health"
-      ]
+      ],
+      "required": true,
+      "type": "string"
     },
     {
       "description": "The table: letters, digits and _",
@@ -231,6 +238,7 @@
       "type": "boolean"
     }
   ],
+  "package": "kdatabase",
   "permissions": {
     "blocks": [],
     "filesystem": true,
@@ -256,7 +264,7 @@
     }
   ],
   "requires": [],
-  "signature": "77mBPbK7Omtl/IdKmd3MBn0G3EH2pj1f+CZfsgFIE/i70Qh2gl0nykze3/rpV5pjMjyyCKgdFLHBvo+fp8pwCg==",
+  "signature": "TsWH++rWs7oGS7AMUXsQjTAqoOHbF1DXmhVzuk5x16Mrdh6CSCXcF9DrLLGxytuVTbacx9qxOAin9kOekIKYDg==",
   "tags": [
     "infrastructure",
     "database",
@@ -267,7 +275,6 @@
     {
       "label": "Action",
       "name": "action",
-      "widget": "select",
       "options": [
         "create_table",
         "insert",
@@ -280,7 +287,8 @@
         "describe",
         "query",
         "health"
-      ]
+      ],
+      "widget": "select"
     },
     {
       "label": "Table",
@@ -358,6 +366,5 @@
       "kind": "database",
       "scope": "sql"
     }
-  ],
-  "package": "kdatabase"
+  ]
 }

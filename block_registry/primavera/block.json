@@ -43,6 +43,28 @@
   ],
   "author": "Cerebrum Team",
   "description": "Primavera schedules from files, for a product that plans or follows a programme of work. It reads a .xer or P6 XML export and works out the critical path the way Primavera does: every activity on its own calendar with its days off and short days, lags on the calendar the file names, date constraints, the must-finish date, and for work under way the actual dates and what remains from the data date, by retained logic or progress override as the file asks. Critical is what the file defines: a float limit or the longest path; the longest path is always given. A level of effort drives nothing. Where the file holds Primavera's own finish, dates and float, the answer says how many agree; when the finish or the critical activities do not, it says that first and names what was not worked out. Its dates and floats were checked against Primavera's own on files where no work had started; for work under way it follows Primavera's published rules. Not worked out, and named when a file has them: scheduling by actual dates, expected finish dates, calendars of resources, a suspension with no resume date. It also gives the activities of the coming weeks from the data date, people on site by the busiest day, and what moved between a baseline and an update. It builds a schedule from rows whose every figure says where it comes from, and writes Excel: a simple sheet with bars, or a cost-loaded workbook with an S-curve and live totals. A plain list of activities can be given with no file: it counts working days of one week, and one that holds progress, constraints or several calendars is refused. It does not connect to a Primavera server and does not write .xer or P6 XML.",
+  "digests": {
+    "Dockerfile": "919431472602d588dafa7cc3ff410fe1704bb16155b1ec03d5cc7a073ed69991",
+    "block.json": "c83d72f1baae748349b27acc141f7c5c9b336e37fc7f8de92d3c2ca10c8c6434",
+    "block.py": "471bf88a24ba4d3a67a0108074e0e90b49c6e3037da0a68a11abc8d6f9cc6ee0",
+    "kprimavera/__init__.py": "1bc8a145ae02fb835506577ffb8dcca4d803c70fd1e54b9e35fb98a8e8857a3d",
+    "kprimavera/actions.py": "2e28c6ccb5565ae29e57e05b257889212ba7a9f6d3eb516ec881d4bb908e2e2a",
+    "kprimavera/clock.py": "d76ce233efc527f1d4768d98dce1eef4eada5e6f7670184dd124b8c66d1ea252",
+    "kprimavera/critical.py": "3e57929709b12fc0b6aff34b10dbf2d1d2a9b5c7d5877f4fa5bbc1ecfecaf9f2",
+    "kprimavera/engine.py": "603e18c604370bf737d77e502b2c55132d65f21efb7cb83f431a3fc39ac4877e",
+    "kprimavera/excel.py": "42236cd80c32cfe4ceec5ee761a713fc0b8928a2169ae5e99c5067a4ad2cda60",
+    "kprimavera/models.py": "9905abb82353c964819ec536a19c390fb56d0aab4c165340e580f4b80ba9cd9b",
+    "kprimavera/network.py": "faf73d9a23c5a0b7fdfd0ebf8a1afda8faacf0528ec14753a32d6eb7250e67c9",
+    "kprimavera/p6xml.py": "c8dbcd3b914c97eeb4492b82fce88c13aaca49bc806e7cfcdae91e94672acc46",
+    "kprimavera/parser.py": "e2ea8f08dba77fa97a8ac53aa1b270876aefedf232220911f2f191723e9aeba8",
+    "kprimavera/passes.py": "acf2abebd8bb5323b781f16f4542f4dcba477f5c541d29c7d7875c623376e27f",
+    "kprimavera/programme.py": "59a02589758bdd20c1cfc1432bed39ad09cd6dd4f46b08aa218617bcf0974539",
+    "kprimavera/reports.py": "36d0a70f456bbeea0761e2e0e8cee42b5446910f609ebddcd294df3a53a55197",
+    "kprimavera/rows.py": "77cc29db6e5f532cb694ba4d0cecc14302309a1083e41f38d5a4fa0b5d19e79e",
+    "kprimavera/week.py": "ebff1e77850decf2df95c8e0647f030d048fb753f1e72c607c2b1d724956340e",
+    "kprimavera/xer.py": "71aa29ca21ed219fb38f442d2e687d13c0a0cfc3f407adcd239c5f04a296505b",
+    "requirements.txt": "45c683ccd3087ea6ae192c89f2cb92d224af7b14ea6d8975078c7a97cf52ae0f"
+  },
   "id": "primavera",
   "inputs": [
     {
@@ -336,6 +358,7 @@
     }
   ],
   "requires": [],
+  "signature": "JvFtJYHDN1J5CEolGa1QXougTucX3aHOk33UPVkdcHtXdSEaALaCE+An4XgDe/eeXfHbDCPK4Y2Melyam3o9CQ==",
   "tags": [
     "construction",
     "schedule",

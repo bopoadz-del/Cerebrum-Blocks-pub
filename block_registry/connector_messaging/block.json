@@ -26,7 +26,7 @@
   "description": "Provider-agnostic messaging connector: inbound provider payloads to structured turns, and egress-classed outbound send gated by a destination allowlist and a consent hook.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "c054018d1f8b3ef209140d262308456ab1122be34a805028c3683e13243dbfdf",
+    "block.json": "00279bf01d2c6f74b6c49694924b3ff027e51367e3abb706010ce9588e51e769",
     "block.py": "4e479fab24fe582c4b5cc02bc37b726dd177e2dbbca313a19ef985d92edeb9e1"
   },
   "execution": {
@@ -180,7 +180,7 @@
       "why": "selects receive, send, or health; an unknown action is refused"
     }
   ],
-  "signature": "ahccwSyLOgnlAIvY9MgeyuhXClxzGOLgZOjLIPnWINZtxZaJJC6HyKgxnGSuzGKUs6Jw2Oq9WcuupucDjwUuBQ==",
+  "signature": "qWmnLjUGSbyXFRBNn0IAoWdiqNhPAfbT5sonS6EliU3hIIjVsn7a6JYUM3dErhz8/aToaelYxbnNV+Ox3AKxBA==",
   "tags": [
     "connector",
     "messaging",

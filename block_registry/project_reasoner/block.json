@@ -4,8 +4,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "bc8270cea6e7d8a5d0343889da76d926277a932f04fc9bc3745e960cadd27d79",
-    "block.py": "b2685028a2fcefadc85fa8f47a812ce3f8d7f0399f9c85a9a1bfb64e8c073212",
-    "certificate.json": "fbe668a7155e5b162cfaa28ad65fdf924d8ffc1cf87cb141f0ba947c04c14753"
+    "block.py": "b2685028a2fcefadc85fa8f47a812ce3f8d7f0399f9c85a9a1bfb64e8c073212"
   },
   "id": "project_reasoner",
   "inputs": [
@@ -60,7 +59,7 @@
     }
   ],
   "requires": [],
-  "signature": "jwCr0AY5yHSYt944eJVmLZ23PafK132OZVvcQ6/qxTbEUVqKj38GSSBP6OlKGLFjwYPZ8/zaic5SBLjw1iVoBA==",
+  "signature": "cbJwHGgUtsiuGB1L5ngd+rR0KOFHRkulTzdpNWRtalY/ZraArFdlTpX1Va7larHBCme3Sah0Nbqabi0vlmXfDA==",
   "tags": [
     "domain",
     "construction",

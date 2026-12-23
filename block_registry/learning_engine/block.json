@@ -14,9 +14,14 @@
   "author": "Cerebrum Team",
   "description": "Learns from corrections to a formula's results: records what was predicted and what it turned out to be, fits the correction (scale and bias), and promotes a formula from bronze to platinum only with enough runs and an error under the limit, saying what holds it back. It notes drift. The product hands it the storage, a file or a store of its own; callers on one file take turns and lose nothing, in one process or several. Without a storage it keeps to memory, each call through run() to its own, and says that nothing is saved.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "5f512ffdef7f2b58cd9fbe96d9428ad7fe240e02d9e0f312c0f03990a4a72296",
-    "block.py": "708de7abf63404b178e9cc0529914945df71e184c866f964e9729fa5cb936439"
+    "Dockerfile": "7adcc32e3e4a85bf10987e7a21774cc631655942f05d3d6d8ba8a8f6cbdc3da2",
+    "block.json": "2e0003dd4edfe63e33061f42d092b490e825336db745fb93bbe457c06cc9a0d3",
+    "block.py": "a2cf0b143d1ef3e85b5549987becf112384a2af1e7048263e7e7252a40b0598a",
+    "learning_core/__init__.py": "42fc45ed7c02bdc5dc8da8ac792cf636a6cea29115c5db2bc5572890216bcf91",
+    "learning_core/credibility.py": "0bf00f18a2bb07b75d7ae353c3392848da8619c047b36d9cb8988b0b0248e7f3",
+    "learning_core/engine.py": "d01dfeb3f67926028c1e47073383dce6954afe8de9fd04fc72e251b902733fbd",
+    "learning_core/stores.py": "c5dd5475a14ff79ca661180256dfa04ad09ca4cc90678bd5c3fde590d5eddbcc",
+    "requirements.txt": "0bab3fb52127d08790409fbcfef6049b3256c478850d0112b8ca5a0278e8b653"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/learning_engine:latest",
@@ -101,6 +106,7 @@
       "type": "text"
     }
   ],
+  "package": "learning_core",
   "permissions": {
     "blocks": [],
     "filesystem": true,
@@ -127,7 +133,7 @@
     }
   ],
   "requires": [],
-  "signature": "ESGW/eaet2igwZEXNYidlzttvP7JqbYatEDnEihdeCc4N15BSa8zPYneVefWYn5faGnFa0a8Par+m5Sqsw8wDg==",
+  "signature": "GV59YmBjd0PrO8WtvpCzlg9Cy04TDD3Q5fF3h0+lCmLPw9Xd3SdUO+4BGnswv/ZzfRwDEetkJomteFak2XQpAw==",
   "tags": [
     "domain",
     "construction",
@@ -164,6 +170,5 @@
       "kind": "file",
       "scope": "store_path"
     }
-  ],
-  "package": "learning_core"
+  ]
 }

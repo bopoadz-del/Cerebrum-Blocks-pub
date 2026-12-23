@@ -14,9 +14,11 @@
   "author": "Cerebrum Team",
   "description": "Compares each item of a bill with a benchmark cost and with the quantity on the drawings: variance, z-score, one severity, cost impact and what to check, with the formulas used and a list of what could not be compared and why. The bill's lines of one item are added up before they are held against the drawings, and one unit under two names (m3, cum) is one unit; no unit is converted. It also works a plain arithmetic expression exactly. With nothing to compare it refuses. No benchmark and no currency is built in.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "6c540a055a78eb2a6580c278e08954a56d5a92d84581e46ec4ac2b0d4b32946d",
-    "block.py": "d8a1d9aa5c1642b896a2ab98a09af4bae88bfe721c5e5bd5acc3220c4282ab54"
+    "Dockerfile": "4cafe013771a8ea59d3127b6b4169c87bacdd408c93cf24d7d4fac7162592376",
+    "bill_check/__init__.py": "bcb2f4517e929521ca31cd97ad50003bd5739900792134244f2c3ee275456b21",
+    "block.json": "ff458c6d374932bc2ab620d6a75e26929eecea274d0e5264bb606187feac92bd",
+    "block.py": "9589f301e41884d043059b059add3a2093292abe27bce2178742b27544588697",
+    "requirements.txt": "25f9f1fb1988b230147a1d3092d34e09c069eb7a6c6d6df46b3973b9f2d36efc"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/sympy_reasoning:latest",
@@ -93,6 +95,7 @@
       "type": "string"
     }
   ],
+  "package": "bill_check",
   "permissions": {
     "blocks": [],
     "filesystem": false,
@@ -109,7 +112,7 @@
     }
   ],
   "requires": [],
-  "signature": "hV3pZ6rC14Xnz3LWIwyUofdOeQZFI0b+nThi+LM+Cs6Ep7HPUwC1DBbSuilacd3645AwpfiJC51XJgHI1ZyHBQ==",
+  "signature": "JXyOoQeWECKC4FvRwYVEnpVWB82rhmgxVatTjqoMXQcF82uDgrwDERSlfoeWzxwkaZmHwGijuWNL8zkRDcP+CA==",
   "tags": [
     "domain",
     "construction",
@@ -137,6 +140,5 @@
       "kind": "caller",
       "scope": "output"
     }
-  ],
-  "package": "bill_check"
+  ]
 }

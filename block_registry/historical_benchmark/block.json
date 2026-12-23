@@ -3,9 +3,13 @@
   "author": "Cerebrum Team",
   "description": "Indicative unit rates in USD for eleven common construction items (concrete, reinforcing and structural steel, formwork, blockwork, plaster, paint, tiles, excavation, backfill, asphalt), each per its own unit and with what it covers. They are general knowledge from no publication, and every answer says so. An item that only shares a word with a rate gets no figure: the candidates are listed and the caller chooses. Another unit is refused. A figure is given only at a place whose location factor names its published source, from the table at LOCATION_FACTORS_PATH; a kind of project changes no price. Needs only Python.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "d11a2ff460d008bbfcb694400e182050d96ec92dbceb2b092e0f008b82891612",
-    "block.py": "892447f0e243c4b06c4c1710172a446870e98d9017941085dfdb089744234056"
+    "Dockerfile": "ead98186c52586c7998f608b675e250d315e59b0857b06b70e049e35efdfbbb3",
+    "block.json": "5a334241acd5b715c56f622d2a3e6ee4b535fa0d53c55e0f5ae9f32f89892cdb",
+    "block.py": "13c7e06cb96684d9e1512cd1fd9d3e026aad320a03c7fb4e6c331ee4d29cbc2a",
+    "kunitrates/__init__.py": "368d15f7f7b69b6772d8cd6c449a0b171920db68fc5489ddf8b0c889ae6dcb30",
+    "kunitrates/lookup.py": "f26400130fac81ab0273906dc0387da6f69c95db0df55c6ad7befa859465df0d",
+    "kunitrates/rates.py": "4c39112f779c8ec0456fc9be06e0cc271bb894546e2cc8992e0763d174968616",
+    "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/historical_benchmark:latest",
@@ -116,7 +120,7 @@
     }
   ],
   "requires": [],
-  "signature": "BTeUYq7nytAYnm9i02nfL/jbgrFBsdrfYcu6SgUHuwjhPuN8yLTEBKrS5VT9FYJsziQ2Uosg2ypCZYuVv3VHCw==",
+  "signature": "MFHbrxwP4RQUtNCp+SRQmxGhfAIM9cAYHFnP6tlPCrisKmLQwa4Y2OgfqgtfY/2KzNGaozdbuZJaDU7tOXF3DA==",
   "tags": [
     "construction",
     "cost",

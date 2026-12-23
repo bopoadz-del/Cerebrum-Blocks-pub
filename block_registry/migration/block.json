@@ -29,9 +29,16 @@
   "author": "Cerebrum Team",
   "description": "Changes the tables of a product's SQLite file from one version to the next, whole: numbered steps in one folder, SQL statements or a Python function, each applied once. Before every change of a database that holds something, a copy is made and checked; then all steps that wait are applied, or none. When one fails, the reason names the step and says whether the database is as it was: also when a step saved something by itself, since the copy is then put back. What was applied is recorded in the database itself, with a checksum, so a step that was changed later is found. It tells what is applied and what waits, tries steps out on a copy that is thrown away, and puts a copy back. Each database holds a mark of its own in a small table, migration_mark, so two of one name that share a folder for copies never take each other's. What a step did outside the database it cannot take back. For any product that keeps its records in SQLite and will change. Not for PostgreSQL.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3a8b1c4c89bee303b79cc75f75ddbbe8efda4a397aa608132c857df6061877fb",
-    "block.py": "6d47b5f8bd3d405b797eb2ff2ad31057b3b75fe1049a6c7c6e190191c76593e1"
+    "Dockerfile": "c07043d8759eb1ade68e3b720eea7d5bfcca6f1a4b78e79a03b319ec0fcfec0a",
+    "block.json": "9b2388cc0b957bd3ec5327b9a433b88fee0d67887252af3a0047aa0ce7d21d66",
+    "block.py": "79c74507d1d545a85800edb43ad1503321f774f65472e4cd001e074e39ceed07",
+    "kmigration/__init__.py": "ea05a680eae339a10459f622a9facace99d6f38c8a4542aa5edad16e283069da",
+    "kmigration/actions.py": "b5c84948b30c613833a774890ad0ff6db7b7d8b032427b3063b16e5a5047c311",
+    "kmigration/errors.py": "27aafd281b117ad5896ccf46c3df5968c219c91a5cfea387b69aab9777490f77",
+    "kmigration/files.py": "2fc0b780b172e4bc035983b046f2b310fd43d4036ded5f0d0650d45cd7c32109",
+    "kmigration/migrations.py": "06134c6c1b58e7bf7a57db2a2d270400b3caba0cbedb57c7cda8b3805d0fe0fc",
+    "kmigration/steps.py": "d0e13f39d39f6482e5729c950959452e9d3fe5ea55228c2538dc5724a4f71aa7",
+    "requirements.txt": "d2f45645070a168fe968cb5d193119b1aa567857290a2de72e83b61a89d3ae8f"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/migration:latest",
@@ -252,7 +259,7 @@
     }
   ],
   "requires": [],
-  "signature": "7s+zn8C1lAnMf53J2PycN5U9dLicu7KROlHycfJaGuNly3OaCF4gEQ69Ye4RtJBn8VzwqPRpgts7ALL6799iAQ==",
+  "signature": "JQjj00SGf+tiHJtUOOa2iIeN73Jjn6UL2ojgrYpnlRB7FwVfvtuNzC39bAJgKM2dEAKjk6JwDUUDdwZ0chlWAw==",
   "tags": [
     "infra",
     "database",

@@ -5,9 +5,8 @@
   "description": "A model writes Python for a described calculation, and it runs in the separate sandbox runner (SANDBOX_RUNNER_URL), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither set it refuses and says so. The runner holds Python's own library only. It never authorizes on its own.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "2769cedd19db5ae6a853c5f07342a094e08acbb71d40c4e8e672e2d5523fb784",
-    "block.py": "de39dbf2a9bed10512e460e3bc729a487f787bd04cd286d825310d41e4d2f25e",
-    "certificate.json": "c28367861ab21863201444e17aca79808b854030017ed5c1b65c7bdb822602e7"
+    "block.json": "d7dfd26d66d9a7a617d7b79a1d315f10213cfae51bb532ca03c363c8f59cfd54",
+    "block.py": "de39dbf2a9bed10512e460e3bc729a487f787bd04cd286d825310d41e4d2f25e"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/formula_executor_v2:latest",
@@ -133,7 +132,7 @@
     }
   ],
   "requires": [],
-  "signature": "jpZJGx2OGApwePa0orqyeFKT/neiclpad7zdftNFpVy7LgLR/WXRnTzdNYnHxI5DEAAR1RoUp+OGll39Bqg7AQ==",
+  "signature": "zI0jMWotj9Kx6Qcbsu2fv2ayVsx80pZkOgIunEMXoiE80+LTN9Pr6lZwPEgW3um6OsMJ+b3tDnU4B/zAhyT+Dw==",
   "tags": [
     "domain",
     "reasoning",

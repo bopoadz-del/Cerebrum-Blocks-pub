@@ -2,9 +2,11 @@
   "acceptance": [],
   "description": "Writes clashes as a BCF 2.1 zip: for each a topic with title, author and figures, its severity as the priority, and a camera that looks at the clash. A clash without a severity is written without a priority and named in the answer. A snapshot is written only when a PNG is given. Nothing is written for an empty list or for a clash without a place.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "f7104a7aabf7af6425566d2b5de051910cedef3800e1b68c4a3e180b2a314fc5",
-    "block.py": "af418c9c0195e6a60db8b60c10f192c40566213e1090b20382cfdc5fee0f9afd"
+    "Dockerfile": "6ded24d87bb11fbb5fc7401a26e300b5ea955635959a436c18f9ef30cac1dacd",
+    "bcfwrite/__init__.py": "0a1465d34ffb878a1176309b8c553b1c78c5704c269d7c8287efb79c2546c16e",
+    "bcfwrite/bcf.py": "972668aed868709f5e1f2cce1e57dfe9074e942e00129ddf97d4e3bb1e975e4a",
+    "block.json": "fead071d5d61b5043ae552f5ed5c85fd1ea6c797528e11ebee9ef54fc75e02d7",
+    "block.py": "5f26ca0c1cb616cfe596550d5713c94522aaf17aec95d2384446d7a91be633fb"
   },
   "id": "vdc_bcf_export",
   "inputs": [
@@ -92,7 +94,7 @@
     }
   ],
   "requires": [],
-  "signature": "wCA7ossclSQNRsCakv5qspnK3BzVd46Q4Cj6HxgvZMl1u5wa/aAfT6FuszC017kpSnfGf0g4PtArPE+8VXmdAw==",
+  "signature": "qOyixeaA97tLJmNEwqKSfeD0xFdFw+aSxNubX2WyIg//OEbufZvaCgacXbbzxPkYYjWVGtVNelIf7ocNz9AvCQ==",
   "trust_tier": "platform",
   "version": "1.2.0",
   "writes": [

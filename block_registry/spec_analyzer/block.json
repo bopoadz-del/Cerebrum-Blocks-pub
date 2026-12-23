@@ -3,9 +3,15 @@
   "author": "Cerebrum Team",
   "description": "Reads a specification, a text or a PDF with a text layer: strengths with their unit and direction (f'c, fy, MPa, psi, ksi, N/mm2, kg/cm2), grades and classes, the standards it names with part and year, materials and duties. What a sentence rules out (shall not be Grade 40) is listed apart and never among what is asked for; what can be read two ways is listed as not read, with the reason. What a grade or a standard means is given for the common ones only. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3d0ba183c96eaa0c2ef6090578fc1aef546e6bebb5211e11d36c4e21eb79b595",
-    "block.py": "a22f9a90d487eea7f697d15ca2917f212b5990db027aceb9b0856f0bc776a947"
+    "Dockerfile": "1ecba21547d6cf03a2c3f346923c24e7edb65f1476d08c16eeab138e563110be",
+    "block.json": "0019cd6cf78491e427a11569db536e5af25b37fafd98949ba467493348916e0a",
+    "block.py": "95a9336e89170868e359464d6d9cb1915e27fb5e512927056a0952cf9c40baa1",
+    "kspecread/__init__.py": "da091e75f0101eb5634d7a06b307c621fa591cecabde535f41a71abb5cc52de9",
+    "kspecread/grades.py": "4684c840a9878dad00ebe9ca43113f8cd7505014dcf2a8444bf5516a1edd5f10",
+    "kspecread/quantities.py": "4bff805fe137670b365f31ee384413de8a5cfcac8b8da041a03c16a405bc2fd0",
+    "kspecread/spec.py": "48391a138e49ca2b020d7447eb21052a45cbe6b16c470d50f947ccfb941371fa",
+    "kspecread/wording.py": "e4e295f88812a4ee9370e82563ea2deb5c0fb9d0bf014aa97d675f416e96260b",
+    "requirements.txt": "f30b9336f12918a1b23124f6d7adbdff4ffe0595be679af93e245c81cc6d817f"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/spec_analyzer:latest",
@@ -114,7 +120,7 @@
     }
   ],
   "requires": [],
-  "signature": "9tTsgwPQJUW29pV3O6leJPaqWDVUSe7xxCDcBrY5/Dmw4jEKbKdxjkgFI8Uk4zn/1VdBwOR1Q4yEosCSAmYoAg==",
+  "signature": "mFcaiXhzmee92O+q81tlGOb/u6BQUCPFP3HYXcDSA7ufa36y0n4SYdpm1zVuJ8cakQeaUVf/BEWHaf+CWo7cDg==",
   "tags": [
     "domain",
     "construction",

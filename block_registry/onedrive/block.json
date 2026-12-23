@@ -10,9 +10,8 @@
   "description": "Reads OneDrive: lists the top level or a folder, searches by name, downloads a file. Each caller's own access_token opens that person's OneDrive; without one the deployment's sign-in is used, the same for every caller: ONEDRIVE_CLIENT_ID + ONEDRIVE_CLIENT_SECRET + ONEDRIVE_REFRESH_TOKEN, or ONEDRIVE_ACCESS_TOKEN.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "f2867a761104b67b86f318acfe9a1d5559d80488326266b6208eb05a45e02a55",
-    "block.py": "d96c155b0eb0ecee10425cfb8555801529d2283532ea2f262d9836932d948bff",
-    "certificate.json": "8d9e0c5e28fb530a2dc912ef75547746ec77bc42669d3abfe4beb14ad3ea87bb"
+    "block.json": "ff686961bb4384e9735e1dcea8d19a94fa427b56d05c5b94a4948c822b531694",
+    "block.py": "d96c155b0eb0ecee10425cfb8555801529d2283532ea2f262d9836932d948bff"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/onedrive:latest",
@@ -116,7 +115,7 @@
     }
   ],
   "requires": [],
-  "signature": "IPOXoXb30AbkvfpwyjGCh4GsGZSJzZ9UiQCNFaYWdc6FilVria7+cHfKGaQyV5s9FobVVEZjFFjYeIbYMr10Dg==",
+  "signature": "qDI+0lb4BEIrYQip30pQq24bEiO4U2VJ6ZPVf398/QuDdQq/Mavhf3nzPWAF51izM0MI3tc94KtELJdTrWtbDA==",
   "tags": [
     "integration",
     "storage",

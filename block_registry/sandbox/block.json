@@ -29,9 +29,8 @@
   "description": "Runs a caller's Python, JavaScript or one listed command in the separate sandbox runner (SANDBOX_RUNNER_URL), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither it refuses, at every level; level isolated takes the runner only. The runner has Python's own library only. A time limit always holds. The check for risky calls before a run catches the careless only.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "58301cf8dbd64a645557baca753ebc9e633674d5791ee28a696966d1443e58c4",
-    "block.py": "a9242fc174eb2f177d836019405304fd3b16906d850eca4bdbf6079c2da0a9fe",
-    "certificate.json": "bab8269fc8924b38f305243b36fc5ea475fb6d05f5055fd5acc6c4e8c4e46e8d"
+    "block.json": "cc9748d271e7546b80312968cbb759f7a8ed62806787691e9d8ee0ba637a85da",
+    "block.py": "a9242fc174eb2f177d836019405304fd3b16906d850eca4bdbf6079c2da0a9fe"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/sandbox:latest",
@@ -132,7 +131,7 @@
     "memory",
     "config"
   ],
-  "signature": "yuQogQSVnZV/G4Cs+bBkLsA4uNaZ9qtWoYME1lPYmUOorENdFM7Sjw3R2mUYXrUJKIJo7PR1719Gsgbq8iulDQ==",
+  "signature": "wryzlgXo6U1yO3Zzqsi0twUgmuQQAiKMHRkebyjcaf9ptiqWf+VkZRNZbkUBIBJjUkbVQBwJ+0iwU6FudWZfCg==",
   "tags": [
     "security",
     "isolation",

@@ -3,9 +3,15 @@
   "author": "Cerebrum Team",
   "description": "Reads what a construction text states. Each quantity with its unit, its multiplier (2.5 million m3), its direction (do not place more than 50 m3 is at most 50 m3) and the words it belongs to; the materials it names; of a contract the sum, retention, clauses and duties, of a schedule the activities. A figure that can be read more than one way, is written in words or has letters behind it that are no unit is listed as not read, with the reason; a limit whose direction is open is marked unsure. It estimates nothing and adds nothing up. Needs only Python.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "587c75c74637ca1e5f71bd423dcb1642278865b7808ba5c373c33b2a7510c633",
-    "block.py": "d06213ed2fb61d35a9ecaca5f662755e3cc2a3516deda4cf00468c59cf21bec7"
+    "Dockerfile": "45f76a6698fe101e9556c4623539e9b32a7b9e90eb3388b0ad264ab75a43feb6",
+    "block.json": "01703d2a990d80d4e66ec2aa14bc94a5dc142d81681b6837506c70ed0d6096ec",
+    "block.py": "032e67a2aeb4099a9663d80dc1995f0cd458c8c536ba4d8b1d0a6677c2397c7e",
+    "ksitetext/__init__.py": "0b26cac8a2d7b134b76279f1a9fbdbdbf6963e59c221733a3fa9e93c1655cc96",
+    "ksitetext/document.py": "0d75bae7ec3f0d2f1133fc3f3d28256c80ede8eb8183e3ccc15062070b15031a",
+    "ksitetext/money.py": "52580082c6b279859aaca69ecf98c0a606aad0ffb7b795cff5ac1a3374635e9a",
+    "ksitetext/quantities.py": "4bff805fe137670b365f31ee384413de8a5cfcac8b8da041a03c16a405bc2fd0",
+    "ksitetext/wording.py": "e4e295f88812a4ee9370e82563ea2deb5c0fb9d0bf014aa97d675f416e96260b",
+    "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/construction_v2:latest",
@@ -124,7 +130,7 @@
     }
   ],
   "requires": [],
-  "signature": "1DIGJpo6cyhS2QPLTuGV8s8GZPJnt36hYcqo7A1YeH5/QSpyDsmvRPo+YKOJSZQs6azcXMdQtWmj82W6H1BjBQ==",
+  "signature": "qrtjl36rXD6lcdjWyFIxbNuygOP2D9mYNDpTxpHuX8gmN9wBBECOuArhipDWewxysUhbVTQOiuLEPrcvgntTBw==",
   "tags": [
     "domain",
     "construction",
