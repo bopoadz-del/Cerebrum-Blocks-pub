@@ -1,0 +1,194 @@
+"""Tests for the connector_messaging block.
+
+These exercise the block's public contract end to end (G8 round trip), the
+egress deny path with its audit row (G2), fail-closed refusals (G3), the
+spans[]/no_span and trace conventions (G1), and the no-invented-id rule. They
+are written so that gutting ``process`` to a plausible success turns them RED
+(the certify control-delete bar).
+"""
+
+import asyncio
+
+import pytest
+
+from app.blocks.connector_messaging import (
+    ConnectorMessagingBlock,
+    EGRESS_CLASS,
+)
+
+
+def _result(block, input_data, params):
+    envelope = asyncio.run(block.execute(input_data, params))
+    return envelope["result"]
+
+
+# -- receive ---------------------------------------------------------------
+
+
+def test_receive_parses_turn_and_defers_attachment():
+    block = ConnectorMessagingBlock()
+    res = _result(
+        block,
+        {
+            "payload": {
+                "MessageSid": "SM-1",
+                "From": "+1000",
+                "Body": "hello there",
+                "NumMedia": "1",
+                "MediaUrl0": "https://example/media/1",
+                "MediaContentType0": "image/png",
+            }
+        },
+        {"action": "receive"},
+    )
+    assert res["status"] == "ok"
+    turn = res["data"]["turn"]
+    assert turn["message_id"] == "SM-1"
+    assert turn["sender"] == "+1000"
+    assert turn["body"] == "hello there"
+    # Attachment is a document-ingest reference only; this block does not parse.
+    assert len(turn["attachments"]) == 1
+    att = turn["attachments"][0]
+    assert att["kind"] == "document_ingest_ref"
+    assert att["ref"] == "https://example/media/1"
+    assert att["parse"] == "deferred_to_document_block"
+    # spans[] present, locating the message and the attachment.
+    kinds = {s["kind"] for s in res["data"]["spans"]}
+    assert kinds == {"message", "attachment"}
+
+
+def test_receive_without_media_has_no_attachment_but_still_spans():
+    block = ConnectorMessagingBlock()
+    res = _result(
+        block,
+        {"payload": {"MessageSid": "SM-2", "From": "+1001", "Body": "no media"}},
+        {"action": "receive"},
+    )
+    assert res["status"] == "ok"
+    assert res["data"]["turn"]["attachments"] == []
+    assert [s["kind"] for s in res["data"]["spans"]] == ["message"]
+
+
+def test_receive_fails_closed_on_missing_message_id():
+    block = ConnectorMessagingBlock()
+    res = _result(block, {"payload": {"From": "+1002", "Body": "x"}}, {"action": "receive"})
+    assert res["status"] == "failed"
+    assert "message id" in res["reason"]
+
+
+# -- send: egress gates ----------------------------------------------------
+
+
+def test_send_denied_by_empty_allowlist_writes_audit_row():
+    block = ConnectorMessagingBlock()  # default allowlist is empty => deny all
+    res = _result(block, {"to": "+2000", "body": "hi"}, {"action": "send"})
+    assert res["status"] == "refused"
+    assert res["data"]["decision"] == "DENIED"
+    audit = block.audit_records()
+    assert len(audit) == 1
+    assert audit[0]["decision"] == "DENIED"
+    assert audit[0]["action"] == "send"
+    # Raw destination is not stored; only a fingerprint.
+    assert audit[0]["destination_fingerprint"].startswith("dest:")
+    assert "+2000" not in str(audit[0])
+
+
+def test_send_denied_when_destination_not_in_allowlist():
+    block = ConnectorMessagingBlock(config={"destination_allowlist": ["+3000"]})
+    res = _result(block, {"to": "+9999", "body": "hi"}, {"action": "send"})
+    assert res["status"] == "refused"
+    assert block.audit_records()[0]["reason"] == "destination not in allowlist"
+
+
+def test_send_refused_without_consent_hook():
+    block = ConnectorMessagingBlock(config={"destination_allowlist": ["+3000"]})
+    res = _result(block, {"to": "+3000", "body": "hi"}, {"action": "send"})
+    assert res["status"] == "refused"
+    assert "consent" in res["reason"]
+
+
+def test_send_refused_when_consent_denied():
+    block = ConnectorMessagingBlock(config={"destination_allowlist": ["+3000"]})
+    block.wire_consent_hook(lambda dest, payload: False)
+    res = _result(block, {"to": "+3000", "body": "hi"}, {"action": "send"})
+    assert res["status"] == "refused"
+
+
+def test_send_fails_closed_without_transport():
+    block = ConnectorMessagingBlock(config={"destination_allowlist": ["+3000"]})
+    block.wire_consent_hook(lambda dest, payload: True)
+    res = _result(block, {"to": "+3000", "body": "hi"}, {"action": "send"})
+    assert res["status"] == "failed"
+    assert "transport" in res["reason"]
+
+
+def test_send_happy_path_uses_provider_message_id():
+    block = ConnectorMessagingBlock(config={"destination_allowlist": ["re:\\+3[0-9]+"]})
+    block.wire_consent_hook(lambda dest, payload: True)
+    block.wire_transport(lambda provider, request: {"message_id": "PROV-42"})
+    res = _result(block, {"to": "+3001", "body": "hi"}, {"action": "send"})
+    assert res["status"] == "ok"
+    assert res["data"]["message_id"] == "PROV-42"
+    assert res["data"]["spans"][0]["locator"] == "message_id:PROV-42"
+
+
+def test_send_refuses_to_invent_message_id():
+    block = ConnectorMessagingBlock(config={"destination_allowlist": ["+3000"]})
+    block.wire_consent_hook(lambda dest, payload: True)
+    block.wire_transport(lambda provider, request: {"delivered": True})  # no id
+    res = _result(block, {"to": "+3000", "body": "hi"}, {"action": "send"})
+    assert res["status"] == "failed"
+    assert "invent" in res["reason"]
+
+
+# -- trace + provider + action gates ---------------------------------------
+
+
+def test_trace_one_event_per_call_redacts_body_and_records_consent():
+    block = ConnectorMessagingBlock(config={"destination_allowlist": ["+3000"]})
+    block.wire_consent_hook(lambda dest, payload: True)
+    block.wire_transport(lambda provider, request: {"message_id": "PROV-9"})
+    _result(block, {"to": "+3000", "body": "secret text"}, {"action": "send"})
+    events = block.trace_events()
+    assert len(events) == 1
+    event = events[0]
+    assert event["call"] == "send"
+    assert event["egress_class"] == EGRESS_CLASS
+    assert event["consent_decision"] == "granted"
+    # The body never appears verbatim in the trace.
+    assert "secret text" not in str(event)
+
+
+def test_unknown_provider_fails_closed():
+    block = ConnectorMessagingBlock(config={"provider": "nonesuch"})
+    res = _result(block, {"payload": {"MessageSid": "x"}}, {"action": "receive"})
+    assert res["status"] == "failed"
+    assert "unsupported provider" in res["reason"]
+
+
+def test_unknown_action_is_rejected():
+    block = ConnectorMessagingBlock()
+    res = _result(block, {}, {"action": "frobnicate"})
+    assert res["status"] == "failed"
+    assert "unknown action" in res["reason"]
+
+
+@pytest.mark.parametrize(
+    "action,expected_egress",
+    [("receive", False), ("send", True), ("health", False)],
+)
+def test_health_reports_wiring(action, expected_egress):
+    # health never sends; it reports configuration truthfully.
+    block = ConnectorMessagingBlock(config={"destination_allowlist": ["+3000"]})
+    res = _result(block, {}, {"action": "health"})
+    assert res["status"] == "ok"
+    assert res["data"]["provider"] == "whatsapp"
+    assert res["data"]["transport_wired"] is False
+    assert res["data"]["allowlist_size"] == 1
+
+
+@pytest.mark.parametrize("given", [12345, "hello", ["send"], None])
+def test_what_is_no_record_is_refused_and_never_crashes(given):
+    res = _result(ConnectorMessagingBlock(), given, {})
+    assert res["status"] == "failed"
+    assert "unknown action" in res["reason"]

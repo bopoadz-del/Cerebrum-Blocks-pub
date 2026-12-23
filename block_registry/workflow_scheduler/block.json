@@ -1,0 +1,205 @@
+{
+  "acceptance": [
+    {
+      "check": "a fire with no executor wired fails rather than reporting a trigger that did not run",
+      "id": "fire_requires_executor",
+      "status": "failed"
+    },
+    {
+      "check": "a fire before the trigger time is refused",
+      "id": "fire_not_due",
+      "status": "refused"
+    },
+    {
+      "check": "a cancelled schedule cannot be fired",
+      "id": "cancelled_not_fired",
+      "status": "refused"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "capability_class": "jobs",
+  "description": "Durable per-record scheduler. Stores trigger time, payload reference and idempotency key; code fires the trigger with no model in the path; bounded retries on notify only; duplicate suppression by idempotency key; one trace event per execution.",
+  "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "1ced0032aa331c2c4125e3963c1d13b12b2464b8cb1d4a2b596bc35e3dcf3890",
+    "block.py": "1247611461713282df6d9a8d6c7725a31e1fe54848131d060454fa4b53ad2cd1"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/workflow_scheduler:latest",
+    "type": "docker"
+  },
+  "factory_attach": {
+    "cleared": true
+  },
+  "failure_modes": [
+    {
+      "mode": "unknown_action",
+      "status": "failed"
+    },
+    {
+      "mode": "malformed_schedule",
+      "status": "failed"
+    },
+    {
+      "mode": "executor_not_wired",
+      "status": "failed"
+    },
+    {
+      "mode": "executor_failed",
+      "status": "failed"
+    },
+    {
+      "mode": "not_due",
+      "status": "refused"
+    },
+    {
+      "mode": "cancelled",
+      "status": "refused"
+    }
+  ],
+  "id": "workflow_scheduler",
+  "inputs": [
+    {
+      "description": "{'action': 'schedule', 'trigger_at': ISO, 'payload_ref': '...', 'idempotency_key': '...'} | {'action': 'fire', 'idempotency_key': '...'}",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "default": "schedule",
+      "description": "Action",
+      "name": "action",
+      "options": [
+        "schedule",
+        "due",
+        "fire",
+        "cancel",
+        "health"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 2,
+      "description": "Configuration parameter: bounded retries for the notify/execute step only",
+      "name": "max_notify_retries",
+      "required": false,
+      "type": "number"
+    }
+  ],
+  "layer": 2,
+  "name": "Workflow Scheduler",
+  "never": [
+    {
+      "kind": "llm",
+      "scope": "execution_path"
+    }
+  ],
+  "outputs": [
+    {
+      "description": "The durable schedule record and its state",
+      "name": "schedule",
+      "type": "object"
+    },
+    {
+      "description": "Schedules whose trigger_at is at or before now and not yet fired",
+      "name": "due",
+      "type": "array"
+    },
+    {
+      "description": "What the wired executor returned when a trigger fired",
+      "name": "result",
+      "type": "any"
+    },
+    {
+      "description": "Schedule locators the result touched, or no_span reason",
+      "name": "spans",
+      "type": "array"
+    }
+  ],
+  "permissions": {
+    "blocks": [],
+    "filesystem": false,
+    "imports": [],
+    "network": false
+  },
+  "produces": [
+    {
+      "name": "schedule",
+      "type": "object"
+    },
+    {
+      "name": "due",
+      "type": "array"
+    }
+  ],
+  "provenance_policy": "Fires only durably-stored schedules whose trigger_at has passed; a result is what the wired code executor returned, never fabricated. The execution path invokes no model.",
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "config",
+      "scope": "runtime"
+    }
+  ],
+  "requires": [],
+  "requires_inputs": [
+    {
+      "name": "action",
+      "required": true,
+      "type": "string",
+      "why": "selects schedule, due, fire, cancel or health; an unknown action is refused"
+    },
+    {
+      "name": "idempotency_key",
+      "required": false,
+      "type": "string",
+      "why": "dedups schedules and makes fire idempotent; a repeat is suppressed"
+    }
+  ],
+  "signature": "+rCcioiNNIPRPb0YrgbX6SFPmFnnNWRn8ZnIEok87M1xgEF5iYPlH+hwqpLB0GFWNJAV6npftuPFp6HVBHmTCA==",
+  "tags": [
+    "scheduler",
+    "jobs",
+    "workflow"
+  ],
+  "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Schedule or fire request",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "schedule",
+        "due",
+        "fire",
+        "cancel",
+        "health"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Max Notify Retries",
+      "name": "max_notify_retries",
+      "widget": "number"
+    }
+  ],
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "queue",
+      "scope": "schedule.store"
+    }
+  ]
+}

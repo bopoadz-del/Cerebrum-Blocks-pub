@@ -1,0 +1,231 @@
+{
+  "acceptance": [
+    {
+      "check": "an untyped or type-mismatched cell write is refused",
+      "id": "typed_only",
+      "status": "failed"
+    },
+    {
+      "check": "a commit whose stage_id does not match its staged updates is refused and writes nothing",
+      "id": "diff_before_commit",
+      "status": "refused"
+    },
+    {
+      "check": "a target not on the allowlist is refused and writes an audit record",
+      "id": "egress_allowlist",
+      "status": "refused"
+    },
+    {
+      "check": "a commit with no granted consent is refused and does not write",
+      "id": "egress_consent",
+      "status": "refused"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "capability_class": "records",
+  "description": "Provider-agnostic typed row/cell sheet writer. Returns a pre-write diff; commit is a separate, egress-classed call gated by a target allowlist and a consent hook, and emits a row span per written row.",
+  "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "34c95efe10f0ae787c78ba0bf3e1d4b0c221e14b1704e074f67c6323c681ae70",
+    "block.py": "6dbfb25cee6f7427deed3ac1647ff23f5c89ef9f6397129c7f535d4ddca3cc85"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/connector_sheet_write:latest",
+    "type": "docker"
+  },
+  "factory_attach": {
+    "cleared": true
+  },
+  "failure_modes": [
+    {
+      "mode": "unknown_action",
+      "status": "failed"
+    },
+    {
+      "mode": "unsupported_provider",
+      "status": "failed"
+    },
+    {
+      "mode": "untyped_or_free_text_write",
+      "status": "failed"
+    },
+    {
+      "mode": "stale_or_unpreviewed_stage",
+      "status": "refused"
+    },
+    {
+      "mode": "target_not_allowlisted",
+      "status": "refused"
+    },
+    {
+      "mode": "consent_not_granted",
+      "status": "refused"
+    },
+    {
+      "mode": "transport_not_wired",
+      "status": "failed"
+    }
+  ],
+  "id": "connector_sheet_write",
+  "inputs": [
+    {
+      "description": "{'action': 'diff', 'target': '...', 'updates': [...]} then {'action': 'commit', 'stage_id': '...', 'staged_updates': [...]}",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "default": "diff",
+      "description": "Action",
+      "name": "action",
+      "options": [
+        "diff",
+        "commit",
+        "health"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "google_sheets",
+      "description": "Configuration parameter: provider",
+      "name": "provider",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": [],
+      "description": "Configuration parameter: target_allowlist (empty denies all commits)",
+      "name": "target_allowlist",
+      "required": false,
+      "type": "array"
+    }
+  ],
+  "layer": 3,
+  "name": "Connector Sheet Write",
+  "never": [
+    {
+      "kind": "network",
+      "scope": "sheet.freeform_write"
+    }
+  ],
+  "outputs": [
+    {
+      "description": "Deterministic id of a staged diff; commit must echo a matching one",
+      "name": "stage_id",
+      "type": "text"
+    },
+    {
+      "description": "Per-cell before/after preview returned by diff",
+      "name": "changes",
+      "type": "array"
+    },
+    {
+      "description": "One row span per written row, or no_span reason",
+      "name": "spans",
+      "type": "array"
+    },
+    {
+      "description": "DENIED on a blocked commit; the audit record is attached",
+      "name": "decision",
+      "type": "text"
+    }
+  ],
+  "permissions": {
+    "blocks": [],
+    "filesystem": false,
+    "imports": [],
+    "network": true
+  },
+  "produces": [
+    {
+      "name": "stage_id",
+      "type": "string"
+    },
+    {
+      "name": "changes",
+      "type": "array"
+    },
+    {
+      "name": "spans",
+      "type": "array"
+    }
+  ],
+  "provenance_policy": "Writes only typed cell updates a caller previewed via diff; commit refuses a stage whose id no longer matches its content. Written rows are reported with the provider's response, never a fabricated one.",
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "config",
+      "scope": "runtime"
+    }
+  ],
+  "requires": [],
+  "requires_inputs": [
+    {
+      "name": "action",
+      "required": true,
+      "type": "string",
+      "why": "selects diff, commit, or health; an unknown action is refused"
+    },
+    {
+      "name": "updates",
+      "required": false,
+      "type": "array",
+      "why": "typed cell updates to stage; each needs row_key, column, value and type"
+    }
+  ],
+  "signature": "MJu41o8AUdXkuVnCzyhLAU5DwD4jEL5QYvNwLSlv0GXswKnGksitvaZ928gYaeb7nKZ+lEoMV9Do8gdckHa7BQ==",
+  "tags": [
+    "connector",
+    "sheet",
+    "records",
+    "egress"
+  ],
+  "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Diff or commit request",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "diff",
+        "commit",
+        "health"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Provider",
+      "name": "provider",
+      "widget": "text"
+    },
+    {
+      "label": "Target Allowlist",
+      "name": "target_allowlist",
+      "widget": "json"
+    }
+  ],
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "network",
+      "scope": "sheet.write"
+    },
+    {
+      "kind": "audit",
+      "scope": "egress.deny"
+    }
+  ]
+}
