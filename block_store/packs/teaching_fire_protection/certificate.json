@@ -1,0 +1,38 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "5780b74eed233308b0a3bd961f289d73af8298adc9993ddcc933c09ca2edde4e",
+  "files": [
+    "block_store/packs/teaching_fire_protection/README.md",
+    "block_store/packs/teaching_fire_protection/manifest.json",
+    "block_store/packs/teaching_fire_protection/teaching.json"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "teaching_fire_protection",
+  "kind": "pack",
+  "level": "pilot",
+  "limits": [
+    "no answer of a real model was tried (the chain uses a stand-in model)",
+    "worked-example numbers are declared made-up/illustrative; band ranges (e.g. 0.02-1.5 gpm/ft2, 4 h) are labelled working/reading checks, not standards, matching the coded layer",
+    "refuses_bad_input is enforced by the kernel_harness loader (load_knowledge), which every pack shares, not by pack-specific code",
+    "elapsed_minutes refuses times that run backwards, but a midnight left out is not seen when the clock time asked is later than the one read: 14:00 yesterday to 14:30 today with no midnight counted gives 30 minutes, not 1470, which passes as fresh. The formula says that its first input counts the midnights; no method says to count them from the two dates before the call"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 25,
+    "ran": 25
+  },
+  "verdict": "pass_with_limits"
+}

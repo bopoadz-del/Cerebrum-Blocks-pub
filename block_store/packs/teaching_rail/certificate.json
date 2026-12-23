@@ -1,0 +1,37 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "301b4a9e6c700dd32e6f5ddbfeba7cbdce367c4661ef812342f414703e8a2c53",
+  "files": [
+    "block_store/packs/teaching_rail/README.md",
+    "block_store/packs/teaching_rail/manifest.json",
+    "block_store/packs/teaching_rail/teaching.json"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "teaching_rail",
+  "kind": "pack",
+  "level": "pilot",
+  "limits": [
+    "no answer of a real model was tried — every ask used a scripted model stand-in installed on the kernel_harness router",
+    "old rail layer's three flag-severity numeric sanity bands (speed 0-125 mph, SFT -10..60 degC, face pressure 0-10 bar) are not restated as numbers; they are flag-only, new to the old gate, and are real figures the pack excludes by design — the unit-transposition intent behind them is taught and the harness enforces units on every call_formula",
+    "reading_age_min refuses times that run backwards, but a midnight left out is not seen when the clock time asked is later than the one read: 14:00 yesterday to 14:30 today with no midnight counted gives 30 minutes, not 1470, which passes as fresh. The formula says that its first input counts the midnights; no method says to count them from the two dates before the call"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 33,
+    "ran": 33
+  },
+  "verdict": "pass_with_limits"
+}
