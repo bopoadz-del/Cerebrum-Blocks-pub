@@ -238,6 +238,16 @@ class SmartOrchestratorBlock(UniversalBlock):
             or self._detect_file_type(data, session_context)
         )
 
+        # Nothing to orchestrate: no message text and no file signal. Refuse
+        # rather than returning a successful empty action queue (success on
+        # nothing). A real but unmatched message still gets the normal
+        # "no matching actions" response below.
+        if not str(user_message).strip() and not file_type:
+            return {
+                "status": "error",
+                "error": "nothing to orchestrate: provide a 'user_message' (or 'message'/'text'), or a file via 'file_type'/'file_path'.",
+            }
+
         if str(user_message).strip().lower() in ("list actions", "help", "what can you do"):
             return self._list_actions()
 
