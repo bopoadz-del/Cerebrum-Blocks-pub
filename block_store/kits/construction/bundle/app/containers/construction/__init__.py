@@ -406,7 +406,7 @@ class ConstructionContainer(
             "file_type": "xml",
             "project_id": of["id"],
             "project_name": of["name"],
-            "data_date": (of["data_date"] or of["planned_start"]) and (of["data_date"] or of["planned_start"]).isoformat(),
+            "data_date": of["data_date"] and of["data_date"].isoformat(),
             "activities": [{
                 "id": t["code"],
                 "name": t["name"],
