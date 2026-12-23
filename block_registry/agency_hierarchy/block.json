@@ -14,6 +14,7 @@
   "author": "Cerebrum Team",
   "description": "Insurance agency hierarchy Store block for agent, agency, MGA/FMO, and carrier distribution trees",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "bf979ecbcc05ee2473b531229f64bfd3284828e5f7f2915ae3246dcdadfa0092",
     "block.py": "ff5a020fefe4ee5ca76708fbd1d0e6fdbe0951fb40c5007966f32a001f7b439e"
   },
@@ -71,7 +72,7 @@
     }
   ],
   "requires": [],
-  "signature": "XejBb1gXCn08cqUI7DjbXo+mHiec/JwU/FLWO+9j/N+f5f87f2/4OtRUMq6EN5jQBOPCgKUEI+i6Rg0KsBniAQ==",
+  "signature": "l6YBmXRRCykh5b69gTsj0mOMoDU9B7pqEq1kYpI3D9XzhdzDurakFSGLv6+d1fHX9IfJauKsbM8iWJPUPbwDAw==",
   "tags": [
     "domain",
     "insurance",

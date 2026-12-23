@@ -84,9 +84,9 @@ class _FakeYoloModel:
 
 @pytest.mark.asyncio
 async def test_detect_objects_graceful_when_ultralytics_missing(tmp_path, monkeypatch):
-    """When ultralytics isn't importable, detect_objects returns
-    available=false rather than raising. Critical: no chat path should
-    break because a user installed the base requirements."""
+    """When ultralytics isn't importable, detect_objects answers with a
+    refusal that says so (available=false) rather than raising -- and
+    never with an empty detection list that reads as "nothing found"."""
     from app.blocks import image as _img
     from app.blocks.image import ImageBlock
 
@@ -96,10 +96,10 @@ async def test_detect_objects_graceful_when_ultralytics_missing(tmp_path, monkey
     block = ImageBlock()
     fp = _make_test_image(tmp_path)
     result = await block.process(fp, params={"operation": "detect_objects"})
-    assert result["status"] == "success"
+    assert result["status"] == "error"
     assert result["available"] is False
-    assert result["detections"] == []
-    assert "ultralytics" in result["note"]
+    assert "detections" not in result
+    assert "ultralytics" in result["error"]
 
 
 @pytest.mark.asyncio

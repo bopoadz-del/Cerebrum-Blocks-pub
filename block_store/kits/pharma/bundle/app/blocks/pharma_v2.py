@@ -13,6 +13,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.core.domain_block_v2 import DomainBlockV2
+from app.core import document_facts as df
 from app.core.schema_registry import TextContent, PharmaAnalysis
 from app.core.pharma_types import RiskScore
 
@@ -76,6 +77,103 @@ class PharmaBlockV2(DomainBlockV2):
 
     # ------------------------------------------------------------------
     # MAIN ENTRY POINT
+    # ------------------------------------------------------------------
+    # DOCUMENT VOCABULARY (labels only; values are read from the document)
+    # ------------------------------------------------------------------
+
+    FACT_METRICS = {
+        "batch_yield": {"labels": ["yield", "batch yield", "percent yield", "% yield", "overall yield",
+                                   "process yield", "final yield"], "kind": "percent",
+                        "inputs": {"theoretical_yield": {"labels": ["theoretical yield", "theoretical quantity",
+                                                                    "theoretical batch size", "theoretical output"],
+                                                         "kind": "number"},
+                                   "actual_yield": {"labels": ["actual yield", "actual quantity", "actual output",
+                                                               "quantity produced", "units produced", "good units"],
+                                                    "kind": "number"}}},
+        "assay_purity": {"labels": ["assay", "assay result", "purity", "potency", "assay purity",
+                                    "assay (hplc)", "assay by hplc", "chromatographic purity"], "kind": "percent"},
+        "impurity_profile": {"labels": ["total impurities", "total related substances", "total degradation products",
+                                        "total degradants", "related substances"], "kind": "percent"},
+        "dissolution_rate": {"labels": ["dissolution", "dissolution mean", "mean dissolution", "drug release",
+                                        "dissolution at 30 minutes", "dissolution at 45 minutes"], "kind": "percent",
+                             "inputs": {"dissolved": {"labels": ["amount dissolved", "quantity dissolved"],
+                                                      "kind": "number"},
+                                        "total": {"labels": ["label claim", "labelled amount"], "kind": "number"}}},
+        "content_uniformity": {"labels": ["content uniformity", "acceptance value", "uniformity of dosage units",
+                                          "content uniformity av"], "kind": "number"},
+        "stability_degradation": {"labels": ["degradation", "assay loss", "loss of potency", "potency loss"],
+                                  "kind": "percent",
+                                  "inputs": {"initial_assay": {"labels": ["initial assay", "assay at release",
+                                                                          "initial potency", "t0 assay"],
+                                                               "kind": "percent"},
+                                             "final_assay": {"labels": ["final assay", "assay at end of study",
+                                                                        "end of study assay", "final potency"],
+                                                             "kind": "percent"},
+                                             "time_months": {"labels": ["study duration", "storage period",
+                                                                        "duration"], "kind": "duration"}}},
+        "shelf_life": {"labels": ["shelf life", "shelf-life", "proposed shelf life", "expiry period",
+                                  "retest period", "re-test period"], "kind": "duration"},
+        "signal_strength": {"labels": ["proportional reporting ratio", "prr", "reporting odds ratio", "ror"],
+                            "kind": "ratio"},
+        "water_content": {"labels": ["water content", "water (kf)", "water by kf", "loss on drying", "moisture",
+                                     "moisture content"], "kind": "percent"},
+        "batch_size": {"labels": ["batch size", "lot size"], "kind": "number"},
+        "ph": {"labels": ["ph"], "kind": "number"},
+    }
+
+    FACT_IDENTIFIERS = (
+        ("ndc", r"\b(\d{4}-\d{4}-\d{2}|\d{5}-\d{3}-\d{2}|\d{5}-\d{4}-\d{1,2})\b", None),
+        ("application_number", r"\b((?:s?NDA|ANDA|BLA|IND|DMF)\s?#?\s?\d{5,6})\b", None),
+        ("clinical_trial_id", r"\b(NCT\d{8})\b", None),
+        ("eudract_number", r"\b(\d{4}-\d{6}-\d{2})\b", None),
+        ("cas_number", r"\b(\d{2,7}-\d{2}-\d)\b", df.cas_ok),
+        ("gtin", r"\b(?:GTIN|EAN|UPC)\s*[:#]?\s*(\d{8,14})\b", df.gtin_ok),
+        ("fei_number", r"\bFEI\s*(?:No\.?|Number|#)?\s*[:#]?\s*(\d{7,10})\b", None),
+        ("batch_number", r"\b(?:Batch|Lot)(?:\s*(?:No\.?|Number|#))?\s*[:#]\s*([A-Z0-9][A-Z0-9\-/]{2,20})", None),
+        # in running text: "the granulation for lot CX-24-0581", "batch AB/24/117 was released"
+        ("batch_number", r"(?<![\w-])(?i:batch|lot)(?:\s+(?i:no\.?|number|#))?\s+"
+                         r"((?=[A-Z0-9\-/]*\d)(?=[A-Z0-9\-/]*[A-Z\-/])[A-Z0-9][A-Z0-9\-/]{2,20}[A-Z0-9])(?![\w-])", None),
+        ("deviation_number", r"\b(?i:deviation|incident|OOS|OOT|CAPA|change control)(?:\s+(?i:no\.?|number|#|report))?"
+                             r"\s*[:#(]?\s*((?=[A-Z0-9\-/]*\d)[A-Z][A-Z0-9\-/]{2,24}\d)\b", None),
+    )
+
+    FACT_ROLES = (
+        "manufacturer", "manufactured by", "marketing authorisation holder", "marketing authorization holder",
+        "mah", "applicant", "sponsor", "distributor", "distributed by", "packager", "packaged by",
+        "qualified person", "inspector", "investigator", "firm", "testing laboratory", "contract manufacturer",
+        "supplier", "released by", "approved by", "tested by", "analyst",
+    )
+
+    CONCLUSION_RULES = (
+        {"category": "official_action_indicated", "label": "Official Action Indicated (OAI)",
+         "patterns": [r"\bofficial action indicated\b", r"\bclassified as OAI\b", r"\(OAI\)"]},
+        {"category": "warning_letter", "label": "Warning letter",
+         "patterns": [r"\bthis warning letter\b", r"^\s*warning letter\b", r"\bissued a warning letter\b"]},
+        {"category": "voluntary_action_indicated", "label": "Voluntary Action Indicated (VAI)",
+         "patterns": [r"\bvoluntary action indicated\b", r"\bclassified as VAI\b", r"\(VAI\)"]},
+        {"category": "no_action_indicated", "label": "No Action Indicated (NAI)",
+         "patterns": [r"\bno action indicated\b", r"\bclassified as NAI\b", r"\(NAI\)"]},
+        {"category": "observations_issued", "label": "Inspectional observations (Form FDA 483)",
+         "patterns": [r"(?<!no )\bform (?:fda[- ]?)?483\b(?! (?:was|were) not issued)",
+                      r"(?<!no )\binspectional observations\b"]},
+        {"category": "does_not_conform", "label": "Does not conform to specification",
+         "patterns": [r"\bout[- ]of[- ]specification\b(?! investigations? (?:procedure|sop))",
+                      r"\b(?:does|did) not (?:conform|comply|meet)\b", r"\bbatch (?:is|was|has been) rejected\b",
+                      r"\bfail(?:s|ed)? to (?:conform|comply|meet)\b", r"\bnon-?conforming\b"]},
+        {"category": "conforms", "label": "Conforms to specification",
+         "patterns": [r"\b(?:conforms|complies) (?:with|to) (?:the |all )?(?:specifications?|requirements)\b",
+                      r"\bmeets (?:all )?(?:the )?(?:specifications?|acceptance criteria)\b",
+                      r"\b(?:batch|lot) (?:is|was|has been) (?:released|approved for release)\b",
+                      r"\bapproved for release\b"]},
+    )
+
+    CONCLUSION_FLAGS = (
+        ("repeat_observation", r"\brepeat(?:ed)? observations?\b"),
+        ("data_integrity", r"\bdata integrity\b"),
+        ("recall", r"\brecall(?:ed)?\b"),
+        ("import_alert", r"\bimport alert\b"),
+    )
+
     # ------------------------------------------------------------------
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
@@ -243,7 +341,10 @@ class PharmaBlockV2(DomainBlockV2):
         }
         custom_rule_hits = _rk.check_custom_rules(text)
 
-        return {
+        facts = self._document_facts(text)
+        metrics = self._document_metrics(text, facts["key_figures"], metrics, params)
+
+        return self._attach_facts({
             "document_type": "unknown",
             "entities": entities,
             "metrics": metrics,
@@ -259,7 +360,7 @@ class PharmaBlockV2(DomainBlockV2):
                 "metric_count": sum(1 for v in metrics.values() if v and v.get("value") not in (None, [], "")),
                 "product_name": self._extract_product_name(text),
             },
-        }
+        }, facts)
 
     def _extract_product_name(self, text: str) -> Optional[str]:
         """Best-effort extraction of product name."""

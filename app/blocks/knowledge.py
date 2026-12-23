@@ -8,7 +8,7 @@ import os
 import json
 from typing import Any, Dict, List, Optional
 
-from app.core.universal_base import UniversalBlock
+from app.core.universal_base import UniversalBlock, result_is_refusal
 from app.core.typed_block import TypedBlock, Schema, ContentType
 from app.core import vector_store
 from app.core.answer_contract import (
@@ -21,6 +21,10 @@ from app.core.answer_contract import (
     source_class_of,
 )
 from app.core.http_errors import UNAVAILABLE
+
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class KnowledgeBlock(TypedBlock):
@@ -36,7 +40,8 @@ class KnowledgeBlock(TypedBlock):
     input_schema = Schema(
         content_type=ContentType.TEXT,
         required_fields=[],
-        optional_fields=["question", "query", "collections", "top_k", "llm_provider", "n_docs"],
+        optional_fields=["question", "query", "text", "collections", "collection", "top_k",
+                         "llm_provider", "n_docs", "project_id", "corpus_total", "documents_indexed"],
         format_hints={}
     )
 
@@ -45,7 +50,9 @@ class KnowledgeBlock(TypedBlock):
     output_schema = Schema(
         content_type=ContentType.JSON,
         required_fields=["status"],
-        optional_fields=["answer", "sources", "confidence", "query", "chunks_retrieved", "results", "summary"],
+        optional_fields=["answer", "sources", "confidence", "query", "chunks_retrieved", "results",
+                         "summary", "total_found", "project_id", "collection", "documents_summarized",
+                         "grounded", "coverage_line", "source_class_rendered", "error"],
         format_hints={}
     )
 
@@ -53,23 +60,24 @@ class KnowledgeBlock(TypedBlock):
     produced_output_types = ["JSON", "Answer", "SearchResults"]
 
     async def execute(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        action = params.get("action") if isinstance(params, dict) else None
         if isinstance(input_data, str):
             input_data = {"question": input_data}
         return await super().execute(input_data, params)
 
-    def validate_input(self, data: Any) -> Dict[str, Any]:
-        if isinstance(data, dict) and data.get("action") in {"health", "status", "list", "history", "get", "unschedule", "broadcast", "search", "summarize", "structure", "execute_async"}:
-            return {"valid": True, "errors": [], "warnings": [], "data": data}
-        return super().validate_input(data)
-
     default_config = {
         "llm_provider": "kimi",
-        "vector_db_url": os.getenv("VECTOR_DB_URL", "http://localhost:8001"),
+        # Optional HTTP vector DB, used only when the vector_search block
+        # cannot be resolved. Operator configuration, never caller-settable.
+        "vector_db_url": os.getenv("VECTOR_DB_URL", ""),
         "default_top_k": 5,
         "default_collections": ["cerebrum_captures", "cerebrum_swarm"],
     }
+
+    ACTIONS = ("ask", "search", "summarize")
+    # Kimi (Moonshot) is the only LLM provider wired (app.core.llm_config).
+    PROVIDERS = ("kimi", "moonshot")
+    QUERY_FIELDS = ("question", "query", "text")
+    MAX_TOP_K = 50
 
     ui_schema = {
         "input": {
@@ -104,28 +112,76 @@ class KnowledgeBlock(TypedBlock):
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        action = params.get("action", "ask")
+        params = params if isinstance(params, dict) else {}
+        if isinstance(input_data, str):
+            input_data = {"question": input_data}
+        if input_data is not None and not isinstance(input_data, dict):
+            return {"status": "error",
+                    "error": f"knowledge input must be a question or an object, got {type(input_data).__name__}"}
+        # Options may arrive in params or in the input object; None is absent.
+        opts = {k: v for k, v in {**params, **(input_data or {})}.items() if v is not None}
+        action = params.get("action") or opts.get("action") or "ask"
+        if action not in self.ACTIONS:
+            return {"status": "error", "error": f"Unknown action: {action}",
+                    "valid_actions": list(self.ACTIONS)}
+        problem = self._check_options(opts, action)
+        if problem:
+            return {"status": "error", "error": problem}
 
         if action == "ask":
-            return await self._ask(input_data, params)
+            return await self._ask(input_data or {}, opts)
         elif action == "search":
-            return await self._search_only(input_data, params)
-        elif action == "summarize":
-            return await self._summarize_collection(params)
-        else:
-            return {"status": "error", "error": f"Unknown action: {action}"}
+            return await self._search_only(input_data or {}, opts)
+        return await self._summarize_collection(opts)
+
+    def _check_options(self, opts: Dict, action: str) -> Optional[str]:
+        for key in ("top_k", "n_docs"):
+            if key in opts:
+                value = opts[key]
+                if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= self.MAX_TOP_K:
+                    return f"{key} must be an integer between 1 and {self.MAX_TOP_K}"
+        if "collections" in opts:
+            cols = opts["collections"]
+            if not isinstance(cols, list) or not cols or not all(isinstance(c, str) and c.strip() for c in cols):
+                return "collections must be a non-empty list of collection names"
+        if "collection" in opts and (not isinstance(opts["collection"], str) or not opts["collection"].strip()):
+            return "collection must be a non-empty string"
+        if "project_id" in opts and (not isinstance(opts["project_id"], (str, int))
+                                     or isinstance(opts["project_id"], bool)
+                                     or not str(opts["project_id"]).strip()):
+            return "project_id must be a non-empty string"
+        provider = opts.get("llm_provider")
+        if provider is not None and (not isinstance(provider, str) or provider.strip().lower() not in self.PROVIDERS):
+            return f"llm_provider must be one of {', '.join(self.PROVIDERS)} (the only provider wired)"
+        return None
+
+    def _query_of(self, data: Any) -> Any:
+        """(query, None) or (None, problem): the question text, never str(dict)."""
+        if isinstance(data, str):
+            data = {"question": data}
+        if not isinstance(data, dict):
+            return None, f"knowledge requires a question (got {type(data).__name__})"
+        for field in self.QUERY_FIELDS:
+            value = data.get(field)
+            if value is None:
+                continue
+            if not isinstance(value, str):
+                return None, f"'{field}' must be a string (got {type(value).__name__})"
+            if value.strip():
+                return value.strip(), None
+        if set(data) & {"items", "data"} and not set(data) & set(self.QUERY_FIELDS):
+            raw = data.get("items", data.get("data"))
+            return None, f"knowledge requires a question as text (got {type(raw).__name__})"
+        return None, "knowledge requires a question in 'question', 'query' or 'text'"
 
     # ── Core RAG: Ask ──────────────────────────────────────────────────────────
 
     async def _ask(self, question: Any, params: Dict) -> Dict:
-        # Accept dict with 'query' or 'question' key
-        if isinstance(question, dict):
-            query = question.get("question") or question.get("query") or str(question)
-        else:
-            query = question if isinstance(question, str) else str(question)
-        top_k = params.get("top_k", self.config.get("default_top_k", 5))
-        llm_provider = params.get("llm_provider", self.config.get("llm_provider", "kimi"))
+        query, problem = self._query_of(question)
+        if problem:
+            return {"status": "error", "error": problem}
+        top_k = params.get("top_k") or self.config.get("default_top_k", 5)
+        llm_provider = params.get("llm_provider") or self.config.get("llm_provider", "kimi")
 
         # Prefer the pgvector-backed project corpus when a project_id is given.
         project_id = params.get("project_id")
@@ -136,12 +192,10 @@ class KnowledgeBlock(TypedBlock):
 
         # Legacy collection path (vector_search dependency / HTTP vector DB)
         collections = params.get("collections") or self.config.get("default_collections", ["cerebrum_captures"])
-        all_chunks = []
-        for collection in collections:
-            results = await self._search_vectors(query, collection, top_k)
-            for r in results:
-                r["collection"] = collection
-            all_chunks.extend(results)
+        all_chunks, failure = await self._retrieve(query, collections, top_k)
+        if failure:
+            # Retrieval did not happen: that is not "nothing relevant".
+            return {"status": "error", "error": failure, "error_kind": UNAVAILABLE}
 
         if not all_chunks:
             return {
@@ -244,6 +298,13 @@ Answer the question and cite sources.
         When no LLM API key is configured, returns an honest grounded answer
         built directly from the highest-scoring retrieved chunk.
         """
+        if vector_store._pool_unavailable():
+            return {
+                "status": "error",
+                "error": "project knowledge store unavailable (pgvector pool not initialised; set DATABASE_URL)",
+                "error_kind": UNAVAILABLE,
+                "project_id": project_id,
+            }
         results = await vector_store.search_vectors(
             project_id, query, top_k=top_k, threshold=0.3
         )
@@ -328,11 +389,21 @@ Answer the question and cite sources.
     # ── Search Only ────────────────────────────────────────────────────────────
 
     async def _search_only(self, query: Any, params: Dict) -> Dict:
-        query_str = query if isinstance(query, str) else str(query)
-        top_k = params.get("top_k", self.config.get("default_top_k", 5))
+        query_str, problem = self._query_of(query)
+        if problem:
+            return {"status": "error", "error": problem}
+        top_k = params.get("top_k") or self.config.get("default_top_k", 5)
         project_id = params.get("project_id")
 
         if project_id:
+            project_id = str(project_id)
+            if vector_store._pool_unavailable():
+                return {
+                    "status": "error",
+                    "error": "project knowledge store unavailable (pgvector pool not initialised; set DATABASE_URL)",
+                    "error_kind": UNAVAILABLE,
+                    "project_id": project_id,
+                }
             results = await vector_store.search_vectors(
                 project_id, query_str, top_k=top_k, threshold=0.3
             )
@@ -345,14 +416,9 @@ Answer the question and cite sources.
             }
 
         collections = params.get("collections") or self.config.get("default_collections", ["cerebrum_captures"])
-
-        all_results = []
-        for collection in collections:
-            results = await self._search_vectors(query_str, collection, top_k)
-            for r in results:
-                r["collection"] = collection
-            all_results.extend(results)
-
+        all_results, failure = await self._retrieve(query_str, collections, top_k)
+        if failure:
+            return {"status": "error", "error": failure, "error_kind": UNAVAILABLE}
         all_results.sort(key=lambda x: x.get("score", 0), reverse=True)
         return {
             "status": "success",
@@ -364,12 +430,14 @@ Answer the question and cite sources.
     # ── Summarize Collection ───────────────────────────────────────────────────
 
     async def _summarize_collection(self, params: Dict) -> Dict:
-        collection = params.get("collection", "cerebrum_captures")
-        n_docs = params.get("n_docs", 10)
-        llm_provider = params.get("llm_provider", self.config.get("llm_provider", "kimi"))
+        collection = params.get("collection") or "cerebrum_captures"
+        n_docs = params.get("n_docs") or 10
+        llm_provider = params.get("llm_provider") or self.config.get("llm_provider", "kimi")
 
-        # Get recent documents (query with empty string or list operation)
-        docs = await self._list_collection_docs(collection, n_docs)
+        docs, failure = await self._list_collection_docs(collection, n_docs)
+        if failure:
+            return {"status": "error", "error": failure, "error_kind": UNAVAILABLE,
+                    "collection": collection}
         if not docs:
             return {"status": "success", "summary": "No documents in collection.", "documents_summarized": 0}
 
@@ -398,50 +466,83 @@ Answer the question and cite sources.
 
     # ── Vector Search ──────────────────────────────────────────────────────────
 
-    async def _search_vectors(self, query: str, collection: str, n_results: int) -> List[Dict]:
-        vector_block = self.get_dep("vector_search")
+    async def _retrieve(self, query: str, collections: List[str], top_k: int):
+        """Search every collection. Returns (chunks, failure): failure is set
+        only when no collection could be searched at all."""
+        chunks: List[Dict] = []
+        failures: List[str] = []
+        for collection in collections:
+            results, failure = await self._search_vectors(query, collection, top_k)
+            if failure:
+                failures.append(f"{collection}: {failure}")
+                continue
+            for r in results:
+                r["collection"] = collection
+            chunks.extend(results)
+        if failures and len(failures) == len(collections):
+            return [], "retrieval failed: " + "; ".join(failures)
+        return chunks, None
 
-        if vector_block:
-            try:
-                result = await vector_block.process(
-                    query,
-                    {"operation": "search", "collection": collection, "n_results": n_results},
-                )
-                if result.get("status") == "success":
-                    return result.get("result", {}).get("results", [])
-            except Exception:
-                pass
+    def _vector_block(self):
+        try:
+            return self.resolve_block("vector_search")
+        except Exception as e:  # restricted / tier-gated resolution
+            logger.warning("knowledge: vector_search block not resolvable: %s: %s",
+                           type(e).__name__, e)
+            return None
 
-        # Fallback HTTP
-        import httpx
+    async def _search_vectors(self, query: str, collection: str, n_results: int):
+        """(results, None) or ([], failure) for one collection."""
+        vector_block = self._vector_block()
+        if vector_block is not None:
+            result = await vector_block.process(
+                {"query": query},
+                {"operation": "search", "collection": collection, "n_results": n_results},
+            )
+            if not isinstance(result, dict) or result_is_refusal(result):
+                error = result.get("error") if isinstance(result, dict) else None
+                return [], f"vector_search refused: {error or 'no result'}"
+            results = result.get("results")
+            if not isinstance(results, list):
+                return [], "vector_search returned no results list"
+            return [dict(r) for r in results if isinstance(r, dict)], None
+
+        # No vector_search block here: the operator's HTTP vector DB, if any.
         db_url = self.config.get("vector_db_url", "")
         if not db_url:
-            return []
+            return [], "no retrieval backend (vector_search block unavailable and VECTOR_DB_URL not set)"
+        import httpx
+        payload = {"collection": collection, "query": query, "n_results": n_results}
         try:
-            payload = {"collection": collection, "query": query, "n_results": n_results}
             async with httpx.AsyncClient(timeout=30) as client:
-                resp = await client.post(f"{db_url}/api/v1/collections/query", json=payload)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    return data.get("results", [])
-        except Exception:
-            pass
-        return []
+                resp = await client.post(f"{db_url.rstrip('/')}/api/v1/collections/query", json=payload)
+        except httpx.HTTPError as e:
+            return [], f"vector DB unreachable: {type(e).__name__}"
+        if resp.status_code != 200:
+            return [], f"vector DB answered HTTP {resp.status_code}"
+        try:
+            results = resp.json().get("results", [])
+        except ValueError:
+            return [], "vector DB answered non-JSON"
+        if not isinstance(results, list):
+            return [], "vector DB returned no results list"
+        return [r for r in results if isinstance(r, dict)], None
 
-    async def _list_collection_docs(self, collection: str, n: int) -> List[Dict]:
-        """List recent documents from a collection."""
-        vector_block = self.get_dep("vector_search")
-        if vector_block:
-            try:
-                result = await vector_block.process(
-                    None,
-                    {"operation": "search", "collection": collection, "n_results": n},
-                )
-                if result.get("status") == "success":
-                    return result.get("result", {}).get("results", [])
-            except Exception:
-                pass
-        return []
+    async def _list_collection_docs(self, collection: str, n: int):
+        """(most recent documents, None) or ([], failure)."""
+        vector_block = self._vector_block()
+        if vector_block is None:
+            return [], "no document store (vector_search block unavailable)"
+        result = await vector_block.process(
+            None, {"operation": "list", "collection": collection, "n_results": n}
+        )
+        if not isinstance(result, dict) or result_is_refusal(result):
+            error = result.get("error") if isinstance(result, dict) else None
+            return [], f"vector_search refused: {error or 'no result'}"
+        docs = result.get("documents")
+        if not isinstance(docs, list):
+            return [], "vector_search returned no documents list"
+        return docs, None
 
     # ── LLM Routing ────────────────────────────────────────────────────────────
 
@@ -462,11 +563,19 @@ Answer the question and cite sources.
             "messages": messages,
             "temperature": 0.3,
         }
-        async with httpx.AsyncClient(timeout=60) as client:
-            resp = await client.post(cfg["url"], headers=headers, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
+        try:
+            async with httpx.AsyncClient(timeout=60) as client:
+                resp = await client.post(cfg["url"], headers=headers, json=payload)
+                resp.raise_for_status()
+                data = resp.json()
             return {"content": data["choices"][0]["message"]["content"]}
+        except httpx.HTTPStatusError as e:
+            return {"status": "error", "error": f"LLM provider answered HTTP {e.response.status_code}"}
+        except httpx.HTTPError as e:
+            return {"status": "error", "error": f"LLM provider unreachable: {type(e).__name__}",
+                    "error_kind": UNAVAILABLE}
+        except (KeyError, IndexError, TypeError, ValueError):
+            return {"status": "error", "error": "LLM provider returned an unexpected response"}
 
     # ── Helpers ────────────────────────────────────────────────────────────────
 

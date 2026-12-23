@@ -88,6 +88,52 @@ def _try_ocr_fallback(
         doc.close()
 
 
+_OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_ZIP_MAGIC = b"PK\x03\x04"
+
+
+def _sniff_document(path: str):
+    """Decide what a file is from its bytes, never from its name.
+
+    Returns ``(kind, None)`` with kind one of ``pdf`` / ``docx`` / ``xlsx``,
+    or ``(None, problem)``. PDF: ``%PDF-`` within the first 1024 bytes (the
+    ISO 32000 tolerance for leading junk). DOCX/XLSX: a zip carrying the
+    part that makes it one. Anything else is refused by name instead of
+    being handed to parsers that may "succeed" on arbitrary text.
+    """
+    import zipfile
+
+    from app.core.file_crypto import open_plaintext
+
+    try:
+        with open_plaintext(path) as plain_path:
+            with open(plain_path, "rb") as fh:
+                head = fh.read(1024)
+            if not head:
+                return None, "File is empty"
+            if b"%PDF-" in head:
+                return "pdf", None
+            if head.startswith(_ZIP_MAGIC):
+                try:
+                    with zipfile.ZipFile(plain_path) as zf:
+                        names = set(zf.namelist())
+                except zipfile.BadZipFile:
+                    return None, "Not a PDF: corrupt zip archive"
+                if "word/document.xml" in names:
+                    return "docx", None
+                if "xl/workbook.xml" in names:
+                    return "xlsx", None
+                return None, "Not a PDF: a zip archive that is not a .docx or .xlsx document"
+            if head.startswith(_OLE2_MAGIC):
+                return None, (
+                    "Legacy binary Office files (.doc/.xls) are not supported; "
+                    "save as .docx/.xlsx or PDF"
+                )
+    except OSError as e:
+        return None, f"Cannot read file: {e}"
+    return None, "Not a PDF: content does not start with %PDF-"
+
+
 class PDFBlock(TypedBlock):
     """Extract text from PDF files with typed output"""
     
@@ -98,9 +144,7 @@ class PDFBlock(TypedBlock):
     tags = ["domain", "documents", "pdf", "typed"]
     requires = []
     
-    default_config = {
-        "extract_tables": True
-    }
+    MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024
     
     # Type schemas for chain validation
     input_schema = Schema(
@@ -149,10 +193,12 @@ class PDFBlock(TypedBlock):
             # InputAdapter wraps bare strings as {"text": "..."} — check for URL there
             if not url:
                 raw = input_data.get("text") or input_data.get("input") or ""
-                if raw.startswith("http"):
+                if isinstance(raw, str) and raw.startswith(("http://", "https://")):
                     url = raw
-        elif isinstance(input_data, str) and input_data.startswith("http"):
+        elif isinstance(input_data, str) and input_data.startswith(("http://", "https://")):
             url = input_data
+        if url is not None and not isinstance(url, str):
+            return {"status": "error", "text": "", "pages": 0, "error": "url must be a string"}
         
         if url:
             import httpx
@@ -162,6 +208,10 @@ class PDFBlock(TypedBlock):
                 async with httpx.AsyncClient(follow_redirects=False) as client:
                     response = await client.get(url, timeout=30)
                     response.raise_for_status()
+                    if len(response.content) > self.MAX_DOWNLOAD_BYTES:
+                        raise ValueError(
+                            f"document larger than {self.MAX_DOWNLOAD_BYTES // (1024 * 1024)} MB"
+                        )
                     suffix = ".pdf" if ".pdf" in url.lower() else ".tmp"
                     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as f:
                         f.write(response.content)
@@ -173,15 +223,24 @@ class PDFBlock(TypedBlock):
         pdf_path = self._get_pdf_path(input_data)
         if not pdf_path:
             return {"status": "error", "text": "", "pages": 0, "error": "No PDF provided"}
+        if not isinstance(pdf_path, str):
+            return {"status": "error", "text": "", "pages": 0,
+                    "error": f"file_path must be a string (got {type(pdf_path).__name__})"}
 
         if not os.path.exists(pdf_path):
             return {"status": "error", "text": "", "pages": 0, "error": f"File not found: {pdf_path}"}
+        if not os.path.isfile(pdf_path):
+            return {"status": "error", "text": "", "pages": 0, "error": f"Not a file: {pdf_path}"}
 
-        ext = os.path.splitext(pdf_path)[1].lower()
+        # What the file IS comes from its content; the extension is a name.
+        kind, problem = _sniff_document(pdf_path)
+        if problem:
+            return {"status": "error", "text": "", "pages": 0, "error": problem,
+                    "filename": os.path.basename(pdf_path)}
 
         # Optional Marker pass: the PDF text layer. A page without one
         # (scanned) falls through to this block's own chain, which OCRs.
-        if params.get("use_marker") and ext == ".pdf":
+        if params.get("use_marker") and kind == "pdf":
             marker_result = _try_marker(pdf_path)
             if marker_result is not None and not marker_result.get("pages_without_text"):
                 return {
@@ -193,8 +252,8 @@ class PDFBlock(TypedBlock):
                     "engine": marker_result.get("engine", "marker"),
                 }
 
-        # Handle Excel spreadsheets (XLS/XLSX)
-        if ext in ('.xls', '.xlsx'):
+        # Excel workbooks (XLSX)
+        if kind == "xlsx":
             try:
                 import openpyxl
                 from app.core.file_crypto import open_plaintext
@@ -221,8 +280,8 @@ class PDFBlock(TypedBlock):
             except Exception as e:
                 return {"status": "error", "text": "", "pages": 0, "error": f"Excel read failed: {str(e)}"}
 
-        # Handle Word documents (DOCX)
-        if ext in ('.doc', '.docx'):
+        # Word documents (DOCX)
+        if kind == "docx":
             try:
                 import docx as python_docx
                 from app.core.file_crypto import open_plaintext
@@ -238,7 +297,8 @@ class PDFBlock(TypedBlock):
                     "engine": "python-docx",
                 }
             except ImportError:
-                pass  # Fall through — python-docx not installed
+                return {"status": "error", "text": "", "pages": 0,
+                        "error": "python-docx is not installed; cannot read .docx"}
             except Exception as e:
                 return {"status": "error", "text": "", "pages": 0, "error": f"Word read failed: {str(e)}"}
 
@@ -313,17 +373,14 @@ class PDFBlock(TypedBlock):
                 "status": "error",
                 "text": "",
                 "pages": 0,
-                "error": (
-                    f"No PDF parser available. {last_error}. "
-                    "Install one of: pdfplumber, pypdf, or PyMuPDF"
-                ),
+                "error": f"No PDF parser could read the file: {last_error}",
             }
 
         # OCR fallback gate: only fires for actual .pdf files when the
         # text-density-per-page is suspiciously low. The 100-char/page
         # threshold is the minimum where a real document stops looking
         # like a scan or a vector-only drawing.
-        if ext == ".pdf":
+        if kind == "pdf":
             text_density = len(text.strip()) / max(pages, 1)
             if text_density < 100:
                 ocr_text = _try_ocr_fallback(pdf_path, text)

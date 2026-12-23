@@ -74,6 +74,13 @@ class Schema:
         # Handle string input for TEXT type
         if self.content_type == ContentType.TEXT and isinstance(data, str):
             return {"valid": True, "errors": [], "data": data}
+
+        # A FILE block given the file's raw bytes has been given the file:
+        # the bytes are the content its path field would point at.
+        if self.content_type == ContentType.FILE and isinstance(data, (bytes, bytearray)):
+            if not data:
+                return {"valid": False, "errors": ["Empty file content"], "data": data}
+            return {"valid": True, "errors": [], "data": bytes(data)}
         
         if not isinstance(data, dict):
             return {
@@ -410,9 +417,9 @@ class TypedBlock(UniversalBlock):
                     "confidence": 0.0,
                     "source_id": f"{self.name}-{request_id}",
                     "metadata": {
+                        **params,
                         "version": self.version,
                         "validation_errors": input_validation["errors"],
-                        **params
                     },
                     "processing_time_ms": int((time.time() - start) * 1000)
                 }
@@ -438,9 +445,9 @@ class TypedBlock(UniversalBlock):
                     "confidence": 0.0,
                     "source_id": f"{self.name}-{request_id}",
                     "metadata": {
+                        **params,
                         "version": self.version,
                         "validation_errors": output_validation["errors"],
-                        **params,
                     },
                     "processing_time_ms": int((time.time() - start) * 1000),
                 })

@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "WebSocket transport for the aviation agent. Routes every message through the orchestrator and streams frames back.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "cc5c58ff2bcaf2c61f0dffe03c579bbe9eba686050a3579ad5fcdec2e64c3c3d",
     "block.py": "8bc2e23870a058f9c131788a43c11b1d218bd9c1322e2cfe5ad25071a5a42f23"
   },
@@ -16,7 +17,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "UpiI8krD4KbCGZqjKHFhA9kcilZ7gGdqnwTm48g7nN3WbIyBnWD6htFxi2FDtDGz2B/CYLjzd3wKDDT9ZQYQDw==",
+  "signature": "dQqvzXaELXmWuoqJCJMx6gHsHV1UsVdjCFSRIFhqYpA96P1CcsRHpDSq+nRPavU8sXq6Ut47WhvaFDe+nzp2AA==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

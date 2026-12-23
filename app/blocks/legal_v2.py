@@ -13,6 +13,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.domain_block_v2 import DomainBlockV2
+from app.core import document_facts as df
 from app.core.schema_registry import TextContent, LegalAnalysis
 
 from app.core.legal_knowledge import LegalKnowledge
@@ -77,6 +78,90 @@ class LegalBlockV2(DomainBlockV2):
 
     # ------------------------------------------------------------------
     # MAIN ENTRY POINT
+    # ------------------------------------------------------------------
+    # DOCUMENT VOCABULARY (labels only; values are read from the document)
+    # ------------------------------------------------------------------
+
+    FACT_METRICS = {
+        "contract_value": {"labels": ["total contract value", "contract value", "contract price", "contract sum",
+                                      "purchase price", "aggregate purchase price", "consideration", "total fees",
+                                      "license fee", "licence fee", "annual fee", "total value"], "kind": "currency"},
+        "liability_cap": {"labels": ["limitation of liability", "liability cap", "aggregate liability",
+                                     "cap on liability", "maximum liability"], "kind": "currency"},
+        "damages_awarded": {"labels": ["damages awarded", "compensatory damages", "judgment amount",
+                                       "award", "damages in the amount of", "sum of"], "kind": "currency"},
+        "settlement_amount": {"labels": ["settlement amount", "settlement payment", "settlement sum"],
+                              "kind": "currency"},
+        "amount_in_controversy": {"labels": ["amount in controversy", "amount claimed", "claim amount",
+                                             "sum claimed"], "kind": "currency"},
+        "interest_rate": {"labels": ["interest rate", "late payment interest", "default interest", "interest"],
+                          "kind": "percent"},
+        "term": {"labels": ["initial term", "term of this agreement", "term"], "kind": "duration"},
+        "notice_period": {"labels": ["notice period", "written notice", "prior written notice", "days notice",
+                                     "days' notice"], "kind": "duration"},
+        "deposit": {"labels": ["deposit", "security deposit", "retainer"], "kind": "currency"},
+        "rent": {"labels": ["monthly rent", "annual rent", "base rent", "rent"], "kind": "currency"},
+    }
+
+    FACT_IDENTIFIERS = (
+        ("case_number", r"\b(\d{1,2}:\d{2}-(?:cv|cr|bk|mc|ap|md)-\d{3,6}(?:-[A-Z]{2,4})*)\b", None),
+        ("case_number", r"\b(?:Case|Docket|Claim|Index|Civil Action)\s*(?:No\.?|Number|#)\s*[:#]?\s*([A-Z0-9][A-Za-z0-9:/\-.]{2,30}[A-Za-z0-9])\b", None),
+        ("case_number", r"\bNo\.\s*(\d{2}-\d{1,6}(?:-[A-Z]+)?)\b", None),
+        ("neutral_citation", r"(\[\d{4}\]\s+(?:UKSC|UKPC|UKHL|EWCA\s+(?:Civ|Crim)|EWHC|CSIH|CSOH|NSWSC|NSWCA|HCA|FCA|SGCA|SGHC|IEHC|IESC|DIFC\s+CFI|NZSC)\s+\d+(?:\s+\([A-Za-z]+\))?)", None),
+        ("reporter_citation", r"\b(\d{1,4}\s+(?:U\.S\.|S\.\s?Ct\.|L\.\s?Ed\.\s?2d|F\.\s?(?:2d|3d|4th)|F\.\s?Supp\.\s?(?:2d|3d)?|F\.\s?App'x|A\.(?:2d|3d)|P\.(?:2d|3d)|N\.E\.(?:2d|3d)|N\.W\.2d|S\.E\.2d|S\.W\.(?:2d|3d)|So\.\s?(?:2d|3d)|Cal\.\s?Rptr\.\s?(?:2d|3d)?|WLR|All\s?ER|AC|QB|Ch)\s+\d{1,5})\b", None),
+        ("statute", r"\b(\d{1,2}\s+U\.S\.C\.\s+§+\s*\d+[a-z]?(?:\([a-z0-9]+\))*)", None),
+        ("regulation", r"\b(\d{1,2}\s+C\.F\.R\.\s+§+\s*[\d.]+)", None),
+        ("contract_number", r"\b(?:Contract|Agreement|Matter|Policy)\s*(?:No\.?|Number|Ref(?:erence)?|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9/\-.]{2,30}[A-Z0-9])\b", None),
+    )
+
+    FACT_ROLES = (
+        "plaintiff", "plaintiffs", "defendant", "defendants", "appellant", "appellee", "petitioner", "respondent",
+        "claimant", "applicant", "intervenor", "licensor", "licensee", "landlord", "tenant", "lessor", "lessee",
+        "employer", "employee", "disclosing party", "receiving party", "judge", "magistrate judge", "justice",
+        "arbitrator", "mediator", "counsel for plaintiff", "counsel for defendant", "attorney for plaintiff",
+        "attorney for defendant", "guarantor", "purchaser", "vendor", "seller", "buyer", "service provider",
+        "provider", "client", "contractor", "consultant", "company", "investor", "borrower", "lender",
+    )
+
+    CONCLUSION_RULES = (
+        {"category": "affirmed_in_part_reversed_in_part", "label": "Affirmed in part, reversed in part",
+         "patterns": [r"\baffirmed in part,? (?:and )?reversed in part\b", r"\breversed in part,? (?:and )?affirmed in part\b"]},
+        {"category": "reversed", "label": "Reversed / vacated",
+         "patterns": [r"\b(?:is|are|be|was) (?:hereby )?(?:reversed|vacated)\b", r"\breversed and remanded\b",
+                      r"\bvacated and remanded\b", r"^\s*REVERSED\b"]},
+        {"category": "affirmed", "label": "Affirmed",
+         "patterns": [r"\b(?:is|are|be|was) (?:hereby )?affirmed\b", r"\bwe affirm\b", r"^\s*AFFIRMED\b",
+                      r"\bappeal (?:is|was) dismissed\b"]},
+        {"category": "granted_in_part", "label": "Granted in part, denied in part",
+         "patterns": [r"\bgranted in part,? and denied in part\b", r"\bdenied in part,? and granted in part\b",
+                      r"\bgranted in part\b"]},
+        {"category": "dismissed_with_prejudice", "label": "Dismissed with prejudice",
+         "patterns": [r"\bdismissed with prejudice\b"]},
+        {"category": "dismissed_without_prejudice", "label": "Dismissed without prejudice",
+         "patterns": [r"\bdismissed without prejudice\b"]},
+        {"category": "judgment_for_plaintiff", "label": "Judgment for plaintiff / claimant",
+         "patterns": [r"\bjudgment (?:is |shall be )?(?:hereby )?entered (?:in favou?r of|for) (?:the )?(?:plaintiffs?|claimants?)\b",
+                      r"\bfind(?:s)? (?:in favou?r of|for) (?:the )?(?:plaintiffs?|claimants?)\b"]},
+        {"category": "judgment_for_defendant", "label": "Judgment for defendant / respondent",
+         "patterns": [r"\bjudgment (?:is |shall be )?(?:hereby )?entered (?:in favou?r of|for) (?:the )?(?:defendants?|respondents?)\b",
+                      r"\bfind(?:s)? (?:in favou?r of|for) (?:the )?(?:defendants?|respondents?)\b"]},
+        {"category": "granted", "label": "Granted",
+         "patterns": [r"\b(?:motion|petition|application|request)\b[^.]{0,80}\b(?:is|are|was|be) (?:hereby )?granted\b",
+                      r"\bit is (?:hereby )?ordered that\b[^.]{0,120}\bgranted\b"]},
+        {"category": "denied", "label": "Denied",
+         "patterns": [r"\b(?:motion|petition|application|request|appeal)\b[^.]{0,80}\b(?:is|are|was|be) (?:hereby )?denied\b"]},
+        {"category": "settled", "label": "Settled",
+         "patterns": [r"\b(?:parties|matter|action|claims?) (?:have|has) (?:been )?settled\b",
+                      r"\bstipulation of (?:dismissal|settlement)\b"]},
+    )
+
+    CONCLUSION_FLAGS = (
+        ("remanded", r"\bremanded\b"),
+        ("injunction", r"\b(?:preliminary|permanent) injunction\b"),
+        ("costs_awarded", r"\b(?:costs|attorneys?'? fees) (?:are |is )?(?:awarded|granted)\b"),
+        ("appeal_pending", r"\bnotice of appeal\b"),
+    )
+
     # ------------------------------------------------------------------
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
@@ -283,7 +368,10 @@ class LegalBlockV2(DomainBlockV2):
         custom_rule_hits = self._request_knowledge.check_custom_rules(text)
         jurisdiction = self._extract_jurisdiction(text)
 
-        return {
+        facts = self._document_facts(text)
+        legal_analysis = self._document_metrics(text, facts["key_figures"], legal_analysis, params)
+
+        return self._attach_facts({
             "document_type": "unknown",
             "entities": entities,
             "legal_analysis": legal_analysis,
@@ -298,7 +386,7 @@ class LegalBlockV2(DomainBlockV2):
                 "analysis_count": sum(1 for v in legal_analysis.values() if v and v.get("value") not in (None, [], "")),
                 "jurisdiction": jurisdiction,
             },
-        }
+        }, facts)
 
     # ------------------------------------------------------------------
     # ENTITY EXTRACTION (private)

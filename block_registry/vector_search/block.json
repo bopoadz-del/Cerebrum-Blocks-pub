@@ -15,7 +15,7 @@
   "description": "Semantic search over in-memory document collections \u2014 no external DB needed",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "93236e74a584d39ccc24a61feaadf1601d358c76e0d365f214d10371aa0fb293",
+    "block.json": "3214ae6a0f4e3126cdb17a64f6568367b5f3b6633923d56eab0ad6908fbfc3ae",
     "block.py": "4ff603ae8a4943e86896ec3005f6a14257eecbdb1ae77750e0a545a74a1f9ea7"
   },
   "execution": {
@@ -29,6 +29,27 @@
       "name": "input",
       "required": false,
       "type": "string"
+    },
+    {
+      "default": "search",
+      "description": "What the block does; one of: search, add, list, create_collection, list_collections, count, delete_collection; take no input payload: list, list_collections, count",
+      "input_free": [
+        "list",
+        "list_collections",
+        "count"
+      ],
+      "name": "operation",
+      "options": [
+        "search",
+        "add",
+        "list",
+        "create_collection",
+        "list_collections",
+        "count",
+        "delete_collection"
+      ],
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 2,
@@ -38,6 +59,7 @@
     {
       "description": "Matches",
       "name": "results",
+      "required": false,
       "type": "array"
     }
   ],
@@ -59,7 +81,7 @@
     }
   ],
   "requires": [],
-  "signature": "9sZuO/puoz5Yt+w264XBurJoTN516okSqiqCNSvvNQzZfm74THGwxT5rVMjx3hIIFbtge9STGCyyiNodE1LDCQ==",
+  "signature": "AMHqrCmKx7YJz4dq0gcp51GE2RWtuhZhFFky9E0+WieBqAZleX/KgBGxZJXlOlIvq4fzlRK1s5OYmX7lQHmXBw==",
   "tags": [
     "ai",
     "core",
@@ -72,6 +94,20 @@
       "label": "Search knowledge base...",
       "name": "input",
       "widget": "text"
+    },
+    {
+      "label": "Operation",
+      "name": "operation",
+      "options": [
+        "search",
+        "add",
+        "list",
+        "create_collection",
+        "list_collections",
+        "count",
+        "delete_collection"
+      ],
+      "widget": "select"
     }
   ],
   "version": "2.0",

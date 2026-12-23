@@ -14,6 +14,7 @@
   "author": "Cerebrum Team",
   "description": "Deterministic insurance distribution analytics for GWP, commission, productivity, and retention proxy metrics.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "cf9ad08ef31a59c1081fbd822de71a50519c084ef2d78686a052494cd6331140",
     "block.py": "2b2fa0a5aae6488107c26ef010ff0827f4a6f8cff5b8859b78cf8134e191f6b8"
   },
@@ -71,7 +72,7 @@
     }
   ],
   "requires": [],
-  "signature": "t8isdlbN/0PVAwbGqe342GkfudalNRQRUUtu1rs3gpV+VeXkW5VFlbleYQzH0tHJLF21KBTItvg5sKeTTOVIAA==",
+  "signature": "tOaMNF1h/SEgf7DDPQAhpsSQeLzy4bt99fwl7Fqq3XlNsSpEgfyPboraL/1iaGT9jH2ZnELVDgUIQvMgFdmuBg==",
   "tags": [
     "insurance",
     "distribution",

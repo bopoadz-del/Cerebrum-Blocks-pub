@@ -15,16 +15,140 @@
   "description": "Medical domain analysis: real published equations (2021 CKD-EPI race-free eGFR) plus clearly labelled clinical heuristics.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "1368410bfbcc649420cfad2d67239ab864c674d6437d9e887e7b6a0229c00501",
+    "block.json": "d97ea1c6550708182746fc708e6150df20caa68f06fd95c5a769a36811bbdfed",
     "block.py": "c8829082ce789997e6cce5db540e260510d489041538371c0a9e7e1b6338f765"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/medical_v2:latest",
+    "type": "docker"
   },
   "id": "medical_v2",
   "inputs": [
     {
-      "description": "Document text to analyze",
-      "name": "text",
+      "description": "Document text to analyse; a TextContent object ({\"text\": ...}) is also accepted, or pass 'text' on its own",
+      "name": "input",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Document text to analyse",
+      "name": "text",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: age",
+      "name": "age",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: analysis_type",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: apgar",
+      "name": "apgar",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: bp",
+      "name": "bp",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: bp_treated",
+      "name": "bp_treated",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: cholesterol",
+      "name": "cholesterol",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: confidence_threshold",
+      "name": "confidence_threshold",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: creatinine",
+      "name": "creatinine",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: custom_rules",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: diabetes",
+      "name": "diabetes",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: document_type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: gcs",
+      "name": "gcs",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: gender",
+      "name": "gender",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: hdl",
+      "name": "hdl",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: height_m",
+      "name": "height_m",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: redact_phi",
+      "name": "redact_phi",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: rules",
+      "name": "rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: smoker",
+      "name": "smoker",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: weight_kg",
+      "name": "weight_kg",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -32,8 +156,75 @@
   "never": [],
   "outputs": [
     {
-      "description": "Capability result",
-      "name": "result",
+      "description": "Document Type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Entities",
+      "name": "entities",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Clinical Metrics",
+      "name": "clinical_metrics",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Compliance Flags",
+      "name": "compliance_flags",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Risk Scores",
+      "name": "risk_scores",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Key Figures",
+      "name": "key_figures",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Identifiers",
+      "name": "identifiers",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Parties",
+      "name": "parties",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Conclusion",
+      "name": "conclusion",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Confidence",
+      "name": "confidence",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Raw Text",
+      "name": "raw_text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
       "type": "json"
     }
   ],
@@ -51,14 +242,121 @@
     }
   ],
   "requires": [],
-  "signature": "NZ32BKwNjdBVVXl9G4BJvyZ+tvJFXeH1dIaJbwiXuF3a//E05QW5bGpfBj5YqCCtCLZu/46hutmzUMGurt5xAg==",
+  "signature": "a3alqTK0+mEo61MZdpYkXkVhGgzI36ljdHDD7HTfkY5K+LmxhJeG8+PvkoOXOWVsjgwEVSyS8jKnLO3H2L+2Bw==",
   "tags": [
     "domain",
     "vertical",
     "medical"
   ],
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "ui_schema": [
+    {
+      "label": "Document text to analyse",
+      "name": "input",
+      "widget": "textarea"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Age",
+      "name": "age",
+      "widget": "json"
+    },
+    {
+      "label": "Analysis Type",
+      "name": "analysis_type",
+      "widget": "text"
+    },
+    {
+      "label": "Apgar",
+      "name": "apgar",
+      "widget": "json"
+    },
+    {
+      "label": "Bp",
+      "name": "bp",
+      "widget": "json"
+    },
+    {
+      "label": "Bp Treated",
+      "name": "bp_treated",
+      "widget": "json"
+    },
+    {
+      "label": "Cholesterol",
+      "name": "cholesterol",
+      "widget": "json"
+    },
+    {
+      "label": "Confidence Threshold",
+      "name": "confidence_threshold",
+      "widget": "number"
+    },
+    {
+      "label": "Creatinine",
+      "name": "creatinine",
+      "widget": "json"
+    },
+    {
+      "label": "Custom Rules",
+      "name": "custom_rules",
+      "widget": "json"
+    },
+    {
+      "label": "Diabetes",
+      "name": "diabetes",
+      "widget": "json"
+    },
+    {
+      "label": "Document Type",
+      "name": "document_type",
+      "widget": "text"
+    },
+    {
+      "label": "Gcs",
+      "name": "gcs",
+      "widget": "json"
+    },
+    {
+      "label": "Gender",
+      "name": "gender",
+      "widget": "json"
+    },
+    {
+      "label": "Hdl",
+      "name": "hdl",
+      "widget": "json"
+    },
+    {
+      "label": "Height M",
+      "name": "height_m",
+      "widget": "json"
+    },
+    {
+      "label": "Redact Phi",
+      "name": "redact_phi",
+      "widget": "json"
+    },
+    {
+      "label": "Rules",
+      "name": "rules",
+      "widget": "json"
+    },
+    {
+      "label": "Smoker",
+      "name": "smoker",
+      "widget": "json"
+    },
+    {
+      "label": "Weight Kg",
+      "name": "weight_kg",
+      "widget": "json"
+    }
+  ],
+  "version": "2.0",
   "writes": [
     {
       "kind": "caller",

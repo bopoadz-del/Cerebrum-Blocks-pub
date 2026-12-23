@@ -24,6 +24,7 @@
   "author": "Cerebrum Team",
   "description": "JSON-file-backed registry of property and asset records: create with duplicate-id rejection and read-back of stored records.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "df2dc4580aa968dbd5a03d444d58665e550faa3512c9d25270e6e05029c358bd",
     "block.py": "2302b6d98d27e076d8ccd9b053e6ef3387330941caf9e6ed7048f4e82415e038"
   },
@@ -94,7 +95,7 @@
     }
   ],
   "requires": [],
-  "signature": "5DVL3kiIghM7BY/6zyjmEFGtAg58hs+qgwCgrHWzNhdLlbb5if5stovJYfCgQOfcIp7QyNbXmsBcO/IwpJ6dDw==",
+  "signature": "J4krW14GzFmxP1NofDBmoTN/6MUhLhNnXvPUD2Cs0GNjFpJ6GyQvePPyPR/bdIHH599YIrq5e8s0voB/zGapBQ==",
   "tags": [
     "estate",
     "private_estate_operations",

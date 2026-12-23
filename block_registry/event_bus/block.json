@@ -11,7 +11,7 @@
   "description": "Event bus for synchronous and asynchronous block communication",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "05a4f825beb41886ce2a6a5ed351f1a0fee4ab5c7c87f362769865abe3f92ec2",
+    "block.json": "9e4f8a9affedcd9d773ab3abbde2315ef5b3637358a30fcb9b431e295eafc81c",
     "block.py": "03c69b640fbd3ea92422766add606c5267ebbbdab65e7f7b8a34202d0472620f"
   },
   "execution": {
@@ -28,7 +28,10 @@
     },
     {
       "default": "publish",
-      "description": "Action",
+      "description": "What the block does; one of: publish, subscribe, request, respond, get_topology; take no input payload: get_topology",
+      "input_free": [
+        "get_topology"
+      ],
       "name": "action",
       "options": [
         "publish",
@@ -42,15 +45,8 @@
     },
     {
       "default": 30,
-      "description": "Default Timeout",
+      "description": "Per-call override of the block setting 'default_timeout'",
       "name": "default_timeout",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 1000,
-      "description": "Max Pending",
-      "name": "max_pending",
       "required": false,
       "type": "number"
     }
@@ -62,21 +58,25 @@
     {
       "description": "Status",
       "name": "status",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Topic",
       "name": "topic",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Correlation ID",
       "name": "correlation_id",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Delivered",
       "name": "delivered",
+      "required": false,
       "type": "number"
     }
   ],
@@ -97,10 +97,8 @@
       "scope": "runtime"
     }
   ],
-  "requires": [
-    "memory"
-  ],
-  "signature": "4U+G95UzoesF0eMxX2wmdiuVDm69EThaI/WlPTVtzjRbOB3bwc1jpJtRltk1+ZmanNBe/cJLTpfSn03N+EEAAA==",
+  "requires": [],
+  "signature": "x5nt+dp1HEpafgV0sOwDyWov9wNl1t7vkC8Ajlk5Ys5SVDfbicYILH51Na8ryv2CHd6afJFEcwd1HRgLeB8iAg==",
   "tags": [
     "interface",
     "messaging",
@@ -129,11 +127,6 @@
     {
       "label": "Default Timeout",
       "name": "default_timeout",
-      "widget": "number"
-    },
-    {
-      "label": "Max Pending",
-      "name": "max_pending",
       "widget": "number"
     }
   ],

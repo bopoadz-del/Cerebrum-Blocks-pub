@@ -3,6 +3,7 @@
   "author": "Cerebrum Team",
   "description": "Finance-side data quality and journal-balance controls.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "d473eeb2556849e8cae4eed418b5b4b0c806ee40621d924c88363098f1ec0776",
     "block.py": "1c4396f552d651c54bd17a223ddc4da47b65dd7177cd877e8a1711761bef476b"
   },
@@ -46,7 +47,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "cWgFNhxtP5pL904y4BZcGhVUEzHtXN8cqKQUzeQNfFCmI0JV8k3DZxp4ovBEyQmoRaJirkNhhfKsn6+xKVNGCQ==",
+  "signature": "RljbCAmO2Fa4MnhVOEKTMpB1XcgYNEqYZ5ovgjucwycud8RserLd9Ixwg9KRofqFWYTIALth6qY5CGguwDfkAg==",
   "tags": [
     "domain",
     "finance_ops",

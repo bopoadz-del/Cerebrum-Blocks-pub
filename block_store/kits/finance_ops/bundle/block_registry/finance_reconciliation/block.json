@@ -3,6 +3,7 @@
   "author": "Cerebrum Team",
   "description": "Decimal-safe grouped reconciliation with exception evidence.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "c0956dd5004300e4907dff4696f8d5d57455d3901d1f3d866a3d1f2fc5852123",
     "block.py": "e7c6dd873eb6b9f408b234ae6eec50b2330f8a2b14246057bd870d487e59ccf8"
   },
@@ -45,7 +46,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "gA+tv6TmUfEpb5RBGszJdGCUoavGGgbspLTg6G3Ylw/gFZl/3mZy5hEZbAcn5g2r0uSXSrws7ajrNke4WWTwBA==",
+  "signature": "0/Ldaggvjt/+Uor1JHosxwDD83CC4+buckWWtlw7BOTn6x/csA6Hl2Z/WFiDla9/XIdnWx+4qNGUVSm2H33WBA==",
   "tags": [
     "domain",
     "finance_ops",

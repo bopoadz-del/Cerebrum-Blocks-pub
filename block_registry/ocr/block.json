@@ -10,7 +10,7 @@
   "description": "Extract text from images using OCR with preprocessing",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "b09af77dabb2032269077f23961d3d2a11b11bbed5ceb49c5b2f61993d96746a",
+    "block.json": "ce26e8f1a0629a74d5c35ec88740738675d0595d09186abc1a3d7de3ee5c8c8d",
     "block.py": "f9523a9cbc08836667717f68953909e9609e18ae67f3cd8aafe1e38cce0798b7"
   },
   "execution": {
@@ -26,13 +26,22 @@
       "type": "file"
     },
     {
-      "default": [
-        "en"
-      ],
-      "description": "Configuration parameter: languages",
-      "name": "languages",
+      "description": "File Path",
+      "name": "file_path",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Path",
+      "name": "path",
       "required": false,
-      "type": "array"
+      "type": "string"
+    },
+    {
+      "description": "Url",
+      "name": "url",
+      "required": false,
+      "type": "string"
     },
     {
       "default": true,
@@ -43,14 +52,14 @@
     },
     {
       "default": true,
-      "description": "Configuration parameter: deskew",
+      "description": "Per-call override of the block setting 'deskew'",
       "name": "deskew",
       "required": false,
       "type": "boolean"
     },
     {
       "default": 1.5,
-      "description": "Configuration parameter: contrast_factor",
+      "description": "Per-call override of the block setting 'contrast_factor'",
       "name": "contrast_factor",
       "required": false,
       "type": "number"
@@ -63,19 +72,63 @@
     {
       "description": "Extracted Text",
       "name": "text",
+      "required": true,
       "type": "text"
     },
     {
       "description": "Confidence",
       "name": "confidence",
+      "required": false,
       "type": "percentage"
+    },
+    {
+      "description": "Quality",
+      "name": "quality",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Has Markup",
+      "name": "has_markup",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Markup",
+      "name": "markup",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Word Count",
+      "name": "word_count",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Engine",
+      "name": "engine",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Preprocessed",
+      "name": "preprocessed",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Status",
+      "name": "status",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -109,7 +162,7 @@
     }
   ],
   "requires": [],
-  "signature": "GKoKo0yg02JdfT+a3RkgqAUDqyDsAS5O7FC73kq7iapCYMwDAIl7FQfHjFRjLtFxLps1nnivDtiBTmBq7YhjAw==",
+  "signature": "PuP9xc33bExPb/2Y9Okg2S2kzjMf+LSLEUG2gw56JwDi1VbtJG4cOHsFRLVPVimXnN5HwPC5PmLhs5NEyJ18Aw==",
   "tags": [
     "domain",
     "vision",
@@ -125,9 +178,19 @@
       "widget": "file"
     },
     {
-      "label": "Languages",
-      "name": "languages",
-      "widget": "json"
+      "label": "File Path",
+      "name": "file_path",
+      "widget": "text"
+    },
+    {
+      "label": "Path",
+      "name": "path",
+      "widget": "text"
+    },
+    {
+      "label": "Url",
+      "name": "url",
+      "widget": "text"
     },
     {
       "label": "Preprocess",

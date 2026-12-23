@@ -3,6 +3,7 @@
   "author": "Cerebrum Team",
   "description": "Insurance document analysis with typed input/output",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "445f469b3de270b290f8e7b2ea13ca9fea0dafb2b6a5812c4f1ac447ffc9fe65",
     "block.py": "a24a490bfb3b53582b53511133f7315704d3be16095bb9cdd7f9c19dd409a833"
   },
@@ -86,7 +87,7 @@
     }
   ],
   "requires": [],
-  "signature": "f1G32Jbns06mQk7xR0KMMZSSxH/JoHK/+ZQbed5DK8178nVTFqFykxa83Dk+/D1JZXTEWd40mh77e9cdl7vLDw==",
+  "signature": "yTwLfTU6C9zED7HZ6ZX0CWAP/mPlWcqy3MbJP4EnTCFxxsNdcIzmJ6ELKRfoGeg1i4zJpDILaN5EaJUhfUgsAg==",
   "tags": [
     "domain",
     "insurance",

@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "Read-only cargo intelligence: weights, dimensions, limits, and handling rules grounded in project documents.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "7342b8584bf82f9a796bc74cadcac880136fac339c2e3dcacf2f34258f4afc7d",
     "block.py": "e7276b4aff4e3e89d7e5b816765b404403d5160e4aa0005efb172fc7ab0fb9ea"
   },
@@ -16,7 +17,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "umc0k30esRbSsUJIA+Ibzvlvf14MOS7uEdGL9wrJZwQnKuXDW/bRMUnzeK/H1D1PU1gWiYJfm5zTzF9FiyiABg==",
+  "signature": "lJ5RhtNTw3x0tRKUAqHUG9mf3Hqt6RewawVzaB964QDrlBkvfcGr44tYAfRpooAS5Epm2DLnkRPxdpngisuIDg==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

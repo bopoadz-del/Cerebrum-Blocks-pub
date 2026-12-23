@@ -4,7 +4,7 @@
   "description": "",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "daf5bf9b7479c8b69593028bb3cc7773bbec1c62536b0b76ca9587de473d05f1",
+    "block.json": "fd81c908a7914786fb28da90029c7f6c8dbb6bd44f0bf4d62b7855de9c6358e9",
     "block.py": "0e1ed9703f0911770e20ece81ddb921ac8e6451035faf09d745b421feeb95905"
   },
   "execution": {
@@ -20,23 +20,52 @@
       "type": "json"
     },
     {
+      "description": "Primary block to run (a block name); required unless 'chain' is given",
+      "name": "block",
+      "required": false,
+      "required_unless": [
+        "chain"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Fallback blocks, in order, tried after the primary; without it (and without a registered chain) the primary runs alone",
+      "name": "chain",
+      "required": false,
+      "required_unless": [
+        "block"
+      ],
+      "type": "array"
+    },
+    {
+      "description": "Input passed to whichever block in the chain runs",
+      "name": "payload",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Params passed to every block in the chain",
+      "name": "params",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-attempt timeout in milliseconds (default 10000)",
+      "name": "timeout_ms",
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": 5,
-      "description": "Configuration parameter: circuit_breaker_threshold",
+      "description": "Per-call override of the block setting 'circuit_breaker_threshold'",
       "name": "circuit_breaker_threshold",
       "required": false,
       "type": "number"
     },
     {
       "default": 60,
-      "description": "Configuration parameter: recovery_timeout",
+      "description": "Per-call override of the block setting 'recovery_timeout'",
       "name": "recovery_timeout",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 30,
-      "description": "Configuration parameter: health_check_interval",
-      "name": "health_check_interval",
       "required": false,
       "type": "number"
     }
@@ -48,11 +77,15 @@
     {
       "description": "Failover result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "config",
+      "monitoring"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -76,7 +109,7 @@
     "config",
     "monitoring"
   ],
-  "signature": "Jjgu8bhHd4m0O0gQdvlweqNcpt7H+oUWP2+eCdO06ra7hxOztwFrwRbPZ3Z+N4A5DHmw/FYACnvjUFwKgWwpDQ==",
+  "signature": "splQ4mYqa0StDETUwETKXRacWQudtGRs276AJ0oJdQb/yVTO07YDJo9ftrtwaYMK5ZNUoBnd8JnU9kOtUw+6Aw==",
   "tags": [
     "resilience",
     "failover",
@@ -90,6 +123,31 @@
       "widget": "json"
     },
     {
+      "label": "Block",
+      "name": "block",
+      "widget": "text"
+    },
+    {
+      "label": "Chain",
+      "name": "chain",
+      "widget": "json"
+    },
+    {
+      "label": "Payload",
+      "name": "payload",
+      "widget": "json"
+    },
+    {
+      "label": "Params",
+      "name": "params",
+      "widget": "json"
+    },
+    {
+      "label": "Timeout Ms",
+      "name": "timeout_ms",
+      "widget": "number"
+    },
+    {
       "label": "Circuit Breaker Threshold",
       "name": "circuit_breaker_threshold",
       "widget": "number"
@@ -97,11 +155,6 @@
     {
       "label": "Recovery Timeout",
       "name": "recovery_timeout",
-      "widget": "number"
-    },
-    {
-      "label": "Health Check Interval",
-      "name": "health_check_interval",
       "widget": "number"
     }
   ],

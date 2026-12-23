@@ -42,7 +42,7 @@ def main() -> int:
         "--certifications",
         type=Path,
         default=None,
-        help="Override path to block_certifications.json (used with --validate)",
+        help="Override path to control_delete_gate.json (used with --validate)",
     )
     args = parser.parse_args()
 

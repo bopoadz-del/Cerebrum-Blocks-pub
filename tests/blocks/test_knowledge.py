@@ -45,7 +45,9 @@ async def test_knowledge_search_only(knowledge_block):
 async def test_knowledge_summarize(knowledge_block):
     result = await knowledge_block.execute(
         None,
-        {"action": "summarize", "collection": "test"},
+        # A collection nothing else writes to: vector_search keeps one
+        # in-process store, and other tests add documents to "test".
+        {"action": "summarize", "collection": "knowledge_summarize_empty_probe"},
     )
     inner = result.get("result", result)
     assert inner.get("status") == "success"

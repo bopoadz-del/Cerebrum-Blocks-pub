@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "Read-only Procore CDE client implementing The_Fork's CdeClient read protocol. Unconfigured calls make no HTTP request; post and download refuse. Not a live certified Procore login.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "bd3a4da8e3659b221c8fe20ddc07a2866cfa4ee4b99661c6404038084b5a43ef",
     "block.py": "a93174ed21121d6c08d3fdbcec8959b4dd0371d062ba83c321e24e4e190c17e5"
   },
@@ -18,7 +19,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "Zl2m57mViWT7W/qrP3BjIK5RJX2eGIgQzc9SCmZUbSoBhKzwACTtiU9K+tDVdmT/O1jfTwz5CK0fRd0sh7s2BQ==",
+  "signature": "hrJUqncih6vQorBZ2Y8ULvr0s02QX6sqSzN7ZfotdiO2rlUlEKOxiZgv4G7cD0H5mDRmQdTkN72AIY2QQVTOBA==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

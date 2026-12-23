@@ -8,6 +8,7 @@
   ],
   "description": "Heuristic insurance producer attrition risk scoring with transparent factor contributions.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "b6436653abe8deecf394f9bc6c3439988ffb9eb089a255ac381320313848dbe9",
     "block.py": "d763040f7f97e3ece176d6de7e0dc6aa059dffb87ddc22dc3a7a14160ffaca7d"
   },
@@ -31,7 +32,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "o8kPuPHJOIVUvw04GbfPNyBkCT+c6jc6Y1P4SdkDGh8QO+yooo3i782cKmaq/R0mUAb85Fi7f74133zpIo0PAA==",
+  "signature": "76zYRuxU9jecss8ee8nYZCX3VugWKBP/oFltCyXa7I0n5YfG4EmlXjjKlUDhL2dr/eBE/oN2n2VIFS5OXiwECg==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": [
