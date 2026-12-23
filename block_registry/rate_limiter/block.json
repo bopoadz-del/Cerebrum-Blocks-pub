@@ -11,8 +11,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "a97a05f0f3df6bdf8406466700a06aea2dfb6cfde8348055069793148b18a147",
-    "block.py": "942a4fb48dcd538c813dd405a8b58ff50d83bfe1616144c303689ae5a1ee6782",
-    "certificate.json": "c0398b6543a320a4ab1ddc4cac1b315a5be96173b2690cd6e65fcec2d558c03d"
+    "block.py": "942a4fb48dcd538c813dd405a8b58ff50d83bfe1616144c303689ae5a1ee6782"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/rate_limiter:latest",
@@ -108,7 +107,7 @@
     "memory",
     "database"
   ],
-  "signature": "VJIDeEmbmmojrwmzqeIWjl6jNnvLpre9B8QSz71uTNOBj9uL+udsd3A25kcz53MXcFiyrYF10AulrqZp3fd7Bg==",
+  "signature": "+i2c8n4/+p47wj2AqJ13sdmcLrsRIF2PWhTF4Qrz2A7/6Zs+aEOYk+2sfe6l+Mh3JTQw6flIA/49pJZjTSj7DQ==",
   "tags": [
     "security",
     "protection",

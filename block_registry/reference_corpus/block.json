@@ -36,8 +36,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "5f684e75d9e62c17c1afff3c0c78830e2e848fa362433dcafcab1f76b9130eba",
-    "block.py": "3d4642ee5533f329fc87fc2ea9001e69a90975b4f832b3ebe79d6cdd7c2de602",
-    "certificate.json": "4fafbcdbf70589d73cafa4d446fc67a24bc930f48e2e9be0b2336081bb80f6b2"
+    "block.py": "3d4642ee5533f329fc87fc2ea9001e69a90975b4f832b3ebe79d6cdd7c2de602"
   },
   "id": "reference_corpus",
   "inputs": [
@@ -126,7 +125,7 @@
     }
   ],
   "requires": [],
-  "signature": "WneTc/OvehP/eYQHno3P7jVVQ0ijCkBd8eXBJcClV7ew03ndK1usdEoyScgq2PokY2yt2aWXYk75Ye4qGey1Dw==",
+  "signature": "Ge6rM1gkwk5+PA/nuNeHMRCSUG7G/IowY/DlW+VI0xrXz8y/hsjYk4cJuhg9LzUjBhDH7O2s7wLYtKZbEL4uDQ==",
   "tags": [
     "rag",
     "reference-corpus",

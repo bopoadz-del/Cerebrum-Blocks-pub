@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "3ccfa790a0131f5a08eaa720b1679d1701a41867c07b5bd4688f61dea66fec7d",
-    "block.py": "e7f23e7db3462e85645f65db1bee24bbed96f7847f66c540d545abb574fce72d",
-    "certificate.json": "7850641183a57877a1796c2190376ae2e4bd4d60bfcff32fe9a1337e0d3a075c"
+    "block.py": "e7f23e7db3462e85645f65db1bee24bbed96f7847f66c540d545abb574fce72d"
   },
   "id": "scim_provisioning",
   "inputs": [
@@ -58,7 +57,7 @@
     }
   ],
   "requires": [],
-  "signature": "4QUt0TzYdPsRfL7ZgxQtajv3soYvF4Vy+Ggjj9mSygIOdNoSZkDXs3T7sWgQ03bPVrm62D6oxM7Og54FZ3nBAA==",
+  "signature": "IlLT9iUII08gCBWO5xlU2dKurwYF2zEyINSqcDymfaeRfhzr7k20YIRdxbgRgZzx4eBIVAM8lkbciY8K4SOxCQ==",
   "tags": [
     "scim",
     "enterprise",

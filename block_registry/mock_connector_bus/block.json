@@ -11,8 +11,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "a89971524bafb978486696a941ca6635fb88d3cd7b7cd3f65fc8884f20ff587b",
-    "block.py": "0c73ceb4b8bf694657c0b700f9577d950ad18d5ad484bba426a11bc02bb9ac90",
-    "certificate.json": "244f3b09b7cf9a30da41c59f613ab76fe2cc53fb979556e504cd101015c4e0a0"
+    "block.py": "0c73ceb4b8bf694657c0b700f9577d950ad18d5ad484bba426a11bc02bb9ac90"
   },
   "id": "mock_connector_bus",
   "inputs": [
@@ -54,7 +53,7 @@
     }
   ],
   "requires": [],
-  "signature": "5ZhsW3UJ/LuXx7rFfLyVyDN6BStbLHq0jd6a7/JAm7D4B0nFcY/HV4ZFsM4irxmcNpGfrdmp2/d82hGKjrjLDQ==",
+  "signature": "moos+fOYvfbMMKL1FlIbQzyxgIQPXNguKNCdfVOQ66q63aNMK34Xgu6kSYOA70IVsJf5VI/s0Ui/n43b+7/PCw==",
   "tags": [
     "connector",
     "hotel",
