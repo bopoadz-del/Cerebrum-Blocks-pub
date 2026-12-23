@@ -1,0 +1,35 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "695a04fdc06cb853c185b8ec3fc11a351e6f2a57da84fb57304ee45b03af910a",
+  "files": [
+    "block_store/packs/teaching_og_construction/README.md",
+    "block_store/packs/teaching_og_construction/manifest.json",
+    "block_store/packs/teaching_og_construction/teaching.json"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "teaching_og_construction",
+  "kind": "pack",
+  "level": "pilot",
+  "limits": [
+    "no answer of a real model was tried — every ask used a scripted model stand-in installed on the kernel_harness router"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 28,
+    "ran": 28
+  },
+  "verdict": "pass_with_limits"
+}
