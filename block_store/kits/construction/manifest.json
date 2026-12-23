@@ -56,6 +56,7 @@
   "core_modules": [
     "app/core/construction_knowledge.py",
     "app/core/construction_types.py",
+    "app/core/quantity_reader.py",
     "app/core/construction_constants.py",
     "app/core/plan_executor.py",
     "app/core/sandbox.py",
@@ -97,6 +98,10 @@
     {
       "src": "app/core/construction_types.py",
       "dest": "app/core/construction_types.py"
+    },
+    {
+      "src": "app/core/quantity_reader.py",
+      "dest": "app/core/quantity_reader.py"
     },
     {
       "src": "app/core/construction_constants.py",

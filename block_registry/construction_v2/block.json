@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Construction document analysis with typed input/output",
+  "description": "Reads the quantities of a construction text, each with its unit and the words it belongs to (12 no. doors, 1,250.5 m³ of soil, between 150 and 200 mm), and the materials and terms it names. It estimates nothing and adds nothing up; a figure that can be read more than one way is listed with the reason.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "587c75c74637ca1e5f71bd423dcb1642278865b7808ba5c373c33b2a7510c633",
@@ -16,20 +16,6 @@
     {
       "description": "Paste construction document text or chain from PDF/OCR...",
       "name": "input",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": 0.85,
-      "description": "Configuration parameter: confidence_threshold",
-      "name": "confidence_threshold",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": "concrete",
-      "description": "Configuration parameter: default_trade",
-      "name": "default_trade",
       "required": false,
       "type": "string"
     },
@@ -53,6 +39,19 @@
       "name": "extract_materials",
       "required": false,
       "type": "boolean"
+    },
+    {
+      "description": "The kind of document, when the caller knows it: drawing, specification, contract, schedule, generic, ncr, rfi, payment, change_order, design_review or risk",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 1000,
+      "description": "The most quantities to give; how many were left out is said",
+      "name": "max_measurements",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -60,22 +59,32 @@
   "never": [],
   "outputs": [
     {
-      "description": "Concrete",
-      "name": "concrete_volume_m3",
-      "type": "number"
+      "description": "Every quantity in the order written: type, value or low and high, unit, item, raw, context",
+      "name": "measurements",
+      "type": "array"
     },
     {
-      "description": "Steel",
-      "name": "steel_weight_kg",
-      "type": "number"
+      "description": "The same quantities by kind (volume, area, length, mass, count ...)",
+      "name": "quantities",
+      "type": "object"
     },
     {
-      "description": "Floor Area",
-      "name": "floor_area_m2",
-      "type": "number"
+      "description": "The materials the text names",
+      "name": "materials",
+      "type": "array"
     },
     {
-      "description": "Confidence",
+      "description": "Figures that can be read more than one way, with the reason",
+      "name": "not_read",
+      "type": "array"
+    },
+    {
+      "description": "Figures that carry no unit, with the words beside them",
+      "name": "figures_without_unit",
+      "type": "array"
+    },
+    {
+      "description": "How much of what is looked for was found",
       "name": "confidence",
       "type": "percentage"
     }
@@ -110,16 +119,6 @@
     {
       "label": "Paste construction document text or chain from PDF/OCR...",
       "name": "input",
-      "widget": "text"
-    },
-    {
-      "label": "Confidence Threshold",
-      "name": "confidence_threshold",
-      "widget": "number"
-    },
-    {
-      "label": "Default Trade",
-      "name": "default_trade",
       "widget": "text"
     },
     {
