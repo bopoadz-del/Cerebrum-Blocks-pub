@@ -26,6 +26,10 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from app.core.block_package import PackageError, package_files
+
 SCHEMA = "store_certificate.v1"
 VERDICTS = ("pass", "pass_with_limits", "fail", "not_run")
 LEVELS = ("prototype", "pilot")
@@ -142,6 +146,16 @@ def _all(root: Path) -> list[Path]:
 
 
 def _ended(root: Path, record: dict) -> list[str]:
+    if record["kind"] == "block":
+        folder = root / "block_registry" / record["id"]
+        card = folder / "block.json"
+        try:
+            carried = package_files(folder, json.loads(card.read_text(encoding="utf-8"))) if card.is_file() else []
+        except PackageError as exc:
+            return [str(exc)]
+        unlisted = {f"block_registry/{record['id']}/{name}" for name in carried} - set(record["files"])
+        if unlisted:
+            return [f"does not list {len(unlisted)} files of the block's package, {min(unlisted)} first"]
     gone = [name for name in record["files"] if not (root / name).is_file()]
     if gone:
         return [f"has ended: {', '.join(sorted(gone))} is no longer in the Store"]
