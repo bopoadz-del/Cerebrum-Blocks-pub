@@ -1,0 +1,49 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "e83e5cd9e571d41cdf111c98c96d377218ab0243a6794d7c3a21210901ef815d",
+  "files": [
+    "block_registry/chat/block.py",
+    "app/blocks/chat.py",
+    "app/core/__init__.py",
+    "app/core/activation.py",
+    "app/core/http_errors.py",
+    "app/core/input_adapter.py",
+    "app/core/llm_config.py",
+    "app/core/rag/retriever.py",
+    "app/core/typed_block.py",
+    "app/core/vector_store.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "not_run",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "chat",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "The live answer (a real model completion) needs KIMI_API_KEY or MOONSHOT_API_KEY; with no key the block returns an honest status=error, error_kind=unavailable (verified) and never a canned/demo success, so answer generation itself is not tested (not_covered, needs account)."
+  ],
+  "needs_account": [
+    "KIMI_API_KEY",
+    "MOONSHOT_API_KEY"
+  ],
+  "packages": [
+    "httpx==0.28.1"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [
+      "the live model completion (a real Kimi/Moonshot answer) — needs an API key/account"
+    ],
+    "passed": 15,
+    "ran": 15
+  },
+  "verdict": "pass_with_limits"
+}

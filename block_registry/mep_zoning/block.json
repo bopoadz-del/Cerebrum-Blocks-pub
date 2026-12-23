@@ -21,7 +21,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "3bdd06dc72874a8ad72b4b564764614ea0cae889c001204cc2a6d4fd192cda51",
-    "block.py": "a058d70193bdf74fbd98c50c74e92d37691ded7ef22137dd36a804b8947bcfef"
+    "block.py": "a058d70193bdf74fbd98c50c74e92d37691ded7ef22137dd36a804b8947bcfef",
+    "certificate.json": "23deab8ad2f95ada605aafcc3698e9eb6f79cf93526c0e794f6defacad486767"
   },
   "id": "mep_zoning",
   "inputs": [
@@ -55,7 +56,7 @@
     }
   ],
   "requires": [],
-  "signature": "mSOWvATmQdxoUWTdBFrkZmlQnoWqdVpo9toFiDd7tNsAP77SPedaOYG3FdyntiSd4+ReatzL0CvS3EKtVY6uAQ==",
+  "signature": "OezuOWOPYaKohX3fAdO/75LEzO7Qa8B950sDTNbs/N4wSu+24aveqcGKevBL+KoIr9SX435ccy7oVQKmnbHdCw==",
   "tags": [
     "bim",
     "mep",
