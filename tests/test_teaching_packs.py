@@ -50,8 +50,6 @@ def test_no_word_of_the_old_rule_engine_is_left():
 
 
 @pytest.mark.parametrize("pack,formula,wrong,right,expected", [
-    ("rail", "rail_reading_age_min", {"days_between": 0, "asked_hour": 0, "asked_minute": 20, "read_hour": 21, "read_minute": 0}, {"days_between": 1}, 200),
-    ("fire_protection", "fire_protection_elapsed_minutes", {"days_between": 0, "start_hour": 23, "start_minute": 50, "end_hour": 0, "end_minute": 5}, {"days_between": 1}, 15),
     ("rail", "rail_effective_possession_pct", {"possession_h": 8, "time_lost_h": 9}, {"time_lost_h": 8}, 0),
     ("rail", "rail_cost_per_effective_hour", {"access_cost": 10000, "possession_h": 8, "time_lost_h": 9}, {"time_lost_h": 3}, 2000),
     ("fm", "fm_counted_time", {"elapsed": 20, "stopped": 30}, {"stopped": 20}, 0),
@@ -69,3 +67,28 @@ def test_a_formula_refuses_what_cannot_be(block, tmp_path, pack, formula, wrong,
     with pytest.raises(Exception, match="division by zero"):
         registry.evaluate(taught, wrong)
     assert registry.evaluate(taught, {**wrong, **right}) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("pack,formula,late,early", [("rail", "rail_reading_age_min", "asked", "read"), ("fire_protection", "fire_protection_elapsed_minutes", "end", "start")])
+def test_an_age_is_worked_out_from_both_dates(block, tmp_path, pack, formula, late, early):
+    """With clock times alone a reading of yesterday at 14:00 was 30 minutes old at 14:30 today."""
+    from datetime import datetime, timedelta
+
+    assistant = block.Assistant(tmp_path / "company", "Any company")
+    raw = (ROOT / "block_store" / "packs" / f"teaching_{pack}" / "teaching.json").read_bytes()
+    assert assistant.load_knowledge([("teaching.json", raw)], publish=True)["status"] == "ok"
+    registry = assistant.harness.registry
+    taught = registry.get(f"enterprise.{formula}")
+
+    def age(read, asked):
+        given = {f"{side}_{part}": getattr(when, part) for side, when in ((early, read), (late, asked)) for part in ("year", "month", "day", "hour", "minute")}
+        return registry.evaluate(taught, given)
+
+    assert age(datetime(2026, 3, 4, 14, 0), datetime(2026, 3, 5, 14, 30)) == 1470
+    start = datetime(2023, 12, 30, 21, 7)
+    for step in range(0, 1200, 7):
+        later = start + timedelta(days=step, minutes=step * 11)
+        assert age(start, later) == (later - start).total_seconds() / 60
+        if step:
+            with pytest.raises(Exception, match="division by zero"):
+                age(later, start)
