@@ -1,17 +1,8 @@
 name: neutral-platform
 
+# Started by hand: the Store is a shelf, and shelf.yml is its pull-request check.
 on:
-  push:
-    paths:
-      - "app/reasoning_kernel/**"
-      - "domain_packs/equipment_maintenance/**"
-      - "neutral_platform/**"
-      - ".github/workflows/neutral-platform.yml"
-  pull_request:
-    paths:
-      - "app/reasoning_kernel/**"
-      - "domain_packs/equipment_maintenance/**"
-      - "neutral_platform/**"
+  workflow_dispatch:
 
 jobs:
   kernel-and-e2e:

@@ -13,10 +13,8 @@ name: Lane 2 conformance (report-only)
 # Unlike ci.yml this runs on pull requests to ANY base branch, so a stacked
 # Lane 2 PR still produces its table.
 
+# Started by hand: the Store is a shelf, and shelf.yml is its pull-request check.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
