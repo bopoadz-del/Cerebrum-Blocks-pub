@@ -1,0 +1,19 @@
+{
+  "schema": "store_pack.v1",
+  "id": "teaching_ports_marine",
+  "type": "pack",
+  "name": "Teaching: ports and marine terminals",
+  "version": "1.0.0",
+  "description": "What an AI assistant for ports and marine terminals has to know, as teaching: berths, bollards and fenders, stacking, wind limits, dredging. 6 methods in plain steps and 6 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no site's figures: each one is read from the customer's own files, or asked for.",
+  "author": "Cerebrum Team",
+  "tags": [
+    "teaching",
+    "assistant",
+    "knowledge",
+    "ports",
+    "marine"
+  ],
+  "teaching": "teaching.json",
+  "for_block": "kernel_harness",
+  "publisher_id": "cerebrum_platform"
+}

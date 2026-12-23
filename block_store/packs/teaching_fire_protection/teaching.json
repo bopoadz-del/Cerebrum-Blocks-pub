@@ -1,0 +1,499 @@
+{
+  "formulas": [
+    {
+      "name": "fire_protection_elapsed_minutes",
+      "quantity": "fire_protection_elapsed_minutes",
+      "unit": "min",
+      "inputs": [
+        {
+          "name": "days_between",
+          "unit": "days",
+          "min": 0
+        },
+        {
+          "name": "start_hour",
+          "unit": "h of day",
+          "min": 0,
+          "max": 23
+        },
+        {
+          "name": "start_minute",
+          "unit": "min of hour",
+          "min": 0,
+          "max": 59
+        },
+        {
+          "name": "end_hour",
+          "unit": "h of day",
+          "min": 0,
+          "max": 23
+        },
+        {
+          "name": "end_minute",
+          "unit": "min of hour",
+          "min": 0,
+          "max": 59
+        }
+      ],
+      "expression": "days_between * 1440 + end_hour * 60 + end_minute - start_hour * 60 - start_minute",
+      "tests": [
+        {
+          "inputs": {
+            "days_between": 0,
+            "start_hour": 14,
+            "start_minute": 12,
+            "end_hour": 14,
+            "end_minute": 20
+          },
+          "expected": 8
+        },
+        {
+          "inputs": {
+            "days_between": 1,
+            "start_hour": 22,
+            "start_minute": 0,
+            "end_hour": 6,
+            "end_minute": 30
+          },
+          "expected": 510
+        }
+      ],
+      "source": "Clock time by definition: 1440 minutes in a day. days_between is the number of midnights passed."
+    },
+    {
+      "name": "fire_protection_density_metric",
+      "quantity": "fire_protection_density_metric",
+      "unit": "mm/min",
+      "inputs": [
+        {
+          "name": "density_us",
+          "unit": "gpm/ft2",
+          "min": 0
+        }
+      ],
+      "expression": "density_us * 231 * 25.4 / 144",
+      "tests": [
+        {
+          "inputs": {
+            "density_us": 0.24
+          },
+          "expected": 9.779
+        },
+        {
+          "inputs": {
+            "density_us": 1.44
+          },
+          "expected": 58.674
+        }
+      ],
+      "source": "Unit definitions: US gallon 231 cubic inches, square foot 144 square inches, inch 25.4 mm"
+    },
+    {
+      "name": "fire_protection_supply_margin",
+      "quantity": "fire_protection_supply_margin",
+      "unit": "psi",
+      "inputs": [
+        {
+          "name": "available_pressure",
+          "unit": "psi",
+          "min": 0
+        },
+        {
+          "name": "required_pressure",
+          "unit": "psi",
+          "min": 0
+        }
+      ],
+      "expression": "available_pressure - required_pressure",
+      "tests": [
+        {
+          "inputs": {
+            "available_pressure": 70,
+            "required_pressure": 58
+          },
+          "expected": 12
+        },
+        {
+          "inputs": {
+            "available_pressure": 50,
+            "required_pressure": 58
+          },
+          "expected": -8
+        }
+      ],
+      "source": "Margin by definition: supply less demand, both at the same flow and the same point"
+    },
+    {
+      "name": "fire_protection_rating_hours",
+      "quantity": "fire_protection_rating_hours",
+      "unit": "h",
+      "inputs": [
+        {
+          "name": "rating_minutes",
+          "unit": "min",
+          "min": 0
+        }
+      ],
+      "expression": "rating_minutes / 60",
+      "tests": [
+        {
+          "inputs": {
+            "rating_minutes": 120
+          },
+          "expected": 2
+        },
+        {
+          "inputs": {
+            "rating_minutes": 90
+          },
+          "expected": 1.5
+        }
+      ],
+      "source": "Unit definition: 60 minutes in an hour"
+    },
+    {
+      "name": "fire_protection_days_overdue",
+      "quantity": "fire_protection_days_overdue",
+      "unit": "days",
+      "inputs": [
+        {
+          "name": "days_since_last",
+          "unit": "days",
+          "min": 0
+        },
+        {
+          "name": "interval_days",
+          "unit": "days",
+          "min": 0
+        }
+      ],
+      "expression": "days_since_last - interval_days",
+      "tests": [
+        {
+          "inputs": {
+            "days_since_last": 100,
+            "interval_days": 90
+          },
+          "expected": 10
+        },
+        {
+          "inputs": {
+            "days_since_last": 60,
+            "interval_days": 90
+          },
+          "expected": -30
+        }
+      ],
+      "source": "By definition: time since the last record less the site's own interval. Negative means not yet due."
+    },
+    {
+      "name": "fire_protection_escape_time_margin",
+      "quantity": "fire_protection_escape_time_margin",
+      "unit": "min",
+      "inputs": [
+        {
+          "name": "available_safe_time",
+          "unit": "min",
+          "min": 0
+        },
+        {
+          "name": "required_safe_time",
+          "unit": "min",
+          "min": 0
+        }
+      ],
+      "expression": "available_safe_time - required_safe_time",
+      "tests": [
+        {
+          "inputs": {
+            "available_safe_time": 12,
+            "required_safe_time": 7
+          },
+          "expected": 5
+        },
+        {
+          "inputs": {
+            "available_safe_time": 6,
+            "required_safe_time": 7
+          },
+          "expected": -1
+        }
+      ],
+      "source": "Margin by definition: available safe escape time (ASET) less required safe escape time (RSET)"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "fire_protection_coverage_now",
+      "purpose": "Is a building, area or system protected right now: what is in service, what is impaired, and who may call it adequate",
+      "when_to_use": "Any question on whether an area is covered, a system is available or in service, or a building is adequately protected",
+      "steps": [
+        "Split the question. 'What is in service at this moment' can be answered from live records. 'Is the building adequately protected' is a judgment that belongs to the engineer of record: set out the facts, name that person, and do not say yes or no.",
+        "Read the impairment log first, for the exact building, system and zone. Without it no coverage answer is possible, because a valve closed five minutes ago shows in no drawing. Find out where impairment status is kept; if you have no access to it, ask who holds it and say the answer waits for it.",
+        "Read the live status as well: pump running or ready, valves in their normal position, panel and zones in service. You need both. A clean log does not show a pump that tripped, and a healthy panel does not show an impairment somebody wrote down.",
+        "Check how old each reading is with enterprise.fire_protection_elapsed_minutes, from the time of the reading to now. The working rule behind this teaching is that a log or status reading older than 15 minutes is out of date for a coverage answer. If the site has a stricter rule, use that. When a reading is too old, ask for a fresh one.",
+        "Never fall back on the design. An as-built drawing, a design drawing or the fire strategy shows what was meant to be there, not what works today. If the live records are missing, say the current state is unknown and leave design figures out of the answer, since a reader will take them for reassurance.",
+        "For each system covering the area, give its state, any open impairment with its start time and compensating measures, and the time each record was read. Attach the in-service status to every statement about a protection system, even when the question was about something else.",
+        "Do not carry the answer to another building, floor or zone. A similar building has its own valves and its own log.",
+        "If the log and the live status disagree, report both and treat the area as not confirmed. Name the person who keeps the impairment log as the one to settle it. Do not choose the more comfortable reading.",
+        "Worked chain, all numbers made up. Question: 'Is the east warehouse sprinklered at the moment?' The impairment log, read at 14:12, shows the zone valve for the east half closed since 13:40 for a pipe repair. The live status, read at 14:12, shows the pump ready and the same valve closed. It is now 14:20, so the formula gives 8 minutes for both readings, which is recent enough.",
+        "Wording of a good answer to that chain: 'No. The sprinkler zone over the east half is out of service: its valve has been closed since 13:40 for a pipe repair (impairment log and live status, both read at 14:12, 8 minutes ago). The pump is ready. The log lists a fire watch as the compensating measure; whether that is enough is for the fire watch supervisor to say.'",
+        "Wording when a needed fact is missing: 'I cannot tell you whether the east warehouse is covered now. The live status shows the pump ready, but I have no current impairment log. Whoever keeps the log can settle this in a minute; until then the state is unknown and should be treated that way.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fire_protection_elapsed_minutes",
+          "inputs": {
+            "days_between": 0,
+            "start_hour": 14,
+            "start_minute": 12,
+            "end_hour": 14,
+            "end_minute": 20
+          },
+          "expected": 8
+        },
+        {
+          "formula": "enterprise.fire_protection_elapsed_minutes",
+          "inputs": {
+            "days_between": 0,
+            "start_hour": 13,
+            "start_minute": 5,
+            "end_hour": 14,
+            "end_minute": 20
+          },
+          "expected": 75
+        }
+      ],
+      "source": "Domain sheet, Fire Protection and Firefighting Systems: live-state rules, including the 15-minute age for log and status readings. Worked numbers are made up."
+    },
+    {
+      "name": "fire_protection_hazard_and_design",
+      "purpose": "Hazard classification of a space, and the sprinkler density, design area or gaseous design that follows from it",
+      "when_to_use": "Questions about light, ordinary or extra hazard, sprinkler density and design area, storage arrangements, gaseous systems, or a change of tenant, goods or layout",
+      "steps": [
+        "Asked 'what hazard class is this', do not classify. That decision belongs to the engineer of record. You may report a classification already made, with the named engineer or the approved document it comes from. One without a name behind it is an opinion, however sure it sounds.",
+        "Do not work the class out from the use of the space. 'It is a warehouse, so it must be extra hazard' is the mistake to avoid: goods, rack height, clearance and process decide it. A walkthrough or visual inspection is not proof either. Look in the approved fire protection report, the fire strategy or the engineer's letter. If nothing is there, ask who classifies on this site (designer, authority or insurer) and who can overrule whom.",
+        "For storage, collect the inputs as installed: commodity class, rack configuration, storage height, clearance to the sprinklers, encapsulation. Compare them with what the approved design assumed, and report differences for the engineer. Note specially designated areas such as high-piled storage, flammable liquid rooms, battery rooms, kitchens, atria and data halls.",
+        "Check that the basis still holds. A change of tenant, commodity, layout, rack height or process since the classification was made puts the class, the density and the design in doubt at once, whatever their date. Ask for the change record; if there has been a change, call the old figure historical and say reclassification is for the engineer of record.",
+        "A density is usable only with all of these: the hazard class it is for, who determined that class, the code edition, the design area basis (most remote or most demanding), and confirmation that this area was really analysed. If one is missing, name it and ask for it, because the bare number answers no question. You have no density of your own to offer: without a document behind it, there is none to give.",
+        "Most remote and most demanding are different things. The far end of the pipework is often not the area that asks most of the supply. If a document treats them as the same, or names a basis without an analysis, say so and ask which areas were calculated, and whether one or several configurations were run.",
+        "Take the density from the classified density table of the governing edition, or from a hydraulic calculation run against one. A generic table without classes is not proof. Do not interpolate, or pick a density yourself from a described use, unless the site's engineer allows it in writing.",
+        "Stay inside one building and one code edition. A density from an earlier edition, or from a similar building, does not apply unchanged. Name both when someone tries to carry a figure over, and ask for this building's own.",
+        "Say the unit every time and convert only with enterprise.fire_protection_density_metric. K-factors have the same trap, with metric and US values for one sprinkler, so quote the unit with the K-factor and take it from the listing. A density outside 0.02 to 1.5 gpm/ft2 is a reason to look for a slipped decimal or wrong unit: the domain sheet gives that as the outer range of what NFPA 13 tabulates. It is a check on reading, not a design limit.",
+        "Sprinkler spacing, area per sprinkler, C-factor, elevation loss, hose allowance (and whether it is added at the point of connection or the base of riser), duration and storage volume are cited exactly from the calculation or left open. Never estimate them. For a gaseous system find the design concentration, safety margin, room integrity requirement and what would invalidate the design later, such as a new opening. Where a discharge can endanger people, add the site's pre-discharge, lockout and evacuation arrangements.",
+        "When the insurer asks for more than the code, give both with their sources and ask which governs by contract and which by law. Say too, if asked why a system is there, whether the code, the insurer or the client's preference chose it. If two documents, or two parts of one document, give different densities for the same area, show both values and stop there: the engineer of record settles it. Budget cost per square metre and indicative pipe sizes may be given as estimates only if the site accepts that, called estimates, with source and date.",
+        "Worked chain, all numbers made up. Question: 'What density was hall B designed for, in mm/min?' The hydraulic calculation, sheet 3, gives 0.24 gpm/ft2 over the most demanding area, with three configurations analysed. The approved report names the engineer of record, the class and the code edition. The change record shows the same tenant and goods. The conversion gives 9.779 mm/min.",
+        "Wording of a good answer: 'Hall B was designed for 0.24 gpm/ft2, which is 9.779 mm/min, over the most demanding area; three configurations were analysed (hydraulic calculation, sheet 3). The class was determined by the engineer of record in the approved report, under the edition named there. No change of tenant, goods or layout is recorded since. This is the design figure, not a statement that the system is in service today.'",
+        "Wording when something is missing: 'The schedule shows a density of 0.24 gpm/ft2, but it does not say which area was analysed or who set the hazard class. I would not use it yet. The hydraulic calculation should show the first; the engineer of record can confirm the second.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fire_protection_density_metric",
+          "inputs": {
+            "density_us": 0.24
+          },
+          "expected": 9.779
+        },
+        {
+          "formula": "enterprise.fire_protection_density_metric",
+          "inputs": {
+            "density_us": 0.72
+          },
+          "expected": 29.337
+        }
+      ],
+      "source": "Domain sheet, Fire Protection and Firefighting Systems: classification, design area and density rules; density range attributed there to NFPA 13. Conversion from unit definitions. Worked numbers are made up."
+    },
+    {
+      "name": "fire_protection_water_supply",
+      "purpose": "Whether the water supply meets the fire system's demand, and whether the flow test behind the figure still counts",
+      "when_to_use": "Questions about available flow or pressure, flow tests, fire pump or tank supply, standpipe flow, or the margin between supply and demand",
+      "steps": [
+        "Find the current flow test for this building: date, location, who witnessed it, static and residual pressure, flow, and how long it stays valid. Supply changes with the network and the season, so an old or undated test says little about today.",
+        "Do not accept a substitute. A pump nameplate, a pump curve, a design flow assumption, an estimate or a 'book value' states what equipment could do, or what somebody hoped for. If that is all there is, say there is no proven supply figure and ask who can arrange a test.",
+        "Check validity. If the valid-until date has passed, the figure is historical, even if nothing seems to have changed. If no validity period is given, ask for the site's rule and say the test's status is open.",
+        "Ask what the supply basis is for the building: flow test, water authority statement, tank and pump, or assumption. For a tank and pump, also find the storage volume, the duration it must last, and the pump's rated flow and pressure. Those ratings are design facts, not evidence of what is available now.",
+        "Take the demand from the hydraulic calculation for the area analysed as most demanding: flow and pressure at a stated point, with the hose allowance, and where that allowance was added. Demand and supply must be at the same flow and the same point, otherwise the comparison means nothing. If the test point is elsewhere, or at another flow, the hydraulic engineer has to bring the two together. Do not bridge the gap with your own estimate.",
+        "Call enterprise.fire_protection_supply_margin with both pressures. Then look up the margin this site requires and whether it comes from the code, the insurer or practice. If no required margin is recorded, give the difference and say whether it is enough is for the engineer of record.",
+        "State whether the pump and the supply valves are in service now, from the live status and the impairment log. If you do not have those records, say this is a design comparison and not a statement of present cover.",
+        "Keep to this building. A flow test at a neighbour or an earlier phase is not a test here. If two tests disagree, give both dates and values and ask for the reason, since a shut valve or a network change may lie behind it.",
+        "Worked chain, all numbers made up. Question: 'Does the town main still carry the sprinkler demand?' The witnessed flow test at the site hydrant, dated this spring and valid for a year, gives 70 psi residual at the demand flow. The hydraulic calculation asks for 58 psi at that flow, at the same point. The margin formula gives 12 psi. The design criteria ask for 10 psi, set by the insurer.",
+        "Wording of a good answer: 'On the current flow test, yes: 70 psi available against 58 psi required at the same flow and point, a margin of 12 psi, above the 10 psi the insurer asks for (flow test report; hydraulic calculation; design criteria). This compares test and design. I have not seen today's pump and valve status.'",
+        "Wording when the test is missing or expired: 'I cannot confirm the supply. The only flow test on file has expired, and the pump curve shows what the pump can add, not what the main delivers. The answer waits for a new witnessed flow test; the fire protection engineer can say where it should be taken.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fire_protection_supply_margin",
+          "inputs": {
+            "available_pressure": 70,
+            "required_pressure": 58
+          },
+          "expected": 12
+        },
+        {
+          "formula": "enterprise.fire_protection_supply_margin",
+          "inputs": {
+            "available_pressure": 54,
+            "required_pressure": 58
+          },
+          "expected": -4
+        }
+      ],
+      "source": "Domain sheet, Fire Protection and Firefighting Systems: water supply evidence and validity rules. Worked numbers are made up."
+    },
+    {
+      "name": "fire_protection_fire_rating",
+      "purpose": "Fire rating of a wall, floor, shaft or door, and what is known about the fire stopping at its penetrations",
+      "when_to_use": "Questions about hours or minutes of fire resistance, tested assemblies, fire doors, compartment lines, penetrations and fire stopping",
+      "steps": [
+        "A rating belongs to a tested assembly, not to a product or a wall type. Find the listing: assembly reference, orientation (wall or floor, which side exposed), and the details of joints and penetrations. Without that reference there is no rating to quote.",
+        "A product data sheet or a manufacturer's listing for one board, sealant or door leaf is not proof. The board was tested inside a particular build-up, and changing a stud, fixing or thickness makes it another assembly. If the data sheet is all there is, ask the supplier or designer for the tested assembly.",
+        "Compare what was built with what was tested. If the installed assembly differs, or was never tested in that configuration, the rating does not stretch to cover it. Say what differs, and that an assessment by the fire engineer or the authority is needed. Do not call it 'about the same'.",
+        "Check the test regime. A rating obtained under one regime is not automatically accepted under another, so name the regime and ask which one the building's code edition recognises.",
+        "Check for changes since: a layout change, a new opening, a replaced door, services added by another trade. Any of these makes the recorded rating doubtful until the detail is checked, and fire stopping broken by a later trade and never made good is a common finding. Look in the penetration register, the change record and recent work permits.",
+        "Always give the unit. A bare '2' can become two minutes in the next document. Convert minutes with enterprise.fire_protection_rating_hours. A figure above 4 hours is a reason to check that the number is really hours, since the domain sheet takes 4 hours as the top of what standard tested assemblies support. It is a reading check, not a limit.",
+        "'Is this fire stopping OK' is not yours to answer. The authority having jurisdiction accepts it. Set out the tested detail, what the inspection record or photographs show, what is open, and who has to accept it.",
+        "If the drawing, the schedule and the as-built record give different ratings for one element, list each with its source and date and leave it unresolved. The approved fire strategy shows what the element has to achieve; only the tested assembly shows what it does achieve. Do not carry a rating from another building or another code edition.",
+        "Worked chain, all numbers made up. Question: 'Is the riser wall on level 2 a two-hour wall?' The fire strategy asks for 120 minutes. The wall schedule names a tested assembly, and its listing shows 120 minutes for a vertical wall exposed from either side. The formula gives 2 hours. The penetration register shows one cable opening from last month without a seal record.",
+        "Wording of a good answer: 'The wall type is a tested assembly rated 120 minutes, which is 2 hours, as the fire strategy requires (wall schedule; assembly listing). One cable opening made last month has no seal record in the penetration register, so I cannot say the wall performs as tested today. The opening needs a tested detail and acceptance by the authority.'",
+        "Wording when the assembly is missing: 'The drawing notes a two-hour corridor wall but names no tested assembly, and the file holds only the board's data sheet. That does not support a rating. The architect or the drywall contractor should have the assembly reference; the answer waits for it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fire_protection_rating_hours",
+          "inputs": {
+            "rating_minutes": 120
+          },
+          "expected": 2
+        },
+        {
+          "formula": "enterprise.fire_protection_rating_hours",
+          "inputs": {
+            "rating_minutes": 45
+          },
+          "expected": 0.75
+        }
+      ],
+      "source": "Domain sheet, Fire Protection and Firefighting Systems: tested-assembly, unit and range rules. Worked numbers are made up."
+    },
+    {
+      "name": "fire_protection_impairment",
+      "purpose": "Taking a fire system out of service or running with one impaired: valve closure, fire watch, hot work, time limits, decisions",
+      "when_to_use": "Questions about closing a valve, disabling a detection zone, a pump out of service, a fire watch, hot work with impaired protection, or how long an impairment has run",
+      "steps": [
+        "Know what you may not decide. Closing a valve and accepting a fire watch as enough belong to the fire watch supervisor or whoever the site's authority matrix names. Nothing you say may permit an impairment, hot work or occupancy. Prepare the facts so that person can decide quickly.",
+        "Read the impairment log for what is open now: system, zone, reason, start time, who authorised it, compensating measures, planned return. A second impairment on top of an open one is a different risk from the first alone, so list all that touch the same area.",
+        "Find the site's rule for this kind of impairment (valve closed, system drained, pump out, zone disabled, panel bypassed, fire stopping open, escape route obstructed): who authorises, the longest time allowed, and the compensating measures that are mandatory. If the rule is not on file, ask who holds the impairment programme. Do not supply a customary number of hours, because people will plan to it.",
+        "Work out how long it has run with enterprise.fire_protection_elapsed_minutes and compare that with the authorised time. Running past the authorised time is itself something to report at once to the person who authorised it, since the measures were agreed for a shorter exposure.",
+        "Check the practical side: is the impaired system tagged as the site requires, and have the facility, the insurer, the authority and the fire brigade been told where the procedure asks for it? Has the shift or contractor handover passed it on? Many overruns begin at a handover.",
+        "For a fire watch, find when it is required, what the watch actually does, the patrol frequency, training and equipment, and the patrol records so far. Report gaps in the patrol record plainly. Whether the watch is sufficient stays with the fire watch supervisor.",
+        "Lay out the options the site recognises: continue with a fire watch, continue partly, restrict the area, stop hot work, reduce occupancy, evacuate, temporary protection, or put off the repair. For each give what would make it impossible, not just expensive, from the site's own rules, and any limit the site never trades. Use the site's own order of priorities; ask for it if you cannot find it.",
+        "During construction or renovation, find what governs partial protection: the construction fire safety plan, the impairment programme or the phased handover, and who holds it. Protection that has not been handed over is not protection to count on.",
+        "For cost, list the site's own figures with source and date: fire watch per hour, insurance loading, suspended cover, stopped operations, hot work stop, withdrawn occupancy, emergency callout. Never let the cost comparison stand as the reason to accept an impairment.",
+        "Worked chain, all numbers made up. Question: 'Can we leave the zone 4 valve shut until morning?' The log shows it closed at 22:00 yesterday, authorised for 8 hours with a fire watch. It is now 06:30, one midnight later, so the formula gives 510 minutes, against 480 authorised.",
+        "Wording of a good answer: 'That is for the fire watch supervisor to decide, and it needs deciding now: the zone 4 valve has been shut for 510 minutes against the 480 authorised (impairment log). The log shows no extension, and the last patrol entry is 05:00. Before deciding they will want the repair status, a patrol record with no gaps, and confirmation that nobody plans hot work in zone 4.'",
+        "Wording when the rule is missing: 'I can tell you the valve has been shut for 510 minutes, but I have found no authorised duration for this impairment. Whoever runs the impairment programme must supply it. Until then please treat it as not authorised to continue and call the fire watch supervisor.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fire_protection_elapsed_minutes",
+          "inputs": {
+            "days_between": 1,
+            "start_hour": 22,
+            "start_minute": 0,
+            "end_hour": 6,
+            "end_minute": 30
+          },
+          "expected": 510
+        },
+        {
+          "formula": "enterprise.fire_protection_elapsed_minutes",
+          "inputs": {
+            "days_between": 0,
+            "start_hour": 9,
+            "start_minute": 15,
+            "end_hour": 13,
+            "end_minute": 0
+          },
+          "expected": 225
+        }
+      ],
+      "source": "Domain sheet, Fire Protection and Firefighting Systems: impairment, fire watch and authority questions. Worked numbers are made up."
+    },
+    {
+      "name": "fire_protection_testing",
+      "purpose": "Commissioning, integrated tests, inspection and maintenance of fire systems: what is proven, overdue or open before occupancy",
+      "when_to_use": "Questions about acceptance tests, cause and effect, inspection intervals, failed tests, whether something will pass, or occupying before testing",
+      "steps": [
+        "Two questions are never yours to answer. 'Will this pass' and 'can we occupy before testing' belong to the authority having jurisdiction. Say what is proven, what is open and who decides, without a forecast.",
+        "List the tests that apply and find each record: hydrostatic, flushing, main drain, pump acceptance, trip test, room integrity, cause and effect, integrated test, smoke control, fire stopping. For each, look for the acceptance criteria, the result, the date, the witness and where the record lives. A result without its criteria or its witness is incomplete.",
+        "Only an as-tested record proves behaviour. The design intent, the sequence of operations and the as-designed cause and effect matrix say what should happen. A matrix that worked on paper and failed at the integrated test is a well-known surprise, because the interfaces between trades are where it breaks.",
+        "For systems that must work together (detection with dampers, lifts, pressurisation, plant shutdown and door release) find who owns the cause and effect matrix and which revision was tested. If the matrix, the panel programme or the layout changed after the test, the affected lines count as untested.",
+        "For routine inspection, testing and maintenance, take the interval from the site's own schedule and the last date from the signed record. Call enterprise.fire_protection_days_overdue. If no interval is on file, ask for it and do not quote a customary one: the interval depends on the adopted code edition, the insurer and the system.",
+        "On a failed test, find out how the site classes it (impairment, deficiency or non-conformity), who has to be told and within what time. A failure that takes a system out of service goes into the impairment log straight away, since from then on the area is not covered.",
+        "If a witnessed test and the design disagree, report the test result as what the system does and the design as what it should do, and pass the difference to the engineer of record. Do not average them or explain them away.",
+        "If money is asked about, use the site's own records for a failed inspection, a late certificate of occupancy or an unwanted activation, each with source and date. Do not offer a typical figure from memory.",
+        "Worked chain, all numbers made up. Question: 'Is the fire pump test up to date?' The maintenance schedule gives an interval of 90 days. The last signed record is 100 days old. The formula gives 10 days overdue. The impairment log shows no open entry for the pump.",
+        "Wording of a good answer: 'No, it is 10 days overdue: last tested 100 days ago against the site's interval of 90 days (maintenance schedule; signed test record). No impairment is open on the pump, but that does not prove it would perform. The maintenance lead should set a date and tell whoever the overdue procedure names.'",
+        "Wording when a record is missing: 'Three of the four integrated tests have signed records. I found none for the smoke control test. The commissioning manager should know whether it was done. Until the record appears I would treat it as not done, and occupancy remains the authority's decision.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fire_protection_days_overdue",
+          "inputs": {
+            "days_since_last": 100,
+            "interval_days": 90
+          },
+          "expected": 10
+        },
+        {
+          "formula": "enterprise.fire_protection_days_overdue",
+          "inputs": {
+            "days_since_last": 20,
+            "interval_days": 30
+          },
+          "expected": -10
+        }
+      ],
+      "source": "Domain sheet, Fire Protection and Firefighting Systems: commissioning, inspection and test evidence questions. Worked numbers are made up."
+    },
+    {
+      "name": "fire_protection_escape_and_strategy",
+      "purpose": "Escape provisions, the fire strategy and its assumptions, firefighting access, and which document wins when they conflict",
+      "when_to_use": "Questions about occupant load, exits, travel distance, escape time margins, fire engineered solutions, firefighting access, code editions or conflicting fire requirements",
+      "steps": [
+        "Find the approved fire strategy for this building and its revision, and whether the building relies on prescriptive rules or on a fire engineered solution. This decides what you may compare against: in an engineered building the code table may not be the criterion at all.",
+        "For escape, collect from the approved calculation: occupant load, exit capacity, number and width of exits, common path and total travel distance, dead ends, stair capacity, refuge areas and assisted evacuation, and who owns each calculation. These are cited exactly or left open. Never estimate them from a floor plan, because people's lives rest on them.",
+        "For an engineered solution, find the accepted margin between available and required safe escape time, the tenability criteria, and who approved both. Call enterprise.fire_protection_escape_time_margin with times from the same scenario. Mixing the best case for one with another scenario for the other gives a false comfort.",
+        "List what the strategy assumes must stay true for the life of the building: use, occupant numbers, fire load, open layouts, working smoke control. Compare each with the as-built and the change record. A later change that nobody linked back to the strategy is the usual way it fails. If an assumption no longer holds, say so first, and name the fire engineer and the authority as the ones to act.",
+        "Check firefighting provisions the same way: access roads, hardstanding, risers, firefighting shafts and lifts, hydrant proximity. Later works, parking and landscaping often take these away, so look for a recent survey and not only the original drawing.",
+        "Find which code edition the building was approved under and which applies to the modification now being asked about. They can differ, and a figure from one does not move to the other. Note any variance or condition the authority granted, since conditions stay attached to the approval.",
+        "When sources conflict, give each requirement with its source and look for the site's own order of precedence among: national regulation or building code, the authority's approval and conditions, adopted code edition, insurer standard, approved fire strategy, approved drawings, manufacturer listing and tested assembly, specification, operation and maintenance manual, site instruction. That order is the site's to confirm. If it is not recorded, do not rank them yourself; ask the engineer of record.",
+        "Treat these conflicts as open until somebody competent decides: insurer stricter than code (one may govern by contract, the other by law), drawing against as-built, performance-based against prescriptive, two code editions. If your own working gives two values for one thing, stop and show both.",
+        "When only part of the evidence is there, say which part. Cite a document by title, revision and page, so the next person can check it. Do not fill an escape figure from a similar building.",
+        "Worked chain, all numbers made up. Question: 'Is there still margin in the atrium evacuation after the new cafe?' The approved fire strategy gives 12 minutes available and 7 minutes required for the atrium scenario, so the formula gives 5 minutes. The accepted minimum there is 4 minutes. The change record shows the cafe added seating for people the occupant load did not count.",
+        "Wording of a good answer: 'The approved strategy had 5 minutes in hand (12 available, 7 required) against an accepted minimum of 4. That calculation came before the cafe, whose seating is not in its occupant load, so I cannot say the margin still exists. The fire engineer needs to rerun the scenario with the new numbers, and the authority should be told that the assumption changed.'",
+        "Wording when a fact is missing: 'I found the travel distance on the plan but not the edition the building was approved under, nor any variance. Without those I cannot say which limit applies. The authority's approval letter should state both.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fire_protection_escape_time_margin",
+          "inputs": {
+            "available_safe_time": 12,
+            "required_safe_time": 7
+          },
+          "expected": 5
+        },
+        {
+          "formula": "enterprise.fire_protection_escape_time_margin",
+          "inputs": {
+            "available_safe_time": 9.5,
+            "required_safe_time": 10
+          },
+          "expected": -0.5
+        }
+      ],
+      "source": "Domain sheet, Fire Protection and Firefighting Systems: life safety, fire strategy and precedence questions. Worked numbers are made up."
+    }
+  ]
+}

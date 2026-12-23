@@ -1,0 +1,18 @@
+{
+  "schema": "store_pack.v1",
+  "id": "teaching_datacentre",
+  "type": "pack",
+  "name": "Teaching: data centres",
+  "version": "1.0.0",
+  "description": "What an AI assistant for data centres has to know, as teaching: load, redundancy, power and cooling, tests, energy figures, changes on a live site. 8 methods in plain steps and 6 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no site's figures: each one is read from the customer's own files, or asked for.",
+  "author": "Cerebrum Team",
+  "tags": [
+    "teaching",
+    "assistant",
+    "knowledge",
+    "datacentre"
+  ],
+  "teaching": "teaching.json",
+  "for_block": "kernel_harness",
+  "publisher_id": "cerebrum_platform"
+}

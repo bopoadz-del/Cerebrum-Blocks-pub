@@ -1,0 +1,18 @@
+{
+  "schema": "store_pack.v1",
+  "id": "teaching_fm",
+  "type": "pack",
+  "name": "Teaching: facilities management",
+  "version": "1.0.0",
+  "description": "What an AI assistant for facilities management has to know, as teaching: asset condition, response times, planned and reactive work, compliance, contracts. 8 methods in plain steps and 6 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no site's figures: each one is read from the customer's own files, or asked for.",
+  "author": "Cerebrum Team",
+  "tags": [
+    "teaching",
+    "assistant",
+    "knowledge",
+    "fm"
+  ],
+  "teaching": "teaching.json",
+  "for_block": "kernel_harness",
+  "publisher_id": "cerebrum_platform"
+}

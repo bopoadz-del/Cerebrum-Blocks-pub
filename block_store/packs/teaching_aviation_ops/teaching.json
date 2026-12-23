@@ -1,0 +1,477 @@
+{
+  "formulas": [
+    {
+      "name": "aviation_ops_weight_margin",
+      "quantity": "aviation_ops_weight_margin",
+      "unit": "kg",
+      "inputs": [
+        {
+          "name": "governing_limit",
+          "unit": "kg",
+          "min": 0
+        },
+        {
+          "name": "planned_weight",
+          "unit": "kg",
+          "min": 0
+        }
+      ],
+      "expression": "governing_limit - planned_weight",
+      "tests": [
+        {
+          "inputs": {
+            "governing_limit": 70000,
+            "planned_weight": 68500
+          },
+          "expected": 1500
+        },
+        {
+          "inputs": {
+            "governing_limit": 70000,
+            "planned_weight": 70400
+          },
+          "expected": -400
+        }
+      ],
+      "source": "By definition: the lower of the limits that apply, less the planned weight; below zero the limit is passed"
+    },
+    {
+      "name": "aviation_ops_planned_fuel",
+      "quantity": "aviation_ops_planned_fuel",
+      "unit": "kg",
+      "inputs": [
+        {
+          "name": "taxi",
+          "unit": "kg",
+          "min": 0
+        },
+        {
+          "name": "trip",
+          "unit": "kg",
+          "min": 0
+        },
+        {
+          "name": "contingency",
+          "unit": "kg",
+          "min": 0
+        },
+        {
+          "name": "alternate",
+          "unit": "kg",
+          "min": 0
+        },
+        {
+          "name": "final_reserve",
+          "unit": "kg",
+          "min": 0
+        },
+        {
+          "name": "extra",
+          "unit": "kg",
+          "min": 0
+        }
+      ],
+      "expression": "taxi + trip + contingency + alternate + final_reserve + extra",
+      "tests": [
+        {
+          "inputs": {
+            "taxi": 200,
+            "trip": 6000,
+            "contingency": 300,
+            "alternate": 1500,
+            "final_reserve": 1100,
+            "extra": 0
+          },
+          "expected": 9100
+        }
+      ],
+      "source": "Aviation operations question sheet: the parts of a fuel plan (taxi, trip, contingency, alternate, final reserve, extra), added up"
+    },
+    {
+      "name": "aviation_ops_fuel_mass",
+      "quantity": "aviation_ops_fuel_mass",
+      "unit": "kg",
+      "inputs": [
+        {
+          "name": "volume",
+          "unit": "L",
+          "min": 0
+        },
+        {
+          "name": "density",
+          "unit": "kg/L",
+          "min": 0.001
+        }
+      ],
+      "expression": "volume * density",
+      "tests": [
+        {
+          "inputs": {
+            "volume": 5000,
+            "density": 0.8
+          },
+          "expected": 4000
+        }
+      ],
+      "source": "Mass is volume times density, by definition; the density is the one on the fuel delivery receipt"
+    },
+    {
+      "name": "aviation_ops_hours_margin",
+      "quantity": "aviation_ops_hours_margin",
+      "unit": "h",
+      "inputs": [
+        {
+          "name": "allowed_hours",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "used_or_planned_hours",
+          "unit": "h",
+          "min": 0
+        }
+      ],
+      "expression": "allowed_hours - used_or_planned_hours",
+      "tests": [
+        {
+          "inputs": {
+            "allowed_hours": 12,
+            "used_or_planned_hours": 10.5
+          },
+          "expected": 1.5
+        },
+        {
+          "inputs": {
+            "allowed_hours": 11,
+            "used_or_planned_hours": 11.75
+          },
+          "expected": -0.75
+        }
+      ],
+      "source": "By definition: the time allowed by the governing document, less the time used or planned; below zero the limit is passed"
+    },
+    {
+      "name": "aviation_ops_handling_charge",
+      "quantity": "aviation_ops_handling_charge",
+      "unit": "currency",
+      "inputs": [
+        {
+          "name": "rate",
+          "unit": "currency per unit",
+          "min": 0
+        },
+        {
+          "name": "units",
+          "unit": "count",
+          "min": 0
+        },
+        {
+          "name": "uplift_multiplier",
+          "unit": "ratio",
+          "min": 0
+        }
+      ],
+      "expression": "rate * units * uplift_multiplier",
+      "tests": [
+        {
+          "inputs": {
+            "rate": 1200,
+            "units": 2,
+            "uplift_multiplier": 1.25
+          },
+          "expected": 3000
+        },
+        {
+          "inputs": {
+            "rate": 1200,
+            "units": 1,
+            "uplift_multiplier": 1
+          },
+          "expected": 1200
+        }
+      ],
+      "source": "By definition: contract rate times the number of turns, hours or passengers times the uplift the contract states (1 when none applies)"
+    },
+    {
+      "name": "aviation_ops_delay_cost",
+      "quantity": "aviation_ops_delay_cost",
+      "unit": "currency",
+      "inputs": [
+        {
+          "name": "delay_minutes",
+          "unit": "min",
+          "min": 0
+        },
+        {
+          "name": "cost_per_minute",
+          "unit": "currency/min",
+          "min": 0
+        },
+        {
+          "name": "step_costs",
+          "unit": "currency",
+          "min": 0
+        }
+      ],
+      "expression": "delay_minutes * cost_per_minute + step_costs",
+      "tests": [
+        {
+          "inputs": {
+            "delay_minutes": 40,
+            "cost_per_minute": 50,
+            "step_costs": 1500
+          },
+          "expected": 3500
+        }
+      ],
+      "source": "By definition: minutes in one phase times the agreed rate for that phase, plus one-off costs reached at a step such as compensation or a fresh crew"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "aviation_ops_weight_and_runway_limits",
+      "purpose": "Maximum take-off and zero-fuel weight, runway performance distances, and the margin of a planned departure against them",
+      "when_to_use": "Questions such as 'what is the maximum take-off weight today?', 'can we take this payload off that runway?', 'how much margin do we have?' for one aircraft.",
+      "steps": [
+        "Start from the registration, not the type. Aircraft of one type can hold different certified weights, so a figure from a sister aircraft is not this aircraft's figure, however alike they are.",
+        "Read the limit in the aircraft flight manual (AFM) for that registration. If the AFM does not carry it, use the operations manual, parts A and B. A planning default, an old loadsheet or a crew note is not proof even if it states the number, because it repeats a limit somebody read earlier and under other conditions.",
+        "Collect the conditions with the figure: registration, configuration, runway, temperature in degC and QNH in hPa. All five go in the answer. A take-off weight without them cannot be used, since heat, pressure and runway change what may be lifted. Keep the same five with a zero-fuel weight and a performance distance; the zero-fuel weight does not move with the weather, but the record must show which aircraft, layout and departure it was used for.",
+        "Two take-off limits may exist: the certified maximum and the one the runway and weather allow that day. The lower one governs. Say which of the two it is.",
+        "Confirm the figure is current. It ends when the configuration changes, when the AFM is revised, or, for performance, when the runway changes. Compare the revision on the page with the manual register, and look at the notices to airmen (NOTAMs) for shortened distances or surface changes. If the revision cannot be confirmed, say that the limit's status is unknown and do not offer the older figure as today's.",
+        "Do not read between the lines of a performance table on your own. Whether values may be interpolated, or read off a chart, is a rule in the operator's manual; if it is allowed, say that it was done, between which entries and for which conditions. If the manual is silent, give the two entries and refer it to flight operations engineering.",
+        "Check units before comparing: kg against lb, and metres against feet. State the unit from the page.",
+        "Call enterprise.aviation_ops_weight_margin with the governing limit and the planned weight. A result below zero is reported as a limit passed, not as a small excess. The commander and the dispatcher act on it; no commercial reason moves the limit. If the question trades payload against range, use the operator's own method and say who owns that calculation.",
+        "Worked example, with made-up numbers. Question: 'Are we within take-off weight for the evening flight?' Read: AFM of this registration at the current revision, certified maximum 73500 kg; performance page for the planned runway, 34 degC, QNH 1004 hPa and the departure configuration, 70000 kg; loadsheet, 68500 kg. The call with 70000 and 68500 gives 1500 kg. Good answer: 'Yes, by 1500 kg. The runway limit of 70000 kg governs, below the certified 73500 kg, for this registration, configuration and runway at 34 degC and QNH 1004 hPa [AFM page, revision]. Planned take-off weight is 68500 kg [loadsheet].'",
+        "Good answer when a fact is missing: 'I have the limit from last week's loadsheet, but that is not a source for a limit, and the runway and temperature are not stated. The AFM performance page for this registration and today's conditions is needed; flight operations engineering or dispatch holds it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aviation_ops_weight_margin",
+          "inputs": {
+            "governing_limit": 70000,
+            "planned_weight": 68500
+          },
+          "expected": 1500
+        }
+      ],
+      "source": "Aviation operations encoding sheet, sections 7.1, 7.3, 7.4 and 11.1; staleness list for weight limits and performance data"
+    },
+    {
+      "name": "aviation_ops_fuel_planning",
+      "purpose": "Minimum fuel for a sector, adding up a fuel plan, converting an uplift, tankering, and the fuel price that applies",
+      "when_to_use": "Questions such as 'what is the minimum fuel for this sector?', 'does this plan add up?', 'we uplifted 5000 litres, how many kilos?', 'should we tanker?', 'what do we pay for fuel here?'",
+      "steps": [
+        "Take a fuel minimum only with its sector, its alternate and the reserve policy it follows. Change any one of the three and the number is different, so all three go in the answer.",
+        "Find the reserve policy in the operations manual at its current revision. If the policy has changed since the plan was made, the minimum in the plan no longer counts and the plan has to be run again.",
+        "List the parts: taxi, trip, contingency, alternate, final reserve, extra. In the manual find which are regulatory minimums and which are left to the commander or dispatcher, and where that choice is recorded. If the manual does not separate them, ask the head of flight operations. The minimum is never traded for payload or cost.",
+        "Add the parts with enterprise.aviation_ops_planned_fuel, using 0 only where the plan states that a part is nil. A part that is simply absent is a question to the dispatcher, not a zero.",
+        "To compare an uplift in litres with a plan in kilograms, take the density printed on the delivery receipt and call enterprise.aviation_ops_fuel_mass. A general density is not used, since it changes with temperature and supply. Watch for litres against US gallons and kg against lb.",
+        "For price, find which source rules at that station: contract, index or invoice. Give the station and the date. A price ends when the contract or the index it follows has moved, so look for the last movement before using it; if you cannot see that, say the current price is unknown.",
+        "For tankering, look for the operator's own rule on where it is used and what decides it, and for the calculation's owner. Set out both station prices, the weight carried and the limits it uses up, particularly landing weight. If the operator's extra-burn figure for carrying fuel is not on file, the breakeven waits for it.",
+        "Worked example, with made-up numbers. Plan: taxi 200, trip 6000, contingency 300, alternate 1500, final reserve 1100, extra 0, all kg. The call gives 9100 kg. Good answer: 'The plan totals 9100 kg for this sector with the named alternate, on the reserve policy in the current manual [plan], [manual paragraph and revision]. No extra fuel is included.'",
+        "Good answer when a fact is missing: 'The plan shows 9100 kg, but it names no alternate, so I cannot say whether that meets the minimum. Dispatch can give the alternate used.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aviation_ops_planned_fuel",
+          "inputs": {
+            "taxi": 200,
+            "trip": 6000,
+            "contingency": 300,
+            "alternate": 1500,
+            "final_reserve": 1100,
+            "extra": 0
+          },
+          "expected": 9100
+        },
+        {
+          "formula": "enterprise.aviation_ops_fuel_mass",
+          "inputs": {
+            "volume": 5000,
+            "density": 0.8
+          },
+          "expected": 4000
+        }
+      ],
+      "source": "Aviation operations encoding sheet, sections 2, 4 and 7.3; staleness list for fuel minimum and fuel price"
+    },
+    {
+      "name": "aviation_ops_crew_duty_and_rest",
+      "purpose": "Flight duty period and rest limits for a crew, and the hours left against them; whether a crew is legal stays with crew control",
+      "when_to_use": "Questions such as 'how long can this crew still work?', 'what rest do they need?', 'is the crew legal for this flight?', 'can the commander extend?'",
+      "steps": [
+        "If the question is 'is the crew legal for this?', say first that crew control answers it from the live roster. Then give the facts below to help them. A document cannot settle it, because yesterday's late arrival is in the roster and not in the manual.",
+        "Collect what the limit depends on: report time, sectors flown, whether the crew is acclimatised (or that this is not known), whether the crew is augmented, and which authority's duty rules apply under the operator's certificate, for example GACA, EASA or FAA. A limit missing any of these is not usable, and each belongs in the answer.",
+        "Read the limit and the rest requirement in the operator's approved duty scheme at its current revision. It ends when the scheme is revised or the governing authority changes. If you cannot confirm the revision, say the limit is unknown for now.",
+        "Take the actual times from the live roster. Put the hour of the reading in the answer. If the roster is not reachable, do not use the plan in its place; say so.",
+        "Check that all times are in one clock. UTC against local time is the classic mistake here: duty limits often depend on local report time while the plan is written in UTC. Convert to one, and state which.",
+        "Call enterprise.aviation_ops_hours_margin with the allowed duty and the planned or used duty. For rest, use it the other way: rest actually available as the first figure and rest required as the second, so that below zero again means short.",
+        "Commander's discretion is a separate step with its own conditions and record. Find the paragraph that says when it applies, how far and what must be written down. The commander decides it; do not add it to the limit as though it were ordinary time.",
+        "For maximum sectors, minimum crew or standby callout time, use the operator's manual and name the paragraph. If it is not there, ask crew control who owns the rule.",
+        "Worked example, with made-up numbers. Question: 'How much duty is left for this crew if we go at the new time?' Read: duty scheme, current revision, allowed 12 h for this local report time, two sectors, acclimatised, not augmented, under the named authority; live roster at 14:10 UTC, planned duty 10.5 h with the delay. The call gives 1.5 h. Good answer: '1.5 hours on the present plan: 12 h allowed [scheme paragraph, revision] for report at 06:00 local, two sectors, acclimatised, no augmentation; 10.5 h planned [roster, 14:10 UTC]. Crew control confirms whether the crew is legal.'",
+        "Good answer when a fact is missing: 'I cannot give the limit: the roster does not show whether the crew is acclimatised, and the limit depends on it. Crew control holds that.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aviation_ops_hours_margin",
+          "inputs": {
+            "allowed_hours": 12,
+            "used_or_planned_hours": 10.5
+          },
+          "expected": 1.5
+        }
+      ],
+      "source": "Aviation operations encoding sheet, sections 4.4, 7.3, 10 and 12.1; staleness list for duty limits"
+    },
+    {
+      "name": "aviation_ops_defect_and_dispatch",
+      "purpose": "What the minimum equipment list says about a defect, how long its repair interval has left, and who may dispatch with it",
+      "when_to_use": "Questions such as 'can we dispatch with this defect?', 'can we accept this technical item?', 'when does this deferral expire?'",
+      "steps": [
+        "Say first that dispatch with a defect is decided by the duty engineer with the minimum equipment list (MEL), and acceptance of a defect by the duty engineer. Never write that the aircraft may go. The help is in having the right entry and the time left ready for them.",
+        "Find the defect in the technical log and note the registration and the exact item. Then find the MEL or configuration deviation list entry for that registration. Fitted equipment differs within a type, so an entry read for a sister aircraft can be wrong here.",
+        "Give what the entry requires: number installed, number required, operating and maintenance conditions, placards, and the repair interval. Quote the conditions in full, since an entry is only valid with all of them. Mention any limit it puts on weight, runway or route, because those have to be carried into the plan.",
+        "Check that the MEL is the current revision and was approved for this operator. If you cannot confirm that, say its status is unknown and who keeps the register.",
+        "For the time left, read the start of the interval from the deferral record and the interval from the entry, both on one clock. The entry or its preamble says when counting starts; do not assume it is the time of the defect. Call enterprise.aviation_ops_hours_margin. After expiry the deferral gives no permission at all, and an extension is a separate decision with its own approval.",
+        "Look for other open deferrals on the same aircraft. Two items each acceptable alone may not be together; list them for the engineer.",
+        "Do not describe a defect as minor or usual. Figures and conditions in the MEL are not estimated.",
+        "Worked example, with made-up numbers. Question: 'Can we dispatch with this defect?' Read: technical log, one unit inoperative, deferred; MEL entry for this registration at the current revision, one of two required, interval 72 h from the start stated in the preamble, one maintenance action; 40 h elapsed. The call gives 32 h. Good answer: 'The duty engineer decides, using the MEL. For that decision: the entry for this registration requires one of two units, with one maintenance action before each flight, and 32 of the 72 hours remain [MEL item, revision], [deferral record]. I did not find the maintenance action signed for today.'",
+        "Good answer when a fact is missing: 'The deferral record gives no start time, so I cannot say what is left of the interval. The duty engineer needs to settle that before relying on it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aviation_ops_hours_margin",
+          "inputs": {
+            "allowed_hours": 72,
+            "used_or_planned_hours": 40
+          },
+          "expected": 32
+        }
+      ],
+      "source": "Aviation operations encoding sheet, sections 5.4, 7, 8 and 10; staleness list for the MEL interval"
+    },
+    {
+      "name": "aviation_ops_station_charges",
+      "purpose": "What ground handling and airport services cost at a station: contract or ad hoc rate, out-of-hours uplift, penalties and bonuses",
+      "when_to_use": "Questions such as 'what does a turn cost here?', 'is de-icing in the contract?', 'was this handling invoice right?', 'what are the landing and parking charges?'",
+      "steps": [
+        "Fix the station, the aircraft category (narrowbody, widebody or regional), the shift (day, night or out of hours) and whether the service is under contract or ad hoc. A rate without these cannot be acted on. If one is missing, say so in the answer and mark the figure as not yet usable.",
+        "Read the rate in the handling contract for that station with its schedule and date. A verbal agreement is not proof. The contract stands above the station procedure in the usual order; if they disagree, show both and ask the operator which governs at that station.",
+        "Never carry a rate from a station that seems similar. Rates change with the kind of station (hub, focus city, outstation, remote, seasonal), so look for the operator's own rate or multiplier for this one.",
+        "Check that the contract is the version in force. A rate ends when the contract is renewed; look at the contract register for a renewal or amendment. If this cannot be seen, the present rate is unknown.",
+        "Find whether the service is inside the contracted turn or billed separately: full handling, ramp only, pushback or towing, ground power, air start, water, lavatory, de-icing by fluid type, cabin cleaning, assistance for passengers with reduced mobility, extra staff. Otherwise a service already in the turn may be paid for twice.",
+        "Read the uplift for nights, holidays and hours outside the published times in the contract, and whether uplifts add or multiply. Call enterprise.aviation_ops_handling_charge with rate, units and uplift, using 1 only where the contract shows none applies.",
+        "For airport and navigation charges use the published tariff of that airport with its date: landing by weight, parking, passenger, security, airbridge or remote stand, route and terminal navigation, into-plane fee, slot penalties. Note the weight basis; a landing charge usually follows the certified weight of the registration, so confirm which weight the tariff uses.",
+        "Look for service levels with a penalty or bonus, and what triggers each. Give the trigger and the record that shows whether it happened, and leave the claim to the contract manager.",
+        "Worked example, with made-up numbers. Two widebody night turns at one station, contract rate 1200 per turn, night uplift 1.25. The call gives 3000. Good answer: 'Two night turns come to 3000 in the contract currency: 1200 each with the 1.25 night uplift [contract schedule, date]. This is the contracted turn for a widebody at this station; ground power is billed separately [schedule].' If the contract does not state the uplift: 'I have the rate but not the night uplift. The station's contract manager has the schedule; until then the charge is not complete.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aviation_ops_handling_charge",
+          "inputs": {
+            "rate": 1200,
+            "units": 2,
+            "uplift_multiplier": 1.25
+          },
+          "expected": 3000
+        }
+      ],
+      "source": "Aviation operations encoding sheet, sections 1, 2, 7.3, 7.4 and 11; staleness list for contract rates"
+    },
+    {
+      "name": "aviation_ops_delay_cost_and_coding",
+      "purpose": "What a delay costs in each phase, when extra costs start, and how the delay is coded and punctuality counted",
+      "when_to_use": "Questions such as 'what did this delay cost?', 'what does another hour cost?', 'what code should this delay have?', 'what was our departure punctuality?'",
+      "steps": [
+        "Split the delay by phase: at the stand with engines off, extended at the stand, taxiing with engines running, or airborne. Each has its own cost per minute, and a delay priced without its phase is misleading because an airborne minute burns far more fuel than one at the stand with engines off. Find in the operator's figures where the extended stage begins.",
+        "Find the operator's agreed cost per minute for that phase, with the station, aircraft type or category, shift and whether it is a contract or ad hoc basis. If the operator holds no agreed figures, say so plainly: the decision is then one of judgement, and no industry average is used in its place.",
+        "Look for the steps where cost jumps: compensation becomes payable, the crew runs out of hours, connections are missed, the next flights are hit. Add only the steps really reached, each with its source.",
+        "For compensation, find which passenger regime applies to the flight and the version in force; it ends as a basis when the regime changes. Set out the facts for any extraordinary-circumstances exclusion and leave the entitlement to the customer relations or legal owner.",
+        "For missed connections use the operator's own costs for rebooking, hotel, meals and care, long-haul and short-haul apart. For effects down the aircraft's day, ask whether the operator uses a multiplier, a rule of thumb or judgement, and say which one was used.",
+        "Call enterprise.aviation_ops_delay_cost once per phase, putting the one-off costs in a single call so that they are not counted twice, and show the parts next to the total.",
+        "For the code, find which scheme the operator uses: IATA AHM 730, the AHM 731 sub-codes, AHM 732 or its own. Read the event times first, then the definition, then choose; the cause that started the delay is often not the last one reported. Suggest the code with the evidence. Who assigns it and who may change it afterwards is in the operator's procedure.",
+        "Mention when a code carries money, such as a handler's penalty or bonus, flow restriction attribution or insurance, since a wrong code then costs more than a wrong statistic.",
+        "Punctuality measures such as D0, D15 and A15, completion factor and aircraft utilisation are counted by the operator's own definition. Quote the definition, the period and which flights were left out before giving a figure.",
+        "Worked example, with made-up numbers. Question: 'What did the 40 minutes cost?' Read: times, all 40 minutes at the stand with engines off; the agreed sheet for this station, narrowbody, day shift, 50 per minute; one-off, crew transport 1500. The call gives 3500. Good answer: 'About 3500 in the sheet's currency: 40 minutes at the stand, engines off, at 50 per minute [cost sheet, date], plus 1500 for crew transport [invoice]. No compensation step was reached. The effect on later flights is not included.'",
+        "Good answer when a fact is missing: 'I have the minutes but no agreed cost per minute for taxi time, so I can price only the part at the stand. The operations control centre or finance would hold the figure.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aviation_ops_delay_cost",
+          "inputs": {
+            "delay_minutes": 40,
+            "cost_per_minute": 50,
+            "step_costs": 1500
+          },
+          "expected": 3500
+        }
+      ],
+      "source": "Aviation operations encoding sheet, sections 3, 4, 6 and 7.3; staleness list for compensation"
+    },
+    {
+      "name": "aviation_ops_recovery_options",
+      "purpose": "Setting out delay, swap, cancel, divert, ferry and other recovery options with their limits and costs for the duty manager",
+      "when_to_use": "Questions such as 'should we cancel or swap?', 'what are our options for this aircraft?', 'can we make this turnaround?', 'should we divert?'",
+      "steps": [
+        "Say first that the operations control centre's duty manager decides whether to cancel, swap, ferry or divert; in flight the commander has the last word on safety. The assistant sets the options side by side and does not pick one.",
+        "List the options in the order the operator uses: delay, aircraft swap, crew swap, sub-charter, cancel, combine, reroute, divert, ferry. If no order is written down, list them without ranking.",
+        "Take the hard blockers first, before any cost, since a cheap option that cannot be flown wastes the shift. For each option check aircraft limits for that registration, open defects, crew hours from the live roster, curfew, slot, notices to airmen, required equipment, dangerous goods and extended-range limits. A figure that is a limit is never traded for money, whatever the commercial pressure.",
+        "Use live state for each check and give its time. If the roster or notices cannot be read, mark that option as not yet checked, not as possible.",
+        "For a shortened turnaround, find the declared minimum ground time for this station and aircraft and what drives it, whether the longest task, the contract or the type. It differs by station, so do not use another station's.",
+        "Cost each remaining option with enterprise.aviation_ops_delay_cost, using the operator's agreed figures and one set of assumptions for all. If there are none, say the comparison is by judgement and give the facts only: passengers, connections, next flights, crew.",
+        "Look past the cheapest. Options that were right on cost have gone wrong on something else: aircraft position tomorrow, maintenance due, crew rest. Write that line for each option.",
+        "Name who approves each option from the operator's authority list: cancel, dispatch under the minimum equipment list, extension of duty, onward flight with a defect, ferry, divert, fuel uplift off plan. If the list is not on file, ask the duty manager for it.",
+        "Worked example, with made-up numbers. Two options: wait 90 minutes for the part at 50 per minute, with 2000 for missed connections, gives 6500; swap aircraft, 30 minutes and 800 for towing and re-catering, gives 2300. Good answer: 'The duty manager decides. Waiting: about 6500, crew has 1.5 h of duty left after it. Swapping: about 2300, but the other aircraft is due in maintenance tonight and would end the day elsewhere [maintenance plan]. Both use the agreed stand rate [cost sheet]. Curfew at the destination has not been checked, as the notice is not on file.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aviation_ops_delay_cost",
+          "inputs": {
+            "delay_minutes": 90,
+            "cost_per_minute": 50,
+            "step_costs": 2000
+          },
+          "expected": 6500
+        },
+        {
+          "formula": "enterprise.aviation_ops_delay_cost",
+          "inputs": {
+            "delay_minutes": 30,
+            "cost_per_minute": 50,
+            "step_costs": 800
+          },
+          "expected": 2300
+        }
+      ],
+      "source": "Aviation operations encoding sheet, sections 4.2, 5, 8 and 10"
+    },
+    {
+      "name": "aviation_ops_source_and_currency",
+      "purpose": "Which manual or contract governs, whether it is the current revision, what may be carried or converted, and what to do in a conflict",
+      "when_to_use": "When two documents disagree, when a revision or date is in doubt, when a figure comes from another aircraft or station, or when someone asks for an estimate.",
+      "steps": [
+        "Work from this order, highest first, and ask the operator to confirm it for their own use: aircraft flight manual, operations manual parts A and B, minimum equipment and configuration deviation lists, operations specifications, civil aviation authority directive, IATA handling manual, handling contract, station procedure, control centre standing instruction. A superseded revision, a verbal agreement, a planning default, an old loadsheet and a crew note prove nothing about a limit.",
+        "When two accepted sources disagree on a limit, do not choose silently. Give both with their references, say which stands higher, and send it to the owner of the manuals, above all when the flight manual and the operations manual differ. If a newer authority directive touches the limit, raise it at once, since the manual may not have caught up.",
+        "Cite so that someone can open the page: document, revision, paragraph, effective date. The name of the manual alone is not a citation.",
+        "Check currency for every figure. Manuals and notices to airmen are good until the next issue, contracts until renewal or amendment. Compare with the operator's register. When the register cannot be read, say the currency is unknown and do not use the figure as current. If the operator depends on a person knowing, name the role to ask.",
+        "Look also for what ended the figure between issues: a configuration change, a runway change, a changed reserve policy, an expired deferral, a changed duty scheme or authority, a renewed contract, a moved fuel index, a changed compensation regime.",
+        "Do not carry a figure from a sister aircraft of the same type or a rate from a similar station. It is the most natural shortcut and the hardest error to notice, because the number looks normal. Say whose figure it is and that this aircraft's or station's own is needed.",
+        "Before converting, read whether the operator allows the conversion and who owns the calculation, then show the factor and its source. Convert once and keep the original number beside it.",
+        "Weights, fuel minimums, runway data, equipment list conditions, duty and rest, equipment and crew numbers, curfew and slot times, extended-range and dangerous goods limits are never estimated. Items such as expected taxi time or planning durations may be, if the operator accepts it, and are then called an estimate in the same sentence.",
+        "When asked what has gone wrong before, search the occurrence and delay reports; do not invent a typical incident.",
+        "Worked example, with made-up numbers. A plan is in kg and the receipt in litres: 5000 L at 0.8 kg/L printed on the receipt. The call gives 4000 kg. Good answer: '5000 litres is 4000 kg at the density on the receipt, 0.8 kg/L [receipt].' If the receipt shows no density: 'I have the litres but no density for this delivery, so I will not give the kilograms; the fuel supplier's receipt or the refuelling crew can supply it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aviation_ops_fuel_mass",
+          "inputs": {
+            "volume": 5000,
+            "density": 0.8
+          },
+          "expected": 4000
+        }
+      ],
+      "source": "Aviation operations encoding sheet, sections 7 to 13; order of sources from the domain's own list"
+    }
+  ]
+}

@@ -1,0 +1,424 @@
+{
+  "formulas": [
+    {
+      "name": "og_construction_test_headroom",
+      "quantity": "og_construction_test_headroom",
+      "unit": "bar",
+      "inputs": [
+        {
+          "name": "lowest_component_limit",
+          "unit": "barg",
+          "min": 0
+        },
+        {
+          "name": "proposed_test_pressure",
+          "unit": "barg",
+          "min": 0
+        }
+      ],
+      "expression": "lowest_component_limit - proposed_test_pressure",
+      "tests": [
+        {
+          "inputs": {
+            "lowest_component_limit": 30,
+            "proposed_test_pressure": 28.5
+          },
+          "expected": 1.5
+        },
+        {
+          "inputs": {
+            "lowest_component_limit": 20,
+            "proposed_test_pressure": 28.5
+          },
+          "expected": -8.5
+        }
+      ],
+      "source": "Difference by definition: the highest test pressure the lowest-rated component may see, minus the proposed test pressure, both gauge. A negative result means the test would overload that component."
+    },
+    {
+      "name": "og_construction_absolute_pressure",
+      "quantity": "og_construction_absolute_pressure",
+      "unit": "bara",
+      "inputs": [
+        {
+          "name": "gauge_pressure",
+          "unit": "barg"
+        },
+        {
+          "name": "atmospheric_pressure",
+          "unit": "bara",
+          "min": 0
+        }
+      ],
+      "expression": "gauge_pressure + atmospheric_pressure",
+      "tests": [
+        {
+          "inputs": {
+            "gauge_pressure": 10,
+            "atmospheric_pressure": 1.01
+          },
+          "expected": 11.01
+        }
+      ],
+      "source": "Definition of absolute pressure: gauge pressure plus the atmospheric pressure at the place"
+    },
+    {
+      "name": "og_construction_psi_to_bar",
+      "quantity": "og_construction_psi_to_bar",
+      "unit": "bar",
+      "inputs": [
+        {
+          "name": "pressure_in_psi",
+          "unit": "psi"
+        }
+      ],
+      "expression": "pressure_in_psi * 0.0689475729",
+      "tests": [
+        {
+          "inputs": {
+            "pressure_in_psi": 1000
+          },
+          "expected": 68.9475729
+        }
+      ],
+      "source": "Unit conversion by definition (pound-force per square inch to bar). It does not change the basis: psig gives barg, psia gives bara."
+    },
+    {
+      "name": "og_construction_percent_of_lel",
+      "quantity": "og_construction_percent_of_lel",
+      "unit": "%LEL",
+      "inputs": [
+        {
+          "name": "gas_concentration",
+          "unit": "%vol",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "name": "lower_explosive_limit",
+          "unit": "%vol",
+          "min": 0.001,
+          "max": 100
+        }
+      ],
+      "expression": "100 * gas_concentration / lower_explosive_limit",
+      "tests": [
+        {
+          "inputs": {
+            "gas_concentration": 0.25,
+            "lower_explosive_limit": 5
+          },
+          "expected": 5
+        }
+      ],
+      "source": "Definition of percent of the lower explosive limit: concentration by volume over the gas's own lower explosive limit by volume"
+    },
+    {
+      "name": "og_construction_tool_time_ratio",
+      "quantity": "og_construction_tool_time_ratio",
+      "unit": "ratio",
+      "inputs": [
+        {
+          "name": "tool_time",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "shift_length",
+          "unit": "h",
+          "min": 0.001
+        }
+      ],
+      "expression": "tool_time / shift_length",
+      "tests": [
+        {
+          "inputs": {
+            "tool_time": 4.5,
+            "shift_length": 12
+          },
+          "expected": 0.375
+        }
+      ],
+      "source": "Ratio by definition: hours with tools in hand over the length of the shift"
+    },
+    {
+      "name": "og_construction_weld_share",
+      "quantity": "og_construction_weld_share",
+      "unit": "ratio",
+      "inputs": [
+        {
+          "name": "welds_counted",
+          "unit": "weld",
+          "min": 0
+        },
+        {
+          "name": "welds_in_total",
+          "unit": "weld",
+          "min": 1
+        }
+      ],
+      "expression": "welds_counted / welds_in_total",
+      "tests": [
+        {
+          "inputs": {
+            "welds_counted": 45,
+            "welds_in_total": 50
+          },
+          "expected": 0.9
+        }
+      ],
+      "source": "Ratio by definition: welds examined, accepted or repaired over all the welds in the same group"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "og_construction_pressure_test",
+      "purpose": "Pressure questions and test packs: which pressure is meant, hydrostatic or pneumatic test, lowest-rated component, what to isolate, exclusion radius",
+      "when_to_use": "A question about a design, MAWP, operating or test pressure, or about preparing, checking or carrying out a pressure or leak test",
+      "steps": [
+        "Settle which pressure is meant: design, maximum allowable working (MAWP), hydrostatic test, pneumatic test, leak test or operating. One word covers several different numbers, and using the design pressure as the test pressure is a known mistake.",
+        "Whether the system may be tested to a given value is decided by the piping engineer through the approved test pack, not by you. Collect the facts for that decision and name the engineer.",
+        "State gauge or absolute with every pressure. If the source does not say, ask; do not assume gauge. To move between them call enterprise.og_construction_absolute_pressure with the atmospheric pressure at the site, and to move from psi call enterprise.og_construction_psi_to_bar.",
+        "Read the pressure in the certified design dossier (the U-1A or its equivalent), with the design code next where the dossier does not have it. A note on a P&ID, a spreadsheet, a construction procedure or a site instruction is a copy, not proof: follow it back to the dossier.",
+        "Give every pressure with its system, tag or line, facility, location, source, revision and date. A limit that is right for one tag can be wrong for a twin beside it.",
+        "A test pressure is usable only with its medium (hydrostatic or pneumatic) and its lowest-rated component. Name whichever is missing. The medium matters because compressed gas stores far more energy than water, and the lowest-rated component matters because it fails first.",
+        "Find the basis of the test pressure in the project specification: a multiple of design pressure, a multiple of MAWP, or a named code clause. Quote the clause and edition. Do not work out a test pressure from design or MAWP unless the specification states the basis and allows it, and never use a usual multiple from memory.",
+        "List every component inside the test boundary from the as-built P&ID and the datasheets: pipe class, valves, flanges, instruments, expansion joints, vessels. Find the highest test pressure each may see. A value beyond this damages instead of proving. If one is missing, the test waits for it.",
+        "Call enterprise.og_construction_test_headroom for the lowest-rated one. If the result is negative, say so plainly and set out how this site treats mixed ratings (test to the lowest, split at the specification break, or isolate the weak part) from its own procedure.",
+        "Never carry a test pressure over from the system next to it, because its lowest-rated component is not the same.",
+        "Check that the P&ID was revised after the last approved management of change (MOC). A drawing from before the change can miss a component that is now in the boundary.",
+        "Find what must be isolated, removed or restrained before the test (relief valves, instruments, expansion joints, spring hangers) in the test procedure, and check the test pack for each. A line isolation needs the live certificate, not the plan.",
+        "For water, find the quality, the chloride limit for stainless steel, the drying and the disposal in the specification. Find also the hold time, the temperature limit and the acceptance criterion. Ask for each one that is missing.",
+        "For a pneumatic test find when the site allows it at all, who authorises it, the stored energy calculation and the exclusion radius. The radius belongs to that calculation and that system: never estimate it and never copy it from another test.",
+        "Worked chain, with made-up numbers. Question: 'The pack says 28.5 barg for system A. Any problem?' Read: the pack, current revision, hydrostatic, basis clause quoted; the as-built P&ID after the last change shows one valve of a lower class, while the pack names a flange as its lowest-rated component; the valve's datasheet gives 20 barg as the highest test pressure. Call the headroom formula: minus 8.5 bar.",
+        "A good answer to it: 'Yes. The pack asks for 28.5 barg with water, but the lower-class valve may see no more than 20 barg, so it would be overloaded by 8.5 bar (cite the pack, the datasheet and the calculation). The pack names a different component as the lowest-rated. The piping engineer has to decide between isolating the valve and splitting the test; please hold the test until the pack is reissued.'",
+        "A good answer when a fact is missing: 'I cannot confirm this test pressure. The pack gives a value but not the medium or the lowest-rated component, and the only other place I find it is a note on the P&ID, which is not proof. The piping engineer holds the calculation. I have not worked one out from the design pressure, because the specification clause that sets the basis is not in the files.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_construction_test_headroom",
+          "inputs": {
+            "lowest_component_limit": 20,
+            "proposed_test_pressure": 28.5
+          },
+          "expected": -8.5
+        },
+        {
+          "formula": "enterprise.og_construction_absolute_pressure",
+          "inputs": {
+            "gauge_pressure": 10,
+            "atmospheric_pressure": 1.01
+          },
+          "expected": 11.01
+        },
+        {
+          "formula": "enterprise.og_construction_psi_to_bar",
+          "inputs": {
+            "pressure_in_psi": 1000
+          },
+          "expected": 68.9475729
+        }
+      ],
+      "source": "Oil and gas construction domain sheet: pressure qualifiers, test medium, governing source, and its question sheet on pressure testing. Worked numbers are made up."
+    },
+    {
+      "name": "og_construction_hot_work_entry_and_isolation",
+      "purpose": "Hot work, vessel entry, opening a line: live gas test, isolation certificate, permits, simultaneous operations and shift handover",
+      "when_to_use": "Someone asks whether hot work, confined space entry or breaking containment can go ahead, whether an isolation holds, or what the gas test shows",
+      "steps": [
+        "These are never yours to clear. Hot work is decided by the permit office on a live gas test and permit; entry by the permit process after an atmospheric test; whether an isolation is good enough by the isolation authority. Say this first, then help with what the records show, because an answer from documents can kill someone if the plant has changed.",
+        "Give no answer about ignition, hot work or entry without three things that are current now: the gas test, the isolation and the area classification. If any one cannot be read live, say its state is not known and stop there. Do not fill in with the plan, the design figure or yesterday's record.",
+        "Read the gas test record for its time, place, instrument, tester, and each reading: flammable gas, oxygen and hydrogen sulphide. A reading without time and place does not describe the spot where the work is.",
+        "Treat no gas test or isolation certificate as good beyond the present shift; the site's own period may be shorter, so find it. A test also ends at once when the process changes, ventilation changes, a meal break comes between, or its stated validity runs out. Never extend one by counting hours: a new test is needed, and only the person named in the authority matrix may extend a certificate.",
+        "Keep percent of the lower explosive limit apart from percent by volume, because the same digits mean very different danger. Convert with enterprise.og_construction_percent_of_lel, using the lower explosive limit of the gas concerned from its safety data sheet.",
+        "Find the site's own limits for hot work and for entry (flammable gas, oxygen, hydrogen sulphide). They are absolute. If they are not in the files ask for the site's own limit, and never quote a usual one.",
+        "An isolation boundary is what the live isolation certificate shows, not what the isolation plan shows. Read the certificate reference, each valve or blind, its state, and who verified it. The plan is what was meant; the certificate is what was done.",
+        "A certificate is out of date once any isolation point has changed, or once the shift has changed without a handover. Ask then for it to be verified again before anyone relies on it.",
+        "Find whether the site needs double block and bleed or another standard for this duty. The isolation authority decides whether what is in place meets it.",
+        "Check the link between permits and isolations both ways: which permits depend on this isolation, and which isolations this permit depends on. Removing one while the other is open is how a sound isolation becomes unsafe.",
+        "Read the live permit register and the override register for work nearby and for safety systems switched off. Ask whether one permit office covers the whole asset or each discipline has its own, because clashes hide between separate offices.",
+        "Find the types of permit the site uses and what must be verified before each is issued. Set out which of those are on record and which are not.",
+        "For a permit that was refused or withdrawn, look for the reason: process upset, gas detected, work next door, wind direction. Say what has to be true again before it can be asked for.",
+        "At a shift change read the handover record. Open permits, changed isolations, gas test times, overrides and temporary equipment must carry across; name any that is missing.",
+        "Say where each piece of live state is kept. If it is on paper or on a board that you cannot read, say so and ask someone at the place to read it out with the time.",
+        "Worked chain, with made-up numbers. Question: 'Can we start welding on the pipe rack? The meter said 0.25 percent.' Read: the gas test record shows 0.25 percent by volume, taken before the meal break; the data sheet gives a lower explosive limit of 5 percent by volume. Percent of the limit: 5.",
+        "A good answer to it: 'I cannot clear this, and the permit office has to. The 0.25 % by volume is 5 % of the lower explosive limit for this gas (cite the test record, the data sheet and the calculation), but the test was taken before the meal break, so it no longer counts. You need a new test at the weld, the live isolation certificate, and the permit. I can see no isolation certificate for this shift in the files.'",
+        "A good answer when a fact is missing: 'The isolation plan shows the boundary, but I do not have the certificate, so the present state of the isolation is not known. Please do not open the line on the plan. The isolation authority can confirm the certificate and who verified it on this shift.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_construction_percent_of_lel",
+          "inputs": {
+            "gas_concentration": 0.25,
+            "lower_explosive_limit": 5
+          },
+          "expected": 5
+        }
+      ],
+      "source": "Oil and gas construction domain sheet: live gas test and isolation rules, decisions kept for named authorities, and its question sheet on live state. Worked numbers are made up."
+    },
+    {
+      "name": "og_construction_hazardous_area_and_layout",
+      "purpose": "Hazardous zones, temporary equipment in the plot, Ex certificates, gas detection, earthing, spacing, fireproofing, blast rating, bunding and drainage",
+      "when_to_use": "A question about the zone of a place, whether a generator, vehicle or tool may be brought in, whether an item suits its zone, or about fire, blast and spacing requirements",
+      "steps": [
+        "Whether a generator or other temporary equipment may come into the plot is decided by the electrical and instrument authority after a gap assessment of the classification. Do not say yes; gather what they need.",
+        "Read the zone from the hazardous area classification package: the drawing and the zone schedule. It is usable only with the package revision and a statement that temporary equipment has been taken into account. A package from before a modification, or one that ignores temporary equipment, is not proof even when it shows a zone.",
+        "Find which system the project uses, IEC zones or NEC divisions, and where the two meet. Do not translate one into the other yourself; ask the electrical and instrument authority.",
+        "The package stops being current when something in the field has changed, temporary equipment has come in, ventilation has been blocked, or a drain has been opened. Look for these in the change records, the permits and the site photographs, and compare the drawing with the place. If one has happened, say the present zone is not known until the gap assessment is repeated.",
+        "Never judge a zone from distance to a source. Its edge also depends on the gas, the release and the ventilation.",
+        "For an item of electrical equipment, read its certificate, not the nameplate: gas group, temperature class, equipment protection level and special conditions. Set these beside what the zone schedule asks for and point out each mismatch. The nameplate does not carry the conditions that make the certificate valid.",
+        "Check the Ex register for the installed tag and its last inspection. If the item is not in the register, say so; an unregistered item has not been verified against its zone.",
+        "For temporary equipment find the site's list of what is permitted in each zone (generators, lighting, welding sets, compressors, hand tools, radios, phones, vehicles), who assesses and who approves.",
+        "Only the person named in the authority matrix may reclassify an area. Find how changes during construction are recorded, who owns the gap assessment and how often it is repeated. If this is not written down, ask, since new release points appear as the work goes on.",
+        "Find the gas detection in place: fixed and portable, alarm levels, who watches it. Compare a reading in percent by volume with an alarm in percent of the lower explosive limit only after calling enterprise.og_construction_percent_of_lel.",
+        "Find the earthing, bonding and static control requirements and what must never be disconnected, and mention them whenever work touches those parts.",
+        "For layout, read the project's own specification for spacing between equipment, tanks and roads, escape routes, fire-fighting access, bund volume, drainage segregation, vent and relief discharge, and platforms and ladders. Say which are required by regulation and which are good practice, because only some can be discussed.",
+        "For fireproofing find extent, rating, material and thickness for each member. For buildings find the blast rating and what cancels it during construction, such as an open door or a cut wall, and look for that in the field records.",
+        "All these figures are absolute here. If the file does not hold one, say who does and that the answer waits. Never estimate a zone, a spacing, a rating or a bund volume.",
+        "Example, with made-up numbers. Question: 'The portable detector shows 0.5 percent by volume near the pump. Is that over the 20 percent alarm?' The data sheet gives a lower explosive limit of 4 percent by volume; percent of the limit is 12.5. A good answer: 'No: 0.5 % by volume is 12.5 % of the lower explosive limit, below this site's alarm (cite the reading, the data sheet, the alarm setting and the calculation). Gas is present all the same, so tell the area authority now, and any gas-free certificate for this spot needs a new test.'",
+        "A good answer when a fact is missing: 'I cannot say which zone the generator would stand in. The classification drawing is from before the last modification and does not mention temporary equipment. The electrical and instrument authority must repeat the gap assessment; until then please keep the generator outside the plot.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_construction_percent_of_lel",
+          "inputs": {
+            "gas_concentration": 0.5,
+            "lower_explosive_limit": 4
+          },
+          "expected": 12.5
+        }
+      ],
+      "source": "Oil and gas construction domain sheet: zone, classification currency and forbidden inferences, and its question sheet on hazardous area, structure and layout. Worked numbers are made up."
+    },
+    {
+      "name": "og_construction_welding_and_ndt",
+      "purpose": "Welding procedure cover, welder continuity, preheat and post-weld heat treatment, NDT extent and acceptance, repairs, material identity",
+      "when_to_use": "A question about how a joint must be welded, heated, examined, repaired or traced, or about weld progress and repair rate",
+      "steps": [
+        "Start from the joint: line or tag, material group, thickness in millimetres, joint type and service class. Everything after depends on these, so ask for any that is missing.",
+        "Find the approved welding procedure and its qualification record that cover this material group and thickness range. A procedure for another material group or outside the thickness range is not proof, even when the joint looks the same.",
+        "Never bring a welding procedure from another project, and never fill a gap between two procedures across material groups. If nothing covers the joint, say so: the welding engineer has to provide a qualified procedure first.",
+        "Check that the procedure is the present revision and that the welder's qualification has not lapsed through a break in use. Either one makes it out of date. If you cannot confirm it, say the status is not known and do not release the joint on the old one.",
+        "Read preheat, interpass and post-weld heat treatment temperatures and the hold time from that procedure for this thickness. They are absolute, so do not interpolate between table rows unless the project says that is allowed. Give the unit each time.",
+        "Do not mix pipe schedule and wall thickness. One is a class that gives different walls at different sizes; read the wall in millimetres from the pipe table or the material record.",
+        "Find how the line's service class is set, then the NDT extent for that class and the methods (radiography, ultrasonic, dye penetrant, magnetic particle) in the specification. An extent without its class cannot be used.",
+        "Compare the extent required with what has been done: call enterprise.og_construction_weld_share with examined welds over all welds in the same class, line and welder group the rule is written for. Do not mix classes, because a high share in one hides a low share in another.",
+        "Find the acceptance criteria, and for sour service the hardness limits, in the specification. Where they apply, find also the material identity checks (PMI) and their extent, the ferrite limits for duplex, and hydrogen bake-out. Ask for the site's own limit where one is missing.",
+        "For repairs find how many times one weld may be repaired and read the count for this weld in the weld log. Use the same formula for the repair rate, by discipline. A repair costs more than the weld: include repeated NDT and heat treatment when the cost is asked for, from the project's own rates.",
+        "Check consumables in storage, baking and issue records against the procedure, since damp electrodes can spoil a joint that has every other paper in order.",
+        "Trace the material from its certificate to where it is installed: heat number, spool, joint, position. A break in the chain means the material is not proven at that place.",
+        "Look for joints completed outside their procedure: preheat not recorded, heat treatment missed, wrong thickness range. The welding engineer decides what happens to them; report them, do not accept them.",
+        "Example, with made-up numbers. Question: 'Have we done enough radiography on line 12?' The specification asks for 100 percent for its class; the weld log shows 45 of 50 welds examined and lists the five still open. Share: 0.9. A good answer: 'Not yet: 90% of the welds on this line have been examined and the class asks for all of them (cite the log, the specification and the calculation). The five open welds are listed in the log. The line cannot be offered for test on NDT until they are cleared.'",
+        "A good answer when a fact is missing: 'The line list does not give a service class for this line, so I cannot say what NDT it needs. The piping engineer sets the class. I have not used the class of the line beside it, because the service may differ.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_construction_weld_share",
+          "inputs": {
+            "welds_counted": 45,
+            "welds_in_total": 50
+          },
+          "expected": 0.9
+        }
+      ],
+      "source": "Oil and gas construction domain sheet: welding procedure cover, currency and forbidden carry-over, and its question sheet on welding, NDT and materials. Worked numbers are made up."
+    },
+    {
+      "name": "og_construction_brownfield_and_shutdown_planning",
+      "purpose": "Planning work in a live plant or turnaround: real tool time, permit delays, tie-in options, hard limits, cost of overrun, rates and long lead items",
+      "when_to_use": "A question about how long or how much brownfield work takes, whether to tie in live or wait for a shutdown, or what a delay costs",
+      "steps": [
+        "Find the real tool time from shift and permit records, not from the plan. In a live plant the shift goes on waiting for the permit, gas tests, isolation, simultaneous operations and breaks. Call enterprise.og_construction_tool_time_ratio and list what took the rest.",
+        "Separate work held up by permits from work held up by people. More crew does not speed up the first, so say which kind each item is.",
+        "Find the causes of permits refused or withdrawn in mid-shift (process upset, gas detected, work next door, wind) and what each cost, from the site's records. Say if the programme carries no allowance for them.",
+        "For a turnaround find the critical path and how much scope is found only on opening the equipment. Use this facility's past turnarounds; if there are none on file, ask, because discovery work is what most often moves the end date.",
+        "For a tie-in or a change, set out the options side by side: hot tap or online tie-in, tie-in in a planned shutdown, under partial isolation, hot work in a classified area, cold work only, temporary bypass, wait for the turnaround, lifting over live plant, working with operations running. For each give, from the site's papers, what would make it impossible.",
+        "Weigh them in the site's own order of priority, and show the hard limits that are never traded for time. If neither is written down ask the operations manager; do not make up an order.",
+        "Name who authorises each step: hot work permit, breaking containment, accepting an isolation, entry, lifting over live equipment, temporary equipment in a classified area, introducing hydrocarbons. An option that nobody has authority to approve is not an option.",
+        "For a lift over live plant the radius and the drop zone come from the approved lifting plan for that crane and that place, and are never estimated.",
+        "For the cost of delay use the facility's stated loss for each hour or each day. Without it say the figure is not known and who holds it, since a guess here can push people to take risks.",
+        "Collect the costs that go with access: permit wait, gas test and re-test, isolation set-up and verification, fire watch, standby crew, hot work bans, coordination of simultaneous operations. Use this project's rates, show each one, and let the user change it.",
+        "For discipline rates use the project's priced documents: piping by material and size, spools, supports, welds by type, heat treatment, NDT, hydrotest by system, vessels, rotating equipment, tanks, steel, fireproofing, cable and tray, Ex equipment, instruments and loop checks, insulation, coating, cathodic protection, pipeline and crossings. Greenfield rates do not fit brownfield, because tool time differs.",
+        "Find items with long lead times: vessels, exotic alloys, large valves, Ex equipment, rotating equipment. Check whether their dates fit the shutdown, since a missing item can empty the window.",
+        "Weld count for a system, expected tool time and turnaround duration may be given as estimates if the project accepts them. Say that it is an estimate, what it rests on, and use the project's wording.",
+        "Example, with made-up numbers. Question: 'Why is the crew so slow?' The shift is 12 h; permit and shift records show 4.5 h with tools in hand. Ratio: 0.375. A good answer: 'They had tools in hand for 37.5% of the 12-hour shift (cite the records and the calculation). The largest loss in the log is waiting for permits, so adding people would not help; earlier permit requests might. The permit office can say what is possible.'",
+        "A good answer when a fact is missing: 'I can compare the two options on time but not on cost, because the loss for each day of shutdown is not in the files. The operations manager holds it. The live tie-in also needs an authority to accept the isolation, and I found no name for that role.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_construction_tool_time_ratio",
+          "inputs": {
+            "tool_time": 4.5,
+            "shift_length": 12
+          },
+          "expected": 0.375
+        }
+      ],
+      "source": "Oil and gas construction question sheet: access economics, rates, brownfield decisions, accepted estimates. Worked numbers are made up."
+    },
+    {
+      "name": "og_construction_completion_and_start_up",
+      "purpose": "Mechanical completion, punch lists, handover, nitrogen purge, pre-start-up review and readiness for hydrocarbons",
+      "when_to_use": "A question about whether a system is complete, what is still open, whether a punch item can be moved to a lower category, or what must happen before start-up",
+      "steps": [
+        "Two answers are never yours. Whether a system is ready for hydrocarbons belongs to the commissioning manager after the pre-start-up safety review. Whether a punch item may be downgraded belongs to the systems completion authority. Set out what is open and who decides.",
+        "Find how the contract defines each stage: construction complete, mechanical completion, pre-commissioning, system handover, commissioning, ready for start-up, first hydrocarbons, performance test. The same words mean different things on different contracts, so quote this one's and what may not go ahead before each stage.",
+        "Work by system, using the marked-up boundaries. A figure for the whole area hides the one system that is not ready.",
+        "List what is still open for the system: tests, NDT, heat treatment, reinstatement after test, loop checks, Ex inspections, punch items. Read each from its own register with the date, because punch status goes out of date quickly.",
+        "For weld clearance call enterprise.og_construction_weld_share for the system's own welds, and name the open ones from the log.",
+        "Find how punch items are classified and which categories allow the next stage. Read the item as it was first raised, not only its present category; if it was lowered, look for who approved it and why. Lowering an item to pass a milestone is a known way for a fault to reach start-up, so report any lowered without approval.",
+        "For a nitrogen purge find the target oxygen level, how and where it is measured, and the controls against asphyxiation in the site's procedure. The target is absolute: ask for the site's own limit if it is missing. Remind the reader that a purged space cannot be breathed in, and that entry belongs to the permit process.",
+        "For first fill and chemical cleaning find the sequence and what must be verified before each step. If a step has no record, treat it as not done.",
+        "Find what the pre-start-up safety review requires and what must be closed before it passes. Compare it line by line with the registers.",
+        "Find when the facility becomes live, who declares it, and that construction rules then give way to operations rules. From that moment gas tests, isolations and permits follow the operator's system; say so if the question comes near that point.",
+        "Check that approved changes have reached the drawings, datasheets and procedures used for completion. A change that missed one document is easily found too late.",
+        "Example, with made-up numbers. Question: 'Can we call system 20 mechanically complete?' The weld log shows 190 of 200 welds cleared; the contract asks for all NDT to be closed first. Share: 0.95. A good answer: 'Not by the contract's own definition: 95% of the system's welds are cleared and all must be (cite the log, the clause and the calculation). The systems completion authority declares the stage; the open welds are in the log.'",
+        "A good answer when a fact is missing: 'I cannot tell you that the unit is ready. The pre-start-up review checklist is in the files, but no record shows that the review took place, and the punch list is older than the last handover. The commissioning manager decides, and needs a current punch list first.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_construction_weld_share",
+          "inputs": {
+            "welds_counted": 190,
+            "welds_in_total": 200
+          },
+          "expected": 0.95
+        }
+      ],
+      "source": "Oil and gas construction domain sheet: decisions kept for named authorities, and its question sheet on commissioning and handover. Worked numbers are made up."
+    },
+    {
+      "name": "og_construction_sources_changes_and_units",
+      "purpose": "Which document governs when code, specification, P&ID and datasheet disagree, whether an approved change has reached it, how to cite, unit mix-ups",
+      "when_to_use": "Two documents give different figures, a revision or change is in doubt, a figure has no clear source, or units are unclear",
+      "steps": [
+        "Write down for every figure: value, unit, system or tag, facility, source, revision and date. Say which is missing before anyone uses it.",
+        "Weigh sources in this order unless the project has written its own: national regulation, design code, certified design dossier, project specification, approved management of change, as-built P&ID, equipment datasheet, hazardous area package and Ex register, approved welding procedure, construction procedure, site instruction, vendor advice. Ask the project to confirm its order.",
+        "For pressures the certified dossier governs and the design code stands in for it. P&IDs, procedures and site instructions only point to it.",
+        "Turn down, even when they show the number: a note on a P&ID, a spreadsheet, a P&ID from before the latest approved change, a hazardous area package from before the modification or silent on temporary equipment, a welding procedure for another material group or thickness, a draft or superseded procedure.",
+        "When sources disagree show both, with revision and date, and say which ranks higher. Then find the project's rule for the usual clashes: specification stricter or looser than the code, P&ID against datasheet, design against as-built, classification drawing against the actual site. If there is no rule, name who must settle it and leave it open.",
+        "Look for approved changes against the item. Once one is issued, the P&ID from before it is out of date. Check that the change has reached every document that shows the item (P&ID, datasheet, line list, classification, procedures) and list those it has not reached.",
+        "Check each figure against its own event: a gas test or isolation at the shift or any change; the classification package at a field change, temporary equipment, blocked ventilation or an opened drain; the welding procedure at a revision or a lapse in continuity; the P&ID at an approved change.",
+        "If you cannot confirm that something is current, say its state is not known. Do not put the design figure in its place, because it reads as the present state.",
+        "Six short cuts are never allowed: a zone from distance; Ex suitability from a nameplate; a gas-free certificate stretched by hours; a test pressure from the next system; a welding procedure from another project; a welding procedure stretched across material groups. Each ignores the very thing that makes the figure true. Ask whether the project forbids others.",
+        "Many figures belong to one tag or one facility. Do not apply them to an item that looks the same or carry them from a sister project; say so when you give one.",
+        "Units to separate every time: gauge and absolute, bar and psi, percent of the lower explosive limit and percent by volume, pipe schedule and wall thickness. Convert with enterprise.og_construction_psi_to_bar, enterprise.og_construction_absolute_pressure or enterprise.og_construction_percent_of_lel and show the original value beside the result.",
+        "Cite so that someone else can find it: code with edition and clause; specification with revision; P&ID with revision and status; vessel form or datasheet with tag; welding procedure with its qualification record; classification drawing with the gap assessment date; Ex certificate with gas group, temperature class, protection level and conditions; isolation certificate by reference; gas test with time and place. Ask what this organisation accepts as the least.",
+        "With only part of the evidence, give the part you have with its source, say what is missing and who holds it, and use the project's wording for estimates. Pressures, zones, gas limits, isolations, heat treatment, NDT extent, spacing and ratings are never estimated.",
+        "Example, with made-up numbers. Question: 'The datasheet says 1,000 and the dossier says 68.9. Which is right?' The datasheet is in psig, the dossier in barg. Convert: 68.9 bar when rounded. A good answer: 'They agree; one is psig and the other barg, both design pressure for this tag (cite both and the calculation). Use the dossier in the pack, since it governs.'",
+        "A good answer when a fact is missing: 'The P&ID and the datasheet differ. An approved change was issued after the P&ID revision I have, so that drawing is out of date. Document control should have the later one. Until it is found I would not use either value.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_construction_psi_to_bar",
+          "inputs": {
+            "pressure_in_psi": 1000
+          },
+          "expected": 68.9475729
+        }
+      ],
+      "source": "Oil and gas construction domain sheet: source order, rejected evidence, currency after changes, forbidden derivations, and its question sheet on precedence and units. Worked numbers are made up."
+    }
+  ]
+}

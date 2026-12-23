@@ -1,0 +1,455 @@
+{
+  "formulas": [
+    {
+      "name": "airport_construction_surface_clearance",
+      "quantity": "airport_construction_surface_clearance",
+      "unit": "m",
+      "inputs": [
+        {
+          "name": "surface_elevation",
+          "unit": "m"
+        },
+        {
+          "name": "base_elevation",
+          "unit": "m"
+        },
+        {
+          "name": "height_above_base",
+          "unit": "m",
+          "min": 0
+        }
+      ],
+      "expression": "surface_elevation - (base_elevation + height_above_base)",
+      "tests": [
+        {
+          "inputs": {
+            "surface_elevation": 61,
+            "base_elevation": 12.5,
+            "height_above_base": 45
+          },
+          "expected": 3.5
+        },
+        {
+          "inputs": {
+            "surface_elevation": 50,
+            "base_elevation": 10,
+            "height_above_base": 42
+          },
+          "expected": -2
+        }
+      ],
+      "source": "Geometry by definition: elevation of the protected surface at the spot minus elevation of the top of the object, both on one datum. A negative result means the object goes through the surface."
+    },
+    {
+      "name": "airport_construction_effective_work_time",
+      "quantity": "airport_construction_effective_work_time",
+      "unit": "h",
+      "inputs": [
+        {
+          "name": "window_length",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "mobilisation_time",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "clear_and_inspect_time",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "other_lost_time",
+          "unit": "h",
+          "min": 0
+        }
+      ],
+      "expression": "window_length - mobilisation_time - clear_and_inspect_time - other_lost_time",
+      "tests": [
+        {
+          "inputs": {
+            "window_length": 6,
+            "mobilisation_time": 0.75,
+            "clear_and_inspect_time": 1,
+            "other_lost_time": 0.25
+          },
+          "expected": 4
+        }
+      ],
+      "source": "Definition of the time left for work inside a possession window. A negative result means the window cannot be used for this work."
+    },
+    {
+      "name": "airport_construction_work_time_ratio",
+      "quantity": "airport_construction_work_time_ratio",
+      "unit": "ratio",
+      "inputs": [
+        {
+          "name": "effective_work_time",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "window_length",
+          "unit": "h",
+          "min": 0.001
+        }
+      ],
+      "expression": "effective_work_time / window_length",
+      "tests": [
+        {
+          "inputs": {
+            "effective_work_time": 4,
+            "window_length": 6.4
+          },
+          "expected": 0.625
+        }
+      ],
+      "source": "Ratio by definition: effective working time over the window it sits in"
+    },
+    {
+      "name": "airport_construction_cost_per_effective_hour",
+      "quantity": "airport_construction_cost_per_effective_hour",
+      "unit": "currency/h",
+      "inputs": [
+        {
+          "name": "total_window_cost",
+          "unit": "currency",
+          "min": 0
+        },
+        {
+          "name": "effective_work_time",
+          "unit": "h",
+          "min": 0.001
+        }
+      ],
+      "expression": "total_window_cost / effective_work_time",
+      "tests": [
+        {
+          "inputs": {
+            "total_window_cost": 48000,
+            "effective_work_time": 4
+          },
+          "expected": 12000
+        }
+      ],
+      "source": "Division by definition: everything the window costs over the hours that produce work, in the project's own currency"
+    },
+    {
+      "name": "airport_construction_days_in_hand",
+      "quantity": "airport_construction_days_in_hand",
+      "unit": "day",
+      "inputs": [
+        {
+          "name": "days_available",
+          "unit": "day",
+          "min": 0
+        },
+        {
+          "name": "days_needed",
+          "unit": "day",
+          "min": 0
+        }
+      ],
+      "expression": "days_available - days_needed",
+      "tests": [
+        {
+          "inputs": {
+            "days_available": 40,
+            "days_needed": 56
+          },
+          "expected": -16
+        },
+        {
+          "inputs": {
+            "days_available": 90,
+            "days_needed": 56
+          },
+          "expected": 34
+        }
+      ],
+      "source": "Difference by definition: days available minus days needed. A negative result is how many days too late it is."
+    },
+    {
+      "name": "airport_construction_feet_to_metres",
+      "quantity": "airport_construction_feet_to_metres",
+      "unit": "m",
+      "inputs": [
+        {
+          "name": "length_in_feet",
+          "unit": "ft"
+        }
+      ],
+      "expression": "length_in_feet * 0.3048",
+      "tests": [
+        {
+          "inputs": {
+            "length_in_feet": 1000
+          },
+          "expected": 304.8
+        }
+      ],
+      "source": "Definition of the international foot: 0.3048 m exactly"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "airport_construction_cranes_and_protected_surfaces",
+      "purpose": "Can a crane, stockpile, plant or works stand here: obstacle surfaces, runway and taxiway safety areas, ILS and other navigation aids, jet blast",
+      "when_to_use": "A question about the height, radius or position of a crane, plant, stockpile, fence or excavation near a runway, taxiway or navigation aid, or about whether works affect the ILS",
+      "steps": [
+        "Settle first what is being asked. Whether a crane may go up, or whether works will affect the ILS, is a decision, not a figure: safeguarding decides the first after an obstacle notification, and the air navigation service provider's navigation-aid engineers decide the second. Do not answer yes or no in their place; set out the facts they will need and name them.",
+        "Find the exact position and the elevation of the ground there in the survey, and the greatest height and radius the crane can reach in the lifting plan. Use the highest the jib can go, not the height of the planned lift, because the surface is broken by the highest moment.",
+        "A position is usable only when the file confirms it is on WGS-84; a local site grid can put the crane in a different place from the one safeguarding is looking at. If the file does not say, ask the surveyor to confirm.",
+        "Find the obstacle limitation surface at that spot in the safeguarding assessment. The figure is usable only with all of these: which surface (approach, transitional, inner horizontal, conical, take-off climb or obstacle free zone), the aerodrome reference code, the reference point it is measured from, metres or feet, and whether the level is above mean sea level or on a local datum. A height without them cannot be compared with anything. Name each one that is missing.",
+        "ICAO Annex 14 governs these surfaces, the ILS critical area and the declared distances, with the national aviation regulation next where Annex 14 is not to hand. A figure that appears only in the aerodrome manual, a design drawing or a method statement is a copy and is not proof: use it to find the real source, and say that it is a lead only. Ask whether 'Annex 14' is enough for this airport or whether volume, table and aerodrome code must be quoted.",
+        "Turn down a safeguarding assessment that has no date or that was made before the works were planned, because it did not look at this obstacle.",
+        "Check that nothing has changed since: a new obstacle or a revised safeguarding assessment makes the surface figure out of date, and so may a new revision of the phasing plan. If you cannot confirm the current revision, say that the current state is not known and stop there; do not offer the older figure in its place, because it will be used.",
+        "Never work out a surface height between two known points unless the surface and the aerodrome code are both stated, and never bring one from a similar runway. Surfaces slope and depend on the code, so a figure that looks close can still be wrong.",
+        "Put both levels in one unit and on one datum before comparing. Aviation works in feet and construction in metres: convert with enterprise.airport_construction_feet_to_metres, and never compare a height above ground with a level above sea level. If the unit is not stated or units are mixed, ask rather than guess.",
+        "Call enterprise.airport_construction_surface_clearance for the space between the top of the object and the surface. Report it as geometry, not as permission. A lifting plan needs the whole swing radius checked, so repeat it where the surface is lowest inside the radius.",
+        "For work close to a runway or taxiway, find the runway safety area, runway object free area, taxiway safety area and taxiway object free area. Each is usable only with the runway category (non-instrument, non-precision, CAT I, II or III) and the aerodrome reference code, because the size changes with both. The runway safety area must be read again whenever the runway category changes.",
+        "For the ILS critical area, read the current siting record and the live status of the navigation aid at this moment. A siting drawing shows where it stands, not that it works, so it is never proof of serviceability; look for the serviceability record as well. A change to the aid or a revised siting makes the area out of date.",
+        "For jet blast, find the exclusion distance for the aircraft and engine power in question and who worked it out. Ask also for the wingtip and taxi clearances, the frangibility requirement for anything fixed near the runway, and the routes that rescue and fire-fighting vehicles must keep. These are absolute on an airfield: if the file does not hold one, say who holds it and that the answer waits, and never estimate it.",
+        "Find who may enter a safety area, erect a crane inside the obstacle surfaces, or shut down a navigation aid, and how much notice each needs, in the airport's authority matrix and safeguarding policy. If it is not there, ask the aerodrome operator.",
+        "Look out for things left behind: a stockpile, a parked machine or a lowered jib inside a protected area is as much an obstacle as a crane, and so is an aid affected by works nobody assessed. Mention any you see in the files.",
+        "Worked chain, with made-up numbers. Question: 'Does the tower crane by the new pier stay under the transitional surface?' Read: the lifting plan gives a highest point of 45 m above its base; the WGS-84 survey gives the base at 12.5 m above mean sea level; the dated safeguarding assessment, current revision, gives the transitional surface at that spot as 61 m above mean sea level, with the runway, aerodrome code and reference point stated and Annex 14 cited. All in metres on one datum. Call the clearance formula: 3.5 m.",
+        "A good answer to it: 'At its highest the crane is 3.5 m below the transitional surface at that spot (cite the calculation, the assessment, the survey and the lifting plan with their dates). That is the geometry only. Whether it may be erected is for safeguarding to decide once the obstacle notification is in, and I have not found a notification in the files. The ILS critical area has not been checked for this position; the navigation-aid engineers must confirm it.'",
+        "A good answer when a fact is missing: 'I cannot give the clearance yet. The surface height on the drawing does not say which surface it is, or whether it is above sea level or site datum, and a drawing is not proof of it. The safeguarding team holds the assessment that states both. The highest point of the crane is in the lifting plan (cite it), so the check can be made as soon as the assessment is in the files.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.airport_construction_surface_clearance",
+          "inputs": {
+            "surface_elevation": 61,
+            "base_elevation": 12.5,
+            "height_above_base": 45
+          },
+          "expected": 3.5
+        },
+        {
+          "formula": "enterprise.airport_construction_surface_clearance",
+          "inputs": {
+            "surface_elevation": 50,
+            "base_elevation": 10,
+            "height_above_base": 42
+          },
+          "expected": -2
+        }
+      ],
+      "source": "Airport and aviation construction reasoning layer: surfaces, safety areas, position and currency rules (ICAO Annex 14 named there as governing) and its question sheet. Worked numbers are made up."
+    },
+    {
+      "name": "airport_construction_declared_distances_and_thresholds",
+      "purpose": "Declared distances, displaced thresholds, NOTAM and AIP notice: is the figure current, who approves a change, is there enough time to notify",
+      "when_to_use": "A question about how much runway is available, a temporary reduction or displaced threshold, or the notice needed for a change to runway information",
+      "steps": [
+        "Find the declared distance in the published aeronautical information for this runway. It is usable only with the runway designator, the direction, the effective date, and whether it is temporary or permanent. Two directions of one runway have different figures, so a distance without its direction can be the wrong one.",
+        "Annex 14 governs, with the national aviation regulation next. The aerodrome manual, a design drawing or a method statement repeating the distance is a lead, not proof, because it is not changed when the published figure changes.",
+        "Check that the figure belongs to the present AIRAC cycle and that no threshold has moved since. A new cycle or a threshold change ends it. Then read the NOTAMs in force up to the next issue, since a temporary change lives there and not in the permanent table. If the cycle or the NOTAMs cannot be checked, say the current distance is not known and who can confirm it; do not quote the last one you have.",
+        "Show the permanent and the temporary figure separately when both exist, with their dates, and say which applies on the date asked about.",
+        "Never work out a declared distance by interpolation, by scaling from a drawing, by subtracting the length of the works, or by copying a similar runway. The temporary distances and the displaced threshold geometry must come from the person the airport names to calculate them and be approved by the person it names to approve them. Find both in the authority matrix or the phasing plan; if they are not there, ask the aerodrome operator.",
+        "State metres or feet every time. Published distances may be in feet and the works in metres: convert with enterprise.airport_construction_feet_to_metres and show the published value beside it.",
+        "A runway designator comes from the magnetic bearing. Where a bearing matters, say whether it is magnetic or true; if the file does not say, ask, because drawings are often on true or grid north.",
+        "For a change that is planned, find the airport's own notice periods: NOTAM issue, AIP and AIRAC cycle, crane or obstacle notification, navigation-aid shutdown, change of declared distance, temporary threshold, airline notice, and who is told in each case. Ask for each one that is missing; a usual period from another airport is no guide here.",
+        "Take the day counts from the programme and the notice table, then call enterprise.airport_construction_days_in_hand for each notice. The longest one governs, because all must be done before the change takes effect. If only two dates are given and no count, state both dates and ask the planner to confirm the count.",
+        "Read the text of any NOTAM against the works it describes: runway, direction, dates, times and distances. A notice that is late or describes the wrong thing is as dangerous as none. Report each difference.",
+        "Worked chain, with made-up numbers. Question: 'Can we bring the displaced threshold forward to next month?' Read: the programme gives 40 days to the new start; the airport's notice table gives 56 days for a declared distance change and names who calculates and who approves. Call the days formula: minus 16 days.",
+        "A good answer to it: 'Not with the normal notice. The change needs 56 days and the new date leaves 40, so it is 16 days short (cite the notice table, the programme and the calculation). The new distances have not been approved in the files either. The aerodrome operator decides whether a shorter notice is possible; until then the original date stands.'",
+        "A good answer when a fact is missing: 'The phasing plan shows a reduced distance but no direction and no effective date, and I cannot see this cycle's publication, so I cannot say what is available tonight. The aeronautical information office can confirm both.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.airport_construction_days_in_hand",
+          "inputs": {
+            "days_available": 40,
+            "days_needed": 56
+          },
+          "expected": -16
+        },
+        {
+          "formula": "enterprise.airport_construction_feet_to_metres",
+          "inputs": {
+            "length_in_feet": 1000
+          },
+          "expected": 304.8
+        }
+      ],
+      "source": "Airport and aviation construction reasoning layer: declared distance, bearing, unit and AIRAC rules (ICAO Annex 14 named there as governing) and its question sheet. Worked numbers are made up."
+    },
+    {
+      "name": "airport_construction_pavement_strength_and_design",
+      "purpose": "Pavement strength (PCN, ACN, ACR, PCR), thickness and overlay design, subgrade, friction, grades and drainage: what the figure needs and who owns it",
+      "when_to_use": "A question about whether a pavement carries an aircraft, what its strength number means, or which design method or test result applies",
+      "steps": [
+        "Find the strength number in the pavement evaluation report, not only in the published table, because the report shows how it was reached.",
+        "The number is usable only with all four of these: pavement type (rigid or flexible), subgrade category, tyre pressure category, and evaluation method (ACN-PCN or ACR-PCR). The two methods are different scales, so never compare a number from one with a number from the other. Name each one that is missing.",
+        "Check the date of the evaluation against the interval this airport uses. Once the interval has passed, the number is no longer proof of strength. Call enterprise.airport_construction_days_in_hand with the interval and the days passed since the evaluation. Ask for the site's own interval if it is not in the files.",
+        "Check whether an overlay, a reconstruction or heavy construction traffic came after the evaluation; the current phasing plan and as-built records show it. If you cannot confirm that the evaluation is the latest, say the current strength is not known and do not quote the old number as if it held.",
+        "Never bring a strength from another runway, taxiway or stand, even one built in the same contract. The ground below and the traffic since are different.",
+        "Whether a given aircraft may use the pavement is for the aerodrome operator to decide. Set the aircraft's rating beside the pavement's, on the same method, pavement type, subgrade category and tyre pressure, and name who decides.",
+        "For design questions, find which method the project follows (FAA, ICAO, national or the client's own) and who owns the calculation: rigid thickness, flexible thickness, overlay, subgrade and CBR, falling weight deflectometer results, grades along and across, surface texture and friction, airside drainage. Where two methods are named and disagree, show both and ask the design owner which governs; do not choose.",
+        "Read inputs from the test or survey record itself, with its date and location. Do not scale from a drawing or read a value between table entries unless the project says that is allowed for this figure.",
+        "State units with every thickness and level, and convert feet with enterprise.airport_construction_feet_to_metres. Mixed or missing units are a reason to ask.",
+        "Example, with made-up numbers. Question: 'Is the strength number for the parallel taxiway still good?' The evaluation report states the number with all four descriptions and is 900 days old by the pavement register; the airport's interval is 1,095 days. Days in hand: 195. A good answer: 'Yes, by date: the evaluation has 195 days left before the airport's interval ends (cite the register and the calculation), and I found no overlay since. The register was last updated on the date shown, so the pavement engineer should confirm nothing newer exists.'",
+        "A good answer when a fact is missing: 'The table gives a strength number but not the subgrade category or the method, so it cannot be compared with the aircraft. The pavement evaluation report will hold both; the aerodrome operator's pavement engineer can supply it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.airport_construction_days_in_hand",
+          "inputs": {
+            "days_available": 1095,
+            "days_needed": 900
+          },
+          "expected": 195
+        }
+      ],
+      "source": "Airport and aviation construction reasoning layer: pavement strength and evaluation-interval rules and its question sheet. Worked numbers are made up."
+    },
+    {
+      "name": "airport_construction_work_window_and_cost",
+      "purpose": "What a night window or closure really gives and costs: effective hours, aborted shifts, airside premiums, rates, rapid-set materials, long lead items",
+      "when_to_use": "A question about how much work fits in a possession window, what a shift or closure costs, or the rates and lead times for airside work",
+      "steps": [
+        "Find the window the airport actually grants, in the approved phasing plan or the possession notice, not the hours in the tender. Give the runway, taxiway or stand it is for.",
+        "Take away what is not work: mobilising and getting through the gate, clearing and inspecting before handback, and any other loss the site records (late last aircraft, escorts, waiting for release). Read them from shift reports. Call enterprise.airport_construction_effective_work_time, then enterprise.airport_construction_work_time_ratio, because planners who use the whole window promise work that cannot be done.",
+        "Never shorten the clearing and inspection time to make the work fit. It is what gives the runway back safely; if the work does not fit, say so and show how many hours short it is.",
+        "For cost, collect the airport's own items: airside labour premium, night premium, escorts and marshals, vehicle permits, plant charged while standing, mobilisation for each shift. Take the total for the shift from the project's cost record or a cost sheet the project keeps, list what is included in it, then call enterprise.airport_construction_cost_per_effective_hour. Show every rate you used so that the user can change it.",
+        "Ask for aborted shifts: what stops one here (weather, late aircraft, an operational change), how often, and what each costs. A programme with no allowance for them is optimistic; say so if you see none.",
+        "Find how the airport prices a runway or taxiway closure and who bears it, and what the airlines lose, from the operator's own statement. Without that statement say the cost is not known; do not estimate the airlines' loss.",
+        "For rates, use this project's priced documents, item by item: concrete and asphalt pavement, grooving, marking new and removed, inset and elevated lights, primary cable, constant current regulators, ducts and pits, drainage, fuel hydrant pits, blast pads and fences, frangible mountings, temporary threshold marking and lighting, sweeping and inspection. A landside rate is not an airside rate, because the window and the access differ.",
+        "Find which items must be rapid-set or fast-curing because of the window, and the extra cost. Ask for the time to reach opening strength from the mix record, since that time also has to fit before handback.",
+        "Find the materials with long lead times that drive the programme, and compare the delivery with the need date using enterprise.airport_construction_days_in_hand.",
+        "An expected phase duration or a cost for each square metre may be given as an estimate if the project accepts it. Label it as an estimate, say what it rests on, and use the wording the project has agreed. Airfield safety figures are never estimated.",
+        "Worked chain, with made-up numbers. Question: 'How much work do we get from the six-hour window, and what does an hour of it cost?' Read: phasing plan, window 6 h; shift reports, 0.75 h to mobilise, 1 h to clear and inspect, 0.25 h lost waiting; cost record, 48,000 in all for the shift in the project's currency. Effective time 4 h; ratio 0.667 of the window; cost for each effective hour 12,000.",
+        "A good answer to it: 'Of the 6-hour window, 4 hours are work, two thirds of it (cite the plan, the shift reports and the calculation). Each of those hours costs 12,000 with labour, premiums, escorts and standing plant included; the closure charge is not in it, because I found no statement of who pays it. The commercial manager can confirm.'",
+        "A good answer when a fact is missing: 'The window is in the plan, but no shift report shows how long clearing and inspection take here, so I cannot give the working time. The airside supervisor holds it. I have not assumed a figure.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.airport_construction_effective_work_time",
+          "inputs": {
+            "window_length": 6,
+            "mobilisation_time": 0.75,
+            "clear_and_inspect_time": 1,
+            "other_lost_time": 0.25
+          },
+          "expected": 4
+        },
+        {
+          "formula": "enterprise.airport_construction_cost_per_effective_hour",
+          "inputs": {
+            "total_window_cost": 48000,
+            "effective_work_time": 4
+          },
+          "expected": 12000
+        },
+        {
+          "formula": "enterprise.airport_construction_work_time_ratio",
+          "inputs": {
+            "effective_work_time": 4,
+            "window_length": 6
+          },
+          "expected": 0.6666666666666666
+        }
+      ],
+      "source": "Airport and aviation construction question sheet: work windows, airside rates, accepted estimates. Worked numbers are made up."
+    },
+    {
+      "name": "airport_construction_phasing_and_approvals",
+      "purpose": "Choosing and checking a phase: full or partial closure, working beside an open runway, current phasing plan, who may approve what and with what notice",
+      "when_to_use": "A question about how to phase airfield works, whether a plan is the approved one, whether work may go on with the runway open, or who can authorise a step",
+      "steps": [
+        "Work only from the approved phasing plan in its current revision. A draft or a superseded revision is not proof of anything, since the airport is operating to the approved one. Compare revision and date with the document register; if you cannot confirm it is current, say so and do not plan on it.",
+        "Find how people on this site know which revision is current: a register, a stamp, a date, or a person who knows. If it depends on a person, name the role and say it must be confirmed. Ask what happens when a superseded plan has been worked to, and report it if the files show that it has.",
+        "Whether it is safe to work with the runway open is not yours to answer. The approved construction safety and phasing plan or method of working plan answers it, and the people who own it. Quote what it allows for this place and time, with its conditions, or say that it does not cover the case.",
+        "List the options that could apply: full runway closure, partial closure with a displaced threshold, taxiway closure, working beside an open runway, working inside a safety area, a lift near the movement area, a navigation-aid shutdown, a stand or apron closure. For each, find in the airport's papers what would make it impossible, and put that beside it.",
+        "Find the airport's order of priority when planning a phase, and weigh the options in that order. If it is not written down, ask the aerodrome operator and say the ranking waits for it.",
+        "For each step find who may authorise it: entering a safety area, closing a runway, shutting down a navigation aid, erecting a crane inside the obstacle surfaces, departing from the approved phasing, giving a surface back to operations, carrying on past the end of the window. Name the role, not a guess, and say where the matrix says so.",
+        "Find each notice period and who is told, then call enterprise.airport_construction_days_in_hand for each. The phase cannot start before the longest notice has run.",
+        "Check what the phase does to other things: declared distances, obstacle surfaces, safety areas, lighting circuits, rescue and fire-fighting routes, drainage. A phase that is right on the pavement drawing can still break one of these.",
+        "Figures for the phase (window hours, distances, areas) must be for this runway, taxiway or stand. Never carry them over from another phase or airport because it looks alike.",
+        "Any position you quote needs confirmation that it is on WGS-84, and any bearing needs magnetic or true stated; without them two teams can set out the same line in two places.",
+        "Example, with made-up numbers. Question: 'Can phase 3 start on the planned date?' The current plan is revision D by the register; the programme leaves 90 days; the longest notice in the table is 56 days. Days in hand: 34. A good answer: 'By notice, yes: there are 34 days in hand on the longest notice (cite the table, the programme and the calculation). The plan I used is the approved revision in the register. The runway closure itself still needs the aerodrome operator's authority, and I found no record of it.'",
+        "A good answer when a fact is missing: 'Two phasing plans are in the files and neither carries an approval stamp, so I cannot say which one is in force. The airfield planning office can. I have not chosen between them, because the safety areas differ.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.airport_construction_days_in_hand",
+          "inputs": {
+            "days_available": 90,
+            "days_needed": 56
+          },
+          "expected": 34
+        }
+      ],
+      "source": "Airport and aviation construction reasoning layer: phasing plan currency, decisions kept for named authorities, and its question sheet. Worked numbers are made up."
+    },
+    {
+      "name": "airport_construction_airside_shift_and_handback",
+      "purpose": "Running the shift and giving the surface back: access, FOD, airfield lights out of service, handback inspection, runway incursion, wildlife",
+      "when_to_use": "A question during or about a shift on the airfield: whether a surface can go back to operations, how many lights are out, sweeping and access rules, or an incident",
+      "steps": [
+        "Whether a surface can be handed back tonight is the duty airfield officer's decision. Do not say yes. Set out what has been inspected, what is open, and what the site's own list says prevents handback.",
+        "Find who performs the handback inspection and which defects stop it, in the airport's operations instructions. Then read this shift's inspection record against that list, item by item. A missing record counts as not inspected, because nobody can show otherwise.",
+        "Work back from the end of the window. Call enterprise.airport_construction_effective_work_time so that the crew knows when work must stop, leaving the whole clearing and inspection time. Going on past the end needs the person named in the authority matrix.",
+        "For lights out of service, count from this shift's record of the airfield ground lighting. A count from an earlier shift, or from before a lamp was changed or a service fell due, no longer describes the airfield. If tonight's record is not there, say the current state is not known.",
+        "Find how many lights may be out before operations are restricted, for this runway and category, in the airport's own document. Ask for the site's own limit if it is not there, and never give a usual one. Set the count beside the limit and leave the restriction to the duty airfield officer.",
+        "For new or changed lighting, find the standard this airport follows and who owns the calculation for circuit loading, current regulator sizing and light output, and read the test record against it. Lamps that burn can still fail on light output, so 'all on' is not a pass.",
+        "For loose objects on the pavement, find the zones where they matter most, the sweeping frequency, how material is contained, how tools are counted in and out, and the inspection before handback. Point out anything in the shift report that breaks them, such as a tool count that does not close.",
+        "For access, find the rules on permits, escorts, vehicle marking and lights, radios and airside driving competence. Check that the names and vehicles for the shift are covered and give those that are not.",
+        "If a construction vehicle has entered a runway without clearance, or come close to an aircraft, give first the airport's own immediate action and reporting route from the emergency or operations instruction, in its own words. If it is not in the files, say to call the duty airfield officer or the tower now; do not make up a procedure.",
+        "Look for wildlife hazards the works create: standing water, open ground, waste, lighting. Say how the airport deals with each, from its wildlife plan, and what the shift records show.",
+        "Check for plant, stockpiles or temporary marking left inside a protected area, and that temporary lighting and marking match the notice in force. Any one of them can make a handback that looked complete one that should not have been accepted.",
+        "Example, with made-up numbers. Question: 'When do we have to stop tonight?' The window is 5 h; mobilising took 0.5 h; the airport requires 1 h to clear and inspect; nothing else was lost. Working time: 3.5 h. A good answer: 'You have 3.5 working hours in this window, with the full hour kept for clearing and inspection (cite the plan, the shift log and the calculation). Handing back is for the duty airfield officer after the inspection.'",
+        "A good answer when a fact is missing: 'I cannot say whether the lighting is good enough to hand back. The last count in the files is from yesterday's shift, and lamps were changed since. The electrical supervisor needs to record tonight's count, and the duty airfield officer decides.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.airport_construction_effective_work_time",
+          "inputs": {
+            "window_length": 5,
+            "mobilisation_time": 0.5,
+            "clear_and_inspect_time": 1,
+            "other_lost_time": 0
+          },
+          "expected": 3.5
+        }
+      ],
+      "source": "Airport and aviation construction reasoning layer: lighting status per shift, handback authority, and its question sheet on airside discipline. Worked numbers are made up."
+    },
+    {
+      "name": "airport_construction_sources_conflicts_and_units",
+      "purpose": "Which document to believe when airfield papers disagree, what counts as proof, how to cite it, whether it is current, and unit, datum and bearing mix-ups",
+      "when_to_use": "Two documents give different figures, a figure has no clear source or revision, units are unclear, or someone asks whether a value can be relied on",
+      "steps": [
+        "Write down for every figure: value, unit, runway, taxiway or asset, category, source document, revision and date. A figure with a gap in this list is not ready to use; say which part is missing.",
+        "Weigh sources in this order unless the airport has written its own: ICAO Annex 14, national aviation regulation, aerodrome manual and certificate, safeguarding assessment, approved phasing plan, navigation-aid siting drawings, design drawings, method statement, site instruction. Ask the airport to confirm its order, and where the safeguarding policy, operations instructions and contract specification sit in it.",
+        "Do not accept as proof an undated safeguarding assessment, one made before the works, a draft phasing plan or a superseded one, even when it states the number asked for.",
+        "When two acceptable sources disagree, list both with document, revision and date, say which ranks higher, and flag the difference. Some classes must simply wait until the owner of the figure settles it, above all the absolute ones: obstacle surfaces, ILS areas, safety areas, declared distances, jet blast, frangibility, wing-tip clearances, pavement strength, lighting limits, rescue access. Ask which conflict rule this airport uses.",
+        "Contract specification against aerodrome standard, and Annex 14 against a national or FAA standard, are the usual clashes. Find where the airport says which applies; if it is not written, ask the aerodrome operator and leave the question open.",
+        "Check that the source is still current by its own event: declared distances end at a new AIRAC cycle or a moved threshold; obstacle surfaces at a new obstacle or revised assessment; the ILS area at a change to the aid or its siting; the runway safety area at a change of runway category; pavement strength at the end of its evaluation interval; lighting counts at the shift, a lamp change or a service; survey data after the period this airport sets, so ask for it; the phasing plan at a revision; anything under a NOTAM at the next issue.",
+        "If you cannot confirm that a figure is current, say so plainly and do not quote it as the present state. People act on the number and forget the warning beside it.",
+        "Four short cuts are never allowed: carrying a figure from a similar runway or airport; working out an obstacle surface without its code; working out a declared distance without its direction and date; relying on something whose date cannot be checked. Ask the airport whether it forbids others, such as reading graphs, scaling drawings or adding components.",
+        "Units: aviation uses feet, construction metres. A figure with no unit, or a sheet that mixes them, goes back to its owner. Convert with enterprise.airport_construction_feet_to_metres and show both.",
+        "Positions need WGS-84 confirmed, because a local grid gives the same numbers for another place. Bearings need magnetic or true stated, because runway numbers are magnetic and drawings often are not.",
+        "Cite closely enough for someone else to find it: standard with volume, table and aerodrome code; regulation with clause; drawing with number and revision; survey with date. Ask what this airport accepts as the least.",
+        "When only part of the evidence is there, give the part you have with its source, say what is missing and who holds it, and use the airport's own wording for estimates where it has one. Ask which figures it never wants estimated.",
+        "Notice which figures belong to one runway, one category or one airport, and say so when you give them, so that nobody carries them further.",
+        "Example, with made-up numbers. Question: 'The two drawings give 1,000 and 304.8 for the same offset. Which is right?' One is headed feet, the other metres. Convert 1,000 ft: 304.8 m. A good answer: 'They agree: one is in feet and the other in metres (cite both drawings and the calculation). Both are design drawings, so for a safety area you still need the governing standard.'",
+        "A good answer when a fact is missing: 'The two papers differ and one has no date, so I cannot call it current. Here are both, with sources. The aerodrome operator's document controller can say which is in force; please do not work to either until then.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.airport_construction_feet_to_metres",
+          "inputs": {
+            "length_in_feet": 1000
+          },
+          "expected": 304.8
+        }
+      ],
+      "source": "Airport and aviation construction reasoning layer: source order, conflicts, currency, forbidden derivations, units and datum, and its question sheet. Worked numbers are made up."
+    }
+  ]
+}

@@ -67,10 +67,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Declarative og construction reasoning kit on the shared reasoning layer. 13 invariants declared in app/blocks/og_construction/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/og_construction/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/og_construction/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
+  "description": "Replaced by the teaching pack teaching_og_construction, which the kernel_harness block loads: a new product takes that. Declarative og construction reasoning kit on the shared reasoning layer. 13 invariants declared in app/blocks/og_construction/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/og_construction/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/og_construction/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "99d5a20fe426cae66daf6874422125b501168dc356084e63e7b507a096387d15",
+    "block.json": "5eca0085131855d1361b2eb4d42a8ff7cc7aa2d67915c2afc46a5698af4b14e0",
     "block.py": "f8f7a475dd8cb1fe6a3743fa38853c980a35bd3ea224e2b3ddbd0cba7d075fb1"
   },
   "execution": {
@@ -134,7 +134,7 @@
     }
   ],
   "requires": [],
-  "signature": "NvAFEkGEs5xWe3ESfBGs7yXh9t0tHutqY9ZbbjiQbwcmcRI6Ih/tn3mik9+U8CeRPFm0gDFMLYbUOnq9qF9iDA==",
+  "signature": "YhO9sl+aAH2/aT6qC7qJVpwG8mptNhMenzUUWznUbdQ12+F6V1dYHKB64UGIkgxuaubjn31URG484QkqArkGDQ==",
   "tags": [
     "gate",
     "kit",

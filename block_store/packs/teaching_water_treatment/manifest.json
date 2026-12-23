@@ -1,0 +1,19 @@
+{
+  "schema": "store_pack.v1",
+  "id": "teaching_water_treatment",
+  "type": "pack",
+  "name": "Teaching: water treatment",
+  "version": "1.0.0",
+  "description": "What an AI assistant for water treatment has to know, as teaching: disinfection, turbidity, dosing, plant capacity, compliance. 8 methods in plain steps and 6 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no site's figures: each one is read from the customer's own files, or asked for.",
+  "author": "Cerebrum Team",
+  "tags": [
+    "teaching",
+    "assistant",
+    "knowledge",
+    "water",
+    "treatment"
+  ],
+  "teaching": "teaching.json",
+  "for_block": "kernel_harness",
+  "publisher_id": "cerebrum_platform"
+}

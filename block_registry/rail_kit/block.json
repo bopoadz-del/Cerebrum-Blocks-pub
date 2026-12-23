@@ -142,10 +142,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Declarative rail reasoning kit on the shared reasoning layer. 28 invariants declared in app/blocks/rail/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/rail/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/rail/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
+  "description": "Replaced by the teaching pack teaching_rail, which the kernel_harness block loads: a new product takes that. Declarative rail reasoning kit on the shared reasoning layer. 28 invariants declared in app/blocks/rail/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/rail/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/rail/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "9a62ebdffc316bd69ee42ef925b473e32343d702e1a4e523540eda7706928664",
+    "block.json": "8702e837c1bf18e8b7e07d084df5ff93f30e98a9b710a6a5151dbecd2f91d58b",
     "block.py": "fb4bf121c55e5b828bf65d9e9be869aeb37090d7b3bc5407abd7fed6c8318183"
   },
   "execution": {
@@ -209,7 +209,7 @@
     }
   ],
   "requires": [],
-  "signature": "ytZ0qdpoFSerb9kTBcYyow65wWTT+fqkVwPGOosUi4UMPOHKGsl+Bffgnxn7VoO8IVBGbxoLSKNZlyjP8RQ2Cg==",
+  "signature": "6F71nK6o+Ve6RT+ukFQpOMUeZyQreKSbUNbyBPNFAXlIzrrjoFWv+oPSdhqeabQnO4sKB8zJ76eJCefalfv0AQ==",
   "tags": [
     "gate",
     "kit",

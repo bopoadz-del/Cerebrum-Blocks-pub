@@ -72,10 +72,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Declarative water treatment reasoning kit on the shared reasoning layer. 14 invariants declared in app/blocks/water_treatment/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/water_treatment/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/water_treatment/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
+  "description": "Replaced by the teaching pack teaching_water_treatment, which the kernel_harness block loads: a new product takes that. Declarative water treatment reasoning kit on the shared reasoning layer. 14 invariants declared in app/blocks/water_treatment/invariants.yaml across the kinds the portable spec defines (grounding, qualifier, unit_discipline, authority, provenance, currency, scope, derivation, band) and the five hooks (H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time). Vocabulary in app/blocks/water_treatment/manifest.yaml. Scope refusals classify BEFORE retrieval. Fail closed: a kit that does not parse is DISABLED and refuses every statement rather than passing them through with no invariants. NO INTERVIEW HAS RUN, so every declared figure value is null and the block refuses rather than inventing one (app/blocks/water_treatment/KNOWN_GAPS.md). Measured by tests/blocks/test_reasoning_kits.py.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "4bd19b6c96d9f9abfd4104b257eeef82865106bfcb2ceb675c8a4379353429aa",
+    "block.json": "81edf42ff22188523bed6282d91e5f7468e851bdeefe8f5d3ed387078d57124f",
     "block.py": "e9d646716aff79b1d297014c7b979fd83fa42f7be5a8fffc77c736b8e547303b"
   },
   "execution": {
@@ -139,7 +139,7 @@
     }
   ],
   "requires": [],
-  "signature": "1jbkIjs7aGLXVCGSz33cpSwYsvRXo1fHh82luibDKv8J3pOWLM1LOTb9F08s8zjCCj8BiZfjKoJn5ZZL/IEiAw==",
+  "signature": "8vH9IQw0KvzehlXrLoBrX3WFtTVpUmXlMdVDXw550R/ISddeRaSzHB85jk/h7sOk/MXcmoEvouVUubMLdW0XDQ==",
   "tags": [
     "gate",
     "kit",

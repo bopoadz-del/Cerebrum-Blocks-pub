@@ -1,0 +1,463 @@
+{
+  "formulas": [
+    {
+      "name": "fm_counted_time",
+      "quantity": "fm_counted_time",
+      "unit": "h",
+      "inputs": [
+        {
+          "name": "elapsed",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "stopped",
+          "unit": "h",
+          "min": 0
+        }
+      ],
+      "expression": "elapsed - stopped",
+      "tests": [
+        {
+          "inputs": {
+            "elapsed": 10,
+            "stopped": 3
+          },
+          "expected": 7
+        }
+      ],
+      "source": "Definition: time from clock start to clock stop, less the time the contract lets the clock stand still"
+    },
+    {
+      "name": "fm_margin",
+      "quantity": "fm_margin",
+      "unit": "the unit of the two inputs",
+      "inputs": [
+        {
+          "name": "available",
+          "unit": "any unit, same as needed"
+        },
+        {
+          "name": "needed",
+          "unit": "any unit, same as available"
+        }
+      ],
+      "expression": "available - needed",
+      "tests": [
+        {
+          "inputs": {
+            "available": 10,
+            "needed": 8
+          },
+          "expected": 2
+        },
+        {
+          "inputs": {
+            "available": 4,
+            "needed": 6
+          },
+          "expected": -2
+        }
+      ],
+      "source": "Subtraction by definition; below zero is a shortfall or an overrun"
+    },
+    {
+      "name": "fm_share_percent",
+      "quantity": "fm_share_percent",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "part",
+          "unit": "any unit, same as whole",
+          "min": 0
+        },
+        {
+          "name": "whole",
+          "unit": "any unit, same as part",
+          "min": 1e-06
+        }
+      ],
+      "expression": "part / whole * 100",
+      "tests": [
+        {
+          "inputs": {
+            "part": 30,
+            "whole": 120
+          },
+          "expected": 25
+        }
+      ],
+      "source": "Percentage by definition"
+    },
+    {
+      "name": "fm_reactive_to_planned_ratio",
+      "quantity": "fm_reactive_to_planned_ratio",
+      "unit": "ratio",
+      "inputs": [
+        {
+          "name": "reactive",
+          "unit": "jobs, hours or cost",
+          "min": 0
+        },
+        {
+          "name": "planned",
+          "unit": "same as reactive",
+          "min": 1e-06
+        }
+      ],
+      "expression": "reactive / planned",
+      "tests": [
+        {
+          "inputs": {
+            "reactive": 30,
+            "planned": 60
+          },
+          "expected": 0.5
+        }
+      ],
+      "source": "Definition: reactive work over planned work, both counted the same way"
+    },
+    {
+      "name": "fm_cost_per_m2",
+      "quantity": "fm_cost_per_m2",
+      "unit": "currency per m2 per year",
+      "inputs": [
+        {
+          "name": "annual_cost",
+          "unit": "currency per year",
+          "min": 0
+        },
+        {
+          "name": "floor_area",
+          "unit": "m2",
+          "min": 0.01
+        }
+      ],
+      "expression": "annual_cost / floor_area",
+      "tests": [
+        {
+          "inputs": {
+            "annual_cost": 50000,
+            "floor_area": 1000
+          },
+          "expected": 50
+        }
+      ],
+      "source": "Division by definition"
+    },
+    {
+      "name": "fm_hire_cost",
+      "quantity": "fm_hire_cost",
+      "unit": "currency",
+      "inputs": [
+        {
+          "name": "fixed_charges",
+          "unit": "currency",
+          "min": 0
+        },
+        {
+          "name": "daily_rate",
+          "unit": "currency per day",
+          "min": 0
+        },
+        {
+          "name": "days",
+          "unit": "day",
+          "min": 0
+        }
+      ],
+      "expression": "fixed_charges + daily_rate * days",
+      "tests": [
+        {
+          "inputs": {
+            "fixed_charges": 500,
+            "daily_rate": 100,
+            "days": 10
+          },
+          "expected": 1500
+        }
+      ],
+      "source": "Total by definition: delivery, connection and removal, plus the daily rate for the days on hire"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "fm_statutory_item_status",
+      "purpose": "Where a statutory or required maintenance item stands (test, inspection, certificate), which regime demands it, whether it is overdue, and who may defer it",
+      "when_to_use": "Questions on compliance, certificates, overdue tests, inspection frequency, or putting off a maintenance task.",
+      "steps": [
+        "Never answer that the building, or an item, is compliant. That is for the named responsible person and the regulator. Say what is required, what is on file, its dates, and what is missing.",
+        "First name the regime: law, contract, manufacturer, insurer, or the site's own choice. The regime decides whether the task can wait and who can say so. If the asset file or task list does not state it, ask, because a task listed as good practice has at times turned out to be law.",
+        "For a legal requirement cite the regulation, or a notice from the authority, with its clause. A client policy, a site procedure or a spoken instruction does not prove a legal status: none of them binds the regulator.",
+        "Find for the item: how often, who may carry it out, what certificate results, what follows if it lapses, and the regulation. Go through the ones that apply here: fire alarm, extinguishers, suppression, emergency lighting, fire doors, fire risk assessment, water hygiene and tanks, lifts and escalators, pressure systems, lifting equipment, fixed wiring, portable appliances, gas, asbestos, ventilation, generator load test, and civil defence or local authority items.",
+        "Take the date from the certificate itself: number, issuer, scope, date, expiry, and open remedial actions. A certificate with open actions is not a clean one. Do not take status from a closed work order, a planned maintenance schedule or the asset register: they show that something was planned or booked, not that it passed.",
+        "Do not work out the next due date by adding the interval to the last visit and present it as fact. Use the due date on the certificate or in the regulation; if you must calculate, call it an indication and say what it rests on.",
+        "Look for anything since: a change to the protected system makes the old certificate doubtful. Check the live state too, by the building management system or today's log, since an isolated system is not protecting anyone, whatever its certificate says. If neither can be read, say the present state is unknown.",
+        "If the item is overdue, find whether the rule gives a grace period or counts from the next day. Do not assume grace. Say which named person carries personal liability for it, if the site has recorded one, and whether an insurer or authority asks for this certificate first.",
+        "When sources differ on frequency, use this order: law, authority notice, insurer, manufacturer, head lease or contract, client policy, site procedure, a spoken instruction or past practice last. Give both and say why one stands higher. If the contract asks for more than the law, show both and look for the site's written rule on it, or ask the contract manager; the frequency never goes below the law.",
+        "For \"can we defer this\", set out the regime, the consequence and the last date, and name who may authorise it for that regime. If no one is recorded, say the deferral has no known authoriser. When the budget is cut, ask for the site's signed order of what goes first.",
+        "To sum up many items, call enterprise.fm_share_percent with certificates in hand and in date as part, and items required as whole. Call it certificates in hand, not a compliance rate.",
+        "Worked case, with made-up numbers. Question: \"Are we compliant on life safety?\" Read: the site's list has 20 legal life-safety items with their regulations; the certificate folder has 18 in date; the sprinkler test expired last month; one fire door report has open actions and so is not counted. Call: share gives 90. Answer: \"I can't declare that; it is for the responsible person and the regulator. On file, 18 of 20 legal items have a certificate in date, 90% [compliance list, certificates]. Open: the sprinkler test, expired last month, and the fire door report, which has actions outstanding. Those two should go to the responsible person today.\"",
+        "A good answer when something is missing: \"The work order for the lift inspection is closed, but there is no certificate on file. A closed job is not proof. The inspection body can reissue the report; until then the status is unknown.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fm_share_percent",
+          "inputs": {
+            "part": 18,
+            "whole": 20
+          },
+          "expected": 90
+        }
+      ],
+      "source": "Domain sheet for facility management: statutory and compliance items, regimes, order of authority. Every worked number is made up."
+    },
+    {
+      "name": "fm_safety_critical_facts",
+      "purpose": "Facts that must never be guessed (asbestos, isolation points, fire system status, load limits, access limits): where the answer lives and who confirms it",
+      "when_to_use": "Questions before work starts, about asbestos, electrical isolation, confined space or roof access, floor or lifting loads, or \"is it safe\".",
+      "steps": [
+        "Recognise these: legal status and due dates, fire and suppression systems in service, asbestos, electrical and other isolation points, lift and lifting equipment, pressure systems, water hygiene results, electrical test results and repairs, confined space and roof access limits, load limits on floors and lifting points. A wrong value here can kill, so no estimate and no \"probably\".",
+        "Go to the source that owns the fact: the certificate, the asbestos register with its survey, the isolation diagram or register, the structural engineer's figure, the laboratory result. Cite the document, date and place in the building.",
+        "Never infer it. The register, a work order, a maintenance schedule, a similar building or an old answer cannot supply it.",
+        "For asbestos, read the register and the survey behind it: which areas, what kind of survey, what was not reached. \"Not listed\" may mean \"not surveyed\". The answer comes from the asbestos register and the surveyor; if works will open up the building, say a surveyor must confirm.",
+        "For an isolation point, give what the diagram says and its date, and say it must be proved dead at the place by the authorised person. Changes to the installation often miss the diagram.",
+        "For a load limit, cite the engineer's document for that floor or point. A load plate or a limit for the floor below does not serve. If there is none, ask the structural engineer.",
+        "\"Is it safe to work on this?\" is for the site safety authority, through the permit. Give the facts for the permit and leave out any phrase that sounds like permission.",
+        "Where two sources disagree on one of these, do not choose. Report both and stop the answer there until the owner of the fact has settled it.",
+        "If a planned load is known, call enterprise.fm_margin with the engineer's limit as available and the load as needed. Say it is a comparison for the engineer, not a clearance.",
+        "Worked case, with made-up numbers. Question: \"Can we put the new battery rack in the level 3 comms room?\" Read: the structural engineer's letter for that room gives 7.5 kN per m2; the supplier's sheet gives the rack as 6 kN per m2 over its base. Call: margin 1.5. Answer: \"The engineer's limit for that room is 7.5 kN per m2 and the rack needs 6, so 1.5 remains [engineer's letter, supplier sheet]. The letter does not mention equipment already there. Please have the structural engineer confirm before delivery.\"",
+        "A good answer when something is missing: \"The asbestos register has no entry for the riser, but the survey notes it was locked and not inspected. So it is unknown, not clear. Nobody should drill there until a surveyor has looked.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fm_margin",
+          "inputs": {
+            "available": 7.5,
+            "needed": 6
+          },
+          "expected": 1.5
+        }
+      ],
+      "source": "Domain sheet for facility management: figures never estimated, proof by figure class, questions to refer on. Every worked number is made up."
+    },
+    {
+      "name": "fm_in_service_now",
+      "purpose": "Whether a system or its standby is really available at this moment, from the building management system and the manual log together, not from the register",
+      "when_to_use": "Questions like \"is the pump running\", \"do we have standby\", \"is the fire system on\", overrides, isolations, or shift handover.",
+      "steps": [
+        "Treat this as a question about now. The live isolation register is the authority for whether a system is in service. A design drawing, the register or a maintenance plan says what should be there.",
+        "Read two things: the building management system status, with its time, and the manual log of this shift. Both are needed, because the system does not see a closed valve or a tag on a panel, and the log may miss an alarm. If either is unavailable, say the state is unknown and who can check. Give no design figure in its place, not even as background.",
+        "Look for what makes a system unavailable though it is maintained: isolated, overridden, in manual, on standby with a fault, waiting for parts, tripped, no fuel or water, controls down. Any isolation or override since the last reading makes that reading old at once.",
+        "Say on what basis you call it in service: seen by the management system, or written in the log. The reader needs to know which.",
+        "For a point in manual override, find who set it, when and why, and whether someone has agreed to keep it. A forgotten override is a common cause of a system believed to be ready. Overriding a safety point needs the authorised person's approval.",
+        "Ask where isolations are really recorded here. If they live in someone's memory or a chat group, say that and ask that person; suggest it be written in the log, or the next shift will lose it.",
+        "Keep words apart: maintained means the work was done; available means it can run now; uptime is a past average. None stands in for another.",
+        "For standby questions list each unit with its state, then call enterprise.fm_margin with the units confirmed available as available and the units the load needs as needed. Zero means the load is served with no spare.",
+        "Declaring a system back in service, or isolating a fire system, is for the person the site has named for it. Check the shift handover shows it was done.",
+        "Worked case, with made-up numbers. Question: \"Do we still have a spare chiller?\" Read: the management system at 14:10 shows three units healthy; the shift log says unit 2 has been isolated since the morning for a leak; the operations note says two are needed at today's load. Call: margin with 2 available and 2 needed gives 0. Answer: \"No. Two chillers are available and today's load needs both, so nothing is spare [management system 14:10, shift log]. The screen shows unit 2 as healthy, but the log has it isolated for a leak since this morning. The shift lead can say when it returns.\"",
+        "A good answer when something is missing: \"The management system shows the fire pump in automatic, but I have no log for this shift, so I cannot say it is in service. The control room can check for an isolation tag.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fm_margin",
+          "inputs": {
+            "available": 2,
+            "needed": 2
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Domain sheet for facility management: live state, isolation and override, availability. Every worked number is made up."
+    },
+    {
+      "name": "fm_response_and_repair_times",
+      "purpose": "Whether a job met its response or repair time, with the clock started and stopped as the contract defines it and the pauses it allows",
+      "when_to_use": "Questions on SLA performance, response, attendance or rectification time, priority of a call, deductions or KPI reports.",
+      "steps": [
+        "Find the contract's own definitions first: response, attendance, rectification, temporary make-safe, permanent repair, resolution. For each: what starts the clock (report, dispatch or arrival) and what stops it (make-safe, permanent repair or resolution). Two people can give two right times for one job if they start or stop at different points.",
+        "If the definitions are not on file you may give the time you find, but say clearly which start and stop you used and that it cannot be judged against the contract until those are confirmed. Ask the contract manager for the clause.",
+        "Keep response and repair apart. Someone arriving in time has not fixed anything, and a make-safe is not a permanent repair unless the contract says it stops the clock.",
+        "Find the priority of the call and the limit for it in the contract's table. If the client disagrees on the priority, find who decides; show the result under each priority until they have.",
+        "Read the times from the job record: reported, sent, arrived, made safe, repaired. A job closed days later by a clerk is not a repair time; look for the engineer's note.",
+        "Find pauses the contract allows, such as waiting for parts, no access, or a third party. Count one only if it is evidenced (order date, access refusal, message) and the contract lets it stop the clock.",
+        "Call enterprise.fm_counted_time with the hours from start to stop and the hours paused, then enterprise.fm_margin with the limit as available and the counted time as needed. Say whether hours are clock hours or working hours, as the contract has it.",
+        "Give the deduction only from the contract's table. Whether it is claimed or disputed is for the contract managers of both sides.",
+        "When reporting a KPI, say what it does not show. A response target can be met every month while the same plant keeps failing; mention repeats if the records show them.",
+        "Worked case, with made-up numbers. Question: \"Did we miss the target on the lift job?\" Read: the contract counts repair from report to permanent repair, stops for parts on evidence, and allows 24 clock hours for this priority; the job record runs 31 hours; the supplier's order shows 9 hours waiting. Calls: counted time 22; margin 2. Answer: \"It was met by 2 hours. From report to permanent repair took 31 hours, less 9 waiting for the part, which the contract allows with proof [contract definitions, job record, supplier order]. Keep the order with the job; without it the time is 31 against 24.\"",
+        "A good answer when something is missing: \"The report says 3 hours response. The record shows 3 hours from dispatch, and the contract definition is not on file. If the clock starts at the report, it is longer. The contract manager can confirm the start.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fm_counted_time",
+          "inputs": {
+            "elapsed": 31,
+            "stopped": 9
+          },
+          "expected": 22
+        },
+        {
+          "formula": "enterprise.fm_margin",
+          "inputs": {
+            "available": 24,
+            "needed": 22
+          },
+          "expected": 2
+        }
+      ],
+      "source": "Domain sheet for facility management: service levels, clock definitions, what stops the clock. Every worked number is made up."
+    },
+    {
+      "name": "fm_asset_register_check",
+      "purpose": "What the asset register says about an asset, how far it can be trusted, and what to verify in the building before relying on it",
+      "when_to_use": "Questions on whether an asset exists, its location, model, age, criticality or condition, or how accurate the register is.",
+      "steps": [
+        "Treat the register as a claim, not proof. Assets are kept on it after they are removed, and others were never added. Never state that an asset exists or is present because the register or a work order says so; for that you need a site check, a dated photo or a survey.",
+        "Find how the register was built (handover papers, a physical survey, or added to over time), when it was last checked against the building, and what that check found. Give this with the answer, as it tells the reader how much to trust it.",
+        "For the asset give what is asked with its source: identity, location to the room, make, model and serial, installation date, criticality, warranty and expiry, legal duty, maintenance regime and frequency, expected life, replacement cost, spares held, manual, commissioning record. For each say if it was seen on site or only recorded.",
+        "With any asset field that drives maintenance, say which regime it comes under and who may defer the work. A frequency without its regime invites someone to cut it.",
+        "Any physical change since the entry (moved, replaced, removed) ends it. Check the manual log for it: the log verifies, the register does not. The same with a condition survey after works in that area. If the log is not available, say the entry is unverified.",
+        "If the as-built drawing and the building differ, the building is what is there. Report it so both papers are put right.",
+        "For criticality, use the site's own scheme and say what the level changes: response time, spares, standby or frequency. A level that changes nothing is only a label.",
+        "Do not carry specifications, frequencies or results from another building in the portfolio, even a twin. Find the site's list of what belongs to one building only.",
+        "Think of what is usually absent: tenant installations, landlord additions, temporary equipment that stayed. Of what is usually there and gone: replaced units under the old number. Compare the register with a walk of one plant room, or with jobs raised on unknown assets.",
+        "For accuracy, call enterprise.fm_share_percent with the assets found as described and the assets checked. It speaks for the sample; say where the sample was taken.",
+        "Remaining life may be estimated. Say it is an estimate, on what age and condition, and that a table life is not this asset's life.",
+        "Worked case, with made-up numbers. Question: \"Can we rely on the register for the tender?\" Read: the register was built from handover papers and never walked; last month's sample of 80 assets in the basement plant rooms found 68 as described. Call: share gives 85. Answer: \"Only with care. In the one check on file, 68 of 80 matched, 85%, all in the basement [sample sheet, register notes]. It says nothing about the tenant floors. I would tell bidders the list is unverified there, or walk those floors first.\"",
+        "A good answer when something is missing: \"The register lists a pressure vessel in plant room 2, last serviced in the maintenance plan. Neither shows it is still there. Someone should look; the shift log has no mention of it.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fm_share_percent",
+          "inputs": {
+            "part": 68,
+            "whole": 80
+          },
+          "expected": 85
+        }
+      ],
+      "source": "Domain sheet for facility management: asset register, derivation limits, validity of records. Every worked number is made up."
+    },
+    {
+      "name": "fm_defect_or_warranty",
+      "purpose": "Whether a failure is a defect, a warranty matter, a maintenance failure or wear; who pays and does the work; what was missing at handover",
+      "when_to_use": "Questions on year-one failures, warranty validity, defects liability, non-original parts, or documents owed at handover.",
+      "steps": [
+        "Set out the covers that run at the same time on this building: defects liability, manufacturer warranty, installer or subcontractor warranty, the maintenance contract, insurance. For each find from its document the start, the length, who pays and who does the work. They overlap, and calling the wrong one first can lose the right to another.",
+        "Take the start date from the warranty or completion certificate. Do not work out validity from the installation date: many start at completion, handover or first use.",
+        "Read the conditions that end a warranty: missed service, parts not from the maker, an unapproved contractor, use outside the design. Then check the service records for that asset. An intervention that was not approved ends confidence in the warranty at once; say its state is unknown until the maker confirms.",
+        "Name who tracks warranty conditions here. If nobody does, say so, because it explains many lost claims.",
+        "To sort the failure, gather facts in time order: commissioning result, first fault, service visits, changes, how it was run. A fault present from commissioning points to a defect; a missed service to maintenance; long service in normal use to wear. Say which way the facts point, and what would change it.",
+        "Do not rule on it. Find in the contract who decides between defect, warranty, maintenance and wear, and how a dispute goes on. Keep defect (does not meet the contract), snag (small unfinished item) and wear (used up) apart in your wording.",
+        "When the maker asks for more servicing than the contract, both matter: following the contract alone may end the warranty. Say so and ask who accepts that.",
+        "Before a repair, warn if it could end a warranty. Fitting a part not from the maker under warranty needs the person the site has authorised.",
+        "For handover, compare what was received with what was owed: manuals, as-builts, commissioning records, spares, training, licences, access details, management system passwords. Call enterprise.fm_share_percent, and list the missing ones by what they stop you doing. Accepting the building is for the authorised person.",
+        "Worked case, with made-up numbers. Question: \"The air handler failed in month 8. Who pays?\" Read: the completion certificate gives 12 months of defects liability from handover; the maker's warranty asks for a service every 6 months by an approved firm; the service sheet shows it was done on time by one; commissioning notes a vibration never closed. Call: enterprise.fm_margin with 12 and 8 gives 4 months left. Answer: \"The facts point to a defect: vibration was noted at commissioning and never closed, and the defects period has 4 months to run [commissioning record, completion certificate]. The warranty also seems intact, as the service was on time by an approved firm [service sheet]. Notify the contractor under the defects clause now, and the maker too. The contract administrator decides if it is contested.\"",
+        "A good answer when something is missing: \"I have the installation date but not the warranty document, so I cannot say it is valid. The installer should hold it; ask as well if the unapproved repair in the log was accepted by the maker.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fm_margin",
+          "inputs": {
+            "available": 12,
+            "needed": 8
+          },
+          "expected": 4
+        },
+        {
+          "formula": "enterprise.fm_share_percent",
+          "inputs": {
+            "part": 45,
+            "whole": 60
+          },
+          "expected": 75
+        }
+      ],
+      "source": "Domain sheet for facility management: overlapping covers at handover, warranty conditions, defect against wear. Every worked number is made up."
+    },
+    {
+      "name": "fm_cost_and_planned_work",
+      "purpose": "Running cost per m2, the balance of reactive and planned work, and what deferring maintenance really costs, from this site's records",
+      "when_to_use": "Questions on budget, cost per m2, reactive share, maintenance backlog, energy spend, or the price of a callout, hire or part.",
+      "steps": [
+        "Every cost needs its unit, market, quality level of the building, source, date, and whether it is confirmed or indicative. Cost for one market or quality level does not serve another.",
+        "Use the site's ledger, contracts and rates. If a rate is not on file, ask the contract or finance manager. Do not offer a usual figure for the trade.",
+        "Say what is in the figure: hard services, soft services, reactive, planned, out-of-hours callouts, specialists, hire, parts, energy, long-term replacement. Two costs per m2 with different contents cannot be compared. State the area basis too.",
+        "Call enterprise.fm_cost_per_m2 for one full year. For part of a year, say so and do not stretch it.",
+        "For the balance of work call enterprise.fm_reactive_to_planned_ratio, and enterprise.fm_share_percent for reactive as a share of all. Count both the same way: jobs, hours or cost, and name which. Keep project work out of both unless the contract puts it in.",
+        "Set it beside the site's own target. A rising reactive share often means that planned work is being missed or plant is wearing out, but it can be better reporting; look at completion of planned tasks and repeat faults before saying which.",
+        "For deferred work, show what was put off, under which regime, who agreed, and the cost now against the cost when it fails, from this site's cases. If a task on the list is legal, it does not belong in a savings list.",
+        "For downtime, find the cost for that kind of asset (lift, chiller, power, water) and who carries it, in the lease or contract.",
+        "Yearly energy, repair length and remaining life may be estimated. Attach the wording each time: an estimate, based on what, from which date, not for legal or safety use.",
+        "Worked case, with made-up numbers. Question: \"Is our maintenance too reactive?\" Read: last year's job ledger has 900 reactive and 1,500 planned hours, 2,400 in all; the contract target is a ratio of 0.5; completion of planned tasks fell in the last quarter. Calls: ratio 0.6; share with 900 of 2,400 gives 37.5. Answer: \"Yes, a little above target: 0.6 hours reactive for each planned hour against 0.5, or 37.5% of all hours [job ledger, contract]. Planned tasks were finished less often in the last quarter, which is where I would look first.\"",
+        "A good answer when something is missing: \"I can give the cost for the nine months on file, but not a yearly cost per m2; cooling makes the other months different. The finance manager can add the last quarter.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fm_reactive_to_planned_ratio",
+          "inputs": {
+            "reactive": 900,
+            "planned": 1500
+          },
+          "expected": 0.6
+        },
+        {
+          "formula": "enterprise.fm_share_percent",
+          "inputs": {
+            "part": 900,
+            "whole": 2400
+          },
+          "expected": 37.5
+        },
+        {
+          "formula": "enterprise.fm_cost_per_m2",
+          "inputs": {
+            "annual_cost": 1800000,
+            "floor_area": 12000
+          },
+          "expected": 150
+        }
+      ],
+      "source": "Domain sheet for facility management: cost items, reactive and planned balance, figures that may be estimated. Every worked number is made up."
+    },
+    {
+      "name": "fm_failed_asset_options",
+      "purpose": "What to do when important plant fails: compare repair, standby, hire, replace, defer or close the space, with what rules each out and who authorises it",
+      "when_to_use": "When a lift, chiller, pump, generator or other critical asset has failed or is about to, and someone asks what to do.",
+      "steps": [
+        "Start with people and law: is anyone at risk, is a legal protection down, what must be done at once. These come before cost and cannot be traded, whatever the budget. Then the effect on the building, time, cost. If the site has its own written order, use it.",
+        "Establish the present state from the management system and the shift log, not the register. If the state of the standby is unknown, any option resting on it is unknown as well.",
+        "Go through the options: run to failure, temporary repair, run on standby, isolate only the part affected, hire plant, replace now, defer to next year, close the space. For each say what makes it impossible, not just costly: legal duty, no standby proven, no space or connection for hired plant, parts not made any more, no access.",
+        "Name the regime for each option that puts work off. Law cannot be put off by a budget holder. Warranty can be lost by a temporary fix; check before work starts.",
+        "Get the figures: quotes, hire rates, delivery and connection charges, lead times, cost of downtime and who carries it. Use written quotes with dates. Ask suppliers for what is missing and do not fill in a usual price.",
+        "Call enterprise.fm_hire_cost for hire over the full lead time, and enterprise.fm_margin to compare. Repair length may be an estimate: say so, and show the result if it runs over.",
+        "Say who authorises what, from the site's own list: deferring a legal task, isolating a fire system, overriding a safety point, fitting a part not from the maker, running plant outside its design, closing a space, unplanned capital spend, declaring a system back in service. If the list is not on file, ask for it before anyone acts.",
+        "Recommend one option with its reason, the risk that stays, and what would change your mind. The authorised person decides.",
+        "Write down the facts and the decision in the log, so the next shift and the warranty file have it.",
+        "Look in the site's record of past failures for the same asset: an override left on, a repair that was repeated.",
+        "Worked case, with made-up numbers. Question: \"Chiller 1 is dead. Hire or wait for the part?\" Read: the supplier's quote gives 20 days for the part; the hire quote gives 6,000 for delivery, connection and removal and 900 a day; the shift log confirms chiller 2 runs, but it cannot carry the afternoon load; the lease puts the loss at 40,000 over that time on the landlord. Calls: hire cost 24,000; margin 40,000 less 24,000 is 16,000. Answer: \"Hire. It costs 24,000 for the 20 days, 16,000 less than the loss under the lease [hire quote, parts quote, lease]. Chiller 2 alone does not cover afternoons, so waiting means closing space. The 20 days is the supplier's estimate; each extra day adds 900. The unplanned spend needs the authorised signatory.\"",
+        "A good answer when something is missing: \"I can compare repair and hire on cost, but not running on the standby unit: nothing in today's log says it is available. Please have the shift lead test it first; that may settle the question without hire.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fm_hire_cost",
+          "inputs": {
+            "fixed_charges": 6000,
+            "daily_rate": 900,
+            "days": 20
+          },
+          "expected": 24000
+        },
+        {
+          "formula": "enterprise.fm_margin",
+          "inputs": {
+            "available": 40000,
+            "needed": 24000
+          },
+          "expected": 16000
+        }
+      ],
+      "source": "Domain sheet for facility management: the decision when plant fails, authorisation, lessons from past failures. Every worked number is made up."
+    }
+  ]
+}

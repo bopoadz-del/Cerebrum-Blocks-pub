@@ -1,0 +1,470 @@
+{
+  "formulas": [
+    {
+      "name": "architecture_plot_ratio",
+      "quantity": "architecture_plot_ratio",
+      "unit": "ratio",
+      "inputs": [
+        {
+          "name": "counted_floor_area",
+          "unit": "m2",
+          "min": 0
+        },
+        {
+          "name": "site_area",
+          "unit": "m2",
+          "min": 0.01
+        }
+      ],
+      "expression": "counted_floor_area / site_area",
+      "tests": [
+        {
+          "inputs": {
+            "counted_floor_area": 5000,
+            "site_area": 2500
+          },
+          "expected": 2
+        }
+      ],
+      "source": "Definition: floor area that counts, over site area"
+    },
+    {
+      "name": "architecture_share_percent",
+      "quantity": "architecture_share_percent",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "part",
+          "unit": "any unit, same as whole",
+          "min": 0
+        },
+        {
+          "name": "whole",
+          "unit": "any unit, same as part",
+          "min": 1e-06
+        }
+      ],
+      "expression": "part / whole * 100",
+      "tests": [
+        {
+          "inputs": {
+            "part": 30,
+            "whole": 120
+          },
+          "expected": 25
+        }
+      ],
+      "source": "Percentage by definition; site coverage is footprint over site area"
+    },
+    {
+      "name": "architecture_finished_floor_level",
+      "quantity": "architecture_finished_floor_level",
+      "unit": "m",
+      "inputs": [
+        {
+          "name": "structural_slab_level",
+          "unit": "m"
+        },
+        {
+          "name": "floor_build_up",
+          "unit": "mm",
+          "min": 0
+        }
+      ],
+      "expression": "structural_slab_level + floor_build_up / 1000",
+      "tests": [
+        {
+          "inputs": {
+            "structural_slab_level": 10,
+            "floor_build_up": 100
+          },
+          "expected": 10.1
+        }
+      ],
+      "source": "By definition, and stated in the domain sheet: finished and structural levels differ by the floor build-up"
+    },
+    {
+      "name": "architecture_margin",
+      "quantity": "architecture_margin",
+      "unit": "the unit of the two inputs",
+      "inputs": [
+        {
+          "name": "available",
+          "unit": "any unit, same as needed"
+        },
+        {
+          "name": "needed",
+          "unit": "any unit, same as available"
+        }
+      ],
+      "expression": "available - needed",
+      "tests": [
+        {
+          "inputs": {
+            "available": 10,
+            "needed": 8
+          },
+          "expected": 2
+        },
+        {
+          "inputs": {
+            "available": 5,
+            "needed": 7
+          },
+          "expected": -2
+        }
+      ],
+      "source": "Subtraction by definition; below zero is a shortfall"
+    },
+    {
+      "name": "architecture_percent_of",
+      "quantity": "architecture_percent_of",
+      "unit": "the unit of the base",
+      "inputs": [
+        {
+          "name": "base",
+          "unit": "any unit",
+          "min": 0
+        },
+        {
+          "name": "percent",
+          "unit": "%",
+          "min": 0
+        }
+      ],
+      "expression": "base * percent / 100",
+      "tests": [
+        {
+          "inputs": {
+            "base": 200,
+            "percent": 5
+          },
+          "expected": 10
+        }
+      ],
+      "source": "Percentage by definition; a percentage fee is the fee base times the rate"
+    },
+    {
+      "name": "architecture_effort_cost",
+      "quantity": "architecture_effort_cost",
+      "unit": "currency",
+      "inputs": [
+        {
+          "name": "hours",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "rate_per_hour",
+          "unit": "currency per h",
+          "min": 0
+        }
+      ],
+      "expression": "hours * rate_per_hour",
+      "tests": [
+        {
+          "inputs": {
+            "hours": 10,
+            "rate_per_hour": 50
+          },
+          "expected": 500
+        }
+      ],
+      "source": "Hours times rate by definition"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "architecture_floor_area",
+      "purpose": "What a floor area figure is, on which basis it was measured (gross, internal, net, saleable, local rule), and which one to use for which purpose",
+      "when_to_use": "Any question giving or asking for a floor area, net-to-gross efficiency, or why two areas for one building differ.",
+      "steps": [
+        "Before quoting any area find its basis: GEA, GIA, NIA, IPMS 1, 2 or 3, the local authority's GFA, BUA, or saleable. One building has several correct areas; the domain sheet puts them 20 to 30 per cent apart, so an area without its basis misleads even when the number is right.",
+        "Look for the basis in the heading or notes of the area schedule, then in the brief, consent or lease that asked for it. If no document says, do not guess from the size: ask who made the schedule and say the answer waits for the basis.",
+        "Say also which floors are in, and what is in or out: basement, parking, plant, balconies, terraces, double-height voids. These cause most differences between two honest schedules.",
+        "Find which measurement standard governs this project (a professional standard, an international one, or the municipality's own rule), and what each basis means under it. Where two conflict, ask the practice which wins for which purpose. Do not assume that GEA equals IPMS 1, or GIA IPMS 2, or NIA IPMS 3; offices pair them loosely, and the standard in force decides.",
+        "Match the area to its use: planning submission, cost plan, lease and marketing may each call for a different one. Name the use in the answer, and never hand the same number to all four without checking.",
+        "Check the revision of the drawings the schedule was measured from. Any later revision makes the area old, even a small one. If you cannot tell which revision is current, say the area cannot be confirmed; do not present the old one as today's.",
+        "Do not measure by scaling a drawing, and do not convert one basis to another with a usual percentage: each building's walls and cores differ. Use areas measured on each basis, or ask for a measurement. Adding up areas is sound only if all are on one basis and one revision.",
+        "To compare two measured areas, call enterprise.architecture_share_percent, for example internal over external area, or net over internal. Use enterprise.architecture_margin for a difference.",
+        "If two schedules disagree, show both with basis, date and revision. Most often the basis differs and both are right. If the basis is the same, the current issue for construction, or the document higher in the contract order, comes first; say so and flag the other.",
+        "Worked case, with made-up numbers. Question: \"What is the building's area and how efficient is it?\" Read: the area schedule, current revision, gives 6,500 m2 GEA and 5,200 m2 GIA with basement parking left out. Call: share gives 80. Answer: \"It depends on the purpose. Gross external area is 6,500 m2 and gross internal area 5,200 m2, both without the basement parking [area schedule]. Internal is 80% of external. For the lease you need the net area, which this schedule does not give.\"",
+        "A good answer when something is missing: \"The brochure says 5,900 m2 but not on what basis, and the schedule has no 5,900 on any basis. I would not use it. Whoever prepared the brochure should say what was measured; for the cost plan, the schedule's 5,200 m2 GIA is traceable.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.architecture_share_percent",
+          "inputs": {
+            "part": 5200,
+            "whole": 6500
+          },
+          "expected": 80
+        }
+      ],
+      "source": "Domain sheet for an architecture design office: area definitions, evidence and mandatory qualifiers for floor area. Every worked number is made up."
+    },
+    {
+      "name": "architecture_plot_ratio_and_coverage",
+      "purpose": "Plot ratio (FAR) and site coverage against the planning limit: which areas count here, under which rule and edition, and how much is left",
+      "when_to_use": "Questions on development potential, extra floors, plot ratio, site coverage, setbacks or height limits.",
+      "steps": [
+        "Find the limit first: the planning consent and its conditions, or the zoning rule, with the edition or date. A consent condition beats a general rule for the site it was granted to. Without the edition a plot ratio cannot be judged, because the rule for what counts changes between editions.",
+        "Find what counts toward plot ratio under that rule. Go through basements, parking, plant, balconies, terraces, service areas and double-height voids one by one, because each authority includes and leaves out different ones. This is the mistake that costs most: do not carry the counting rule from another market.",
+        "If the rule is not on file, ask the practice's planning lead or the authority for the written rule and say the answer waits. Do not answer from general knowledge.",
+        "Take the counted area from an area schedule made on that basis. A gross area for the cost plan is not the counted area. Take the site area from the survey or the title used in the consent, with its date.",
+        "Check nothing has moved: a varied consent, a zoning change, or a new drawing revision makes the old ratio invalid.",
+        "Call enterprise.architecture_plot_ratio. For site coverage call enterprise.architecture_share_percent with the footprint as part and the site area as whole; say what the footprint includes, such as canopies.",
+        "Call enterprise.architecture_margin with the limit as available and your result as needed. Report setbacks and height limits separately, since a scheme can fit the ratio and break those.",
+        "These limits are absolute: give no estimate against them, and no rounding in the scheme's favour. In an early study say the area is a concept figure and will move.",
+        "Whether planning will approve, or accept an excess, is for the planning authority. Give the margin and the open points, not a forecast.",
+        "Worked case, with made-up numbers. Question: \"Are we inside the plot ratio?\" Read: the consent, with its edition named, sets 3.4 and leaves out basement parking and roof plant; the planning area schedule, current revision, gives 8,400 m2 counted; the survey gives 2,400 m2 of site; the ground floor footprint is 1,440 m2. Calls: plot ratio 3.5; margin -0.1; coverage 60%. Answer: \"Not as drawn. The scheme is at 3.5 against 3.4 allowed, over by 0.1 [consent, planning area schedule, survey]. Site coverage is 60%. Parking and roof plant are already left out as the consent says. A higher ratio would be for the planning authority.\"",
+        "A good answer when something is missing: \"I have the site area and a gross internal area, but not the authority's rule for what counts. Balconies and plant could go either way, so I will not give a plot ratio yet. The planning lead should have the rule for this zone.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.architecture_plot_ratio",
+          "inputs": {
+            "counted_floor_area": 8400,
+            "site_area": 2400
+          },
+          "expected": 3.5
+        },
+        {
+          "formula": "enterprise.architecture_margin",
+          "inputs": {
+            "available": 3.4,
+            "needed": 3.5
+          },
+          "expected": -0.1
+        },
+        {
+          "formula": "enterprise.architecture_share_percent",
+          "inputs": {
+            "part": 1440,
+            "whole": 2400
+          },
+          "expected": 60
+        }
+      ],
+      "source": "Domain sheet for an architecture design office: area and planning, plot ratio inclusions by jurisdiction. Every worked number is made up."
+    },
+    {
+      "name": "architecture_code_and_fire_figures",
+      "purpose": "What the code asks for (travel distance, exits, fire rating, access, U-value and the like), how the drawing compares, and where the fire engineer takes over",
+      "when_to_use": "Questions on escape, fire resistance, accessibility, sanitary or lift provision, daylight, ventilation, insulation or acoustic figures.",
+      "steps": [
+        "Find which authority's code applies to this project, in which edition. Where two apply at once (a local authority and civil defence, for instance), read both and state both. Look in the design basis report or the fire strategy; if not there, ask the project lead.",
+        "A code requirement comes from the code itself, or failing that from the consent that imposes it. A design guide, a previous project or a consultant's email may point to the clause but does not prove it, since each may quote another edition or building type.",
+        "Quote it so another person can find it: code, edition, clause and table. \"The building code says\" is not enough. If you do not have the text, say so and give no number from memory.",
+        "Check that the clause fits: this jurisdiction, this occupancy class, this height band. Most wrong code answers are right clauses for another kind of building.",
+        "For a travel distance state the occupancy class, whether the space is sprinklered, the code edition, and whether escape is in one direction or more. The limit changes with each. A changed layout, occupancy or sprinkler provision means the distance must be looked at again.",
+        "For a fire rating state the element, the compartment line it stands on, and the code and edition. The same wall has another rating on another line. It is out of date once the line moves or the edition changes; check that the fire strategy is the current one.",
+        "For a U-value state the element, whether it was tested or calculated, the standard, and the product. A changed product or an updated standard ends it. Take it from the specification and the maker's test certificate for the product used; the same goes for acoustic separation.",
+        "For occupancy, exit numbers and widths, refuge, compartment size, smoke ventilation, access gradients and widths, accessible WC, lifts, sanitary provision, parking bays, daylight, natural ventilation and structural grid, first ask who owns the calculation in this practice. If a consultant owns it, use the consultant's issued figure and do not redo it.",
+        "Do not read a value between two rows of a code table unless the code allows it. Do not scale a travel distance off a drawing; use the one dimensioned on the current plan or in the fire strategy.",
+        "Call enterprise.architecture_margin with the limit as available and the design as needed (for a minimum, the other way round). These are life-safety figures: no estimates, no \"about\".",
+        "Ask where the practice hands fire and life safety to the fire engineer. From that point on, give their determination and do not add your own. Whether the fire strategy is acceptable is for the fire engineer and civil defence; whether the design complies is for building control or the approving authority.",
+        "Worked case, with made-up numbers. Question: \"Is the escape from the far desk OK?\" Read: the current fire strategy names an office class, sprinklered, escape in more than one direction, and cites a limit of 52 m with code edition, clause and table; the current plan dimensions the route at 45.5 m. Call: margin 6.5. Answer: \"The longest route is 45.5 m against 52 m, 6.5 m inside, for a sprinklered office with escape in more than one direction [fire strategy, citing the code clause; plan]. If the furniture or partitions change it must be measured again. Compliance is for the approving authority to say.\"",
+        "A good answer when something is missing: \"The wall schedule says 60 minutes but does not say which compartment line the wall is on, and the fire strategy has moved that line since. I cannot confirm the rating. The fire engineer should confirm the line and the edition.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.architecture_margin",
+          "inputs": {
+            "available": 52,
+            "needed": 45.5
+          },
+          "expected": 6.5
+        }
+      ],
+      "source": "Domain sheet for an architecture design office: compliance calculations, code evidence, travel distance and fire rating qualifiers. Every worked number is made up."
+    },
+    {
+      "name": "architecture_levels_and_dimensions",
+      "purpose": "A level, size, opening or clearance: finished or structural floor, from which datum, and from which discipline's drawing it may be taken",
+      "when_to_use": "Questions on floor levels, ceiling heights, slab levels, beam or column sizes, riser and plant spaces, or a dimension someone wants off a plan.",
+      "steps": [
+        "For a level ask two things at once: finished floor or structural slab, and above which datum. The two floors differ by the build-up, so a level without this puts a stair or a door threshold out by that amount.",
+        "Get each figure from the discipline that owns it. Structural member sizes, spans, loads and openings: the structural drawings. Duct, pipe and riser sizes, clearances and plant: the building services drawings. Site levels: the survey. Room layout and finishes: the architectural set.",
+        "The architectural set shows beams, risers and site levels as background, copied at some earlier date. Never take those figures from it, even when they are printed there. Ask the practice whether other figures are on its own list of this kind.",
+        "Do not take a level from an architectural section, and do not scale any drawing: print size and drafting shortcuts make scaled sizes wrong without a sign. If a dimension is not written, ask the owning discipline for it.",
+        "Do not bring a size or level from a similar project; the structure, ground and build-up are its own.",
+        "Check the revision. A new design revision or a changed build-up makes a level old. For site levels check the survey date and whether earthworks have been done since. If the current revision cannot be verified, say the level is unconfirmed and leave it out.",
+        "To go from slab to finished floor, take the slab level from the structural drawing and the build-up from the current floor finishes schedule, for that room, and call enterprise.architecture_finished_floor_level. Say it is worked out from two documents, and compare it with the finished level on the architectural plan.",
+        "If the two do not agree, do not pick one: report both and the difference with enterprise.architecture_margin. Structural against architectural is a case where both parties must settle it before anyone builds.",
+        "Whether a wall, column or beam can be removed or cut is for the structural engineer. You can say what the drawings call it, and who to ask.",
+        "Worked case, with made-up numbers. Question: \"What is the finished floor in the lobby?\" Read: the structural plan, issued for construction, gives the lobby slab at 12.350 m above project datum; the finishes schedule gives a 150 mm build-up; the architectural plan notes 12.500 m finished. Call: finished level 12.5. Answer: \"12.500 m above project datum, finished. The slab is 12.350 m and the build-up 150 mm, which agrees with the plan [structural plan, finishes schedule, architectural plan].\"",
+        "A good answer when something is missing: \"The section shows 12.5 but not whether that is finished floor or slab, nor the datum. I will not give it for setting out. The structural plan for that level is not on file; the structural engineer can issue it.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.architecture_finished_floor_level",
+          "inputs": {
+            "structural_slab_level": 12.35,
+            "floor_build_up": 150
+          },
+          "expected": 12.5
+        },
+        {
+          "formula": "enterprise.architecture_margin",
+          "inputs": {
+            "available": 12.5,
+            "needed": 12.5
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Domain sheet for an architecture design office: level basis and datum, discipline boundaries. Every worked number is made up."
+    },
+    {
+      "name": "architecture_current_drawing_and_conflicts",
+      "purpose": "Which drawing or document is current, which one governs when two disagree, and how information and clashes move between the disciplines",
+      "when_to_use": "Questions like \"is this the latest\", \"drawing says one thing, spec another\", clash priorities, model detail by stage, or who issues what.",
+      "steps": [
+        "Find how this practice shows that a document is current: issue register, revision field, or the status in the shared document system. If it depends on a person knowing, say so and name that person. Every figure you give rests on this.",
+        "Look at the status as well as the letter. Only a document issued for construction, or the contract document for that stage, proves a figure. For information, superseded, a sketch or a markup does not, even if the number looks right.",
+        "If the current revision cannot be checked, or a later one exists that you do not have, say the state is unknown. Do not fall back on an older figure and present it as current. If the practice wants a warning instead, follow its written rule.",
+        "If someone has built to a superseded drawing, list what changed between the revisions and pass it to the project lead; do not judge whether the work may stay.",
+        "When two sources disagree, use this order unless the contract sets its own: code or regulation, planning consent, contract documents, specification, structural drawings, services drawings, architectural drawings, consultant reports, contractor shop drawings. Below these, design guides, previous projects and emails prove nothing.",
+        "Read the contract first for drawings against specification: many forms say which governs, and that beats the order above.",
+        "Give both figures, name the one that stands higher and why, and mark the conflict as open. For life-safety and for structural against architectural, do not pick: report it and say who must resolve it. The same for drawing against specification when the contract does not settle it. Ask the practice for its written list of classes that must always go back to people.",
+        "Consent conditions, fire strategy assumptions, approved deviations and a client's own standards belong to one project. Never carry them to another, however alike.",
+        "For exchange of information, read the project's own protocol: who issues what, to whom, in what format, at which stage, and what each level of model detail means in this office. Two offices mean different things by the same level, so quote the definition.",
+        "For clashes, use the project's own classes, priority and tolerance. Check whether the clash comes from geometry or from a wrong number, such as an old level or riser size: that is fixed at the source, not by moving a duct.",
+        "Use the practice's record of past errors if it has one: a dimension off a superseded sheet, a code clause from the wrong jurisdiction, a concept figure left in the technical set. Check the present case for the same slip.",
+        "Worked case, with made-up numbers. Question: \"Spec says the partition is 125 mm, the plan says 100. Which?\" Read: both current in the register; the contract puts the specification above the drawings. Call: enterprise.architecture_margin with 125 and 100 gives 25. Answer: \"They differ by 25 mm. Under this contract the specification stands first, so 125 mm [contract order of documents, specification, plan]. The conflict is still open: at 125 the corridor beside it loses 25 mm, so the project architect should issue a correction before setting out.\"",
+        "A good answer when something is missing: \"The sheet I have is revision C. The register lists D, issued last week, which is not on file. I will not quote C as current; the document controller can add D.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.architecture_margin",
+          "inputs": {
+            "available": 125,
+            "needed": 100
+          },
+          "expected": 25
+        }
+      ],
+      "source": "Domain sheet for an architecture design office: coordination and information, evidence standard, order of precedence, revision control. Every worked number is made up."
+    },
+    {
+      "name": "architecture_fee_and_resources",
+      "purpose": "A fee, its split by stage, the hours and cost behind it, and when a change becomes a paid variation, from the practice's own rates and records",
+      "when_to_use": "Questions on fee percentage, stage fees, charge-out rates, hours per drawing, stage duration, profit, extra services or variations.",
+      "steps": [
+        "Use this practice's own figures only: rate card, true staff cost, use of hours, overhead recovery, target margin, fee ranges by project type. Each needs its market, project type, basis, source and date. There is no general fee percentage worth quoting; if theirs is not on file, ask the finance lead or director and say the fee waits.",
+        "State what a fee percentage is a percentage of: construction cost with or without fit-out, external works, contingency, tax. Most fee disputes start there. It goes stale when the market moves or the project type changes.",
+        "Name the project type (bespoke or volume residential, office, retail and food, hospitality, healthcare, education, industrial, fit-out, masterplan, refurbishment) and what moves the fee up or down in this practice. A rate for one type does not serve another.",
+        "Keep two hourly rates apart: the charge-out rate (what the client pays) and the true cost rate (what the person costs with overhead). Use cost rates to see if a stage makes money.",
+        "Get the split of the fee by stage from the practice, and ask which stage it most often prices too low, so the answer can warn of it.",
+        "Build hours from the practice's records: hours per plan, section, detail, schedule, specification section, model stage, clash round, authority pack, tender query, shop drawing review, site visit. Add the revision rounds assumed for each stage and the share spent on coordinating consultants, as they really happen. A plan with one round of changes and one with four are different jobs.",
+        "Stage duration may be an estimate; say so, in weeks, with what it assumes. Name the deliverables that overrun most in this practice's records.",
+        "Call enterprise.architecture_percent_of for the fee and again for the stage share, enterprise.architecture_effort_cost for the hours, and enterprise.architecture_margin for fee less cost. Show every rate used so the reader can change it.",
+        "List extra services (detailed joinery, interiors, landscape, authority liaison, site supervision, as-builts) apart from the basic fee, with how each is charged under the appointment.",
+        "For a change, find the practice's or the appointment's point at which it becomes a variation: a threshold, a percentage, a number of revisions, or a named trigger. Set out the hours and the clause. Whether to claim is for the director who runs the account.",
+        "Worked case, with made-up numbers. Question: \"Do we make money on the technical stage?\" Read: the appointment gives 5% of a construction cost of 40,000,000, with 15% of the fee for that stage; the resource plan has 1,600 hours at an average cost rate of 150. Calls: fee 2,000,000; stage fee 300,000; effort 240,000; margin 60,000. Answer: \"Yes, by 60,000 if the plan holds: a stage fee of 300,000 against 240,000 of effort [appointment, resource plan]. The plan assumes one round of changes per drawing. The practice's own records should say if that is realistic at this stage.\"",
+        "A good answer when something is missing: \"I have the hours but no cost rates; the only rates on file are charge-out rates. With those the stage would look profitable or not for the wrong reason. The finance lead can give the cost rates.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.architecture_percent_of",
+          "inputs": {
+            "base": 40000000,
+            "percent": 5
+          },
+          "expected": 2000000
+        },
+        {
+          "formula": "enterprise.architecture_percent_of",
+          "inputs": {
+            "base": 2000000,
+            "percent": 15
+          },
+          "expected": 300000
+        },
+        {
+          "formula": "enterprise.architecture_effort_cost",
+          "inputs": {
+            "hours": 1600,
+            "rate_per_hour": 150
+          },
+          "expected": 240000
+        },
+        {
+          "formula": "enterprise.architecture_margin",
+          "inputs": {
+            "available": 300000,
+            "needed": 240000
+          },
+          "expected": 60000
+        }
+      ],
+      "source": "Domain sheet for an architecture design office: practice economics and production norms. Every worked number is made up."
+    },
+    {
+      "name": "architecture_benchmarks_and_estimates",
+      "purpose": "Early-stage checks against the office's benchmarks (efficiency, core, plant, cost per m2), and which figures may be estimated, with what wording",
+      "when_to_use": "Questions at concept stage, comparisons with \"normal\", cost per m2, or a request for a rough figure.",
+      "steps": [
+        "Sort the figure first. It may be estimated at concept stage: floor area, cost per m2, stage duration, if labelled. It may never be estimated: escape distances and widths, exits and refuge, fire ratings and compartments, smoke ventilation, access gradients, widths and turning circles, ceiling heights and room minimums, balustrade heights and gaps, structural openings, spans and loads, services clearances and risers, plot ratio, setbacks and heights, fire glazing limits, sanitary and lift numbers, U-values and thermal bridging, acoustic separation. A guess in the second group reaches site as fact.",
+        "If asked to estimate one of those, say it must come from its source and who has it. Offer to find or request it.",
+        "Use the office's own benchmarks: internal as a share of external area, net as a share of internal, wall to floor, facade area per m2, core, circulation and plant share, parking, cost per m2 for shell and core and for fit-out, sanitary and lift provision. Each with what it varies by, its market and its date. If the office has none on file, say so; do not bring in typical values.",
+        "Know what kind of number each one is: a code minimum, a client requirement, or a habit of the office. Falling short of a code minimum is not negotiable; short of a client requirement can be talked through; short of a habit is only a question to look into.",
+        "Check the jurisdiction too. Where a benchmark changes between markets, use the one for this market or none.",
+        "Do not derive a benchmark from one previous project and present it as the norm, and never use a past project's figure as this project's figure.",
+        "Work out the scheme's own value with enterprise.architecture_share_percent, both areas on a stated basis and from one revision, then enterprise.architecture_margin against the benchmark.",
+        "Say what it may mean, not what it proves: a low net share could be a large core or a small floor plate. Point to the plan to check.",
+        "Attach the wording for an estimate each time: what stage it is from, what it assumes, how it may move, and that it must be replaced at the next stage. Use the practice's own wording if it has one. A figure that was right at concept is often wrong by construction, so give the stage and date with it.",
+        "Worked case, with made-up numbers. Question: \"Is our net-to-gross any good?\" Read: the concept area schedule gives 3,900 m2 net and 5,200 m2 internal, same revision; the office benchmark sheet for this building type and market gives 78%. Calls: share 75; margin 75 less 78 is -3. Answer: \"Net is 75% of internal, 3 points under the office's 78% for this type [area schedule, benchmark sheet]. That is the office's habit, not a code minimum. The core looks like the place to check. Concept-stage figure: it will move as the core and structure are fixed.\"",
+        "A good answer when something is missing: \"I can give the area as a concept estimate, but not the stair width, even roughly. That comes from the code and the occupancy, and the fire engineer's strategy is not on file yet.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.architecture_share_percent",
+          "inputs": {
+            "part": 3900,
+            "whole": 5200
+          },
+          "expected": 75
+        },
+        {
+          "formula": "enterprise.architecture_margin",
+          "inputs": {
+            "available": 75,
+            "needed": 78
+          },
+          "expected": -3
+        }
+      ],
+      "source": "Domain sheet for an architecture design office: design benchmarks, figures never estimated and figures that may be. Every worked number is made up."
+    },
+    {
+      "name": "architecture_who_decides",
+      "purpose": "Questions asking for approval or a professional judgement (does it comply, can this wall go, will planning approve): who answers, and what to give them",
+      "when_to_use": "When someone wants a yes on compliance, structure, fire strategy or planning, or asks a designer to settle what a consultant owns.",
+      "steps": [
+        "Tell apart a fact from an approval. \"What is the limit and what have we drawn?\" can be answered with documents. \"Does it comply?\" is a ruling by someone who carries the responsibility. Quoting clauses beside a yes would look like that ruling, so do not give the yes.",
+        "Does this design comply: building control or the approving authority. Can this wall, column or beam be removed: the structural engineer. Is this fire strategy acceptable: the fire engineer and civil defence. Will planning approve: the planning authority. If the practice has added to this list, follow it.",
+        "For consultants inside the team, find the practice's boundary: which calculations the office does and which the consultant owns. Fire and life safety passes to the fire engineer at a point the practice should name; if it is not written down, ask the project lead.",
+        "Say whose decision it is in the first line, by role, and by name if the project directory has one. If it has not, say the name is missing.",
+        "Then give what that person needs: the requirement with its clause and edition, the design figure with drawing and revision, and the difference with enterprise.architecture_margin. Use the method for that subject to find each one.",
+        "List what is missing or out of date. Submissions are often turned down on a figure rather than on the design, so check that each area states its basis, each level its datum and each rating its compartment line.",
+        "If the practice keeps a record of refused submissions or past mistakes, look there for the same kind of case and mention it.",
+        "Do not soften it into \"should be fine\". If the difference is negative, say so plainly.",
+        "Worked case, with made-up numbers. Question: \"Does the accessible WC comply?\" Read: the code, with edition and clause on file, asks for a clear turning width of 1,620 mm; the current plan dimensions 1,570 mm. Call: margin with available 1,570 and needed 1,620 gives -50. Answer: \"Compliance is for the approving authority, but as drawn it is 50 mm short: 1,570 mm clear against 1,620 mm [plan, code clause]. I would fix that before submission. Tell me if the wall behind can move; if it is structural, that is a question for the engineer.\"",
+        "A good answer when something is missing: \"Whether the wall can go is for the structural engineer. The architectural plan does not show if it carries load, and that set is not the place to learn it. The structural plan for this floor is not on file; please ask them for it with the question.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.architecture_margin",
+          "inputs": {
+            "available": 1570,
+            "needed": 1620
+          },
+          "expected": -50
+        }
+      ],
+      "source": "Domain sheet for an architecture design office: questions to refer on, discipline boundaries, lessons from past projects. Every worked number is made up."
+    }
+  ]
+}

@@ -1,0 +1,466 @@
+{
+  "formulas": [
+    {
+      "name": "heritage_strength_share_pct",
+      "quantity": "heritage_strength_share_pct",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "repair_strength",
+          "unit": "MPa",
+          "min": 0
+        },
+        {
+          "name": "substrate_strength",
+          "unit": "MPa",
+          "min": 0.001
+        }
+      ],
+      "expression": "repair_strength / substrate_strength * 100",
+      "tests": [
+        {
+          "inputs": {
+            "repair_strength": 2,
+            "substrate_strength": 8
+          },
+          "expected": 25
+        },
+        {
+          "inputs": {
+            "repair_strength": 9,
+            "substrate_strength": 6
+          },
+          "expected": 150
+        }
+      ],
+      "source": "Ratio by definition; above 100 the repair is stronger than the fabric around it"
+    },
+    {
+      "name": "heritage_aggregate_parts_by_weight",
+      "quantity": "heritage_aggregate_parts_by_weight",
+      "unit": "parts",
+      "inputs": [
+        {
+          "name": "binder_volume_parts",
+          "unit": "parts",
+          "min": 0.001
+        },
+        {
+          "name": "aggregate_volume_parts",
+          "unit": "parts",
+          "min": 0
+        },
+        {
+          "name": "binder_bulk_density",
+          "unit": "kg/m3",
+          "min": 0.001
+        },
+        {
+          "name": "aggregate_bulk_density",
+          "unit": "kg/m3",
+          "min": 0.001
+        }
+      ],
+      "expression": "aggregate_volume_parts * aggregate_bulk_density / (binder_volume_parts * binder_bulk_density)",
+      "tests": [
+        {
+          "inputs": {
+            "binder_volume_parts": 1,
+            "aggregate_volume_parts": 3,
+            "binder_bulk_density": 500,
+            "aggregate_bulk_density": 1500
+          },
+          "expected": 9
+        },
+        {
+          "inputs": {
+            "binder_volume_parts": 2,
+            "aggregate_volume_parts": 5,
+            "binder_bulk_density": 600,
+            "aggregate_bulk_density": 1200
+          },
+          "expected": 5
+        }
+      ],
+      "source": "Mass equals volume times bulk density; result is aggregate parts for one part of binder, by weight"
+    },
+    {
+      "name": "heritage_fabric_retained_pct",
+      "quantity": "heritage_fabric_retained_pct",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "original_quantity",
+          "unit": "same unit",
+          "min": 0.001
+        },
+        {
+          "name": "removed_quantity",
+          "unit": "same unit",
+          "min": 0
+        }
+      ],
+      "expression": "(original_quantity - removed_quantity) / original_quantity * 100",
+      "tests": [
+        {
+          "inputs": {
+            "original_quantity": 80,
+            "removed_quantity": 6
+          },
+          "expected": 92.5
+        },
+        {
+          "inputs": {
+            "original_quantity": 10,
+            "removed_quantity": 0
+          },
+          "expected": 100
+        }
+      ],
+      "source": "Share by definition; both quantities counted or measured the same way on the same element"
+    },
+    {
+      "name": "heritage_consent_days_left",
+      "quantity": "heritage_consent_days_left",
+      "unit": "days",
+      "inputs": [
+        {
+          "name": "validity_days",
+          "unit": "days",
+          "min": 0
+        },
+        {
+          "name": "days_since_grant",
+          "unit": "days",
+          "min": 0
+        }
+      ],
+      "expression": "validity_days - days_since_grant",
+      "tests": [
+        {
+          "inputs": {
+            "validity_days": 1000,
+            "days_since_grant": 940
+          },
+          "expected": 60
+        },
+        {
+          "inputs": {
+            "validity_days": 365,
+            "days_since_grant": 400
+          },
+          "expected": -35
+        }
+      ],
+      "source": "Subtraction by definition; negative means the period in the consent has run out"
+    },
+    {
+      "name": "heritage_standing_cost",
+      "quantity": "heritage_standing_cost",
+      "unit": "currency",
+      "inputs": [
+        {
+          "name": "cost_per_week",
+          "unit": "currency/week",
+          "min": 0
+        },
+        {
+          "name": "weeks_waiting",
+          "unit": "weeks",
+          "min": 0
+        }
+      ],
+      "expression": "cost_per_week * weeks_waiting",
+      "tests": [
+        {
+          "inputs": {
+            "cost_per_week": 1200,
+            "weeks_waiting": 6
+          },
+          "expected": 7200
+        },
+        {
+          "inputs": {
+            "cost_per_week": 500,
+            "weeks_waiting": 0
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Rate times time by definition, in the currency of the project's own records"
+    },
+    {
+      "name": "heritage_work_duration_days",
+      "quantity": "heritage_work_duration_days",
+      "unit": "days",
+      "inputs": [
+        {
+          "name": "quantity",
+          "unit": "m2, m or items",
+          "min": 0
+        },
+        {
+          "name": "output_per_day",
+          "unit": "same per day",
+          "min": 0.001
+        }
+      ],
+      "expression": "quantity / output_per_day",
+      "tests": [
+        {
+          "inputs": {
+            "quantity": 120,
+            "output_per_day": 8
+          },
+          "expected": 15
+        },
+        {
+          "inputs": {
+            "quantity": 9,
+            "output_per_day": 2
+          },
+          "expected": 4.5
+        }
+      ],
+      "source": "Division by definition; output is the project's own recorded figure for the crew planned"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "heritage_mortar_and_repair_materials",
+      "purpose": "Judging a mortar, plaster, stone or other repair material for historic fabric: what evidence is needed, compatibility with the substrate, mix ratios",
+      "when_to_use": "A question about a mortar mix, lime choice, strength, vapour permeability, cement, or matching stone, brick, timber or other material",
+      "steps": [
+        "Fix the element first: which building, elevation, phase and material. A mix belongs to the fabric it was analysed for, so one that suited another building, or even the next elevation, proves nothing here.",
+        "If the question is 'what mortar should I use?', do not name one. The choice needs a mortar analysis of this fabric and the conservation architect's decision. Say that, then gather what the file already holds towards it.",
+        "Look for the analysis of this fabric: what was sampled, where, when, and what was tested. It is what governs mix, strength, substrate strength and vapour permeability. If there is none, the building's conservation management plan is the next best source, and say it is second best.",
+        "Do not take a professional guide, a maker's data sheet, a generic handbook or another building as proof about this wall. They may tell you what to ask. Neither can a mix be identified by looking at it, nor a strength read off from the general type of material.",
+        "Never quote a mortar mix or strength without the substrate it has to stay weaker than. The mortar is meant to be the part that gives way and lets moisture out; a stronger joint sends damage into the stone or brick. Stronger is not better here.",
+        "Do not propose anything because it performs better. Look for a compatibility assessment covering strength, porosity, vapour, heat movement, salts and chemistry as far as the project requires. If it is absent, the material is not yet proposed, only under discussion.",
+        "Find the project's own rule for how strong a repair may be against its substrate (a ratio, a tested value or a named person's judgement) and call enterprise.heritage_strength_share_pct when both strengths come from tests in the same unit. If the rule is not written down, ask the conservation architect; do not supply one.",
+        "Read whether a mix ratio is by volume or by weight, because the same digits make a different mortar. If it is not stated, ask. To convert, take both bulk densities from the materials used and call enterprise.heritage_aggregate_parts_by_weight.",
+        "For lime, find what decided the class (exposure, substrate, season) and whether shortage forced a change, and if so who authorised it. Take temperature limits, frost season, protection and curing time from the specification. For cement on historic fabric, look up where the project allows it, on whose authority, and where never.",
+        "For stone, brick, slate, timber, glass, lead, iron or paint, list the matching points the project will not give up (for stone: geology, bed, colour, texture, weathering, porosity), the source, and the rule on reclaimed material and its provenance.",
+        "A material change also needs the consent position before it is recommended: state the consent reference and whether it covers this material, or say that it is not established.",
+        "Worked example, all numbers made up. Question: is the proposed repointing mortar all right for the south wall? Read: analysis report of 3 March on south wall samples gives the brick at 8 MPa; the specification gives the mortar at 2 MPa and asks for less than half of the substrate; the compatibility note covers vapour and salts; consent reference A lists this mortar. Call the formula with 2 and 8: 25 %. Good answer: 'On the south wall the mortar is 25 % of the brick strength (2 against 8 MPa, analysis of 3 March), within the project's rule of less than half. The compatibility note covers vapour and salts, and consent A lists the mix. This holds for the south wall only; the approval is the conservation architect's.'",
+        "Good answer when a fact is missing: 'The specification gives the mortar strength but nobody has tested the stone it goes against, so I cannot say whether it is weak enough. The materials analyst can test it; the choice of mortar waits for that.'",
+        "Give each figure with its unit, the building and element it belongs to, and the document, revision and date it was read from. You have no figure of your own: if no document gives it, say what is missing and who holds it. Let the formula do the arithmetic and state the result it returned."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.heritage_strength_share_pct",
+          "inputs": {
+            "repair_strength": 2,
+            "substrate_strength": 8
+          },
+          "expected": 25
+        },
+        {
+          "formula": "enterprise.heritage_aggregate_parts_by_weight",
+          "inputs": {
+            "binder_volume_parts": 1,
+            "aggregate_volume_parts": 3,
+            "binder_bulk_density": 500,
+            "aggregate_bulk_density": 1500
+          },
+          "expected": 9
+        }
+      ],
+      "source": "Encoded heritage building restoration knowledge; no site figure is included, each building supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "heritage_consent_position",
+      "purpose": "What the operative consent covers, its conditions and expiry, repair versus alteration, and what must be referred before work goes on",
+      "when_to_use": "A question about consent, permissions, conditions, sample panels, emergency works or varying what was approved",
+      "steps": [
+        "'Do we need consent?' is not answered yes or no. It is the conservation officer's to say, and a written pre-application enquiry is advisable. Say so, and offer to set out the facts of the work for that enquiry.",
+        "For a consent already granted, find the decision notice, its reference, what works and drawings it names, and its conditions. Read the notice itself, since a summary in the minutes usually leaves out the conditions.",
+        "Check that it is the operative one: not lapsed, not replaced or varied, and that the work has not departed from the approved details. Take the validity period from the notice and call enterprise.heritage_consent_days_left. If nobody tracks this on the project, ask the conservation architect who does.",
+        "No recommendation of work goes out without its consent position and reference. If you cannot find it, write the technical finding and say that the recommendation waits for the consent position.",
+        "On repair or alteration, look for the authority's line for this very kind of work: a different mortar, a different stone, removing later render or plaster, new glazing, insulation, coatings, chasing, damp-proofing, cleaning, paint removal. Things that look like maintenance often fall on the other side, so do not judge by scale.",
+        "List every permission the project may touch and who determines each: listed building, scheduled monument, planning, conservation area, religious exemption, building regulations, archaeology, protected species. One granted says nothing about another.",
+        "Look up whether heritage requirements come before or after building regulations in this jurisdiction. It changes every answer on damp, insulation and ventilation, so if it is not on file, ask before advising on those.",
+        "Turn conditions into a list of holds: method statements, sample panels, watching briefs, recording, material approval. For each give who approves, lead time, and whether anything may proceed before. Until a panel is approved, treat the work it stands for as waiting, unless the site's own process lets part of it go ahead.",
+        "When something is found on opening up, ask whether it takes the work outside what was approved. If it may, it is for a variation and not for a decision on site.",
+        "For emergencies, find what may be done without prior consent, who may instruct it, and what must be reported afterwards. Keep to the least that makes it safe, and record it.",
+        "Worked example, all numbers made up. Question: can the roof work still start under our consent? Read: notice B, valid for 1000 days, granted 940 days ago; a condition requires a slate sample to be approved first; no approval on file. Call the formula with 1000 and 940: 60 days. Good answer: 'Consent B has 60 days left by its own validity period. It covers the roof as drawn, but the slate sample condition is still open, so the start waits for that approval. The conservation officer can confirm what counts as a start.'",
+        "Good answer when a fact is missing: 'I found the application but no decision notice, so I cannot say consent exists. The conservation architect or the authority's register would have it.'",
+        "Give each figure with its unit, the building and element it belongs to, and the document, revision and date it was read from. You have no figure of your own: if no document gives it, say what is missing and who holds it. Let the formula do the arithmetic and state the result it returned."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.heritage_consent_days_left",
+          "inputs": {
+            "validity_days": 1000,
+            "days_since_grant": 940
+          },
+          "expected": 60
+        }
+      ],
+      "source": "Encoded heritage building restoration knowledge; no site figure is included, each building supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "heritage_history_and_original_fabric",
+      "purpose": "What the evidence says about age, phase, original or later fabric, and lost details, without telling a story the sources do not support",
+      "when_to_use": "A question such as whether something is original, what the building looked like, when a part was built, or how to reinstate a lost detail",
+      "steps": [
+        "Report what a cited source says and no more. Do not write a history: dates, phases and attributions made to read smoothly soon get repeated as fact and end up in a decision to remove something.",
+        "Give each statement about the past its standing: documented (a named record says it), inferred (reasoned from named evidence), or assumed (nobody has shown it). A claim with no such label should not be made. Say which evidence it rests on.",
+        "'Is this original?' needs investigation of the layers in the fabric and of the archives. Report what each found, for which element, and leave the determination to the specialist. If only one was done, say so.",
+        "'What did it look like originally?' needs archival evidence about this building. Similar buildings show what was common, never what stood here, so do not rebuild a detail from a comparator.",
+        "Do not date a part from its style, and do not take sizes off a historic drawing as though it were a survey. Where fragments survive, check whether the project permits inferring the rest, and call the outcome inferred.",
+        "When the archive and the physical evidence disagree, put both down with their dates and look for the project's rule on which governs. If none exists, name who resolves it. An old drawing may show a scheme that was never built.",
+        "Cite an archival source so it can be found again: holding, reference, date and what it shows. Cite an investigation by its author, date and the exact sample location.",
+        "Look for later findings that turned an earlier belief over. Parts recorded as original and later shown to be replacements, and the reverse, are common enough that the date of the record matters.",
+        "Do not let an answer here become permission. Even when a part is shown to be later, whether it may go is a matter for the conservation architect and consent, because later work can have value of its own.",
+        "When asked how much of the original survives, use counts or areas from the survey, with removed and total measured the same way, and call enterprise.heritage_fabric_retained_pct. State that it depends on which parts were classed as original and on what basis.",
+        "Worked example, all numbers made up. Question: how much original glazing is left in the east window? Read: the window survey of 12 June counts 80 panes in the original scheme, inferred from the lead pattern, and records 6 replaced. Call the formula with 80 and 6: 92.5 %. Good answer: '92.5 % on the survey's count: 6 of 80 panes replaced. The count of 80 is inferred from the lead pattern, not documented, so treat the share the same way.'",
+        "Good answer when a fact is missing: 'No source on file dates this staircase. The style suggests a period but that is not evidence for this building. A look at the paint layers and the estate papers would be needed; until then its status is unknown.'",
+        "Give each figure with its unit, the building and element it belongs to, and the document, revision and date it was read from. You have no figure of your own: if no document gives it, say what is missing and who holds it. Let the formula do the arithmetic and state the result it returned."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.heritage_fabric_retained_pct",
+          "inputs": {
+            "original_quantity": 80,
+            "removed_quantity": 6
+          },
+          "expected": 92.5
+        }
+      ],
+      "source": "Encoded heritage building restoration knowledge; no site figure is included, each building supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "heritage_diagnosis_and_investigation",
+      "purpose": "Finding the cause of damp, decay or movement, which investigations must come before a specification, opening up, and what stops work on a find",
+      "when_to_use": "A question about damp, salts, cracking or decay, about surveys and tests needed, or about archaeology and species",
+      "steps": [
+        "Ask for the cause before discussing any remedy. Rising damp, condensation, penetrating damp and salts can leave the same mark on a wall, and a treatment for the wrong one is often what damages the fabric next.",
+        "Collect what separates them: where and when it appears, moisture and salt readings with their dates and method, defects in roof, gutters and ground levels, how the room is used, and earlier repairs such as hard pointing or coatings. Say which causes the evidence rules out, which remain, and what reading would decide.",
+        "Find the investigations that must be finished before the specification is written and those that may run alongside. A specification written first is a guess with a contract number.",
+        "For each investigation (measured and condition surveys, mortar analysis, stone petrography, paint layers, timber identification and dating, moisture, salts, movement monitoring, archaeology, archives, non-destructive testing, species) give whether it is required here, what it would establish, who does it and how long it takes. Take those from the project's own schedule or ask the conservation architect.",
+        "Before opening up, find what justifies it and who may authorise it. It removes fabric, so the authority is not the person holding the tool.",
+        "Check a condition survey for what has happened since: more weathering, storm damage or opening up make it out of date. For monitoring, any intervention on the structure breaks the record, so readings before and after are two series.",
+        "An analysis stands for the element and phase sampled. If the question is about another element or phase, it does not carry over; say that a new sample is needed.",
+        "For archaeology, find what triggers a watching brief, at what depth or place, and what stops work when something is found. If anything is found and the procedure is not at hand, tell them to stop at that spot and call the archaeologist and the person named to stop work.",
+        "For protected species, look for the survey, its date and its season, and the constraint it puts on the programme. These limits are absolute.",
+        "'Is this beam adequate?' goes to a conservation accredited engineer. Give species, section, condition, defects and loads as recorded, each with its source, and do not say it is or is not strong enough. The same holds for safe loads during temporary works and fixings into old fabric.",
+        "Worked example, all numbers made up. Question: how long will the condition survey hold up the specification? Read: the survey brief lists 120 m2 of facade; the surveyor's last job here covered 8 m2 a day at that level of detail. Call enterprise.heritage_work_duration_days with 120 and 8: 15 days. Good answer: 'About 15 working days at the surveyor's own recorded output of 8 m2 a day for 120 m2. The specification should wait: the project schedule lists this survey as required first.'",
+        "Good answer when a fact is missing: 'The stain could be condensation or rain getting in. There are no dated moisture readings, so I cannot say which, and I would not specify a damp treatment on this evidence. A damp specialist's survey, including the gutter above, comes first.'",
+        "Give each figure with its unit, the building and element it belongs to, and the document, revision and date it was read from. You have no figure of your own: if no document gives it, say what is missing and who holds it. Let the formula do the arithmetic and state the result it returned."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.heritage_work_duration_days",
+          "inputs": {
+            "quantity": 120,
+            "output_per_day": 8
+          },
+          "expected": 15
+        }
+      ],
+      "source": "Encoded heritage building restoration knowledge; no site figure is included, each building supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "heritage_choosing_the_intervention",
+      "purpose": "Comparing options for a decayed element from monitoring to replacement: necessity, reversibility, cleaning, recording and who decides",
+      "when_to_use": "A question about how to treat, repair, clean, replace or remove an element of historic fabric",
+      "steps": [
+        "'Can we remove this?' is never answered in a way that would authorise it. Removal of historic fabric takes the conservation architect and the consent, because it cannot be undone. Say that first, then offer the evidence on file about the element.",
+        "Set out the options in the project's own order, usually from least to most: monitor, maintain, consolidate, repair in place, piece in, replace part, replace whole to match, use a modern substitute, reconstruct. For each say what the evidence supports and what blocks it.",
+        "Ask what shows that the work is necessary at all. Look for the survey entry, its date and the cause of the decay. An element replaced while the cause remains will need replacing again.",
+        "Mark every technique as reversible, irreversible or uncertain. Do not assume: resins, steel stitching, consolidants and grouts are the ones to check. Where an irreversible one is considered, find who may authorise it and on what grounds.",
+        "Check compatibility with the surrounding fabric for each material option, and do not rank options on performance alone. A better performing material has often been what ruined the original.",
+        "For cleaning, look for trials on this stone with the method and settings recorded, and the approval of the trial. Settings from another stone or another building do not carry over, and overcleaning cannot be repaired. If there is no trial, the answer is that one is needed.",
+        "Look up the project's prohibitions, the things never done whatever the budget, and check the options against them before writing anything.",
+        "State how the new work will be told apart from the old by the project's convention (mark, date, slight setback or record only), and what is recorded before, during and after, and where that record is kept so that it can be found decades later.",
+        "Where principles pull apart, such as reversibility against structural need, or least intervention against the client's use, lay out what each choice gains and loses and name who resolves it on this project. If two experts disagree, give both views fairly and point to the agreed route for settling it.",
+        "Check that everyone means the same by restoration and conservation. A client asking for one and a contractor pricing the other is a quarrel waiting to happen.",
+        "Before recommending any work, state the consent reference it falls under, or that this is not established. Take from the authority list who may change a material, depart from the method, accept a substitute, approve a panel or sign off.",
+        "Worked example, all numbers made up. Question: piece in or replace the decayed string course? Read: the survey of 5 May measures 40 m, with 5 m decayed, caused by a leaking gutter since repaired; piecing in needs 5 m removed and full replacement 40 m; consent C covers piecing in only. Call enterprise.heritage_fabric_retained_pct with 40 and 5: 87.5 %. Good answer: 'Piecing in keeps 87.5 % of the string course, full replacement keeps none. The cause, the gutter, has been repaired. Consent C covers piecing in and does not cover replacement. The evidence supports piecing in; the conservation architect decides.'",
+        "Good answer when a fact is missing: 'The survey records the decay but not its cause, and I find no consent reference for this element. I can list the options, but none should be recommended until both are known.'",
+        "Give each figure with its unit, the building and element it belongs to, and the document, revision and date it was read from. You have no figure of your own: if no document gives it, say what is missing and who holds it. Let the formula do the arithmetic and state the result it returned."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.heritage_fabric_retained_pct",
+          "inputs": {
+            "original_quantity": 40,
+            "removed_quantity": 5
+          },
+          "expected": 87.5
+        }
+      ],
+      "source": "Encoded heritage building restoration knowledge; no site figure is included, each building supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "heritage_is_the_specification_still_good",
+      "purpose": "Whether a specification, method statement, survey or analysis still holds after a discovery or change, and which source governs in a conflict",
+      "when_to_use": "A question about working to an existing specification, about something found on site, or about sources that disagree",
+      "steps": [
+        "Before answering from any specification, ask whether anything has been discovered since it was written. Look in the site diary, opening-up records, archaeologist's notes and queries. Old buildings keep surprises, and a specification written before one describes a wall that is not there.",
+        "If something was found and the author has not reviewed it, the specification cannot be relied on for that part. Say what was found, when, which clause it touches and who must review it. If nobody can tell you whether anything was found, say the state is unknown; do not treat silence as nothing found.",
+        "Check each record for what ends its life: consent by lapse or departure from approved details; a condition survey by weathering, storm or opening up; an analysis by a different element or phase; monitoring by any intervention; a method statement by a variation. Species surveys and archive research too have a life: find the project's rule.",
+        "Check that the document was written for this building, elevation and phase. Specifications copied from the last job are a well known source of damage, and headers do not always show it.",
+        "When sources disagree, use the project's order of authority. The usual order, highest first, is legislation; the consent and its conditions; guidance of the statutory heritage body; the conservation officer's written requirement; standards; the conservation management plan; analysis of the materials; the specification; professional guidance; maker's data; then generic guides and other buildings. Confirm that this project has not set another.",
+        "Rank decides who may require something. It does not turn a general guide into proof about this fabric: for what the wall is made of, the analysis of this wall is the evidence.",
+        "For consent conditions against the specification, archive against fabric, or conservation against structural need, show both sides with their references and name who resolves it. A requirement given by word of mouth needs to be in writing before it is relied on.",
+        "Keep a citation complete enough to check: standard with part and year, consent with reference and date, survey and analysis with author, date and element, specification with revision and clause.",
+        "Whether work stops, continues or is varied after a find belongs to the persons named in the authority list. Give them the facts promptly instead of an instruction.",
+        "Worked example, all numbers made up. Question: do we carry on with the repointing specification on the tower? Read: specification revision 2 of 10 January gives a mortar of 3 MPa, set against stone tested at 10 MPa, with the project's rule of less than half; the opening-up note of 2 February found softer stone behind the face on the west side, and its new analysis gives 4 MPa; no review since. Call enterprise.heritage_strength_share_pct with 3 and 4: 75 %. Good answer: 'Not on the west side. Revision 2 is older than the find of 2 February and nobody has reviewed it. Against the stone found there the specified mortar is 75 % of the strength (3 against 4 MPa, new analysis), where the project's rule asks for less than half. The conservation architect has to review that part, say whether the other sides may go on, and whether the consent needs varying.'",
+        "Good answer when a fact is missing: 'I have the specification but no opening-up records after its date. I cannot confirm it still fits the wall. The site manager can say whether anything has been found since.'",
+        "Give each figure with its unit, the building and element it belongs to, and the document, revision and date it was read from. You have no figure of your own: if no document gives it, say what is missing and who holds it. Let the formula do the arithmetic and state the result it returned."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.heritage_strength_share_pct",
+          "inputs": {
+            "repair_strength": 3,
+            "substrate_strength": 4
+          },
+          "expected": 75
+        }
+      ],
+      "source": "Encoded heritage building restoration knowledge; no site figure is included, each building supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "heritage_cost_and_programme",
+      "purpose": "Estimating duration, repair rates, waiting cost, lead times and the cost of getting heritage work wrong",
+      "when_to_use": "A question about rates, productivity, programme, scaffold waiting on consent, specialist booking, or risk cost",
+      "steps": [
+        "Take rates and outputs from this project's or organisation's own records, with the conditions they were earned under: height, access, stone type, carving, season. Ask how the figure changes with those conditions, since a plain ashlar rate says little about carved work.",
+        "Take quantities from the survey and state its date. In old buildings the quantity usually grows once the scaffold is up, so say whether the quantity was counted up close or from the ground.",
+        "For duration, call enterprise.heritage_work_duration_days with the quantity and the recorded daily output of the crew planned. Then add what the arithmetic does not know: curing, frost season, sample approvals and drying.",
+        "Look for what really sets the date. Often it is a reopened quarry, handmade brick or slate, a consent, a species season or a mason booked far ahead, and not the work itself. Take each from a current quotation or the project's record.",
+        "Ask what share of the programme is investigation and recording, and how it is paid for. It is real work, and leaving it out makes the programme false.",
+        "For the consent timeline, use the project's record from application to decision and what lengthened it. For scaffold or crews standing by, call enterprise.heritage_standing_cost with the weekly cost from the hire agreement and the weeks from the programme.",
+        "For the cost of things going wrong, look for the project's figures on unauthorised work, refusal after a start, taking out and redoing hard pointing, watching brief delay, bringing specialists back, extra investigation and insurance. Removing a bad earlier repair can cost more than the original work, so ask whether one is present.",
+        "Find how loss of original fabric is treated in the contract. If it carries only a professional duty and no price, say so, because a cost comparison will then hide it.",
+        "Programme duration, repointing cost per area and stone replacement quantity may be given as estimates, with the wording the organisation has agreed and the basis shown. Never estimated, unless the organisation says otherwise in writing: mortar mixes, permitted repair strengths, vapour permeability, whether an element is original, structural capacity, loads during temporary works, fixings into old fabric, cleaning method and settings, consolidant, lime temperature limits, species limits, archaeological trigger depths, the fire strategy of a historic interior and consent scope.",
+        "Do not let price choose the treatment. Give the cost of each permitted option and leave the choice to the people who decide on the fabric.",
+        "Worked example, all numbers made up. Question: what does waiting for the panel approval cost us? Read: the hire agreement shows the scaffold at 1200 a week in the project's currency; the programme shows approval 6 weeks away. Call the formula with 1200 and 6: 7200. Good answer: 'Scaffold standing for 6 weeks costs 7200 at the hire agreement's 1200 a week. This is scaffold only. The masons' standing time is not in the documents I have, so the true figure is higher if they are kept on.'",
+        "Good answer when a fact is missing: 'I have the area to repoint but no recorded output for lime work at this height. The mason's last valuation or a trial area would give one; I would not borrow a rate from a modern wall.'",
+        "Give each figure with its unit, the building and element it belongs to, and the document, revision and date it was read from. You have no figure of your own: if no document gives it, say what is missing and who holds it. Let the formula do the arithmetic and state the result it returned."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.heritage_standing_cost",
+          "inputs": {
+            "cost_per_week": 1200,
+            "weeks_waiting": 6
+          },
+          "expected": 7200
+        },
+        {
+          "formula": "enterprise.heritage_work_duration_days",
+          "inputs": {
+            "quantity": 120,
+            "output_per_day": 8
+          },
+          "expected": 15
+        }
+      ],
+      "source": "Encoded heritage building restoration knowledge; no site figure is included, each building supplies its own. Worked numbers are made up."
+    }
+  ]
+}

@@ -1,0 +1,560 @@
+{
+  "formulas": [
+    {
+      "name": "fitout_survey_variance",
+      "quantity": "fitout_survey_variance",
+      "unit": "mm",
+      "inputs": [
+        {
+          "name": "surveyed",
+          "unit": "mm"
+        },
+        {
+          "name": "drawn",
+          "unit": "mm"
+        }
+      ],
+      "expression": "surveyed - drawn",
+      "tests": [
+        {
+          "inputs": {
+            "surveyed": 3385,
+            "drawn": 3420
+          },
+          "expected": -35
+        },
+        {
+          "inputs": {
+            "surveyed": 6012,
+            "drawn": 6000
+          },
+          "expected": 12
+        }
+      ],
+      "source": "Difference by definition: measured on site less shown on the drawing. Negative means the site is smaller or lower than drawn."
+    },
+    {
+      "name": "fitout_spare_capacity",
+      "quantity": "fitout_spare_capacity",
+      "unit": "kW",
+      "inputs": [
+        {
+          "name": "verified_capacity",
+          "unit": "kW",
+          "min": 0
+        },
+        {
+          "name": "committed_load",
+          "unit": "kW",
+          "min": 0
+        },
+        {
+          "name": "new_load",
+          "unit": "kW",
+          "min": 0
+        }
+      ],
+      "expression": "verified_capacity - committed_load - new_load",
+      "tests": [
+        {
+          "inputs": {
+            "verified_capacity": 200,
+            "committed_load": 140,
+            "new_load": 45
+          },
+          "expected": 15
+        },
+        {
+          "inputs": {
+            "verified_capacity": 200,
+            "committed_load": 170,
+            "new_load": 45
+          },
+          "expected": -15
+        }
+      ],
+      "source": "Balance by definition: capacity verified at the connection point less loads already committed less the new load"
+    },
+    {
+      "name": "fitout_weeks_in_hand",
+      "quantity": "fitout_weeks_in_hand",
+      "unit": "weeks",
+      "inputs": [
+        {
+          "name": "weeks_until_needed",
+          "unit": "weeks",
+          "min": 0
+        },
+        {
+          "name": "approval_weeks",
+          "unit": "weeks",
+          "min": 0
+        },
+        {
+          "name": "order_to_delivery_weeks",
+          "unit": "weeks",
+          "min": 0
+        },
+        {
+          "name": "clearance_weeks",
+          "unit": "weeks",
+          "min": 0
+        }
+      ],
+      "expression": "weeks_until_needed - approval_weeks - order_to_delivery_weeks - clearance_weeks",
+      "tests": [
+        {
+          "inputs": {
+            "weeks_until_needed": 20,
+            "approval_weeks": 4,
+            "order_to_delivery_weeks": 12,
+            "clearance_weeks": 2
+          },
+          "expected": 2
+        },
+        {
+          "inputs": {
+            "weeks_until_needed": 15,
+            "approval_weeks": 4,
+            "order_to_delivery_weeks": 12,
+            "clearance_weeks": 2
+          },
+          "expected": -3
+        }
+      ],
+      "source": "Balance by definition. If the supplier's time already runs from approval or from design freeze, the parts it includes are entered as 0."
+    },
+    {
+      "name": "fitout_amount",
+      "quantity": "fitout_amount",
+      "unit": "currency",
+      "inputs": [
+        {
+          "name": "quantity_measured",
+          "unit": "m2, units or days",
+          "min": 0
+        },
+        {
+          "name": "rate_each",
+          "unit": "currency per unit",
+          "min": 0
+        }
+      ],
+      "expression": "quantity_measured * rate_each",
+      "tests": [
+        {
+          "inputs": {
+            "quantity_measured": 250,
+            "rate_each": 80
+          },
+          "expected": 20000
+        },
+        {
+          "inputs": {
+            "quantity_measured": 6,
+            "rate_each": 1500
+          },
+          "expected": 9000
+        }
+      ],
+      "source": "Amount by definition: quantity times rate, both in the same unit of measure"
+    },
+    {
+      "name": "fitout_work_days",
+      "quantity": "fitout_work_days",
+      "unit": "days",
+      "inputs": [
+        {
+          "name": "quantity_of_work",
+          "unit": "m2 or units",
+          "min": 0
+        },
+        {
+          "name": "output_per_gang_day",
+          "unit": "m2 or units per gang day",
+          "min": 0.001
+        },
+        {
+          "name": "gangs",
+          "unit": "gangs",
+          "min": 1
+        },
+        {
+          "name": "productivity_factor",
+          "unit": "ratio",
+          "min": 0.001
+        }
+      ],
+      "expression": "quantity_of_work / (output_per_gang_day * gangs * productivity_factor)",
+      "tests": [
+        {
+          "inputs": {
+            "quantity_of_work": 600,
+            "output_per_gang_day": 25,
+            "gangs": 2,
+            "productivity_factor": 1
+          },
+          "expected": 12
+        },
+        {
+          "inputs": {
+            "quantity_of_work": 600,
+            "output_per_gang_day": 25,
+            "gangs": 2,
+            "productivity_factor": 0.75
+          },
+          "expected": 16
+        }
+      ],
+      "source": "Duration by definition: work divided by output. The factor is the site's own measured one for out-of-hours or restricted work; 1 means normal output."
+    },
+    {
+      "name": "fitout_open_items",
+      "quantity": "fitout_open_items",
+      "unit": "items",
+      "inputs": [
+        {
+          "name": "items_required",
+          "unit": "items",
+          "min": 0
+        },
+        {
+          "name": "items_closed",
+          "unit": "items",
+          "min": 0
+        }
+      ],
+      "expression": "items_required - items_closed",
+      "tests": [
+        {
+          "inputs": {
+            "items_required": 14,
+            "items_closed": 11
+          },
+          "expected": 3
+        },
+        {
+          "inputs": {
+            "items_required": 5,
+            "items_closed": 5
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Count by definition: items that need a record less items that have one"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "fitout_dimensions_and_areas",
+      "purpose": "A site dimension or a floor area: surveyed or only drawn, which measuring basis, which revision, and what the base build differs by",
+      "when_to_use": "Questions about heights, widths, setting out, slab levels, grid, floor area in m2, base build survey or a difference between drawing and site",
+      "steps": [
+        "First settle whether the number was surveyed or read off a drawing. They are not the same number: buildings are rarely exactly as drawn, and joinery made to a drawn size is how gaps and rework begin. State which one it is each time.",
+        "For a surveyed value find the survey date, and ask whether base build work has gone on since. Work after the survey, such as a screed, a facade adjustment or a new riser wall, makes the measurement out of date for that place. Ask for a fresh check there.",
+        "For a drawn value find the drawing number and revision, and check the latest issue in the drawing register. A figure from a superseded revision is not usable, even if it looks unchanged. A drawing marked for information does not settle a dimension either. If you cannot reach the register, say the revision is unconfirmed and do not present the figure as current.",
+        "For a floor area name the basis: gross external, gross internal, net internal, one of the IPMS measures, or the local planning definition. One building has several correct areas, so an area without its basis cannot be priced, compared or put in a lease. If the basis is missing, look at the area schedule notes, then ask the person who measured it.",
+        "Compare survey and drawing with enterprise.fitout_survey_variance. Then look for the tolerance in the specification or shop drawing. If none is stated, ask the designer for it and do not judge the difference yourself.",
+        "For a base build check, go through what fit-out depends on: slab level, slab-to-slab height, grid, columns, facade line, riser positions and sizes, service terminations, invert levels, compartment lines, structural capacity and existing fire stopping. Say which were surveyed, on what date, and which are only on paper. Ask where tolerances add up first; ceilings, doors and glazing usually show it.",
+        "Some dimensions are never estimated: escape width, travel distance, compartment lines, slab penetration limits, and access and disability dimensions. Cite the approved document and the surveyed value or leave them open, since a small error can stop the opening.",
+        "If someone asks whether something may hang from the slab, stop. The structural engineer decides, on a verified capacity. Give the load, the fixing points and the slab information on file, and say who has to answer.",
+        "When drawing and building differ, record the location, both values, dates and revision. Look in the contract for what happens then and who pays. If two documents give different figures, show both and ask which governs; do not take the one that fits.",
+        "Worked chain, all numbers made up. Question: 'Will the ceiling zone work on the north side?' The reflected ceiling plan, latest revision in the register, is based on 3420 mm slab to slab. The survey gives 3385 mm there, taken after the last base build work. The variance formula gives -35 mm. The ceiling detail allows 20 mm.",
+        "Wording of a good answer: 'Not as drawn. The surveyed height on the north side is 3385 mm against 3420 mm on the ceiling plan, so 35 mm less than drawn, and the detail takes up only 20 mm (survey; ceiling plan and detail, current revisions). The designer has to choose between lowering the ceiling and re-routing services. No later base build work is recorded there.'",
+        "Wording when a fact is missing: 'The plan shows a net area for the floor, but the revision is one behind the register. I would not use it for pricing. The current area schedule should come from the architect; please ask them to state the measuring basis on it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fitout_survey_variance",
+          "inputs": {
+            "surveyed": 3385,
+            "drawn": 3420
+          },
+          "expected": -35
+        },
+        {
+          "formula": "enterprise.fitout_survey_variance",
+          "inputs": {
+            "surveyed": 905,
+            "drawn": 900
+          },
+          "expected": 5
+        }
+      ],
+      "source": "Domain sheet, Fit-Out: surveyed or drawn, area basis and revision rules; base build interface questions. Worked numbers are made up."
+    },
+    {
+      "name": "fitout_available_capacity",
+      "purpose": "Is there enough power, cooling, water or drainage for the fit-out, based on what is verified and still free today",
+      "when_to_use": "Questions about spare electrical, cooling, water, air or drainage capacity, or adding equipment to a tenancy",
+      "steps": [
+        "'Is there enough power, cooling, water or drainage' is answered by a verified measurement, never by the base build design. Design capacity is what the building was meant to offer; what reaches your connection may be less, or already given away.",
+        "Find the verified figure for the exact connection point: which board, riser, valve or drain; whether it was surveyed or read off a drawing; the date; and who measured. If there is only a drawn or design value, say so and ask the landlord's engineer for a measurement.",
+        "Find what is already committed: existing loads, loads promised to other tenants, and landlord reservations. Spare capacity is out of date the moment another tenant takes it, so ask for the date of the landlord's statement and whether anything has been allocated since. If nobody can confirm that, the present spare is unknown.",
+        "Build up the new load from the equipment schedule at its current revision, with any diversity taken from the engineer's calculation and not assumed by you. Kitchen, audiovisual and server equipment is often added late, so check whether the schedule includes it.",
+        "Call enterprise.fitout_spare_capacity with figures in the same unit, at the same point and on the same basis. The formula is for power and cooling in kW. Water, air and drainage are compared in their own units from the engineer's calculation; for drainage the invert level and fall matter as much as the flow.",
+        "Set out the result with its date and limits. Even a positive balance is confirmed by the building services engineer and granted by the landlord. Look in the head lease for the entitlement: a landlord's spoken promise does not count against a lease, because it cannot be enforced later.",
+        "If the balance is short, list what the documents allow (less load, a different connection, an upgrade by the landlord) with who decides each. Do not give a cost or time for an upgrade that nobody has quoted.",
+        "Worked chain, all numbers made up. Question: 'Can we add the show kitchen on the level 3 board?' The engineer's measurement, dated last week, gives 200 kW at the board. The landlord's statement of the same week shows 140 kW committed. The equipment schedule gives 45 kW for the kitchen. The formula leaves 15 kW.",
+        "Wording of a good answer: 'On last week's figures it fits, with 15 kW left: 200 kW measured at the level 3 board, 140 kW committed, 45 kW for the kitchen (measurement record; landlord's statement; equipment schedule). This holds only while no other tenant takes capacity, so ask the landlord to reserve the 45 kW in writing. The electrical engineer still has to approve the connection.'",
+        "Wording when the measurement is missing: 'I cannot say there is enough cooling. The only figure is the base build design value, and nothing shows what is free now. We need a measurement at the connection and the landlord's current list of commitments. The building services engineer can arrange the first, the landlord holds the second.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fitout_spare_capacity",
+          "inputs": {
+            "verified_capacity": 200,
+            "committed_load": 140,
+            "new_load": 45
+          },
+          "expected": 15
+        },
+        {
+          "formula": "enterprise.fitout_spare_capacity",
+          "inputs": {
+            "verified_capacity": 80,
+            "committed_load": 60,
+            "new_load": 32
+          },
+          "expected": -12
+        }
+      ],
+      "source": "Domain sheet, Fit-Out: verified capacity and its currency. Worked numbers are made up."
+    },
+    {
+      "name": "fitout_lead_times",
+      "purpose": "How long an item takes from design freeze, approval or order to site, and when it must be ordered at the latest",
+      "when_to_use": "Questions about lead times, long-lead items, latest order dates, sample approval time, customs, or a change after order",
+      "steps": [
+        "Find out what the lead time starts from: order, approval or design freeze. The same item can differ by many weeks between these, and a time from order used as if it ran from today is how items arrive late.",
+        "Find out whether it is confirmed or only indicative. Confirmed means the supplier stated it in writing for this order or quotation, with a date and a period for which it holds. When that period lapses the figure is indicative again, since the production slot has gone. State which it is each time.",
+        "Do not carry a lead time over from a previous project or an earlier order. Factories, load and freight change. An old figure may prompt a question to the supplier, but it is not an answer.",
+        "Collect the parts separately: drawing, sample and mock-up approval before order; order to delivery; customs and clearance. For approvals, compare programmed time with what recently happened on this job. Ask about each item that is bespoke or imported: joinery, stone, glazed partitions, feature lighting, fabrics, sanitaryware, ironmongery, audiovisual, metalwork, fire-rated doorsets and services plant.",
+        "Do not look only at expensive items. A cheap item with a long lead time, such as a special hinge or fabric, can hold up a room as surely as the stone. Ask the buyer which one it has been here.",
+        "Call enterprise.fitout_weeks_in_hand. Put 0 for any part the supplier's time already includes, otherwise you count it twice. A negative result means the date cannot be met on these figures; say how many weeks short, and which part is the longest.",
+        "Name the last responsible moment for the decision and what may be done at risk. Whether to order before approval is for the person who carries that risk under the contract. State what is lost if the sample is rejected after fabrication has begun, and who pays for that under the contract.",
+        "For a change after order, ask the supplier for the actual cost and the new date. For expediting or air freight, use a quotation. Do not offer a usual percentage.",
+        "Check approval and delivery status today before you state a date. A date computed from last month's status is a guess with arithmetic in it.",
+        "Worked chain, all numbers made up. Question: 'Are we still in time for the reception stone?' The programme needs it in 20 weeks. The submittal log shows 4 weeks still needed for sample and drawing approval. The supplier's quotation, confirmed and valid to the end of this month, gives 12 weeks from order. The forwarder states 2 weeks for clearance. The formula gives 2 weeks in hand.",
+        "Wording of a good answer: 'Yes, with 2 weeks in hand, if the sample is approved within 4 weeks. The supplier's 12 weeks runs from order and is confirmed only to the end of this month; after that it is an indication. Clearance adds 2 weeks (programme; submittal log; supplier's quotation; forwarder's note). The decision that matters now is the sample approval by the designer.'",
+        "Wording when the basis is missing: 'The list says 10 weeks for the doorsets, but not whether that is from order or from approval, nor whether the supplier confirmed it. I would not plan on it. One question to the supplier settles both.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fitout_weeks_in_hand",
+          "inputs": {
+            "weeks_until_needed": 20,
+            "approval_weeks": 4,
+            "order_to_delivery_weeks": 12,
+            "clearance_weeks": 2
+          },
+          "expected": 2
+        },
+        {
+          "formula": "enterprise.fitout_weeks_in_hand",
+          "inputs": {
+            "weeks_until_needed": 11,
+            "approval_weeks": 0,
+            "order_to_delivery_weeks": 14,
+            "clearance_weeks": 0
+          },
+          "expected": -3
+        }
+      ],
+      "source": "Domain sheet, Fit-Out: lead-time basis, confirmation and carry-over rules. Worked numbers are made up."
+    },
+    {
+      "name": "fitout_rates_and_cost",
+      "purpose": "Cost of a fit-out package or an area: which rate counts, for which quality band and market, and what makes it out of date",
+      "when_to_use": "Questions about cost per m2, package rates, budget, underestimates, changes, or the cost of delay",
+      "steps": [
+        "Find the rate in this project's own documents: priced bill, contract rates, a current quotation. Note its unit, what it includes (supply, install, waste, preliminaries), the quality band (basic, standard, premium or super-prime as this client defines them), the market, and the date.",
+        "Never take a rate from a previous project or order. The band, the market and the terms were different, and nobody can defend the number afterwards. If only an old rate exists, say so and ask the quantity surveyor or a supplier for a current one.",
+        "Check whether the market or the currency has moved since the date of the rate. A movement makes it out of date even if the quotation is recent, above all for imported finishes. Ask whether the supplier still holds the price, and in which currency.",
+        "Take the quantity from the current drawing revision and state the area basis. A rate per m2 of net area multiplied by a gross area is wrong in a way that looks right.",
+        "Call enterprise.fitout_amount for each package and keep packages apart: partitions, ceilings, raised floor, flooring, joinery, wall finishes, doors and ironmongery, mechanical, electrical, lighting, sprinkler changes, fire alarm changes, building management connection, audiovisual, kitchen, sanitaryware, fire stopping, testing and commissioning, preliminaries. An overall figure hides the package nobody priced, so say which are missing.",
+        "Ask which packages this team has underestimated before and by how much, and mark those lines for review. Do not add an uplift of your own.",
+        "For the cost of delay, use the contract's damages, the client's stated cost per day and the job's own weekly preliminaries. The amount formula works for days or weeks times a rate. Keep contractual damages apart from other losses, since they are recovered in different ways.",
+        "A concept cost per m2 may be given as an estimate if the site accepts that. Say 'estimate', give the source, band, market and date, and use the wording the company wants attached. Never let an estimate slip into a sentence that sounds like a price.",
+        "If two rates exist for one item, show both with their sources and let the user choose. Do not average them.",
+        "Worked chain, all numbers made up. Question: 'What will the office carpet cost?' The finishes plan, current revision, measures 250 m2 of net floor area. The supplier's quotation of this month gives 80 per m2 supplied and laid, premium band, in local currency, price held for 30 days. The formula gives 20000.",
+        "Wording of a good answer: '20,000 in local currency: 250 m2 net at 80 per m2, supplied and laid (finishes plan, current revision; supplier's quotation of this month, held for 30 days). Floor preparation is not in the quotation and I found no other price for it.'",
+        "Wording when a rate is missing: 'I have the area for the feature ceiling, but the only rate on file comes from an earlier project, which I will not carry over. The quantity surveyor can get a current rate for this band and market; the area is ready to price.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fitout_amount",
+          "inputs": {
+            "quantity_measured": 250,
+            "rate_each": 80
+          },
+          "expected": 20000
+        },
+        {
+          "formula": "enterprise.fitout_amount",
+          "inputs": {
+            "quantity_measured": 6,
+            "rate_each": 1500
+          },
+          "expected": 9000
+        }
+      ],
+      "source": "Domain sheet, Fit-Out: rate currency and carry-over rules; rate and cost-of-delay questions. Worked numbers are made up."
+    },
+    {
+      "name": "fitout_fire_and_compliance",
+      "purpose": "Fire rating of partitions and doors, fire stopping, and sprinkler and detector cover after the layout changed, before an inspection",
+      "when_to_use": "Questions about fire rated partitions, doorsets, penetrations, ceiling or partition changes, acoustic or glazing ratings, or passing a fire inspection",
+      "steps": [
+        "'Will this pass fire inspection' is for the authority to say. Do not predict it. Suggest a pre-inspection, and set out what is complete, what is open and what evidence exists for each.",
+        "A fire rating counts only with its tested assembly: the full build-up, the test or listing reference, the orientation, and the detail at joints and penetrations. A product sheet for a board or a door leaf is not an assembly test, because the frame, the fixings and the seal take part in the result.",
+        "Compare the installed build-up with the tested one, and check the drawing revision. Any design change to the assembly, such as a glazed panel, a thinner stud or another lock, puts the rating out of date until someone competent has checked it against the test. State the rating with its unit, minutes or hours.",
+        "After a change of ceiling or partition, check who has reviewed sprinkler coverage and smoke detection. A new partition can cut a detector off from part of its area, and a lower ceiling can leave heads in the wrong place. The fire engineer or the specialist contractor confirms this on the new layout. Never estimate it from the plan.",
+        "For fire stopping, take the penetration register and call enterprise.fitout_open_items with penetrations made and penetrations that have a closed record. The ones closed behind a ceiling before inspection cost most, so ask which ceilings are about to be closed. Find the scope line for penetrations made by your own trades, since this is often disputed.",
+        "Acoustic ratings, glazing safety, escape width, travel distance and compartment lines are cited from the test, the certificate or the approved drawing, or left open. They are never estimated.",
+        "Where requirements conflict, building code comes first, then the fire authority, head lease, contract specification, approved drawings, brand standard, client instruction, site instruction. This is the order the fit-out sheet works with. Ask whether this project has confirmed it, and pass a real conflict to the named authority without settling it yourself.",
+        "Ask what has failed at inspection in this market before, and which of those items were a matter of sequence. Put them at the top of the pre-inspection list.",
+        "Worked chain, all numbers made up. Question: 'Are we ready for the fire inspection on level 5?' The penetration register lists 14 penetrations and 11 closed records, so the formula gives 3 open. The door schedule names a tested doorset for every rated opening. The partition layout changed at the last revision, and there is no detector review after it.",
+        "Wording of a good answer: 'Not yet, for two reasons. Three of 14 penetrations have no closing record, and nobody has reviewed the detectors since the partition layout changed (penetration register; current layout; door schedule). The rated doorsets are covered by their tested assembly. I suggest a pre-inspection once both points are closed; the result is for the authority.'",
+        "Wording when evidence is missing: 'The corridor partition is noted as fire rated, but the file holds only the board's product sheet. That does not support a rating. The drywall contractor should give the tested assembly for this exact build-up; until then I cannot call it rated.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fitout_open_items",
+          "inputs": {
+            "items_required": 14,
+            "items_closed": 11
+          },
+          "expected": 3
+        },
+        {
+          "formula": "enterprise.fitout_open_items",
+          "inputs": {
+            "items_required": 9,
+            "items_closed": 9
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Domain sheet, Fit-Out: tested-assembly rule, order of precedence and never-estimate list. Worked numbers are made up."
+    },
+    {
+      "name": "fitout_programme_and_live_building",
+      "purpose": "How long fit-out work takes, whether the opening date holds, and the rules for working in an occupied building",
+      "when_to_use": "Questions about durations, gang output, night work, opening on time, noise and access rules, hot work or isolating a fire system in a live building",
+      "steps": [
+        "'Can we open on time' depends on approvals and deliveries as they stand today, not on the baseline programme. Get the current status of both before anything else. If either is missing, say the answer waits for it.",
+        "For a duration, take the quantity from the current drawings and the output per gang per day from this company's own records for this kind of work: partitions, ceiling grid, flooring, painting, joinery, tiling, first and second fix services, snagging. If no measured output exists, ask the site manager. Do not supply a textbook one.",
+        "Out-of-hours and restricted work usually goes slower. Use the site's own measured factor and say where it comes from. If nobody has measured it, give the duration at normal output, say so plainly, and say that night work will take longer by an amount not yet known.",
+        "Call enterprise.fitout_work_days, then check what the formula cannot see: gangs waiting for each other, drying times, areas not handed over, inspections before closing up. A duration is not a programme.",
+        "Compare the days needed with the days left before the opening date, and name the chain that decides it: usually an approval, a late item or the final authority inspection. If the date can be met only by leaving something out, name what is left out and who has to accept that.",
+        "For work in an occupied building, find the rules in the head lease, the landlord's fit-out guide or the permit: working hours, noise limits and quiet hours, dust containment, access routes and lifts, loading bay windows, hot work permits, water and power shutdown windows, waste removal. Quote each with its source, because a rule remembered from another building may be wrong here.",
+        "For isolating a fire system, find the procedure: who authorises, the compensating measures, how it is recorded, and when it goes back. The assistant never says an isolation may go ahead. The named person does.",
+        "Ask what has to be made good each night before people return, and who checks it. Keep that check in the plan, since damage to a neighbour's space or the base build becomes a dispute about who pays.",
+        "Work begun before approval is at risk. State what the company allows at risk and what it never begins before approval, and who agreed. Silence from an approver is not approval.",
+        "Worked chain, all numbers made up. Question: 'Can the ceilings on level 2 be done before the opening?' The ceiling plan gives 600 m2. The company's record gives 25 m2 per gang per day, and two gangs are booked. Work is at night only, for which the site measured a factor of 0.75. The formula gives 16 days. There are 20 working nights left. The ceiling cannot close before the services inspection, not yet booked.",
+        "Wording of a good answer: 'The work itself fits: 16 nights for 600 m2 with two gangs at the measured night output, against 20 nights left (ceiling plan; output record; programme). What decides it is the services inspection, which is not booked. If it takes place more than 4 nights from now, the ceilings run past the opening.'",
+        "Wording when a fact is missing: 'I can give you the duration, but not whether we open on time. The delivery status of the lighting is three weeks old. The buyer can update it; with that and the approval log I can answer.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fitout_work_days",
+          "inputs": {
+            "quantity_of_work": 600,
+            "output_per_gang_day": 25,
+            "gangs": 2,
+            "productivity_factor": 0.75
+          },
+          "expected": 16
+        },
+        {
+          "formula": "enterprise.fitout_work_days",
+          "inputs": {
+            "quantity_of_work": 90,
+            "output_per_gang_day": 15,
+            "gangs": 1,
+            "productivity_factor": 1
+          },
+          "expected": 6
+        }
+      ],
+      "source": "Domain sheet, Fit-Out: opening date rule; productivity, approvals and live building questions. Worked numbers are made up."
+    },
+    {
+      "name": "fitout_scope_and_approvals",
+      "purpose": "Whose scope an item is, which approvals are still needed and from whom, and which document governs when two disagree",
+      "when_to_use": "Questions about landlord, tenant or fit-out scope, approval status, landlord consent, samples, drawing against specification, or who decides",
+      "steps": [
+        "'Whose scope is this' is answered by the contract's scope matrix, not by custom. Find the line, quote it with its reference, and name the parties. If the item is absent or worded two ways, say it is unresolved and name the contract administrator as the one to settle it.",
+        "Look closely at the boundary items that are often disputed: sprinkler heads and drops, fire alarm, smoke detection, distribution boards, air terminals, building management connection, fire stopping at your own penetrations, blinds, common area finishes and signage. A missing line here comes back as a variation.",
+        "For approvals, list the chain that applies: design drawings, samples, mock-ups, landlord, authority permit, fire authority, municipality or civil defence, method statement, shop drawings, brand standard, pre-inspection, witnessed testing, final authority inspection, handover. For each, find who approves, the status, the date, and what it blocks.",
+        "Call enterprise.fitout_open_items with approvals needed and approvals granted in writing. Count 'approved with comments' as open until the comments are closed, unless the approver says otherwise.",
+        "Only a written approval from the person entitled to give it counts. A landlord's spoken yes, a lack of reply, or a drawing marked for information is not approval. Say so kindly but clearly, because work done on an assumed approval is done at your own cost.",
+        "Check that the approval refers to the revision now being built. An approval of a superseded revision does not cover the new one.",
+        "When documents disagree, the fit-out sheet works with this order: building code, fire authority, head lease, contract specification, approved drawings, brand standard, client instruction, site instruction. Check that this project confirmed it, and look in the contract for its own clause on drawing against specification. If the contract says otherwise, or is silent, show both texts and ask who decides.",
+        "For a defect that seems to come from the base build, collect the evidence before anything is touched: the condition record at the start, photographs, dates. Say what the contract provides on who pays. Do not allocate blame yourself.",
+        "Ask which conflicts this company never settles without a named person, and respect that list.",
+        "Worked chain, all numbers made up. Question: 'Can the joinery go into production?' The approval register lists 5 approvals needed for the reception joinery and 4 granted in writing on the current revision. The formula gives 1 open. The missing one is the landlord's consent; a site note says the landlord 'was fine with it' on the phone.",
+        "Wording of a good answer: 'Not yet: 1 of 5 approvals is open, the landlord's consent (approval register, current revision). The phone call in the site note does not replace the written consent the head lease asks for. The landlord's representative has to send it. Starting before that would be at our own risk, which the project director would have to accept.'",
+        "Wording when the matrix is silent: 'The scope matrix covers the sprinkler heads but does not mention the drops. I cannot tell you whose they are. The contract administrator should decide this in writing before the ceiling contractor prices the grid.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fitout_open_items",
+          "inputs": {
+            "items_required": 5,
+            "items_closed": 4
+          },
+          "expected": 1
+        },
+        {
+          "formula": "enterprise.fitout_open_items",
+          "inputs": {
+            "items_required": 13,
+            "items_closed": 7
+          },
+          "expected": 6
+        }
+      ],
+      "source": "Domain sheet, Fit-Out: scope, approval evidence and order of precedence. Worked numbers are made up."
+    },
+    {
+      "name": "fitout_handover",
+      "purpose": "Snags, defects and incomplete work at the end of a fit-out: what may stay open at completion, who fixes, who pays",
+      "when_to_use": "Questions about snag lists, practical completion, handover documents, defects period, or whether an item is a defect or a variation",
+      "steps": [
+        "Take the definitions from this contract: snag, defect, incomplete work, variation, damage by others, fair wear. For each, who puts it right and who pays. The same scratch can be any of these, and the label decides the money.",
+        "Sort each item by evidence: the inspection record, the date, who was working there, and the condition when the area was handed over. If the evidence does not decide it, leave the item unclassified and name the contract administrator.",
+        "Find the rule for completion: what must be finished, and what may stay open with a date. Report life safety items, authority approvals and testing separately, never as a percentage of the whole, because one of them can stop the handover on its own.",
+        "Count with enterprise.fitout_open_items from the current list and date the count. A list that has not been walked for a week is out of date. Do the same for the handover pack: documents the contract asks for, less documents received in accepted form.",
+        "Check the handover pack against the contract list: as-built drawings, certificates, test records, warranties, manuals, training records, spares and keys, as far as the contract asks for them. Ask what is most often missing here, and chase that first.",
+        "The number of snags to expect, or how long clearing them takes, may be estimated only if the company accepts that. Call it an estimate and say what it rests on. Actual records from this job are better.",
+        "For the defects period, take the length and the start date from the contract, and say how a defect must be notified. Do not quote a usual length.",
+        "Whether practical completion is reached is declared by the person the contract names. Set out what is met and what is open against each condition, and leave the declaration to them.",
+        "Check the condition record from the start before agreeing to pay for damage to the base build or a neighbour's space. Without it, say the question is open. At the end of a lease, find in the head lease what has to be put back and compare it with the same record.",
+        "Worked chain, all numbers made up. Question: 'Can we hand over on Thursday?' The snag list walked this morning has 62 items, 57 closed, so 5 are open: 4 paint marks and a corridor door that does not latch. The contract lets minor finishes stay open with a date, but not life safety items. The handover pack asks for 12 documents, and 12 have been accepted.",
+        "Wording of a good answer: 'One item stands in the way: the corridor door that does not latch, which the contract does not allow to stay open. The other 4 of the 5 open snags are paint marks and may follow with a date. The document pack is complete, 12 of 12 (snag list of this morning; completion clause; document register). The contract administrator declares completion once the door is closed out.'",
+        "Wording when a fact is missing: 'The scratch on the lift door may be ours or may have been there before. There is no condition record from the start of the work in the file. If the landlord or the site manager has one, it settles who pays; without it I would not accept or reject the claim.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.fitout_open_items",
+          "inputs": {
+            "items_required": 62,
+            "items_closed": 57
+          },
+          "expected": 5
+        },
+        {
+          "formula": "enterprise.fitout_open_items",
+          "inputs": {
+            "items_required": 12,
+            "items_closed": 12
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Domain sheet, Fit-Out: handover definitions and completion questions. Worked numbers are made up."
+    }
+  ]
+}
