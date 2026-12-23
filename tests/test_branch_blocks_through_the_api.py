@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 import app.blocks as store
 import app.dependencies as server
 import app.routers.execute as route
-from app.core.trust_scope import enforce_trust_scope, server_scope
+from app.core.trust_scope import enforce_trust_scope, server_scope, words_taken_by
 from app.core.universal_base import UniversalBlock
 from app.main import app
 
@@ -133,8 +133,8 @@ def test_a_block_whose_card_names_one_of_the_words_is_given_it():
         said = {i.get("name") for i in json.loads(card.read_text(encoding="utf-8")).get("inputs") or []} & set(WORDS)
         source = ROOT / "app" / "blocks" / f"{name}.py"
         if said and source.is_file() and "server_words" in source.read_text(encoding="utf-8"):
-            taken = store.get_block(name).server_words
+            taken = words_taken_by(store.get_block(name))
             if taken is not None and said - set(taken):
                 wrong[name] = said
     assert wrong == {}
-    assert UniversalBlock.server_words is None
+    assert words_taken_by(UniversalBlock) is None and words_taken_by(None) is None

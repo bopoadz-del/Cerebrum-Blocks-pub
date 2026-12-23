@@ -163,7 +163,7 @@ def read_page(written: Any, rules: Rules, tables: list[dict[str, Any]], number_p
         labels.setdefault("drawing_number" if fields.get("drawing_number") in [f.value for _, f in used if f.field == "sheet_no"] else "sheet_number", []).extend(
             labels.pop("sheet_no"))
     out.update(sources=sources, labels=labels, labels_without_value=empty, other_values=others, other_fields=other_fields,
-               title_block_texts=texts, drawing_number_candidates=candidates[:20],
+               title_block_texts=texts, drawing_number_candidates=candidates,
                title_candidates=_titles(ways, texts, width, height, {v.upper() for v in fields.values() if v and len(v) >= 4}))
     out["_words"], out["_said"], out["_references"], out["_tables"] = {t.upper() for t in (*texts, *out["title_candidates"])}, said, pointed, kept
     return out
@@ -339,7 +339,7 @@ def _titles(ways: list[_Way], texts: list[str], width: float, height: float, val
     out = [t for t in dict.fromkeys(sorted(texts, key=lambda t: -size.get(t, 0.0)))
            if len(re.findall(r"[^\W\d_]", t)) >= 4 and not _CODE.fullmatch(t.upper()) and not any(v in t.upper() for v in values)
            and not DATE.search(t) and not SCALE.fullmatch(t) and "\\" not in t and not references(t) and not re.search(r"WWW\.|@|\bNOTES?\b", t.upper())]
-    return out[:10]
+    return out
 
 
 def _tables(found: list[dict[str, Any]], written: Any, placed: set[int], runs: list[dict[str, Any]]) -> list[dict[str, Any]]:

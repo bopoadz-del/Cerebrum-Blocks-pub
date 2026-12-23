@@ -91,6 +91,10 @@
       "dest": "app/containers/construction/schedule.py"
     },
     {
+      "src": "app/containers/construction/sheet_schedule.py",
+      "dest": "app/containers/construction/sheet_schedule.py"
+    },
+    {
       "src": "app/core/construction_knowledge.py",
       "dest": "app/core/construction_knowledge.py"
     },

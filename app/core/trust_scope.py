@@ -42,6 +42,16 @@ def server_scope(auth: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def words_taken_by(block_class: Any) -> Optional[Tuple[str, ...]]:
+    """Which words of the scope a block is given: its Store class's ``server_words``; None is all of them.
+
+    A class says nothing and its block gets them all, so a block that reads
+    whose data it works on always sees the server's. A block that refuses a
+    word it does not know lists the ones it takes, ``()`` when it takes none.
+    """
+    return getattr(block_class, "server_words", None)
+
+
 def _strip(mapping: Dict[str, Any]) -> Tuple[Dict[str, Any], list]:
     clean: Dict[str, Any] = {}
     warnings = []
@@ -67,10 +77,8 @@ def enforce_trust_scope(
     the server-derived scope so blocks that read ``tenant_id``/``user_id``
     get the platform's truth, never the caller's claim.
 
-    ``words`` are the words of the scope that the block takes (its class's
-    ``server_words``); None is all of them. A block that refuses a word it
-    does not know is not given the others. The caller's own are stripped
-    either way.
+    ``words`` are the words of the scope that the block takes; see
+    :func:`words_taken_by`. The caller's own are stripped either way.
     """
     scope = {k: v for k, v in server_scope(auth).items() if words is None or k in words}
     warnings: list = []

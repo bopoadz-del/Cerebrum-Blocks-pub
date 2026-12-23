@@ -15,7 +15,7 @@ from block_registry.primavera.kprimavera.programme import open_schedule
 from .boq import ConstructionBoqMixin
 from .chat import ConstructionChatMixin
 from .documents import ConstructionDocumentsMixin
-from .helpers import _parse_money_str, _safe_float
+from .helpers import _parse_money_str, _safe_float, one_call
 from .qto import ConstructionQtoMixin
 from .schedule import ConstructionScheduleMixin
 
@@ -88,15 +88,15 @@ class ConstructionContainer(
     def _process_drawing_page(self, page, page_num: int, pre_extracted_text: str = "") -> Dict:
         # Use pre-extracted text if available, otherwise extract from page
         if pre_extracted_text:
-            raw_text = pre_extracted_text[:8000]  # Use provided text
+            raw_text = pre_extracted_text  # Use provided text
             text_dict = None  # No dict structure available from pre-extracted
         else:
             text_dict = page.get_text("dict")
-            raw_text = page.get_text()[:8000]
+            raw_text = page.get_text()
     
         return {
             "page_number": page_num + 1,
-            "raw_text": raw_text[:8000],
+            "raw_text": raw_text,
             "measurements": self._extract_measurements_advanced(raw_text, text_dict or {}),
             "tables": self._extract_tables_advanced(page),
             "annotations": self._extract_annotations(page),
@@ -169,7 +169,7 @@ class ConstructionContainer(
                     "status": "success",
                     "file_name": Path(file_path).name,
                     "source": "ocr",
-                    "text": text[:2000],
+                    "text": text,
                     "measurements": measurements,
                     "specifications": specs,
                 }
@@ -232,7 +232,7 @@ class ConstructionContainer(
                     "category": self._categorize_obligation(snippet),
                     "priority": self._assess_obligation_priority(snippet),
                 })
-        return obligations[:20]
+        return obligations
     def _categorize_obligation(self, text: str) -> str:
         if any(w in text.lower() for w in ["safety", "health", "protect"]):
             return "safety"
@@ -466,17 +466,20 @@ class ConstructionContainer(
         return (max(finishes) - min(starts)).days if starts and finishes else None
 
     def _extract_milestones(self, schedule_data: Dict) -> List[Dict]:
+        """Every activity the file types as a milestone, or gives no time, or names as one."""
         milestones = []
-        for act in schedule_data.get("activities", [])[:100]:
-            name = (act.get("name") or "").lower()
-            if any(k in name for k in ["milestone", "substantial completion", "practical completion", "handover", "start", "finish"]):
-                milestones.append({"id": act.get("id"), "name": act.get("name"), "date": act.get("start") or act.get("finish")})
+        for act in schedule_data.get("activities", []):
+            name = " ".join((act.get("name") or "").lower().split())
+            if ("mile" in str(act.get("type") or "").lower() or act.get("duration") == 0
+                    or any(k in name for k in ("milestone", "substantial completion", "practical completion", "handover"))
+                    or re.fullmatch(r"(?:project |contract |works? )?(?:start|finish)", name)):
+                milestones.append({"id": act.get("id"), "name": act.get("name"), "date": act.get("start") or act.get("finish") or None})
         return milestones
     def _generate_schedule_recommendations(self, cpm: Dict, delay_analysis: Optional[Dict]) -> List[str]:
         recs = []
         if cpm.get("average_float") is not None and cpm["average_float"] < 2:
             recs.append("Schedule is tightly constrained - consider adding buffers")
-        if delay_analysis and delay_analysis.get("total_delay_days", 0) > 7:
+        if delay_analysis and (delay_analysis.get("total_delay_days") or 0) > 7:
             recs.append("Significant delays detected - implement recovery plan immediately")
         return recs
     def _assess_delay_impact(self, delays: List[Dict], total_delay: int) -> str:
@@ -878,7 +881,7 @@ class ConstructionContainer(
             parts.append(f"  - {trade}: {count}")
         parts.append("")
         parts.append("WORK COMPLETED:")
-        for act in activities[:5]:
+        for act in activities:
             parts.append(f"• {act['description']} at {act.get('location', 'site')}")
         if not activities:
             parts.append("• General site activities ongoing")
@@ -1040,7 +1043,7 @@ class ConstructionContainer(
 
     Key Events:
     """
-        for i, event in enumerate(events[:5], 1):
+        for i, event in enumerate(events, 1):
             exec_summary += f"{i}. {event.get('description', 'Unknown event')} ({event.get('delay_days', 0)} days)\n"
     
         full_narrative = f"""BACKGROUND
@@ -1227,9 +1230,9 @@ class ConstructionContainer(
             "baseline_critical_count": len(baseline_critical_ids),
             "updated_critical_count": len(updated_critical_ids),
             "critical_path_unchanged": len(removed) == 0 and len(added) == 0,
-            "newly_critical": added[:50],
-            "no_longer_critical": removed[:50],
-            "unchanged_critical": unchanged[:50],
+            "newly_critical": added,
+            "no_longer_critical": removed,
+            "unchanged_critical": unchanged,
         }
     def _parse_event_date(self, val):
         """Parse a delay-event date string into a ``date`` object, or None."""
@@ -1392,7 +1395,7 @@ class ConstructionContainer(
         checks["completeness_score"] = (checks["with_geometry"] / len(elements) * 100) if elements else 0
         return checks
     def _generate_api_payloads(self, operations: List[Dict], platform: str) -> List[Dict]:
-        return [{"platform": platform, "operation": op} for op in operations[:5]]
+        return [{"platform": platform, "operation": op} for op in operations]
     def _generate_sync_recommendations(self, quality: Dict, platform: str) -> List[str]:
         recs = []
         if quality.get("duplicate_ids", 0) > 0:
@@ -1686,10 +1689,15 @@ class ConstructionContainer(
             "action_count": len(actions),
         }
     async def route(self, action: str, input_data: Any, params: Dict) -> Dict:
-        data = input_data if isinstance(input_data, dict) else {}
-        p = params or {}
-        action = data.get("action") or p.get("action") or action
-    
+        said, refusal = one_call(input_data, params)
+        if refusal:
+            return {"status": "error", "error": refusal}
+        action = said.get("action") or action
+        # An action finds each field in either place, whichever of the two it looks in.
+        p = {**(params or {}), **said}
+        if isinstance(input_data, dict):
+            input_data = {**input_data, **{k: v for k, v in said.items() if k != "action"}}
+
         if not action:
             return {"status": "error", "error": "No action specified"}
     
@@ -1767,7 +1775,7 @@ class ConstructionContainer(
         if not handler:
             return {"status": "error", "error": f"Unknown action: {action}", "known_actions": sorted(handlers.keys())}
 
-        return await handler(input_data, params)
+        return await handler(input_data, p)
     def get_actions(self) -> Dict[str, Any]:
         return {
             "chat": self.chat,

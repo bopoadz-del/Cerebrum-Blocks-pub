@@ -22,7 +22,7 @@ from app.core.grounding import (
 )
 from app.core.input_adapter import adapt_input
 from app.core.security import enforce_block_access, enforce_tier_block_access
-from app.core.trust_scope import enforce_trust_scope
+from app.core.trust_scope import enforce_trust_scope, words_taken_by
 from app.core.universal_base import result_is_refusal
 from app.block_registry import registry_block_exists
 
@@ -190,7 +190,7 @@ def _server_words(block_name: str) -> Optional[tuple]:
     if block_name not in BLOCK_REGISTRY and not registry_block_exists(block_name):
         return None
     try:
-        return getattr(get_block(block_name), "server_words", None)
+        return words_taken_by(get_block(block_name))
     except Exception as exc:
         logger.warning("the Store class of '%s' could not be loaded: %s", block_name, exc)
         return None

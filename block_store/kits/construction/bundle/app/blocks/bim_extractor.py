@@ -18,6 +18,7 @@ class BIMExtractorBlock(UniversalBlock):
     layer = 3
     tags = ["domain", "construction", "bim", "ifc", "quantities", "clash"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
 
     default_config = dict(SETTINGS)
 

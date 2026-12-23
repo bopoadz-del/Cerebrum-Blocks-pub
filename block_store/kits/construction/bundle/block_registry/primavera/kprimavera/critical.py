@@ -425,6 +425,7 @@ def _against_the_file(out: Worked, not_done: list[str], by_path: bool, limit: An
         "finish": _text(finish), "critical_path": None if theirs is None else [t["code"] for t in live if t["code"] in theirs],
         "activities_compared": len(dated), "same_early_dates": len(dated) - len(apart), "same_total_float": len(floated) - len(slack),
         "other_early_dates": apart[:20], "other_total_float": slack[:20], "critical_in_one_only": unlike[:20],
+        "critical_in_one_only_count": len(unlike),
     }
     if same_finish and not unlike:
         return {"agrees_with_primavera": True, "primavera": said}
