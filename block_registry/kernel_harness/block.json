@@ -1,0 +1,143 @@
+{
+  "acceptance": [
+    {
+      "check": "an empty question or an unknown person is refused with a reason",
+      "id": "nothing_asked",
+      "status": "refused"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "capability_class": "conversation",
+  "description": "An AI assistant for a product: it answers a signed-in person's questions from the customer's own files, formulas and kernels, with any model provider. Code checks each figure in an answer against the cell, page or formula it came from, cites it, and takes out one that fails. One folder for each customer; the product keeps its own sign-in and screens. It starts empty. The operator sets one provider's key in the environment; without one the rest works and a question is answered 'no AI model is connected'. For a product whose user asks for an AI assistant or answers from uploaded documents; not needed for a chat that answers from the product's own records by rule.",
+  "id": "kernel_harness",
+  "inputs": [
+    {
+      "description": "This customer's own folder on the product's disk; made at the first use",
+      "name": "folder",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The customer's name, used at the first use only",
+      "name": "company",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The id of the signed-in person who asks",
+      "name": "user",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The person's question",
+      "name": "question",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The groups the person is in; files are shared with groups",
+      "name": "groups",
+      "required": false,
+      "type": "array"
+    }
+  ],
+  "layer": 3,
+  "name": "Kernel Harness",
+  "never": [
+    {
+      "kind": "file",
+      "scope": "outside_folder"
+    }
+  ],
+  "outputs": [
+    {
+      "description": "ok, unavailable or refused",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Why there is no answer",
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The answer, each figure with the number of its source",
+      "name": "answer",
+      "required": false,
+      "type": "markdown"
+    },
+    {
+      "description": "The cell, page or formula call behind each figure",
+      "name": "sources",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The figures that were taken out, and why",
+      "name": "removed",
+      "required": false,
+      "type": "list"
+    }
+  ],
+  "package": "kharness",
+  "permissions": {
+    "blocks": [],
+    "filesystem": true,
+    "imports": [
+      "fcntl",
+      "fastapi",
+      "httpx",
+      "openpyxl",
+      "pydantic",
+      "pypdf",
+      "pypdfium2",
+      "regex",
+      "uvicorn"
+    ],
+    "network": true
+  },
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "env",
+      "scope": "process"
+    },
+    {
+      "kind": "file",
+      "scope": "folder"
+    },
+    {
+      "kind": "llm",
+      "scope": "provider"
+    }
+  ],
+  "requires": [],
+  "tags": [
+    "ai",
+    "assistant",
+    "documents",
+    "formulas",
+    "kernels",
+    "citations",
+    "audit"
+  ],
+  "trust_tier": "platform",
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "folder"
+    }
+  ]
+}

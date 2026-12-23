@@ -1,0 +1,173 @@
+"""The kernel_harness block as a product uses it: people, files, formulas and questions, with a stand-in for the model."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SALES = b"region,month,revenue,cost\nNorth,2026-10,1200000,900000\nSouth,2026-10,800000,500000\n"
+RAIN = b"station,litres\npier-9,412.5\npier-4,88\n"
+MARGIN = {"name": "net_margin", "quantity": "net_margin", "unit": "ratio", "expression": "(revenue - cost) / revenue",
+          "inputs": [{"name": "revenue", "unit": "USD", "min": 0}, {"name": "cost", "unit": "USD", "min": 0}],
+          "tests": [{"inputs": {"revenue": 100, "cost": 75}, "expected": 0.25}], "source": "Finance policy"}
+KEYS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "DEEPSEEK_API_KEY")
+
+
+@pytest.fixture(scope="module")
+def block(tmp_path_factory):
+    """The block as a product gets it: a copy of its folder, away from the Store."""
+    here = tmp_path_factory.mktemp("product") / "vendor" / "blocks" / "kernel_harness"
+    shutil.copytree(ROOT / "block_registry" / "kernel_harness", here, ignore=shutil.ignore_patterns("__pycache__"))
+    spec = importlib.util.spec_from_file_location("kernel_harness_block", here / "block.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    import kharness
+
+    assert Path(kharness.__file__).is_relative_to(here), "the code that runs is the block's own"
+    return module
+
+
+@pytest.fixture(autouse=True)
+def no_key(monkeypatch):
+    for name in KEYS:
+        monkeypatch.delenv(name, raising=False)
+
+
+class Stand:
+    """Answers as the model would, from what the harness showed it."""
+
+    def __init__(self, *steps):
+        self.steps, self.seen = list(steps), []
+
+    def available(self):
+        return True
+
+    def complete(self, model, messages, tools=None, max_tokens=4096, timeout=None):
+        from kharness.types import ModelResponse, ToolCall, Usage
+
+        self.seen.append(json.dumps([m.content for m in messages]))
+        step = self.steps.pop(0)
+        step = step(messages) if callable(step) else step
+        calls = [] if isinstance(step, str) else [ToolCall(id=f"c{i}", name=n, arguments=a) for i, (n, a) in enumerate(step)]
+        return ModelResponse(text=step if isinstance(step, str) else "", tool_calls=calls, usage=Usage(1, 1), model=model, provider="stand")
+
+
+def _with_model(assistant, *steps):
+    stand = Stand('{"in_scope": true, "reason": "work"}', *steps)
+    router = assistant.harness.router
+    router.adapters = dict.fromkeys(router.adapters, stand)
+    return stand
+
+
+def _told(messages, tool):
+    return [json.loads(m.content) for m in messages if m.role == "tool" and m.tool_name == tool][-1]
+
+
+def _assistant(block, folder, company="Harbour Works"):
+    made = block.Assistant(folder / "assistant", company)
+    assert made.person("7", "Ana", ["finance"])["status"] == "ok"
+    assert made.person("8", "Bo", ["yard"])["status"] == "ok"
+    return made
+
+
+@pytest.mark.parametrize("name,data,where,field,wrong", [
+    ("sales.csv", SALES, {"region": "South"}, "revenue", "812,000"), ("rain.csv", RAIN, {"station": "pier-9"}, "litres", "499"),
+])
+def test_a_figure_from_a_file_is_cited_and_a_made_up_one_is_taken_out(block, tmp_path, name, data, where, field, wrong):
+    made = _assistant(block, tmp_path)
+    kept = made.add_file("7", name, data, share_with=["finance"])
+    assert kept["status"] == "ok" and made.files("7") == [kept["path"]]
+
+    def answer(messages):
+        cell = _told(messages, "read_rows")["rows"][0][field]
+        return f"The {field} is {cell['value']} [[src:{cell['pointer']}]]. Next year it will be {wrong}."
+
+    _with_model(made, [("read_rows", {"file_id": kept["file_id"], "where": where})], answer, answer)
+    out = made.ask("7", f"What is the {field}?", "chat-1")
+    assert out["status"] == "ok" and not out["declined"]
+    assert len(out["sources"]) == 1 and out["removed"] and wrong not in out["answer"]
+
+
+def test_a_formula_the_product_loads_does_the_arithmetic(block, tmp_path):
+    made = _assistant(block, tmp_path)
+    file_id = made.add_file("7", "sales.csv", SALES)["file_id"]
+    assert made.load_knowledge([("f.json", json.dumps({"formulas": [MARGIN]}).encode())], publish=True)["status"] == "ok"
+
+    def call(messages):
+        row = _told(messages, "read_rows")["rows"][0]
+        return [("call_formula", {"name": "enterprise.net_margin", "inputs": {
+            k: {"value": row[k]["value"], "unit": "USD"} for k in ("revenue", "cost")}})]
+
+    _with_model(made, [("read_rows", {"file_id": file_id, "where": {"region": "South"}})], call,
+                lambda m: f"The margin is 37.5% [[calc:{_told(m, 'call_formula')['call_id']}]].")
+    out = made.ask("7", "What is the margin of South?")
+    assert out["status"] == "ok" and "37.5%" in out["answer"] and out["removed"] == []
+
+
+def test_a_wrong_formula_is_not_published(block, tmp_path):
+    made = _assistant(block, tmp_path)
+    bad = {**MARGIN, "tests": [{"inputs": {"revenue": 100, "cost": 75}, "expected": 0.5}]}
+    out = made.load_knowledge([("f.json", json.dumps({"formulas": [MARGIN | {"name": "good"}, bad]}).encode())], publish=True)
+    assert out["status"] == "refused" and out["errors"]
+    good = [("f.json", json.dumps({"formulas": [MARGIN]}).encode())]
+    assert made.harness.registry.index("assistant-keeper") == []
+    assert made.load_knowledge(good)["status"] == "ok" and made.harness.registry.index("assistant-keeper") == []
+    assert made.load_knowledge(good, publish=True)["status"] == "ok" and len(made.harness.registry.index("assistant-keeper")) == 1
+
+
+def test_a_person_reads_what_is_theirs_or_shared_and_another_customer_nothing(block, tmp_path):
+    ours, theirs = _assistant(block, tmp_path / "a"), _assistant(block, tmp_path / "b", "Tasman Freight")
+    kept = ours.add_file("7", "sales.csv", SALES, share_with=["finance"])
+    assert ours.files("7") and ours.files("8") == [] and theirs.files("7") == []
+    ours.person("8", "Bo", ["finance"])
+    assert ours.files("8") == [kept["path"]]
+    ours.person("8", "Bo", ["yard"])
+    stand = _with_model(ours, [("read_rows", {"file_id": kept["file_id"]})], "It is 1200000.", "It is 1200000.")
+    out = ours.ask("8", "What is the revenue of North?")
+    assert "1200000" not in out["answer"] and not any("900000" in seen for seen in stand.seen)
+
+
+def test_without_a_key_it_says_so_and_the_rest_works(block, tmp_path):
+    made = _assistant(block, tmp_path)
+    assert made.add_file("7", "sales.csv", SALES)["status"] == "ok"
+    out = made.ask("7", "What is the revenue?")
+    assert out["status"] == "unavailable" and "no AI model is connected" in out["reason"] and "answer" not in out
+
+
+def test_people_and_files_are_there_after_a_restart_and_a_person_who_left_is_not(block, tmp_path):
+    made = _assistant(block, tmp_path)
+    path = made.add_file("7", "sales.csv", SALES)["path"]
+    assert made.remove_person("8") == {"status": "ok"}
+    again = block.Assistant(tmp_path / "assistant", "Harbour Works")
+    assert again.files("7") == [path]
+    assert again.ask("8", "Anything?")["status"] == "refused"
+    assert again.person("8", "Bo", ["yard"])["status"] == "ok" and again.ask("8", "Anything?")["status"] == "unavailable"
+
+
+@pytest.mark.parametrize("ask", [
+    lambda a: a.ask("7", "   "), lambda a: a.ask("7", None), lambda a: a.ask("nobody", "What?"), lambda a: a.ask("7", "x" * 5000),
+    lambda a: a.add_file("nobody", "a.csv", SALES), lambda a: a.add_file("7", "../../.x", SALES), lambda a: a.add_file("7", "a.csv", b""),
+    lambda a: a.add_file("7", "a.exe", b"MZ"), lambda a: a.add_file("7", "a.csv", SALES, data_class="mine"),
+    lambda a: a.add_file("7", "a.csv", SALES, share_with=["yard"]), lambda a: a.person("assistant-keeper", "Me", admin=True),
+    lambda a: a.person("", "No one"), lambda a: a.remove_person("nobody"),
+])
+def test_what_cannot_be_done_is_refused_with_a_reason(block, tmp_path, ask):
+    made = _assistant(block, tmp_path)
+    _with_model(made)
+    out = ask(made)
+    assert out["status"] == "refused" and out["reason"]
+
+
+@pytest.mark.parametrize("given", [{}, {"input": 5}, {"input": {"folder": " ", "company": "A", "user": "7", "question": "What?"}}])
+def test_one_call_with_nothing_in_it_is_refused(block, given):
+    assert block.run(**given)["status"] == "refused"
+
+
+def test_one_call_answers_for_a_person(block, tmp_path):
+    out = block.run(folder=str(tmp_path / "one"), company="Harbour Works", user="7", question="What is the revenue?")
+    assert out["status"] == "unavailable"

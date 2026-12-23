@@ -124,6 +124,15 @@ def test_a_planted_missing_module_is_the_first_finding(tmp_path):
     assert "failed to import" in first.reason or "no entrypoint" in first.reason
 
 
+def test_a_block_that_carries_its_code_is_resolved_from_its_own_folder(tmp_path):
+    for name, code in (("whole", "def run(**given):\n    return given\n"), ("no_run", "X = 1\n"), ("broken", "import nothing_of_that_name\n")):
+        block = _plant(tmp_path, name, manifest={"package": "engine"})
+        (block / "block.py").write_text(code, encoding="utf-8")
+    assert census.inspect_block(tmp_path / "whole") is None
+    assert "no entrypoint run" in census.inspect_block(tmp_path / "no_run").reason
+    assert "failed to import" in census.inspect_block(tmp_path / "broken").reason
+
+
 def test_missing_identity_metadata_fails_before_import(tmp_path):
     _plant(tmp_path, "no_ver", manifest={"version": ""})
     first = census.first_missing(tmp_path)
