@@ -27,7 +27,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "c054018d1f8b3ef209140d262308456ab1122be34a805028c3683e13243dbfdf",
-    "block.py": "083c7831c21ee297c4530dddb578566a7e50c156cba29dcb9f83ecc91c3d82b8"
+    "block.py": "4e479fab24fe582c4b5cc02bc37b726dd177e2dbbca313a19ef985d92edeb9e1"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/connector_messaging:latest",
@@ -172,7 +172,7 @@
       "why": "selects receive, send, or health; an unknown action is refused"
     }
   ],
-  "signature": "dEvTE2CZKJdp7+lRV4qyEDesdQlUbckUmhNIOA5nMjWc8hpwTRYisDmu8STt68ku0MKQzJvdY4BM35oOYsZyDA==",
+  "signature": "ahccwSyLOgnlAIvY9MgeyuhXClxzGOLgZOjLIPnWINZtxZaJJC6HyKgxnGSuzGKUs6Jw2Oq9WcuupucDjwUuBQ==",
   "tags": [
     "connector",
     "messaging",

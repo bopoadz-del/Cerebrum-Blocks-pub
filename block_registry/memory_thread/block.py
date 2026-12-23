@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
 """
-Auto-generated adapter for Cerebrum block: memory_thread
-Wraps app.blocks.memory_thread.MemoryThreadBlock.execute() into a synchronous run() function.
+Adapter for Cerebrum block: memory_thread
+Wraps app.blocks.memory_thread.MemoryThreadBlock into a synchronous run() function.
 """
 
-import sys
 import asyncio
-
-sys.path.insert(0, "/app")
-
-from app.blocks import BLOCK_REGISTRY
+import os
+from app.blocks.memory_thread import MemoryThreadBlock
 
 
 def _run_async(coro):
@@ -29,16 +26,24 @@ def run(**kwargs):
     Accepts keyword args matching the block's inputs/params.
     Returns the standardized block result payload.
     """
-    block_cls = BLOCK_REGISTRY["memory_thread"]
-    instance = block_cls()
+    config = {k: kwargs.pop(k) for k in ("store_path",) if k in kwargs}
+    # Each call is a new instance, so what it keeps must be in a file.
+    folder = os.environ.get("DATA_DIR")
+    config["store_path"] = config.get("store_path") or (os.path.join(folder, "memory_thread.db") if folder else None)
+    if not config["store_path"]:
+        raise RuntimeError("memory_thread needs store_path, the file it keeps its records in, or the DATA_DIR setting")
+    instance = MemoryThreadBlock(config=config)
 
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}
 
-    envelope = _run_async(instance.execute(input_data, params))
+    try:
+        envelope = _run_async(instance.execute(input_data, params))
+    finally:
+        instance.close()
     if envelope.get("status") == "error":
         inner = envelope.get("result", {})
         message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or f"memory_thread block failed")
+        raise RuntimeError(message or "memory_thread block failed")
 
     return envelope.get("result", envelope)

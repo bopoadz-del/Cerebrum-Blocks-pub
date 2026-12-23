@@ -162,3 +162,63 @@ def test_unknown_action_fails_closed():
     res = _result(block, {}, {"action": "frobnicate"})
     assert res["status"] == "failed"
     assert "unknown action" in res["reason"]
+
+
+# -- kept in a file ---------------------------------------------------------
+
+
+def _say(block, action, **fields):
+    return asyncio.run(block.execute(fields, {"action": action}))["result"]
+
+
+def _item(content, thread="t1", rule="durable", **more):
+    return {"thread_id": thread, "content": content, "provenance_category": "user_input", "retention_rule": rule, **more}
+
+
+def test_memory_survives_a_restart_with_its_labels(tmp_path):
+    path = str(tmp_path / "deep" / "memory.db")
+    first = MemoryThreadBlock(config={"store_path": path})
+    said = _say(first, "write", **_item({"name": "Zoë", "rooms": [1, 2]}, tainted=True))
+    assert said["data"]["durable"] is True
+    first.close()
+
+    second = MemoryThreadBlock(config={"store_path": path})
+    item = _say(second, "read", thread_id="t1")["data"]["items"][0]
+    assert item["content"] == {"name": "Zoë", "rooms": [1, 2]} and item["tainted"] is True
+    assert _say(second, "write", **_item("next", derived_from=[item["item_id"]]))["data"]["item"]["tainted"] is True
+
+
+def test_in_memory_it_says_it_is_not_durable():
+    assert _say(MemoryThreadBlock(), "write", **_item("hello"))["data"]["durable"] is False
+
+
+def test_nothing_is_not_remembered():
+    block = MemoryThreadBlock()
+    for empty in (None, "", "   ", [], {}, object(), float("nan")):
+        assert _say(block, "write", **_item(empty))["status"] == "failed", empty
+    assert block.items() == []
+    assert _say(block, "write", **_item(0))["status"] == "ok"
+
+
+def test_forget_deletes_one_thread_or_one_rule_and_no_other():
+    block = MemoryThreadBlock()
+    for thread, rule in (("t1", "session"), ("t1", "durable"), ("t2", "session")):
+        _say(block, "write", **_item("x", thread, rule))
+    assert _say(block, "forget", thread_id="t1", retention_rule="session")["data"]["forgotten"] == 1
+    assert _say(block, "list", thread_id="t1")["data"]["count"] == 1
+    assert _say(block, "forget", thread_id="t1")["data"]["forgotten"] == 1
+    assert _say(block, "list", thread_id="t2")["data"]["count"] == 1
+    assert _say(block, "forget")["status"] == "failed"
+    assert _say(block, "forget", thread_id="t2", retention_rule="all")["status"] == "failed"
+
+
+def test_the_adapter_finds_on_the_next_call_what_it_stored(tmp_path, monkeypatch):
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("adapter_memory_thread", Path(__file__).resolve().parents[2] / "block_registry" / "memory_thread" / "block.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    assert module.run(action="write", input=_item("hello"))["status"] == "ok"
+    assert module.run(action="read", input={"thread_id": "t1"})["data"]["items"][0]["content"] == "hello"

@@ -18,11 +18,11 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "records",
-  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation.",
+  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation. Kept in a SQLite file, so it survives a restart; forget deletes a thread.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "951a67ae3453ea8f5567a5aba04ea55f8c00189415afdba5538f605f60deb32a",
-    "block.py": "8405f181fba5d51f5925e2db1367819e519e4a88fb36b21d8607a0a9b8487cc2"
+    "block.json": "e03b94407c2a7fbdf6fae5b622c904bdd210f50376d3ab04047724189cd77851",
+    "block.py": "1a74532cb49c098b871bbd2b30418ad9639de54c336034fcd65cff4121ae8e6a"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/memory_thread:latest",
@@ -65,8 +65,15 @@
         "write",
         "read",
         "list",
+        "forget",
         "health"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Configuration parameter: the SQLite file the records are kept in. Without it, and with no DATA_DIR setting, run() refuses; the class keeps them in memory and says durable: false.",
+      "name": "store_path",
       "required": false,
       "type": "string"
     }
@@ -98,8 +105,10 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "os"
+    ],
     "network": false
   },
   "produces": [
@@ -139,7 +148,7 @@
       "why": "memory is thread-scoped; every write, read and list names its thread"
     }
   ],
-  "signature": "BMScD/zP3vh2SlHw/ncj5oEIPhfYP2RfQow8fsghqFUM29aeBs/3faoeSKtr3jM9VEHBRzDiYXrUooF5veVTCQ==",
+  "signature": "4f8WTcqalPuViIvJQ+HbeylJVKa4uT4IvjRetmorJYgJhs89qZh/APxyWzNZAwW3MvCrpvQdofriamigJesGCw==",
   "tags": [
     "memory",
     "thread",
@@ -160,6 +169,7 @@
         "write",
         "read",
         "list",
+        "forget",
         "health"
       ],
       "widget": "select"
