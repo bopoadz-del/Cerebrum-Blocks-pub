@@ -10,7 +10,7 @@
   "description": "Reads Google Drive: lists a folder or searches by name (every page, shared drives too), walks a whole folder tree, and downloads a file, following a shortcut and exporting Google's own documents. Sign in with GOOGLE_SERVICE_ACCOUNT_JSON, or GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET + GOOGLE_REFRESH_TOKEN, or GOOGLE_ACCESS_TOKEN. A file that arrives damaged is refused. A product's own code can save a file of any size straight to disk.",
   "digests": {
     "Dockerfile": "f43c69fc2751d7ea8d80c037678205019a774212485ba373a76880324beae391",
-    "block.json": "203288677da29beee47d5297ddba7410c4c056f96aa24a5a1410295f7a381c16",
+    "block.json": "ae6be81e4d287f5f8a428bd48122cfbdb9e64f592c00515aafb5b254c37eeb04",
     "block.py": "ef3776e62ca167a2389aeb67c43e860a0d591243b8cc0e65bacfdae5f85d76f1",
     "kgdrive/__init__.py": "fcd864d8669389aa1afaafbf8d979cd878c38b39c9d6b3fd5d50e09534b6fb38",
     "kgdrive/drive.py": "b03f885d886564c5f981515060ec12862e485012b4679f1a2cb91798432385e8",
@@ -125,7 +125,7 @@
     }
   ],
   "requires": [],
-  "signature": "VAhvvEhZZ8KYnztn8sj173q6z+tjmpzSdxbFlnagqILMvIhfa8rxv1JNWVdb66kKwP4kK89V3yfVsy+yfGM6AQ==",
+  "signature": "SP3goKY2gZ/NYp++JnxV7Nwxk7fqrzWHwzdpi+S/1DpAQPnQeufyN6ydNV5bRdsBSMa2Go/kbG4gY3turq2ACg==",
   "tags": [
     "integration",
     "storage",

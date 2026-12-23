@@ -10,7 +10,7 @@
   "description": "Reads a construction drawing, DXF or PDF, and gives facts with their units. measure: lengths, areas and a count of placed blocks by name and layer in metres from a DXF, with arcs, holes in hatches and everything inside placed blocks; from a PDF the lines and closed shapes in page points and the room sizes it writes. sheet: a PDF page's texts and shapes with their places, its printed scale checked against its own dimensions, and square metres only when they agree. title_block: number, title, revision, scale, date and names by their labels; what no label tells is null, with the texts it could be beside it. tables: ruled schedules cell by cell, with a hint of their kind. markups: review comments with their author; they are not measured and not among the notes. read: all of these but sheet in one answer, and every text written on the sheet in one place of it: a field, a note, a dimension, a tag, a table, or a list of what was not placed. What cannot be measured or read is listed with the reason. A DWG is refused: export DXF or PDF. A scan is read only where the tesseract program is installed, and its answer says that it was read from a picture. No key is needed.",
   "digests": {
     "Dockerfile": "65cbf29d6dea054547e152643cbba7fbecd2d5897006776b583bce1208477ec2",
-    "block.json": "f8bc88a6cd593b5a3062fe4af38ca74153604d4c510632d84d0438d8c4637e11",
+    "block.json": "5cac228f384513facc21476b7688df9f67e4b9ef0e461b8e6ebf70aebd7cd133",
     "block.py": "0c7ec17b2791f639fa1571bdc680f98b2a8e18ac228b611d8625df85ad7ecb7e",
     "drawtakeoff/__init__.py": "dc9702f34178cc0fb342e6b3c56406d6dbe537149388c85188e96c49635c8428",
     "drawtakeoff/cells.py": "6763c1a7b33f6c17084c0187dd748da357318dda7ef55d17d511457b3559d5cf",
@@ -322,7 +322,7 @@
     }
   ],
   "requires": [],
-  "signature": "bOCXjARk5lAtcj67NDFvvreteHnbD8D3tFRN2S6PaYcNrqZjb14XgEb9TT5CqgWTBhKhO33qh061bA8JGVw/DA==",
+  "signature": "ls0yoawET9qeKQ2EfNXFmjkYu/VnvVRtFgv0VcHjUqVv57VPPckX6xjRKJmEIFjGsjTbUw7W3FR0j2ns6OiYCQ==",
   "tags": [
     "domain",
     "construction",

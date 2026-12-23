@@ -36,7 +36,7 @@
   "description": "The product's own database, whole: one folder that opens a SQLite file or PostgreSQL from one setting (DATABASE_URL) and keeps every row on disk, for any number of threads. It makes tables, saves, reads, changes, removes, counts and adds up; a transaction does all or nothing, and what is read in it (rows, a count, a total, that there is no row) stays true until it ends, in SQLite and in PostgreSQL. So a product puts a check and the change that rests on it in one transaction and keeps it short, for other changes wait for it; one that waits longer than 30 seconds is told to try again (TryAgain, or try_again in the answer): nothing was saved, and the whole transaction is done again. A program that writes to PostgreSQL past this block does not wait. One customer's rows can be held apart. Money and quantities are exact, and a total is given apart for each currency or unit. A name can never carry SQL, a change or removal without a condition is refused, and own SQL can only read. What the program says beside the input is used; where the two differ, or a word is not known, the call is refused. It does not change the columns of a table that is there. For any product that keeps records.",
   "digests": {
     "Dockerfile": "71c85a3acec01f0279a8ace07d949e34d2b4159138e2c42b3ac6637668388168",
-    "block.json": "84d6db1d694af9b02d277aaaf638efe104ebbac0fbdf38254b247f65e7bb1fc9",
+    "block.json": "2da04efce087062919b1cf5de32e6816becec2122384e56044389cb694c2921b",
     "block.py": "9e1d8dfd00627f8b6849d17bdd6d3197e138ea9f6efb7b57d1d895c597cc659d",
     "kdatabase/__init__.py": "26e2bf4557f3d06d6c9eb90fbff9ba787f15bedb8d1c76312c24d1f2ee00785e",
     "kdatabase/actions.py": "17ba2e9e444c932f3903677c4eace79da04e5be7a345a5d79bf8d9ed51dcba28",
@@ -265,7 +265,7 @@
     }
   ],
   "requires": [],
-  "signature": "TsWH++rWs7oGS7AMUXsQjTAqoOHbF1DXmhVzuk5x16Mrdh6CSCXcF9DrLLGxytuVTbacx9qxOAin9kOekIKYDg==",
+  "signature": "UlkgHxJvvMs9jG9ZQcmY9b9U0hvqjAO0gXbJIrus5L6LW8tEdr0r10PQ8VwagJr5D/3LixhSX0jrvftHybktDA==",
   "tags": [
     "infrastructure",
     "database",

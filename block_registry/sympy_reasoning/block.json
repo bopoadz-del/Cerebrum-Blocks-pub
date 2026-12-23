@@ -16,7 +16,7 @@
   "digests": {
     "Dockerfile": "4cafe013771a8ea59d3127b6b4169c87bacdd408c93cf24d7d4fac7162592376",
     "bill_check/__init__.py": "bcb2f4517e929521ca31cd97ad50003bd5739900792134244f2c3ee275456b21",
-    "block.json": "ff458c6d374932bc2ab620d6a75e26929eecea274d0e5264bb606187feac92bd",
+    "block.json": "953ff29efa102bfdd314bd8b968264eca50b84c89c952a5151e6d1b4e0461501",
     "block.py": "9589f301e41884d043059b059add3a2093292abe27bce2178742b27544588697",
     "requirements.txt": "25f9f1fb1988b230147a1d3092d34e09c069eb7a6c6d6df46b3973b9f2d36efc"
   },
@@ -113,7 +113,7 @@
     }
   ],
   "requires": [],
-  "signature": "JXyOoQeWECKC4FvRwYVEnpVWB82rhmgxVatTjqoMXQcF82uDgrwDERSlfoeWzxwkaZmHwGijuWNL8zkRDcP+CA==",
+  "signature": "wSwND2MxbEMvC+ae6WMc2BzvosoOCPhJhLuFqiZiaTs+McSXuUyhXSbxnkN4faxWaGqofDe+K0ecsXJJhBPkCQ==",
   "tags": [
     "domain",
     "construction",

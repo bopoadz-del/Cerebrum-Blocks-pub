@@ -25,7 +25,7 @@
   "description": "34 checked formulas run by name: concrete, excavation, backfill, reinforcement and finishes quantities; cost build-ups, line totals, interim payments, break-even, returns; earned value; productivity and material wastage; dates; unit conversion; one arithmetic step with units. Each input is converted to its unit and held to its range; what is missing, of the wrong unit or in mixed currencies is refused in words. Figures are worked on exact decimals and rounded half up. The answer carries units, the conversions and defaults it used, what it assumed and how to change that, what was given and not used, and how it was worked. No rate, price or currency is built in.",
   "digests": {
     "Dockerfile": "653a39ef2d4af075acca4788b174ba94c32616114d3e5364f46b66c3c3278c8b",
-    "block.json": "9acbf9bc590bf827b603fd08ce625b9d30994b1f3053f19682e6800aa1b74e8c",
+    "block.json": "fec29ff95b16208558f81d72537a5d5122e4ceb5612262fa91df8daa37e27e64",
     "block.py": "4b2222e00d8da5368ac8693d1731ff6963f073d5d4b1b715260c9d4f9f8a7b56",
     "kformulas/__init__.py": "6d424d2d2230b4dd08a43989b267c7462e14ddfb251eb0a4a0f38873e43daba3",
     "kformulas/base/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -235,7 +235,7 @@
     }
   ],
   "requires": [],
-  "signature": "x6wiFJc2snyy0/WpOy6X1M98d4q9sdJyuA+GXk5CmXKOVLLzB5YZ1zR19OHu1HlhMlqAo3+yJBCwLtZGp6w8Dw==",
+  "signature": "ajBaODFv/0ERHnqWH75Ldh0LJTej8Ml5KRYv9ln4iG6iDJmk9XjZLyCkH1IEWc4OO69K5FOthHUmPUrFwb4oBw==",
   "tags": [
     "domain",
     "construction",

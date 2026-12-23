@@ -31,7 +31,7 @@
   "description": "WhatsApp for any product, whole, through the WhatsApp Cloud API: the check at the set-up, the signature of each delivery, and messages, media references and delivery statuses as plain records. A message counts as seen only when the product has it, in two calls: receive gives what is new with a receipt and marks nothing; the product saves it, calls saved with that receipt, and only then answers the service with 200. Until then the same message is given again, so save it under its message_id; from then on it is only counted, also after a restart. In Python, receive(..., then=save) does it in one call. It sends texts and approved template messages, each once; outside the 24 hours after a person's last message a free text is refused and the reason names that window. It never decides what a person means. The operator sets the number's id, access token, app secret, verify word and API version in the environment; it says which is missing or cannot be used. For a product whose customers write or are told things on WhatsApp.",
   "digests": {
     "Dockerfile": "1e44d10e1e6272a6dcfe75e9ac2ac6ec350832a04739d0a1909c98a23249f55d",
-    "block.json": "423651137c7b22815029b1fb9619680033d88c1c98d0243b8865c700e690c073",
+    "block.json": "bd526a4aa8da0f3951e3cd4f1db528af9106a170f77dd6b4180f8767337cb1ff",
     "block.py": "70ad6a93fa05d5043b16bf0598d0a2994bddca04379da70ad78ac13493d2681c",
     "kwhatsapp/__init__.py": "f96130b0348d1bf0244a1c73f3d8c882614a9202d58e961dfb06de6b52b3d145",
     "kwhatsapp/actions.py": "aafe133c19750dc0eeff2a80a81be099092697c9fdddcfda0b1b35d28e9e34ac",
@@ -305,7 +305,7 @@
     }
   ],
   "requires": [],
-  "signature": "XuCsDdYrT/PFybRm2QM2oXhZrqh+18QXMJAUJQVJ2O7EcCP1OA+2kCf5klrDTDl34/avWaRR1HD1fySB3FZyBA==",
+  "signature": "viMxYeqnUSM7X2+SKMkC+5I5NSF2VU8I+HO5tib/9hZ2pXo58FT3dQZcBQFRUCS6mMmkgjvicCvD3hvAIlyACQ==",
   "tags": [
     "whatsapp",
     "webhook",

@@ -11,7 +11,7 @@
   "description": "An AI assistant for a product: it answers a signed-in person's questions from the customer's own files, formulas and kernels, with any model provider. Code checks each figure in an answer against the cell, page or formula it came from, cites it, and takes out one that fails. One folder for each customer; the product keeps its own sign-in and screens. It starts empty. The operator sets one provider's key in the environment; without one the rest works and a question is answered 'no AI model is connected'. For a product whose user asks for an AI assistant or answers from uploaded documents; not needed for a chat that answers from the product's own records by rule.",
   "digests": {
     "Dockerfile": "80b9a0bb64faa7566958592e7684c5c926214fdfddacdd447b320317154e79d1",
-    "block.json": "57b55fcf55bdefa77c7a1868b404dbbed60c7149f9ef03c2772e8251d5913cdd",
+    "block.json": "f7907ee68a2d7393484f60801b2722ea2b01482a21c7371dd71b407b0ceb0830",
     "block.py": "1b7cf4074a2a2a9360e1ec3dc3a4d89cd392c35fd968ad27bb0149fc4fb4ce12",
     "kharness/LICENSE": "252880ccae4b547907accd5bc2ab7c9200ada46900af0f48efefe8e6e8361c6d",
     "kharness/__init__.py": "5baf2ec0e1f9ceb9653f5adff4575e14f2863d7abe5e36e44b90f69889c779f1",
@@ -172,7 +172,7 @@
     }
   ],
   "requires": [],
-  "signature": "AGiHRn6whEI3yhzFZc0OPIT50rPW4gCsU418GQdsPtE1YXfLwdckBS2cCmvbyBTiTGsMufzanSP+Go+YRPdZDA==",
+  "signature": "i1vwXzhH5hdl0zT1ST+H9PGLcso79jpP0Jidts9qYHUA69Hl/qX3e77AENeF/TGrChPt6bxEdjZA0kD3Ll1RCg==",
   "tags": [
     "ai",
     "assistant",

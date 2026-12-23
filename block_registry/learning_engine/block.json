@@ -15,7 +15,7 @@
   "description": "Learns from corrections to a formula's results: records what was predicted and what it turned out to be, fits the correction (scale and bias), and promotes a formula from bronze to platinum only with enough runs and an error under the limit, saying what holds it back. It notes drift. The product hands it the storage, a file or a store of its own; callers on one file take turns and lose nothing, in one process or several. Without a storage it keeps to memory, each call through run() to its own, and says that nothing is saved.",
   "digests": {
     "Dockerfile": "7adcc32e3e4a85bf10987e7a21774cc631655942f05d3d6d8ba8a8f6cbdc3da2",
-    "block.json": "2e0003dd4edfe63e33061f42d092b490e825336db745fb93bbe457c06cc9a0d3",
+    "block.json": "97e0ef658cb1a119d3d21137790357346e324045c85984db55d4e4292b148a2a",
     "block.py": "a2cf0b143d1ef3e85b5549987becf112384a2af1e7048263e7e7252a40b0598a",
     "learning_core/__init__.py": "42fc45ed7c02bdc5dc8da8ac792cf636a6cea29115c5db2bc5572890216bcf91",
     "learning_core/credibility.py": "0bf00f18a2bb07b75d7ae353c3392848da8619c047b36d9cb8988b0b0248e7f3",
@@ -134,7 +134,7 @@
     }
   ],
   "requires": [],
-  "signature": "GV59YmBjd0PrO8WtvpCzlg9Cy04TDD3Q5fF3h0+lCmLPw9Xd3SdUO+4BGnswv/ZzfRwDEetkJomteFak2XQpAw==",
+  "signature": "RQ7wuFv1GgceUPAtwyHX9jjZDvXGAcVPo5ci6n+gDbk6z9ay4K3se9ZKFOn9GvjR0LxhHkag7kuIKqrsO6aYCA==",
   "tags": [
     "domain",
     "construction",

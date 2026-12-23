@@ -20,7 +20,7 @@
   "description": "Reads from SAP, or any service that speaks OData version 2 or 4, whole and read only: the general ledger's accounts, purchase order headers, and any other entity set. Fields, conditions with every value safely quoted, order and a number of rows; pages are followed until none is left, and rows are never left out in silence. Basic sign-in or a bearer token, a time limit, and another try when the service is busy. Amounts stay exact. The host, the sign-in, and which service and entity hold accounts and orders are the operator's settings; it says which is missing or would be refused. For a product whose user keeps books or purchasing in SAP. It never writes.",
   "digests": {
     "Dockerfile": "7b71e7ec83f6a0183301d085d4b6f38ebcc36f9228be078f1b00b5104957b48f",
-    "block.json": "990af812a7a7c7cfdd4653086d259f638e6325a1cd9d4f7624746aa600d02031",
+    "block.json": "d80682797519fabd6cd50b78a967e51939e1c28e3b7ca21761cd6a4da7ec40e3",
     "block.py": "703c396ae2e9f6d7db5b2df75792cdd2a2f59f2e7899000f849601d8676fb766",
     "kodata/__init__.py": "c1a226f5b79a2881e623aaa67480821c697c456b7036c648930ddfa6bcec5fb1",
     "kodata/actions.py": "de277e0137f4a7a1e6a3d5ff0121c7f5c0e8a17ec4c060b73904424aaf1151ea",
@@ -217,7 +217,7 @@
     }
   ],
   "requires": [],
-  "signature": "phQwjKkrvf40cZRmX6l69aF8HNbmtrAfGNlPMl1ABOMqX28XH7ENwJjYP1MKziZvIzI+GdjXNBQshlEIJ2EzAA==",
+  "signature": "hAWER8sg5Ykhq86/Z7E+kN+Qn1kVaVq6SDn1YWBZyt2tYU9MlYXSSnuPaZsqgB+YV2hSfdduIZhjaaVvikVGAA==",
   "tags": [
     "connector",
     "sap",

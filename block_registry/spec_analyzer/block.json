@@ -4,7 +4,7 @@
   "description": "Reads a specification, a text or a PDF with a text layer: strengths with their unit and direction (f'c, fy, MPa, psi, ksi, N/mm2, kg/cm2), grades and classes, the standards it names with part and year, materials and duties. What a sentence rules out (shall not be Grade 40) is listed apart and never among what is asked for; what can be read two ways is listed as not read, with the reason. What a grade or a standard means is given for the common ones only. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first.",
   "digests": {
     "Dockerfile": "1ecba21547d6cf03a2c3f346923c24e7edb65f1476d08c16eeab138e563110be",
-    "block.json": "0019cd6cf78491e427a11569db536e5af25b37fafd98949ba467493348916e0a",
+    "block.json": "ca23051d3d48ee9888bb4edaacd780c3629b1bc6ad5f02897dea8326b128bd9c",
     "block.py": "95a9336e89170868e359464d6d9cb1915e27fb5e512927056a0952cf9c40baa1",
     "kspecread/__init__.py": "da091e75f0101eb5634d7a06b307c621fa591cecabde535f41a71abb5cc52de9",
     "kspecread/grades.py": "4684c840a9878dad00ebe9ca43113f8cd7505014dcf2a8444bf5516a1edd5f10",
@@ -121,7 +121,7 @@
     }
   ],
   "requires": [],
-  "signature": "mFcaiXhzmee92O+q81tlGOb/u6BQUCPFP3HYXcDSA7ufa36y0n4SYdpm1zVuJ8cakQeaUVf/BEWHaf+CWo7cDg==",
+  "signature": "tLjlDd5pqeIe+DdK7BB+P5eEVmeByONQl+y8cgOrc/mgiopUNXBeOAB8fIFPT9+fboEMpEjzBFzghohIpEYpBA==",
   "tags": [
     "domain",
     "construction",

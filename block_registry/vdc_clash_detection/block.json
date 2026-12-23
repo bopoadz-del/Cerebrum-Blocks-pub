@@ -3,7 +3,7 @@
   "description": "Clash and clearance check of boxes along the axes, given in metres: each clash with the volume the boxes share, its centre, how deep it is (the least overlap of the three axes) and, for a clearance, the distance. Two rules: a structural column or beam in an architectural wall, door or window, and a distribution element nearer than 0.05 m to a wall or slab. A rule holds for every kind of its classes, as the IFC schemas 2x3, 4 and 4.3 have them: a duct, pipe or cable segment is a distribution element. An overlap that no rule covers is listed apart, and an element of no known class is named. Boxes only: it reads no model file.",
   "digests": {
     "Dockerfile": "caa8b357674a955ce774242d9313a8193a684d5d69e0254c8d8cf5172e744106",
-    "block.json": "9c18242b233bd370fda58590952e8c61c753a8c41a0f0f4795d3390f2a81e846",
+    "block.json": "78cfc0087e2ef4c7918971d84dd9b47597dac76785b30559fb5b5dbd81f05520",
     "block.py": "8398f7a7ee67417a4112cc766d7833c425bc32f5725e1b5057257c9e61dd5f66",
     "boxclash/__init__.py": "a7529f387a1432b53f6571df8ce690e3743ccb87e830d865c437739ccce69237",
     "boxclash/clash.py": "ad0b2962bd94533aba322f15be5fa743bef565be93de884fc114f48a60d8963d",
@@ -80,7 +80,7 @@
   "publisher_id": "cerebrum_platform",
   "reads": [],
   "requires": [],
-  "signature": "oYHv2QWkuS75es7xCEaJSD+k7aytrlv3rqKpz4T76z4zOkcLsaktEfNQYZkL9k91ejAFNs3UyEHzFsrJCCyWBg==",
+  "signature": "JqlerIkE580i3/CTI8d1VyB4+E+TIo/cQdVyAbBoNL9ESqvd/Xeb8jIYayJJUCDwrc00Abiu+XqqMlp4AX6aAg==",
   "trust_tier": "platform",
   "version": "1.2.0",
   "writes": []

@@ -24,7 +24,7 @@
   "description": "Tamper-evident evidence chain: keeps the hashes of what an action was given and gave back, and a log beside them. Every record links to the one before it, saved in a database with one chain for each customer, and verify_chain walks the whole chain and names each violation. It runs on the audit block's code and writes on the same chain: take the folders of both blocks and keep them side by side. Who asks and for which customer are the product's own words: they stand beside input, and a request's words in input. Where the two differ the call is refused. A call that says neither beside input is taken as the product's own, whole. An unknown or misspelt field is refused. Packages: SQLAlchemy, and psycopg[binary] for a PostgreSQL address; for MySQL or MariaDB add PyMySQL and start the address with mysql+pymysql://.",
   "digests": {
     "Dockerfile": "708e065274d16ccc25d03588027c3bb4fbd86fbd150436c30db4335d4f877ac1",
-    "block.json": "ccb631e36f6fd91361c8d888be2f6b5df982496d23d1e601c4189719c5a77df3",
+    "block.json": "a22f492a044dbe336a7854eb97b7043bc7800ea55b9565a5cddc172c9acafc98",
     "block.py": "0947c672546a1707f2bacd9478fa1341ffb213c73126ffa3b3ffd2782a19c247",
     "requirements.txt": "dc736f63e138aac6540b264d565cb800d29ca4944ead51a5c5fe79570388afb8"
   },
@@ -254,7 +254,7 @@
   "requires": [
     "audit"
   ],
-  "signature": "knvhreXnXPhHrT3OoM/zApp/cJTxab5mRd+Lce4tEZ0/rzarDsX08yDNHzsAlRk0hJORCq3IQ7eVK7ALw0xoDg==",
+  "signature": "1IM2t8xpyovuiwabpP/uCy7rqHRTEPsHH0WdRKgaQfNTz9qxNHiZ10WxvQmgLzYdSJBDM7MuZPxQjKdAo8xyCw==",
   "trust_tier": "platform",
   "version": "2.0.0",
   "writes": [

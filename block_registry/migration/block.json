@@ -30,7 +30,7 @@
   "description": "Changes the tables of a product's SQLite file from one version to the next, whole: numbered steps in one folder, SQL statements or a Python function, each applied once. Before every change of a database that holds something, a copy is made and checked; then all steps that wait are applied, or none. When one fails, the reason names the step and says whether the database is as it was: also when a step saved something by itself, since the copy is then put back. What was applied is recorded in the database itself, with a checksum, so a step that was changed later is found. It tells what is applied and what waits, tries steps out on a copy that is thrown away, and puts a copy back. Each database holds a mark of its own in a small table, migration_mark, so two of one name that share a folder for copies never take each other's. What a step did outside the database it cannot take back. For any product that keeps its records in SQLite and will change. Not for PostgreSQL.",
   "digests": {
     "Dockerfile": "c07043d8759eb1ade68e3b720eea7d5bfcca6f1a4b78e79a03b319ec0fcfec0a",
-    "block.json": "9b2388cc0b957bd3ec5327b9a433b88fee0d67887252af3a0047aa0ce7d21d66",
+    "block.json": "20cab6733a104a54d28dc6c795fc6c2314b4c708e78c88af8c5ac3fd37cdbfe2",
     "block.py": "79c74507d1d545a85800edb43ad1503321f774f65472e4cd001e074e39ceed07",
     "kmigration/__init__.py": "ea05a680eae339a10459f622a9facace99d6f38c8a4542aa5edad16e283069da",
     "kmigration/actions.py": "b5c84948b30c613833a774890ad0ff6db7b7d8b032427b3063b16e5a5047c311",
@@ -261,7 +261,7 @@
     }
   ],
   "requires": [],
-  "signature": "JQjj00SGf+tiHJtUOOa2iIeN73Jjn6UL2ojgrYpnlRB7FwVfvtuNzC39bAJgKM2dEAKjk6JwDUUDdwZ0chlWAw==",
+  "signature": "JCe72S0XN6HFXwsroLe4NqRMU1famXFtmnYR/WzMCab5SiSsEbgZEtUQmRJEaq4BanZtB3Xr5DYkjuFPz8kBCA==",
   "tags": [
     "infra",
     "database",

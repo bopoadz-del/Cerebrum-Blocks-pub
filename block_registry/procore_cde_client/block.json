@@ -3,7 +3,7 @@
   "description": "Reads the documents and the questions (RFIs) of a Procore project, every page of them. It writes nothing and downloads no file: those actions refuse. The account is set by PROCORE_BASE_URL and PROCORE_TOKEN; the token goes over https only, and to no other address. Without an account nothing is asked. Tested against a stand-in, not with a real account. Needs only Python.",
   "digests": {
     "Dockerfile": "1ca20e3e6508235051bf35f4d49a38aa36631a96fde6de37d22c14b5a37e3039",
-    "block.json": "efee3045653da36821e65c846ff4528ce0afaa93cd4dd115c164f337719cbfa4",
+    "block.json": "7a1448b52c7b693e18450be1d07292da944f96d6f530bc1074f69f7496c71178",
     "block.py": "c2c9e92954b6a1655b944295c372ee0a940e8c17d09d704bc2fc5e4f72727576",
     "kprocore/__init__.py": "91d5cca427203ab33c00a4fb588f8e1abf153ce69f855a9cb2c481917f5b896c",
     "kprocore/client.py": "b1292561a8256d13f0f04cc6613d0a14ff3a0bbeff5506ecf655d9bb2c2f410b",
@@ -95,7 +95,7 @@
     }
   ],
   "requires": [],
-  "signature": "YTDzs8RAEKDfm3NFBylr95pPdox9x6UR0GCQqh9Nw36FmlwB1uNMk7aMNaRAgdmtKrF67pgh84wCMi1OQjaZCw==",
+  "signature": "jwuPj3k78FAmpDQqwjSk/XcxbpPJjqbW/drADCAqqwGmtIdzx8wBZhd3qcFKiMUrE2kAJt2B8twfLMglKR8fCQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": [

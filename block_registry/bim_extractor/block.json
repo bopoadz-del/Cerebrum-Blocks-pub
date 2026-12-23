@@ -4,7 +4,7 @@
   "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. The whole code is in the block's folder; it needs the ifcopenshell package.",
   "digests": {
     "Dockerfile": "8ea6d4aa1cd82f65391f25033152e247b1a2e54c92d5642d81a04036529f9395",
-    "block.json": "5a2a6a71f4e4574d10f933bc83df6fe3a35ddcb228e9fbdba37f2fadd80aab0a",
+    "block.json": "97d77e363282ea7eb7dd8f2c5f47c19cbae67a8ba76b05e41d545914761529bb",
     "block.py": "91a84c3632e2f598e5ad2149fbad2a01f80d681746db7933bf8b261b8c81218d",
     "ifcread/__init__.py": "0e2176be72a989c9a0b182b7d01fb03f454c931d3994ca3733c4ca2af36a40c2",
     "ifcread/extract.py": "5d3582f7e69cfe38ec5b12ec06b4ead6d9e25a8e3cf22fc3841286264c0d37ec",
@@ -164,7 +164,7 @@
     }
   ],
   "requires": [],
-  "signature": "yobWO4+50IV8qam97lLBw6BTdesdASpA9kJhWhw8sbYqT6YgkUDs3cnghdkeq9JG2FSUhM+Nmw4cj9wXhgO2BQ==",
+  "signature": "ArKt39lKVSdkwFCHKWGCH5BXIgPMxI+A0XxO7HEkZ+81xZ+zAmBqYaF3NajLQ8sxJ1ZzFUQbtYtUdf4fc9mjDA==",
   "tags": [
     "domain",
     "construction",
