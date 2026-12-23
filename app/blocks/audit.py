@@ -18,7 +18,13 @@ from typing import Any, Dict
 
 from app.core.universal_base import UniversalBlock
 
-from app.blocks.audit_chain import _ledger, _now
+from app.blocks.audit_chain import (
+    _compute_chain_hash,
+    _hash_blob,
+    _ids,
+    _ledger,
+    _now,
+)
 
 
 class AuditBlock(UniversalBlock):
@@ -65,7 +71,36 @@ class AuditBlock(UniversalBlock):
                 "created_at": _now(),
             }
             ledger["logs"].append(entry)
-            return {"status": "success", "entry": dict(entry)}
+            # Put every logged action on the tamper-evident chain. Previously
+            # `log` wrote only to ledger["logs"] while verify_chain walked
+            # ledger["evidence"], so a logged entry sat entirely outside the
+            # chain: a changed entry was never caught, and a log-only tenant
+            # verified vacuously (records_walked=0, verified=True). Each log
+            # now gets a linked evidence record whose payload_hash is the hash
+            # of the entry, so verify_chain can re-hash the entry and detect a
+            # change, a removal, or a broken link.
+            payload_hash = _hash_blob(entry)
+            result_hash = _hash_blob({"status": entry["status"]})
+            previous = ledger["evidence"][-1] if ledger["evidence"] else None
+            previous_hash = previous["chain_hash"] if previous else None
+            record_id = f"ev-{next(_ids)}"
+            chain_hash = _compute_chain_hash(
+                record_id, previous_hash, payload_hash, result_hash, entry["created_at"]
+            )
+            ledger["evidence"].append(
+                {
+                    "id": record_id,
+                    "tenant_id": tenant_id,
+                    "project_id": entry["project_id"],
+                    "log_id": entry["id"],
+                    "payload_hash": payload_hash,
+                    "result_hash": result_hash,
+                    "previous_hash": previous_hash,
+                    "chain_hash": chain_hash,
+                    "created_at": entry["created_at"],
+                }
+            )
+            return {"status": "success", "entry": dict(entry), "evidence_id": record_id}
 
         if action in ("query", "export"):
             filters = {
@@ -89,11 +124,12 @@ class AuditBlock(UniversalBlock):
 
         if action in ("verify_chain", "tamper_check"):
             # FULL WALK over the evidence chain — a tampered record is named,
-            # never silently accepted.
+            # never silently accepted. Each log-backed record is also checked
+            # against its log entry, so a changed or removed entry is caught.
             records = list(ledger["evidence"])
+            logs_by_id = {e["id"]: e for e in ledger["logs"]}
             violations = []
             expected_previous = None
-            from app.blocks.audit_chain import _compute_chain_hash
 
             for record in records:
                 computed = _compute_chain_hash(
@@ -111,6 +147,20 @@ class AuditBlock(UniversalBlock):
                     violations.append(
                         {"record": record["id"], "error": "chain_hash mismatch"}
                     )
+                # Re-hash the backing log entry: a changed line no longer
+                # matches its recorded payload_hash, and a removed line is
+                # gone from the log index entirely.
+                log_id = record.get("log_id")
+                if log_id is not None:
+                    entry = logs_by_id.get(log_id)
+                    if entry is None:
+                        violations.append(
+                            {"record": record["id"], "error": f"log entry {log_id} removed"}
+                        )
+                    elif _hash_blob(entry) != record["payload_hash"]:
+                        violations.append(
+                            {"record": record["id"], "error": f"log entry {log_id} content changed"}
+                        )
                 expected_previous = record["chain_hash"]
             return {
                 "status": "success",
