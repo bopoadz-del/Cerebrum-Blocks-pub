@@ -151,6 +151,42 @@
       "dest": "app/blocks/drawing_qto.py"
     },
     {
+      "src": "block_registry/drawing_qto/drawtakeoff/__init__.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/__init__.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/checks.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/checks.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/dxf.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/dxf.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/outline.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/outline.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/pdf.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/pdf.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/scan.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/scan.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/sheet.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/sheet.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/tables.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/tables.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/titleblock.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/titleblock.py"
+    },
+    {
       "src": "app/blocks/primavera_parser.py",
       "dest": "app/blocks/primavera_parser.py"
     },

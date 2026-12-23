@@ -16,9 +16,6 @@ Format: `- <path> :: <name>  — <reason>`
 Per the completion spec, deep construction extraction to Fork parity is roadmap.
 The primary document/drawing ingest happy path is covered by the demo flow; the
 advanced/secondary extractors below are deferred and must NOT return faked data.
-- app/containers/construction/__init__.py :: _extract_tables_advanced  — advanced table reconstruction beyond the primary parser; roadmap.
-- app/containers/construction/__init__.py :: _extract_annotations  — drawing annotation extraction; roadmap.
-- app/containers/construction/__init__.py :: _extract_title_block  — drawing title-block parsing; roadmap.
 - app/containers/construction/__init__.py :: _extract_equipment_from_photos  — vision equipment detection; roadmap.
 - app/containers/construction/__init__.py :: _extract_quality_observations  — QA observation mining; roadmap.
 - app/containers/construction/__init__.py :: _extract_material_deliveries  — delivery-log extraction; roadmap.

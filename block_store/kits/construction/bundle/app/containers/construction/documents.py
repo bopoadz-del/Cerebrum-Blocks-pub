@@ -230,8 +230,8 @@ class ConstructionDocumentsMixin:
             result["detected_disciplines"].extend(self._detect_disciplines(sheet_data["raw_text"]))
     
         if result["sheets"]:
-            result["title_block"] = self._extract_title_block(result["sheets"][0])
-            result["scale"] = self._extract_scale(result["sheets"][0]["raw_text"])
+            result["title_block"] = await self._read_title_block(file_path, result["sheets"][0])
+            result["scale"] = result["title_block"].get("scale") or self._extract_scale(result["sheets"][0]["raw_text"])
     
         result["quantities"] = self._calculate_quantities(result["measurements"])
         result["cost_estimate"] = self._estimate_costs(result["quantities"])

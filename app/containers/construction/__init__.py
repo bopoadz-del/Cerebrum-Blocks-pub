@@ -683,14 +683,28 @@ class ConstructionContainer(
         return next((t for t in trades if t in text.lower()), "general")
     async def analyze_schedule_risk(self, input_data: Any, params: Dict) -> Dict:
         return await self.parse_primavera_schedule(input_data, params)
+    def _drawing_reader(self):
+        """The drawing_qto block, also where no block registry runs (a product or a test that holds the container alone)."""
+        block = self._resolve_block("drawing_qto")
+        if block is None:
+            from app.blocks.drawing_qto import DrawingQTOBlock
+
+            block = DrawingQTOBlock()
+        return block
+    def _read_off_page(self, what: str, page) -> List[Dict]:
+        """``tables_on`` or ``markups_on`` of the drawing_qto block for one open page. A page that cannot be read is logged,
+        for an empty list means that the page holds none."""
+        try:
+            return getattr(self._drawing_reader(), what)(page)
+        except Exception:
+            logger.warning("drawing_qto.%s could not read page %s; reporting none", what, getattr(page, "number", "?"), exc_info=True)
+            return []
     def _extract_tables_advanced(self, page) -> List[Dict]:
-        """Not yet implemented; returns empty list — callers should check."""
-        # TODO: integrate a real PDF table extractor (e.g. pdfplumber / camelot).
-        return []
+        """The ruled tables of a drawing page, cell by cell, with a hint of their kind (drawing_qto)."""
+        return self._read_off_page("tables_on", page)
     def _extract_annotations(self, page) -> List[Dict]:
-        """Not yet implemented; returns empty list — callers should check."""
-        # TODO: walk page annotations (PyMuPDF `page.annots()`) and normalise.
-        return []
+        """The review marks on a drawing page with their author (drawing_qto)."""
+        return self._read_off_page("markups_on", page)
     def _extract_specs_advanced(self, text: str) -> List[Dict]:
         specs = []
         grade_pattern = r'\b(C\d{2,3}|M\d{2,3}|S\d{2,3}|Grade\s+\d+)\b'
@@ -702,7 +716,13 @@ class ConstructionContainer(
             })
         return specs
     def _extract_title_block(self, sheet_data: Dict) -> Dict:
-        return {}
+        """The labelled title-block fields of a sheet's plain text (drawing_qto). A field that is not there is None, and
+        ``fields_found`` counts the ones that are."""
+        return self._drawing_reader().fields_from_text((sheet_data or {}).get("raw_text") or "")
+    async def _read_title_block(self, file_path: str, sheet_data: Dict) -> Dict:
+        """The title block of a drawing's first page by where its labels stand, or from its text when only that is at hand."""
+        read = await self._drawing_reader().process({"file_path": file_path}, {"action": "title_block"})
+        return read if read.get("status") == "success" else self._extract_title_block(sheet_data)
     def _extract_scale(self, text: str) -> Optional[str]:
         scale_match = re.search(r'\b\d+\s*:\s*\d+\b', text)
         return scale_match.group(0) if scale_match else None

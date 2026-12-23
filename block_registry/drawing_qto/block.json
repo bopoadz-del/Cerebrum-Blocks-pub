@@ -1,7 +1,13 @@
 {
-  "acceptance": [],
+  "acceptance": [
+    {
+      "check": "a call without a drawing, or with a DWG, is refused with a reason",
+      "id": "no_drawing",
+      "status": "refused"
+    }
+  ],
   "author": "Cerebrum Team",
-  "description": "Extract measurements, areas, and volumes from DXF/DWG construction drawings",
+  "description": "Reads a construction drawing, DXF or PDF, and gives facts with their units. measure: lengths, areas and a count of placed blocks by name and layer in metres from a DXF, with arcs, holes in hatches and everything inside placed blocks; from a PDF the lines and closed shapes in page points and the room sizes it writes. sheet: a PDF page's texts and shapes with their places, its printed scale checked against its own dimensions, and square metres only when they agree. title_block: number, title, revision, scale, date and names by their labels. tables: ruled schedules cell by cell, with a hint of their kind. markups: review comments with their author. read: all that a drawing gives in one answer. What cannot be measured is listed with the reason. A DWG is refused: export DXF or PDF. A scan is read only where the tesseract program is installed. No key is needed.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "08f9df1ad0eca982ad963235a71b3c95cbb10f78f3ef7658d1167acaa87a1f46",
@@ -14,31 +20,150 @@
   "id": "drawing_qto",
   "inputs": [
     {
-      "description": "Upload DXF or DWG drawing...",
+      "description": "Path of the drawing, .dxf or .pdf",
       "name": "input",
-      "required": false,
+      "required": true,
       "type": "file"
     },
     {
+      "default": "read",
+      "description": "What to read; read gives all a drawing holds",
+      "name": "action",
+      "options": [
+        "read",
+        "measure",
+        "sheet",
+        "title_block",
+        "tables",
+        "markups"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "DXF: the unit it is drawn in, needed when the drawing declares none",
+      "name": "drawing_unit",
+      "options": [
+        "in",
+        "ft",
+        "mi",
+        "mm",
+        "cm",
+        "m",
+        "km",
+        "yd",
+        "dm"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": 1.0,
-      "description": "Configuration parameter: unit_scale",
+      "description": "DXF: a factor on every length, for a drawing not drawn at full size",
       "name": "unit_scale",
       "required": false,
       "type": "number"
     },
     {
       "default": [],
-      "description": "Configuration parameter: area_layer_filter",
+      "description": "DXF: the only layers whose areas are taken; empty takes all",
       "name": "area_layer_filter",
       "required": false,
       "type": "array"
     },
     {
       "default": 0.01,
-      "description": "Configuration parameter: min_area_m2",
+      "description": "DXF: a smaller closed shape is counted and not listed",
       "name": "min_area_m2",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "DXF: gives a volume for each area; without it no volume is given",
+      "name": "height_m",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Rows listed of each kind (of each page in a PDF); the totals are always over all",
+      "name": "max_rows",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "PDF: one page, counted from 1; sheet and title_block read page 1 when it is not given",
+      "name": "page",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "PDF, measure: metres in one page point, when the caller knows them",
+      "name": "pdf_scale_factor",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": 50,
+      "description": "PDF, measure: how many pages are read",
+      "name": "max_pages",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": 8000000,
+      "description": "PDF: a page with more drawing instructions than this is not measured, and the answer says so",
+      "name": "max_page_bytes",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "PDF, sheet: the unit its dimensions are written in",
+      "name": "dimension_unit",
+      "options": [
+        "mm",
+        "cm",
+        "m"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "PDF, sheet: [x0, y0, x1, y1] in page points, to read one view",
+      "name": "zone",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "PDF, sheet: the texts that are dimensions, when other numbers stand on the sheet",
+      "name": "dimensions",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "PDF: a regular expression of the project's drawing numbers",
+      "name": "number_pattern",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "PDF: the project's own codes, {\"<code>\": \"<discipline>\"}",
+      "name": "discipline_codes",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "default": true,
+      "description": "PDF: read a scan with tesseract",
+      "name": "ocr",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "default": "eng",
+      "description": "PDF: tesseract's language code, such as eng or eng+ara",
+      "name": "ocr_language",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -46,32 +171,112 @@
   "never": [],
   "outputs": [
     {
-      "description": "Linear Measurements",
+      "description": "success or error",
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "description": "Why there is no answer",
+      "name": "error",
+      "type": "string"
+    },
+    {
+      "description": "measure: each line, arc, curve and dimension with its length and layer or page",
       "name": "measurements",
       "type": "list"
     },
     {
-      "description": "Areas",
+      "description": "measure: each closed shape and hatch with its area; 'inside' and 'repeats' name another row",
       "name": "areas",
       "type": "list"
     },
     {
-      "description": "Volumes",
+      "description": "measure, DXF: how many times each block is placed, by name and layer",
+      "name": "blocks",
+      "type": "list"
+    },
+    {
+      "description": "measure, DXF: length, area and block count of each layer",
+      "name": "by_layer",
+      "type": "list"
+    },
+    {
+      "description": "measure: all lengths, dimensions left out",
+      "name": "total_length_m",
+      "type": "number"
+    },
+    {
+      "description": "measure: every closed shape once",
+      "name": "total_area_m2",
+      "type": "number"
+    },
+    {
+      "description": "measure, DXF: area times height_m, when it is given",
       "name": "volumes",
       "type": "list"
     },
     {
-      "description": "Total Area",
-      "name": "total_area_m2",
-      "type": "number"
+      "description": "measure, DXF: what was left out, how many, and why",
+      "name": "not_measured",
+      "type": "list"
+    },
+    {
+      "description": "measure, PDF: the rooms whose sizes the sheet writes",
+      "name": "rooms",
+      "type": "list"
+    },
+    {
+      "description": "sheet: the printed scale, confirmed, unconfirmed or not checked, with each pair compared",
+      "name": "scale",
+      "type": "json"
+    },
+    {
+      "description": "sheet: square metres when the scale is confirmed, else the reason",
+      "name": "areas_m2",
+      "type": "json"
+    },
+    {
+      "description": "sheet: every text with its box in page points",
+      "name": "texts",
+      "type": "list"
+    },
+    {
+      "description": "read, PDF: title block, notes, dimensions, tags and references",
+      "name": "drawing",
+      "type": "json"
+    },
+    {
+      "description": "read, PDF: the title block of every page",
+      "name": "sheets",
+      "type": "list"
+    },
+    {
+      "description": "title_block: with drawing_title, revision, scale, date, drawn_by and the rest, and 'sources'",
+      "name": "drawing_number",
+      "type": "string"
+    },
+    {
+      "description": "tables: header and rows of each ruled table; kind_hint is a hint",
+      "name": "tables",
+      "type": "list"
+    },
+    {
+      "description": "markups: type, words, author and place of each",
+      "name": "markups",
+      "type": "list"
     }
   ],
+  "package": "drawtakeoff",
   "permissions": {
-    "blocks": [
-      "ocr_v2"
+    "blocks": [],
+    "filesystem": true,
+    "imports": [
+      "PIL",
+      "ezdxf",
+      "fitz",
+      "pytesseract",
+      "shapely"
     ],
-    "filesystem": false,
-    "imports": [],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -81,13 +286,11 @@
       "scope": "input"
     },
     {
-      "kind": "config",
-      "scope": "runtime"
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
-  "requires": [
-    "ocr_v2"
-  ],
+  "requires": [],
   "signature": "xnnAb3m/RLrNJaDGOo0LRlVeyWtXpJAKdTcBdqzi+BnE8AjMO3rw3wjTw4up6K7XaTwtsftVMG86/UWGU7N0AQ==",
   "tags": [
     "domain",
@@ -95,14 +298,45 @@
     "drawing",
     "qto",
     "dxf",
-    "quantities"
+    "pdf",
+    "quantities",
+    "title-block"
   ],
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Upload DXF or DWG drawing...",
+      "label": "Upload a DXF or PDF drawing",
       "name": "input",
       "widget": "file"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "read",
+        "measure",
+        "sheet",
+        "title_block",
+        "tables",
+        "markups"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Drawing Unit",
+      "name": "drawing_unit",
+      "options": [
+        "in",
+        "ft",
+        "mi",
+        "mm",
+        "cm",
+        "m",
+        "km",
+        "yd",
+        "dm"
+      ],
+      "widget": "select"
     },
     {
       "label": "Unit Scale",
@@ -118,9 +352,24 @@
       "label": "Min Area M2",
       "name": "min_area_m2",
       "widget": "number"
+    },
+    {
+      "label": "Page",
+      "name": "page",
+      "widget": "number"
+    },
+    {
+      "label": "Dimension Unit",
+      "name": "dimension_unit",
+      "options": [
+        "mm",
+        "cm",
+        "m"
+      ],
+      "widget": "select"
     }
   ],
-  "version": "1.0.0",
+  "version": "2.0.0",
   "verticals": [
     "construction",
     "interior_design",
@@ -132,14 +381,6 @@
     {
       "kind": "caller",
       "scope": "output"
-    },
-    {
-      "kind": "file",
-      "scope": "local.write"
-    },
-    {
-      "kind": "file",
-      "scope": "temp"
     }
   ]
 }
