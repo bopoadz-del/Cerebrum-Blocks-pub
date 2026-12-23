@@ -1,190 +1,86 @@
-"""Audit chain block — the <private-repo> audit service, neutralized
-for the Store (in-process tenant-scoped records) with the missing piece
-the survey demanded: a FULL-WALK ``verify_chain`` that recomputes every
-link (previous-hash linkage + payload/result digests + created_at) and
-names each violation. A tampered record can never verify.
+"""Audit chain for the Store: evidence of what an action was given and gave back, as hashes, and a log beside it.
 
-Donor: <private-repo> backend/app/audit/service.py.
+The chain is the audit block's (block_registry/audit/audit_trail_core), one for each customer, in the same database:
+the entries of both blocks stand on it and either block's verify_chain walks all of them.
 """
 
 from __future__ import annotations
 
 import hashlib
-import itertools
-import json
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from app.core.universal_base import UniversalBlock
-
-# tenant_id -> {"evidence": [...], "logs": [...]}
-_LEDGERS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
-_ids = itertools.count(1)
-
-
-def _ledger(tenant_id: str) -> Dict[str, List[Dict[str, Any]]]:
-    return _LEDGERS.setdefault(tenant_id, {"evidence": [], "logs": []})
+from app.blocks.audit import TrailBlock
+from block_registry.audit.audit_trail_core import (
+    EVIDENCE,
+    LOG,
+    NOW,
+    Refused,
+    Trail,
+    as_json,
+)
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+def _hash_blob(blob: Any, what: str = "the payload") -> str:
+    return hashlib.sha256(as_json(blob, what).encode("utf-8")).hexdigest()
 
 
-def _hash_blob(blob: Any) -> str:
-    return hashlib.sha256(
-        json.dumps(blob, sort_keys=True, default=str).encode("utf-8")
-    ).hexdigest()
+def _evidence(entry: dict[str, Any]) -> dict[str, Any]:
+    said = entry["details"] if isinstance(entry["details"], dict) else {}
+    return {
+        "id": entry["id"], "tenant_id": entry["tenant_id"], "project_id": entry["project_id"],
+        "action_execution_id": entry["resource_id"], "action_type": entry["action"], "principal_id": entry["principal_id"],
+        "payload_hash": said.get("payload_hash"), "result_hash": said.get("result_hash"),
+        "previous_hash": entry["previous_hash"] or None, "chain_hash": entry["hash"],
+        "happened_at": entry["happened_at"], "created_at": entry["created_at"],
+    }
 
 
-def _compute_chain_hash(
-    record_id: str,
-    previous_hash: Optional[str],
-    payload_hash: str,
-    result_hash: str,
-    created_at_iso: str,
-) -> str:
-    """Tamper-evident chain hash (donor formula, unchanged)."""
-    data = "|".join(
-        [record_id, previous_hash or "", payload_hash, result_hash, created_at_iso]
-    )
-    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+def _record_evidence(trail: Trail, tenant_id: Any, data: dict[str, Any]) -> dict[str, Any]:
+    missing = [name for name in ("action_execution_id", "action_type", "principal_id") if not data.get(name)]
+    if missing:
+        raise Refused(f"missing: {', '.join(missing)}")
+    hashes = {f"{name}_hash": _hash_blob(data.get(name, {}), name) for name in ("payload", "result")}
+    entry = trail.record(tenant_id, data["principal_id"], data["action_type"], data.get("when", NOW), kind=EVIDENCE,
+                         resource_type="action_execution", resource_id=data["action_execution_id"],
+                         project_id=data.get("project_id"), details=hashes)
+    return {"record": _evidence(entry), "saved_in": entry["saved_in"]}
 
 
-class AuditChainBlock(UniversalBlock):
+def _log_action(trail: Trail, tenant_id: Any, data: dict[str, Any]) -> dict[str, Any]:
+    named = data.get("action_name", None if data.get("action") == "log_action" else data.get("action"))
+    entry = trail.record(tenant_id, data.get("principal_id"), named, data.get("when", NOW), kind=LOG,
+                         resource_type=data.get("resource_type"), resource_id=data.get("resource_id"),
+                         project_id=data.get("project_id"), status=data.get("status", "ok"), details=data.get("details"))
+    return {"entry": entry, "saved_in": entry["saved_in"]}
+
+
+def _list_evidence(trail: Trail, tenant_id: Any, data: dict[str, Any]) -> dict[str, Any]:
+    found = trail.read(tenant_id, kind=EVIDENCE, action=data.get("action_type"), project_id=data.get("project_id"), limit=None)
+    return {"evidence": [_evidence(entry) for entry in reversed(found["events"])]}
+
+
+def _list_logs(trail: Trail, tenant_id: Any, data: dict[str, Any]) -> dict[str, Any]:
+    named = data.get("action_name", None if data.get("action") == "list_logs" else data.get("action"))
+    return {"logs": trail.read(tenant_id, kind=LOG, action=named, resource_type=data.get("resource_type"), limit=None)["events"]}
+
+
+def _verify_chain(trail: Trail, tenant_id: Any, data: dict[str, Any]) -> dict[str, Any]:
+    # the whole chain, always: the links between one project's records run through the others'
+    return trail.verify(tenant_id, data.get("known"))
+
+
+class AuditChainBlock(TrailBlock):
     name = "audit_chain"
-    version = "1.0.0"
+    version = "2.0.0"
     description = (
-        "Tamper-evident evidence chain: every record links to its "
-        "predecessor, and verify_chain full-walks the chain naming each "
-        "violation."
+        "Tamper-evident evidence chain: every record links to its predecessor, and verify_chain walks the whole "
+        "chain and names each violation. Saved in a database, one chain for each customer."
     )
     layer = 1
     tags = ["security", "audit", "evidence", "enterprise"]
     requires = []
-
-    async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        action = params.get("action", data.get("action", "record_evidence"))
-        tenant_id = str(params.get("tenant_id", data.get("tenant_id", "local")))
-        ledger = _ledger(tenant_id)
-
-        if action == "record_evidence":
-            return self._record_evidence(ledger, tenant_id, data)
-        if action == "log_action":
-            return self._log_action(ledger, tenant_id, data)
-        if action == "list_evidence":
-            return self._list_evidence(ledger, data)
-        if action == "list_logs":
-            return self._list_logs(ledger, data)
-        if action == "verify_chain":
-            return self._verify_chain(ledger, data)
-        return {"status": "error", "error": f"Unknown action: {action}"}
-
-    def _record_evidence(self, ledger: Dict, tenant_id: str, data: Dict) -> Dict:
-        required = ("action_execution_id", "action_type", "principal_id")
-        missing = [k for k in required if not data.get(k)]
-        if missing:
-            return {"status": "error", "error": f"missing: {', '.join(missing)}"}
-        payload = data.get("payload", {})
-        result = data.get("result", {})
-        payload_hash = _hash_blob(payload)
-        result_hash = _hash_blob(result)
-        previous = ledger["evidence"][-1] if ledger["evidence"] else None
-        previous_hash = previous["chain_hash"] if previous else None
-        record_id = f"ev-{next(_ids)}"
-        created_at = _now()
-        chain_hash = _compute_chain_hash(
-            record_id, previous_hash, payload_hash, result_hash, created_at
-        )
-        record = {
-            "id": record_id,
-            "tenant_id": tenant_id,
-            "project_id": data.get("project_id"),
-            "action_execution_id": data["action_execution_id"],
-            "action_type": data["action_type"],
-            "principal_id": data["principal_id"],
-            "payload_hash": payload_hash,
-            "result_hash": result_hash,
-            "previous_hash": previous_hash,
-            "chain_hash": chain_hash,
-            "created_at": created_at,
-        }
-        ledger["evidence"].append(record)
-        return {"status": "success", "record": dict(record)}
-
-    def _log_action(self, ledger: Dict, tenant_id: str, data: Dict) -> Dict:
-        entry = {
-            "id": f"al-{next(_ids)}",
-            "tenant_id": tenant_id,
-            "project_id": data.get("project_id"),
-            "principal_id": data.get("principal_id"),
-            "action": data.get("action_name") or data.get("action"),
-            "resource_type": data.get("resource_type"),
-            "resource_id": data.get("resource_id"),
-            "status": data.get("status"),
-            "details": data.get("details", {}),
-            "created_at": _now(),
-        }
-        ledger["logs"].append(entry)
-        return {"status": "success", "entry": dict(entry)}
-
-    def _list_evidence(self, ledger: Dict, data: Dict) -> Dict:
-        out = list(ledger["evidence"])
-        if data.get("action_type"):
-            out = [r for r in out if r["action_type"] == data["action_type"]]
-        if data.get("project_id"):
-            out = [r for r in out if r["project_id"] == data["project_id"]]
-        return {"status": "success", "evidence": out}
-
-    def _list_logs(self, ledger: Dict, data: Dict) -> Dict:
-        out = list(ledger["logs"])
-        if data.get("action"):
-            out = [r for r in out if r["action"] == data["action"]]
-        if data.get("resource_type"):
-            out = [r for r in out if r["resource_type"] == data["resource_type"]]
-        return {"status": "success", "logs": sorted(
-            out, key=lambda r: r["created_at"], reverse=True
-        )}
-
-    def _verify_chain(self, ledger: Dict, data: Dict) -> Dict:
-        """FULL WALK (the donor's missing piece): recompute every link and
-        every payload/result digest; report each violation by record id."""
-        records = list(ledger["evidence"])
-        if data.get("project_id"):
-            records = [r for r in records if r["project_id"] == data["project_id"]]
-        violations: List[Dict[str, Any]] = []
-        expected_previous: Optional[str] = None
-        for record in records:
-            computed = _compute_chain_hash(
-                record["id"],
-                expected_previous,
-                record["payload_hash"],
-                record["result_hash"],
-                record["created_at"],
-            )
-            if record["previous_hash"] != expected_previous:
-                violations.append(
-                    {
-                        "record": record["id"],
-                        "error": "previous_hash linkage broken",
-                        "expected": expected_previous,
-                        "stored": record["previous_hash"],
-                    }
-                )
-            if computed != record["chain_hash"]:
-                violations.append(
-                    {
-                        "record": record["id"],
-                        "error": "chain_hash mismatch",
-                        "computed": computed,
-                        "stored": record["chain_hash"],
-                    }
-                )
-            expected_previous = record["chain_hash"]
-        return {
-            "status": "success",
-            "verified": not violations,
-            "records_walked": len(records),
-            "violations": violations,
-        }
+    first_action = "record_evidence"
+    actions = {
+        "record_evidence": _record_evidence, "log_action": _log_action, "list_evidence": _list_evidence,
+        "list_logs": _list_logs, "verify_chain": _verify_chain,
+    }

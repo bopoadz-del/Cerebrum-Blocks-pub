@@ -1,14 +1,19 @@
 {
   "acceptance": [
     {
-      "check": "errors on an unknown or missing action",
+      "check": "errors on an unknown action, and on a log without who or what",
       "id": "unknown_action",
+      "status": "failed"
+    },
+    {
+      "check": "an entry that neither the database nor the file took is answered as an error, never as saved",
+      "id": "not_saved",
       "status": "failed"
     }
   ],
   "author": "Cerebrum Team",
   "capability_class": "governance",
-  "description": "",
+  "description": "Who did what and when, for each customer of a product, saved in the product's own database (a URL or an SQLAlchemy engine). An entry without who, what and when is refused. Each entry carries the hash of the one before it, so an entry that was changed, removed, inserted or cut off is found and named, also after a restart. With a secret kept outside the database, a chain worked out again by somebody who can write to the database is found too. Entries wait in a file while the database is away. Nothing is ever deleted.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "057085e19147fed8a68525285214c26209c97e3bc09808ea599e2c896e3091d0",
@@ -21,82 +26,224 @@
   "id": "audit",
   "inputs": [
     {
-      "description": "JSON payload for the selected action",
-      "name": "input",
-      "required": false,
-      "type": "json"
-    },
-    {
       "default": "log",
-      "description": "Action",
+      "description": "What to do",
       "name": "action",
       "options": [
         "log",
         "query",
         "export",
         "verify_chain",
-        "get_stats",
-        "tamper_check"
+        "tamper_check",
+        "get_stats"
       ],
       "required": false,
       "type": "string"
     },
     {
-      "default": "sha256",
-      "description": "Configuration parameter: hash_algorithm",
-      "name": "hash_algorithm",
+      "description": "The customer. One customer's entries are never given to another",
+      "name": "tenant_id",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "log: who did it, the signed-in person's id (needed). query, export: only this person's entries. user_id is the same field",
+      "name": "principal_id",
       "required": false,
       "type": "string"
     },
     {
-      "default": true,
-      "description": "Configuration parameter: chain_verification",
-      "name": "chain_verification",
+      "description": "log: what was done (needed). query, export: only entries of this action. event is the same field",
+      "name": "action_name",
       "required": false,
-      "type": "boolean"
+      "type": "string"
     },
     {
-      "default": 2555,
-      "description": "Configuration parameter: retention_days",
-      "name": "retention_days",
+      "description": "log: when it happened, with a time zone, such as 2026-01-31T09:30:00+03:00. The trail's own clock when it is not given; an empty or future time is refused",
+      "name": "when",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The kind of record it was done to, or to look for",
+      "name": "resource_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The record it was done to, or to look for",
+      "name": "resource_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The project it belongs to, or to look for",
+      "name": "project_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "system",
+      "description": "Any word to group entries by, or to look for",
+      "name": "category",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "ok",
+      "description": "log: how it went",
+      "name": "status",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "log: what more to keep, as JSON; an amount of money as text with its currency",
+      "name": "details",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "query, export: from this time on, with a time zone",
+      "name": "since",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "query, export: up to this time, with a time zone",
+      "name": "until",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 100,
+      "description": "query: how many entries to give, 1 to 1000",
+      "name": "limit",
       "required": false,
       "type": "number"
     },
     {
-      "default": true,
-      "description": "Configuration parameter: immutable",
-      "name": "immutable",
+      "description": "query: only entries before this number, for the next page",
+      "name": "before",
       "required": false,
-      "type": "boolean"
+      "type": "number"
     },
     {
-      "default": [
-        "auth",
-        "data_access",
-        "system",
-        "admin"
-      ],
-      "description": "Configuration parameter: categories",
-      "name": "categories",
+      "description": "verify_chain: the number and hash of an entry as they were given when it was recorded, kept somewhere else",
+      "name": "known",
       "required": false,
-      "type": "array"
+      "type": "object"
+    },
+    {
+      "description": "For run() only, a call without a product around it: the database to save to. A product gives it, or its engine, to the Trail class",
+      "name": "database_url",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For run() and the Trail class: where entries wait while the database does not take them. Beside an SQLite file when it is not named",
+      "name": "folder",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 1,
   "name": "Audit",
-  "never": [],
-  "outputs": [
+  "never": [
     {
-      "description": "Audit Events",
-      "name": "events",
-      "type": "json"
+      "kind": "database",
+      "scope": "another customer's entries"
     }
   ],
+  "outputs": [
+    {
+      "description": "success or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Why it was not done",
+      "name": "error",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "log: the entry with its number and hash",
+      "name": "entry",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "log: database, or file while the database is away",
+      "name": "saved_in",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "query, export: the entries, the newest first",
+      "name": "events",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "How many entries are given",
+      "name": "count",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "How many there are for the question",
+      "name": "total",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "verify_chain, tamper_check: whether the whole chain holds",
+      "name": "verified",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "verify_chain: how many entries were walked",
+      "name": "records_walked",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "verify_chain: each entry that is wrong, by id and number, and how",
+      "name": "violations",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "verify_chain: the last entry's number and hash, to keep somewhere else",
+      "name": "last",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "get_stats: entries logged",
+      "name": "log_count",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "get_stats: all entries on the chain",
+      "name": "evidence_count",
+      "required": false,
+      "type": "number"
+    }
+  ],
+  "package": "audit_trail_core",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
-    "network": false
+    "filesystem": true,
+    "imports": [
+      "fcntl",
+      "msvcrt",
+      "sqlalchemy"
+    ],
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -105,18 +252,15 @@
       "scope": "input"
     },
     {
-      "kind": "config",
-      "scope": "runtime"
-    },
-    {
       "kind": "database",
       "scope": "sql"
+    },
+    {
+      "kind": "file",
+      "scope": "folder"
     }
   ],
-  "requires": [
-    "database",
-    "auth"
-  ],
+  "requires": [],
   "signature": "33NY3WPCCZLoeopyjoiKOzuSloxZTFRTY9UHmtzu9wJSQVvuAMoszaF5dXtJScL3v0XNqeB6FU1XQ9h2TdhtDQ==",
   "tags": [
     "security",
@@ -127,11 +271,6 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "JSON payload for the selected action",
-      "name": "input",
-      "widget": "json"
-    },
-    {
       "label": "Action",
       "name": "action",
       "options": [
@@ -139,38 +278,98 @@
         "query",
         "export",
         "verify_chain",
-        "get_stats",
-        "tamper_check"
+        "tamper_check",
+        "get_stats"
       ],
       "widget": "select"
     },
     {
-      "label": "Hash Algorithm",
-      "name": "hash_algorithm",
+      "label": "Tenant id",
+      "name": "tenant_id",
       "widget": "text"
     },
     {
-      "label": "Chain Verification",
-      "name": "chain_verification",
-      "widget": "toggle"
+      "label": "Principal id",
+      "name": "principal_id",
+      "widget": "text"
     },
     {
-      "label": "Retention Days",
-      "name": "retention_days",
+      "label": "Action name",
+      "name": "action_name",
+      "widget": "text"
+    },
+    {
+      "label": "When",
+      "name": "when",
+      "widget": "text"
+    },
+    {
+      "label": "Resource type",
+      "name": "resource_type",
+      "widget": "text"
+    },
+    {
+      "label": "Resource id",
+      "name": "resource_id",
+      "widget": "text"
+    },
+    {
+      "label": "Project id",
+      "name": "project_id",
+      "widget": "text"
+    },
+    {
+      "label": "Category",
+      "name": "category",
+      "widget": "text"
+    },
+    {
+      "label": "Status",
+      "name": "status",
+      "widget": "text"
+    },
+    {
+      "label": "Details",
+      "name": "details",
+      "widget": "json"
+    },
+    {
+      "label": "Since",
+      "name": "since",
+      "widget": "text"
+    },
+    {
+      "label": "Until",
+      "name": "until",
+      "widget": "text"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
       "widget": "number"
     },
     {
-      "label": "Immutable",
-      "name": "immutable",
-      "widget": "toggle"
+      "label": "Before",
+      "name": "before",
+      "widget": "number"
     },
     {
-      "label": "Categories",
-      "name": "categories",
+      "label": "Known",
+      "name": "known",
       "widget": "json"
+    },
+    {
+      "label": "Database url",
+      "name": "database_url",
+      "widget": "text"
+    },
+    {
+      "label": "Folder",
+      "name": "folder",
+      "widget": "text"
     }
   ],
-  "version": "1.0.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",
@@ -179,6 +378,10 @@
     {
       "kind": "database",
       "scope": "sql"
+    },
+    {
+      "kind": "file",
+      "scope": "folder"
     }
   ]
 }
