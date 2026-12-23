@@ -144,7 +144,6 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "cerebrum_self_healing": ("app.blocks.cerebrum_self_healing", "CerebrumSelfHealingBlock"),
     "sap_odata_connector": ("app.blocks.sap_odata_connector", "SapOdataConnectorBlock"),
     "ibm_maximo_connector": ("app.blocks.ibm_maximo_connector", "IbmMaximoConnectorBlock"),
-    "primavera_cloud_connector": ("app.blocks.primavera_cloud_connector", "PrimaveraCloudConnectorBlock"),
     "primavera": ("app.blocks.primavera", "PrimaveraBlock"),
     "power_bi_connector": ("app.blocks.power_bi_connector", "PowerBiConnectorBlock"),
     "hmac_webhook_receiver": ("app.blocks.hmac_webhook_receiver", "HmacWebhookReceiverBlock"),
