@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "5375d4f88d566f4f6b397615328d3828543380e7f4910baf198d96481602c012",
+  "files": [
+    "block_registry/insurance_v2/block.py",
+    "app/blocks/insurance_v2.py",
+    "app/core/domain_block_v2.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "app/core/schema_registry.py",
+    "app/core/confidence.py",
+    "app/core/document_facts.py",
+    "app/core/metric_utils.py",
+    "app/core/insurance_types.py",
+    "app/core/insurance_knowledge.py",
+    "app/core/http_errors.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "fail",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "insurance_v2",
+  "kind": "block",
+  "level": null,
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "refuses_bad_input FAIL: a whitespace-only document ({'text':'   '}) is NOT refused — _extract_text returns '   ' which is truthy, so the block skips the empty-text guard and returns a full generic analysis (status=success via the envelope). This is the forbidden 'prompt of spaces answered as a question'. Missing/None/bare-number/empty-string ARE refused ('No text provided'). does_its_job otherwise passes: metrics match hand computation (loss_ratio 600000/1000000=60.0, combined 60+35=95, rate_on_line 50000/1000000=5.0), entities and document-type detection work on real policy/claim text.",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 11,
+    "ran": 12
+  },
+  "verdict": "fail"
+}
