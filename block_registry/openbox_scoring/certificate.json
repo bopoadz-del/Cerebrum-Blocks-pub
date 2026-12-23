@@ -1,0 +1,33 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "c661001a62d642a8ecdf876ddeedfec5e7dae2317c88d1063a1cb1d6e549866b",
+  "files": [
+    "block_registry/openbox_scoring/block.py",
+    "app/blocks/openbox_scoring.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "fail",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "openbox_scoring",
+  "kind": "block",
+  "level": null,
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "refuses_bad_input FAIL (success on nothing): called with {}, a bare number, or {action:score} with no statements it returns status=ok with piotroski_score 0 — a fabricated 0/9 figure presented as a real score. It has no refusal path for missing/empty statements; its own card acceptance (missing_statements, status refused) is not met. The Piotroski math is real and correct on real inputs (verified 9, 1, 2 against hand calculation), but presenting a score for no-data input is success-on-nothing, a fail per the owner's rule.",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 6,
+    "ran": 8
+  },
+  "verdict": "fail"
+}
