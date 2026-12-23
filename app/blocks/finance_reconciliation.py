@@ -31,7 +31,16 @@ class FinanceReconciliationBlock(TypedBlock):
         left_records, right_records = data.get("left_records"), data.get("right_records")
         if not isinstance(left_records, list) or not isinstance(right_records, list):
             return {"status": "validation_error", "error": "left_records and right_records must both be arrays"}
-        group_by = data.get("group_by") or self.config.get("group_by")
+        # Success on nothing is a refusal, never a reconciled result: with no
+        # records on either side there is nothing to reconcile, and answering
+        # "reconciled" would report a clean reconciliation of no data. One
+        # empty side against a populated one is a real result (all left/right
+        # only), so only both-empty is refused.
+        if not left_records and not right_records:
+            return {"status": "validation_error", "error": "no records to reconcile: left_records and right_records are both empty"}
+        # An explicitly empty group_by is a malformed request, not a request to
+        # use the configured default: only an absent group_by falls back.
+        group_by = data["group_by"] if "group_by" in data else self.config.get("group_by")
         if not isinstance(group_by, list) or not group_by:
             return {"status": "validation_error", "error": "group_by must be a non-empty array"}
         amount_field = str(data.get("amount_field") or self.config.get("amount_field", "amount"))

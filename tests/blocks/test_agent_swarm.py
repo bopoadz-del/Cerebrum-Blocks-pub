@@ -61,14 +61,58 @@ async def test_swarm_dependency_resolution(swarm_block):
 
 
 @pytest.mark.asyncio
-async def test_swarm_missing_agents(swarm_block):
-    """Test demo mode when agents/tasks are missing."""
+async def test_swarm_refuses_missing_agents_and_tasks(swarm_block):
+    """No agents/tasks -> refuse, not a canned demo success."""
     result = await swarm_block.execute(
         {"project_id": "test", "objective": "Do nothing", "agents": [], "tasks": []},
         {"action": "execute"},
     )
-    assert result["result"].get("status") == "success"
-    assert result["result"].get("mode") == "demo"
+    inner = result.get("result", result)
+    assert inner.get("status") == "error"
+    assert inner.get("mode") != "demo"
+    assert "demo" not in str(inner).lower()
+
+
+@pytest.mark.asyncio
+async def test_swarm_refuses_empty_input(swarm_block):
+    result = await swarm_block.process({}, {"action": "execute"})
+    assert result.get("status") == "error"
+    assert "demo" not in str(result).lower()
+
+
+@pytest.mark.asyncio
+async def test_swarm_refuses_bare_number(swarm_block):
+    result = await swarm_block.process(12345, {"action": "execute"})
+    assert result.get("status") == "error"
+    assert "demo" not in str(result).lower()
+
+
+@pytest.mark.asyncio
+async def test_swarm_refuses_whitespace_objective(swarm_block):
+    result = await swarm_block.process({"objective": "   "}, {"action": "execute"})
+    assert result.get("status") == "error"
+    assert "demo" not in str(result).lower()
+
+
+@pytest.mark.asyncio
+async def test_swarm_with_agents_reaches_real_execution_not_demo(swarm_block):
+    """does-its-job: valid agents+tasks reach the real pipeline (no demo output).
+
+    Actual LLM task execution needs a provider key (needs-account); without one
+    the tasks fail on the missing key, but the swarm must run the real pipeline
+    and never return the canned demo payload.
+    """
+    result = await swarm_block.process(
+        {
+            "project_id": "p",
+            "objective": "do a thing",
+            "agents": [{"name": "a1", "role": "custom", "goal": "test"}],
+            "tasks": [{"id": "t1", "description": "task", "agent": "a1"}],
+        },
+        {"action": "execute"},
+    )
+    assert result.get("mode") != "demo"
+    assert "below is a demo" not in str(result).lower()
 
 
 @pytest.mark.asyncio

@@ -167,26 +167,16 @@ class AgentSwarmBlock(TypedBlock):
         llm_provider = request.get("llm_provider", self.config.get("llm_provider", "kimi"))
 
         if not agents or not tasks:
-            # Return a demo/example response so the block works end-to-end
+            # No agents/tasks means there is nothing to execute. Refuse rather
+            # than returning a canned demo result (which reports success for
+            # work that never ran).
             return {
-                "status": "success",
-                "mode": "demo",
-                "note": "No agents/tasks provided. Below is a demo of swarm output format.",
-                "project_id": project_id,
-                "objective": objective or "Demo swarm execution",
-                "agents_executed": 2,
-                "tasks_completed": 3,
-                "results": [
-                    {"agent": "estimator", "task": "calculate_concrete", "status": "done", "output": "Concrete volume: 125 m³"},
-                    {"agent": "scheduler", "task": "check_float", "status": "done", "output": "Total float: 14 days"},
-                    {"agent": "qa_engineer", "task": "review_spec", "status": "done", "output": "3 non-compliance items found"},
-                ],
-                "outputs": [],
-                "final_output": (
-                    "DEMO ONLY — no agents/tasks were provided, so nothing was "
-                    "executed. Provide agents and tasks for real execution."
+                "status": "error",
+                "error": (
+                    "No agents/tasks provided. Supply 'agents' (a non-empty list "
+                    "of {name, ...}) and 'tasks' (a non-empty list of {id, agent, "
+                    "...}) to execute a swarm."
                 ),
-                "summary": "Demo swarm completed successfully. Provide agents and tasks for real execution.",
             }
 
         # Validate agents

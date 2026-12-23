@@ -194,7 +194,13 @@ class EstateRegistryBlock(UniversalBlock):
         params = params or {}
         payload = input_data if input_data is not None else params
         if not isinstance(payload, dict):
-            payload = {"record": {"id": str(payload)}}
+            # A bare value (number, string, list) is not a record. Refuse it
+            # rather than coercing it into a record keyed on its string form.
+            return _envelope(
+                "error",
+                error=f"input must be an object with a record (got {type(payload).__name__})",
+                detail={"type": type(payload).__name__},
+            )
         # The documented contract honours a top-level ``store_dir`` kwarg as
         # well as ``input.store_dir``; fold it in so callers using either
         # spelling get the same registry file.
