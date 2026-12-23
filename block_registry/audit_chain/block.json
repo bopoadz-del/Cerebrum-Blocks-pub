@@ -4,7 +4,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "6d043fbbff280350cc4f7814a06b8a9a42098c3cd34b661223649dcd4dbcea01",
-    "block.py": "36a8ef2bed26142ba9f0b9b91fa42aa08732a3ac2f5dcb3b94d3df05289c6ad6"
+    "block.py": "36a8ef2bed26142ba9f0b9b91fa42aa08732a3ac2f5dcb3b94d3df05289c6ad6",
+    "certificate.json": "2f91f517031840f04c9715ce3cb7e11a5edf896df900dae286611eb82ccd453e"
   },
   "id": "audit_chain",
   "name": "Audit Chain",
@@ -17,7 +18,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "QWHam7wMN6M/IUuELiQbBxNM6GBY9Z04l8M6Wz2oYqbfE55Detpnw+JwvTGdqcpLN+F6SzYAdWg3lxnXJO57Cw==",
+  "signature": "dH9VqBgLaoOpvGiWXzqJWXDq+x0EZqaNvnkEpM9km4xN4sxy1X22WANA76R2bwQcnDiwWrkxPhU1Y4PKtwsmCQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []
