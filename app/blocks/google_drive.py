@@ -1,28 +1,25 @@
-"""Google Drive Block - real OAuth 2.0 + Drive API (service account or user token)"""
+"""Google Drive Block - real OAuth 2.0 + Drive API (service account or user token)
 
+    block = GoogleDriveBlock()
+    await block.process({"operation": "list", "folder_id": "root"})           # every page; "query" searches by name
+    await block.process({"operation": "walk", "folder_id": "<id>"})           # the whole tree under a folder
+    await block.process({"operation": "download", "file_id": "<id>"})         # base64; shortcuts and Google's own files too
+    await block.save("<id>", "plans/a.pdf")                                   # a file of any size, straight to disk
+
+Read only. The files themselves are read by app/core/google_drive_files.py.
+"""
+
+import base64
 import json
 import os
 from typing import Any, Dict
 
+from app.core import google_drive_files as drive
 from app.core.universal_base import UniversalBlock
 
 _SCOPES = ["https://www.googleapis.com/auth/drive.readonly"]
 _OAUTH_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 _OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token"
-_DRIVE_API = "https://www.googleapis.com/drive/v3"
-
-
-def _build_service(access_token: str = None):
-    """Build an authenticated Drive HTTP client."""
-    import httpx
-    token = access_token or os.getenv("GOOGLE_ACCESS_TOKEN", "")
-    if not token:
-        raise ValueError("No access token — call with operation=auth first")
-    return httpx.AsyncClient(
-        headers={"Authorization": f"Bearer {token}"},
-        base_url=_DRIVE_API,
-        timeout=20,
-    )
 
 
 def _load_service_account() -> Dict | None:
@@ -110,7 +107,8 @@ def _auth_mode() -> str:
     """Which credential path is active: service_account / user_token / none."""
     if _load_service_account():
         return "service_account"
-    if os.getenv("GOOGLE_ACCESS_TOKEN") or os.getenv("GOOGLE_REFRESH_TOKEN"):
+    refresh = all(os.getenv(f"GOOGLE_{name}") for name in ("REFRESH_TOKEN", "CLIENT_ID", "CLIENT_SECRET"))
+    if refresh or os.getenv("GOOGLE_ACCESS_TOKEN"):
         return "user_token"
     return "unconfigured"
 
@@ -200,7 +198,7 @@ class GoogleDriveBlock(UniversalBlock):
 
     name = "google_drive"
     version = "2.0"
-    description = "Google Drive file operations — set GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET or GOOGLE_ACCESS_TOKEN"
+    description = "Reads Google Drive: list, search, walk a folder tree, download — set GOOGLE_SERVICE_ACCOUNT_JSON, or GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET + GOOGLE_REFRESH_TOKEN, or GOOGLE_ACCESS_TOKEN"
     layer = 4
     tags = ["integration", "storage", "cloud", "google"]
     requires = []
@@ -222,162 +220,145 @@ class GoogleDriveBlock(UniversalBlock):
         ],
     }
 
+    async def save(self, file_id: str, path: Any, access_token: str = "") -> Dict:
+        """Download a file of any size straight to ``path``. Answers its size and sha256.
+
+        For the product's own code only: ``process`` does not offer it, so no caller of the block can name a path to write.
+        """
+        if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
+            return {"status": "error", "operation": "save", "error": "path is required: where the file is to stand"}
+        try:
+            drive.check_id(file_id)
+            token, _mode = await self._token(access_token)
+            return {"status": "success", "operation": "save", **await drive.save_file(token, file_id, path)}
+        except drive.DriveError as exc:
+            return {"status": "error", "operation": "save", "error": str(exc), **exc.fields}
+        except OSError as exc:
+            return {"status": "error", "operation": "save", "error": f"The file could not be written: {exc.strerror or exc}"}
+
+    @staticmethod
+    async def _token(given: Any) -> tuple[str, str]:
+        """(a token to ask with, where it is from): the caller's own, or the one the deployment is set up with."""
+        if given:
+            if not isinstance(given, str):
+                raise drive.DriveError("access_token must be text")
+            return given, "caller_token"
+        try:
+            return await _get_access_token(), _auth_mode()
+        except Exception as exc:  # noqa: BLE001 - whatever fails here, the caller is not signed in
+            raise drive.DriveError(f"Not authenticated: {exc}", error_kind="unavailable", auth_url=_oauth_url() or None) from exc
+
+    @staticmethod
+    def _row(f: Dict) -> Dict:
+        mime = f.get("mimeType") or ""
+        row = {
+            "id": f.get("id"),
+            "name": f.get("name"),
+            "mime_type": mime,
+            "is_folder": mime == drive.FOLDER,
+            "type": mime.split("/")[-1],
+            "size_bytes": int(f.get("size") or 0),
+            "modified": (f.get("modifiedTime") or "")[:10],
+            "url": f.get("webViewLink") or "",
+        }
+        if mime == drive.SHORTCUT:
+            row["shortcut_to"] = (f.get("shortcutDetails") or {}).get("targetId")
+        if "path" in f:
+            row["path"] = f["path"]
+        return row
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        operation = params.get("operation", "list")
+        if input_data is not None and not isinstance(input_data, (str, dict)):
+            return {"status": "error", "error": f"The input must be text or a record, not {type(input_data).__name__}"}
+        data = input_data if isinstance(input_data, dict) else {"text": input_data or ""}
 
-        query = ""
-        if isinstance(input_data, str):
-            query = input_data
-        elif isinstance(input_data, dict):
-            query = input_data.get("query") or input_data.get("text") or ""
-            operation = input_data.get("operation", operation)
+        def setting(name: str, default: Any = None) -> Any:
+            value = data.get(name)
+            if value is None:
+                value = params.get(name)
+            return default if value is None else value
+
+        operation = setting("operation", "list")
+        text = data.get("query") or data.get("text") or ""
+        if not isinstance(text, str) or (text and not text.strip()):
+            return {"status": "error", "operation": operation, "error": "The search text or file id must be text, and not only spaces"}
+        text = text.strip()
 
         # ── Auth status / URL ─────────────────────────────────────────────────
         if operation in ("auth", "status"):
-            has_token = bool(os.getenv("GOOGLE_ACCESS_TOKEN"))
+            mode = _auth_mode()
             has_creds = bool(os.getenv("GOOGLE_CLIENT_ID"))
             url = _oauth_url()
             return {
                 "status": "success",
                 "operation": "auth",
-                "authenticated": has_token or bool(_load_service_account()),
-                "credentials_configured": has_creds or bool(_load_service_account()),
-                "mode": _auth_mode(),
+                "authenticated": mode != "unconfigured",
+                "credentials_configured": has_creds or mode == "service_account",
+                "mode": mode,
                 "auth_url": url or None,
                 "instructions": (
+                    "Signed in. Use operation=list to browse files."
+                    if mode != "unconfigured" else
                     "Visit auth_url in a browser, approve, then set GOOGLE_ACCESS_TOKEN env var with the returned token."
-                    if url and not has_token else
+                    if url else
                     "Set GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET as env vars to enable OAuth."
-                    if not has_creds else
-                    "Access token is set. Use operation=list to browse files."
                 ),
             }
 
-        # ── List files ────────────────────────────────────────────────────────
-        if operation == "list":
-            # Validate before authenticating: a bad query is bad regardless of
-            # who is asking, and checking after the token would make this
-            # unreachable wherever the refresh grant raises first.
-            bad = _reject_quote(query, "Search query") or _reject_quote(
-                params.get("folder_id") or "", "folder_id"
-            )
-            if bad:
-                return bad
+        try:
+            if operation == "list":
+                return await self._list(text, setting)
+            if operation == "walk":
+                return await self._walk(text or setting("folder_id", "root"), setting)
+            if operation == "download":
+                return await self._download(text or setting("file_id"), setting)
+        except drive.DriveError as exc:
+            return {"status": "error", "operation": operation, "error": str(exc), **exc.fields}
+        return {"status": "error", "error": f"Unknown operation: {operation}. Use: auth, list, walk, download"}
 
-            access_token = params.get("access_token") or os.getenv("GOOGLE_ACCESS_TOKEN", "")
-            if not access_token:
-                try:
-                    access_token = await _get_access_token()
-                except Exception as exc:  # noqa: BLE001
-                    return {
-                        "status": "error",
-                        "error": f"Not authenticated: {exc}",
-                        "auth_url": _oauth_url() or None,
-                    }
-            try:
-                import httpx
-                # Build the Drive-API q filter. Search wins if present (name
-                # contains, no folder filter); otherwise list children of a
-                # specific folder (defaults to root so the user sees their
-                # actual top-level Drive, not the 50 newest files at any
-                # depth which was the prior behaviour).
-                folder_id = params.get("folder_id")
-                if query:
-                    q = f"name contains '{query}' and trashed=false"
-                elif folder_id:
-                    q = f"'{folder_id}' in parents and trashed=false"
-                else:
-                    q = "'root' in parents and trashed=false"
-                async with httpx.AsyncClient(timeout=20) as client:
-                    resp = await client.get(
-                        f"{_DRIVE_API}/files",
-                        headers={"Authorization": f"Bearer {access_token}"},
-                        params={
-                            "q": q,
-                            "pageSize": params.get("limit", 100),
-                            "orderBy": "folder,name",  # folders first, then alpha
-                            "fields": "files(id,name,mimeType,size,modifiedTime,webViewLink,parents)",
-                        },
-                    )
-                    resp.raise_for_status()
-                    data = resp.json()
+    @staticmethod
+    def _whole(name: str, value: Any, least: int) -> Any:
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < least):
+            raise drive.DriveError(f"{name} must be a whole number of {least} or more")
+        return value
 
-                FOLDER_MT = "application/vnd.google-apps.folder"
-                files = [
-                    {
-                        "id": f.get("id"),
-                        "name": f.get("name"),
-                        "mime_type": f.get("mimeType", ""),
-                        "is_folder": f.get("mimeType") == FOLDER_MT,
-                        "type": f.get("mimeType", "").split("/")[-1],
-                        "size_bytes": int(f.get("size", 0)),
-                        "modified": f.get("modifiedTime", "")[:10],
-                        "url": f.get("webViewLink", ""),
-                    }
-                    for f in data.get("files", [])
-                ]
-                return {"status": "success", "operation": "list", "mode": _auth_mode(), "files": files, "total": len(files)}
-            except Exception:
-                return {
-                    "status": "error",
-                    "error": "Unable to list Google Drive files at this time.",
-                    "operation": "list",
-                }
+    # ── List files ────────────────────────────────────────────────────────────
+    async def _list(self, query: str, setting: Any) -> Dict:
+        # Validate before authenticating: a bad query is bad regardless of
+        # who is asking, and checking after the token would make this
+        # unreachable wherever the refresh grant raises first.
+        folder_id = setting("folder_id", "")
+        bad = _reject_quote(query, "Search query") or _reject_quote(folder_id if isinstance(folder_id, str) else "", "folder_id")
+        if bad:
+            return bad
+        limit = self._whole("limit", setting("limit"), 1)
+        # A search looks through the whole Drive, or directly in the folder when one is named; without either the top
+        # level is listed, so the user sees their actual Drive and not the newest files at any depth.
+        parts = [f"name contains '{drive.literal(query)}'"] if query else []
+        if folder_id or not query:
+            parts.append(f"'{drive.check_id(folder_id or 'root', 'folder_id')}' in parents")
+        token, mode = await self._token(setting("access_token"))
+        found, more = await drive.list_files(token, " and ".join([*parts, "trashed=false"]), limit)
+        return {"status": "success", "operation": "list", "mode": mode, "files": [self._row(f) for f in found],
+                "total": len(found), "has_more": more}
 
-        # ── Download / read file ──────────────────────────────────────────────
-        if operation == "download":
-            file_id = query or params.get("file_id", "")
-            access_token = params.get("access_token") or os.getenv("GOOGLE_ACCESS_TOKEN", "")
-            if not file_id:
-                return {"status": "error", "error": "file_id required for download"}
-            if not access_token:
-                try:
-                    access_token = await _get_access_token()
-                except Exception as exc:  # noqa: BLE001
-                    return {"status": "error", "error": f"Not authenticated: {exc}"}
-            try:
-                import httpx
-                from app.core import drive_mime
-                async with httpx.AsyncClient(timeout=60) as client:
-                    meta = await client.get(
-                        f"{_DRIVE_API}/files/{file_id}",
-                        headers={"Authorization": f"Bearer {access_token}"},
-                        params={"fields": "mimeType,name"},
-                    )
-                    meta.raise_for_status()
-                    mime = meta.json().get("mimeType", "")
-                    target = drive_mime.export_target(mime)
-                    if target is not None:
-                        export_mime, exported_ext = target
-                        resp = await client.get(
-                            f"{_DRIVE_API}/files/{file_id}/export",
-                            headers={"Authorization": f"Bearer {access_token}"},
-                            params={"mimeType": export_mime},
-                        )
-                    else:
-                        exported_ext = None
-                        resp = await client.get(
-                            f"{_DRIVE_API}/files/{file_id}",
-                            headers={"Authorization": f"Bearer {access_token}"},
-                            params={"alt": "media"},
-                        )
-                    resp.raise_for_status()
-                    content = resp.content
-                return {
-                    "status": "success",
-                    "operation": "download",
-                    "file_id": file_id,
-                    "mime_type": mime,
-                    "exported_extension": exported_ext,
-                    "size_bytes": len(content),
-                    "content_base64": __import__("base64").b64encode(content).decode(),
-                }
-            except Exception:
-                return {
-                    "status": "error",
-                    "error": "Unable to download Google Drive file at this time.",
-                    "operation": "download",
-                }
+    # ── A folder and all below it ─────────────────────────────────────────────
+    async def _walk(self, folder_id: Any, setting: Any) -> Dict:
+        folder_id = drive.check_id(folder_id, "folder_id")
+        depth = self._whole("max_depth", setting("max_depth", 8), 0)
+        limit = self._whole("limit", setting("limit"), 1)
+        token, mode = await self._token(setting("access_token"))
+        out = await drive.walk_folder(token, folder_id, depth, limit)
+        return {"status": "success", "operation": "walk", "mode": mode, "folder_id": folder_id,
+                "files": [self._row(f) for f in out["files"]], "total": len(out["files"]),
+                "complete": not out["problems"] and not out["has_more"], "problems": out["problems"], "has_more": out["has_more"]}
 
-        return {"status": "error", "error": f"Unknown operation: {operation}. Use: auth, list, download"}
+    # ── Download / read file ──────────────────────────────────────────────────
+    async def _download(self, file_id: Any, setting: Any) -> Dict:
+        if not file_id:
+            return {"status": "error", "operation": "download", "error": "file_id required for download"}
+        file_id = drive.check_id(file_id)
+        token, _mode = await self._token(setting("access_token"))
+        content, about = await drive.read_file(token, file_id)
+        return {"status": "success", "operation": "download", **about, "content_base64": base64.b64encode(content).decode()}
