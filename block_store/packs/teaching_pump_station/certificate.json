@@ -1,0 +1,35 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "f18751f739360719a45bdfbf8e0f250d8938d7a421e2f459656e8fe7680d0c06",
+  "files": [
+    "block_store/packs/teaching_pump_station/README.md",
+    "block_store/packs/teaching_pump_station/manifest.json",
+    "block_store/packs/teaching_pump_station/teaching.json"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "teaching_pump_station",
+  "kind": "pack",
+  "level": "pilot",
+  "limits": [
+    "no answer of a real model was tried — every ask used a scripted model stand-in installed on the kernel_harness router"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 17,
+    "ran": 17
+  },
+  "verdict": "pass_with_limits"
+}

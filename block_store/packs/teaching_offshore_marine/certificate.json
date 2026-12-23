@@ -1,0 +1,35 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "12cf3e58675f69af5a7b5b411ca7aeaf07b78e6e7dfa8458d1545469258e7f45",
+  "files": [
+    "block_store/packs/teaching_offshore_marine/README.md",
+    "block_store/packs/teaching_offshore_marine/manifest.json",
+    "block_store/packs/teaching_offshore_marine/teaching.json"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "teaching_offshore_marine",
+  "kind": "pack",
+  "level": "pilot",
+  "limits": [
+    "no answer of a real model was tried — every ask used a scripted model stand-in installed on the kernel_harness router"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 15,
+    "ran": 15
+  },
+  "verdict": "pass_with_limits"
+}
