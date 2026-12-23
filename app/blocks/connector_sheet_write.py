@@ -32,6 +32,12 @@ STABLE LOCATORS
 A row is addressed by a caller-supplied stable ``row_key``, never by a volatile
 array index, so a span locator reconstructs the same cell across runs.
 
+WHO SAYS WHAT
+-------------
+The input may be what a request sent; what stands beside it is the product's.
+A field said in both must be the same in both, or the call is refused. The
+provider and the allowlist are the product's settings alone.
+
 FAIL CLOSED
 -----------
 Unknown provider, empty allowlist, missing consent, a commit with no writer
@@ -44,11 +50,12 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import re
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.core.block_result import BlockResult
@@ -71,7 +78,7 @@ _ACTIONS_EGRESS: Dict[str, bool] = {
 #: The cell value types this block will write. A write of any other shape, or
 #: of an untyped / free-text value, is refused.
 _CELL_TYPES = ("string", "number", "boolean", "date")
-_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 # --------------------------------------------------------------------------
@@ -96,6 +103,11 @@ def spans_payload(spans: List[Span]) -> Dict[str, Any]:
     if spans:
         return {"spans": [s.to_dict() for s in spans]}
     return {"spans": [], "no_span": "no row was written"}
+
+
+def _name(value: Any) -> str:
+    """A name written as text; anything else is no name."""
+    return value.strip() if isinstance(value, str) else ""
 
 
 def _row_locator(target: str, row_key: str) -> str:
@@ -190,14 +202,52 @@ def _fingerprint(target: str) -> str:
 ConsentHook = Callable[[str, Dict[str, Any]], Optional[bool]]
 
 
+def _one_call(inside: Any, beside: Dict[str, Any], settings: Dict[str, Any]) -> Tuple[Dict[str, Any], Optional[str]]:
+    """The call's fields from both places, and why it is refused.
+
+    ``beside`` is what the product says, ``inside`` (the input) may be what a request sent. A field in both must say
+    the same in both. ``settings`` are the product's alone: a call may repeat one, never change it.
+    """
+    if inside is None:
+        inside = {}
+    if not isinstance(inside, dict):
+        return dict(beside), "the input must be an object, not %s" % type(inside).__name__
+    said = {k: v for k, v in beside.items() if not (k == "action" and v is None)}
+    for name in sorted(set(inside) & set(said), key=str):
+        if type(inside[name]) is not type(said[name]) or inside[name] != said[name]:
+            return {**inside, **said}, "%r is said in the input and differently beside it; what the product says is not the input's to change" % name
+    fields = {**inside, **said}
+    for name, set_to in settings.items():
+        if name in fields and fields[name] != set_to:
+            return fields, "%r is a setting of the product; a call cannot change it" % name
+    return fields, None
+
+
+def _allowlist(value: Any, name: str) -> Tuple[List[str], Optional[str]]:
+    """The entries, or what is wrong with them. A text is not taken apart into its letters, and ``*`` by itself, which
+    a list split in the wrong place holds, is refused: ``re:.*`` is how a product says "everything"."""
+    if value is None:
+        return [], None
+    if not isinstance(value, (list, tuple)):
+        return [], "%s must be a list of texts, not %s" % (name, type(value).__name__)
+    for entry in value:
+        if not isinstance(entry, str) or not entry.strip():
+            return [], "%s holds %r; every entry is a text" % (name, entry)
+        if entry.strip() == "*":
+            return [], "%s holds '*' alone, which would allow everything; write 're:.*' if that is meant" % name
+        if entry.startswith("re:"):
+            try:
+                re.compile(entry[3:])
+            except re.error as exc:
+                return [], "%s holds %r, which is not a pattern: %s" % (name, entry, exc)
+    return list(value), None
+
+
 def _allowlist_match(target: str, allowlist: List[str]) -> bool:
     for entry in allowlist:
         if entry.startswith("re:"):
-            try:
-                if re.fullmatch(entry[3:], target):
-                    return True
-            except re.error:
-                continue
+            if re.fullmatch(entry[3:], target):
+                return True
         elif entry.endswith("*"):
             if target.startswith(entry[:-1]):
                 return True
@@ -216,11 +266,19 @@ def _type_ok(declared: str, value: Any) -> bool:
     if declared == "string":
         return isinstance(value, str)
     if declared == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
+        try:
+            return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+        except OverflowError:  # a whole number no sheet can hold
+            return False
     if declared == "boolean":
         return isinstance(value, bool)
     if declared == "date":
-        return isinstance(value, str) and bool(_DATE_RE.match(value))
+        if not isinstance(value, str) or not _DATE_RE.fullmatch(value):
+            return False
+        try:
+            return bool(date.fromisoformat(value))
+        except ValueError:  # 31 February, month 13
+            return False
     return False
 
 
@@ -414,9 +472,9 @@ class ConnectorSheetWriteBlock(UniversalBlock):
     # -- dispatch -----------------------------------------------------------
 
     async def process(self, input_data: Any, params: Dict[str, Any] = None) -> Dict:
-        params = params or {}
-        payload = input_data if isinstance(input_data, dict) else {}
-        action = str(params.get("action") or payload.get("action") or "").strip()
+        payload, refusal = _one_call(input_data, params or {}, {k: self.config.get(k) for k in self.default_config})
+        said = (params or {}).get("action") or payload.get("action")
+        action = said.strip() if isinstance(said, str) else ""
 
         if action not in _ACTIONS_EGRESS:
             return BlockResult.failed(
@@ -425,6 +483,11 @@ class ConnectorSheetWriteBlock(UniversalBlock):
                 data=spans_payload([]),
             ).to_dict()
 
+        if refusal is not None:
+            if _ACTIONS_EGRESS[action]:
+                target = (params or {}).get("target", payload.get("target"))
+                return self._deny(action, target if isinstance(target, str) else "", refusal, _utc_now_iso(), time.time(), consent_decision="not_reached")
+            return BlockResult.refused(refusal, data=spans_payload([])).to_dict()
         if action == "diff":
             return self._diff(payload)
         if action == "commit":
@@ -441,7 +504,7 @@ class ConnectorSheetWriteBlock(UniversalBlock):
             self._emit_trace("diff", {"action": "diff"}, "failed", started_at, started)
             return BlockResult.failed(err, data=spans_payload([])).to_dict()
 
-        target = str(payload.get("target") or "").strip()
+        target = _name(payload.get("target"))
         if not target:
             self._emit_trace("diff", {"action": "diff"}, "config_error", started_at, started)
             return BlockResult.failed(
@@ -500,8 +563,8 @@ class ConnectorSheetWriteBlock(UniversalBlock):
             )
             return BlockResult.failed(err, data=spans_payload([])).to_dict()
 
-        target = str(payload.get("target") or "").strip()
-        claimed_stage = str(payload.get("stage_id") or "").strip()
+        target = _name(payload.get("target"))
+        claimed_stage = _name(payload.get("stage_id"))
         updates, perr = _parse_updates(payload.get("staged_updates"))
         if not target or not claimed_stage or perr is not None:
             self._emit_trace(
@@ -527,9 +590,9 @@ class ConnectorSheetWriteBlock(UniversalBlock):
             ).to_dict()
 
         # Gate 1: target allowlist (empty => deny all).
-        allowlist = self.config.get("target_allowlist") or []
-        if not _allowlist_match(target, allowlist):
-            return self._deny("commit", target, "target not in allowlist",
+        allowlist, wrong = _allowlist(self.config.get("target_allowlist"), "target_allowlist")
+        if wrong is not None or not _allowlist_match(target, allowlist):
+            return self._deny("commit", target, wrong or "target not in allowlist",
                               started_at, started, consent_decision="not_reached")
 
         # Gate 2: consent (no hook or non-positive decision blocks the write).
@@ -603,13 +666,15 @@ class ConnectorSheetWriteBlock(UniversalBlock):
     def _health(self) -> Dict:
         started = time.time()
         started_at = _utc_now_iso()
-        _, err = self._adapter()
+        adapter, err = self._adapter()
+        allowlist, wrong = _allowlist(self.config.get("target_allowlist"), "target_allowlist")
+        err = err or wrong
         data = {
             "provider": self.config.get("provider"),
-            "provider_supported": err is None,
+            "provider_supported": adapter is not None,
             "transport_wired": self._transport is not None,
             "consent_hook_wired": self._consent_hook is not None,
-            "allowlist_size": len(self.config.get("target_allowlist") or []),
+            "allowlist_size": len(allowlist),
             **spans_payload([]),
         }
         self._emit_trace("health", {"action": "health"}, "ok", started_at, started)

@@ -195,7 +195,7 @@ def test_what_is_no_record_is_refused_and_never_crashes(given):
 
 
 def _ready():
-    block = ConnectorMessagingBlock(config={"destination_allowlist": ["*"]})
+    block = ConnectorMessagingBlock(config={"destination_allowlist": ["re:.*"]})
     block.wire_consent_hook(lambda destination, payload: True)
     sent = []
     block.wire_transport(lambda provider, request: sent.append(request) or {"message_id": "m-1"})
@@ -229,4 +229,4 @@ def test_an_inbound_field_of_the_wrong_type_is_named_and_never_crashes(field, va
 
 def test_a_stated_number_of_attachments_does_not_keep_the_block_busy():
     res = _result(ConnectorMessagingBlock(), {"payload": {"MessageSid": "SM-1", "From": "+1000", "NumMedia": 10 ** 12, "MediaUrl0": "https://example/1"}}, {"action": "receive"})
-    assert res["status"] == "ok" and len(res["data"]["turn"]["attachments"]) == 1
+    assert res["status"] == "partial" and len(res["data"]["turn"]["attachments"]) == 1
