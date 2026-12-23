@@ -1,0 +1,136 @@
+"""sympy_reasoning: a bill against benchmarks and drawings, and a plain expression. The figures are worked by hand."""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from app.blocks.sympy_reasoning import SymPyReasoningBlock
+
+BILL = [
+    {"item_key": "c30", "description": "Concrete C30", "quantity": 100, "unit": "m3", "rate": 300, "currency": "SAR"},
+    {"description": "Rebar 500", "quantity": 40, "unit": "t", "unit_cost": 3000},
+]
+BENCHMARKS = {"c30": {"avg_cost": 240, "std_dev": 25}, "rebar_500": {"avg_cost": 3200}}
+
+
+def _run(given, params=None):
+    return asyncio.run(SymPyReasoningBlock().process(given, params))
+
+
+def test_the_bill_against_its_benchmarks():
+    out = _run({"boq_data": BILL, "historical_benchmarks": BENCHMARKS})
+    assert out["status"] == "success" and (out["items_analyzed"], out["items_compared"]) == (2, 2)
+    concrete, rebar = out["variances"]
+    # (300 - 240) / 240 = 25%, 60 / 25 = 2.4 deviations, 60 x 100 = 6,000
+    assert (concrete["variance_pct"], concrete["z_score"], concrete["cost_impact"], concrete["severity"]) == (25.0, 2.4, 6000.0, "high")
+    # (3000 - 3200) / 3200 = -6.25%, -200 x 40 = -8,000; no spread is given, so no z-score is made up
+    assert (rebar["variance_pct"], rebar["z_score"], rebar["cost_impact"], rebar["severity"]) == (-6.25, None, -8000.0, "low")
+    assert [(i["item_key"], i["cost_impact"], i["direction"], i["currency"]) for i in out["cost_impacts"]] == [
+        ("rebar_500", -8000.0, "under", ""), ("c30", 6000.0, "over", "SAR")]
+    (advice,) = out["recommendations"]
+    assert advice["severity"] == "critical" and "25.0% over benchmark" in advice["recommendation"]
+    assert advice["statistics"] == {"mean_variance_pct": 9.38, "std_variance_pct": 15.62}
+    assert "actual" in out["formulas"]["variance_pct"]
+
+
+@pytest.mark.parametrize("drawn,rate,pct,worth,severity", [(130, 300, 30.0, 9000.0, "high"), ({"qty": 88, "unit": "m3"}, 12.5, -12.0, -150.0, "medium")])
+def test_the_bill_against_the_drawing(drawn, rate, pct, worth, severity):
+    out = _run({"boq_data": [{**BILL[0], "rate": rate}], "drawing_data": {"c30": drawn}})
+    (row,) = out["variances"]
+    assert (row["variance_pct"], row["cost_impact"], row["severity"], row["unit"]) == (pct, worth, severity, "m3")
+    (advice,) = out["recommendations"]
+    assert "drawings show" in advice["recommendation"] and "benchmark" not in advice["recommendation"]
+    assert not any("tender" in a.lower() for a in advice["action_items"])
+
+
+def test_both_sides_of_one_item_and_what_was_left_out():
+    bill = [BILL[0], {"item_key": "door", "quantity": 4, "rate": 900}, {"item_key": "paint", "rate": 11}]
+    out = _run({"boq_data": bill, "drawing_data": {"c30": 120}, "historical_benchmarks": {**BENCHMARKS, "paint": {"avg_cost": 10}}})
+    assert [(v["item_key"], v["source"]) for v in out["variances"]] == [("c30", "cost_vs_benchmark"), ("paint", "cost_vs_benchmark"), ("c30", "bill_vs_drawing")]
+    left = {n["item_key"]: n["reason"] for n in out["not_compared"]}
+    assert "no benchmark and no drawing" in left["door"] and "no cost impact" in left["paint"]
+    assert next(v for v in out["variances"] if v["item_key"] == "paint")["cost_impact"] is None
+
+
+def test_a_cost_of_nothing_is_a_figure_and_a_missing_one_is_not():
+    free = _run({"boq_data": [{"item_key": "c30", "unit_cost": 0, "rate": 99, "quantity": 1}], "historical_benchmarks": BENCHMARKS})
+    assert (free["variances"][0]["actual_cost"], free["variances"][0]["variance_pct"]) == (0.0, -100.0)
+    missing = _run({"boq_data": [{"item_key": "c30", "quantity": 1}], "historical_benchmarks": BENCHMARKS})
+    assert missing["status"] == "error" and "no unit cost" in missing["error"]
+
+
+def test_money_is_exact_to_the_cent():
+    # (1.005 - 1) x 1 is half a cent and rounds up; as binary floats it is 0.00499... and is lost
+    out = _run({"boq_data": [{"item_key": "a", "unit_cost": 1.005, "quantity": 1}], "historical_benchmarks": {"a": {"avg_cost": 1}}})
+    assert out["variances"][0]["cost_impact"] == 0.01
+    # (33.35 - 33.33) x 4,500 = 90
+    out = _run({"boq_data": [{"item_key": "a", "unit_cost": "33.35", "quantity": "4,500"}], "historical_benchmarks": {"a": {"avg_cost": 33.33}}})
+    assert out["variances"][0]["cost_impact"] == 90.0
+
+
+@pytest.mark.parametrize("given", [
+    {}, None, 12345, "   ", {"text": "  ", "input": " "}, {"boq_data": []}, {"boq_data": BILL}, {"historical_benchmarks": BENCHMARKS},
+    {"boq_data": BILL, "historical_benchmarks": {"door": {"avg_cost": 5}}}, {"boq_data": BILL, "drawing_data": {}}, {"expression": "   "},
+])
+def test_nothing_to_compare_is_refused(given):
+    out = _run(given)
+    assert out["status"] == "error" and out["error"].strip() and "variances" not in out
+
+
+@pytest.mark.parametrize("given,says", [
+    ({"boq_data": "bill"}, "must be a list"),
+    ({"boq_data": [5]}, "must be a list"),
+    ({"boq_data": [{"quantity": 5}], "drawing_data": {"a": 1}}, "item 1 of boq_data has no item_key"),
+    ({"boq_data": BILL, "historical_benchmarks": [1]}, "historical_benchmarks must be an object"),
+    ({"boq_data": BILL, "historical_benchmarks": {"c30": 240}}, "must be an object with avg_cost"),
+    ({"boq_data": BILL, "historical_benchmarks": {"c30": {"avg_cost": 0}}}, "avg_cost of c30 must be more than 0"),
+    ({"boq_data": BILL, "historical_benchmarks": {"c30": {"avg_cost": 5, "std_dev": -1}}}, "std_dev of c30 must be at least 0"),
+    ({"boq_data": [{**BILL[0], "rate": "dear"}], "historical_benchmarks": BENCHMARKS}, "rate of c30 must be a number"),
+    ({"boq_data": [{**BILL[0], "rate": True}], "historical_benchmarks": BENCHMARKS}, "rate of c30 must be a number"),
+    ({"boq_data": [{**BILL[0], "rate": float("nan")}], "historical_benchmarks": BENCHMARKS}, "rate of c30 must be a number"),
+    ({"boq_data": [{**BILL[0], "quantity": -5}], "drawing_data": {"c30": 5}}, "quantity of c30 must be at least 0"),
+    ({"boq_data": BILL[:1], "drawing_data": {"c30": {"qty": 130, "unit": "t"}}}, "the bill is in m3 and the drawing in t"),
+    ({"boq_data": BILL[:1], "historical_benchmarks": {"c30": {"avg_cost": 80, "currency": "USD"}}}, "the bill is in SAR and its benchmark in USD"),
+])
+def test_bad_input_is_refused_by_name(given, says):
+    out = _run(given)
+    assert out["status"] == "error" and says in out["error"], out
+
+
+def test_a_threshold_is_read_and_a_wrong_one_refused():
+    given = {"boq_data": BILL, "historical_benchmarks": BENCHMARKS}
+    assert _run(given, {"variance_threshold_pct": 5})["high_variance_count"] == 1
+    assert [v["severity"] for v in _run(given, {"variance_threshold_pct": 5})["variances"]] == ["high", "medium"]
+    for wrong in (-1, "wide", None, True):
+        assert _run(given, {"variance_threshold_pct": wrong})["status"] == "error"
+
+
+@pytest.mark.parametrize("text,value", [
+    ("(18.4 - 16) * 2850", 6840), ("(18.4−16)×2850", 6840), ("0.1 + 0.2", 0.3), ("1,250 / 8", 156.25), ("2 ** 10", 1024), ("-7 // 2", -4),
+    ("17 % 5", 2), ("123456789012345 * 3", 370370367037035), ("1.5e3 + 1", 1501),
+])
+def test_an_expression_is_worked_exactly(text, value):
+    out = _run({"expression": text})
+    assert out["status"] == "success" and out["value"] == value
+
+
+@pytest.mark.parametrize("text", ["__import__('os')", "2 ** 100", "9**9**9", "1 / 0", "(3 + ", "x + 1", "1e999", "(-8) ** 0.5", "()", "3 4", 5, ["1+1"], "1+" * 300 + "1"])
+def test_an_expression_that_is_no_arithmetic_is_refused(text):
+    out = _run({"expression": text})
+    assert out["status"] == "error" and out["error"].strip() and "value" not in out
+
+
+def test_a_bill_worked_undone_and_worked_again_gives_the_same_total():
+    """A chain: raise one rate, take it back, and the worth of every variance is what it was."""
+    given = {"boq_data": BILL, "historical_benchmarks": BENCHMARKS, "drawing_data": {"c30": 130, "rebar_500": 50}}
+
+    def worth(rate):
+        rows = _run({**given, "boq_data": [{**BILL[0], "rate": rate}, BILL[1]]})["cost_impacts"]
+        return round(sum(r["cost_impact"] for r in rows), 2)
+
+    # 6,000 - 8,000 on cost; 30 x 300 + 10 x 3,000 on quantity
+    assert worth(300) == 37000.0
+    assert worth(310) == 7000 - 8000 + 9300 + 30000
+    assert worth(300) == 37000.0
