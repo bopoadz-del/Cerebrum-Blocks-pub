@@ -1,0 +1,282 @@
+"""bim_extractor, bim and the container's clash check, on models made here (each figure worked out beside it) and the two samples."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from app.blocks.bim import BIMBlock
+from app.blocks.bim_extractor import BIMExtractorBlock
+from app.blocks.drawing_qto import DrawingQTOBlock
+from app.containers.construction import ConstructionContainer
+
+ifcopenshell = pytest.importorskip("ifcopenshell")
+pytest.importorskip("ifcopenshell.geom")
+api = pytest.importorskip("ifcopenshell.api")
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+OFFICE, OFFICE_2X3 = FIXTURES / "sample_office.ifc", FIXTURES / "sample_office_2x3.ifc"
+
+
+def extract(path, **params):
+    out = asyncio.run(BIMExtractorBlock().process({"file_path": str(path)}, params))
+    json.dumps(out)
+    return out
+
+
+def bim(action, **data):
+    block = BIMBlock()
+    block.wire("drawing_qto", DrawingQTOBlock())
+    out = asyncio.run(block.process({k: str(v) if isinstance(v, Path) else v for k, v in data.items()}, {"action": action}))
+    json.dumps(out)
+    return out
+
+
+def container():
+    made = ConstructionContainer()
+    made.wire("bim_extractor", BIMExtractorBlock())
+    return made
+
+
+class Model:
+    """A small model in metres: boxes with a name, a place and a size."""
+
+    def __init__(self, schema="IFC4"):
+        self.file = api.run("project.create_file", version=schema)
+        self.project = api.run("root.create_entity", self.file, ifc_class="IfcProject", name="Made here")
+        api.run("unit.assign_unit", self.file, units=[api.run("unit.add_si_unit", self.file, unit_type=k) for k in ("LENGTHUNIT", "AREAUNIT", "VOLUMEUNIT")])
+        whole = api.run("context.add_context", self.file, context_type="Model")
+        self.body = api.run("context.add_context", self.file, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=whole)
+        self.floors = {}
+
+    def floor(self, name):
+        if name not in self.floors:
+            self.floors[name] = api.run("root.create_entity", self.file, ifc_class="IfcBuildingStorey", name=name)
+            api.run("aggregate.assign_object", self.file, products=[self.floors[name]], relating_object=self.project)
+        return self.floors[name]
+
+    def box(self, kind, name, at, size, floor="L1", quantities=None):
+        import numpy as np
+
+        element = api.run("root.create_entity", self.file, ifc_class=kind, name=name)
+        profile = self.file.create_entity("IfcRectangleProfileDef", ProfileType="AREA", XDim=float(size[0]), YDim=float(size[1]))
+        shape = api.run("geometry.add_profile_representation", self.file, context=self.body, profile=profile, depth=float(size[2]))
+        api.run("geometry.assign_representation", self.file, product=element, representation=shape)
+        place = np.eye(4)
+        place[:3, 3] = at
+        api.run("geometry.edit_object_placement", self.file, product=element, matrix=place)
+        if kind != "IfcOpeningElement":
+            api.run("spatial.assign_container", self.file, products=[element], relating_structure=self.floor(floor))
+        if quantities:
+            held = api.run("pset.add_qto", self.file, product=element, name="Qto_BaseQuantities")
+            api.run("pset.edit_qto", self.file, qto=held, properties=quantities)
+        return element
+
+    def save(self, path):
+        self.file.write(str(path))
+        return path
+
+
+@pytest.fixture()
+def crossing(tmp_path):
+    """A beam 2 x 0.3 x 0.3 through a column 0.4 x 0.4 x 3: they share 0.4 x 0.3 x 0.3, so the least overlap is 300 mm.
+    A door stands in its own wall. A second wall is 50 m away."""
+    m = Model()
+    m.box("IfcColumn", "COL", (0, 0, 0), (0.4, 0.4, 3), quantities={"NetVolume": 0.48})
+    m.box("IfcBeam", "BEAM", (0, 0, 1), (2, 0.3, 0.3), quantities={"NetVolume": 0.18, "Length": 2.0})
+    wall = m.box("IfcWall", "WALL", (20, 0, 0), (5, 0.2, 3), floor="L2", quantities={"NetVolume": 2.58, "NetSideArea": 12.9})
+    m.box("IfcWall", "FAR", (50, 50, 0), (5, 0.2, 3), floor="L2", quantities={"NetVolume": 3.0, "NetSideArea": 15.0})
+    hole = m.box("IfcOpeningElement", "HOLE", (20, 0, 0), (1, 0.2, 2.1))
+    api.run("feature.add_feature", m.file, feature=hole, element=wall)
+    door = m.box("IfcDoor", "DOOR", (20, 0, 0), (1, 0.2, 2.1), floor="L2")
+    api.run("feature.add_filling", m.file, opening=hole, element=door)
+    m.box("IfcCovering", "TILES", (90, 0, 0), (1, 1, 0.01))
+    return m.save(tmp_path / "crossing.ifc")
+
+
+# ---------- what a model holds ----------
+@pytest.mark.parametrize("path,schema,count,counts", [
+    (OFFICE, "IFC4", 27, {"walls": 8, "slabs": 2, "beams": 2, "columns": 4, "doors": 2, "windows": 2, "pipes": 1, "ducts": 1, "lighting": 1, "spaces": 2, "storeys": 2}),
+    (OFFICE_2X3, "IFC2X3", 24, {"walls": 8, "slabs": 2, "beams": 2, "columns": 4, "doors": 2, "windows": 2, "spaces": 2, "storeys": 2}),
+])
+def test_each_element_counts_once_in_both_schemas(path, schema, count, counts):
+    out = extract(path)
+    assert out["status"] == "success" and out["ifc_schema"] == schema and out["element_count"] == count
+    assert {c: q["count"] for c, q in out["quantities"].items()} == counts
+    assert len({e["id"] for e in out["building_elements"]}) == count and out["truncated"] is False
+
+
+def test_quantities_are_the_models_own_with_their_unit(crossing):
+    out = extract(crossing)
+    assert out["units"] == {"length": "metre", "area": "square metre", "volume": "cubic metre"}
+    assert out["quantities"]["walls"]["totals"] == {
+        "netvolume": {"total": 5.58, "unit": "cubic metre", "elements": 2}, "netsidearea": {"total": 27.9, "unit": "square metre", "elements": 2}}
+    assert out["quantities"]["beams"]["totals"]["length"] == {"total": 2.0, "unit": "metre", "elements": 1}
+    assert out["quantities"]["doors"]["totals"] == {}
+    # a covering has no category here: it is named, and an opening is no element that is built
+    assert out["other_elements"] == {"IfcCovering": 1}
+
+
+def test_a_limit_is_told_and_the_counts_stay_whole():
+    out = extract(OFFICE, max_elements=5)
+    assert out["element_count"] == 27 and len(out["building_elements"]) == 5 and out["elements_not_read"] == 22 and out["truncated"] is True
+    assert out["quantities"]["walls"]["count"] == 8 and out["quantities"]["walls"]["items_returned"] == 5
+
+
+def test_a_type_or_a_place_narrows_the_elements(crossing):
+    assert [e["name"] for e in extract(crossing, element_types=["IfcWall"])["building_elements"]] == ["WALL", "FAR"]
+    assert {e["name"] for e in extract(crossing, location="l2", run_clash_detection=False)["building_elements"]} == {"WALL", "FAR", "DOOR"}
+    assert "It has L1, L2" in extract(crossing, location="Roof")["error"]
+    assert "not a type of IFC4" in extract(crossing, element_types=["IfcWalls"])["error"]
+
+
+# ---------- clashes ----------
+@pytest.mark.parametrize("tolerance,found", [(10, 1), (299, 1), (301, 0)])
+def test_a_beam_through_a_column_is_found_and_a_door_in_its_wall_is_not(crossing, tolerance, found):
+    report = extract(crossing, clash_tolerance_mm=tolerance)["clash_report"]
+    assert report["status"] == "checked" and report["clash_count"] == found == len(report["clashes"])
+    if found:
+        hit = report["clashes"][0]
+        assert {hit["name_a"], hit["name_b"]} == {"BEAM", "COL"} and hit["overlap_mm"] == pytest.approx(300, abs=0.5)
+
+
+def test_the_pipe_through_the_wall_of_the_sample_is_the_only_clash():
+    report = extract(OFFICE)["clash_report"]
+    assert [({c["name_a"], c["name_b"]}, c["overlap_mm"]) for c in report["clashes"]] == [({"Pipe-Storm-001", "Wall-GF-E"}, pytest.approx(200, abs=1))]
+    assert "not geometric intersection" in report["detection_method_disclaimer"]
+
+
+def test_two_elements_of_one_name_are_no_clash(tmp_path):
+    m = Model()
+    for x in (0, 30):
+        m.box("IfcBeam", "B1", (x, 0, 0), (2, 0.3, 0.3))
+    report = extract(m.save(tmp_path / "names.ifc"))["clash_report"]
+    assert report["clash_count"] == 0 and report["detection_method"] == "aabb_intersection"
+
+
+def test_a_model_that_could_not_be_compared_is_not_called_free_of_clashes(tmp_path, monkeypatch):
+    m = Model()
+    for name in ("A", "B"):
+        api.run("root.create_entity", m.file, ifc_class="IfcWall", name=name)
+    path = m.save(tmp_path / "shapeless.ifc")
+    report = extract(path)["clash_report"]
+    assert report["status"] == "not checked" and "nothing could be compared" in report["reason"] and "clash_count" not in report
+    out = asyncio.run(container().bim_clash_detection({"file_path": str(path)}, {}))
+    assert out["status"] == "error" and "not checked for clashes" in out["error"]
+
+
+def test_the_container_reports_the_clash_with_both_sides(crossing):
+    out = asyncio.run(container().bim_clash_detection({"file_path": str(crossing)}, {}))
+    assert out["clash_summary"]["total_clashes"] == 1 and out["clash_summary"]["detection_method"] == "aabb_intersection"
+    clash = out["clashes"][0]
+    assert clash["involved_disciplines"] == ["beams", "columns"] and "BEAM" in clash["description"] and "300.0 mm" in clash["description"]
+    again = asyncio.run(container().bim_clash_detection({"file_path": str(crossing)}, {}))
+    assert again["clashes"][0]["clash_id"] == clash["clash_id"]
+    rows = asyncio.run(container()._query_bim_location(str(crossing), "L1"))
+    assert {r["name"] for r in rows} == {"COL", "BEAM"}
+
+
+# ---------- the bim block ----------
+def test_bim_parses_all_types_or_the_ones_asked_for(crossing):
+    out = bim("parse_ifc", file_path=OFFICE)
+    assert out["count"] == 27 and out["count_by_category"]["columns"] == 4 and out["project"]["name"] == "Sample Building"
+    out = bim("parse_ifc", file_path=OFFICE, element_types=["IfcDoor", "IfcSlab"])
+    assert out["count"] == 4 and {e["ifc_type"] for e in out["elements"]} == {"IfcDoor", "IfcSlab"}
+    thick = bim("get_elements", file_path=crossing, element_type="IfcWall", properties={"Qto_BaseQuantities.NetVolume": 3.0})
+    assert thick["count"] == 2 and thick["count_with_properties"] == 1 and thick["elements"][0]["name"] == "FAR"
+
+
+def test_bim_finds_what_stands_in_a_box(crossing):
+    out = bim("spatial_query", file_path=crossing, bbox=[-1, -1, 2, 1, 1, 4])
+    assert out["match_count"] == 1 and list(out["matches_by_type"]) == ["IfcColumn"]          # the beam ends at 1.3 m
+    out = bim("spatial_query", file_path=crossing, bbox=[17, -1, 0, 23, 1, 3], element_types=["IfcWall", "IfcDoor"])
+    assert {t: v["count"] for t, v in out["matches_by_type"].items()} == {"IfcWall": 1, "IfcDoor": 1} and out["unit"] == "metre"
+    assert bim("spatial_query", file_path=crossing, bbox=[500, 500, 0, 501, 501, 1])["match_count"] == 0
+
+
+def test_bim_compares_every_type_and_names_what_came_and_went(crossing, tmp_path):
+    later = ifcopenshell.open(str(crossing))
+    gone = next(e for e in later.by_type("IfcBeam"))
+    gone_id = gone.GlobalId
+    api.run("root.remove_product", later, product=gone)
+    later.by_type("IfcColumn")[0].Name = "COL-2"
+    new = [api.run("root.create_entity", later, ifc_class="IfcSlab", name=n).GlobalId for n in ("S1", "S2")]
+    later.write(str(tmp_path / "later.ifc"))
+    out = bim("compare_versions", old_version=crossing, new_version=tmp_path / "later.ifc")
+    # elements: column, beam, two walls, door, tiles and two storeys, 8; one goes and two come, 9
+    assert (out["old_count"], out["new_count"], out["difference"], out["change_percent"]) == (8, 9, 1, 12.5)
+    assert [e["id"] for e in out["removed"]] == [gone_id] and {e["id"] for e in out["added"]} == set(new)
+    assert out["by_type"]["IfcSlab"] == {"old": 0, "new": 2, "difference": 2} and out["by_type"]["IfcWall"]["difference"] == 0
+    assert [(c["old"]["name"], c["new"]["name"]) for c in out["renamed_or_retyped"]] == [("COL", "COL-2")] and out["unchanged_count"] == 6
+    same = bim("compare_versions", old_version=OFFICE, new_version=OFFICE)
+    assert same["unchanged_count"] == 27 and same["added"] == same["removed"] == []
+    assert "no id in common" in " ".join(bim("compare_versions", old_version=OFFICE, new_version=OFFICE_2X3)["notes"])
+
+
+def test_bim_indexes_a_folder_and_names_what_it_could_not_read(tmp_path):
+    shutil.copy(OFFICE, tmp_path / "a.ifc")
+    for name, body in (("b.ifc", b"broken"), ("c.dwg", b"x"), ("d.txt", b"x"), ("e.xlsx", b"x")):
+        (tmp_path / name).write_bytes(body)
+    out = bim("index_folder", folder_path=tmp_path, project_id="p1")
+    assert out["indexed"] == 3 and out["by_type"] == {"bim_model": 2, "schedule": 1} and out["not_read"] == ["b.ifc"]
+    assert out["files"][0]["total_elements"] == 23 and [n["name"] for n in out["not_supported"]] == ["c.dwg"]
+    (tmp_path / "empty").mkdir()
+    assert "holds no file" in bim("index_folder", folder_path=tmp_path / "empty")["error"]
+
+
+def test_bim_gives_a_pdf_drawing_to_the_drawings_block():
+    out = bim("process_pdf", file_path=FIXTURES / "synthetic_tm_detail.pdf")
+    assert out["status"] == "success" and out["drawing"]["drawing_title"] == "TRAFFIC MANAGEMENT DETAIL"
+
+
+# ---------- refusals ----------
+@pytest.mark.parametrize("given,said", [
+    (None, "No file_path"), ({}, "No file_path"), ("  ", "No file_path"), ({"file_path": ""}, "No file_path"), (12345, "not 12345"), ([], "not []"),
+    ({"file_path": 9}, "not 9"), ({"file_path": "gone.ifc"}, "not found"), ({"file_path": "tower.RVT"}, "In Revit use"), ({"file_path": "tower.nwd"}, "In Navisworks"),
+    ({"file_path": __file__}, "must be an .ifc"), ({"bytes": b"no model"}, "could not be read"),
+])
+def test_the_extractor_never_answers_without_a_model(given, said):
+    out = asyncio.run(BIMExtractorBlock().process(given))
+    assert out["status"] == "error" and said in out["error"] and "building_elements" not in out
+
+
+def test_a_model_given_as_bytes_is_read_and_leaves_no_file_behind(monkeypatch, tmp_path):
+    import tempfile
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    out = asyncio.run(BIMExtractorBlock().process({"bytes": OFFICE.read_bytes()}, {"run_clash_detection": False}))
+    assert out["element_count"] == 27 and out["clash_report"] == {} and list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("params,said", [
+    ({"clash_tolerance_mm": -1}, "0 or more"), ({"clash_tolerance_mm": "10"}, "must be a number"), ({"max_elements": 0}, "1 or more"),
+    ({"run_clash_detection": "yes"}, "true or false"), ({"element_types": []}, "must be a list"), ({"element_types": "IfcWall"}, "must be a list"), ({"location": 4}, "must be the name"),
+])
+def test_the_extractor_refuses_a_wrong_setting(params, said):
+    out = extract(OFFICE, **params)
+    assert out["status"] == "error" and said in out["error"]
+
+
+@pytest.mark.parametrize("action,data,said", [
+    ("parse_ifc", {}, "No file_path"), ("parse_ifc", {"file_path": "x.dwg"}, "DWG is not supported"), ("parse_ifc", {"file_path": OFFICE, "element_types": []}, "empty list"),
+    ("get_elements", {"file_path": OFFICE}, "must be an IFC type"), ("get_elements", {"file_path": OFFICE, "element_type": "IfcWall", "properties": ["x"]}, "must name the values"),
+    ("spatial_query", {"file_path": OFFICE}, "six numbers"), ("spatial_query", {"file_path": OFFICE, "bbox": [0, 0, 0, 1, 1]}, "six numbers"),
+    ("spatial_query", {"file_path": OFFICE, "bbox": [0, 0, 0, 1, 1, "a"]}, "must be a number"), ("spatial_query", {"file_path": OFFICE, "bbox": [2, 0, 0, 1, 1, 1]}, "more than its maximum"),
+    ("spatial_query", {"bbox": [0, 0, 0, 1, 1, 1]}, "No file_path"), ("compare_versions", {"old_version": OFFICE}, "are needed"),
+    ("compare_versions", {"old_version": OFFICE, "new_version": "gone.ifc"}, "new_version: File not found"), ("index_folder", {}, "path of a folder"),
+    ("process_pdf", {"file_path": OFFICE}, "reads a .pdf"), ("process_pdf", {}, "No file_path"), ("extract_dwg_metadata", {"file_path": "a.dwg"}, "DWG is not supported"),
+    ("dance", {}, "Unknown action"), (None, {}, "Unknown action"), (7, {}, "Unknown action"),
+])
+def test_bim_refuses_in_plain_words(action, data, said):
+    out = bim(action, **data)
+    assert out["status"] == "error" and said in out["error"]
+
+
+@pytest.mark.parametrize("given", [5, [], True, 3.5])
+def test_bim_refuses_what_is_no_object(given):
+    out = asyncio.run(BIMBlock().process(given, {"action": "parse_ifc"}))
+    assert out["status"] == "error" and "must be a model's path" in out["error"]

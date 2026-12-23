@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+import zlib
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -742,14 +743,18 @@ class ConstructionContainer(
     def _normalize_block_clash(self, clash: Dict, model_file: str) -> Dict:
         """Normalize a bim_extractor clash into the container clash shape so the
         thin shaping helpers (by-discipline grouping, coordination agenda) work."""
-        category = clash.get("category", "unknown")
+        sides = [clash.get(k) or "unknown" for k in ("category_a", "category_b")]
+        names = [clash.get(f"name_{k}") or clash.get(f"element_{k}") for k in ("a", "b")]
+        key = "|".join(str(v) for v in (model_file, clash.get("element_a"), clash.get("element_b")))
         return {
-            "clash_id": f"CLASH-{abs(hash((model_file, clash.get('element_a'), clash.get('element_b')))) % 100000:05d}",
-            "type": clash.get("type", "name_duplicate"),
-            "description": clash.get("description", ""),
+            # the same pair keeps its number from one run to the next
+            "clash_id": f"CLASH-{zlib.crc32(key.encode('utf-8')):08X}",
+            "type": clash.get("type"),
+            "description": f"{names[0]} ({sides[0]}) runs {clash.get('overlap_mm')} mm into {names[1]} ({sides[1]})",
             "severity": clash.get("severity", "warning"),
-            "involved_disciplines": [category],
-            "category": category,
+            "involved_disciplines": sorted(set(sides)),
+            "category": " / ".join(sides),
+            "overlap_mm": clash.get("overlap_mm"),
             "element_a": clash.get("element_a"),
             "element_b": clash.get("element_b"),
             "model_file": model_file,

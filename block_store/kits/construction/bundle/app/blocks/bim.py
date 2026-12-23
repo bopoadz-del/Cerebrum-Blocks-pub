@@ -1,478 +1,220 @@
-"""BIM Block - Real IFC/DWG/PDF file processor"""
-from app.core.universal_base import UniversalBlock
-from typing import Dict, Any, List, Optional
+"""BIM Block - reads IFC models: what they hold, what stands in a box, and what changed between two versions.
+
+The reading itself is the bim_extractor block's. A DWG is not read; a drawing in PDF goes to the drawing_qto block.
+"""
+
 import os
-import json
-import hashlib
-from datetime import datetime
+from collections import Counter
+from datetime import datetime, timezone
+from typing import Any, Dict, List
+
+from app.blocks.bim_extractor import BIMExtractorBlock, ModelError, boxes, global_id, number, of_types, opened_model, refusal
+from app.core.universal_base import UniversalBlock
+
+DWG_NOT_SUPPORTED = "DWG is not supported. Export an IFC model from your CAD software, or DXF or PDF for a drawing."
+#: How many rows of one kind an answer holds; its counts are always over all of them.
+MOST_ROWS = 500
+
+
+def _read_file(data: Dict[str, Any]) -> Any:
+    path = data.get("file_path")
+    if isinstance(path, str) and path.strip().lower().endswith(".dwg"):
+        raise ModelError(DWG_NOT_SUPPORTED, format="dwg", client_error_status=415)
+    return path
+
+
+def _say(element: Any) -> Dict[str, Any]:
+    return {"id": global_id(element), "ifc_type": element.is_a(), "name": getattr(element, "Name", None) or ""}
+
 
 class BIMBlock(UniversalBlock):
-    """
-    BIM File Processor - ACTUALLY parses IFC, extracts DWG metadata, OCRs PDFs
-    """
-    
+    """IFC models: parse, list elements, find what stands in a box, compare two versions, index a folder."""
+
+    auto_validate = False
     name = "bim"
-    version = "1.0.0"
-    requires = ["config", "storage", "vector", "pdf", "ocr"]
+    version = "1.2.0"
+    description = ("Read IFC models: their elements by type, the elements in a box, the elements added and removed between two versions, and "
+                   "the models of a folder")
+    requires = ["bim_extractor", "drawing_qto"]
     layer = 6  # Domain layer
     tags = ["construction", "bim", "cad", "domain"]
-    default_config = {
-        "ifc_enabled": True,
-        "dwg_enabled": True,
-        "auto_index": True
-    }
+    default_config = {}
+
+    ACTIONS = ("index_folder", "parse_ifc", "extract_dwg_metadata", "process_pdf", "get_elements", "spatial_query", "compare_versions")
 
     ui_schema = {
-        'input': {'type': 'file', 'accept': None, 'placeholder': 'IFC/DWG/PDF path or folder payload', 'multiline': False},
-        'output': {'type': 'json', 'fields': [{'name': 'result', 'type': 'json', 'label': 'Result'}]},
-        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['index_folder', 'parse_ifc', 'extract_dwg_metadata', 'process_pdf', 'get_elements', 'spatial_query', 'compare_versions'], 'default': 'index_folder'}],
-        'quick_actions': [],
+        "input": {"type": "file", "accept": [".ifc", ".pdf"], "placeholder": "IFC path or folder payload", "multiline": False},
+        "output": {"type": "json", "fields": [{"name": "result", "type": "json", "label": "Result"}]},
+        "params": [{"name": "action", "type": "select", "label": "Action", "options": list(ACTIONS), "default": "parse_ifc"}],
+        "quick_actions": [],
     }
-    
-    SUPPORTED_FORMATS = {
-        ".ifc": "bim_model",
-        ".ifczip": "bim_model_compressed",
-        ".dwg": "cad_drawing", 
-        ".dxf": "cad_exchange",
-        ".pdf": "drawing_pdf",
-        ".rvt": "revit_model",
-        ".nwd": "navisworks",
-        ".xlsx": "schedule",
-        ".csv": "data_export"
-    }
-    
-    def __init__(self, hal_block=None, config: Dict[str, Any] = None):
-        super().__init__(hal_block, config)
-        self.storage_block = None
-        self.vector_block = None
-        self.pdf_block = None
-        self.ocr_block = None
-        self.database_block = None
-        
-        self.projects = {}
-        self._ifc_cache = {}
-        
-    async def _legacy_initialize(self):
-        print(f"📐 BIM File Processor ready")
-        print(f"   Supports: {list(self.SUPPORTED_FORMATS.keys())}")
-        
-        # Check ifcopenshell availability
+
+    #: What a folder may hold for a BIM manager, by extension.
+    SUPPORTED_FORMATS = {".ifc": "bim_model", ".dxf": "cad_exchange", ".pdf": "drawing_pdf", ".rvt": "revit_model", ".nwd": "navisworks",
+                         ".xlsx": "schedule", ".csv": "data_export"}
+
+    async def process(self, input_data: Any, params: Dict = None) -> Dict:
+        params = params or {}
+        if isinstance(input_data, str):
+            data: Dict[str, Any] = {**params, "file_path": input_data}
+        elif isinstance(input_data, dict) or input_data is None:
+            data = {**params, **(input_data or {})}
+        else:
+            return {"status": "error", "error": f"The input must be a model's path or an object with file_path, not {input_data!r}."}
+        if data.get("file_path") is None:
+            data["file_path"] = next((data[k] for k in ("path", "text", "input") if data.get(k) is not None), None)
+        action = params.get("action") or data.get("action")
+        do = {"index_folder": self._index_folder, "parse_ifc": self._parse, "extract_dwg_metadata": self._dwg, "process_pdf": self._pdf,
+              "get_elements": self._get_elements, "spatial_query": self._spatial_query, "compare_versions": self._compare}
+        if not isinstance(action, str) or action not in do:
+            return {"status": "error", "error": f"Unknown action: {action!r}. Valid actions: {', '.join(self.ACTIONS)}.", "valid_actions": list(self.ACTIONS)}
         try:
-            import ifcopenshell
-            print(f"   IFC parsing: ENABLED (ifcopenshell {ifcopenshell.version})")
-        except ImportError:
-            print("   IFC parsing: LIMITED (pip install ifcopenshell for full support)")
-        
-        return True
-    
-    async def process(self, input_data: Dict, params: Dict = None) -> Dict:
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
-        
-        if action == "index_folder":
-            return await self._index_folder(input_data)
-        elif action == "parse_ifc":
-            return await self._parse_ifc_real(input_data)
-        elif action == "extract_dwg_metadata":
-            return await self._extract_dwg_real(input_data)
-        elif action == "process_pdf":
-            return await self._process_pdf_real(input_data)
-        elif action == "get_elements":
-            return await self._get_ifc_elements(input_data)
-        elif action == "spatial_query":
-            return await self._spatial_query(input_data)
-        elif action == "compare_versions":
-            return await self._compare_versions_real(input_data)
-        
-        return {"error": f"Unknown action: {action}"}
-    
-    async def _index_folder(self, data: Dict) -> Dict:
-        """Index all BIM files from storage"""
-        project_id = data.get("project_id")
-        folder_path = data.get("folder_path")
-        
-        if not self.storage_block:
-            return {"error": "Storage block not connected"}
-        
-        # List files
-        files_result = await self.storage_block.execute({
-            "action": "list",
-            "path": folder_path
-        })
-        
-        if "error" in files_result:
-            return files_result
-        
-        # Process BIM files
-        bim_files = []
-        for file in files_result.get("files", []):
-            ext = os.path.splitext(file["name"])[1].lower()
-            if ext in self.SUPPORTED_FORMATS:
-                file_info = {
-                    "name": file["name"],
-                    "type": self.SUPPORTED_FORMATS[ext],
-                    "path": f"{folder_path}/{file['name']}",
-                    "size": file.get("size", 0),
-                    "modified": file.get("modified", 0)
-                }
-                
-                # ACTUALLY parse based on type
-                if ext == ".ifc":
-                    meta = await self._parse_ifc_headers(file_info)
-                elif ext in [".dwg", ".dxf"]:
-                    meta = await self._extract_dwg_metadata(file_info)
-                elif ext == ".pdf":
-                    meta = {"type": "drawing_pdf", "needs_ocr": True}
-                else:
-                    meta = {"type": file_info["type"]}
-                
-                file_info.update(meta)
-                bim_files.append(file_info)
-                
-                # Index in vector DB
-                if self.vector_block:
-                    await self.vector_block.execute({
-                        "action": "add",
-                        "text": f"{file['name']}: {meta.get('description', 'BIM file')}",
-                        "metadata": {**file_info, "project": project_id}
-                    })
-        
-        self.projects[project_id] = {
-            "folder": folder_path,
-            "files": bim_files,
-            "indexed_at": datetime.now().isoformat(),
-            "total_files": len(bim_files)
-        }
-        
+            return await do[action](data)
+        except ModelError as exc:
+            return refusal(exc)
+
+    # ---------- one model ----------
+    async def _parse(self, data: Dict[str, Any], most_rows: int = MOST_ROWS) -> Dict[str, Any]:
+        """A model's elements with their properties; ``element_types`` keeps some types and their subtypes."""
+        types = data.get("element_types")
+        if types is not None and not types:
+            raise ModelError("element_types is an empty list. Name IFC types such as IfcWall, or leave it out for all of them.")
+        extractor = self.resolve_block("bim_extractor") or BIMExtractorBlock()
+        read = await extractor.process(
+            {"file_path": _read_file(data)}, {"run_clash_detection": False, "max_rows": most_rows, "max_elements": 1_000_000, **({"element_types": types} if types is not None else {})})
+        if read.get("status") != "success":
+            return read
         return {
-            "project_id": project_id,
-            "indexed": len(bim_files),
-            "by_type": self._count_by_type(bim_files)
+            "status": "success", "file": data["file_path"], "schema": read["ifc_schema"], "units": read["units"], "project": read["project_info"],
+            "count": read["element_count"], "count_by_category": {c: q["count"] for c, q in read["quantities"].items()},
+            "elements": read["building_elements"], "elements_cut_short": read["building_elements_truncated"], "other_elements": read["other_elements"],
+            "element_types_filter": sorted(types) if types is not None else None,
         }
-    
-    async def _parse_ifc_headers(self, file_info: Dict) -> Dict:
-        """Parse IFC file headers and basic structure"""
-        try:
-            import ifcopenshell
-            
-            # Read file
-            result = await self.storage_block.execute({
-                "action": "retrieve",
-                "file_id": file_info["path"]
-            })
-            
-            if "error" in result:
-                return {"error": "Could not read file"}
-            
-            # Save temp and parse
-            import tempfile
-            with tempfile.NamedTemporaryFile(suffix=".ifc", delete=False) as f:
-                f.write(result["content"])
-                temp_path = f.name
-            
-            # ACTUALLY PARSE IFC
-            ifc_file = ifcopenshell.open(temp_path)
-            
-            # Extract real data
-            project = ifc_file.by_type("IfcProject")[0] if ifc_file.by_type("IfcProject") else None
-            site = ifc_file.by_type("IfcSite")[0] if ifc_file.by_type("IfcSite") else None
-            building = ifc_file.by_type("IfcBuilding")[0] if ifc_file.by_type("IfcBuilding") else None
-            
-            # Count elements by type
-            element_counts = {}
-            for ifc_class in ["IfcWall", "IfcDoor", "IfcWindow", "IfcSlab", "IfcColumn", "IfcBeam"]:
-                count = len(ifc_file.by_type(ifc_class))
-                if count > 0:
-                    element_counts[ifc_class.replace("Ifc", "")] = count
-            
-            # Store in cache for later queries
-            self._ifc_cache[file_info["path"]] = ifc_file
-            
-            import os
-            os.unlink(temp_path)
-            
-            return {
-                "description": f"IFC Model: {project.Name if project else 'Unknown'}",
-                "schema": ifc_file.schema,
-                "project_name": project.Name if project else None,
-                "site_name": site.Name if site else None,
-                "building_name": building.Name if building else None,
-                "element_counts": element_counts,
-                "total_elements": sum(element_counts.values()),
-                "extracted": True
-            }
-            
-        except ImportError:
-            # Fallback - read header only
-            return {
-                "description": "IFC Model (ifcopenshell not installed)",
-                "schema": "IFC2X3 (assumed)",
-                "extracted": False
-            }
-        except Exception as e:
-            return {
-                "description": f"IFC Model (parse error: {str(e)})",
-                "extracted": False
-            }
-    
-    async def _parse_ifc_real(self, data: Dict) -> Dict:
-        """Full IFC parsing with element extraction"""
-        file_path = data.get("file_path")
-        element_types = data.get("element_types", ["IfcWall", "IfcDoor", "IfcWindow"])
-        
-        try:
-            import ifcopenshell
-            
-            # Get file
-            result = await self.storage_block.execute({
-                "action": "retrieve",
-                "file_id": file_path
-            })
-            
-            import tempfile
-            with tempfile.NamedTemporaryFile(suffix=".ifc", delete=False) as f:
-                f.write(result["content"])
-                temp_path = f.name
-            
-            ifc_file = ifcopenshell.open(temp_path)
-            
-            # Extract requested elements
-            elements = []
-            for elem_type in element_types:
-                for elem in ifc_file.by_type(elem_type):
-                    elem_data = {
-                        "id": elem.id(),
-                        "type": elem_type,
-                        "name": elem.Name if hasattr(elem, "Name") else None,
-                        "global_id": elem.GlobalId if hasattr(elem, "GlobalId") else None
-                    }
-                    
-                    # Get properties
-                    if hasattr(elem, "IsDefinedBy"):
-                        for rel in elem.IsDefinedBy:
-                            if rel.is_a("IfcRelDefinesByProperties"):
-                                props = rel.RelatingPropertyDefinition
-                                if props.is_a("IfcPropertySet"):
-                                    for prop in props.HasProperties:
-                                        if hasattr(prop, "NominalValue"):
-                                            elem_data[prop.Name] = prop.NominalValue.wrappedValue
-                    
-                    elements.append(elem_data)
-            
-            import os
-            os.unlink(temp_path)
-            
-            return {
-                "file": file_path,
-                "elements": elements,
-                "count": len(elements),
-                "schema": ifc_file.schema
-            }
-            
-        except ImportError:
-            return {"error": "ifcopenshell not installed"}
-        except Exception as e:
-            return {"error": f"IFC parse failed: {str(e)}"}
-    
-    async def _extract_dwg_metadata(self, file_info: Dict) -> Dict:
-        """Extract DWG metadata using ODA File Converter or ezdxf"""
-        try:
-            import ezdxf
-            
-            result = await self.storage_block.execute({
-                "action": "retrieve",
-                "file_id": file_info["path"]
-            })
-            
-            import tempfile
-            with tempfile.NamedTemporaryFile(suffix=".dwg", delete=False) as f:
-                f.write(result["content"])
-                temp_path = f.name
-            
-            # Try to read DWG
+
+    async def _get_elements(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """The elements of one type, and of those only the ones whose properties have the values asked for."""
+        kind = data.get("element_type")
+        if not isinstance(kind, str) or not kind.strip():
+            raise ModelError("element_type must be an IFC type such as IfcWall.")
+        wanted = data.get("properties") or {}
+        if not isinstance(wanted, dict):
+            raise ModelError('properties must name the values looked for: {"<property set>.<property>": <value>}.')
+        read = await self._parse({**data, "element_types": [kind]}, most_rows=1_000_000 if wanted else MOST_ROWS)
+        if read.get("status") == "success" and wanted:
+            matching = [e for e in read["elements"] if all(e.get("properties", {}).get(k, e.get(k)) == v for k, v in wanted.items())]
+            read.update(elements=matching[:MOST_ROWS], elements_cut_short=len(matching) > MOST_ROWS, count_with_properties=len(matching))
+        return read
+
+    async def _spatial_query(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """The elements whose own box meets the box asked for, both in metres of the model's world."""
+        box = data.get("bbox") if data.get("bbox") is not None else data.get("bounding_box")
+        if not isinstance(box, (list, tuple)) or len(box) != 6:
+            raise ModelError("bbox must be six numbers [xmin, ymin, zmin, xmax, ymax, zmax] in metres.")
+        box = [number(v, "each number of bbox", least=float("-inf")) for v in box]
+        if any(box[i] > box[i + 3] for i in range(3)):
+            raise ModelError("bbox has a minimum that is more than its maximum.")
+        seconds = number(data.get("timeout_s", 60.0), "timeout_s", least=0.001)
+        with opened_model(_read_file(data)) as model:
+            asked = of_types(model, data["element_types"] if data.get("element_types") is not None else ["IfcElement"])
+            asked = [e for e in asked if not e.is_a("IfcFeatureElement")]
+            stood, shapeless, timed_out = boxes(model, asked, seconds)
+            if timed_out:
+                raise ModelError(f"The model is too large to look through in {seconds:g} seconds: name element_types, or give a higher timeout_s.")
+            hits = [e for e, b in stood if all(b[i] <= box[i + 3] and b[i + 3] >= box[i] for i in range(3))]
+            by_type: Dict[str, Dict[str, Any]] = {}
+            for element in hits:
+                entry = by_type.setdefault(element.is_a(), {"count": 0, "ids": []})
+                entry["count"] += 1
+                if entry["count"] <= MOST_ROWS:
+                    entry["ids"].append(global_id(element))
+            return {"status": "success", "bbox": box, "unit": "metre", "elements_considered": len(asked), "elements_without_geometry": shapeless,
+                    "match_count": len(hits), "matches_by_type": by_type}
+
+    # ---------- two versions ----------
+    async def _compare(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Every element of two versions, by its own id: how many of each type, which were added, which were taken away."""
+        sides = {}
+        for side in ("old_version", "new_version"):
+            path = data.get(side)
+            if path is None or (isinstance(path, str) and not path.strip()):
+                raise ModelError("Both old_version and new_version are needed: the paths of two IFC models.")
             try:
-                doc = ezdxf.readfile(temp_path)
-                msp = doc.modelspace()
-                
-                # Count entities
-                entity_count = len(msp)
-                
-                # Get layers
-                layers = [layer.dxf.name for layer in doc.layers]
-                
-                # Get extents if available
-                extents = None
-                if msp:
-                    try:
-                        bbox = msp.extents()
-                        extents = {
-                            "min": [bbox.extmin[0], bbox.extmin[1]],
-                            "max": [bbox.extmax[0], bbox.extmax[1]]
-                        }
-                    except (AttributeError, ValueError, IndexError):
-                        # Empty modelspace or unsupported geometry — extents stays empty.
-                        pass
-                
-                import os
-                os.unlink(temp_path)
-                
-                return {
-                    "description": f"AutoCAD Drawing: {len(layers)} layers, {entity_count} entities",
-                    "version": doc.dxfversion,
-                    "layers": layers[:20],  # Limit
-                    "entity_count": entity_count,
-                    "extents": extents,
-                    "extracted": True
-                }
-                
-            except Exception as e:
-                import os
-                os.unlink(temp_path)
-                return {
-                    "description": f"AutoCAD Drawing (ezdxf fallback: {str(e)})",
-                    "extracted": False
-                }
-                
-        except ImportError:
-            return {
-                "description": "AutoCAD Drawing (ezdxf not installed)",
-                "extracted": False
-            }
-    
-    async def _process_pdf_real(self, data: Dict) -> Dict:
-        """Actually process PDF drawings with OCR"""
-        file_path = data.get("file_path")
-        project_id = data.get("project_id")
-        
-        # Get file
-        result = await self.storage_block.execute({
-            "action": "retrieve",
-            "file_id": file_path
-        })
-        
-        if "error" in result:
-            return result
-        
-        # Use PDF block
-        if self.pdf_block:
-            pdf_result = await self.pdf_block.execute({
-                "action": "extract_text",
-                "pdf_bytes": result["content"]
-            })
-            
-            text = pdf_result.get("text", "")
-            
-            # If little text, try OCR
-            if len(text.strip()) < 100 and self.ocr_block:
-                # Extract images and OCR
-                img_result = await self.pdf_block.execute({
-                    "action": "extract_images",
-                    "pdf_bytes": result["content"]
-                })
-                
-                ocr_texts = []
-                for img in img_result.get("images", [])[:5]:  # Limit
-                    ocr_result = await self.ocr_block.execute({
-                        "action": "extract_text",
-                        "image_bytes": img["bytes"],
-                        "engine": "easyocr"
-                    })
-                    if "text" in ocr_result:
-                        ocr_texts.append(ocr_result["text"])
-                
-                text = "\n".join(ocr_texts)
-            
-            # Extract drawing info
-            drawing_info = self._extract_drawing_info(text)
-            
-            return {
-                "file": file_path,
-                "text": text[:5000],  # Limit
-                "pages": pdf_result.get("pages", 0),
-                "drawing_info": drawing_info,
-                "processed": True
-            }
-        
-        return {"error": "PDF block not available"}
-    
-    def _extract_drawing_info(self, text: str) -> Dict:
-        """Extract structured info from drawing text"""
-        import re
-        
-        # Look for drawing numbers (A-101, etc.)
-        drawing_nums = re.findall(r'[A-Z]-\d{3,4}', text)
-        
-        # Look for dates
-        dates = re.findall(r'\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}', text)
-        
-        # Look for scales
-        scales = re.findall(r'\d+\s*:\s*\d+', text)
-        
-        # Look for sheet sizes
-        sheet_sizes = re.findall(r'\b(A0|A1|A2|A3|A4)\b', text)
-        
+                with opened_model(_read_file({"file_path": path})) as model:
+                    found = [e for e in of_types(model, ["IfcElement", "IfcSpace", "IfcBuildingStorey"]) if not e.is_a("IfcFeatureElement")]
+                    sides[side] = {global_id(e): _say(e) for e in found}
+            except ModelError as exc:
+                raise ModelError(f"{side}: {exc}", **exc.facts) from exc
+            if not sides[side]:
+                raise ModelError(f"{side}: the model holds no element, so there is nothing to compare.")
+        old, new = sides["old_version"], sides["new_version"]
+        added, removed = [new[i] for i in new if i not in old], [old[i] for i in old if i not in new]
+        changed = [{"id": i, "old": {k: old[i][k] for k in ("ifc_type", "name")}, "new": {k: new[i][k] for k in ("ifc_type", "name")}}
+                   for i in old if i in new and old[i] != new[i]]
+        before, after = Counter(e["ifc_type"] for e in old.values()), Counter(e["ifc_type"] for e in new.values())
+        notes = ["Elements are matched by their IFC id. A change of shape, place or quantity is not looked for."]
+        if not set(old) & set(new):
+            notes.append("The two models have no id in common: they may be two different models, or the exporter gave every element a new id.")
         return {
-            "drawing_numbers": list(set(drawing_nums))[:10],
-            "dates": list(set(dates))[:5],
-            "scales": list(set(scales))[:5],
-            "sheet_sizes": list(set(sheet_sizes))
+            "status": "success", "old_version": data["old_version"], "new_version": data["new_version"],
+            "old_count": len(old), "new_count": len(new), "difference": len(new) - len(old),
+            "change_percent": round((len(new) - len(old)) / len(old) * 100, 2),
+            "by_type": {t: {"old": before[t], "new": after[t], "difference": after[t] - before[t]} for t in sorted(before | after)},
+            "added_count": len(added), "removed_count": len(removed), "changed_count": len(changed), "unchanged_count": len(old) - len(removed) - len(changed),
+            "added": added[:MOST_ROWS], "removed": removed[:MOST_ROWS], "renamed_or_retyped": changed[:MOST_ROWS],
+            "rows_cut_short": max(len(added), len(removed), len(changed)) > MOST_ROWS, "notes": notes,
         }
-    
-    async def _get_ifc_elements(self, data: Dict) -> Dict:
-        """Query IFC elements with filters"""
-        file_path = data.get("file_path")
-        element_type = data.get("element_type", "IfcWall")
-        properties = data.get("properties", [])
-        
-        return await self._parse_ifc_real({
-            "file_path": file_path,
-            "element_types": [element_type]
-        })
-    
-    async def _spatial_query(self, data: Dict) -> Dict:
-        """Find elements in spatial bounding box"""
-        # Requires ifcopenshell geom module
-        return {"error": "Spatial queries require ifcopenshell[geom]"}
-    
-    async def _compare_versions_real(self, data: Dict) -> Dict:
-        """Compare two versions of same file"""
-        old_path = data.get("old_version")
-        new_path = data.get("new_version")
-        
-        # Parse both
-        old_data = await self._parse_ifc_real({"file_path": old_path, "element_types": ["IfcWall"]})
-        new_data = await self._parse_ifc_real({"file_path": new_path, "element_types": ["IfcWall"]})
-        
-        # Compare element counts
-        old_count = old_data.get("count", 0)
-        new_count = new_data.get("count", 0)
-        
-        return {
-            "old_version": old_path,
-            "new_version": new_path,
-            "old_count": old_count,
-            "new_count": new_count,
-            "difference": new_count - old_count,
-            "change_percent": ((new_count - old_count) / old_count * 100) if old_count > 0 else 0
-        }
-    
-    def _count_by_type(self, files: List[Dict]) -> Dict:
-        counts = {}
-        for f in files:
-            t = f["type"]
-            counts[t] = counts.get(t, 0) + 1
-        return counts
-    
-    def health(self) -> Dict:
-        h = {"name": self.name, "version": self.version}
-        h["projects_indexed"] = len(self.projects)
-        h["files_tracked"] = sum(p.get("total_files", 0) for p in self.projects.values())
-        h["ifc_cache_size"] = len(self._ifc_cache)
-        
+
+    # ---------- a folder ----------
+    async def _index_folder(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """The BIM files of a folder, and what each IFC model holds. Nothing is kept: the answer is the index."""
+        folder = data.get("folder_path")
+        if not isinstance(folder, str) or not folder.strip() or "\0" in folder or not os.path.isdir(folder):
+            raise ModelError(f"folder_path must be the path of a folder, not {folder!r}.")
+        files: List[Dict[str, Any]] = []
+        not_supported: List[Dict[str, str]] = []
+        for entry in sorted(os.scandir(folder), key=lambda e: e.name):
+            ext = os.path.splitext(entry.name)[1].lower()
+            if not entry.is_file():
+                continue
+            if ext == ".dwg":
+                not_supported.append({"name": entry.name, "error": DWG_NOT_SUPPORTED})
+            if ext not in self.SUPPORTED_FORMATS:
+                continue
+            stat = entry.stat()
+            info = {"name": entry.name, "path": entry.path, "type": self.SUPPORTED_FORMATS[ext], "size": stat.st_size,
+                    "modified": datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()}
+            if ext == ".ifc":
+                info.update(self._heading(entry.path))
+            files.append(info)
+        if not files and not not_supported:
+            raise ModelError(f"The folder holds no file of a kind this block knows ({', '.join(self.SUPPORTED_FORMATS)}).")
+        return {"status": "success", "project_id": data.get("project_id"), "folder": folder, "indexed": len(files), "files": files,
+                "by_type": dict(Counter(f["type"] for f in files)), "not_read": [f["name"] for f in files if f.get("error")],
+                "not_supported": not_supported}
+
+    @staticmethod
+    def _heading(path: str) -> Dict[str, Any]:
+        """What a model says of itself, or why it could not be read."""
         try:
-            import ifcopenshell
-            h["ifcopenshell"] = True
-            h["ifcopenshell_version"] = ifcopenshell.version
-        except ImportError:
-            h["ifcopenshell"] = False
-        
-        return h
+            with opened_model(path) as model:
+                first = {kind: next(iter(model.by_type(kind)), None) for kind in ("IfcProject", "IfcSite", "IfcBuilding")}
+                counts = Counter(e.is_a() for e in model.by_type("IfcElement") if not e.is_a("IfcFeatureElement"))
+                return {"schema": model.schema, "project_name": getattr(first["IfcProject"], "Name", None), "site_name": getattr(first["IfcSite"], "Name", None),
+                        "building_name": getattr(first["IfcBuilding"], "Name", None), "element_counts": dict(sorted(counts.items())),
+                        "total_elements": sum(counts.values())}
+        except ModelError as exc:
+            return {"error": str(exc)}
+
+    # ---------- what other formats get ----------
+    async def _dwg(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        raise ModelError(DWG_NOT_SUPPORTED, format="dwg", client_error_status=415)
+
+    async def _pdf(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """A PDF drawing, read by the drawing_qto block."""
+        path = _read_file(data)
+        if isinstance(path, str) and path.strip() and not path.strip().lower().endswith(".pdf"):
+            raise ModelError(f"process_pdf reads a .pdf drawing, not {path!r}.")
+        reader = self.resolve_block("drawing_qto")
+        if reader is None:
+            raise ModelError("A PDF drawing is read by the drawing_qto block, which is not switched on here.")
+        return await reader.process({"file_path": path}, {"action": "read"})
