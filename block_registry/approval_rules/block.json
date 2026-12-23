@@ -26,8 +26,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "28778f4427f1359aebdb8701a925ecd992b15e9bf27f5aba187538066383cba1",
-    "block.py": "1f4ba64749933b1e0abaf19d1325f68e26d4c6fbfd3e97d3619ff256aab26492",
-    "certificate.json": "f1858119bbbaaf31fbfc7def9f48627b62eaeefdb4e533c6ed2420e0b5f8dd54"
+    "block.py": "1f4ba64749933b1e0abaf19d1325f68e26d4c6fbfd3e97d3619ff256aab26492"
   },
   "id": "approval_rules",
   "inputs": [
@@ -69,7 +68,7 @@
     }
   ],
   "requires": [],
-  "signature": "hyLrQtrLe4OlZjpdDtTFHkhgNJUbJlc20TRIfFZNPiEjIOZNMdtHa0J1XZkvSByIpl1QHMr4CY77QG+QsYIaAA==",
+  "signature": "Cb/ZMWi4CgAdKmUpz5CdGIJyxWgkf5BaJpo8DTHptahbihCFHBY51uHM2kJWcfoFplARv/1YJOsHVtTVoMIYBA==",
   "tags": [
     "bim",
     "approval",

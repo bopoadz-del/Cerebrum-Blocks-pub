@@ -11,8 +11,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "7539422f8ecb43a0add27e93e5784bf5a01c268f69d461d8e55bcd0ec3f1ae49",
-    "block.py": "3b24555f515848fa7ab1a27162de719e3be35153be5f3aefb92bdbd151c2e965",
-    "certificate.json": "0f933d5acc9c547d73022a922f3a3b36afede9e973f0290f7a232a34cafd90bf"
+    "block.py": "3b24555f515848fa7ab1a27162de719e3be35153be5f3aefb92bdbd151c2e965"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/discovery:latest",
@@ -117,7 +116,7 @@
     "vector",
     "analytics"
   ],
-  "signature": "m8XaVL+SULQA0GsrgFT6ekbsVM5bJQENFgOq5frEFsZiHNedpGadq4zlaFgw/sQxMXVHZhS8/NG/LQaJV2A/Cw==",
+  "signature": "ApAaOflo69n+sTt162ur6R2wO++3DfB0TZ2azNOW0IfqtevCJCTeGs4uUkMipZKHCSGzETrAQ2WZbMickzUzDQ==",
   "tags": [
     "store",
     "ai",

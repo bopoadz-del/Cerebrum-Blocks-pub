@@ -12,8 +12,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "98b0bd48a839e76810d48e230a977b8f856e0e177e5d4e949765f7b136dcd754",
-    "block.py": "e988d40c86822c769b033d8ed299e4fe63dfe278324169510dc36ad7f8cec26e",
-    "certificate.json": "09f1693d3f41af1fe3c71c91a303a913a099f664be4a9f9441dc26deaae1bb41"
+    "block.py": "e988d40c86822c769b033d8ed299e4fe63dfe278324169510dc36ad7f8cec26e"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/workflow:latest",
@@ -175,7 +174,7 @@
     }
   ],
   "requires": [],
-  "signature": "HInXFWMynKykvkU3sZNcLNPgp3RPG56upB8vEaCaM3vuZZemw1jisPxLZe3uOzqJnk7UQUeKDIug4eZb0bcGDQ==",
+  "signature": "DiGfIkxkhj9IzI7SU2fibg63iFXG2ZZwD8nVKXoY0aZESzbIZsH0/0/OCK7JzMStvFpNSW400NbQRQ82JrbJCA==",
   "tags": [
     "workflow",
     "pipeline",

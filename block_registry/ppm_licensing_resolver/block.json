@@ -21,8 +21,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "5678ebfedc34a47521bb71beb15e5f455f193080e7baca48b6e76113968dc399",
-    "block.py": "48b41df5cbe4c39d0c14130cd98faead83687438b3e92e6d7c6ba4e5df651b58",
-    "certificate.json": "15eb55e24f8d507b670f648a2989b55e43f02b00af3fd388b3e2faf671af70e2"
+    "block.py": "48b41df5cbe4c39d0c14130cd98faead83687438b3e92e6d7c6ba4e5df651b58"
   },
   "id": "ppm_licensing_resolver",
   "inputs": [
@@ -63,7 +62,7 @@
     }
   ],
   "requires": [],
-  "signature": "f6asnRYhFOEdAb+zy4wReU0TnkzsJUl3XyFtvBFUdCg065IgNPFShwH9KcWus6/SB3L4A3Jy262Q1I+zn0V3BA==",
+  "signature": "OKD5wNJ12eaCzcyh89cNMbgfeyLrEb/oEZ68gK064IL3bTn2dEpg1yAeevgGK/OxemlnyJxFAVs1VGg+p1wxDw==",
   "tags": [
     "hotel",
     "compliance",

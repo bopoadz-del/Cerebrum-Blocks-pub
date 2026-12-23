@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ef110d1583409b0ea1fc86e3bd552a393a8a776ab9256630bae01e1fbe1c2788",
-    "block.py": "370e193d0540d1cbb76c40fde89301fe21b059f196f7fc8c3a96992c1846c1ae",
-    "certificate.json": "4309976077ea5ac4ab2cbe7047c9da71fd079f7c933a10d7182df37527db9e9b"
+    "block.py": "370e193d0540d1cbb76c40fde89301fe21b059f196f7fc8c3a96992c1846c1ae"
   },
   "id": "finance_saas_metrics",
   "inputs": [
@@ -56,7 +55,7 @@
       "scope": "input"
     }
   ],
-  "signature": "V1upGNUUMkY42lIcgoieERQKkp0bEs6UH29EPG36gBY2DYTgXYjwKsCFp+djZJqpBRCcEC/68dISvpmCLuIhCA==",
+  "signature": "HcVffRmhjrYntuoRmlEIlNrBjyt+Z7Afibp0Oh+L8yzkVdWEmNaIr8+nlQJ14MUyl85dkF3FnlsXZuS4ney/CQ==",
   "tags": [
     "domain",
     "finance_ops",
