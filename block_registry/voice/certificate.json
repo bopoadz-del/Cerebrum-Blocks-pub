@@ -1,0 +1,40 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "df199f7b79742b1f060fdb126d0422971de43b483fa09b6a16c0e5eea3d8bfdb",
+  "files": [
+    "app/blocks/voice.py",
+    "app/core/http_errors.py",
+    "app/core/universal_base.py",
+    "block_registry/voice/block.py"
+  ],
+  "graded_at": "2026-12-23T10:58:36Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "voice",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "live TTS/STT needs a voice-provider key — not_run (needs account)"
+  ],
+  "needs_account": [
+    "VOICE_API_KEY"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "live TTS/STT needs a voice-provider key — not_run (needs account)"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}
