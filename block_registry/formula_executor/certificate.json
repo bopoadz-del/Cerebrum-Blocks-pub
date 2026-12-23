@@ -1,0 +1,35 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "6ac9f559f14d08e7ea747196a824d8f6a386ad6f3fc3c081b28c909059d597cf",
+  "files": [
+    "block_registry/formula_executor/block.py",
+    "app/blocks/formula_executor.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "fail",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "formula_executor",
+  "kind": "block",
+  "level": null,
+  "limits": [],
+  "needs_account": [],
+  "packages": [
+    "pint==0.25.3"
+  ],
+  "reason": "Success on nothing: empty/null/spaces/bare-number input returns status:success with the formula catalogue (execution_result None); the card does not declare a no-input list/status mode. Real calculation is correct (slab 16.0 m3, rebar 157.7618 kg, EVM EAC 1066666.67) and bad custom_code is refused. PARKED per the owner's rule — graded, not fixed.",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [],
+    "passed": 9,
+    "ran": 14
+  },
+  "verdict": "fail"
+}

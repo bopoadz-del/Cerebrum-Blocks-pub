@@ -1,0 +1,35 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "73f638aee452353efa1f60bf95979262688c385640c0230f91d71992b14816cd",
+  "files": [
+    "block_registry/pint_validation/block.py",
+    "app/blocks/pint_validation.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "fail",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "pint_validation",
+  "kind": "block",
+  "level": null,
+  "limits": [],
+  "needs_account": [],
+  "packages": [
+    "pint==0.25.3"
+  ],
+  "reason": "Success on nothing: a whitespace-only claim ({\"claim\":\"   \"}) runs the prose branch and returns overall:pass. Real value validation works (5.9 degC concrete -> pass across the 5 stages) and empty/null/number input is refused. Same donor code as validation_pipeline_fork. PARKED per the owner's rule — graded, not fixed.",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [],
+    "passed": 6,
+    "ran": 7
+  },
+  "verdict": "fail"
+}
