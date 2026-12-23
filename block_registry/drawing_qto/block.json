@@ -125,7 +125,7 @@
     },
     {
       "default": 8000000,
-      "description": "PDF: a page with more drawing instructions than this is not measured, and the answer says so. read looks for ruled tables only up to 4,000,000 unless this is given",
+      "description": "PDF: a page with more drawing instructions than this is not measured, and the answer says so. read looks for ruled tables only up to 4,000,000 unless this is given. The ruled lines of a title block are looked at up to 64,000,000, or up to this when it is higher, by read and title_block alike; past that both say that they were not looked at",
       "name": "max_page_bytes",
       "required": false,
       "type": "number"
@@ -255,7 +255,7 @@
       "type": "list"
     },
     {
-      "description": "read: the title block's fields with their sources; notes, dimensions, positions, tags, short_texts, title_block_texts, other_fields and labels_without_value, which together hold every text of the sheet; notes_repeated and unsure_texts; cross_refs, the sheets it points to; candidates for a number or a title that no label tells",
+      "description": "read: the title block's fields with their sources; notes, dimensions, positions, tags, short_texts, title_block_texts, other_fields and labels_without_value, which together hold every text of the sheet; notes_repeated and unsure_texts; cross_refs, the sheets it points to: ref_type is reference, continuation, match_line, detail (5/A-501) or number, a number that no word calls a drawing's and that can be a tag; a range such as A-101 THRU A-104 gives its two ends, and its words in raw; candidates for a number or a title that no label tells",
       "name": "drawing",
       "type": "json"
     },
@@ -265,7 +265,7 @@
       "type": "list"
     },
     {
-      "description": "title_block: with drawing_title, revision, scale, date, drawn_by and the rest; 'sources' says how each was read and 'other_values' what else the sheet says for it",
+      "description": "title_block: with drawing_title, revision, scale, date, drawn_by and the rest; 'sources' says how each was read and 'other_values' what else the sheet says for it. A number by PLAN NO or DOCUMENT NO, or a coded one by SHEET, is the drawing's own only where no DRAWING NO stands; else it is in other_values as document_number",
       "name": "drawing_number",
       "type": "string"
     },
@@ -290,7 +290,7 @@
       "type": "list"
     },
     {
-      "description": "read: what of the drawing was not read, and why",
+      "description": "read: what of the drawing was not read, and why; title_block says the same of its page in not_read",
       "name": "errors",
       "type": "list"
     }

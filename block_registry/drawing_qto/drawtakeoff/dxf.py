@@ -70,6 +70,8 @@ class _Walk:
         self.left_out: Counter = Counter()
         self.words: Counter = Counter()
         self.seen = 0
+        #: Which placed block the attributes now given belong to. One that stands inside another has no handle to tell it by.
+        self.placing = 0
         self._names: dict[str, str] = {}
 
     def __iter__(self) -> Iterator[tuple[Any, str, str | None]]:
@@ -87,7 +89,7 @@ class _Walk:
         if entity.dxftype() != "INSERT":
             yield entity, layer, self.name_of(inside[-1]) if inside else None
             return
-        key = entity.dxf.get("name", "")
+        key, mine = entity.dxf.get("name", ""), self.seen
         name = self.name_of(key)
         copies = list(entity.multi_insert()) if entity.mcount > 1 else [entity]
         self.blocks[name, layer] += len(copies)
@@ -104,6 +106,7 @@ class _Walk:
             self.left_out["INSERT", layer, f"block {name!r} holds itself"] += len(copies)
             return
         for attribute in entity.attribs:  # the words a placed block was given: a door's number, a title block's fields
+            self.placing = mine
             yield attribute, layer, name
         for copy in copies:
             try:

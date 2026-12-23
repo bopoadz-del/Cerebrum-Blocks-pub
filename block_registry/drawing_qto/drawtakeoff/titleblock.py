@@ -15,7 +15,15 @@ from . import tables as ruled
 from .cells import GAP, WAYS, Rules, cells_of, follows, frame, joined, one_each, turned, under_headings
 from .checks import Refused
 from .labels import DATE, FIELDS, LABEL, SCALE, Found, Labelled, fields_from_text, inline, settle_sheet_no
-from .pdf import MOST_PAGE_BYTES, PageShapes, Reader, opened, page_of
+from .pdf import (
+    MOST_PAGE_BYTES,
+    MOST_RULE_BYTES,
+    Reader,
+    lift_marks,
+    opened,
+    page_of,
+    ruled_lines,
+)
 from .references import points_on, references
 from .scan import UNSURE
 
@@ -137,7 +145,7 @@ def read_page(written: Any, rules: Rules, tables: list[dict[str, Any]], number_p
     # a label that stands there without a value: what it should say is not written in letters, and another code is not it
     blank = {way.labelled.read[i][1] for way in ways for i in way.labelled.empty if (way.block and _inside(way.cells[i], way.block)) or (
         way.name == "level" and (way.cells[i]["y0"] > 0.85 * height or way.cells[i]["x0"] >= 0.75 * width))}
-    if out["drawing_number"] is None and len(candidates) == 1 and not {"drawing_number", "sheet_no"} & (blank | set(others)):
+    if out["drawing_number"] is None and len(candidates) == 1 and not {"drawing_number", "sheet_no", "document_no"} & (blank | set(others)):
         out["drawing_number"], sources["drawing_number"] = candidates[0], "the only code in the title block"
     for field, shape in (("scale", SCALE), ("date", DATE)):
         printed = {" ".join(m.group(0).split()) for text in texts for m in shape.finditer(text)}
@@ -159,6 +167,8 @@ def read_page(written: Any, rules: Rules, tables: list[dict[str, Any]], number_p
         left = [r for r in runs if r["way"] == way.name and r["id"] not in placed]
         for cell in one_each(left) if way.name == "slant" else cells_of(frame(left, way.name), 1.5, 30.0, way.rules):
             said.add(cell["text"])
+    if "document_no" in labels:
+        labels.setdefault("document_number" if "document_number" in others else "drawing_number", []).extend(labels.pop("document_no"))
     if "sheet_no" in labels:
         labels.setdefault("drawing_number" if fields.get("drawing_number") in [f.value for _, f in used if f.field == "sheet_no"] else "sheet_number", []).extend(
             labels.pop("sheet_no"))
@@ -263,7 +273,7 @@ def _settle(hits: list[tuple[_Way, Found]], width: float, height: float) -> tupl
     by_field: dict[str, list[tuple[_Way, Found]]] = {}
     for way, f in hits:
         by_field.setdefault(f.field, []).append((way, f))
-    sheet_no = by_field.pop("sheet_no", [])
+    sheet_no, document = by_field.pop("sheet_no", []), by_field.pop("document_no", [])
     fields: dict[str, str] = {}
     sources: dict[str, str] = {}
     others: dict[str, list[str]] = {}
@@ -291,6 +301,15 @@ def _settle(hits: list[tuple[_Way, Found]], width: float, height: float) -> tupl
         if more := [v for v in values if v != fields[field]]:
             others.setdefault(field, []).extend(more)
         used += sheet_no
+    if document:
+        values = list(dict.fromkeys(f.value for _, f in document))
+        if "drawing_number" in fields or "drawing_number" in others:
+            others["document_number"] = values
+        elif len(values) == 1:
+            fields["drawing_number"], sources["drawing_number"] = values[0], "label"
+        else:
+            others["drawing_number"] = values
+        used += document
     return fields, sources, others, used
 
 
@@ -405,9 +424,11 @@ def _read_pages(path: str, page: int | None, number_pattern: re.Pattern | None, 
                 unread[number] = written.unread or ("This page is empty." if written.blank else "This page has no text.")
             if not written.runs:
                 continue
-            if sheet.number not in reader.rules:
-                reader.rules[sheet.number] = PageShapes(sheet, max_page_bytes).rules
-            rules = Rules((written.point(a), written.point(b)) for a, b in [*reader.rules[sheet.number], *written.lines])
+            lift_marks(sheet)  # when the words were read before, from another opening of the file, the marks are still on this one
+            ruled_here, unlooked = ruled_lines(sheet, max(max_page_bytes, MOST_RULE_BYTES))
+            if unlooked:
+                unread[number] = (f"{unread[number]} " if number in unread else "") + unlooked
+            rules = Rules((written.point(a), written.point(b)) for a, b in [*ruled_here, *written.lines])
             grids: list[dict[str, Any]] = []
             most = min(max_page_bytes, MOST_TABLE_BYTES) if max_page_bytes == MOST_PAGE_BYTES else max_page_bytes
             if whole and not written.ocr and len(sheet.read_contents() or b"") > most:
@@ -433,16 +454,16 @@ def _shown(page: dict[str, Any]) -> dict[str, Any]:
 
 
 def title_block(path: str, *, page: int = 1, number_pattern: re.Pattern | None = None, discipline_codes: dict[str, str] | None = None,
-                ocr: bool = True, ocr_language: str = "eng") -> dict[str, Any]:
-    """The title block of one sheet."""
-    pages, unread, _ = _read_pages(path, page, number_pattern, discipline_codes or {}, Reader(ocr, ocr_language))
+                ocr: bool = True, ocr_language: str = "eng", max_page_bytes: int = MOST_PAGE_BYTES) -> dict[str, Any]:
+    """The title block of one sheet, as ``read`` gives it."""
+    pages, unread, _ = _read_pages(path, page, number_pattern, discipline_codes or {}, Reader(ocr, ocr_language), max_page_bytes)
     return one_title_block(pages[0], unread.get(page, ""))
 
 
 def one_title_block(page: dict[str, Any], unread: str = "") -> dict[str, Any]:
     sheet = _shown(page)
     found = sum(1 for f in FIELDS if sheet[f] is not None)
-    if not found and not sheet["drawing_number_candidates"]:
+    if not found and not sheet["drawing_number_candidates"] and not sheet["other_values"]:
         raise Refused("No title block was found on the page: no label such as DRAWING NO, TITLE, SCALE or REV has a value there."
                       + (f" {unread}" if unread else ""))
     return {"status": "success", "fields_found": found, **sheet, **({"not_read": unread} if unread else {})}

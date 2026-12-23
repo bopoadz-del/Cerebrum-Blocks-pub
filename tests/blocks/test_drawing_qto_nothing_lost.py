@@ -185,10 +185,101 @@ def test_the_number_of_the_drawing_and_the_number_of_the_sheet_are_told_apart(sh
     ("SEE SHEETS A-101 AND A-102", ["A-101", "A-102"]), ("SEE DWG B-201, B-202 AND B-203", ["B-201", "B-202", "B-203"]), ("REFER TO DRAWINGS C-301 & C-302", ["C-301", "C-302"]),
     ("REFER TO DRG. NO. H-801", ["H-801"]), ("REFER DRG H-802", ["H-802"]), ("SEE DETAIL 5 ON SHEET S-301", ["S-301"]), ("READ WITH STRUCTURAL DRAWINGS S-1 TO S-9", ["S-1", "S-9"]),
     ("AS SHOWN ON DRAWING QT-DWG-ST-7", ["QT-DWG-ST-7"]), ("PLYWOOD SHEETS 12 MM THICK", []), ("DO NOT SCALE FROM THE DRAWINGS. 3 COPIES", []), ("SEE DRAWING 100 MM", []),
+    # pairs and ranges: a range gives its two ends
+    ("SEE DRAWINGS E-101 / E-102", ["E-101", "E-102"]), ("SEE DWG M-7/M-8 FOR PUMPS", ["M-7", "M-8"]), ("REFER TO DRAWINGS A-101 THRU A-104", ["A-101", "A-104"]),
+    ("SEE SHEETS S-101 - S-104", ["S-101", "S-104"]), ("SEE DWGS QT-CV-410 - QT-CV-418", ["QT-CV-410", "QT-CV-418"]), ("SEE DRAWING MVP/ST/0042", ["MVP/ST/0042"]),
+    ("SEE DRAWING A-101 - 2ND FLOOR", ["A-101"]), ("SEE SHEET 5 / 7", ["5"]),
+    # a detail over its sheet, and a number with no word before it that says it is a drawing's
+    ("SEE DETAIL 5/A-501", ["A-501"]), ("DETAILS 2/S-301 AND 3/S-302", ["S-301", "S-302"]), ("SECTION B/S-210", ["S-210"]), ("SEE 12/K-7.02", ["K-7.02"]),
+    ("SEE A-601 FOR SCHEDULE", ["A-601"]), ("REFER TO E-201 THRU E-209 AND P-101", ["E-201", "E-209", "P-101"]), ("FOR CONTINUATION SEE P-101", ["P-101"]), ("CONTINUED ON H204", ["H204"]),
+    # none of these is a sheet
+    ("REFER TO BS-8110 FOR COVER", []), ("SEE ACI-318", []), ("SEE NOTE 5", []), ("SEE M20 BOLTS", []), ("SEE DETAIL 3/4", []), ("SECTION 1/20", []), ("RUNS 2400 / 2500", []),
 ])
 def test_every_sheet_a_note_points_to_is_a_reference(sheet, text, targets):
+    """A pair or a range gave its first sheet only, and a detail or a number without the word DRAWING none."""
     drawing = ask(sheet(lambda page: put(page, (60, 100, text, 8))))["drawing"]
     assert [r["target_drawing"] for r in drawing["cross_refs"]] == targets and drawing["notes"] == [text]
+
+
+def test_a_reference_says_what_told_it(sheet):
+    lines = ["SEE DRAWINGS S-1 THRU S-4", "SEE DETAIL 5/A-501", "SEE A-601 FOR SCHEDULE", "FOR CONTINUATION SEE P-101"]
+    refs = ask(sheet(lambda page: put(page, *((60, 100 + 40 * i, t, 8) for i, t in enumerate(lines)))))["drawing"]["cross_refs"]
+    assert [(r["ref_type"], r["target_drawing"], r["raw"]) for r in refs] == [
+        ("reference", "S-1", "SEE DRAWINGS S-1 THRU S-4"), ("reference", "S-4", "SEE DRAWINGS S-1 THRU S-4"), ("detail", "A-501", "DETAIL 5/A-501"),
+        ("number", "A-601", "SEE A-601"), ("continuation", "P-101", "CONTINUATION SEE P-101")]
+
+
+@pytest.mark.parametrize("lines,number,sheet_number,others", [
+    (["PLAN NO: P-77/3", "REV: A"], "P-77/3", None, {}), (["DOCUMENT NO: QX-00-DR-0042", "REV: A"], "QX-00-DR-0042", None, {}), (["DOC. NUMBER QX-7", "REV: A"], "QX-7", None, {}),
+    (["SHEET: A-101", "REV: A"], "A-101", None, {}), (["SHEET: S4.1", "SCALE: 1:5"], "S4.1", None, {}), (["SHEET: 4", "REV: A"], None, "4", {}),
+    # the drawing's own label goes first, and the other number stands beside it
+    (["DOCUMENT NO: QX-00-DR-0042", "DRAWING NO: A-101"], "A-101", None, {"document_number": ["QX-00-DR-0042"]}),
+    (["DRAWING NO: A-101", "PLAN NO: P-9"], "A-101", None, {"document_number": ["P-9"]}), (["PLAN NO: P-9", "SHEET: 2 OF 3"], "P-9", "2 OF 3", {}),
+    (["PLAN NO: P-9", "DOCUMENT NO: Q-8"], None, None, {"drawing_number": ["P-9", "Q-8"]}),
+])
+def test_the_drawings_number_is_read_by_the_other_words_offices_put_before_it(sheet, lines, number, sheet_number, others):
+    path = sheet(lambda page: put(page, *((640, 500 + 20 * i, t, 7) for i, t in enumerate(lines))))
+    for out in (ask(path)["drawing"], ask(path, action="title_block")):
+        assert (out["drawing_number"], out["sheet_number"], out["other_values"]) == (number, sheet_number, others)
+
+
+def test_a_sheet_that_a_key_plan_names_is_not_this_one(sheet):
+    """SHEET and a number with no colon points at another sheet."""
+    drawing = ask(sheet(lambda page: put(page, (640, 500, "SHEET A-102", 7), (640, 530, "SCALE: 1:50", 7), (640, 550, "REV: A", 7))))["drawing"]
+    assert drawing["sources"].get("drawing_number") != "label"
+
+
+# ---------- a heavy sheet ----------
+def _heavy(page, size):
+    """More drawing instructions than a page that is measured may have: strokes of a hatch, none of them a side of a cell."""
+    strokes = "".join(f"{100 + i % 400} {200 + i % 250} m {103 + i % 400} {202 + i % 250} l S\n" for i in range(1000))
+    xref = page.parent.get_new_xref()
+    page.parent.update_object(xref, "<<>>")
+    page.parent.update_stream(xref, (strokes * (size // len(strokes) + 1)).encode())
+    page.parent.xref_set_key(page.xref, "Contents", f"[{' '.join(f'{x} 0 R' for x in (*page.get_contents(), xref))}]")
+
+
+def _ruled_title(lines):
+    def draw(page):
+        boxes(page, (600, 400, 800, 480), (600, 480, 700, 510), (700, 480, 800, 510), (600, 510, 800, 540))
+        put(page, (604, 408, "TITLE", 5), *((604 + 14 * i, 424 + 22 * i, t, 9) for i, t in enumerate(lines)), (604, 488, "REV", 5), (640, 502, "C", 9), (704, 488, "SCALE", 5),
+            (740, 502, "1:50", 9), (604, 518, "DRAWING NO", 5), (660, 532, "K-204", 9), (60, 100, "ALL CONCRETE TO BE GRADE C40 UNLESS NOTED", 8))
+    return draw
+
+
+TITLES = [["PUMP HOUSE", "GROUND FLOOR", "SETTING OUT"], ["CULVERT", "HEADWALL AND APRON DETAILS"]]
+
+
+@pytest.mark.parametrize("lines", TITLES)
+def test_a_heavy_sheet_has_its_whole_title_block_from_both_actions(sheet, lines):
+    """Over 8 MB of drawing instructions the ruled lines were not read, and lines of the title went without a word."""
+    def draw(page):
+        _ruled_title(lines)(page)
+        _heavy(page, 8_200_000)
+
+    path = sheet(draw)
+    block, whole = ask(path, action="title_block"), ask(path)
+    for out in (block, whole["drawing"]):
+        assert (out["drawing_title"], out["revision"], out["scale"], out["drawing_number"]) == (" ".join(lines), "C", "1:50", "K-204")
+    assert "not_read" not in block and "too many to look for ruled tables" in " ".join(whole["errors"])
+
+
+@pytest.mark.parametrize("limit,said", [(("MOST_RULE_BYTES", 400), "Give a higher max_page_bytes"), (("MOST_RULES", 5), "It has more than 5 level and upright lines")])
+def test_ruled_lines_that_were_not_looked_at_are_named_alike_by_both_actions(sheet, monkeypatch, limit, said):
+    import block_registry.drawing_qto.drawtakeoff.pdf as pdf
+    import block_registry.drawing_qto.drawtakeoff.titleblock as titleblock
+
+    path = sheet(_ruled_title(TITLES[0]))
+    for module in (pdf, titleblock):
+        if hasattr(module, limit[0]):
+            monkeypatch.setattr(module, *limit)
+    given = {"max_page_bytes": 300} if limit[0] == "MOST_RULE_BYTES" else {}
+    block, whole = ask(path, action="title_block", **given), ask(path, **given)
+    assert said in block["not_read"] and "a title of several lines can be cut short" in block["not_read"]
+    assert any(block["not_read"] in e for e in whole["errors"])
+    assert {k: block[k] for k in ("drawing_title", "revision", "scale", "drawing_number")} == {k: whole["drawing"][k] for k in ("drawing_title", "revision", "scale", "drawing_number")}
+    if given:
+        assert ask(path, action="title_block", max_page_bytes=10_000_000)["drawing_title"] == " ".join(TITLES[0])
 
 
 # ---------- whose name and which title ----------
@@ -375,6 +466,88 @@ def test_a_dxf_gives_its_notes_and_its_title_block_too(dxf, draw):
     if draw is _in_attributes:
         assert drawing["other_fields"] == {"OFFICE_REF": "77/3"} and drawing["sources"]["drawing_number"] == "attribute" and drawing["title_block_texts"] == ["1:100 @ A1"]
     assert ask(path, action="title_block")["drawing_number"] == "A-101"
+
+
+FIELDS_OF_A = {"DRAWING_NO": "A-101", "TITLE": "PUMP HOUSE", "REV": "B"}
+WORDS = ["NOTE 1: CONCRETE GRADE C40/50", "ALL REBAR B500B"]
+
+
+@pytest.mark.parametrize("depth", [0, 1, 2])
+@pytest.mark.parametrize("given,words", [(FIELDS_OF_A, WORDS), ({"DOCUMENT_NO": "QX-7", "REV": "3", "SHEET": "2 OF 9"}, ["KEEP CLEAR OF THE MAIN", "LEVELS IN METRES"])])
+def test_the_notes_are_kept_however_deep_the_title_block_stands(dxf, depth, given, words):
+    """A title block inside another block: its attributes had no owner, nor had the notes, and the notes went with them."""
+    def draw(doc, space):
+        title = doc.blocks.new("TITLE")
+        for i, tag in enumerate(given):
+            title.add_attdef(tag, (0, i * 5), height=2)
+        door = doc.blocks.new("DOOR")
+        door.add_attdef("NUM", (0, 0), height=0.2)
+        holder = space
+        for n in range(depth):
+            inner = doc.blocks.new(f"FRAME{n}")
+            holder.add_blockref(f"FRAME{n}", (0, 0))
+            holder = inner
+        holder.add_blockref("TITLE", (600, 10)).add_auto_attribs(given)
+        for i in range(2):
+            holder.add_blockref("DOOR", (i * 30, 60)).add_auto_attribs({"NUM": f"D-{i}01"})
+        for i, text in enumerate(words):
+            space.add_text(text, height=2, dxfattribs={"insert": (100, 100 - 20 * i)})
+            holder.add_text(f"{text} AND BELOW", height=2, dxfattribs={"insert": (300, 100 - 20 * i)})
+
+    path = dxf(draw)
+    drawing = ask(path)["drawing"]
+    assert sorted(drawing["notes"]) == sorted([*words, *(f"{t} AND BELOW" for t in words)]) and drawing["tags"] == {"D-001": 1, "D-101": 1}
+    assert drawing["drawing_number"] == next(iter(given.values())) and drawing["revision"] == given["REV"] and drawing["sheet_number"] == given.get("SHEET")
+    assert ask(path, action="title_block")["drawing_number"] == drawing["drawing_number"]
+
+
+def test_two_title_blocks_in_their_frames_do_not_share_their_fields(dxf):
+    """Each had no owner, so the second sheet's scale filled the first one's gap."""
+    def draw(doc, space):
+        for n, given in enumerate(({"DRAWING_NO": "A-101", "REV": "B"}, {"DRAWING_NO": "A-102", "REV": "C", "OFFICE_REF": "77/3"})):
+            title, frame = doc.blocks.new(f"TITLE{n}"), doc.blocks.new(f"FRAME{n}")
+            for i, tag in enumerate(given):
+                title.add_attdef(tag, (0, i * 5), height=2)
+            frame.add_blockref(f"TITLE{n}", (10, 10)).add_auto_attribs(given)
+            space.add_blockref(f"FRAME{n}", (n * 500, 0))
+
+    from block_registry.drawing_qto.drawtakeoff import dxf as reader
+
+    walk = reader._Walk(ezdxf.readfile(dxf(draw)))
+    held = {}
+    for entity, _, _ in walk:
+        if entity.dxftype() == "ATTRIB":
+            held.setdefault(walk.placing, []).append(entity.dxf.text)
+    assert sorted(held.values()) == [["A-101", "B"], ["A-102", "C", "77/3"]]
+
+
+def _with_table(path, rows):
+    """A table as AutoCAD writes it, each cell with the codes of its letters. ezdxf reads such tables and does not write them."""
+    tags = [(0, "ACAD_TABLE"), (5, "FFF1"), (100, "AcDbEntity"), (8, "0"), (100, "AcDbBlockReference"), (2, "*T1"), (10, 0.0), (20, 0.0), (30, 0.0), (100, "AcDbTable"),
+            (91, len(rows)), (92, len(rows[0]))]
+    for cell in (c for row in rows for c in row):
+        tags += [(171, 1), (301, "CELL_VALUE"), (302, cell)]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = lines.index("ENTITIES")
+    end = next(i for i in range(start, len(lines)) if lines[i] == "ENDSEC") - 1
+    path.write_text("\n".join([*lines[:end], *(str(v) for tag in tags for v in tag), *lines[end:], ""]), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("cells,said", [
+    ([[r"{\fCalibri|b1|i0|c0;BAR MARK}", r"{\fCalibri|b1|i0|c0;SIZE}"], [r"\A1;{\H0.7x;\C1;B-01}", r"%%c16"]], [["BAR MARK", "SIZE"], ["B-01", "\u00d816"]]),
+    ([[r"\pxqc;{\W0.8;DOOR\PTYPE}", "WIDTH"], ["D1", r"900\~mm"], ["D2", r"{\LFIRE} RATED"]], [["DOOR TYPE", "WIDTH"], ["D1", "900 mm"], ["D2", "FIRE RATED"]]),
+])
+def test_the_cells_of_a_dxf_table_are_words_without_the_codes_of_their_letters(dxf, cells, said):
+    path = _with_table(dxf(lambda doc, space: space.add_line((0, 0), (5, 0))), cells)
+    for table in (ask(path)["tables"][0], ask(path, action="tables")["tables"][0]):
+        assert [table["header"], *table["rows"]] == said
+
+
+def test_a_note_with_a_blank_that_does_not_break_has_a_blank(dxf):
+    path = dxf(lambda doc, space: space.add_mtext(r"COVER 40\~mm\PLAPS 50\~DIAMETERS", dxfattribs={"insert": (0, 0), "char_height": 1}))
+    notes = " | ".join(ask(path)["drawing"]["notes"])
+    assert "COVER 40 mm" in notes and "LAPS 50 DIAMETERS" in notes
 
 
 def test_the_words_of_a_dxf_are_given_also_when_its_sizes_cannot_be_told(dxf):
