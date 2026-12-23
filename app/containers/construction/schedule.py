@@ -392,7 +392,7 @@ class ConstructionScheduleMixin:
         delay_days = round(abs(variance) / 0.5) if variance < -2 else 0
 
         activity_summary = []
-        for act in activities[:20]:
+        for act in activities:
             act_actual = float(act.get("actual_percent", 0))
             act_planned = float(act.get("planned_percent", 0))
             activity_summary.append({
@@ -504,7 +504,7 @@ class ConstructionScheduleMixin:
             "defects_liability_period_months": defects_liability_months,
             "total_systems": len(warranty_register),
             "warranty_register": warranty_register,
-            "maintenance_schedule": maintenance_tasks[:50],
+            "maintenance_schedule": maintenance_tasks,
             "early_expiries": [
                 w for w in warranty_register if w["warranty_months"] <= 12
             ],
@@ -722,6 +722,7 @@ class ConstructionScheduleMixin:
             },
             "by_trade": self._breakdown_by_trade(histogram_data) if trade_breakdown else None,
             "weekly_histogram": histogram_data[:52] if not p.get("full_data") else histogram_data,
+            "weeks_listed": len(histogram_data) if p.get("full_data") else min(52, len(histogram_data)),
             "peak_periods": peaks,
             "resource_conflicts": conflicts,
             "leveling_opportunities": optimizations,

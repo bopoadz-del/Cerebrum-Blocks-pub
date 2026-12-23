@@ -117,7 +117,9 @@ def _run_here(command: list[str], code: str, suffix: str, timeout: int) -> Dict:
         return {
             "status": "success" if proc.returncode == 0 else "error",
             "output": stdout[:_MAX_OUTPUT],
+            "output_cut_short": len(stdout) > _MAX_OUTPUT,
             "stderr": stderr[:2000] or None,
+            "stderr_cut_short": len(stderr) > 2000,
             "exit_code": proc.returncode,
             "execution_time_ms": int((time.monotonic() - start) * 1000),
             "error": None if proc.returncode == 0 else stderr[-2000:].strip() or f"the program ended with exit code {proc.returncode}",

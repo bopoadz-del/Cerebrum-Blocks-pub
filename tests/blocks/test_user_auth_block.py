@@ -597,6 +597,44 @@ def test_other_wrong_input(accounts, refused):
     assert [p["email"] for p in accounts.people(limit=1, offset=1)] == [BEN[0]]
 
 
+@pytest.mark.parametrize("asked,pages", [({}, [100, 30]), ({"limit": 50}, [50, 50, 30]), ({"limit": 65}, [65, 65]), ({"limit": 500}, [130])])
+def test_a_page_of_people_says_how_many_there_are_and_where_the_next_one_starts(accounts, block, asked, pages):
+    """Of 130 people 100 came back, with a count of 100 and not a word of the others."""
+    with accounts.engine.begin() as c:
+        for n in range(128):  # as register saves them, without 128 hashes
+            c.execute(text("INSERT INTO auth_people SELECT :id, customer, :email, name, role, password_hash, made_at, confirmed, blocked, NULL, NULL, 0 "
+                           "FROM auth_people WHERE email = :of"), {"id": f"id{n}", "email": f"p{n:03}@example.com", "of": ANA[0]})
+    seen, offset, sizes = [], 0, []
+    while offset is not None:
+        answer = block.act(accounts, "people", {**asked, **({"offset": offset} if offset else {})})
+        assert answer["total"] == 130 and answer["count"] == len(answer["people"])
+        sizes.append(answer["count"])
+        seen += [p["email"] for p in answer["people"]]
+        offset = answer["next_offset"]
+    assert sizes == pages and len(set(seen)) == 130
+    assert len(accounts.people()) == 130  # the list itself is whole when no limit is asked
+    past = block.act(accounts, "people", {"offset": 130})
+    assert (past["people"], past["total"], past["next_offset"]) == ([], 130, None)
+
+
+@pytest.mark.parametrize("one,other", [("jos\u00e9@example.com", "jose\u0301@example.com"), ("JOSE\u0301@Example.com", "jos\u00e9@example.com"),
+                                       ("a@b\u00fccher.example", "a@bu\u0308cher.example"), ("\u1ea1@example.com", "a\u0323@example.com")])
+def test_one_address_typed_in_two_forms_is_one_account(accounts, refused, one, other):
+    accounts.register(one, NEW)
+    assert refused(accounts.register, other, "yet another phrase").code == "email already registered"
+    assert accounts.sign_in(other, NEW)["access_token"] and accounts.person(other)["id"] == accounts.person(one)["id"]
+    assert accounts.start_reset(other)["token"]
+
+
+def test_an_account_saved_in_the_other_form_is_still_found(accounts, refused):
+    accounts.register("zoe\u0308@example.com", NEW)
+    with accounts.engine.begin() as c:
+        c.execute(text("UPDATE auth_people SET email = :old WHERE email = :new"), {"old": "zoe\u0308@example.com", "new": "zo\u00eb@example.com"})
+    for form in ("zoe\u0308@example.com", "zo\u00eb@example.com"):
+        assert accounts.sign_in(form, NEW)["access_token"]
+        assert refused(accounts.register, form, NEW).code == "email already registered"
+
+
 @pytest.fixture(params=["run", "class"])
 def ask(request, block, accounts, setting, quick_store, monkeypatch):
     if request.param == "run":

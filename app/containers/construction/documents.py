@@ -512,7 +512,7 @@ class ConstructionDocumentsMixin:
         violations = []
         compliant_items = []
     
-        for photo_path in photos[:10]:
+        for photo_path in photos:
             analysis = await self._analyze_safety_photo(photo_path, audit_type)
         
             if analysis.get("hazards_detected", 0) > 0:
@@ -536,7 +536,7 @@ class ConstructionDocumentsMixin:
             "photos_analyzed": len(photos),
             "violations_found": len(violations),
             "severity_breakdown": severity_counts,
-            "violations": violations[:20],
+            "violations": violations,
             "compliant_items": compliant_items,
             "overall_compliance": "fail" if severity_counts["critical"] > 0 else "pass with observations" if severity_counts["major"] > 0 else "pass",
             "recommendations": self._generate_safety_recommendations(violations)
@@ -621,7 +621,7 @@ class ConstructionDocumentsMixin:
                     (1 - len(deviations) / max(len(deviations) + 20, 1)) * 100, 1
                 ),
             },
-            "deviations": deviations[:50],
+            "deviations": deviations,
             "critical_items": critical,
             "recommendations": (
                 ["Halt work on affected areas — critical deviations require structural engineer review"]
@@ -776,7 +776,7 @@ class ConstructionDocumentsMixin:
                 pass
 
         quantity_pattern = r'\b(\d+)\s*(?:no|nos|nr|ea|each)?\.?\s*([A-Z][A-Za-z\s]+)'
-        for match in re.finditer(quantity_pattern, text[:2000]):
+        for match in re.finditer(quantity_pattern, text):
             qty = int(match.group(1))
             item = match.group(2).strip()[:50]
             if len(item) > 3:
@@ -788,7 +788,7 @@ class ConstructionDocumentsMixin:
                     "raw": match.group(0)
                 })
 
-        return measurements[:50]
+        return measurements
     async def _detect_risks_from_drawing(self, result: Dict) -> List[Dict]:
         risks = []
 
@@ -899,6 +899,7 @@ class ConstructionDocumentsMixin:
 
         by_discipline = self._group_clashes_by_discipline(clashes)
         clash_ratio = found / total_elements if total_elements else 0
+        listed = clashes if p.get("full_report") else clashes[:100]  # the first hundred; clash_summary says so
 
         return {
             "status": "success",
@@ -911,11 +912,12 @@ class ConstructionDocumentsMixin:
             "clash_summary": {
                 "total_clashes": found,
                 "listed_in_part": partly,
+                "clashes_listed": len(listed),
                 "warnings": len([c for c in clashes if c["severity"] == "warning"]),
                 "clash_ratio_percent": round(clash_ratio * 100, 2),
                 "detection_method": detection_method,
             },
-            "clashes": clashes[:100] if not p.get("full_report") else clashes,
+            "clashes": listed,
             "by_discipline": by_discipline,
             "coordination_meeting_agenda": self._generate_coordination_agenda(clashes),
         }
@@ -1047,6 +1049,8 @@ class ConstructionDocumentsMixin:
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "data_summary": {
                 "elements_to_sync": len(operations),
+                "operations_listed": len(operations) if p.get("full_details") else min(50, len(operations)),
+                "api_payloads_listed": len(api_payloads) if p.get("include_payloads") else min(10, len(api_payloads)),
                 "data_points": sum(len(op.get("properties", [])) for op in operations),
                 "geometry_updates": len([op for op in operations if op.get("type") == "geometry"]),
                 "property_updates": len([op for op in operations if op.get("type") == "property"]),
@@ -1351,7 +1355,7 @@ class ConstructionDocumentsMixin:
         # Pull risks/requirements from document_engine if present
         risks_raw = engine_result.get("risks", []) if isinstance(engine_result, dict) else []
         risks = []
-        for r in risks_raw[:20]:
+        for r in risks_raw:
             if isinstance(r, dict):
                 risks.append({
                     "description": r.get("description") or r.get("title") or str(r)[:120],
@@ -1373,7 +1377,7 @@ class ConstructionDocumentsMixin:
             # instead of rendering an empty "BOQ loaded" panel.
             "boq_extract_error": boq_extract_error,
             "risks": risks,
-            "specifications": [r for r in requirements if isinstance(r, dict)][:50],
+            "specifications": [r for r in requirements if isinstance(r, dict)],
             "equipment_specs": equipment_specs,
             "title": None,
             "project": None,

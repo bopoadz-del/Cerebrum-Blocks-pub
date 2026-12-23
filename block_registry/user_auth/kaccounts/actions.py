@@ -38,7 +38,7 @@ ACTIONS: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
     "block": ("block", ("user",), ()),
     "unblock": ("unblock", ("user",), ()),
     "set_role": ("set_role", ("user", "role"), ()),
-    "people": ("people", (), ("limit", "offset")),
+    "people": ("page_of_people", (), ("limit", "offset")),
 }
 
 

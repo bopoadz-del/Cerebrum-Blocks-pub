@@ -5,13 +5,14 @@ from __future__ import annotations
 import os
 import secrets
 import time
+import unicodedata
 import uuid
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
-from sqlalchemy import Engine, delete, select, update
+from sqlalchemy import Engine, Select, delete, func, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
@@ -104,6 +105,8 @@ class Accounts:
         }
         try:
             with connected(self.engine, writing=True) as c:
+                if c.execute(self._with_email(email)).first() is not None:
+                    raise Refused(say.TAKEN, "this email has an account already")
                 c.execute(PEOPLE.insert().values(row))
         except IntegrityError:
             raise Refused(say.TAKEN, "this email has an account already") from None
@@ -114,14 +117,24 @@ class Accounts:
         with connected(self.engine) as c:
             return _public(self._find(c, user))
 
-    def people(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
-        """The people by email, ``limit`` at a time."""
+    def people(self, limit: int | None = None, offset: int = 0) -> list[dict[str, Any]]:
+        """The people by email: all of them, or ``limit`` of them after the first ``offset``."""
         for what, value, low in (("limit", limit, 1), ("offset", offset, 0)):
-            if isinstance(value, bool) or not isinstance(value, int) or not low <= value < 2**31:
+            if not (what == "limit" and value is None) and (isinstance(value, bool) or not isinstance(value, int) or not low <= value < 2**31):
                 raise Refused(say.BAD_INPUT, f"{what} must be a whole number, {low} or more")
-        asked = select(PEOPLE).where(PEOPLE.c.customer == self.customer).order_by(PEOPLE.c.email).limit(limit).offset(offset)
+        asked = select(PEOPLE).where(PEOPLE.c.customer == self.customer).order_by(PEOPLE.c.email, PEOPLE.c.id)
+        if limit is not None or offset:
+            asked = asked.limit(2**31 if limit is None else limit).offset(offset)
         with connected(self.engine) as c:
             return [_public(row) for row in c.execute(asked)]
+
+    def page_of_people(self, limit: int = 100, offset: int = 0) -> dict[str, Any]:
+        """``limit`` of the people, how many there are (``total``), and where the next page starts: ``next_offset``, None after the last."""
+        people = self.people(limit, offset)
+        with connected(self.engine) as c:
+            total = c.execute(select(func.count()).select_from(PEOPLE).where(PEOPLE.c.customer == self.customer)).scalar_one()
+        seen = offset + len(people)
+        return {"people": people, "count": len(people), "total": total, "next_offset": seen if people and seen < total else None}
 
     def set_role(self, user: str, role: str) -> dict[str, Any]:
         """Give a person another of the product's roles. It holds from their next call."""
@@ -155,13 +168,18 @@ class Accounts:
             raise Refused(say.BAD_INPUT, f"{role!r} is not a role here: use one of {', '.join(self.roles)}")
         return role
 
+    def _with_email(self, email: str) -> Select[Any]:
+        """The account of an address. One saved before addresses were brought to one form (see ``_email``) is found as well."""
+        saved_as = {email, unicodedata.normalize("NFD", email)}
+        return select(PEOPLE).where(PEOPLE.c.customer == self.customer, PEOPLE.c.email.in_(sorted(saved_as))).order_by(PEOPLE.c.email != email).limit(1)
+
     def _find(self, c: Connection, user: Any, hold: bool = False) -> Any:
         """The person's row. A change holds it first (``hold``), before anything else of that person: so changes to one
         person come one after the other, each seeing what the last one left, and never wait for each other in a ring."""
         if not isinstance(user, str) or not user.strip():
             raise Refused(say.BAD_INPUT, "which person is missing: give an id or an email, as text")
-        column, value = (PEOPLE.c.email, _email(user)) if "@" in user else (PEOPLE.c.id, _plain(user, "the person's id"))
-        asked = select(PEOPLE).where(PEOPLE.c.customer == self.customer, column == value)
+        asked = self._with_email(_email(user)) if "@" in user else select(PEOPLE).where(
+            PEOPLE.c.customer == self.customer, PEOPLE.c.id == _plain(user, "the person's id"))
         row = c.execute(asked.with_for_update(key_share=True) if hold else asked).first()
         if row is None:
             raise Refused(say.UNKNOWN, "there is no such person here")
@@ -180,7 +198,7 @@ class Accounts:
         if not isinstance(device, str):
             raise Refused(say.BAD_INPUT, "device must be text")
         with connected(self.engine) as c:
-            row = c.execute(select(PEOPLE).where(PEOPLE.c.customer == self.customer, PEOPLE.c.email == email)).first()
+            row = c.execute(self._with_email(email)).first()
         self._prove(email, row, password, code)
         if row.blocked:
             raise Refused(say.BLOCKED, "this account is blocked")
@@ -406,8 +424,7 @@ class Accounts:
     def _link(self, email: Any, purpose: str) -> dict[str, Any]:
         email = _email(email)
         with connected(self.engine, writing=True) as c:
-            asked = select(PEOPLE).where(PEOPLE.c.customer == self.customer, PEOPLE.c.email == email)
-            row = c.execute(asked.with_for_update(key_share=True)).first()  # of two at once the second takes the first one's link away
+            row = c.execute(self._with_email(email).with_for_update(key_share=True)).first()  # of two at once the second takes the first one's link away
             if row is None or row.blocked or (purpose == CONFIRM and row.confirmed):
                 return {"email": email, "token": None}
             token = secrets.token_urlsafe(32)
@@ -491,9 +508,10 @@ def _signing_secret(secret: Any) -> str:
 
 
 def _email(email: Any) -> str:
+    """The address in one form: small letters, and an accented letter as one character (NFC), however it was typed."""
     if not isinstance(email, str) or not email.strip():
         raise Refused(say.BAD_INPUT, "an email is required")
-    email = email.strip().lower()
+    email = unicodedata.normalize("NFC", unicodedata.normalize("NFC", email).strip().lower())
     before, _, after = email.partition("@")
     if not before or not after or "@" in after or " " in email or len(email) > 254 or not email.isprintable():
         raise Refused(say.BAD_INPUT, "this is not an email address")

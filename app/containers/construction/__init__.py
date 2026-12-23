@@ -88,15 +88,15 @@ class ConstructionContainer(
     def _process_drawing_page(self, page, page_num: int, pre_extracted_text: str = "") -> Dict:
         # Use pre-extracted text if available, otherwise extract from page
         if pre_extracted_text:
-            raw_text = pre_extracted_text[:8000]  # Use provided text
+            raw_text = pre_extracted_text  # Use provided text
             text_dict = None  # No dict structure available from pre-extracted
         else:
             text_dict = page.get_text("dict")
-            raw_text = page.get_text()[:8000]
+            raw_text = page.get_text()
     
         return {
             "page_number": page_num + 1,
-            "raw_text": raw_text[:8000],
+            "raw_text": raw_text,
             "measurements": self._extract_measurements_advanced(raw_text, text_dict or {}),
             "tables": self._extract_tables_advanced(page),
             "annotations": self._extract_annotations(page),
@@ -169,7 +169,7 @@ class ConstructionContainer(
                     "status": "success",
                     "file_name": Path(file_path).name,
                     "source": "ocr",
-                    "text": text[:2000],
+                    "text": text,
                     "measurements": measurements,
                     "specifications": specs,
                 }
@@ -232,7 +232,7 @@ class ConstructionContainer(
                     "category": self._categorize_obligation(snippet),
                     "priority": self._assess_obligation_priority(snippet),
                 })
-        return obligations[:20]
+        return obligations
     def _categorize_obligation(self, text: str) -> str:
         if any(w in text.lower() for w in ["safety", "health", "protect"]):
             return "safety"
@@ -881,7 +881,7 @@ class ConstructionContainer(
             parts.append(f"  - {trade}: {count}")
         parts.append("")
         parts.append("WORK COMPLETED:")
-        for act in activities[:5]:
+        for act in activities:
             parts.append(f"• {act['description']} at {act.get('location', 'site')}")
         if not activities:
             parts.append("• General site activities ongoing")
@@ -1043,7 +1043,7 @@ class ConstructionContainer(
 
     Key Events:
     """
-        for i, event in enumerate(events[:5], 1):
+        for i, event in enumerate(events, 1):
             exec_summary += f"{i}. {event.get('description', 'Unknown event')} ({event.get('delay_days', 0)} days)\n"
     
         full_narrative = f"""BACKGROUND
@@ -1230,9 +1230,9 @@ class ConstructionContainer(
             "baseline_critical_count": len(baseline_critical_ids),
             "updated_critical_count": len(updated_critical_ids),
             "critical_path_unchanged": len(removed) == 0 and len(added) == 0,
-            "newly_critical": added[:50],
-            "no_longer_critical": removed[:50],
-            "unchanged_critical": unchanged[:50],
+            "newly_critical": added,
+            "no_longer_critical": removed,
+            "unchanged_critical": unchanged,
         }
     def _parse_event_date(self, val):
         """Parse a delay-event date string into a ``date`` object, or None."""
@@ -1395,7 +1395,7 @@ class ConstructionContainer(
         checks["completeness_score"] = (checks["with_geometry"] / len(elements) * 100) if elements else 0
         return checks
     def _generate_api_payloads(self, operations: List[Dict], platform: str) -> List[Dict]:
-        return [{"platform": platform, "operation": op} for op in operations[:5]]
+        return [{"platform": platform, "operation": op} for op in operations]
     def _generate_sync_recommendations(self, quality: Dict, platform: str) -> List[str]:
         recs = []
         if quality.get("duplicate_ids", 0) > 0:

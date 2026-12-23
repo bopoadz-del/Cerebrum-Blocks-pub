@@ -177,13 +177,13 @@
       "type": "string"
     },
     {
-      "description": "For people: how many at most",
+      "description": "For people: how many at most; 100 when it is not given",
       "name": "limit",
       "required": false,
       "type": "number"
     },
     {
-      "description": "For people: how many to pass over",
+      "description": "For people: how many to pass over; next_offset of the answer gives the next page",
       "name": "offset",
       "required": false,
       "type": "number"
@@ -290,10 +290,28 @@
       "type": "list"
     },
     {
-      "description": "The people",
+      "description": "The people, by email: as many as limit, after the first offset",
       "name": "people",
       "required": false,
       "type": "list"
+    },
+    {
+      "description": "How many people or sessions this answer holds",
+      "name": "count",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "For people: how many there are in all",
+      "name": "total",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "For people: the offset of the next page; null after the last one",
+      "name": "next_offset",
+      "required": false,
+      "type": "number"
     },
     {
       "description": "How many sessions ended",
