@@ -1,98 +1,125 @@
 """Historical benchmark block — lightweight, extensible unit-rate source.
 
-Provides plausible, clearly-labeled construction unit rates for common items
-(concrete, steel, formwork, etc.) with regional location factors. The block
-is intentionally simple: no drifting hardcoded RS-Means snapshot, no ML model.
-Rates can be overridden per-item via the learning_engine / record action so
-the platform accumulates real project data over time.
+Indicative unit rates for common construction items, each with what it covers
+(``basis``: the material alone, supplied and fixed, or plant and labour only),
+so that rates of different kinds are never added up unseen. The figures are
+general knowledge and come from no publication; every answer says so.
+
+A rate is given for a place only with a location factor from a table the
+operator supplies, whose row names its published source. Without one the answer
+says that no factor is known and gives no figure. Real project data is kept
+through the ``record`` action (learning_engine).
 """
 
 import json
 import math
+import re
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.universal_base import UniversalBlock
 
 
-# Base USD rates for frequently-estimated construction items.
-# These are deliberately conservative US-national/industry-average figures;
-# the response flags them as estimates and recommends supplier quotes.
+#: What a rate covers, said with every figure so that rates of different bases are not added up blindly.
+_BASIS_NOTE: Dict[str, str] = {
+    "material": "supply only — placing/fixing labour NOT included",
+    "all_in": "supply-and-fix (material + labour) in place",
+    "plant_labour": "plant + labour only — no material",
+}
+
+# Base USD rates for frequently-estimated construction items: indicative
+# general-knowledge figures, not a priced rate book and from no publication.
 _BASE_RATES: Dict[str, Dict[str, Any]] = {
     "concrete": {
         "unit": "m3",
         "base_usd": 150.0,
-        "note": "Ready-mix concrete, typical 30 MPa.",
+        "basis": "material",
+        "note": "Ready-mix concrete supply, typical 30 MPa (excl. place/pour/finish).",
     },
     "ready-mix concrete": {
         "unit": "m3",
         "base_usd": 150.0,
-        "note": "Ready-mix concrete, typical 30 MPa.",
+        "basis": "material",
+        "note": "Ready-mix concrete supply, typical 30 MPa (excl. place/pour/finish).",
     },
     "steel": {
         "unit": "kg",
         "base_usd": 1.0,
-        "note": "Reinforcing steel / rebar.",
+        "basis": "material",
+        "note": "Reinforcing steel / rebar supply (excl. cut/bend/fix).",
     },
     "rebar": {
         "unit": "kg",
         "base_usd": 1.0,
-        "note": "Reinforcing steel / rebar.",
+        "basis": "material",
+        "note": "Reinforcing steel / rebar supply (excl. cut/bend/fix).",
     },
     "reinforcing steel": {
         "unit": "kg",
         "base_usd": 1.0,
-        "note": "Reinforcing steel / rebar.",
+        "basis": "material",
+        "note": "Reinforcing steel / rebar supply (excl. cut/bend/fix).",
     },
     "formwork": {
         "unit": "m2",
         "base_usd": 35.0,
-        "note": "Traditional formwork, including labor for erection/stripping.",
+        "basis": "all_in",
+        "note": "Traditional formwork, incl. labour for erection/stripping.",
     },
     "structural steel": {
         "unit": "kg",
         "base_usd": 2.5,
-        "note": "Fabricated structural steel sections.",
+        "basis": "material",
+        "note": "Fabricated structural steel sections supply (excl. erection).",
     },
     "blockwork": {
         "unit": "m2",
         "base_usd": 45.0,
-        "note": "Concrete masonry unit blockwork.",
+        "basis": "all_in",
+        "note": "Concrete masonry unit blockwork, supply and lay.",
     },
     "plaster": {
         "unit": "m2",
         "base_usd": 18.0,
-        "note": "Internal plaster finish.",
+        "basis": "all_in",
+        "note": "Internal plaster finish, applied.",
     },
     "paint": {
         "unit": "m2",
         "base_usd": 12.0,
-        "note": "Emulsion paint, two coats.",
+        "basis": "all_in",
+        "note": "Emulsion paint, two coats, applied.",
     },
     "tiles": {
         "unit": "m2",
         "base_usd": 60.0,
-        "note": "Ceramic floor/wall tiles including fixing.",
+        "basis": "all_in",
+        "note": "Ceramic floor/wall tiles, incl. fixing.",
     },
     "excavation": {
         "unit": "m3",
         "base_usd": 15.0,
-        "note": "Bulk excavation, machine.",
+        "basis": "plant_labour",
+        "note": "Bulk excavation, machine (plant + operator).",
     },
     "backfill": {
         "unit": "m3",
         "base_usd": 20.0,
+        "basis": "all_in",
         "note": "Imported granular backfill and compaction.",
     },
     "asphalt": {
         "unit": "m2",
         "base_usd": 40.0,
-        "note": "Asphalt paving, 50 mm.",
+        "basis": "all_in",
+        "note": "Asphalt paving, 50 mm, laid.",
     },
     "earthworks": {
         "unit": "m3",
         "base_usd": 15.0,
-        "note": "Bulk earthworks.",
+        "basis": "plant_labour",
+        "note": "Bulk earthworks (plant + labour).",
     },
 }
 
@@ -158,44 +185,61 @@ def _normalize(text: str) -> str:
     )
 
 
-def _match_item(name: str) -> Optional[str]:
-    norm = _normalize(name)
-    # Exact key match first.
-    if norm in _BASE_RATES:
-        return norm
-    # Substring match: item name contains a known key.
-    for key in _BASE_RATES:
-        if key in norm or norm in key:
-            return key
-    return None
+def _match_item(name: str) -> Tuple[Optional[str], List[str]]:
+    """(the rate the item's words name, or None; the rates between which its words leave the choice open).
+
+    Every word of the rate's name stands in the item ("concrete_slab" is concrete), and the name with the most words
+    wins: "fabricated structural steel" is structural steel and not rebar. An item that names two different things
+    ("concrete formwork") is left to the caller.
+    """
+    words = set(re.findall(r"[^\W_]+", name.lower()))
+    words |= {f"{word}s" for word in words} | {word.removesuffix("ing") for word in words}  # tile, painting
+    named = {key: re.findall(r"[^\W_]+", key) for key in _BASE_RATES}
+    held = [key for key, parts in named.items() if all(part in words for part in parts)]
+    longest = [key for key in held if len(named[key]) == max(len(named[k]) for k in held)]
+    if len({json.dumps(_BASE_RATES[key], sort_keys=True) for key in longest}) > 1:
+        return None, longest
+    return (longest[0] if longest else None), []
 
 
-def _project_factor(project_type: str) -> float:
-    return _PROJECT_TYPE_FACTORS.get(_normalize(project_type), 1.0)
+def _location_note(location: Optional[str]) -> str:
+    """What the answer says when no location factor is known."""
+    given = f"No location factor is known for {location!r}" if location else "No location was given, so no location factor is known"
+    return f"{given}: no rate is given. Take a supplier's quote, or supply a table of published location factors."
 
 
 class HistoricalBenchmarkBlock(UniversalBlock):
     name = "historical_benchmark"
     version = "1.0.0"
-    description = "Lightweight construction unit-rate benchmark source with regional factors"
+    description = "Indicative construction unit rates, each with what it covers; a place is priced only with a sourced location factor"
     layer = 2
     tags = ["construction", "cost", "benchmark", "unit-rates"]
     requires = []
 
     default_config = {
-        "confidence": "medium",
-        "source_note": "Fallback static rate book — validate with supplier quotes.",
+        "confidence": "low",
+        "source_note": "Indicative general-knowledge rates, from no publication — a day-one fallback. Replace with your project "
+                       "rates / supplier quotes for pricing.",
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        action = params.get("action") or input_data.get("action") if isinstance(input_data, dict) else None
+        if isinstance(input_data, str) and not input_data.lstrip().startswith("{"):
+            input_data = {"item": input_data}
+        input_data, refusal = self.input_object(input_data, "give {'item': 'concrete', 'location': ...}")
+        if refusal:
+            return {"status": "error", "error": refusal}
+        action = params.get("action") or input_data.get("action") or "lookup"
+        if action not in ("lookup", "record"):
+            return {"status": "error", "error": f"Unknown action: {action}. Use: lookup, record"}
 
-        if action == "record" and isinstance(input_data, dict):
+        if action == "record":
             # Delegate to the learning engine's real correction path — a
             # recorded sample must actually land in the credibility ledger,
             # not return a vacuous success.
             correction = input_data.get("correction_data") or {}
+            if not isinstance(correction, dict):
+                return {"status": "error", "action": "record", "error": "correction_data must be a record"}
             formula_id = (
                 correction.get("formula_id")
                 or input_data.get("formula_id")
@@ -210,6 +254,13 @@ class HistoricalBenchmarkBlock(UniversalBlock):
                     "error": "record requires correction_data or "
                              "formula_id + predicted + actual",
                 }
+            for name, value in (("predicted", predicted), ("actual", actual)):
+                try:
+                    fine = not isinstance(value, bool) and math.isfinite(float(value))
+                except (TypeError, ValueError):
+                    fine = False
+                if not fine:
+                    return {"status": "error", "action": "record", "error": f"{name} must be a number, not {value!r}"}
             try:
                 from app.blocks.learning_engine import LearningEngineBlock
 
@@ -234,12 +285,23 @@ class HistoricalBenchmarkBlock(UniversalBlock):
                              f"{type(exc).__name__}: {exc}",
                 }
 
-        item = params.get("item") or (input_data.get("item") if isinstance(input_data, dict) else "")
-        unit = params.get("unit") or (input_data.get("unit") if isinstance(input_data, dict) else "")
-        location = params.get("location") or (input_data.get("location") if isinstance(input_data, dict) else "US National Average")
-        project_type = params.get("project_type") or (input_data.get("project_type") if isinstance(input_data, dict) else "general_building")
+        asked = {name: params.get(name) or input_data.get(name) for name in ("item", "unit", "location", "project_type")}
+        for name, value in asked.items():
+            if value is not None and not isinstance(value, str):
+                return {"status": "error", "action": "lookup", "error": f"{name} must be text, not {type(value).__name__}"}
+        item, unit = (asked["item"] or "").strip(), (asked["unit"] or "").strip()
+        location, project_type = (asked["location"] or "").strip(), (asked["project_type"] or "").strip()
+        if not item:
+            return {"status": "error", "action": "lookup", "error": "item is required: name what is to be priced"}
 
-        key = _match_item(item)
+        key, choice = _match_item(item)
+        if choice:
+            return {
+                "status": "error",
+                "action": "lookup",
+                "item": item,
+                "error": f"'{item}' names more than one item with a rate ({', '.join(choice)}): ask for one of them",
+            }
         if not key:
             return {
                 "status": "error",
@@ -249,13 +311,19 @@ class HistoricalBenchmarkBlock(UniversalBlock):
             }
 
         base = _BASE_RATES[key]
+        covers = {"basis": base["basis"], "basis_note": _BASIS_NOTE[base["basis"]], "note": base["note"]}
+
         def _no_factor(reason: str, table_source: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             return {
                 "status": "no_location_factor",
                 "action": "lookup",
                 "item": item,
                 "matched_key": key,
-                "location": location,
+                "location": location or None,
+                "location_matched": False,
+                "location_note": _location_note(location),
+                **covers,
+                "canonical_unit": base["unit"],
                 "location_factor_source": table_source,
                 "reason": reason,
             }
@@ -279,28 +347,34 @@ class HistoricalBenchmarkBlock(UniversalBlock):
             return _no_factor(f"{location!r} is not listed in {table_source['path']} ({len(sourced)} sourced rows)", table_source)
         loc_factor, row_source = sourced[norm]
         factor_source = {**table_source, **row_source}
-        proj_factor = _project_factor(project_type)
-        adjusted = round(base["base_usd"] * loc_factor * proj_factor, 2)
+        project_key = _normalize(project_type).replace(" ", "_")
+        proj_factor = _PROJECT_TYPE_FACTORS.get(project_key, 1.0)
+        product = Decimal(str(base["base_usd"])) * Decimal(str(loc_factor)) * Decimal(str(proj_factor))
+        adjusted = float(product.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
         return {
             "status": "success",
             "action": "lookup",
             "item": item,
             "matched_key": key,
-            "unit": unit or base.get("unit"),
-            "canonical_unit": base.get("unit"),
+            **covers,
+            "unit": unit or base["unit"],
+            "canonical_unit": base["unit"],
+            "rate_is_per": base["unit"],
             "rates": {
                 "base_usd": base["base_usd"],
                 "adjusted_usd": adjusted,
+                "currency": "USD",
             },
             "factors": {
                 "location_factor": loc_factor,
+                "location_matched": True,
                 "location_factor_source": factor_source,
                 "project_type_factor": proj_factor,
+                "project_type_matched": project_key in _PROJECT_TYPE_FACTORS,
                 "location": location,
-                "project_type": project_type,
+                "project_type": project_type or None,
             },
-            "note": base.get("note", ""),
             "source_note": self.config.get("source_note"),
             "confidence": self.config.get("confidence"),
         }
