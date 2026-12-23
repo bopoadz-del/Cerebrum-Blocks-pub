@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "eda53f927667ce595afbfbf14267ee57a05130b8586328cb734a4a31fcf39e57",
-    "block.py": "c4ad571b11da7fb0ea7ba5fdba117f01e4069e7f5d77d7e7f761fd56cb6f6855"
+    "block.py": "c4ad571b11da7fb0ea7ba5fdba117f01e4069e7f5d77d7e7f761fd56cb6f6855",
+    "certificate.json": "1568c77ff91eb021b9dd8ab2e55d23b8ea5cb845341768ca1f01884df01e637e"
   },
   "id": "sso_saml",
   "inputs": [
@@ -56,7 +57,7 @@
     }
   ],
   "requires": [],
-  "signature": "py+r6cXAA/Fq+PWZMkVCc0hRqmJxxq/18HdTXDLj+mK4ev/SwSD4k1ZpGvOnSfqgLkx+FgFUThOIsL4dzt+4Dw==",
+  "signature": "nwvAFu7TsZ81Emu6Mt1H0uNlYaVtiwzJzw9uDalCsET/UD8dEbtyPdvN9KCiVpkAOQ+EsjPXWnMZoABsGgz0DQ==",
   "tags": [
     "sso",
     "saml",

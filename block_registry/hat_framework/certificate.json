@@ -1,0 +1,33 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "ccd83657f75a9709457b5b43ab805e3d251e785cd8cf9cf366d55d72114c1ada",
+  "files": [
+    "block_registry/hat_framework/block.py",
+    "app/blocks/hat_framework.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "hat_framework",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 23,
+    "ran": 23
+  },
+  "verdict": "pass"
+}

@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "12e31d3657bec42491336b975fdf33c29202a2391b2a348999d62691ff030173",
-    "block.py": "5888e1207336e93dd70178c3d441c00b5c9ff626c4e6675f995481a206ce1bc2"
+    "block.py": "5888e1207336e93dd70178c3d441c00b5c9ff626c4e6675f995481a206ce1bc2",
+    "certificate.json": "81028f188c9b3fc9509b79cb1650b335fde72d89d718305b2888740eaaee546b"
   },
   "id": "power_bi_connector",
   "inputs": [
@@ -63,7 +64,7 @@
     }
   ],
   "requires": [],
-  "signature": "hYeK1pkdlckR4pyKkwWAny8Hm5fmOGhpwQYoHo1YKNEFJlv6+T3LaShytbzpIVRMtn1kDxuxZV7l4G/Bh4oPAA==",
+  "signature": "7Xb5QXCqocpuYtTvknKrFTiEhzjX37UFNDE0AAz9WoYLcSz4JVCJtfOx+h2jdtHcaNe9nKHJNeYtVWGpyKLvDQ==",
   "tags": [
     "connector",
     "power-bi",
