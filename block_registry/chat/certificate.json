@@ -1,0 +1,40 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "043806907df734140ebe1d1a24cc28cfd41727fe011c0833e4ba05b339554b45",
+  "files": [
+    "block_registry/chat/block.py",
+    "app/blocks/chat.py",
+    "app/core/typed_block.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "fail",
+    "is_real": "fail",
+    "of_its_kind": "not_run",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "chat",
+  "kind": "block",
+  "level": null,
+  "limits": [],
+  "needs_account": [
+    "KIMI_API_KEY",
+    "MOONSHOT_API_KEY"
+  ],
+  "packages": [
+    "httpx==0.28.1"
+  ],
+  "reason": "With no LLM key, a real prompt (e.g. 'what is 2+2?') returns status:'success' carrying an offline-mode placeholder (provider 'offline_template', model 'template:v1') instead of signalling unavailable: a placeholder answered as a successful completion. Per the level rules a demo/placeholder answer is a fail, and success-with-no-real-work is a fail. This is a deliberate, tested 'chat must never go dark' contract (app/blocks/chat.py docstring; tests/blocks/test_chat_real_payload.py asserts status=='success' for the offline template), so turning it into an unavailable/error signal is a contract change for the owner, not a grader's edit. The blank/whitespace-prompt refusal and the max_tokens / temperature validation are correct; a keyed live completion was not run (needs account).",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [
+      "live Kimi/Moonshot completion with a key (needs account)"
+    ],
+    "passed": 7,
+    "ran": 8
+  },
+  "verdict": "fail"
+}
