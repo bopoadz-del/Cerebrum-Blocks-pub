@@ -1463,6 +1463,54 @@
       "fixture": "app/vendor/cerebrum_slm/configs/serve/posture-epoch2.json - the pinned serve file on disk (<private-repo>@4e167a7 checkpoint URI). process() refuses when fork_context is missing or null and, when context is attached, returns the text sample_posture produced from that checkpoint. No retrieval.",
       "certified": true,
       "include_in_ci": true
+    },
+    {
+      "block": "connector_messaging",
+      "module": "app.blocks.connector_messaging",
+      "class": "ConnectorMessagingBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_connector_messaging.py"
+      ],
+      "fixture": "in-test provider payloads and injected consent hook + transport callables; assertions are on the structured turn (message_id, sender, body, attachments as document-ingest references), the egress deny path (refused + DENIED + an audit record that stores only a destination fingerprint, never the raw address), consent-gated and transport-gated fail-closed refusals, the provider-assigned message id (never invented), the spans[]/no_span convention, and the one-trace-event-per-call record with the body redacted and the consent decision stamped.",
+      "certified": true,
+      "include_in_ci": true
+    },
+    {
+      "block": "connector_sheet_write",
+      "module": "app.blocks.connector_sheet_write",
+      "class": "ConnectorSheetWriteBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_connector_sheet_write.py"
+      ],
+      "fixture": "in-test typed cell updates, a caller-supplied current snapshot, and injected consent hook + writer transport callables; assertions are on the pre-write diff (stage_id + before/after changes, no row written), the typed-only rule (untyped and type-mismatched writes refused), diff-before-commit (a commit whose stage_id does not match its staged updates is refused and writes nothing), the egress deny path (refused + DENIED + an audit record storing only a target fingerprint), consent- and transport-gated fail-closed refusals, the row-kind span with its stable sheet/row locator, and the per-write trace event carrying the egress class and consent decision.",
+      "certified": true,
+      "include_in_ci": true
+    },
+    {
+      "block": "workflow_scheduler",
+      "module": "app.blocks.workflow_scheduler",
+      "class": "WorkflowSchedulerBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_workflow_scheduler.py"
+      ],
+      "fixture": "in-test durable schedules (trigger time, payload reference, idempotency key) and injected plain-code executor callables, including a flaky executor that raises before succeeding and one that always raises; assertions are on durable storage and idempotency-key duplicate suppression, fire-once semantics (the executor runs exactly once and a re-fire is suppressed without re-running it), bounded retry on the notify step with a single write of the fired/failed state, not-due and cancelled refusals, fail-closed when no executor is wired, the schedule-kind span, and exactly one trace event per execution.",
+      "certified": true,
+      "include_in_ci": true
+    },
+    {
+      "block": "memory_thread",
+      "module": "app.blocks.memory_thread",
+      "class": "MemoryThreadBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_memory_thread.py"
+      ],
+      "fixture": "in-test thread-scoped items with provenance categories, retention rules, derived_from links and figure/citation fields; assertions are on write/read/list, provenance and retention validation (unknown values refused), taint propagation (a protected item is tainted and an item derived from it is tainted, and the label survives a later read), cross-thread and unknown-source derivation refused, figure citability (a figure is uncitable unless it carries a non-empty span-reference citation; read partitions citable vs uncitable figures), the memory-item span and fail-closed validation.",
+      "certified": true,
+      "include_in_ci": true
     }
   ]
 }

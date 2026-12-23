@@ -1,0 +1,225 @@
+{
+  "id": "connector_sheet_write",
+  "name": "Connector Sheet Write",
+  "version": "1.0.0",
+  "author": "Cerebrum Team",
+  "description": "Provider-agnostic typed row/cell sheet writer. Returns a pre-write diff; commit is a separate, egress-classed call gated by a target allowlist and a consent hook, and emits a row span per written row.",
+  "layer": 3,
+  "capability_class": "records",
+  "publisher_id": "cerebrum_platform",
+  "trust_tier": "platform",
+  "requires": [],
+  "tags": [
+    "connector",
+    "sheet",
+    "records",
+    "egress"
+  ],
+  "execution": {
+    "type": "docker",
+    "image": "ghcr.io/cerebrum-blocks/connector_sheet_write:latest"
+  },
+  "permissions": {
+    "blocks": [],
+    "filesystem": false,
+    "imports": [],
+    "network": true
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "type": "json",
+      "required": false,
+      "description": "{'action': 'diff', 'target': '...', 'updates': [...]} then {'action': 'commit', 'stage_id': '...', 'staged_updates': [...]}"
+    },
+    {
+      "name": "action",
+      "type": "string",
+      "required": false,
+      "default": "diff",
+      "options": [
+        "diff",
+        "commit",
+        "health"
+      ],
+      "description": "Action"
+    },
+    {
+      "name": "provider",
+      "type": "string",
+      "required": false,
+      "default": "google_sheets",
+      "description": "Configuration parameter: provider"
+    },
+    {
+      "name": "target_allowlist",
+      "type": "array",
+      "required": false,
+      "default": [],
+      "description": "Configuration parameter: target_allowlist (empty denies all commits)"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "stage_id",
+      "type": "text",
+      "description": "Deterministic id of a staged diff; commit must echo a matching one"
+    },
+    {
+      "name": "changes",
+      "type": "array",
+      "description": "Per-cell before/after preview returned by diff"
+    },
+    {
+      "name": "spans",
+      "type": "array",
+      "description": "One row span per written row, or no_span reason"
+    },
+    {
+      "name": "decision",
+      "type": "text",
+      "description": "DENIED on a blocked commit; the audit record is attached"
+    }
+  ],
+  "requires_inputs": [
+    {
+      "name": "action",
+      "type": "string",
+      "required": true,
+      "why": "selects diff, commit, or health; an unknown action is refused"
+    },
+    {
+      "name": "updates",
+      "type": "array",
+      "required": false,
+      "why": "typed cell updates to stage; each needs row_key, column, value and type"
+    }
+  ],
+  "produces": [
+    {
+      "name": "stage_id",
+      "type": "string"
+    },
+    {
+      "name": "changes",
+      "type": "array"
+    },
+    {
+      "name": "spans",
+      "type": "array"
+    }
+  ],
+  "provenance_policy": "Writes only typed cell updates a caller previewed via diff; commit refuses a stage whose id no longer matches its content. Written rows are reported with the provider's response, never a fabricated one.",
+  "factory_attach": {
+    "cleared": true
+  },
+  "failure_modes": [
+    {
+      "mode": "unknown_action",
+      "status": "failed"
+    },
+    {
+      "mode": "unsupported_provider",
+      "status": "failed"
+    },
+    {
+      "mode": "untyped_or_free_text_write",
+      "status": "failed"
+    },
+    {
+      "mode": "stale_or_unpreviewed_stage",
+      "status": "refused"
+    },
+    {
+      "mode": "target_not_allowlisted",
+      "status": "refused"
+    },
+    {
+      "mode": "consent_not_granted",
+      "status": "refused"
+    },
+    {
+      "mode": "transport_not_wired",
+      "status": "failed"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "typed_only",
+      "check": "an untyped or type-mismatched cell write is refused",
+      "status": "failed"
+    },
+    {
+      "id": "diff_before_commit",
+      "check": "a commit whose stage_id does not match its staged updates is refused and writes nothing",
+      "status": "refused"
+    },
+    {
+      "id": "egress_allowlist",
+      "check": "a target not on the allowlist is refused and writes an audit record",
+      "status": "refused"
+    },
+    {
+      "id": "egress_consent",
+      "check": "a commit with no granted consent is refused and does not write",
+      "status": "refused"
+    }
+  ],
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "config",
+      "scope": "runtime"
+    }
+  ],
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "network",
+      "scope": "sheet.write"
+    },
+    {
+      "kind": "audit",
+      "scope": "egress.deny"
+    }
+  ],
+  "never": [
+    {
+      "kind": "network",
+      "scope": "sheet.freeform_write"
+    }
+  ],
+  "ui_schema": [
+    {
+      "name": "input",
+      "widget": "json",
+      "label": "Diff or commit request"
+    },
+    {
+      "name": "action",
+      "widget": "select",
+      "options": [
+        "diff",
+        "commit",
+        "health"
+      ],
+      "label": "Action"
+    },
+    {
+      "name": "provider",
+      "widget": "text",
+      "label": "Provider"
+    },
+    {
+      "name": "target_allowlist",
+      "widget": "json",
+      "label": "Target Allowlist"
+    }
+  ]
+}
