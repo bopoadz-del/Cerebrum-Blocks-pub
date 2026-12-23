@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import importlib.util
 import json
 import sys
 from dataclasses import asdict, dataclass
@@ -117,6 +118,13 @@ def _carries_description(target: Any, manifest: dict[str, Any]) -> bool:
     return isinstance(doc, str) and bool(doc.strip())
 
 
+def _carried(block_dir: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(f"{block_dir.name}_carried_block", block_dir / "block.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def inspect_block(block_dir: Path) -> Finding | None:
     """Return the first honesty failure for this advertised block, or None."""
     name = block_dir.name
@@ -134,9 +142,13 @@ def inspect_block(block_dir: Path) -> Finding | None:
             f"manifest id {manifest.get('id')!r} does not match folder {name!r}",
         )
 
-    module_path, entry = resolve_entrypoint(name)
+    if manifest.get("package"):
+        # The block carries its whole code: what it runs is its own block.py.
+        module_path, entry = f"block_registry/{name}/block.py", "run"
+    else:
+        module_path, entry = resolve_entrypoint(name)
     try:
-        module = importlib.import_module(module_path)
+        module = _carried(block_dir) if manifest.get("package") else importlib.import_module(module_path)
     except Exception as exc:  # noqa: BLE001 — census must name the import
         return Finding(name, f"module {module_path} failed to import: {exc}")
 
