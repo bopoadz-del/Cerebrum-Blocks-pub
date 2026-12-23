@@ -171,6 +171,106 @@
       "dest": "app/blocks/formula_executor.py"
     },
     {
+      "src": "block_registry/formula_executor/kformulas/__init__.py",
+      "dest": "block_registry/formula_executor/kformulas/__init__.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/__init__.py",
+      "dest": "block_registry/formula_executor/kformulas/base/__init__.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/arithmetic.py",
+      "dest": "block_registry/formula_executor/kformulas/base/arithmetic.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/calendar_dates.py",
+      "dest": "block_registry/formula_executor/kformulas/base/calendar_dates.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/concrete.py",
+      "dest": "block_registry/formula_executor/kformulas/base/concrete.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/costs.py",
+      "dest": "block_registry/formula_executor/kformulas/base/costs.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/diaphragm_wall.py",
+      "dest": "block_registry/formula_executor/kformulas/base/diaphragm_wall.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/earthwork.py",
+      "dest": "block_registry/formula_executor/kformulas/base/earthwork.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/tolerance.py",
+      "dest": "block_registry/formula_executor/kformulas/base/tolerance.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/unit_tokens.py",
+      "dest": "block_registry/formula_executor/kformulas/base/unit_tokens.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/units.py",
+      "dest": "block_registry/formula_executor/kformulas/base/units.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/__init__.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/__init__.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/claims.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/claims.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/labour_material_reconciliation.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/labour_material_reconciliation.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/leed.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/leed.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/payments.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/payments.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/returns.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/returns.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/currencies.py",
+      "dest": "block_registry/formula_executor/kformulas/currencies.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/quantities/__init__.py",
+      "dest": "block_registry/formula_executor/kformulas/quantities/__init__.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/quantities/cost_buildups.py",
+      "dest": "block_registry/formula_executor/kformulas/quantities/cost_buildups.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/quantities/earthwork.py",
+      "dest": "block_registry/formula_executor/kformulas/quantities/earthwork.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/quantities/materials.py",
+      "dest": "block_registry/formula_executor/kformulas/quantities/materials.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/quantities/takeoff.py",
+      "dest": "block_registry/formula_executor/kformulas/quantities/takeoff.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/registry.py",
+      "dest": "block_registry/formula_executor/kformulas/registry.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/runner.py",
+      "dest": "block_registry/formula_executor/kformulas/runner.py"
+    },
+    {
       "src": "app/blocks/formula_executor_v2.py",
       "dest": "app/blocks/formula_executor_v2.py"
     },

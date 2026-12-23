@@ -1,35 +1,37 @@
-"""Formula Executor Block - Sandboxed execution of construction formulas with unit validation"""
+"""Formula Executor Block: the Store's face of the formulas in ``block_registry/formula_executor/kformulas``.
+
+The formulas, their units, ranges and refusals are all in that folder, which is what a product copies. Here is only
+what the Store itself adds: its block class, and code a caller brings along (``custom_code``), which runs in the
+Store's sandbox, never bare.
+"""
 
 import logging
-import math
 import os
-import traceback
-from typing import Any, Dict, List, Optional
+import re
+from typing import Any, Dict, Optional
+
 from app.core.universal_base import UniversalBlock
+from block_registry.formula_executor.kformulas import ask, list_formulas
 
 logger = logging.getLogger(__name__)
 
-
-# Safe builtins allowed inside sandbox
-_SAFE_BUILTINS = {
-    "abs": abs, "round": round, "min": min, "max": max,
-    "sum": sum, "len": len, "range": range, "enumerate": enumerate,
-    "zip": zip, "sorted": sorted, "reversed": reversed,
-    "int": int, "float": float, "str": str, "bool": bool, "list": list,
-    "dict": dict, "tuple": tuple, "set": set,
-    "print": print, "type": type, "isinstance": isinstance,
-    "__builtins__": {},
-}
-
-_SAFE_MODULES = {
-    "math": math,
+#: Names a caller's code may use without importing them, as before, and the setting that allows each.
+_READY_NAMES = {
+    "math": ("import math", None),
+    "np": ("import numpy as np", "allow_numpy"),
+    "numpy": ("import numpy", "allow_numpy"),
+    "sp": ("import sympy as sp", "allow_sympy"),
+    "sympy": ("import sympy", "allow_sympy"),
 }
 
 
 class FormulaExecutorBlock(UniversalBlock):
     name = "formula_executor"
-    version = "1.0.0"
-    description = "Execute construction formulas in sandbox with unit validation"
+    version = "2.0.0"
+    description = (
+        "Runs a named formula for quantities, costs, payments, earned value or dates: converts units, refuses what is "
+        "missing or out of range, and lists every default it used"
+    )
     layer = 3
     tags = ["domain", "construction", "formula", "math", "code", "units", "sandbox"]
     requires = []
@@ -41,96 +43,19 @@ class FormulaExecutorBlock(UniversalBlock):
         "allow_numpy": True,
     }
 
-    # Built-in construction formula library
-    _FORMULA_LIBRARY: Dict[str, Dict] = {
-        "concrete_volume_column": {
-            "description": "Rectangular column concrete volume",
-            "params": {"width_m": 0.5, "depth_m": 0.5, "height_m": 3.0, "count": 1},
-            "code": "result = width_m * depth_m * height_m * count",
-            "unit": "m³",
-        },
-        "concrete_volume_slab": {
-            "description": "Flat slab concrete volume",
-            "params": {"length_m": 10.0, "width_m": 8.0, "thickness_m": 0.2},
-            "code": "result = length_m * width_m * thickness_m",
-            "unit": "m³",
-        },
-        "rebar_weight": {
-            "description": "Rebar weight from diameter and length",
-            "params": {"diameter_mm": 16.0, "length_m": 100.0},
-            "code": "result = (diameter_mm ** 2 / 162.27) * length_m",
-            "unit": "kg",
-        },
-        "formwork_area_wall": {
-            "description": "Wall formwork area (both faces)",
-            "params": {"length_m": 10.0, "height_m": 3.0},
-            "code": "result = length_m * height_m * 2",
-            "unit": "m²",
-        },
-        "paint_area": {
-            "description": "Paintable wall area minus openings",
-            "params": {"perimeter_m": 40.0, "height_m": 2.8, "opening_m2": 15.0},
-            "code": "result = perimeter_m * height_m - opening_m2",
-            "unit": "m²",
-        },
-        "steel_beam_weight": {
-            "description": "Steel beam weight from kg/m and span",
-            "params": {"kg_per_m": 74.0, "span_m": 8.0, "count": 1},
-            "code": "result = kg_per_m * span_m * count",
-            "unit": "kg",
-        },
-        "brick_count": {
-            "description": "Brick count for wall",
-            "params": {"wall_area_m2": 50.0, "brick_size": "230x110x70", "mortar_mm": 10},
-            "code": (
-                "w, h, d = [int(x) for x in brick_size.split('x')]\n"
-                "bricks_per_m2 = (1000 / (w + mortar_mm)) * (1000 / (d + mortar_mm))\n"
-                "result = math.ceil(wall_area_m2 * bricks_per_m2)"
-            ),
-            "unit": "pcs",
-        },
-        "concrete_cost": {
-            "description": "Concrete cost estimate",
-            "params": {"volume_m3": 100.0, "rate_per_m3": 1250.0, "waste_factor": 1.05},
-            "code": "result = volume_m3 * rate_per_m3 * waste_factor",
-            "unit": "USD",
-        },
-        "carbon_concrete": {
-            "description": "Embodied carbon for concrete",
-            "params": {"volume_m3": 100.0, "grade": "C30", "density_kg_m3": 2400},
-            "code": (
-                "factors = {'C25': 0.29, 'C30': 0.35, 'C35': 0.38, 'C40': 0.42}\n"
-                "ecf = factors.get(grade, 0.35)\n"
-                "result = volume_m3 * density_kg_m3 * ecf"
-            ),
-            "unit": "kgCO2e",
-        },
-        "earned_value": {
-            "description": "Earned Value Management: SPI, CPI, EAC",
-            "params": {"bac": 1000000.0, "pv": 500000.0, "ev": 450000.0, "ac": 480000.0},
-            "code": (
-                "spi = ev / pv if pv else 0\n"
-                "cpi = ev / ac if ac else 0\n"
-                "eac = bac / cpi if cpi else bac\n"
-                "vac = bac - eac\n"
-                "result = {'spi': round(spi,3), 'cpi': round(cpi,3), 'eac': round(eac,2), 'vac': round(vac,2)}"
-            ),
-            "unit": "dimensionless",
-        },
-    }
-
     ui_schema = {
         "input": {
             "type": "json",
-            "placeholder": '{"formula_key": "concrete_volume_slab", "input_values": {"length_m": 10, "width_m": 8, "thickness_m": 0.2}}',
+            "placeholder": '{"formula_key": "concrete_volume", "input_values": {"length_m": 10, "width_m": 8, "thickness_m": "200 mm"}}',
             "multiline": True,
         },
         "output": {
             "type": "json",
             "fields": [
-                {"name": "generated_code", "type": "code", "label": "Generated Code"},
-                {"name": "execution_result", "type": "text", "label": "Result"},
-                {"name": "unit_validated_output", "type": "json", "label": "Unit Output"},
+                {"name": "execution_result", "type": "json", "label": "Result"},
+                {"name": "unit", "type": "json", "label": "Unit"},
+                {"name": "units", "type": "json", "label": "Unit of each figure"},
+                {"name": "defaults_used", "type": "json", "label": "Defaults used"},
             ],
         },
         "quick_actions": [
@@ -142,132 +67,60 @@ class FormulaExecutorBlock(UniversalBlock):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        if params.get("action") in ("status", "health") or (isinstance(input_data, dict) and input_data.get("action") in ("status", "health")):
-            return {"status": "success", "ready": True}
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
+        if input_data is not None and not isinstance(input_data, dict):
+            return {"status": "error", "error": "give an object with formula_key and input_values"}
+        request = {**params, **{k: v for k, v in (input_data or {}).items() if v is not None}}
+        if request.get("action") in ("status", "health"):
+            return {"status": "success", "ready": True, "total_formulas": list_formulas()["total_formulas"]}
+        if request.get("action") in ("list", "describe") and not request.get("operation"):
+            request["operation"] = request["action"]
+        both = [source.get("input_values") for source in (params, input_data or {})]
+        if all(v is None or isinstance(v, dict) for v in both):
+            request["input_values"] = {**(both[0] or {}), **(both[1] or {})}
 
-        description = data.get("formula_description") or params.get("formula_description") or ""
-        input_values = data.get("input_values", {})
-        input_values.update(params.get("input_values", {}))
-        formula_key = data.get("formula_key") or params.get("formula_key")
-        operation = data.get("operation") or params.get("operation", "auto")
+        code = request.get("custom_code")
+        if code is not None and not request.get("formula_key"):
+            if not isinstance(code, str) or not code.strip():
+                return {"status": "error", "error": "custom_code is empty: give the code to run, or a formula_key"}
+            if not isinstance(request["input_values"], dict):
+                return {"status": "error", "error": "input_values must be an object of name -> value"}
+            return await self._run_custom(code, request["input_values"], str(request.get("formula_description") or ""))
+        return ask(request)
 
-        if operation == "list" or str(description).strip().lower() in ("list", "library", "show formulas"):
-            return self._list_formulas()
-
-        # Try library lookup first
-        if formula_key and formula_key in self._FORMULA_LIBRARY:
-            return await self._run_library_formula(formula_key, input_values)
-
-        # Try fuzzy library match from description
-        matched_key = self._match_library(description)
-        if matched_key and not data.get("custom_code"):
-            return await self._run_library_formula(matched_key, input_values)
-
-        # Execute custom formula — requires explicit code
-        custom_code = data.get("custom_code") or params.get("custom_code")
-        if not custom_code:
-            # No formula provided — return the list as a helpful fallback
-            return self._list_formulas()
-
-        return await self._execute_sandbox(custom_code, input_values, description)
-
-    async def _run_library_formula(self, key: str, input_values: Dict) -> Dict:
-        formula = self._FORMULA_LIBRARY[key]
-        merged = {**formula["params"], **input_values}
-        # Library formulas are trusted code — keep them in-process even when
-        # SANDBOX_RUNNER_URL is set, to avoid the network round-trip on every
-        # built-in calculation.
-        result = await self._execute_sandbox(
-            formula["code"], merged, formula["description"], _trusted=True,
-        )
-        result["formula_key"] = key
-        result["formula_description"] = formula["description"]
-        result["unit"] = formula["unit"]
-        return result
-
-    async def _execute_sandbox(
-        self, code: str, variables: Dict, description: str, _trusted: bool = False,
-    ) -> Dict:
-        # Validate code length
-        lines = [l for l in code.strip().splitlines() if l.strip()]
+    async def _run_custom(self, code: str, variables: Dict, description: str) -> Dict:
+        lines = [line for line in code.strip().splitlines() if line.strip()]
         max_lines = int(self.config.get("max_code_lines", 50))
         if len(lines) > max_lines:
-            return {
-                "status": "error",
-                "error": f"Code too long: {len(lines)} lines (max {max_lines})",
-            }
+            return {"status": "error", "error": f"Code too long: {len(lines)} lines (max {max_lines})"}
+        timeout = int(self.config.get("timeout_seconds", 10))
 
-        # Route to docker sandbox runner only for custom_code paths.
-        # Library formulas are trusted and stay in-process.
-        sandbox_url = os.getenv("SANDBOX_RUNNER_URL") if not _trusted else None
+        sandbox_url = os.getenv("SANDBOX_RUNNER_URL")
         if sandbox_url:
-            runner_payload = await self._exec_via_runner(
-                sandbox_url,
-                code=code,
-                variables=variables,
-                description=description,
-                timeout_s=int(self.config.get("timeout_seconds", 10)),
+            answer = await self._exec_via_runner(
+                sandbox_url, code=code, variables=variables, description=description, timeout_s=timeout,
             )
-            if runner_payload is not None:
-                return runner_payload
+            if answer is not None:
+                return answer
             # fall through on runner failure
 
-        # Build safe execution namespace
-        namespace = {**_SAFE_BUILTINS, "math": math}
+        # The jailed runner of formula_executor_v2: no attribute reach, no imports beyond its list, a time limit.
+        from app.blocks.formula_executor_v2 import _run_sandboxed_with_timeout
 
-        if self.config.get("allow_sympy", True):
-            try:
-                import sympy
-                namespace["sympy"] = sympy
-                namespace["sp"] = sympy
-            except ImportError:
-                pass
-
-        if self.config.get("allow_numpy", True):
-            try:
-                import numpy
-                namespace["np"] = numpy
-                namespace["numpy"] = numpy
-            except ImportError:
-                pass
-
-        # Inject input variables (numbers and strings only — no callables)
-        for k, v in variables.items():
-            if isinstance(v, (int, float, str, bool, list, dict)):
-                namespace[k] = v
-
-        # Add 'result' placeholder
-        namespace["result"] = None
-
-        try:
-            exec(compile(code, "<formula>", "exec"), namespace)  # noqa: S102
-        except Exception as e:
-            # Don't leak the traceback to API callers in production —
-            # internal file paths and module structure shouldn't be
-            # part of the response. Server logs still capture it.
-            logger.exception("formula_executor: exec failed")
-            payload = {
-                "status": "error",
-                "error": f"Execution error: {e}",
-                "input_values": variables,
-            }
-            if os.getenv("ENV", os.getenv("ENVIRONMENT", "production")).strip().lower() in {
-                "dev", "development", "local", "test", "testing"
-            }:
-                payload["traceback"] = traceback.format_exc(limit=3)
-                payload["generated_code"] = code
-            return payload
-
-        raw_result = namespace.get("result")
-        unit_output = self._validate_units(raw_result, variables, description)
-
+        ready = [
+            line for name, (line, setting) in _READY_NAMES.items()
+            if (setting is None or self.config.get(setting, True)) and re.search(rf"\b{name}\b", code)
+        ]
+        given = {k: v for k, v in variables.items() if isinstance(v, (int, float, str, bool, list, dict))}
+        run = _run_sandboxed_with_timeout("\n".join([*ready, code]), given, timeout)
+        if not run.success:
+            return {"status": "error", "error": f"Execution error: {run.error}", "input_values": variables}
+        if run.result is None:
+            return {"status": "error", "error": "the code ran and set no result", "input_values": variables}
         return {
             "status": "success",
             "generated_code": code,
-            "execution_result": raw_result,
-            "unit_validated_output": unit_output,
+            "execution_result": run.result,
+            "unit_validated_output": self._validate_units(run.result, variables, description),
             "input_values": variables,
             "description": description,
         }
@@ -536,39 +389,4 @@ class FormulaExecutorBlock(UniversalBlock):
             "target_unit": str(target_unit),
             "result_in_target": float(converted.magnitude),
             "reason": f"converted to {target_unit}",
-        }
-
-    def _match_library(self, description: str) -> Optional[str]:
-        if not description:
-            return None
-        desc_lower = description.lower()
-        scores: Dict[str, int] = {}
-        for key, formula in self._FORMULA_LIBRARY.items():
-            score = 0
-            fkey_words = key.replace("_", " ").split()
-            fdesc_words = formula["description"].lower().split()
-            for word in fkey_words + fdesc_words:
-                if len(word) > 3 and word in desc_lower:
-                    score += 1
-            if score > 0:
-                scores[key] = score
-        if not scores:
-            return None
-        return max(scores, key=lambda k: scores[k])
-
-    def _list_formulas(self) -> Dict:
-        return {
-            "status": "success",
-            "formula_library": {
-                k: {
-                    "description": v["description"],
-                    "params": list(v["params"].keys()),
-                    "unit": v["unit"],
-                }
-                for k, v in self._FORMULA_LIBRARY.items()
-            },
-            "total_formulas": len(self._FORMULA_LIBRARY),
-            "execution_result": None,
-            "generated_code": "",
-            "unit_validated_output": {},
         }
