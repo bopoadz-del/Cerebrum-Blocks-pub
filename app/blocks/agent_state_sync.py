@@ -58,13 +58,23 @@ class AgentStateSyncBlock(UniversalBlock):
         self._conflicts: List[Dict[str, Any]] = []
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        if not isinstance(input_data, dict):
+            return _envelope(
+                "error",
+                error=f"input must be an object (got {type(input_data).__name__})",
+            )
+        payload = input_data
         action = str(payload.get("action", "apply")).lower()
         try:
             if action == "apply":
-                return self._apply(payload.get("deltas") or [])
+                deltas = payload.get("deltas")
+                if not isinstance(deltas, list) or not deltas:
+                    return _envelope("error", error="apply requires a non-empty 'deltas' list")
+                return self._apply(deltas)
             if action == "get":
                 key = str(payload.get("key", ""))
+                if not key.strip():
+                    return _envelope("error", error="get requires a non-empty 'key'")
                 return _envelope("ok", {"value": self._state.get(key)})
             if action == "conflicts":
                 return _envelope("ok", {"conflicts": list(self._conflicts), "count": len(self._conflicts)})
