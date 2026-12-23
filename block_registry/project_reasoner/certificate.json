@@ -1,0 +1,50 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "92016e1c7995ec1493435870b65840f0686965ef5d3aea9bdd461c107ea8c54d",
+  "files": [
+    "block_registry/project_reasoner/block.py",
+    "app/blocks/project_reasoner.py",
+    "app/core/http_errors.py",
+    "app/core/plan_executor.py",
+    "app/lib/pm_computations.py",
+    "app/prompts/reasoner_system.py",
+    "app/schemas/cpm.py",
+    "app/schemas/execution_plan.py",
+    "app/schemas/project_session.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "project_reasoner",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Input validation is graded: a missing session or request is refused. The LLM planning/reasoning path needs the Moonshot/Kimi key, not exercised this pass."
+  ],
+  "needs_account": [
+    "MOONSHOT_API_KEY",
+    "KIMI_API_KEY"
+  ],
+  "packages": [
+    "httpx==0.28.1",
+    "pydantic==2.13.4"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [
+      "live LLM project planning/reasoning (needs account)"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}

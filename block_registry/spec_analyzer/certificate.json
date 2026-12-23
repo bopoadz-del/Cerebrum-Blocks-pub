@@ -1,0 +1,37 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "15ab22431228bbe5f3bf3feb3ff6dc66e4f88f5a9eeea1585d2975a14bde4333",
+  "files": [
+    "block_registry/spec_analyzer/block.py",
+    "app/blocks/spec_analyzer.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "spec_analyzer",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Spec text is parsed into grade_requirements, material_specs, compliance_flags and standards_referenced; no-input is refused. The PDF file_path path needs the pdf block and a real PDF, not exercised this pass."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [
+      "PDF file_path extraction (needs the pdf block)"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}
