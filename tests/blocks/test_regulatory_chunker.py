@@ -52,3 +52,48 @@ def test_unknown_action_refused():
     b = RegulatoryChunkerBlock()
     r = _run(b.process({"action": "nope"}))
     assert r["status"] == "error"
+
+
+# ---------------------------------------------------------------------------
+# Bad-input guards: empty/blank text (or non-dict input) previously returned
+# status ok with chunks: [] — success on nothing. It must be refused.
+# ---------------------------------------------------------------------------
+
+def test_refuses_blank_regulatory_text():
+    blk = RegulatoryChunkerBlock()
+    out = _run(blk.process({"action": "chunk_regulatory", "text": "   "}))
+    assert out["status"] == "error"
+
+
+def test_refuses_empty_free_text():
+    blk = RegulatoryChunkerBlock()
+    out = _run(blk.process({"action": "chunk_free_text", "text": ""}))
+    assert out["status"] == "error"
+
+
+def test_refuses_empty_payload():
+    blk = RegulatoryChunkerBlock()
+    out = _run(blk.process({}))
+    assert out["status"] == "error"
+
+
+def test_refuses_non_dict_input():
+    blk = RegulatoryChunkerBlock()
+    assert _run(blk.process(12345))["status"] == "error"
+    assert _run(blk.process(None))["status"] == "error"
+
+
+def test_refuses_blank_qa():
+    blk = RegulatoryChunkerBlock()
+    out = _run(blk.process({"action": "chunk_qa", "question": "  ", "answer": "  "}))
+    assert out["status"] == "error"
+
+
+def test_still_chunks_real_regulatory_text():
+    """does-its-job: a real multi-section document still chunks."""
+    blk = RegulatoryChunkerBlock()
+    body = "Regulatory compliance body text that is long enough to matter. " * 6
+    text = f"Section 1\n{body}\nSection 2\n{body}"
+    out = _run(blk.process({"action": "chunk_regulatory", "text": text, "doc": "g1"}))
+    assert out["status"] == "ok"
+    assert out["result"]["count"] >= 1
