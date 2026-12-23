@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Tier promotion + coefficient tuning: learns from user corrections to improve formula accuracy",
+  "description": "Learns from corrections to a formula's results: records what was predicted and what it turned out to be, fits the correction (scale and bias), and promotes a formula from bronze to platinum only with enough runs and an error under the limit, saying what holds it back. It watches for drift. The product hands it the storage; without one it keeps to memory.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "5f512ffdef7f2b58cd9fbe96d9428ad7fe240e02d9e0f312c0f03990a4a72296",
@@ -25,9 +25,9 @@
   "id": "learning_engine",
   "inputs": [
     {
-      "description": "{\"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}, \"operation\": \"record_correction\"}",
+      "description": "{\"operation\": \"record_correction\", \"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}}; operation is record_correction, tune, promote, status or reset, and may be given as action; tune, promote and reset take a formula_id",
       "name": "input",
-      "required": false,
+      "required": true,
       "type": "json"
     },
     {
@@ -43,13 +43,6 @@
       "name": "min_samples_for_training",
       "required": false,
       "type": "number"
-    },
-    {
-      "default": "/tmp/cerebrum_learning_engine.json",
-      "description": "Configuration parameter: storage_path",
-      "name": "storage_path",
-      "required": false,
-      "type": "string"
     }
   ],
   "layer": 3,
@@ -70,6 +63,26 @@
       "description": "Promoted",
       "name": "promotion_flag",
       "type": "boolean"
+    },
+    {
+      "description": "What holds the tier where it is: mae_threshold, exec_count or null",
+      "name": "tier_gated_by",
+      "type": "text"
+    },
+    {
+      "description": "Credibility tier, accuracy, sample size and drift",
+      "name": "credibility",
+      "type": "json"
+    },
+    {
+      "description": "Whether the storage took the change",
+      "name": "saved",
+      "type": "boolean"
+    },
+    {
+      "description": "Why nothing was done, in words",
+      "name": "error",
+      "type": "text"
     }
   ],
   "permissions": {
@@ -111,7 +124,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}, \"operation\": \"record_correction\"}",
+      "label": "{\"operation\": \"record_correction\", \"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}}; operation is record_correction, tune, promote, status or reset, and may be given as action; tune, promote and reset take a formula_id",
       "name": "input",
       "widget": "json"
     },
@@ -124,14 +137,9 @@
       "label": "Min Samples For Training",
       "name": "min_samples_for_training",
       "widget": "number"
-    },
-    {
-      "label": "Storage Path",
-      "name": "storage_path",
-      "widget": "text"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "writes": [
     {
       "kind": "caller",

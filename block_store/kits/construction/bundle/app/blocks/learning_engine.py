@@ -1,6 +1,8 @@
 """Learning Engine Block - Tier promotion + coefficient tuning via scikit-learn"""
 
 import logging
+import math
+import threading
 import time
 from typing import Any, Dict, List, Optional
 from app.core.universal_base import UniversalBlock
@@ -14,7 +16,8 @@ from app.core.credibility import (
 
 logger = logging.getLogger(__name__)
 
-# Tier thresholds: (min_executions, max_mae_pct) → tier label
+# Tier thresholds: min_executions → tier label. The error limit that goes with
+# them is one setting for every tier, ``promotion_mae_threshold``.
 _TIER_RULES = [
     (0,   "bronze"),   # new formulas start here
     (10,  "silver"),   # enough samples to train
@@ -22,10 +25,33 @@ _TIER_RULES = [
     (200, "platinum"), # high confidence
 ]
 
+_OPERATIONS = ("record_correction", "tune", "promote", "status", "reset")
+
+
+def _number(value: Any) -> Optional[float]:
+    """The finite number a prediction or a measurement is, or None. 0 is a number; True and "abc" are not."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value.replace(",", "") if isinstance(value, str) else value)
+    except (TypeError, ValueError, OverflowError):
+        logger.debug("learning: %.40r is not a number", value)
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _first(*values: Any) -> Any:
+    """The first value that was given; a 0 was given."""
+    return next((v for v in values if v is not None), None)
+
+
+def _error(reason: str, **more: Any) -> Dict[str, Any]:
+    return {"status": "error", "error": reason, **more}
+
 
 class LearningEngineBlock(UniversalBlock):
     name = "learning_engine"
-    version = "1.0.0"
+    version = "1.1.0"
     description = "Tier promotion + coefficient tuning: learns from user corrections to improve formula accuracy"
     layer = 3
     tags = ["domain", "construction", "ml", "learning", "coefficients", "tier"]
@@ -63,6 +89,10 @@ class LearningEngineBlock(UniversalBlock):
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
         self._memory_store: Optional[MemoryLearningStore] = None
+        # Held from reading the state to saving it, so two calls at once never
+        # save over each other. Re-entrant: one operation may call another.
+        self._state_lock = threading.RLock()
+        self._saved = True
         self._state: Dict = self._load_state()
         # Shared credibility scorer — pure functions; safe to memoise.
         self._credibility_scorer = CredibilityScorer()
@@ -106,7 +136,7 @@ class LearningEngineBlock(UniversalBlock):
             try:
                 return CredibilityRecord.from_dict(cred)
             except Exception:
-                pass
+                logger.exception("learning: the kept credibility of %r cannot be read; it starts anew", formula_id)
         return CredibilityRecord(item_id=formula_id)
 
     def _sample_count(self, formula_id: str) -> int:
@@ -123,15 +153,16 @@ class LearningEngineBlock(UniversalBlock):
     def set_coefficients(self, formula_id: str, coefficients: Dict[str, float]) -> None:
         """Persist ``coefficients`` for ``formula_id``. Used by the
         retrain task to commit a new fit."""
-        formula = self._state.setdefault("formulas", {}).setdefault(formula_id, {
-            "samples": [],
-            "tier": "bronze",
-            "coefficients": {},
-            "executions": 0,
-            "created_at": time.time(),
-        })
-        formula["coefficients"] = dict(coefficients)
-        self._save_state()
+        with self._state_lock:
+            formula = self._state.setdefault("formulas", {}).setdefault(formula_id, {
+                "samples": [],
+                "tier": "bronze",
+                "coefficients": {},
+                "executions": 0,
+                "created_at": time.time(),
+            })
+            formula["coefficients"] = dict(coefficients)
+            self._save_state()
 
     def get_coefficient_mae(self, formula_id: str, history: List[Dict]) -> Optional[float]:
         """Return the MAE of the currently-stored coefficients evaluated
@@ -225,45 +256,62 @@ class LearningEngineBlock(UniversalBlock):
     def _save_state(self):
         try:
             self._store.save(self._state)
+            self._saved = True
         except Exception:
-            pass
+            logger.exception("learning: the state could not be saved; it is held in memory only")
+            self._saved = False
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
         data = input_data if isinstance(input_data, dict) else {}
 
-        # Default to "status" when called with bare text (no structured correction data)
-        has_correction_data = data.get("formula_id") or data.get("correction_data") or params.get("formula_id")
-        default_op = "record_correction" if has_correction_data else "status"
-        operation = data.get("operation") or params.get("operation") or (data.get("text") or data.get("input") or "").strip() or default_op
+        text = next((v.strip() for v in (data.get("text"), data.get("input")) if isinstance(v, str) and v.strip()), None)
+        # Callers name it "operation" or, as for every other block, "action".
+        # An action that is not one of these belongs to whoever passed the call on.
+        action = next((v for v in (data.get("action"), params.get("action")) if v in _OPERATIONS), None)
+        operation = data.get("operation") or params.get("operation") or action or text
+        if not operation and data.get("correction_data"):
+            operation = "record_correction"
+        if not operation:
+            return _error(f"name the operation. Use: {', '.join(_OPERATIONS)}")
+        if operation not in _OPERATIONS:
+            return _error(f"Unknown operation: {operation}. Use: {', '.join(_OPERATIONS)}")
+        formula_id = _first(data.get("formula_id"), params.get("formula_id"))
+        if formula_id is not None and not (isinstance(formula_id, str) and formula_id.strip()):
+            return _error("formula_id must be the formula's name")
 
-        if operation == "record_correction":
-            return await self._record_correction(data, params)
-        elif operation == "tune":
-            return await self._tune_coefficients(data, params)
-        elif operation == "promote":
-            return await self._evaluate_promotion(data, params)
-        elif operation == "status":
-            return self._get_status()
-        elif operation == "reset":
-            formula_id = data.get("formula_id") or params.get("formula_id")
-            return self._reset_formula(formula_id)
-        else:
-            return {"status": "error", "error": f"Unknown operation: {operation}. Use: record_correction, tune, promote, status, reset"}
+        with self._state_lock:
+            if operation == "status":
+                return self._get_status()
+            if operation == "reset":
+                result = self._reset_formula(formula_id)
+            elif operation == "record_correction":
+                result = await self._record_correction(data, params)
+            elif operation == "tune":
+                result = await self._tune_coefficients(data, params)
+            else:
+                result = await self._evaluate_promotion(data, params)
+            if result.get("status") == "success":
+                result["saved"] = self._saved
+            return result
 
     async def _record_correction(self, data: Dict, params: Dict) -> Dict:
-        correction = data.get("correction_data", {})
+        correction = data.get("correction_data") or {}
+        if not isinstance(correction, dict):
+            return _error("correction_data must be an object with formula_id, predicted and actual")
         formula_id = correction.get("formula_id") or data.get("formula_id") or params.get("formula_id")
-        predicted = correction.get("predicted") or data.get("predicted")
-        actual = correction.get("actual") or data.get("actual")
+        given = {key: _first(correction.get(key), data.get(key)) for key in ("predicted", "actual")}
 
         if not formula_id:
-            return {"status": "error", "error": "formula_id required"}
-        if predicted is None or actual is None:
-            return {"status": "error", "error": "predicted and actual values required"}
-
-        predicted = float(predicted)
-        actual = float(actual)
+            return _error("formula_id required")
+        if not isinstance(formula_id, str) or not formula_id.strip():
+            return _error("formula_id must be the formula's name")
+        if None in given.values():
+            return _error("predicted and actual values required")
+        for key, value in given.items():
+            if _number(value) is None:
+                return _error(f"{key} must be a number (got {str(value)[:40]!r})")
+        predicted, actual = _number(given["predicted"]), _number(given["actual"])
 
         if formula_id not in self._state["formulas"]:
             self._state["formulas"][formula_id] = {
@@ -348,6 +396,7 @@ class LearningEngineBlock(UniversalBlock):
             "promotion_flag": promoted,
             "sample_count": len(formula["samples"]),
             "auto_tuned": tuned,
+            "tier_gated_by": formula["tier_gated_by"],
             "credibility": {
                 "tier": str(updated.tier),
                 "tier_name": updated.tier.name,
@@ -426,14 +475,20 @@ class LearningEngineBlock(UniversalBlock):
 
     async def _tune_coefficients(self, data: Dict, params: Dict) -> Dict:
         formula_id = data.get("formula_id") or params.get("formula_id")
-        execution_history = data.get("execution_history", [])
+        execution_history = data.get("execution_history") or []
+        if not isinstance(execution_history, list) or not all(
+            isinstance(h, dict) and None not in (_number(h.get("predicted")), _number(h.get("actual"))) for h in execution_history
+        ):
+            return _error("execution_history must be a list of objects, each with a predicted and an actual number")
+        execution_history = [{"predicted": _number(h["predicted"]), "actual": _number(h["actual"])} for h in execution_history]
 
+        unknown = self._not_recorded(formula_id)
+        if unknown:
+            return unknown
         targets = [formula_id] if formula_id else list(self._state["formulas"].keys())
         results = {}
 
         for fid in targets:
-            if fid not in self._state["formulas"]:
-                continue
             formula = self._state["formulas"][fid]
             samples = formula["samples"] + execution_history
             if len(samples) < 2:
@@ -450,26 +505,31 @@ class LearningEngineBlock(UniversalBlock):
                 "mae": mae,
                 "tier_level": formula["tier"],
                 "promotion_flag": promoted,
+                "tier_gated_by": formula["tier_gated_by"],
             }
 
+        tuned = [v for v in results.values() if not v.get("skipped")]
+        if not tuned:
+            return _error("nothing was tuned: a formula needs at least 2 recorded corrections", tune_results=results, formulas_tuned=0)
         self._save_state()
         return {
             "status": "success",
             "tune_results": results,
-            "formulas_tuned": len(results),
-            "tier_level": list({v.get("tier_level", "") for v in results.values() if isinstance(v, dict)}),
+            "formulas_tuned": len(tuned),
+            "tier_level": list({v["tier_level"] for v in tuned}),
             "updated_coefficients": {k: v.get("coefficients", {}) for k, v in results.items()},
             "promotion_flag": any(v.get("promotion_flag") for v in results.values() if isinstance(v, dict)),
         }
 
     async def _evaluate_promotion(self, data: Dict, params: Dict) -> Dict:
         formula_id = data.get("formula_id") or params.get("formula_id")
+        unknown = self._not_recorded(formula_id)
+        if unknown:
+            return unknown
         results = {}
         targets = [formula_id] if formula_id else list(self._state["formulas"].keys())
 
         for fid in targets:
-            if fid not in self._state["formulas"]:
-                continue
             formula = self._state["formulas"][fid]
             old_tier = formula["tier"]
             tier, promoted = self._compute_tier(formula)
@@ -482,6 +542,7 @@ class LearningEngineBlock(UniversalBlock):
                 "promoted": promoted,
                 "executions": formula["executions"],
                 "sample_count": len(formula["samples"]),
+                "tier_gated_by": formula["tier_gated_by"],
                 "credibility": credibility,
             }
 
@@ -496,6 +557,12 @@ class LearningEngineBlock(UniversalBlock):
                 v["credibility"]["promoted"] for v in results.values()
             ),
         }
+
+    def _not_recorded(self, formula_id: Optional[str]) -> Optional[Dict]:
+        """The refusal when there is nothing recorded to work on."""
+        if formula_id and formula_id not in self._state["formulas"]:
+            return _error(f"no correction is recorded for {formula_id!r}")
+        return None if self._state["formulas"] else _error("no correction is recorded yet")
 
     def _get_status(self) -> Dict:
         summary = {}
@@ -531,9 +598,11 @@ class LearningEngineBlock(UniversalBlock):
     def _reset_formula(self, formula_id: Optional[str]) -> Dict:
         if not formula_id:
             return {"status": "error", "error": "formula_id required for reset"}
-        if formula_id in self._state["formulas"]:
-            del self._state["formulas"][formula_id]
-            self._save_state()
+        unknown = self._not_recorded(formula_id)
+        if unknown:
+            return unknown
+        del self._state["formulas"][formula_id]
+        self._save_state()
         return {
             "status": "success",
             "formula_id": formula_id,
@@ -562,14 +631,24 @@ class LearningEngineBlock(UniversalBlock):
             return {"scale": round(scale, 6), "bias": 0.0}, round(mae, 5)
 
     def _compute_tier(self, formula: Dict) -> tuple:
-        n_exec = formula["executions"]
-        current_tier = formula["tier"]
-        tier_order = ["bronze", "silver", "gold", "platinum"]
+        """The tier a formula has earned: enough runs AND an error under the limit.
 
-        new_tier = "bronze"
-        for threshold, tier in _TIER_RULES:
-            if n_exec >= threshold:
-                new_tier = tier
+        200 runs that are 40% out are no platinum formula. While the error is
+        unknown or at the limit or above, nothing is promoted; a tier already
+        held is kept. ``tier_gated_by`` says what holds the formula where it is
+        (``mae_threshold``, ``exec_count``, or None at the top).
+        """
+        order = [tier for _threshold, tier in _TIER_RULES]
+        current = formula["tier"]
+        limit = float(self.config.get("promotion_mae_threshold", 0.05))
+        error = formula.get("last_mae")
 
-        promoted = tier_order.index(new_tier) > tier_order.index(current_tier)
-        return new_tier, promoted
+        earned = order[0]
+        if error is not None and error < limit:
+            earned = [tier for runs, tier in _TIER_RULES if formula["executions"] >= runs][-1]
+            formula["tier_gated_by"] = None if earned == order[-1] else "exec_count"
+        else:
+            formula["tier_gated_by"] = "mae_threshold"
+        if order.index(earned) <= order.index(current):
+            return current, False
+        return earned, True
