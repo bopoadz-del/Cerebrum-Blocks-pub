@@ -1,0 +1,38 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "e2dd59459c1a0312fd16258cad70522d93d0c25baa4aaa6646eb5f96cae7dee9",
+  "files": [
+    "block_registry/insurance/block.py",
+    "app/containers/insurance.py",
+    "app/containers/base.py",
+    "app/core/universal_base.py",
+    "app/blocks/insurance_v2.py",
+    "app/dependencies.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "fail",
+    "is_real": "pass",
+    "of_its_kind": "fail",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "fail"
+  },
+  "id": "insurance",
+  "kind": "block",
+  "level": null,
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "Container is non-functional in the Store clone: its sub-block insurance_v2 is not registered in BLOCK_REGISTRY (no kit installed), so _resolve_block('insurance_v2') returns None and every domain action (analyze, extract_entities, calculate_metrics, check_compliance, score_risk) returns {'status':'error','error':'insurance_v2 block unavailable'}. Only the non-card 'health' action works. Routing logic is correct (verified by manually registering insurance_v2: it returns v2's answer verbatim), so this is a packaging/registration gap, not a logic defect — but as it ships it cannot perform the container chain.",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [
+      "extract_entities / calculate_metrics actions not exercised end-to-end (all domain actions short-circuit to 'insurance_v2 block unavailable')"
+    ],
+    "passed": 3,
+    "ran": 7
+  },
+  "verdict": "fail"
+}

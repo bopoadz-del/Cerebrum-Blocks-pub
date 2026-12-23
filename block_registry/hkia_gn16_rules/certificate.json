@@ -1,0 +1,33 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "c072c2f0ceae5e8130dd764a812851e88ebfd716b4f0f75e7fc4356e76bd94a3",
+  "files": [
+    "block_registry/hkia_gn16_rules/block.py",
+    "app/blocks/hkia_gn16_rules.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "fail",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "hkia_gn16_rules",
+  "kind": "block",
+  "level": null,
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "refuses_bad_input FAIL: a whitespace-only prompt ({'text':'   '}) and a bare number (12345) are answered as an 'evaluate' call returning {'status':'success','compliant':false,'finding_count':3} — a prompt of spaces / wrong-type input answered as a question. (Truly-empty {} and None ARE refused: 'Text or structured fields are required'.) does_its_job otherwise passes: 12 deterministic GN16/GL16 rules; vulnerable-customer age 68 with no post-sale call yields a critical finding (6 findings total), list_rules/explain_finding/build_audit_package (sha256 digest) and unknown rule/op refusal all work.",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 12,
+    "ran": 14
+  },
+  "verdict": "fail"
+}
