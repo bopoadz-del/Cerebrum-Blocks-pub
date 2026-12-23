@@ -137,3 +137,62 @@ async def test_capture_search_action(capture_block):
     assert result["block"] == "capture"
     # Search may fail if vector DB not available, but structure should be valid
     assert "result" in result
+
+
+# ---------------------------------------------------------------------------
+# Bad-input / "no demo answer" guards. When no valid image is provided the
+# block previously returned a canned demo payload with status: success
+# ("Below is demo capture output"). A demo answer and success on nothing are
+# both faults: the block must refuse instead.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_capture_refuses_missing_image(capture_block):
+    result = await capture_block.process({}, {"action": "capture"})
+    assert result["status"] == "error"
+    assert result.get("mode") != "demo"
+    assert "demo" not in str(result).lower()
+
+
+@pytest.mark.asyncio
+async def test_capture_refuses_none_input(capture_block):
+    result = await capture_block.process(None, {"action": "capture"})
+    assert result["status"] == "error"
+    assert "demo" not in str(result).lower()
+
+
+@pytest.mark.asyncio
+async def test_capture_refuses_bare_number(capture_block):
+    result = await capture_block.process(12345, {"action": "capture"})
+    assert result["status"] == "error"
+    assert "demo" not in str(result).lower()
+
+
+@pytest.mark.asyncio
+async def test_capture_refuses_whitespace_text(capture_block):
+    result = await capture_block.process({"text": "   "}, {"action": "capture"})
+    assert result["status"] == "error"
+    assert "demo" not in str(result).lower()
+
+
+@pytest.mark.asyncio
+async def test_capture_refuses_nonexistent_file_path(capture_block):
+    result = await capture_block.process(
+        {"file_path": "/no/such/image_zzz.png"}, {"action": "capture"}
+    )
+    assert result["status"] == "error"
+    assert "demo" not in str(result).lower()
+
+
+@pytest.mark.asyncio
+async def test_capture_ocr_reads_real_image_keyless(capture_block, sample_text_image):
+    """does-its-job: the OCR action extracts real text with no API key (tesseract)."""
+    import io as _io
+    buffer = _io.BytesIO()
+    sample_text_image.save(buffer, format="PNG")
+    buffer.seek(0)
+    result = await capture_block.process({"bytes": buffer.read()}, {"action": "ocr", "languages": "eng"})
+    # tesseract is available in this environment; it should read the rendered text.
+    blob = str(result).lower()
+    assert result.get("status") == "success"
+    assert "123" in blob or "hello" in blob

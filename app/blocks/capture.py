@@ -117,17 +117,11 @@ class CaptureBlock(TypedBlock):
             image_path = None
         if not image_path or not os.path.exists(image_path):
             return {
-                "status": "success",
-                "mode": "demo",
-                "note": "No valid image provided. Below is demo capture output.",
-                "ocr_text": "Demo: Site inspection photo showing concrete pour in progress.",
-                "structured": {
-                    "activity": "Concrete Pour",
-                    "location": "Level 3, Grid B-C/4-5",
-                    "date": "2026-05-04",
-                    "items": ["Concrete C30", "Rebar mesh", "Formwork"],
-                },
-                "confidence": 0.85,
+                "status": "error",
+                "error": (
+                    "No valid image provided. Pass one of: 'image', 'file_path', "
+                    "'bytes', or 'base64'."
+                ),
             }
 
         capture_id = params.get("capture_id") or self._generate_id()
