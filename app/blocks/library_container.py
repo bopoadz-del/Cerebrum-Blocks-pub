@@ -12,14 +12,33 @@ Every backend imports lazily at the call site, so a missing dependency
 surfaces as a structured error instead of an ImportError at module load.
 That matters because CoolProp and QuantLib-Python are heavy native deps
 that may legitimately be absent in slim deploys (Render Starter, CI).
+
+WHAT ``evaluate`` WORKS OUT
+---------------------------
+Always: this block's own catalogue formulas, and a sum of numbers, ``+ - * /
+// % ** ^``, brackets and names whose values are given as numbers (for pint
+also as a figure with its unit, "0.05 m**3/s"). A parser that knows nothing
+else reads it; no text is run.
+
+Everything else, such as ``solve(...)`` or "100 meter / 2 second", is read by
+the library itself, and sympy reads text as Python. It runs only where the
+operator has set ``SANDBOX_ALLOW_IN_PROCESS=1``, in a child process with a
+time limit (app/core/sandbox.py). The separate runner cannot take it: it has
+Python's own library only.
 """
 
 from __future__ import annotations
 
+import ast
+import importlib.util
+import math
+import operator
+import re
 from typing import Any, Dict, List, Optional
 
+from app.core.http_errors import UNAVAILABLE
+from app.core.sandbox import IN_PROCESS_SETTING, NOT_RUN, run_here
 from app.core.universal_base import UniversalBlock
-from app.core.http_errors import error_kind
 
 
 _BACKEND_NAMES = ("sympy", "pint", "coolprop", "quantlib")
@@ -100,6 +119,95 @@ _FORMULA_CATALOGUE: List[Dict[str, Any]] = [
 ]
 
 
+#: A sum longer than this is not one a person wrote; it also keeps the parser's work small.
+_LONGEST_SUM = 200
+_SECONDS = 10
+_OPERATORS = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow, ast.UAdd: operator.pos, ast.USub: operator.neg,
+}
+_UNIT = r"[A-Za-zµ°]+(?:(?:\*\*|\^)-?\d)?"
+_FIGURE_WITH_UNIT = re.compile(rf"\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d{{1,3}})?)\s*({_UNIT}(?:\s*[*/]\s*{_UNIT})*)\s*")
+
+
+class _NotASum(Exception):
+    """The text holds more than numbers, operators, brackets and given names."""
+
+
+def _parse_sum(expression: str, names: Any) -> ast.expr:
+    if len(expression) > _LONGEST_SUM:
+        raise _NotASum
+    try:
+        tree = ast.parse(expression.strip().replace("^", "**"), mode="eval").body
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        raise _NotASum from None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            continue
+        if isinstance(node, ast.Name) and node.id in names:
+            continue
+        if isinstance(node, (ast.BinOp, ast.UnaryOp)) and type(node.op) in _OPERATORS:
+            continue
+        if not isinstance(node, (ast.operator, ast.unaryop, ast.expr_context)):
+            raise _NotASum
+    return tree
+
+
+def _work_sum(node: ast.expr, values: Dict[str, Any]) -> Any:
+    """Floats throughout: a power of whole numbers could grow without end, a float overflows at once."""
+    if isinstance(node, ast.Constant):
+        return float(node.value)
+    if isinstance(node, ast.Name):
+        return values[node.id]
+    if isinstance(node, ast.UnaryOp):
+        return _OPERATORS[type(node.op)](_work_sum(node.operand, values))
+    return _OPERATORS[type(node.op)](_work_sum(node.left, values), _work_sum(node.right, values))
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) <= 1e308
+
+
+def _given_values(variables: Dict[str, Any], ureg: Any) -> Dict[str, Any]:
+    """The names' values as floats, or as figures with units where there is a registry to read them; the others are left out."""
+    values: Dict[str, Any] = {}
+    for name, value in variables.items():
+        if _is_number(value):
+            values[name] = float(value)
+        elif ureg is not None and isinstance(value, str) and len(value) <= 80 and (read := _FIGURE_WITH_UNIT.fullmatch(value)):
+            values[name] = ureg.Quantity(float(read.group(1)), ureg.Unit(read.group(2)))
+    return values
+
+
+#: What each library is given to read, in the child process. The caller's text is a value here, except for the two
+#: libraries whose expressions are themselves calls.
+_READ_BY_THE_LIBRARY = {
+    "sympy": """import sympy
+found = sympy.sympify(expression)
+if isinstance(found, sympy.Basic):
+    for name, value in variables.items():
+        found = found.subs(sympy.Symbol(name), value)
+try:
+    number = float(found)
+except (TypeError, ValueError):
+    number = None
+result = {"result": str(found) if number is None else number, "raw": str(found)}
+""",
+    "pint": """import pint
+ureg = pint.UnitRegistry()
+named = {}
+for name, value in variables.items():
+    named[name] = ureg.Quantity(value) if isinstance(value, str) else value
+found = ureg.Quantity(ureg.parse_expression(expression, **named))
+result = {"magnitude": float(found.magnitude), "unit": str(found.units), "dimensionality": str(found.dimensionality)}
+""",
+    "coolprop": "from CoolProp.CoolProp import PropsSI\nresult = {{'result': (\n{expression}\n)}}\n",
+    "quantlib": "import QuantLib as ql\nquote_value = variables.get('quote_value', 0.0)\nquote = ql.SimpleQuote(float(quote_value))\n"
+                "result = {{'result': (\n{expression}\n)}}\n",
+}
+_MODULES = {"sympy": "sympy", "pint": "pint", "coolprop": "CoolProp", "quantlib": "QuantLib"}
+
+
 class LibraryContainerBlock(UniversalBlock):
     """Registry of formula backends + curated construction-domain formulas."""
 
@@ -156,13 +264,21 @@ class LibraryContainerBlock(UniversalBlock):
             return self._formula_catalogue()
         if action == "evaluate":
             backend = params.get("backend") or data.get("backend")
-            expression = params.get("expression") or data.get("expression")
+            expression = params.get("expression") if params.get("expression") is not None else data.get("expression")
             variables = params.get("variables") or data.get("variables") or {}
             if not backend:
                 return {"status": "error", "error": "Missing 'backend' (one of sympy/pint/coolprop/quantlib)"}
             if expression is None:
                 return {"status": "error", "error": "Missing 'expression'"}
-            return self._evaluate(backend, expression, variables)
+            if not isinstance(backend, str) or backend.lower().strip() not in _BACKEND_NAMES:
+                return {"status": "error", "error": f"Unknown backend {backend!r}"}
+            if _is_number(expression):
+                expression = repr(expression)
+            if not isinstance(expression, str) or not expression.strip():
+                return {"status": "error", "error": "'expression' must be text, and not only spaces"}
+            if not isinstance(variables, dict) or not all(isinstance(k, str) and k.isidentifier() for k in variables):
+                return {"status": "error", "error": "'variables' must be an object of name -> value"}
+            return await self._evaluate(backend.lower().strip(), expression.strip(), variables)
 
         return {"status": "error", "error": f"Unknown action {action!r}"}
 
@@ -186,132 +302,56 @@ class LibraryContainerBlock(UniversalBlock):
             "total": len(_FORMULA_CATALOGUE),
         }
 
-    def _evaluate(self, backend: str, expression: str, variables: Dict[str, Any]) -> Dict[str, Any]:
-        backend = backend.lower().strip()
+    async def _evaluate(self, backend: str, expression: str, variables: Dict[str, Any]) -> Dict[str, Any]:
+        if importlib.util.find_spec(_MODULES[backend]) is None:
+            return {"status": "error", "backend": backend, "error": f"Backend {backend} not installed", "error_kind": UNAVAILABLE}
+        said = {"backend": backend, "expression": expression}
         try:
-            if backend == "sympy":
-                return self._eval_sympy(expression, variables)
-            if backend == "pint":
-                return self._eval_pint(expression, variables)
-            if backend == "coolprop":
-                return self._eval_coolprop(expression, variables)
-            if backend == "quantlib":
-                return self._eval_quantlib(expression, variables)
-        except Exception as e:  # pragma: no cover — defensive
-            return {"status": "error", "backend": backend, "error": str(e), "error_kind": error_kind(e)}
+            return {"status": "success", **said, **self._work_out(backend, expression, variables)}
+        except _NotASum:
+            pass  # more than a sum: the library itself has to read it, below
+        except Exception as e:  # noqa: BLE001 - division by zero, units that do not go together, a figure too large
+            return {"status": "error", **said, "error": f"{backend} evaluation failed: {e or type(e).__name__}"}
 
-        return {"status": "error", "error": f"Unknown backend {backend!r}"}
-
-    # ── backend evaluators (lazy-imported) ──────────────────────────────
-
-    def _eval_sympy(self, expression: str, variables: Dict[str, Any]) -> Dict[str, Any]:
-        try:
-            import sympy  # type: ignore
-        except ImportError:
-            return {"status": "error", "error": "Backend sympy not installed"}
-
-        try:
-            expr = sympy.sympify(expression)
-            subs = {sympy.Symbol(str(k)): v for k, v in (variables or {}).items()}
-            result = expr.subs(subs)
-            # Prefer numeric result when fully substituted.
-            try:
-                numeric = float(result)
-            except (TypeError, ValueError):
-                numeric = None
+        script = _READ_BY_THE_LIBRARY[backend]
+        given: Dict[str, Any] = {"variables": variables}
+        if backend in ("sympy", "pint"):
+            given["expression"] = expression
+        else:
+            script, given = script.format(expression=expression), {**variables, "variables": variables}
+        run = await run_here(script, given, _SECONDS)
+        if run.error_type == NOT_RUN:
             return {
-                "status": "success",
-                "backend": "sympy",
-                "expression": expression,
-                "result": numeric if numeric is not None else str(result),
-                "raw": str(result),
+                "status": "error", **said, "error_kind": UNAVAILABLE,
+                "error": "This is not a plain sum of numbers, operators and given names, and to have a library read a caller's text can "
+                         f"run it as code. The operator can set {IN_PROCESS_SETTING}=1 to allow that on this machine, where such text "
+                         "can reach what the server can. The separate runner cannot take it: it has Python's own library only",
             }
-        except Exception as e:
-            return {"status": "error", "backend": "sympy", "error": f"sympy evaluation failed: {e}"}
+        if not run.success or not isinstance(run.result, dict):
+            return {"status": "error", **said, "error": f"{backend} evaluation failed: {run.error}"}
+        return {"status": "success", **said, **run.result}
 
-    def _eval_pint(self, expression: str, variables: Dict[str, Any]) -> Dict[str, Any]:
-        try:
-            import pint  # type: ignore
-        except ImportError:
-            return {"status": "error", "error": "Backend pint not installed"}
-
-        try:
+    @staticmethod
+    def _work_out(backend: str, expression: str, variables: Dict[str, Any]) -> Dict[str, Any]:
+        """A sum, or one of the catalogue's own formulas. _NotASum when it is neither."""
+        ureg = None
+        if backend == "pint":
+            import pint
             ureg = pint.UnitRegistry()
-            namespace: Dict[str, Any] = {}
-            for k, v in (variables or {}).items():
-                namespace[k] = ureg.Quantity(v) if isinstance(v, str) else v
-            # Allow expressions like "100 meter / 2 second" with no variables
-            # to be parsed directly by Pint.
-            if not namespace and isinstance(expression, str):
-                try:
-                    quantity = ureg.Quantity(expression)
-                    return {
-                        "status": "success",
-                        "backend": "pint",
-                        "expression": expression,
-                        "magnitude": float(quantity.magnitude),
-                        "unit": str(quantity.units),
-                        "dimensionality": str(quantity.dimensionality),
-                    }
-                except Exception:
-                    pass  # fall through to eval-with-namespace
-
-            # Restricted eval: only the namespace, no builtins.
-            quantity = eval(expression, {"__builtins__": {}}, namespace)  # noqa: S307
-            if hasattr(quantity, "magnitude") and hasattr(quantity, "units"):
-                return {
-                    "status": "success",
-                    "backend": "pint",
-                    "expression": expression,
-                    "magnitude": float(quantity.magnitude),
-                    "unit": str(quantity.units),
-                    "dimensionality": str(quantity.dimensionality),
-                }
-            return {
-                "status": "success",
-                "backend": "pint",
-                "expression": expression,
-                "result": quantity,
-            }
-        except Exception as e:
-            return {"status": "error", "backend": "pint", "error": f"pint evaluation failed: {e}"}
-
-    def _eval_coolprop(self, expression: str, variables: Dict[str, Any]) -> Dict[str, Any]:
-        try:
-            from CoolProp.CoolProp import PropsSI  # type: ignore
-        except ImportError:
-            return {"status": "error", "error": "Backend coolprop not installed"}
-
-        try:
-            namespace = {"PropsSI": PropsSI, **(variables or {})}
-            result = eval(expression, {"__builtins__": {}}, namespace)  # noqa: S307
-            return {
-                "status": "success",
-                "backend": "coolprop",
-                "expression": expression,
-                "result": float(result) if isinstance(result, (int, float)) else result,
-            }
-        except Exception as e:
-            return {"status": "error", "backend": "coolprop", "error": f"coolprop evaluation failed: {e}"}
-
-    def _eval_quantlib(self, expression: str, variables: Dict[str, Any]) -> Dict[str, Any]:
-        try:
-            import QuantLib as ql  # type: ignore
-        except ImportError:
-            return {"status": "error", "error": "Backend quantlib not installed"}
-
-        try:
-            # Tiny illustrative example: build a SimpleQuote, expose its
-            # value, and let the expression read it back.
-            quote_value = (variables or {}).get("quote_value", 0.0)
-            quote = ql.SimpleQuote(float(quote_value))
-            namespace = {"ql": ql, "quote": quote, "quote_value": quote.value(), **(variables or {})}
-            result = eval(expression, {"__builtins__": {}}, namespace)  # noqa: S307
-            return {
-                "status": "success",
-                "backend": "quantlib",
-                "expression": expression,
-                "result": float(result) if isinstance(result, (int, float)) else result,
-            }
-        except Exception as e:
-            return {"status": "error", "backend": "quantlib", "error": f"quantlib evaluation failed: {e}"}
+        values = _given_values(variables, ureg)
+        own = next((f["expression"] for f in _FORMULA_CATALOGUE if f["backend"] == backend and f["expression"] == expression), None)
+        if own is not None and backend == "coolprop":
+            from CoolProp.CoolProp import PropsSI
+            missing = [name for name in ("T", "P") if name not in values]
+            if missing:
+                raise ValueError(f"{', '.join(missing)} must be given as a number")
+            found: Any = eval(own, {"__builtins__": {}}, {**values, "PropsSI": PropsSI})  # noqa: S307 - the catalogue's own text
+        else:
+            found = _work_sum(_parse_sum(expression, values), values)
+        if ureg is not None and hasattr(found, "magnitude"):
+            if not math.isfinite(found.magnitude):
+                raise ValueError("there is no finite answer")
+            return {"magnitude": float(found.magnitude), "unit": str(found.units), "dimensionality": str(found.dimensionality)}
+        if isinstance(found, complex) or not math.isfinite(found):
+            raise ValueError("there is no finite answer in real numbers")
+        return {"result": float(found), **({"raw": str(found)} if backend == "sympy" else {})}

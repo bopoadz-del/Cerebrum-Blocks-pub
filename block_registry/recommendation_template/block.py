@@ -1,40 +1,34 @@
 #!/usr/bin/env python3
+"""Findings from measured rows (cost, delay, tests, safety, carbon), the gravest first, as a part of another product.
+
+The whole code is in ``kadvise/`` beside this file and needs nothing but Python. What to do about a finding is said by your
+rules file (its path in RECOMMENDATION_RULES_PATH) or left to a person: no step is built in.
+
+    out = run(variance_data=[{"item": "tiles", "variance_pct": 18.5, "cost_impact": 42000, "currency": "EUR"}])
+    out["severity"], out["recommendation_text"], out["all_recommendations"][0]["because"]
+    out["not_judged"]                                 # rows without a figure to judge, with the reason
+    run(operation="list_rules")["built_in_keys"]      # the findings a rule can give its steps to
 """
-Auto-generated adapter for Cerebrum block: recommendation_template
-Wraps app.blocks.recommendation_template into a synchronous run() function.
-"""
 
-import asyncio
-from app.blocks import get_block
+from __future__ import annotations
 
+import os
+import sys
+from pathlib import Path
+from typing import Any
 
-def _run_async(coro):
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
+from kadvise import answer, list_rules, load_rules, recommend
+
+__all__ = ["answer", "list_rules", "load_rules", "recommend", "run"]
 
 
-def run(**kwargs):
-    """
-    Execute the recommendation_template block.
-    Accepts keyword args matching the block's inputs/params.
-    Returns the standardized block result payload.
-    """
-    block_cls = get_block("recommendation_template")
-    instance = block_cls()
-
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
-        message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "recommendation_template block failed")
-
-    return envelope.get("result", envelope)
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One call: ``variance_data`` and the settings on the card, by name or as a record under ``input``."""
+    given = kwargs.get("input")
+    if given is not None and not isinstance(given, dict):
+        return {"status": "error", "error": f"input must be a record with variance_data, not {type(given).__name__}"}
+    return answer({**kwargs, **(given or {})}, {}, os.environ.get("RECOMMENDATION_RULES_PATH", ""))

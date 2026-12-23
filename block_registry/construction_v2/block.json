@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Construction document analysis with typed input/output",
+  "description": "Reads what a construction text states. Each quantity with its unit, its multiplier (2.5 million m3), its direction (do not place more than 50 m3 is at most 50 m3) and the words it belongs to; the materials it names; of a contract the sum, retention, clauses and duties, of a schedule the activities. A figure that can be read more than one way, is written in words or has letters behind it that are no unit is listed as not read, with the reason; a limit whose direction is open is marked unsure. It estimates nothing and adds nothing up. Needs only Python.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "587c75c74637ca1e5f71bd423dcb1642278865b7808ba5c373c33b2a7510c633",
@@ -16,20 +16,6 @@
     {
       "description": "Paste construction document text or chain from PDF/OCR...",
       "name": "input",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": 0.85,
-      "description": "Configuration parameter: confidence_threshold",
-      "name": "confidence_threshold",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": "concrete",
-      "description": "Configuration parameter: default_trade",
-      "name": "default_trade",
       "required": false,
       "type": "string"
     },
@@ -53,6 +39,19 @@
       "name": "extract_materials",
       "required": false,
       "type": "boolean"
+    },
+    {
+      "description": "The kind of document, when the caller knows it: drawing, specification, contract, schedule, generic, ncr, rfi, payment, change_order, design_review or risk",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 1000,
+      "description": "The most quantities to give; how many were left out is said",
+      "name": "max_measurements",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -60,26 +59,57 @@
   "never": [],
   "outputs": [
     {
-      "description": "Concrete",
-      "name": "concrete_volume_m3",
-      "type": "number"
+      "description": "Every quantity in the order written: type, value or low and high, unit, item, raw, context; bound (at_least, at_most, more_than, less_than, about) or bound_unsure; negated",
+      "name": "measurements",
+      "type": "array"
     },
     {
-      "description": "Steel",
-      "name": "steel_weight_kg",
-      "type": "number"
+      "description": "The same quantities by kind (volume, area, length, mass, count ...); of a contract also contract_value as written, contract_value_amount, its currency and bound, and retention",
+      "name": "quantities",
+      "type": "object"
     },
     {
-      "description": "Floor Area",
-      "name": "floor_area_m2",
-      "type": "number"
+      "description": "The materials the text names",
+      "name": "materials",
+      "type": "array"
     },
     {
-      "description": "Confidence",
+      "description": "Figures that can be read more than one way, are written in words, or have an unknown unit, with the reason",
+      "name": "not_read",
+      "type": "array"
+    },
+    {
+      "description": "Figures that carry no unit, with the words beside them",
+      "name": "figures_without_unit",
+      "type": "array"
+    },
+    {
+      "description": "The share of the text's figures that were read with a unit; it does not say that the text is right",
       "name": "confidence",
       "type": "percentage"
+    },
+    {
+      "description": "Of a contract: payment terms, liquidated damages, retention, termination; how often, and whether the text says they do not apply",
+      "name": "clauses",
+      "type": "array"
+    },
+    {
+      "description": "Of a contract: the sentences with what a party shall do, and what it shall not do, apart",
+      "name": "obligations",
+      "type": "array"
+    },
+    {
+      "description": "Of a schedule: id, name, duration and its unit",
+      "name": "activities",
+      "type": "array"
+    },
+    {
+      "description": "Activities without a duration that could be read",
+      "name": "activities_not_read",
+      "type": "array"
     }
   ],
+  "package": "ksitetext",
   "permissions": {
     "blocks": [],
     "filesystem": false,
@@ -91,10 +121,6 @@
     {
       "kind": "caller",
       "scope": "input"
-    },
-    {
-      "kind": "config",
-      "scope": "runtime"
     }
   ],
   "requires": [],
@@ -110,16 +136,6 @@
     {
       "label": "Paste construction document text or chain from PDF/OCR...",
       "name": "input",
-      "widget": "text"
-    },
-    {
-      "label": "Confidence Threshold",
-      "name": "confidence_threshold",
-      "widget": "number"
-    },
-    {
-      "label": "Default Trade",
-      "name": "default_trade",
       "widget": "text"
     },
     {

@@ -1,40 +1,37 @@
 #!/usr/bin/env python3
+"""Indicative unit rates for common construction items, as a part of another product.
+
+The whole code is in ``kunitrates/`` beside this file and needs nothing but Python. A figure is given only at a place whose
+location factor names its published source: put the path of such a table in LOCATION_FACTORS_PATH.
+
+    out = run(item="concrete", unit="m3", location="Northtown")
+    out["status"], out["rates"]["adjusted_usd"], out["rate_is_per"], out["basis_note"]
+    run(item="concrete demolition")["candidates"]                 # not a rate that is held: the ones it may mean
+    run(item="concrete", unit="kg")["error"]                      # the rate is per m3
 """
-Auto-generated adapter for Cerebrum block: historical_benchmark
-Wraps app.blocks.historical_benchmark into a synchronous run() function.
-"""
 
-import asyncio
-from app.blocks import get_block
+from __future__ import annotations
 
+import os
+import sys
+from pathlib import Path
+from typing import Any
 
-def _run_async(coro):
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
+from kunitrates import RATES, look_up
+
+__all__ = ["RATES", "look_up", "run"]
 
 
-def run(**kwargs):
-    """
-    Execute the historical_benchmark block.
-    Accepts keyword args matching the block's inputs/params.
-    Returns the standardized block result payload.
-    """
-    block_cls = get_block("historical_benchmark")
-    instance = block_cls()
-
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
-        message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "historical_benchmark block failed")
-
-    return envelope.get("result", envelope)
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One call: ``item``, ``unit`` and ``location``, by name or as a record under ``input``."""
+    given = kwargs.get("input")
+    if given is not None and not isinstance(given, (str, dict)):
+        return {"status": "error", "action": "lookup", "error": f"the input must be the item's name or a record, not {type(given).__name__}"}
+    given = {**kwargs, **(given if isinstance(given, dict) else {} if given is None else {"item": given})}
+    if given.get("action") not in (None, "lookup"):
+        return {"status": "error", "error": "this block looks rates up; a sample of a real price is kept by the learning_engine block"}
+    return look_up(given.get("item"), given.get("location"), given.get("unit"), given.get("project_type"), os.environ.get("LOCATION_FACTORS_PATH"))

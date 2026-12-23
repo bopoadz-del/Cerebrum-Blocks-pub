@@ -1,6 +1,27 @@
 {
-  "acceptance": [],
-  "description": "Tamper-evident evidence chain (FinanceOps port): every record links to its predecessor and verify_chain full-walks the chain naming each violation.",
+  "acceptance": [
+    {
+      "check": "a record without who or what is refused",
+      "id": "no_who",
+      "status": "failed"
+    },
+    {
+      "check": "evidence with neither a payload nor a result is refused",
+      "id": "nothing_given",
+      "status": "failed"
+    },
+    {
+      "check": "a call whose input names another person, customer or action than the program does is refused, and nothing is written",
+      "id": "two_words",
+      "status": "failed"
+    },
+    {
+      "check": "a misspelt field, or one the action does not have, is refused",
+      "id": "unknown_field",
+      "status": "failed"
+    }
+  ],
+  "description": "Tamper-evident evidence chain: keeps the hashes of what an action was given and gave back, and a log beside them. Every record links to the one before it, saved in a database with one chain for each customer, and verify_chain walks the whole chain and names each violation. It runs on the audit block's code and writes on the same chain: take the folders of both blocks and keep them side by side. Who asks and for which customer are the product's own words: they stand beside input, and a request's words in input. Where the two differ the call is refused. A call that says neither beside input is taken as the product's own, whole. An unknown or misspelt field is refused. Packages: SQLAlchemy, and psycopg[binary] for a PostgreSQL address; for MySQL or MariaDB add PyMySQL and start the address with mysql+pymysql://.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "6d043fbbff280350cc4f7814a06b8a9a42098c3cd34b661223649dcd4dbcea01",
@@ -8,18 +29,245 @@
     "certificate.json": "2f91f517031840f04c9715ce3cb7e11a5edf896df900dae286611eb82ccd453e"
   },
   "id": "audit_chain",
+  "inputs": [
+    {
+      "default": "record_evidence",
+      "description": "What to do",
+      "name": "action",
+      "options": [
+        "record_evidence",
+        "log_action",
+        "list_evidence",
+        "list_logs",
+        "verify_chain"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The customer, from the product and not from the request. One customer's entries are never given to another",
+      "name": "tenant_id",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "record_evidence: the run of the action",
+      "name": "action_execution_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "record_evidence: what was done. list_evidence: only this",
+      "name": "action_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "record_evidence, log_action: who did it (needed; beside input when tenant_id is)",
+      "name": "principal_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The same field as principal_id",
+      "name": "user_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "record_evidence: what the action was given; only its hash is kept. This or result is needed; without it, or with null, its hash is null",
+      "name": "payload",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "record_evidence: what the action gave back; only its hash is kept. Without it, or with null, its hash is null",
+      "name": "result",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "log_action: what was done. list_logs: only this",
+      "name": "action_name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "When it happened, with a time zone; the trail's own clock when it is not given",
+      "name": "when",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "log_action, list_logs: the kind of record",
+      "name": "resource_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "log_action: the record",
+      "name": "resource_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The project it belongs to. list_evidence: only this",
+      "name": "project_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "ok",
+      "description": "log_action: how it went",
+      "name": "status",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "log_action: what more to keep, as JSON",
+      "name": "details",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "verify_chain: the number and hash of an entry as they were given when it was recorded, kept somewhere else",
+      "name": "known",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "The database to save to, the same as the audit block's. Without a product around it the call says it; a product may also give the Trail class its engine",
+      "name": "database_url",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Where entries wait while the database does not take them. Beside an SQLite file when it is not named",
+      "name": "folder",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For run() and the Trail class: a text of at least 16 characters kept outside the database, the same from the first entry on. With it a chain worked out again by somebody who can write to the database is found",
+      "name": "secret",
+      "required": false,
+      "type": "string"
+    }
+  ],
   "name": "Audit Chain",
   "never": [],
+  "outputs": [
+    {
+      "description": "success or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Why it was not done",
+      "name": "error",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "record_evidence: the record with its hashes",
+      "name": "record",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "log_action: the entry",
+      "name": "entry",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "list_evidence: the records, the oldest first",
+      "name": "evidence",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "list_logs: the entries, the newest first",
+      "name": "logs",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "verify_chain: whether the whole chain holds",
+      "name": "verified",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "verify_chain: how many records were walked",
+      "name": "records_walked",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "verify_chain: each record that is wrong, and how",
+      "name": "violations",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "verify_chain: the last entry's number and hash, to keep somewhere else",
+      "name": "last",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "verify_chain: what this walk could not find out, and what to give so that it can",
+      "name": "not_seen",
+      "required": false,
+      "type": "list"
+    }
+  ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
-    "network": false
+    "filesystem": true,
+    "imports": [
+      "fcntl",
+      "msvcrt",
+      "psycopg",
+      "sqlalchemy"
+    ],
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
-  "reads": [],
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "database",
+      "scope": "sql"
+    },
+    {
+      "kind": "file",
+      "scope": "folder"
+    }
+  ],
+  "requires": [
+    "audit"
+  ],
   "signature": "dH9VqBgLaoOpvGiWXzqJWXDq+x0EZqaNvnkEpM9km4xN4sxy1X22WANA76R2bwQcnDiwWrkxPhU1Y4PKtwsmCQ==",
   "trust_tier": "platform",
-  "version": "1.0.0",
-  "writes": []
+  "version": "2.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "database",
+      "scope": "sql"
+    },
+    {
+      "kind": "file",
+      "scope": "folder"
+    }
+  ]
 }

@@ -254,8 +254,9 @@ class ConstructionScheduleMixin:
                     "start": start_iso or "",
                     "finish": finish_iso or "",
                     "percent_complete": progress_val,
-                    "total_float": 0,
-                    "free_float": 0,
+                    # A sheet of rows states no float; 0 would call every row critical.
+                    "total_float": None,
+                    "free_float": None,
                     "wbs": wbs_str,
                     "predecessors": predecessors,
                     "successors": [],
@@ -324,7 +325,7 @@ class ConstructionScheduleMixin:
         if ext == '.xer':
             schedule_data = await self._parse_xer_file(file_path)
         elif ext == '.xml':
-            schedule_data = self._parse_xml_schedule(file_path)
+            schedule_data = self._parse_xml_schedule(file_path, p.get("project"), p.get("hours_per_day"))
         elif ext in ('.xlsx', '.xls'):
             schedule_data = self._parse_xlsx_schedule(file_path)
         else:
@@ -343,9 +344,10 @@ class ConstructionScheduleMixin:
             elif base_ext in ('.xlsx', '.xls'):
                 baseline_data = self._parse_xlsx_schedule(baseline_file)
             else:
-                baseline_data = self._parse_xml_schedule(baseline_file)
-            if baseline_data.get("status") != "error":
-                delay_analysis = self._analyze_delays(schedule_data, baseline_data)
+                baseline_data = self._parse_xml_schedule(baseline_file, p.get("baseline_project") or p.get("project"), p.get("hours_per_day"))
+            if baseline_data.get("status") == "error":  # without it there is no comparison, and leaving that out unsaid reads as no delay
+                return {**baseline_data, "error": f"baseline_file: {baseline_data.get('error')}"}
+            delay_analysis = self._analyze_delays(schedule_data, baseline_data)
     
         schedule_risks = self._analyze_schedule_risks(cpm_results)
         recovery_options = self._generate_recovery_options(delay_analysis, cpm_results) if delay_analysis else []
@@ -358,8 +360,8 @@ class ConstructionScheduleMixin:
             "summary": {
                 "total_activities": len(schedule_data.get("activities", [])),
                 "critical_activities": len(cpm_results.get("critical_path", [])),
-                "total_float_average": cpm_results.get("average_float", 0),
-                "project_duration": cpm_results.get("project_duration_days", 0),
+                "total_float_average": cpm_results.get("average_float"),
+                "project_duration": cpm_results.get("project_duration_days"),
                 "data_date": schedule_data.get("data_date")
             },
             "critical_path": {
@@ -367,6 +369,7 @@ class ConstructionScheduleMixin:
                 "path_duration": cpm_results.get("critical_path_duration"),
                 "driving_paths": cpm_results.get("driving_paths", [])
             },
+            "notes": [*schedule_data.get("notes", []), *cpm_results.get("notes", [])],
             "milestones": self._extract_milestones(schedule_data),
             "delay_analysis": delay_analysis,
             "schedule_risks": schedule_risks,
@@ -394,7 +397,7 @@ class ConstructionScheduleMixin:
             }
 
         try:
-            result = await block.process({"file_path": file_path})
+            result = await block.process({"file_path": file_path, "max_activities": 0})  # all of them: a cut list compares wrongly
         except Exception as e:
             return {"status": "error", "error": f"XER parse failed: {str(e)}"}
 
@@ -406,25 +409,24 @@ class ConstructionScheduleMixin:
 
         # Adapter: block's nested per-activity dicts -> FLAT shape the container needs.
         # Block keys      -> flat keys
-        #   id             -> id
+        #   code, else id  -> id (P6 gives a baseline's activities ids of its own; the code is what stays)
         #   name           -> name
         #   start          -> start
         #   finish         -> finish
-        #   original_duration_days (days) -> duration (HOURS; *8 to preserve the
-        #       hour-semantics _calculate_cpm assumes when it divides by 8)
+        #   original_duration_days (days) -> duration (hours of an eight-hour day)
         #   total_float_days -> total_float (already in days)
         #   percent_complete -> percent_complete
+        # A figure the file does not hold stays None.
         flat_activities = []
         for a in result.get("activities", []):
             flat_activities.append({
-                "id": a.get("id", ""),
+                "id": a.get("code") or a.get("id", ""),
                 "name": a.get("name", ""),
                 "start": a.get("start") or "",
                 "finish": a.get("finish") or "",
-                "duration": (a.get("original_duration_days") or 0) * 8,
-                "total_float": a.get("total_float_days", 999),
-                "free_float": a.get("total_float_days", 0),
-                "percent_complete": a.get("percent_complete", 0),
+                "duration": None if a.get("original_duration_days") is None else a["original_duration_days"] * 8,
+                "total_float": a.get("total_float_days"),
+                "percent_complete": a.get("percent_complete"),
                 "wbs": a.get("wbs_id", ""),
                 "type": a.get("type", ""),
                 "status": a.get("status", ""),
@@ -467,10 +469,10 @@ class ConstructionScheduleMixin:
                         "baseline_date": base_start,
                         "current_date": curr_start,
                         "delay_days": delay_days,
-                        "percent_complete": current_act.get("percent_complete", 0)
+                        "percent_complete": current_act.get("percent_complete")
                     })
         
-            if current_act.get("percent_complete", 0) < 100:
+            if current_act.get("percent_complete") is None or current_act["percent_complete"] < 100:
                 curr_finish = current_act.get("finish", '')
                 base_finish = baseline_act.get("finish", '')
                 if curr_finish and base_finish and curr_finish != base_finish:
@@ -501,7 +503,7 @@ class ConstructionScheduleMixin:
         }
     def _analyze_schedule_risks(self, cpm_results: Dict) -> List[Dict]:
         risks = []
-        if cpm_results.get("average_float", 999) < 2:
+        if cpm_results.get("average_float") is not None and cpm_results["average_float"] < 2:
             risks.append(self._create_risk_item("schedule", "Schedule has minimal overall float", "high", "high", "Negotiate extensions, reduce scope, or add resources", "Float analysis"))
         return risks
     def _generate_recovery_options(self, delay_analysis: Optional[Dict], cpm_results: Dict) -> List[Dict]:
@@ -1994,15 +1996,8 @@ class ConstructionScheduleMixin:
         )
         from app.schemas.cpm import (
             Activity as CPMActivity, CPMInput, Dependency,
-            ResourceAssignment, WorkCalendar,
+            ResourceAssignment,
         )
-
-        project_start = None
-        if start_date:
-            try:
-                project_start = datetime.fromisoformat(start_date).date()
-            except (ValueError, TypeError):
-                project_start = None
 
         cpm_acts: List["CPMActivity"] = []
         for a in activities:
@@ -2020,12 +2015,8 @@ class ConstructionScheduleMixin:
             ))
 
         try:
-            cpm_input = CPMInput(
-                activities=cpm_acts,
-                project_start=project_start,
-                calendar=WorkCalendar(),
-            )
-            cpm_out = compute_cpm(cpm_input)
+            # Working days only: no date is worked out here, so no week is needed.
+            cpm_out = compute_cpm(CPMInput(activities=cpm_acts))
         except (CircularDependencyError, ValueError) as exc:
             summary = {
                 "total_duration_days": 0,

@@ -13,6 +13,13 @@ from app.core.sandbox import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _the_operator_allows_code_here(monkeypatch):
+    """Without this setting, or a runner, code that comes with a request is refused."""
+    monkeypatch.delenv("SANDBOX_RUNNER_URL", raising=False)
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
+
+
 # --- Task 2: SandboxResult model + successful exec ------------------------
 
 def test_successful_exec_returns_structured_result():

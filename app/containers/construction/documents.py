@@ -230,8 +230,8 @@ class ConstructionDocumentsMixin:
             result["detected_disciplines"].extend(self._detect_disciplines(sheet_data["raw_text"]))
     
         if result["sheets"]:
-            result["title_block"] = self._extract_title_block(result["sheets"][0])
-            result["scale"] = self._extract_scale(result["sheets"][0]["raw_text"])
+            result["title_block"] = await self._read_title_block(file_path, result["sheets"][0])
+            result["scale"] = result["title_block"].get("scale") or self._extract_scale(result["sheets"][0]["raw_text"])
     
         result["quantities"] = self._calculate_quantities(result["measurements"])
         result["cost_estimate"] = self._estimate_costs(result["quantities"])
@@ -410,7 +410,8 @@ class ConstructionDocumentsMixin:
             spec_items.append({
                 "category": "Grade Requirement",
                 "key": g.get("type", "grade"),
-                "value": g.get("value", ""),
+                "value": " ".join(str(g[k]) for k in ("value", "unit") if g.get(k)),
+                **({"bound": g["bound"]} if g.get("bound") else {}),
                 "section": g.get("context", ""),
                 "confidence": 0.9,
             })
@@ -485,6 +486,8 @@ class ConstructionDocumentsMixin:
             "testing_requirements": testing_requirements,
             "qa_qc_requirements": qa_qc_requirements,
             "standards_referenced": result.get("standards_referenced", []),
+            # what the text rules out, what could not be read for certain, and the pages that were not read
+            **{key: result[key] for key in ("excluded", "not_read", "note", "pages_without_text") if result.get(key)},
         }
     async def safety_compliance_audit(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
@@ -865,9 +868,10 @@ class ConstructionDocumentsMixin:
         block_params = dict(p)
         block_params["run_clash_detection"] = True
         clashes: List[Dict] = []
-        total_elements = 0
+        total_elements = found = 0
         models_processed: List[str] = []
-        detection_method = "name_duplicate_proxy"
+        detection_method = None
+        partly: List[str] = []
         for model_file in discipline_models:
             result = await block.process({"file_path": model_file}, block_params)
             if not isinstance(result, dict) or result.get("status") != "success":
@@ -879,12 +883,22 @@ class ConstructionDocumentsMixin:
             models_processed.append(model_file)
             total_elements += result.get("element_count", 0)
             clash_report = result.get("clash_report", {})
-            detection_method = clash_report.get("detection_method", detection_method)
+            if clash_report.get("status") not in ("checked", "partly checked"):
+                # "no clash found" is only for a model that was compared
+                return {
+                    "status": "error",
+                    "action": "bim_clash_detection",
+                    "error": f"{model_file} was not checked for clashes: {clash_report.get('reason', 'no clash report came back')}",
+                }
+            if clash_report.get("status") == "partly checked" or clash_report.get("pair_cap_reached"):
+                partly.append(model_file)
+            detection_method = clash_report["detection_method"]
+            found += clash_report["clash_count"]
             for c in clash_report.get("clashes", []):
                 clashes.append(self._normalize_block_clash(c, model_file))
 
         by_discipline = self._group_clashes_by_discipline(clashes)
-        clash_ratio = len(clashes) / total_elements if total_elements else 0
+        clash_ratio = found / total_elements if total_elements else 0
 
         return {
             "status": "success",
@@ -895,7 +909,8 @@ class ConstructionDocumentsMixin:
                 "models_clashed": len(models_processed),
             },
             "clash_summary": {
-                "total_clashes": len(clashes),
+                "total_clashes": found,
+                "listed_in_part": partly,
                 "warnings": len([c for c in clashes if c["severity"] == "warning"]),
                 "clash_ratio_percent": round(clash_ratio * 100, 2),
                 "detection_method": detection_method,
@@ -1921,7 +1936,7 @@ class ConstructionDocumentsMixin:
         try:
             result = await block.process(
                 {"file_path": bim_file},
-                {"action": "query_location", "location": location},
+                {"location": location, "run_clash_detection": False},
             )
         except Exception as exc:
             self._last_bim_query_error = f"BIM extractor query failed: {exc}"
@@ -1932,5 +1947,5 @@ class ConstructionDocumentsMixin:
                 else "BIM extractor returned malformed response"
             )
             return []
-        elements = result.get("elements")
+        elements = result.get("building_elements")
         return elements if isinstance(elements, list) else []

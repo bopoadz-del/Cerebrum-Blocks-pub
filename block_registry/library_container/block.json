@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Formula backend registry: SymPy, Pint, CoolProp, QuantLib",
+  "description": "Formula backends SymPy, Pint, CoolProp and QuantLib: which are installed, a catalogue of formulas, and evaluate. evaluate works out a plain sum of numbers and given names and the catalogue's own formulas. Any other text is read by the library itself, which can run it as code, so only where the operator has set SANDBOX_ALLOW_IN_PROCESS=1; else it is refused with what to set. The separate sandbox runner cannot take it: it has Python's own library only.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ddbd0f6169d208b1b43b2aa698ad792d7b40ae02842bc564d73636143679aa12",
@@ -50,6 +50,11 @@
       "description": "Result",
       "name": "result",
       "type": "any"
+    },
+    {
+      "description": "Why there is no answer",
+      "name": "error",
+      "type": "string"
     }
   ],
   "permissions": {

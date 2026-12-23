@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Extract building elements, quantities, and clash report from IFC BIM models",
+  "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. The whole code is in the block's folder; it needs the ifcopenshell package.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "67d8c0b0da528e8373955f6af63641cfaa6bdc21fb85e261a3b6fd059c8cac3e",
@@ -14,38 +14,64 @@
   "id": "bim_extractor",
   "inputs": [
     {
-      "description": "Upload IFC BIM model...",
+      "description": "Path of an IFC model (.ifc), or its bytes",
       "name": "input",
-      "required": false,
+      "required": true,
       "type": "file"
     },
     {
       "default": true,
-      "description": "Configuration parameter: extract_properties",
+      "description": "Give every property of each element",
       "name": "extract_properties",
       "required": false,
       "type": "boolean"
     },
     {
       "default": true,
-      "description": "Configuration parameter: run_clash_detection",
+      "description": "Compare the elements' boxes",
       "name": "run_clash_detection",
       "required": false,
       "type": "boolean"
     },
     {
       "default": 10.0,
-      "description": "Configuration parameter: clash_tolerance_mm",
+      "description": "The least overlap, on every axis, that counts as a clash",
       "name": "clash_tolerance_mm",
       "required": false,
       "type": "number"
     },
     {
       "default": 10000,
-      "description": "Configuration parameter: max_elements",
+      "description": "More elements than this are counted and not read; the answer says so",
       "name": "max_elements",
       "required": false,
       "type": "number"
+    },
+    {
+      "default": 60.0,
+      "description": "How long the shapes may take; past it the report says partly checked",
+      "name": "clash_timeout_s",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": 500,
+      "description": "Elements listed in the answer; the counts are always whole",
+      "name": "max_rows",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Only these IFC types, with their subtypes",
+      "name": "element_types",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Only what stands in the storey or space of this name",
+      "name": "location",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -68,15 +94,53 @@
       "type": "json"
     },
     {
-      "description": "Total Elements",
+      "description": "Every element read, rooms and storeys counted with them",
       "name": "element_count",
       "type": "number"
+    },
+    {
+      "description": "The model's units of length, area and volume",
+      "name": "units",
+      "type": "json"
+    },
+    {
+      "description": "Elements of types without a category, counted by type",
+      "name": "other_elements",
+      "type": "json"
+    },
+    {
+      "description": "A limit cut something short; the fields beside it say what",
+      "name": "truncated",
+      "type": "boolean"
+    },
+    {
+      "description": "Without rooms, zones and storeys, and with the elements of types without a category",
+      "name": "building_element_count",
+      "type": "number"
+    },
+    {
+      "description": "What the counts do not say: that the model holds no building element, or none of the type or place asked for",
+      "name": "notes",
+      "type": "list"
+    },
+    {
+      "description": "success or error",
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "description": "Why there is no answer",
+      "name": "error",
+      "type": "string"
     }
   ],
+  "package": "ifcread",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "ifcopenshell"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -132,15 +196,11 @@
       "widget": "number"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.3.0",
   "writes": [
     {
       "kind": "caller",
       "scope": "output"
-    },
-    {
-      "kind": "file",
-      "scope": "local.write"
     },
     {
       "kind": "file",

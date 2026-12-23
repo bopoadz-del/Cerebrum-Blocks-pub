@@ -1,14 +1,11 @@
 """spec_analyzer: the ADVERTISED entry point, against a real PDF.
 
-tests/blocks/test_spec_analyzer_wave1.py constructs ``SpecAnalyzerBlock()``
-and then calls the private helper ``_extract_grades`` on a string.
-``process()`` -- the method the registry advertises and the only one a caller
-ever reaches -- was never invoked, so nothing tested that the block opens a
-file, honours ``max_pages``, resolves what it extracted against the grade and
-standards tables, or refuses a request it cannot serve.
+``process()`` is the method the registry advertises and the only one a caller
+ever reaches: it opens a file, honours ``max_pages``, resolves what it read
+against the grade and standards tables, and refuses a request it cannot serve.
 
 The fixture is a real artifact: a PDF written to disk with PyMuPDF and reopened
-from disk by the block's own ``_extract_text``. Assertions are on the grades,
+from disk by the block's own reader. Assertions are on the grades,
 standards and clauses that had to come out of that file's text layer.
 """
 from __future__ import annotations
@@ -64,8 +61,8 @@ async def test_process_reads_a_real_spec_pdf_from_disk(tmp_path):
     grades = _grades(result)
     assert ("astm_standard", "A615-22") in grades
     assert ("aci_standard", "318") in grades
-    assert ("bs_en_standard", "1992-1") in grades
-    assert ("grade", "C30") in grades
+    assert ("bs_en_standard", "1992-1-1") in grades
+    assert ("grade", "C30/37") in grades
 
     # The section heading the file opens with.
     assert result["sections_found"] >= 1
@@ -82,7 +79,7 @@ async def test_process_reads_a_real_spec_pdf_from_disk(tmp_path):
 
 
 async def test_process_resolves_what_it_extracted_against_the_reference_tables(tmp_path):
-    """An extracted code is not left as a bare string: C30 resolves to its
+    """An extracted code is not left as a bare string: C30/37 resolves to its
     characteristic strength, ASTM A615 to what the standard covers."""
     pdf = _write_spec_pdf(tmp_path / "spec.pdf", [SPEC_LINES])
 
@@ -90,7 +87,7 @@ async def test_process_resolves_what_it_extracted_against_the_reference_tables(t
 
     c30 = next(
         g for g in result["grade_requirements"]
-        if g["type"] == "grade" and g["value"] == "C30"
+        if g["type"] == "grade" and g["value"] == "C30/37"
     )
     assert c30["resolved"]["fck_mpa"] == 30
     assert c30["resolved"]["kind"] == "concrete"

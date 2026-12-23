@@ -1,40 +1,33 @@
 #!/usr/bin/env python3
+"""The quantities and terms a construction text states, as a part of another product.
+
+The whole code is in ``ksitetext/`` beside this file and needs nothing but Python.
+
+    out = run(input="Do not place more than 50 m3 of concrete per day.")
+    out["measurements"][0]["value"], out["measurements"][0]["bound"]          # 50, "at_most"
+    run(input=text, analysis_type="contract")["quantities"]["contract_value_amount"]
+    out["not_read"], out["figures_without_unit"]                              # what a person has to look at
 """
-Auto-generated adapter for Cerebrum block: construction_v2
-Wraps app.blocks.construction_v2 into a synchronous run() function.
-"""
 
-import asyncio
-from app.blocks import get_block
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any
+
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from ksitetext import KINDS, analyse, contract_sums, read_quantities
+
+__all__ = ["KINDS", "analyse", "contract_sums", "read_quantities", "run"]
+
+_SETTINGS = {"analysis_type": "kind", "max_measurements": "most", "extract_measurements": "measurements",
+             "extract_quantities": "quantities", "extract_materials": "materials", "include_raw": "raw"}
 
 
-def _run_async(coro):
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
-
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
-
-
-def run(**kwargs):
-    """
-    Execute the construction_v2 block.
-    Accepts keyword args matching the block's inputs/params.
-    Returns the standardized block result payload.
-    """
-    block_cls = get_block("construction_v2")
-    instance = block_cls()
-
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
-        message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "construction_v2 block failed")
-
-    return envelope.get("result", envelope)
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One call: ``input`` is the text, or a record with ``text``; the rest are the settings on the card."""
+    settings = {_SETTINGS[k]: v for k, v in kwargs.items() if k in _SETTINGS and v is not None}
+    return analyse(kwargs["input"] if "input" in kwargs else kwargs.get("text"), **settings)

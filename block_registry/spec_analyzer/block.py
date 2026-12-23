@@ -1,40 +1,33 @@
 #!/usr/bin/env python3
+"""What a specification asks for and what it rules out, as a part of another product.
+
+The whole code is in ``kspecread/`` beside this file. A text needs nothing but Python; a PDF needs pymupdf.
+
+    out = run(input="f'c = 30 MPa. Steel shall not be Grade 40. Concrete shall conform to ACI 318.")
+    out["grade_requirements"][0]["value"], out["grade_requirements"][0]["unit"]    # "30", "MPa"
+    [e["value"] for e in out["excluded"]]                                          # ["40"]
+    out["not_read"]                                                                # what a person has to look at
+    run(file_path="spec.pdf", max_pages=300)["pages_without_text"]                 # pages that are scans
 """
-Auto-generated adapter for Cerebrum block: spec_analyzer
-Wraps app.blocks.spec_analyzer into a synchronous run() function.
-"""
 
-import asyncio
-from app.blocks import get_block
+from __future__ import annotations
 
+import sys
+from pathlib import Path
+from typing import Any
 
-def _run_async(coro):
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
+from kspecread import analyse, lookup_grade, lookup_standard, read_spec
+
+__all__ = ["analyse", "lookup_grade", "lookup_standard", "read_spec", "run"]
 
 
-def run(**kwargs):
-    """
-    Execute the spec_analyzer block.
-    Accepts keyword args matching the block's inputs/params.
-    Returns the standardized block result payload.
-    """
-    block_cls = get_block("spec_analyzer")
-    instance = block_cls()
-
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
-        message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "spec_analyzer block failed")
-
-    return envelope.get("result", envelope)
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One call: ``input`` is the text, or a record with ``text`` or ``file_path``; ``max_pages`` is for a PDF."""
+    given = kwargs.get("input")
+    given = {**kwargs, **given} if isinstance(given, dict) else {**kwargs, **({"text": given} if given is not None else {})}
+    path = given.get("file_path")
+    return analyse(path, given.get("text"), given["max_pages"] if given.get("max_pages") is not None else 100)

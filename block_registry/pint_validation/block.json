@@ -14,10 +14,20 @@
       "check": "a concrete rate far above the file-backed USD band fails the empirical stage",
       "id": "out_of_band_fails",
       "status": "failed"
+    },
+    {
+      "check": "30 kg given as compressive_mpa fails the dimensional stage, and 30,000 kPa is read as 30 MPa",
+      "id": "unit_against_metric",
+      "status": "failed"
+    },
+    {
+      "check": "a sentence with figures and no fields is answered not_judged, not pass",
+      "id": "claim_not_judged",
+      "status": "partial"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real: 5-stage validation pipeline (syntactic/dimensional/physical/empirical/operational) ported from The_Fork app/blocks/validation_pipeline.py with its companion config/empirical_ranges.json. Pint dimensional analysis, file-backed per-material/per-currency empirical bands with slack and strict modes, and fail-loud overall verdicts. Class renamed (PintValidationBlock) because the Store defs already alias validation_pipeline to app.blocks.validation.",
+  "description": "Checks one figure in five stages. Syntactic: it is a finite number. Dimensional: its unit is one, and fits the metric. Physical: the caller's own bounds, nothing below absolute zero, and a member's span over its depth when both are named. Empirical: the caller's own range, or the rough range held for the material, metric and currency, with a slack; the unit's own currency is used, and no other currency's range. Operational: weeks needed against weeks there are. A stage that could not be checked says so. A sentence alone is answered not_judged, never pass.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "53fec9c2140c530b489f536afd86af138e1694d0c01c768837521b0f0ba50cab",
@@ -26,9 +36,46 @@
   "id": "pint_validation",
   "inputs": [
     {
-      "description": "{value, unit?, context?, claim?}",
+      "description": "The fields below in one object",
       "name": "input",
+      "required": false,
       "type": "json"
+    },
+    {
+      "description": "The figure to check",
+      "name": "value",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Its unit, such as m3, kPa, degC or SAR/m3; delta_degC for a difference of temperatures",
+      "name": "unit",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "A beam's or floor member's span with its unit, such as \"12 m\"; given with depth",
+      "name": "span",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "That member's depth with its unit, such as \"600 mm\"; given with span",
+      "name": "depth",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "material_type and metric (such as compressive_mpa or rate_usd_per_m3) for the empirical range; currency, slack_factor, strict; the caller's own physical_min, physical_max, empirical_min, empirical_max; duration_weeks and available_weeks",
+      "name": "context",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "A sentence with figures. It is kept with the answer and is not judged",
+      "name": "claim",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -36,7 +83,7 @@
   "never": [],
   "outputs": [
     {
-      "description": "Capability result",
+      "description": "status, overall (pass, fail or not_judged), stages (each with pass true, false or null, and the reason), not_checked, first_failure, borderline, metric_inferred",
       "name": "result",
       "type": "json"
     }
@@ -62,8 +109,7 @@
     "units",
     "empirical",
     "reasoning",
-    "construction",
-    "the-fork"
+    "construction"
   ],
   "trust_tier": "platform",
   "version": "1.0.0",

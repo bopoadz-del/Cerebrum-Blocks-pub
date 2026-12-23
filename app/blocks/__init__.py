@@ -144,7 +144,7 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "cerebrum_self_healing": ("app.blocks.cerebrum_self_healing", "CerebrumSelfHealingBlock"),
     "sap_odata_connector": ("app.blocks.sap_odata_connector", "SapOdataConnectorBlock"),
     "ibm_maximo_connector": ("app.blocks.ibm_maximo_connector", "IbmMaximoConnectorBlock"),
-    "primavera_cloud_connector": ("app.blocks.primavera_cloud_connector", "PrimaveraCloudConnectorBlock"),
+    "primavera": ("app.blocks.primavera", "PrimaveraBlock"),
     "power_bi_connector": ("app.blocks.power_bi_connector", "PowerBiConnectorBlock"),
     "hmac_webhook_receiver": ("app.blocks.hmac_webhook_receiver", "HmacWebhookReceiverBlock"),
     "rag_tenant_isolation": ("app.blocks.rag_tenant_isolation", "RagTenantIsolationBlock"),
@@ -222,7 +222,7 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "project_reasoner": ("app.blocks.project_reasoner", "ProjectReasonerBlock"),
     "program_engine": ("app.blocks.program_engine.block", "ProgramEngineBlock"),
     # Factory cloner parses this mapping. posture_model is the Store wrapper
-    # around <private-repo>@4e167a7 sample_posture; it does not retrieve.
+    # around the trained posture model's sampling; it does not retrieve.
     "posture_model": ("app.blocks.posture_model", "PostureModelBlock"),
 }
 

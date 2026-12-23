@@ -1,34 +1,27 @@
-"""validation_pipeline — runnable 5-stage validation checker.
+"""pint_validation — a 5-stage check of one figure.
 
-The heavy-reasoning agent prompt described a 5-stage validation pipeline
-(syntactic / dimensional / physical / empirical / operational) but only as
-prose for the LLM to "do in its head." When the LLM made a unit-conversion
-error in a NumPy code-gen task (5,900 °C instead of 5.9 °C ΔT — multiplied
-*and* divided by 1000), nothing caught it because the validation was
-unimplemented.
-
-This block makes those checks runnable. The agent can call it after any
-sympy_reasoning, formula_executor, or numeric-bearing tool result, get a
-deterministic pass/fail per stage, and refuse to report a number that
-failed validation.
+The stages are syntactic / dimensional / physical / empirical / operational.
+Call it after a calculation or any answer that carries a number, and do not
+report a number that failed.
 
 Input shape::
 
     {
-        "value": 5.9,                          # required, must be numeric
-        "unit": "degC",                        # optional, Pint string
+        "value": 30000,                        # the figure
+        "unit": "kPa",                         # optional; a currency may be part of it, as in SAR/m3
+        "span": "12 m", "depth": "600 mm",     # optional; a beam's or floor member's own two lengths, each with its unit
+        "claim": "...",                        # a sentence; it is not judged, see below
         "context": {
-            "material_type": "concrete",       # picks the empirical range
-            "metric": "rate_usd_per_m3",       # picks the empirical range
-            "currency": "SAR",                 # optional; swaps the cost band
-            "slack_factor": 2.0,               # optional; empirical slack
+            "material_type": "concrete",       # with metric, picks the empirical range
+            "metric": "compressive_mpa",
+            "currency": "SAR",                 # optional; the unit's own currency goes before it
+            "slack_factor": 2.0,               # optional; how far outside the range still passes, as borderline
             "strict": False,                   # optional; no slack at all
-            "physical_min": 0,                 # optional override
+            "physical_min": 0,                 # optional; the caller's own bounds, in the unit of the value
             "physical_max": 1e9,
             "empirical_min": 100,
             "empirical_max": 250,
-            # Operational stage uses paired fields:
-            "duration_weeks": 16,
+            "duration_weeks": 16,              # the operational stage compares these two
             "available_weeks": 8,
         }
     }
@@ -37,23 +30,22 @@ Output::
 
     {
         "status": "success",
-        "overall": "pass" | "fail",
-        "stages": {
-            "syntactic":   {"pass": bool, "reason": str},
-            "dimensional": {"pass": bool, "reason": str},
-            "physical":    {"pass": bool, "reason": str},
-            "empirical":   {"pass": bool, "reason": str, "borderline": bool?},
-            "operational": {"pass": bool, "reason": str},
-        },
+        "overall": "pass" | "fail" | "not_judged",
+        "stages": {<stage>: {"pass": True | False | None, "reason": str}, ...},
+        "not_checked": [<stage>, ...],         # the stages whose pass is None
         "first_failure": Optional[str],
     }
+
+What a sentence speaks of is not something code can know: two lengths far apart
+may be a slender beam, or a wall, a pipe or a road. A claim on its own is
+therefore "not_judged", and the answer says which fields to give instead.
 """
 from __future__ import annotations
 
 import math
 import os
 import re
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.universal_base import UniversalBlock
 import logging
@@ -137,9 +129,35 @@ def _load_ranges() -> Dict[str, Tuple[float, float]]:
     return _RANGES_CACHE
 
 
-# Metrics that are inherently currency-denominated. Everything else is
-# physical and uses the "__none__" currency slot.
-_COST_METRICS = {"rate_usd_per_m3", "rate_usd_per_kg", "rate_usd_per_m2", "cost_usd"}
+#: What each metric of the ranges file is measured in, and whether it is an amount of money. A figure is brought to
+#: this unit before it is held to a range.
+_METRIC_UNITS: Dict[str, Tuple[str, bool]] = {
+    "rate_usd_per_m3": ("1/m**3", True),
+    "rate_usd_per_kg": ("1/kg", True),
+    "rate_usd_per_m2": ("1/m**2", True),
+    "cost_usd": ("dimensionless", True),
+    "volume_m3": ("m**3", False),
+    "area_m2": ("m**2", False),
+    "length_m": ("m", False),
+    "weight_kg": ("kg", False),
+    "compressive_mpa": ("MPa", False),
+    "temperature_degc": ("degC", False),
+    "duration_weeks": ("week", False),
+    "percent": ("percent", False),
+}
+
+#: The ISO 4217 codes in use. Pint knows no currency, so one is taken off before the rest of a unit is checked.
+_CURRENCIES = """
+AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD
+CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD
+GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT
+LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR
+NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP
+STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VED VES VND VUV WST XAF XCD
+XCG XOF XPF YER ZAR ZMW ZWG
+""".split()
+_CURRENCY_RE = re.compile(
+    r"\b(?:" + "|".join(_CURRENCIES) + r"|(?i:USD|SAR|AED|EUR|GBP|JPY|CNY|AUD|CAD|KWD|QAR|BHD|OMR|INR|PKR))\b")
 
 # Lazy singleton so the (expensive) Pint UnitRegistry is created once. If the
 # environment cannot build it, we degrade gracefully instead of crashing.
@@ -164,55 +182,40 @@ def _get_ureg() -> Optional[Any]:
         return None
 
 
-def _normalise_unit(unit: str) -> str:
-    """Normalise common construction shorthand before handing to Pint.
+#: Site shorthand Pint does not know, or reads as something else (its "ton" is the American one).
+_SHORTHAND = {
+    "cum": "m**3", "cbm": "m**3", "sqm": "m**2", "sqft": "ft**2", "ton": "tonne", "tons": "tonne",
+    "hr": "hour", "hrs": "hour", "pct": "percent", "%": "percent", "°c": "degC", "°f": "degF",
+}
 
-    Pint expects ``m**3``; site teams write ``m3``, ``m³``, ``cum``, ``sqm``,
-    etc. This mapping is intentionally generic, not hardcoded to one test.
-    """
-    if not isinstance(unit, str):
-        return str(unit)
-    mapping = {
-        "m3": "m**3",
-        "m³": "m**3",
-        "cum": "m**3",
-        "cbm": "m**3",
-        "m2": "m**2",
-        "m²": "m**2",
-        "sqm": "m**2",
-        "sqft": "ft**2",
-        "ton": "tonne",
-        "tons": "tonne",
-        "hr": "hour",
-        "hrs": "hour",
-    }
-    return mapping.get(unit.strip().lower(), unit.strip())
+
+def _plain_unit(unit: str) -> str:
+    """The unit as Pint writes it: m3, m³ and cum are m**3, also inside a longer unit such as kN/m2."""
+    unit = unit.strip().replace("²", "2").replace("³", "3")
+    unit = re.sub(r"\bdeg\s+([CF])\b", r"deg\1", unit)
+    unit = re.sub(r"%|°?[A-Za-z]+", lambda m: _SHORTHAND.get(m.group(0).lower(), m.group(0)), unit)
+    return re.sub(r"\b(m|mm|cm|km|in|ft|yd)([2-4])\b", r"\1**\2", unit)
+
+
+def _split_unit(unit: str) -> Tuple[str, Optional[str]]:
+    """(the unit without its currency, the currency). SAR/m3 is 1/m**3 in SAR; two currencies are none of them."""
+    found = {c.upper() for c in _CURRENCY_RE.findall(unit)}
+    if not found:
+        return _plain_unit(unit), None
+    return _plain_unit(_CURRENCY_RE.sub(" dimensionless ", unit)).strip(), found.pop() if len(found) == 1 else None
 
 
 def _lookup_range(material: str, metric: str, currency: Optional[str]) -> Optional[Tuple[float, float]]:
-    """Return the empirical (min, max) for (material, metric, currency).
+    """The empirical (min, max) for the material and metric, else the one for any material.
 
-    Lookup order on the flat string-keyed table:
-      1. <material>.<metric>.<currency>  — exact match if currency supplied
-      2. <material>.<metric>.USD          — USD baseline for cost metrics
-      3. <material>.<metric>.__none__     — non-cost metric
-      4. __any__.<metric>.<currency> -> __any__.<metric>.USD ->
-         __any__.<metric>.__none__       — generic backstops
+    An amount of money is held to its own currency's range only; without a
+    currency the metric's name says USD.
     """
     ranges = _load_ranges()
-    keys = []
-    if currency:
-        keys.append(f"{material}.{metric}.{currency.upper()}")
-    keys.append(f"{material}.{metric}.USD")
-    keys.append(f"{material}.{metric}.__none__")
-    if currency:
-        keys.append(f"__any__.{metric}.{currency.upper()}")
-    keys.append(f"__any__.{metric}.USD")
-    keys.append(f"__any__.{metric}.__none__")
-    for k in keys:
-        rng = ranges.get(k)
-        if rng:
-            return rng
+    for of in (material, "__any__"):
+        for slot in ((currency or "USD").upper(), "__none__"):
+            if rng := ranges.get(f"{of}.{metric}.{slot}"):
+                return rng
     return None
 
 
@@ -225,47 +228,44 @@ def _infer_metric(value: Any, unit: Optional[str], ctx: Dict[str, Any]) -> Optio
     """
     if not unit:
         return None
-    u = unit.strip()
-    u_lower = u.lower()
     material = (ctx.get("material_type") or "").lower().strip()
+    plain, currency = _split_unit(unit)
+    plain = plain.replace(" ", "").replace("dimensionless/", "1/").lower()
+    if currency:
+        rates = {"1/m**3": ("rate_usd_per_m3", {"concrete", "excavation"}), "1/kg": ("rate_usd_per_kg", {"steel", "rebar"}),
+                 "1/m**2": ("rate_usd_per_m2", {"formwork"})}
+        metric, materials = rates.get(plain, (None, set()))
+        return metric if material in materials else None
 
-    u_compact = u_lower.replace(" ", "")
-    if u_compact.endswith("/m3") or u_compact.endswith("/m**3") or u_compact.endswith("/cubicmeter"):
-        if material in {"concrete", "excavation"}:
-            return "rate_usd_per_m3"
-    if u_compact.endswith("/kg"):
-        if material in {"steel", "rebar"}:
-            return "rate_usd_per_kg"
-    if u_compact.endswith("/m2") or u_compact.endswith("/m**2"):
-        if material == "formwork":
-            return "rate_usd_per_m2"
-
-    if u_lower in {"kg", "kilogram", "kilograms"} and material in {"steel", "rebar"}:
+    if plain in {"kg", "kilogram", "kilograms"} and material in {"steel", "rebar"}:
         return "weight_kg"
-
-    if u_lower in {"m3", "m**3", "cubicmeter", "cubic_meter", "cubic meters"}:
-        if material in {"concrete", "excavation"}:
-            return "volume_m3"
-
-    if u_lower in {"m2", "m**2", "squaremeter", "square_meter", "square meters"} and material == "formwork":
+    if plain in {"m**3", "cubicmeter", "cubic_meter", "cubicmeters"} and material in {"concrete", "excavation"}:
+        return "volume_m3"
+    if plain in {"m**2", "squaremeter", "square_meter", "squaremeters"} and material == "formwork":
         return "area_m2"
-
-    if u_lower in {"m", "meter", "meters"} and material == "rebar":
+    if plain in {"m", "meter", "meters", "metre", "metres"} and material == "rebar":
         return "length_m"
-
-    if u_lower in {"mpa", "megapascal"} and material == "concrete":
+    if plain in {"mpa", "megapascal"} and material == "concrete":
         return "compressive_mpa"
-
-    if u_lower in {"degc", "celsius", "delta_degc", "deg c", "°c"} or u_lower.endswith("degc"):
+    if _is_temperature(unit):
         return "temperature_degc"
-
-    if u_lower in {"weeks", "week"} and ctx.get("duration_weeks") is not None:
+    if plain in {"weeks", "week"} and ctx.get("duration_weeks") is not None:
         return "duration_weeks"
-
-    if u_lower in {"%", "percent", "pct"}:
+    if plain == "percent":
         return "percent"
-
     return None
+
+
+def _is_temperature(unit: Optional[str]) -> bool:
+    """Whether the unit is one of temperature, or of a difference of temperatures."""
+    ureg = _get_ureg() if unit else None
+    if ureg is None:
+        return bool(unit) and _plain_unit(unit).lower() in {"degc", "delta_degc", "celsius"}
+    try:
+        return ureg.Unit(_plain_unit(unit)).dimensionality == ureg.kelvin.dimensionality
+    except Exception as exc:  # noqa: BLE001 - Pint raises many kinds; the dimensional stage says what is wrong with the unit
+        logger.debug("pint_validation: %r is no unit of temperature, nor any other (%s)", unit, type(exc).__name__)
+        return False
 
 
 _EN_SMALL = {
@@ -326,65 +326,75 @@ def _digitize_english_quantities(claim: str) -> str:
     return " ".join(out)
 
 
-def _lengths_m_from_claim(claim: str) -> list[float]:
-    """Lengths in metres extracted from a prose claim."""
-    out: list[float] = []
-    for m in re.finditer(
-        r"(\d[\d,]*(?:\.\d+)?)\s*-?\s*"
-        r"(millimetres?|millimeters?|mm|centimetres?|centimeters?|cm|"
-        r"metres?|meters?|m)\b",
-        claim,
-        re.IGNORECASE,
-    ):
-        v = float(m.group(1).replace(",", ""))
-        u = m.group(2).lower()
-        if u.startswith("mm") or "milli" in u:
-            out.append(v / 1000.0)
-        elif u.startswith("cm") or "centi" in u:
-            out.append(v / 100.0)
-        else:
-            out.append(v)
-    return out
+#: A unit is short, and a power in it is a small one: pint would work "9**9**9 m" out, and that does not end.
+_LONGEST_UNIT = 60
+_WORKED_POWER_RE = re.compile(r"[\d)]\s*(?:\*\*|\^)|(?:\*\*|\^)\s*(?![-+]?\d{1,2}(?!\d))")
 
 
-def _check_physical_claim(claim: str) -> Dict[str, Any]:
-    """Physical red flags in an unstructured claim (no single `value`).
+def _bad_context(ctx: Dict[str, Any]) -> Optional[str]:
+    """Why the context cannot be used, or None. Its figures become numbers here."""
+    for key in ("material_type", "metric", "currency"):
+        if ctx.get(key) is not None and not isinstance(ctx[key], str):
+            return f"context.{key} must be text (got {type(ctx[key]).__name__})"
+    for key in ("physical_min", "physical_max", "empirical_min", "empirical_max", "duration_weeks", "available_weeks", "slack_factor"):
+        if ctx.get(key) is None:
+            continue
+        if not _check_syntactic(ctx[key])["pass"]:
+            return f"context.{key} must be a number"
+        try:
+            ctx[key] = float(ctx[key])
+        except OverflowError:
+            return f"context.{key} is too large"
+    if ctx.get("strict") is not None and not isinstance(ctx["strict"], bool):
+        return "context.strict must be true or false"
+    if ctx.get("slack_factor") is not None and ctx["slack_factor"] < 1:
+        return "context.slack_factor must be 1 or more"
+    for kind in ("physical", "empirical"):
+        low, high = ctx.get(f"{kind}_min"), ctx.get(f"{kind}_max")
+        if low is not None and high is not None and low > high:
+            return f"context.{kind}_min {low:g} is more than context.{kind}_max {high:g}"
+    return None
 
-    Leftover-hat L4: a 40 m office-floor span on a 50 mm steel I-section.
-    Span/depth > 50 is not a real beam; flag Physical even when the caller
-    never supplied a numeric payload.
-    """
-    claim = _digitize_english_quantities(claim)
-    lengths = _lengths_m_from_claim(claim)
-    positives = [x for x in lengths if x > 0]
-    if len(positives) >= 2:
-        span, depth = max(positives), min(positives)
-        if span / depth > 50:
-            return {
-                "pass": False,
-                "reason": (
-                    f"span/depth {span / depth:.0f}:1 "
-                    f"({span:g} m / {depth:g} m) is physically implausible "
-                    "for a beam or floor member"
-                ),
-            }
-    udl = re.search(
-        r"(\d[\d,]*(?:\.\d+)?)\s*(kN/m|kn/m|kilonewtons?\s+per\s+metre)",
-        claim,
-        re.I,
-    )
-    if udl and lengths:
-        w = float(udl.group(1).replace(",", ""))
-        depth = min(x for x in lengths if x > 0) if any(x > 0 for x in lengths) else 0
-        if depth and depth < 0.15 and w >= 50:
-            return {
-                "pass": False,
-                "reason": (
-                    f"{w:g} kN/m on a {depth*1000:.0f} mm deep section "
-                    "is physically unrealizable"
-                ),
-            }
-    return {"pass": True, "reason": "no physical red-flag in claim text"}
+
+#: Beyond this a beam or a floor member is not one that is built.
+_MOST_SPAN_OVER_DEPTH = 50
+
+
+def _metres(name: str, given: Any) -> float:
+    """A length the caller names, such as "40 m" or "0,6 m", in metres. ValueError says what is wrong with it."""
+    how = f"{name} must be a length with its unit, such as \"600 mm\""
+    read = re.fullmatch(r"\s*(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z]{1,12})\s*", given) if isinstance(given, str) else None
+    ureg = _get_ureg()
+    if read is None or ureg is None:
+        raise ValueError(how)
+    try:
+        length = float(ureg.Quantity(_claimed(read.group(1)), read.group(2)).to("m").magnitude)
+    except Exception:  # noqa: BLE001 - no unit, or not one of length
+        raise ValueError(how) from None
+    if not 0 < length < math.inf:
+        raise ValueError(f"{name} must be more than 0")
+    return length
+
+
+def _claimed(figure: str) -> float:
+    """A figure as people write it: a comma before three digits groups thousands, another one is a decimal comma."""
+    if re.fullmatch(r"[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?", figure):
+        return float(figure.replace(",", ""))
+    whole, comma, part = figure.partition(",")
+    return float(f"{whole}.{part}") if comma and "," not in part and "." not in part else float(figure.replace(",", ""))
+
+
+def _check_member(span: float, depth: float) -> Dict[str, Any]:
+    """The span and the depth the caller named, in metres."""
+    ratio = span / depth
+    said = f"span/depth {ratio:.0f}:1 ({span:g} m / {depth:g} m)"
+    if ratio > _MOST_SPAN_OVER_DEPTH:
+        return {"pass": False, "reason": f"{said} is more than {_MOST_SPAN_OVER_DEPTH}:1, physically implausible for a beam or floor member"}
+    return {"pass": True, "reason": f"{said} is within {_MOST_SPAN_OVER_DEPTH}:1 for a beam or floor member"}
+
+
+def _not_checked(reason: str) -> Dict[str, Any]:
+    return {"pass": None, "reason": reason}
 
 
 def _check_syntactic(value: Any) -> Dict[str, Any]:
@@ -394,182 +404,120 @@ def _check_syntactic(value: Any) -> Dict[str, Any]:
         return {"pass": False, "reason": "value is a bool, not a numeric"}
     if not isinstance(value, (int, float)):
         try:
-            float(value)
+            number = float(value)
         except Exception:
             return {"pass": False, "reason": f"value is not numeric (got {type(value).__name__})"}
+        if not math.isfinite(number):
+            return {"pass": False, "reason": f"value is non-finite ({value})"}
         return {"pass": True, "reason": "value is string-numeric; coerce before reporting"}
     if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
         return {"pass": False, "reason": f"value is non-finite ({value})"}
     return {"pass": True, "reason": "value is finite numeric"}
 
 
-def _check_dimensional(value: Any, unit: Optional[str]) -> Dict[str, Any]:
-    """Run a Pint sanity check on the unit string, with two carve-outs:
+def _check_dimensional(value: float, unit: Optional[str], metric: str, unit_of_metric: Optional[Tuple[str, bool]]) -> Tuple[Dict[str, Any], Optional[float]]:
+    """(the stage, the value in the metric's own unit or None when it cannot be brought to it).
 
-    * Currency-bearing units (USD/m3, SAR/kg, etc.) — Pint doesn't model
-      currencies by default, so we strip the currency token and re-check
-      the remaining physical units instead of marking the whole result
-      as failed.
-    * Offset-unit ambiguity (degC, degF used as a delta) — Pint refuses
-      to multiply scalars by an offset-bearing unit; we re-try with the
-      `delta_` prefix which is Pint's syntax for "this is a difference".
-
-    The whole Pint interaction is wrapped so that a Pint-level failure
-    (e.g. UnitRegistry creation failing in some Linux containers) cannot
-    crash the request. It degrades to a controlled dimensional result.
+    A currency is taken off first, since Pint knows none. A figure without a
+    unit is read as being in the metric's, and the answer says so.
     """
     if not unit:
-        return {"pass": True, "reason": "no unit declared — dimensional check skipped"}
+        if unit_of_metric:
+            return _not_checked(f"no unit given: the value is read in the unit of {metric}"), value
+        return _not_checked("no unit given"), value
 
-    import re
-
-    unit = _normalise_unit(unit)
-
-    # Currency-only units are outside Pint's scope; treat them as valid.
-    currency_re = re.compile(
-        r"\b(USD|SAR|AED|EUR|GBP|JPY|CNY|AUD|CAD|KWD|QAR|BHD|OMR|INR|PKR)\b",
-        re.IGNORECASE,
-    )
-    stripped = currency_re.sub("", unit)
-    stripped = re.sub(r"^[/\s*·]+|[/\s*·]+$", "", stripped).strip("/ ")
-    if stripped != unit and not stripped:
-        return {
-            "pass": True,
-            "reason": f"unit '{unit}' is currency-only — outside dimensional check scope",
-        }
-    probe = stripped or unit
-
-    # Carve-out: construction shorthand. Pint wants `m**3`, not `m3`.
-    probe = re.sub(r"\b(m|mm|cm|km|in|ft|yd)([2-4])\b", r"\1**\2", probe)
-
+    plain, currency = _split_unit(unit)
+    ureg = _get_ureg()
+    if ureg is None:
+        same = unit_of_metric and plain.lower() == unit_of_metric[0].lower()
+        return _not_checked("the unit library cannot be used here, so the unit was not checked"), value if same or not unit_of_metric else None
     try:
-        ureg = _get_ureg()
-        if ureg is None:
-            return {
-                "pass": True,
-                "reason": "dimensional validator unavailable — check skipped",
-            }
+        given = ureg.Unit(plain)
+    except Exception as exc:  # noqa: BLE001 - Pint raises many kinds for a text that is no unit
+        return {"pass": False, "reason": f"unit '{unit}' not recognised ({type(exc).__name__}: {str(exc)[:120]})"}, None
+    if not unit_of_metric:
+        return {"pass": True, "reason": f"unit '{unit}' parsed as {given}" + (f" in {currency}" if currency else "")}, value
 
-        def _try(u: str):
-            try:
-                q = float(value) * ureg(u)
-                return True, str(q.units)
-            except Exception as e:
-                return False, f"{type(e).__name__}: {str(e)[:120]}"
-
-        ok, info = _try(probe)
-        if ok:
-            return {"pass": True, "reason": f"unit '{unit}' parsed as {info}"}
-        if "Offset" in info or "OffsetUnitCalculusError" in info:
-            delta_probe = re.sub(
-                r"\b(deg[CF]|celsius|fahrenheit|degree[CF])\b",
-                lambda m: f"delta_{m.group(1)}",
-                probe,
-                flags=re.IGNORECASE,
-            )
-            ok2, info2 = _try(delta_probe)
-            if ok2:
-                return {
-                    "pass": True,
-                    "reason": f"unit '{unit}' parsed as delta-{info2}",
-                }
-        return {"pass": False, "reason": f"unit '{unit}' not recognised ({info})"}
-    except Exception as e:
-        # Final safety net: any Pint/SystemError/ImportError is converted to
-        # a controlled result. We mark it as a warning (pass=True) so the
-        # overall pipeline can still report other stages, but the caller
-        # sees that dimensional validation was not completed.
-        return {
-            "pass": True,
-            "reason": f"dimensional validation unavailable ({type(e).__name__}) — skipped",
-        }
-
-
-def _check_physical(value: float, ctx: Dict[str, Any]) -> Dict[str, Any]:
-    """Hard physical bounds — usually positivity + a generous ceiling."""
-    pmin = ctx.get("physical_min")
-    pmax = ctx.get("physical_max")
-    # Default: most construction metrics are non-negative.
-    if pmin is None:
-        pmin = -1e30 if ctx.get("metric") == "temperature_degc" else 0.0
-    if pmax is None:
-        pmax = 1e30
+    wanted, money = unit_of_metric
+    says = f"{metric} is measured in " + ("a currency" + wanted.replace("dimensionless", "").replace("1/", " per ") if money else wanted)
+    if ureg.Unit(wanted).dimensionality != given.dimensionality or (_CURRENCY_RE.search(unit) and not money):
+        return {"pass": False, "reason": f"unit '{unit}' does not fit: {says}"}, None
     try:
-        v = float(value)
-    except Exception:
-        return {"pass": False, "reason": "value not coercible to float for physical check"}
-    if v < pmin:
-        return {"pass": False, "reason": f"value {v} below physical_min {pmin}"}
-    if v > pmax:
-        return {"pass": False, "reason": f"value {v} above physical_max {pmax}"}
-    return {"pass": True, "reason": f"value {v} within physical bounds [{pmin}, {pmax}]"}
+        # A difference of temperatures is a figure in degrees; only its size of degree is brought over.
+        to = f"delta_{wanted}" if "delta_" in str(given) else wanted
+        converted = float(ureg.Quantity(value, given).to(to).magnitude)
+    except Exception as exc:  # noqa: BLE001
+        return {"pass": False, "reason": f"unit '{unit}' cannot be brought to {wanted} ({type(exc).__name__})"}, None
+    return {"pass": True, "reason": f"unit '{unit}' fits: {says}" + ("" if math.isclose(converted, value) else f"; the value is {converted:g} there")}, converted
 
 
-def _check_empirical(value: float, ctx: Dict[str, Any]) -> Dict[str, Any]:
-    """Rough industry sanity range with a tunable slack band.
+def _below_absolute_zero(value: float, unit: Optional[str], ctx: Dict[str, Any]) -> bool:
+    """Whether the value is a temperature colder than any can be. A difference of temperatures has no such end."""
+    unit = unit or ("degC" if ctx.get("metric") == "temperature_degc" else None)
+    if not _is_temperature(unit) or "delta" in unit.lower():
+        return False
+    ureg = _get_ureg()
+    if ureg is None:
+        return value < -273.15
+    return float(ureg.Quantity(value, _plain_unit(unit)).to("kelvin").magnitude) < -1e-9
 
-    Slack model:
-      * `slack_factor` (default 2.0): values inside `[emin/slack, emax*slack]`
-        pass but are flagged borderline if outside `[emin, emax]`.
-      * `strict=True`: slack disabled — anything outside `[emin, emax]` fails.
 
-    The previous implementation hard-coded a 5× slack, which let 1,500 USD/m³
-    concrete pass as "borderline" (3× the high end). Default 2× catches that
-    while still tolerating regional pricing wiggle.
+def _check_physical(value: float, unit: Optional[str], ctx: Dict[str, Any]) -> Dict[str, Any]:
+    """Hard physical bounds: the caller's own, no temperature below absolute zero, and no negative quantity else."""
+    if _below_absolute_zero(value, unit, ctx):
+        return {"pass": False, "reason": f"value {value} {unit or 'degC'} is below absolute zero (write a difference of temperatures as delta_degC)"}
+    pmin, pmax = ctx.get("physical_min"), ctx.get("physical_max")
+    if pmin is None and not (_is_temperature(unit) or ctx.get("metric") == "temperature_degc"):
+        pmin = 0.0
+    if pmin is not None and value < pmin:
+        return {"pass": False, "reason": f"value {value} below physical_min {pmin}"}
+    if pmax is not None and value > pmax:
+        return {"pass": False, "reason": f"value {value} above physical_max {pmax}"}
+    return {"pass": True, "reason": f"value {value} within physical bounds [{'none' if pmin is None else pmin}, {'none' if pmax is None else pmax}]"}
+
+
+def _check_empirical(value: float, in_metric: Optional[float], unit: Optional[str], ctx: Dict[str, Any]) -> Dict[str, Any]:
+    """The caller's own bounds, or else the industry range for the material and metric.
+
+    A range from the file is rough, so it has a slack: with `slack_factor`
+    (2.0 when none is given) a value inside `[min/slack, max*slack]` passes and
+    is flagged borderline. A bound the caller gives means what it says: it has
+    slack only when the caller gives a slack_factor too. `strict` allows none.
     """
-    emin = ctx.get("empirical_min")
-    emax = ctx.get("empirical_max")
-    if emin is None or emax is None:
-        material = (ctx.get("material_type") or "").lower().strip()
-        metric = (ctx.get("metric") or "").lower().strip()
-        currency = ctx.get("currency")
-        rng = _lookup_range(material, metric, currency)
-        if rng:
-            emin = emin if emin is not None else rng[0]
-            emax = emax if emax is not None else rng[1]
-        else:
-            return {"pass": True, "reason": "no empirical range for (material, metric) — skipped"}
-    try:
-        v = float(value)
-    except Exception:
-        return {"pass": False, "reason": "value not coercible to float for empirical check"}
+    own_min, own_max = ctx.get("empirical_min"), ctx.get("empirical_max")
+    given_slack = ctx.get("slack_factor")
+    if own_min is not None or own_max is not None:
+        return _within(value, own_min, own_max, 1.0 if ctx.get("strict") else given_slack or 1.0, "the caller's range")
 
-    strict = bool(ctx.get("strict"))
-    try:
-        slack = float(ctx.get("slack_factor", 2.0))
-    except (TypeError, ValueError):
-        slack = 2.0
-    if slack < 1.0:
-        slack = 1.0
+    material, metric = (ctx.get("material_type") or "").lower().strip(), (ctx.get("metric") or "").lower().strip()
+    if not metric:
+        return _not_checked("not checked: give context.metric and context.material_type, or empirical_min and empirical_max")
+    if in_metric is None:
+        return _not_checked(f"not checked: the value is not in a unit of {metric}")
+    currency = (_split_unit(unit)[1] if unit else None) or (ctx.get("currency") or "").strip().upper() or None
+    money = _METRIC_UNITS.get(metric, ("", False))[1]
+    rng = _lookup_range(material, metric, currency)
+    said = f"{material or 'any material'}, {metric}" + (f", {currency or 'USD, as no currency was given'}" if money else "")
+    if rng is None:
+        return _not_checked(f"not checked: no range is held for {said}")
+    return _within(in_metric, *rng, 1.0 if ctx.get("strict") else given_slack or 2.0, f"the empirical range for {said}")
 
-    if strict:
-        if v < emin or v > emax:
-            return {"pass": False, "reason": f"value {v} outside empirical range [{emin}, {emax}] (strict)"}
-        return {"pass": True, "reason": f"value {v} within empirical range [{emin}, {emax}] (strict)"}
 
-    if emin > 0 and emax > 0:
-        slack_lo = emin / slack
-        slack_hi = emax * slack
+def _within(v: float, low: Optional[float], high: Optional[float], slack: float, what: str) -> Dict[str, Any]:
+    """Where v stands to a range, either end of which may be open."""
+    if low is not None and high is not None and low <= 0:
+        # A range that spans or sits below zero (temperature, -40 to 500) widens by its own width instead.
+        lowest, highest = low - (high - low) * (slack - 1.0), high + (high - low) * (slack - 1.0)
     else:
-        # Range spans or sits below zero (e.g. temperature -40..500). Widen
-        # additively by `(slack - 1)` of the span on each side so 2× slack
-        # = "twice the width," matching the multiplicative case for spans
-        # starting near zero.
-        width = emax - emin
-        slack_lo = emin - width * (slack - 1.0)
-        slack_hi = emax + width * (slack - 1.0)
-
-    if v < slack_lo:
-        return {"pass": False, "reason": f"value {v} far below empirical range [{emin}, {emax}] ({slack}x slack {slack_lo})"}
-    if v > slack_hi:
-        return {"pass": False, "reason": f"value {v} far above empirical range [{emin}, {emax}] ({slack}x slack {slack_hi})"}
-    if v < emin or v > emax:
-        return {
-            "pass": True,
-            "borderline": True,
-            "reason": f"value {v} outside tight empirical range [{emin}, {emax}] but within {slack}x slack — borderline",
-        }
-    return {"pass": True, "reason": f"value {v} within empirical range [{emin}, {emax}]"}
+        lowest = None if low is None else min(low / slack, low * slack)
+        highest = None if high is None else max(high * slack, high / slack)
+    shown = f"{what} [{'none' if low is None else low}, {'none' if high is None else high}]"
+    if (lowest is not None and v < lowest) or (highest is not None and v > highest):
+        side = "below" if lowest is not None and v < lowest else "above"
+        return {"pass": False, "reason": f"value {v} is {side} {shown}" + (f" and its {slack:g}x slack" if slack > 1 else ", with no slack (strict)")}
+    if (low is not None and v < low) or (high is not None and v > high):
+        return {"pass": True, "borderline": True, "reason": f"value {v} is outside {shown} and within its {slack:g}x slack: borderline"}
+    return {"pass": True, "reason": f"value {v} is within {shown}"}
 
 
 def _check_operational(ctx: Dict[str, Any]) -> Dict[str, Any]:
@@ -577,7 +525,7 @@ def _check_operational(ctx: Dict[str, Any]) -> Dict[str, Any]:
     duration = ctx.get("duration_weeks")
     available = ctx.get("available_weeks")
     if duration is None or available is None:
-        return {"pass": True, "reason": "no operational fields supplied — skipped"}
+        return _not_checked("not checked: give context.duration_weeks and context.available_weeks")
     try:
         d, a = float(duration), float(available)
     except Exception:
@@ -595,16 +543,14 @@ def _envelope(status, result=None, error=None, detail=None):
 
 
 class PintValidationBlock(UniversalBlock):
-    """Runs the 5-stage validation pipeline the heavy-reasoning prompt
-    documents but the LLM was previously expected to perform unaided.
-    """
+    """Checks one figure in five stages, and says which of them it could not check."""
 
     name = "pint_validation"
-    version = "1.1.0"
+    version = "1.2.0"
     description = (
         "Runnable 5-stage validation (syntactic / dimensional / physical / empirical / "
-        "operational) for numeric results. Returns per-stage pass/fail plus an overall "
-        "verdict so the agent can refuse to report numbers that failed validation."
+        "operational) for a figure with its unit. Says per stage whether it passed, failed or was "
+        "not checked. A sentence alone is answered not_judged."
     )
     layer = 3
     tags = ["domain", "construction", "validation", "reasoning"]
@@ -647,111 +593,104 @@ class PintValidationBlock(UniversalBlock):
 
         value = data.get("value", params.get("value"))
         unit = data.get("unit", params.get("unit"))
-        ctx = dict(data.get("context") or params.get("context") or {})
+        ctx = data.get("context") or params.get("context") or {}
+        if not isinstance(ctx, dict):
+            return {"status": "error", "error": "context must be an object, such as {\"metric\": \"volume_m3\"}"}
+        ctx = dict(ctx)
+        if unit is not None and not isinstance(unit, str):
+            return {"status": "error", "error": f"unit must be text such as \"m3\" (got {type(unit).__name__})"}
+        if unit and not unit.strip():
+            return {"status": "error", "error": "unit is only spaces: give one such as \"m3\", or leave it out"}
+        if unit and (len(unit) > _LONGEST_UNIT or _WORKED_POWER_RE.search(_plain_unit(unit))):
+            return {"status": "error", "error": f"unit {unit[:40]!r} is not a unit: write it as m3, kN/m2 or m**3"}
         claim = data.get("claim") or data.get("text") or data.get("description") or params.get("claim")
         if isinstance(input_data, str) and not claim:
             claim = input_data
+        member = None
+        named = {name: data.get(name, params.get(name, ctx.get(name))) for name in ("span", "depth")}
+        if any(v is not None for v in named.values()):
+            try:
+                member = _metres("span", named["span"]), _metres("depth", named["depth"])
+            except ValueError as exc:
+                return {"status": "error", "error": f"{exc}; span and depth are given together"}
 
         # Params can promote slack_factor / strict / currency without
         # forcing every caller to nest them under `context`.
         for k in ("slack_factor", "strict", "currency", "metric", "material_type"):
             if k not in ctx and k in params:
                 ctx[k] = params[k]
+        if why := _bad_context(ctx):
+            return {"status": "error", "error": why}
 
-        # Prose claim with no numeric payload: still run Physical on the
-        # extracted lengths. Do NOT skip remaining stages (leftover-hat L4).
-        if value is None and claim:
-            syntactic = {
-                "pass": True,
-                "reason": "prose claim with extractable quantities — no single value required",
-            }
-            physical = _check_physical_claim(str(claim))
-            dimensional = {
-                "pass": True,
-                "reason": "claim units parsed independently — no mixed-unit sum asserted",
-            }
-            empirical = {
-                "pass": True,
-                "reason": "no single metric to band — empirical skipped",
-            }
-            operational = _check_operational(ctx)
-            stages = {
-                "syntactic": syntactic,
-                "dimensional": dimensional,
-                "physical": physical,
-                "empirical": empirical,
-                "operational": operational,
-            }
-            first_failure = next(
-                (name for name, r in stages.items() if not r.get("pass")),
-                None,
-            )
-            fail_n = sum(1 for r in stages.values() if not r.get("pass"))
-            tier = 4 if fail_n >= 2 or (first_failure == "physical") else (3 if first_failure else 2)
-            return {
-                "status": "success",
-                "overall": "fail" if first_failure else "pass",
-                "stages": stages,
-                "first_failure": first_failure,
-                "tier": tier,
-                "claim": str(claim)[:500],
-            }
+        # With no figure there is nothing to check: spaces, or a sentence without one, are refused and never passed.
+        if value is None and member is None:
+            if not (claim and str(claim).strip()):
+                return {"status": "error", "error": "Provide {value, unit?, context?}, or span and depth"}
+            if not (isinstance(claim, str) and re.search(r"\d", _digitize_english_quantities(claim))):
+                return {
+                    "status": "error",
+                    "error": "The claim holds no figure, so there is nothing to validate; give a value, or a claim with its figures",
+                }
 
-        # Stage 1 — syntactic gates the rest when there is no claim text.
+        # No single value: what the caller named is judged, and what a sentence says is not.
+        if value is None:
+            how = "not judged: code cannot know what the claim's figures are of. Give value, unit and context.metric, or a member's span and depth"
+            why = "not checked: no value was given"
+            verdict = self._verdict({
+                "syntactic": _not_checked(how if member is None else why),
+                "dimensional": {"pass": True, "reason": "span and depth are lengths"} if member else _not_checked(how),
+                "physical": _check_member(*member) if member else _not_checked(how),
+                "empirical": _not_checked(why),
+                "operational": _check_operational(ctx),
+            }, **({"claim": str(claim)[:500]} if claim else {}))
+            if member is None and verdict["overall"] == "pass":  # the weeks fit; the claim itself was still not judged
+                verdict["overall"] = "not_judged"
+            return verdict
+
+        if isinstance(value, int) and not isinstance(value, bool) and abs(value) >= 10 ** 308:
+            return {"status": "error", "error": "value is too large to check"}
+
+        # Stage 1 — syntactic gates the rest.
         syntactic = _check_syntactic(value)
         if not syntactic["pass"]:
-            return {
-                "status": "success",
-                "overall": "fail",
-                "stages": {
-                    "syntactic": syntactic,
-                    "dimensional": {"pass": False, "reason": "skipped — syntactic failed"},
-                    "physical":    {"pass": False, "reason": "skipped — syntactic failed"},
-                    "empirical":   {"pass": False, "reason": "skipped — syntactic failed"},
-                    "operational": {"pass": False, "reason": "skipped — syntactic failed"},
-                },
-                "first_failure": "syntactic",
-            }
+            skipped = _not_checked("skipped — syntactic failed")
+            return self._verdict({"syntactic": syntactic, "dimensional": skipped, "physical": skipped, "empirical": skipped, "operational": skipped})
 
         # Coerce stringy-numeric to float before continuing.
         v = float(value) if not isinstance(value, (int, float)) else value
 
-        # Infer metric from unit + material_type when caller didn't spell
-        # it out. Runs before the physical check so temperature deltas get
-        # the negative-allowed floor.
+        # Infer metric from unit + material_type when caller didn't spell it out.
+        inferred = None
         if not ctx.get("metric"):
-            inferred = _infer_metric(v, unit, ctx)
-            if inferred:
-                ctx["metric"] = inferred
-                ctx.setdefault("_metric_inferred", True)
+            inferred = ctx["metric"] = _infer_metric(v, unit, ctx)
 
-        dimensional = _check_dimensional(v, unit)
-        physical = _check_physical(v, ctx)
-        empirical = _check_empirical(v, ctx)
-        operational = _check_operational(ctx)
-
-        stages = {
+        metric = (ctx.get("metric") or "").lower().strip()
+        dimensional, in_metric = _check_dimensional(v, unit, metric, _METRIC_UNITS.get(metric))
+        physical = _check_physical(v, unit, ctx)
+        if member and physical["pass"]:
+            physical = _check_member(*member)
+        empirical = _check_empirical(v, in_metric, unit, ctx)
+        more = {"borderline": True} if empirical.get("borderline") else {}
+        if inferred:
+            more["metric_inferred"] = inferred
+        return {**self._verdict({
             "syntactic": syntactic,
             "dimensional": dimensional,
             "physical": physical,
             "empirical": empirical,
-            "operational": operational,
-        }
-        first_failure = next(
-            (name for name, r in stages.items() if not r.get("pass")),
-            None,
-        )
-        overall = "fail" if first_failure else "pass"
-        result = {
+            "operational": _check_operational(ctx),
+        }), "value": v, "unit": unit, **more}
+
+    @staticmethod
+    def _verdict(stages: Dict[str, Dict[str, Any]], **more: Any) -> Dict[str, Any]:
+        """fail when a stage failed, pass when one passed and none failed, not_judged when none could be checked."""
+        failed: List[str] = [name for name, stage in stages.items() if stage["pass"] is False]
+        passed = [name for name, stage in stages.items() if stage["pass"] is True]
+        return {
             "status": "success",
-            "value": v,
-            "unit": unit,
-            "overall": overall,
+            "overall": "fail" if failed else "pass" if passed else "not_judged",
             "stages": stages,
-            "first_failure": first_failure,
+            "not_checked": [name for name, stage in stages.items() if stage["pass"] is None],
+            "first_failure": failed[0] if failed else None,
+            **more,
         }
-        if empirical.get("borderline"):
-            result["borderline"] = True
-        if ctx.get("_metric_inferred"):
-            result["metric_inferred"] = ctx.get("metric")
-        return result

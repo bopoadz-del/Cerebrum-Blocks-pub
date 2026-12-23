@@ -192,3 +192,41 @@ def test_what_is_no_record_is_refused_and_never_crashes(given):
     res = _result(ConnectorMessagingBlock(), given, {})
     assert res["status"] == "failed"
     assert "unknown action" in res["reason"]
+
+
+def _ready():
+    block = ConnectorMessagingBlock(config={"destination_allowlist": ["*"]})
+    block.wire_consent_hook(lambda destination, payload: True)
+    sent = []
+    block.wire_transport(lambda provider, request: sent.append(request) or {"message_id": "m-1"})
+    return block, sent
+
+
+@pytest.mark.parametrize("given", [{"body": "   "}, {"body": "\n\t"}, {"body": ""}, {}, {"body": 5}, {"body": ["hi"]},
+                                   {"to": "  ", "body": "hi"}, {"to": ["+1000"], "body": "hi"}, {"to": 1000, "body": "hi"}])
+def test_a_blank_body_or_a_destination_that_is_no_text_is_not_sent(given):
+    """A body of spaces was handed over and answered ok."""
+    block, sent = _ready()
+    res = _result(block, {"to": "+1000", **given}, {"action": "send"})
+    assert res["status"] == "failed" and res["reason"] and sent == []
+
+
+def test_a_body_with_text_goes_as_it_was_written():
+    block, sent = _ready()
+    assert _result(block, {"to": "+1000", "body": "  hi \n"}, {"action": "send"})["status"] == "ok"
+    assert sent == [{"to": "+1000", "body": "  hi \n"}]
+
+
+@pytest.mark.parametrize("field,value", [
+    ("MessageSid", {"id": 1}), ("MessageSid", 5), ("From", ["+1000"]), ("From", True), ("Body", {"text": "hi"}), ("Body", 7), ("timestamp", [1]),
+    ("NumMedia", float("inf")), ("NumMedia", "many"), ("NumMedia", -1), ("NumMedia", {"n": 1}), ("NumMedia", True), ("MediaUrl0", ["https://x"]), ("MediaContentType0", 5),
+])
+def test_an_inbound_field_of_the_wrong_type_is_named_and_never_crashes(field, value):
+    good = {"MessageSid": "SM-1", "From": "+1000", "Body": "hi", "NumMedia": "1", "MediaUrl0": "https://example/media/1", "MediaContentType0": "image/png"}
+    res = _result(ConnectorMessagingBlock(), {"payload": {**good, field: value}}, {"action": "receive"})
+    assert res["status"] == "failed" and field in res["reason"] and "turn" not in res["data"]
+
+
+def test_a_stated_number_of_attachments_does_not_keep_the_block_busy():
+    res = _result(ConnectorMessagingBlock(), {"payload": {"MessageSid": "SM-1", "From": "+1000", "NumMedia": 10 ** 12, "MediaUrl0": "https://example/1"}}, {"action": "receive"})
+    assert res["status"] == "ok" and len(res["data"]["turn"]["attachments"]) == 1

@@ -1,40 +1,38 @@
 #!/usr/bin/env python3
+"""Google Drive, read only, as a part of another product: list, search, walk a folder tree, download.
+
+The whole code is in ``kgdrive/`` beside this file; it needs httpx, and cryptography for a service account.
+
+    run(operation="list", folder_id="root")["files"]
+    run(operation="walk", folder_id="<id>")["problems"]           # folders that could not be read, with the reason
+    run(operation="download", file_id="<id>")["content_base64"]
+    await DriveReader().save("<id>", "plans/a.pdf")               # a file of any size, for the product's own code
 """
-Auto-generated adapter for Cerebrum block: google_drive
-Wraps app.blocks.google_drive into a synchronous run() function.
-"""
+
+from __future__ import annotations
 
 import asyncio
-from app.blocks import get_block
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from kgdrive import DriveError, DriveReader
+
+__all__ = ["DriveError", "DriveReader", "run"]
 
 
-def _run_async(coro):
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One call: ``operation`` auth, list, walk or download, with the settings on the card. Also from inside a running loop."""
+    settings = {k: v for k, v in kwargs.items() if k != "input"}
+    asked = DriveReader().process(settings if kwargs.get("input") is None else kwargs["input"], settings)
     try:
         asyncio.get_running_loop()
     except RuntimeError:
-        return asyncio.run(coro)
-
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
-
-
-def run(**kwargs):
-    """
-    Execute the google_drive block.
-    Accepts keyword args matching the block's inputs/params.
-    Returns the standardized block result payload.
-    """
-    block_cls = get_block("google_drive")
-    instance = block_cls()
-
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
-        message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "google_drive block failed")
-
-    return envelope.get("result", envelope)
+        return asyncio.run(asked)
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(asyncio.run, asked).result()

@@ -25,13 +25,18 @@ from pathlib import Path
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _the_operator_allows_code_here(monkeypatch):
+    """Without this setting, or a runner, code that comes with a request is refused."""
+    monkeypatch.delenv("SANDBOX_RUNNER_URL", raising=False)
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
+
 REPO = Path(__file__).resolve().parents[1]
 
-#: Where the kernel lives when both repos are checked out side by side.
-#: Overridable so a CI job that does check both out can point at either.
+#: Where the product kernel is, when it is checked out too.
 _KERNEL_CANDIDATES = [
     Path(os.environ["CEREBRUM_KERNEL_SRC"]) if os.environ.get("CEREBRUM_KERNEL_SRC") else None,
-    REPO.parent / "<private-repo>" / "backend" / "app" / "cerebrum_product_kernel",
 ]
 
 
@@ -47,8 +52,8 @@ def _product_with_kernel(tmp_path, overlay=None):
     source = _kernel_source()
     if source is None:
         pytest.skip(
-            "the product kernel is not checked out beside this repo; set "
-            "CEREBRUM_KERNEL_SRC to run the cross-repo grounding proof"
+            "set CEREBRUM_KERNEL_SRC to the product kernel's folder to run "
+            "the cross-repo grounding proof"
         )
     dest = tmp_path / "app" / "cerebrum_product_kernel"
     dest.parent.mkdir(parents=True, exist_ok=True)

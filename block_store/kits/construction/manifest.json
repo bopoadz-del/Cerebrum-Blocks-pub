@@ -3,7 +3,7 @@
   "id": "construction",
   "name": "Construction AEC Suite",
   "version": "3.1",
-  "description": "Complete AEC suite: BIM, QA/QC, scheduling, contracts, specs, safety, carbon, procurement, risk. Published from The Fork.",
+  "description": "Complete AEC suite: BIM, QA/QC, scheduling, contracts, specs, safety, carbon, procurement, risk.",
   "author": "bopoadz-del",
   "tags": [
     "domain",
@@ -13,7 +13,7 @@
     "bim"
   ],
   "source": {
-    "repo": "https://github.com/bopoadz-del/The_Fork",
+    "repo": "https://github.com/bopoadz-del/Cerebrum-Blocks",
     "ref": "main",
     "publish_script": "scripts/publish_kit.py"
   },
@@ -123,6 +123,70 @@
       "dest": "app/schemas/cpm.py"
     },
     {
+      "src": "block_registry/primavera/kprimavera/__init__.py",
+      "dest": "block_registry/primavera/kprimavera/__init__.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/actions.py",
+      "dest": "block_registry/primavera/kprimavera/actions.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/clock.py",
+      "dest": "block_registry/primavera/kprimavera/clock.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/critical.py",
+      "dest": "block_registry/primavera/kprimavera/critical.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/engine.py",
+      "dest": "block_registry/primavera/kprimavera/engine.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/excel.py",
+      "dest": "block_registry/primavera/kprimavera/excel.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/models.py",
+      "dest": "block_registry/primavera/kprimavera/models.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/network.py",
+      "dest": "block_registry/primavera/kprimavera/network.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/p6xml.py",
+      "dest": "block_registry/primavera/kprimavera/p6xml.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/parser.py",
+      "dest": "block_registry/primavera/kprimavera/parser.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/passes.py",
+      "dest": "block_registry/primavera/kprimavera/passes.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/programme.py",
+      "dest": "block_registry/primavera/kprimavera/programme.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/reports.py",
+      "dest": "block_registry/primavera/kprimavera/reports.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/rows.py",
+      "dest": "block_registry/primavera/kprimavera/rows.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/week.py",
+      "dest": "block_registry/primavera/kprimavera/week.py"
+    },
+    {
+      "src": "block_registry/primavera/kprimavera/xer.py",
+      "dest": "block_registry/primavera/kprimavera/xer.py"
+    },
+    {
       "src": "app/schemas/execution_plan.py",
       "dest": "app/schemas/execution_plan.py"
     },
@@ -135,6 +199,26 @@
       "dest": "app/blocks/construction_v2.py"
     },
     {
+      "src": "block_registry/construction_v2/ksitetext/__init__.py",
+      "dest": "block_registry/construction_v2/ksitetext/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/ksitetext/document.py",
+      "dest": "block_registry/construction_v2/ksitetext/document.py"
+    },
+    {
+      "src": "block_registry/construction_v2/ksitetext/money.py",
+      "dest": "block_registry/construction_v2/ksitetext/money.py"
+    },
+    {
+      "src": "block_registry/construction_v2/ksitetext/quantities.py",
+      "dest": "block_registry/construction_v2/ksitetext/quantities.py"
+    },
+    {
+      "src": "block_registry/construction_v2/ksitetext/wording.py",
+      "dest": "block_registry/construction_v2/ksitetext/wording.py"
+    },
+    {
       "src": "app/blocks/boq_processor.py",
       "dest": "app/blocks/boq_processor.py"
     },
@@ -143,12 +227,88 @@
       "dest": "app/blocks/spec_analyzer.py"
     },
     {
+      "src": "block_registry/spec_analyzer/kspecread/__init__.py",
+      "dest": "block_registry/spec_analyzer/kspecread/__init__.py"
+    },
+    {
+      "src": "block_registry/spec_analyzer/kspecread/grades.py",
+      "dest": "block_registry/spec_analyzer/kspecread/grades.py"
+    },
+    {
+      "src": "block_registry/spec_analyzer/kspecread/quantities.py",
+      "dest": "block_registry/spec_analyzer/kspecread/quantities.py"
+    },
+    {
+      "src": "block_registry/spec_analyzer/kspecread/spec.py",
+      "dest": "block_registry/spec_analyzer/kspecread/spec.py"
+    },
+    {
+      "src": "block_registry/spec_analyzer/kspecread/wording.py",
+      "dest": "block_registry/spec_analyzer/kspecread/wording.py"
+    },
+    {
       "src": "app/blocks/sympy_reasoning.py",
       "dest": "app/blocks/sympy_reasoning.py"
     },
     {
+      "src": "block_registry/sympy_reasoning/bill_check/__init__.py",
+      "dest": "block_registry/sympy_reasoning/bill_check/__init__.py"
+    },
+    {
       "src": "app/blocks/drawing_qto.py",
       "dest": "app/blocks/drawing_qto.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/__init__.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/__init__.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/checks.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/checks.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/dxf.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/dxf.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/outline.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/outline.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/pdf.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/pdf.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/scan.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/scan.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/sheet.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/sheet.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/tables.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/tables.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/titleblock.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/titleblock.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/cells.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/cells.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/dxftext.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/dxftext.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/labels.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/labels.py"
+    },
+    {
+      "src": "block_registry/drawing_qto/drawtakeoff/references.py",
+      "dest": "block_registry/drawing_qto/drawtakeoff/references.py"
     },
     {
       "src": "app/blocks/primavera_parser.py",
@@ -171,6 +331,110 @@
       "dest": "app/blocks/formula_executor.py"
     },
     {
+      "src": "block_registry/formula_executor/kformulas/__init__.py",
+      "dest": "block_registry/formula_executor/kformulas/__init__.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/__init__.py",
+      "dest": "block_registry/formula_executor/kformulas/base/__init__.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/arithmetic.py",
+      "dest": "block_registry/formula_executor/kformulas/base/arithmetic.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/calendar_dates.py",
+      "dest": "block_registry/formula_executor/kformulas/base/calendar_dates.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/concrete.py",
+      "dest": "block_registry/formula_executor/kformulas/base/concrete.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/costs.py",
+      "dest": "block_registry/formula_executor/kformulas/base/costs.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/diaphragm_wall.py",
+      "dest": "block_registry/formula_executor/kformulas/base/diaphragm_wall.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/earthwork.py",
+      "dest": "block_registry/formula_executor/kformulas/base/earthwork.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/tolerance.py",
+      "dest": "block_registry/formula_executor/kformulas/base/tolerance.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/unit_tokens.py",
+      "dest": "block_registry/formula_executor/kformulas/base/unit_tokens.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/base/units.py",
+      "dest": "block_registry/formula_executor/kformulas/base/units.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/__init__.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/__init__.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/claims.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/claims.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/labour_material_reconciliation.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/labour_material_reconciliation.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/leed.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/leed.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/payments.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/payments.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/commercial/returns.py",
+      "dest": "block_registry/formula_executor/kformulas/commercial/returns.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/currencies.py",
+      "dest": "block_registry/formula_executor/kformulas/currencies.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/exact.py",
+      "dest": "block_registry/formula_executor/kformulas/exact.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/quantities/__init__.py",
+      "dest": "block_registry/formula_executor/kformulas/quantities/__init__.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/quantities/cost_buildups.py",
+      "dest": "block_registry/formula_executor/kformulas/quantities/cost_buildups.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/quantities/earthwork.py",
+      "dest": "block_registry/formula_executor/kformulas/quantities/earthwork.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/quantities/materials.py",
+      "dest": "block_registry/formula_executor/kformulas/quantities/materials.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/quantities/takeoff.py",
+      "dest": "block_registry/formula_executor/kformulas/quantities/takeoff.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/registry.py",
+      "dest": "block_registry/formula_executor/kformulas/registry.py"
+    },
+    {
+      "src": "block_registry/formula_executor/kformulas/runner.py",
+      "dest": "block_registry/formula_executor/kformulas/runner.py"
+    },
+    {
       "src": "app/blocks/formula_executor_v2.py",
       "dest": "app/blocks/formula_executor_v2.py"
     },
@@ -179,16 +443,64 @@
       "dest": "app/blocks/bim_extractor.py"
     },
     {
+      "src": "block_registry/bim_extractor/ifcread/__init__.py",
+      "dest": "block_registry/bim_extractor/ifcread/__init__.py"
+    },
+    {
+      "src": "block_registry/bim_extractor/ifcread/extract.py",
+      "dest": "block_registry/bim_extractor/ifcread/extract.py"
+    },
+    {
+      "src": "block_registry/bim_extractor/ifcread/model.py",
+      "dest": "block_registry/bim_extractor/ifcread/model.py"
+    },
+    {
       "src": "app/blocks/bim.py",
       "dest": "app/blocks/bim.py"
+    },
+    {
+      "src": "block_registry/bim/ifcmodels/__init__.py",
+      "dest": "block_registry/bim/ifcmodels/__init__.py"
+    },
+    {
+      "src": "block_registry/bim/ifcmodels/models.py",
+      "dest": "block_registry/bim/ifcmodels/models.py"
+    },
+    {
+      "src": "block_registry/bim/ifcmodels/needs.py",
+      "dest": "block_registry/bim/ifcmodels/needs.py"
     },
     {
       "src": "app/blocks/learning_engine.py",
       "dest": "app/blocks/learning_engine.py"
     },
     {
+      "src": "block_registry/learning_engine/learning_core/__init__.py",
+      "dest": "block_registry/learning_engine/learning_core/__init__.py"
+    },
+    {
+      "src": "block_registry/learning_engine/learning_core/credibility.py",
+      "dest": "block_registry/learning_engine/learning_core/credibility.py"
+    },
+    {
+      "src": "block_registry/learning_engine/learning_core/engine.py",
+      "dest": "block_registry/learning_engine/learning_core/engine.py"
+    },
+    {
+      "src": "block_registry/learning_engine/learning_core/stores.py",
+      "dest": "block_registry/learning_engine/learning_core/stores.py"
+    },
+    {
       "src": "app/blocks/recommendation_template.py",
       "dest": "app/blocks/recommendation_template.py"
+    },
+    {
+      "src": "block_registry/recommendation_template/kadvise/__init__.py",
+      "dest": "block_registry/recommendation_template/kadvise/__init__.py"
+    },
+    {
+      "src": "block_registry/recommendation_template/kadvise/advise.py",
+      "dest": "block_registry/recommendation_template/kadvise/advise.py"
     },
     {
       "src": "app/blocks/project_reasoner.py",

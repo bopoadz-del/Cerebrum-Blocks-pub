@@ -1,18 +1,18 @@
 {
   "acceptance": [
     {
-      "check": "errors on an unknown or missing action",
+      "check": "a missing or unknown operation, and a correction without a formula or without its two numbers, are refused",
       "id": "unknown_action",
-      "status": "failed"
+      "status": "refused"
     },
     {
-      "check": "fails loud when a required credential or key is absent",
-      "id": "missing_credential",
-      "status": "failed"
+      "check": "a storage that cannot be read is refused and never written over; one that does not take a change is an error",
+      "id": "storage",
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Tier promotion + coefficient tuning: learns from user corrections to improve formula accuracy",
+  "description": "Learns from corrections to a formula's results: records what was predicted and what it turned out to be, fits the correction (scale and bias), and promotes a formula from bronze to platinum only with enough runs and an error under the limit, saying what holds it back. It notes drift. The product hands it the storage, a file or a store of its own; callers on one file take turns and lose nothing, in one process or several. Without a storage it keeps to memory, each call through run() to its own, and says that nothing is saved.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "5f512ffdef7f2b58cd9fbe96d9428ad7fe240e02d9e0f312c0f03990a4a72296",
@@ -25,29 +25,28 @@
   "id": "learning_engine",
   "inputs": [
     {
-      "description": "{\"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}, \"operation\": \"record_correction\"}",
+      "description": "{\"operation\": \"record_correction\", \"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}}; operation is record_correction, tune, promote, status or reset, and may be given as action; tune, promote and reset take a formula_id",
       "name": "input",
-      "required": false,
+      "required": true,
       "type": "json"
     },
     {
       "default": 0.05,
-      "description": "Configuration parameter: promotion_mae_threshold",
+      "description": "The mean error, as a share of the mean result, that a formula must stay under to be promoted (0.05 is 5%)",
       "name": "promotion_mae_threshold",
       "required": false,
       "type": "number"
     },
     {
       "default": 5,
-      "description": "Configuration parameter: min_samples_for_training",
+      "description": "How many corrections of a formula it takes before each new one fits it again; 2 or more",
       "name": "min_samples_for_training",
       "required": false,
       "type": "number"
     },
     {
-      "default": "/tmp/cerebrum_learning_engine.json",
-      "description": "Configuration parameter: storage_path",
-      "name": "storage_path",
+      "description": "The file where what is learned is kept; named by the program that calls run(), beside the input and never in it. A product may hand over a store of its own instead, as storage_backend",
+      "name": "store_path",
       "required": false,
       "type": "string"
     }
@@ -70,12 +69,45 @@
       "description": "Promoted",
       "name": "promotion_flag",
       "type": "boolean"
+    },
+    {
+      "description": "What holds the tier where it is: mae_threshold, exec_count or null",
+      "name": "tier_gated_by",
+      "type": "text"
+    },
+    {
+      "description": "Credibility tier, accuracy, sample size and drift",
+      "name": "credibility",
+      "type": "json"
+    },
+    {
+      "description": "True only when a file or a store that lasts has taken the change; false when it is held in memory only",
+      "name": "saved",
+      "type": "boolean"
+    },
+    {
+      "description": "That nothing is saved, and what to hand over so that it is",
+      "name": "note",
+      "type": "text"
+    },
+    {
+      "description": "The corrections recorded for the formula, this one included",
+      "name": "sample_count",
+      "type": "number"
+    },
+    {
+      "description": "Why nothing was done, in words",
+      "name": "error",
+      "type": "text"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "fcntl",
+      "msvcrt"
+    ],
     "network": false
   },
   "provenance_policy": "independently_labeled_only",
@@ -86,12 +118,8 @@
       "scope": "input"
     },
     {
-      "kind": "env",
-      "scope": "process"
-    },
-    {
-      "kind": "config",
-      "scope": "runtime"
+      "kind": "file",
+      "scope": "store_path"
     },
     {
       "kind": "queue",
@@ -111,7 +139,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}, \"operation\": \"record_correction\"}",
+      "label": "{\"operation\": \"record_correction\", \"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}}; operation is record_correction, tune, promote, status or reset, and may be given as action; tune, promote and reset take a formula_id",
       "name": "input",
       "widget": "json"
     },
@@ -124,18 +152,18 @@
       "label": "Min Samples For Training",
       "name": "min_samples_for_training",
       "widget": "number"
-    },
-    {
-      "label": "Storage Path",
-      "name": "storage_path",
-      "widget": "text"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.2.0",
   "writes": [
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "store_path"
     }
-  ]
+  ],
+  "package": "learning_core"
 }

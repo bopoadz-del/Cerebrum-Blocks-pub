@@ -78,7 +78,9 @@ async def test_evaluate_sympy_simple_addition(block):
 
 
 @pytest.mark.asyncio
-async def test_evaluate_pint_velocity_quantity(block):
+async def test_evaluate_pint_velocity_quantity(block, monkeypatch):
+    # Text the library itself has to read is read only where the operator allows it.
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
     res = await block.process(
         {},
         {

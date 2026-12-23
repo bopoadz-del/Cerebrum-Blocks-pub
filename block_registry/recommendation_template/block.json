@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Data-driven construction recommendation engine: variance data \u2192 severity-ranked recommendations + action items",
+  "description": "Judges measured rows and lists the findings, the gravest first: cost against a benchmark (variance_pct), delay_days, test_result, risk_level and carbon_kgco2e. Each finding names the limit it is past; the limits are the block's own, from no standard, and list_rules gives them. What to do is said by your rules file (RECOMMENDATION_RULES_PATH), for its own findings and for the built-in ones, or left to a person: no step is built in. A row without a figure is named as not judged, and a rules file that is missing or cannot be applied is told. Needs only Python.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "092af1651e1e607978721702c2ca63e3a26bbcf30aef1b0616bd4e5eb40fd1b1",
@@ -14,31 +14,43 @@
   "id": "recommendation_template",
   "inputs": [
     {
-      "description": "{\"variance_data\": [{\"item\": \"concrete_c30\", \"variance_pct\": 18.5, \"cost_impact_usd\": 42000}]}",
+      "description": "A record with variance_data and the settings below",
       "name": "input",
       "required": false,
       "type": "json"
     },
     {
+      "description": "Rows, each with item and one or more of variance_pct, delay_days, test_result (pass, marginal, fail), risk_level (low to critical), carbon_kgco2e; cost_impact and currency beside them",
+      "name": "variance_data",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The currency of the amounts, where a row names none",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "recommend",
+      "description": "recommend, or list_rules",
+      "name": "operation",
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": 20,
-      "description": "Configuration parameter: max_recommendations",
+      "description": "The most findings to give; how many were left out is said",
       "name": "max_recommendations",
       "required": false,
       "type": "number"
     },
     {
       "default": true,
-      "description": "Configuration parameter: include_action_items",
+      "description": "Whether to give the steps of the rules file",
       "name": "include_action_items",
       "required": false,
       "type": "boolean"
-    },
-    {
-      "default": "RECOMMENDATION_RULES_PATH",
-      "description": "Configuration parameter: custom_rules_env",
-      "name": "custom_rules_env",
-      "required": false,
-      "type": "string"
     }
   ],
   "layer": 3,
@@ -46,24 +58,45 @@
   "never": [],
   "outputs": [
     {
-      "description": "Recommendation",
+      "description": "The gravest finding in words",
       "name": "recommendation_text",
-      "type": "text"
+      "type": "string"
     },
     {
-      "description": "Severity",
+      "description": "critical, high, medium, or info when no row is past a limit",
       "name": "severity",
-      "type": "text"
+      "type": "string"
     },
     {
-      "description": "Actions",
+      "description": "Every finding: text, severity, because, action_items, category, item, cost_impact, currency",
+      "name": "all_recommendations",
+      "type": "array"
+    },
+    {
+      "description": "The steps your rules file gives for the gravest finding; empty when it gives none",
       "name": "action_items",
-      "type": "list"
+      "type": "array"
+    },
+    {
+      "description": "Findings past max_recommendations",
+      "name": "recommendations_left_out",
+      "type": "number"
+    },
+    {
+      "description": "Rows without a figure to judge, with the reason",
+      "name": "not_judged",
+      "type": "array"
+    },
+    {
+      "description": "Why your rules file was not applied",
+      "name": "rules_problem",
+      "type": "string"
     }
   ],
+  "package": "kadvise",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -74,16 +107,12 @@
       "scope": "input"
     },
     {
-      "kind": "file",
-      "scope": "local.read"
-    },
-    {
       "kind": "env",
-      "scope": "process"
+      "scope": "RECOMMENDATION_RULES_PATH"
     },
     {
-      "kind": "config",
-      "scope": "runtime"
+      "kind": "file",
+      "scope": "the operator's rules"
     }
   ],
   "requires": [],
@@ -98,9 +127,14 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"variance_data\": [{\"item\": \"concrete_c30\", \"variance_pct\": 18.5, \"cost_impact_usd\": 42000}]}",
+      "label": "Measured rows",
       "name": "input",
       "widget": "json"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
     },
     {
       "label": "Max Recommendations",
@@ -111,11 +145,6 @@
       "label": "Include Action Items",
       "name": "include_action_items",
       "widget": "toggle"
-    },
-    {
-      "label": "Custom Rules Env",
-      "name": "custom_rules_env",
-      "widget": "text"
     }
   ],
   "version": "1.0.0",

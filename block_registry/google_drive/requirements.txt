@@ -1,0 +1,3 @@
+httpx>=0.27
+# Only for a service account.
+cryptography>=42

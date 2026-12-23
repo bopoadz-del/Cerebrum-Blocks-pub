@@ -284,6 +284,29 @@ class ProviderAdapter(ABC):
         """Shape a neutral send into the provider's outbound request."""
 
 
+def _text(payload: Dict[str, Any], *names: str) -> str:
+    """The first of these fields that holds something. ValueError when it is no text: a list or a record turned into
+    text would pass for a sender or a message."""
+    for name in names:
+        value = payload.get(name)
+        if value is None or value == "":
+            continue
+        if not isinstance(value, str):
+            raise ValueError("%s must be text, not %s" % (name, type(value).__name__))
+        return value
+    return ""
+
+
+def _media_count(value: Any) -> int:
+    if value is None or value == "":
+        return 0
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{1,6}", value.strip()):
+        return int(value)
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    raise ValueError("NumMedia must be a whole number of attachments")
+
+
 class WhatsAppAdapter(ProviderAdapter):
     """First adapter. Parses a WhatsApp-style (Twilio-shaped) inbound webhook
     and shapes an outbound request. Reads only documented form fields; it does
@@ -293,31 +316,26 @@ class WhatsAppAdapter(ProviderAdapter):
     name = "whatsapp"
 
     def parse_inbound(self, payload: Dict[str, Any]) -> InboundTurn:
-        message_id = str(
-            payload.get("MessageSid") or payload.get("SmsMessageSid") or ""
-        ).strip()
+        message_id = _text(payload, "MessageSid", "SmsMessageSid").strip()
         if not message_id:
             raise ValueError("inbound payload carries no provider message id")
-        sender = str(payload.get("From") or "").strip()
+        sender = _text(payload, "From").strip()
         if not sender:
             raise ValueError("inbound payload carries no sender")
-        body = str(payload.get("Body") or "")
-        timestamp = str(payload.get("timestamp") or _utc_now_iso())
+        body = _text(payload, "Body")
+        timestamp = _text(payload, "timestamp").strip() or _utc_now_iso()
 
         attachments: List[Dict[str, Any]] = []
-        try:
-            num_media = int(payload.get("NumMedia") or 0)
-        except (TypeError, ValueError):
-            num_media = 0
-        for i in range(num_media):
-            url = str(payload.get("MediaUrl%d" % i) or "").strip()
+        # No payload holds more attachments than fields, whatever number it states.
+        for i in range(min(_media_count(payload.get("NumMedia")), len(payload))):
+            url = _text(payload, "MediaUrl%d" % i).strip()
             if not url:
                 continue
             attachments.append(
                 {
                     "kind": "document_ingest_ref",
                     "ref": url,
-                    "content_type": str(payload.get("MediaContentType%d" % i) or ""),
+                    "content_type": _text(payload, "MediaContentType%d" % i),
                     # Reference only: this block does not fetch or parse it.
                     "parse": "deferred_to_document_block",
                 }
@@ -487,7 +505,8 @@ class ConnectorMessagingBlock(UniversalBlock):
             )
             return BlockResult.failed(err, data=spans_payload([])).to_dict()
 
-        destination = str(payload.get("to") or params.get("to") or "").strip()
+        destination = payload.get("to") or params.get("to") or ""
+        destination = destination.strip() if isinstance(destination, str) else ""
         body = payload.get("body")
         if not destination:
             self._emit_trace(
@@ -495,16 +514,16 @@ class ConnectorMessagingBlock(UniversalBlock):
                 consent_decision="not_reached", egress=True,
             )
             return BlockResult.failed(
-                "send needs a destination ('to'); none was given",
+                "send needs a destination ('to'), written as text",
                 data=spans_payload([]),
             ).to_dict()
-        if not isinstance(body, str) or body == "":
+        if not isinstance(body, str) or not body.strip():
             self._emit_trace(
                 "send", {"action": "send", "to": destination}, "config_error",
                 started_at, started, consent_decision="not_reached", egress=True,
             )
             return BlockResult.failed(
-                "send needs a non-empty 'body'",
+                "send needs a 'body' with text in it, not only spaces",
                 data=spans_payload([]),
             ).to_dict()
 

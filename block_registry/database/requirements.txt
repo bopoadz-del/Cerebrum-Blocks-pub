@@ -1,0 +1,3 @@
+# What kdatabase imports. psycopg is used only when the setting is a PostgreSQL address.
+SQLAlchemy>=2.0.52,<2.2
+psycopg[binary]>=3.2,<4

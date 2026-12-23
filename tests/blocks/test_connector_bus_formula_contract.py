@@ -22,6 +22,13 @@ from app.blocks.formula_executor_v2 import FormulaExecutorV2Block
 from app.blocks.medical_ehr_connector import MedicalEHRConnectorBlock
 
 
+@pytest.fixture(autouse=True)
+def _the_operator_allows_code_here(monkeypatch):
+    """Without this setting, or a runner, code that comes with a request is refused."""
+    monkeypatch.delenv("SANDBOX_RUNNER_URL", raising=False)
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
+
+
 # ── a minimal FHIR + SMART token server on loopback ──────────────────────────
 
 

@@ -148,7 +148,8 @@ async def _run_python(req: ExecRequest, job_dir: Path, started: float) -> ExecRe
     surfaces a `result` variable as JSON on stdout."""
     src = (
         "import json, sys\n"
-        f"_inputs = {json.dumps(req.input_values)}\n"
+        # As JSON text: written straight into the code, true, false and null are no names Python knows.
+        f"_inputs = json.loads({json.dumps(json.dumps(req.input_values))})\n"
         "globals().update(_inputs)\n"
         "result = None\n"
         f"{req.code}\n"

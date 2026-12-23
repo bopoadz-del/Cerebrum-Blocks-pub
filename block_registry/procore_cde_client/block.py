@@ -1,33 +1,38 @@
 #!/usr/bin/env python3
+"""The documents and RFIs of a Procore project, read only, as a part of another product.
+
+The whole code is in ``kprocore/`` beside this file and needs nothing but Python. The account is set by PROCORE_BASE_URL
+(https) and PROCORE_TOKEN; without them every call is refused and nothing is asked.
+
+    run(action="list_documents", project_id="44")["documents"]     # every page
+    run(action="get_document", project_id="44", document_id="9")["document"]["revision"]
+    run(action="list_mail", project_id="44")["mail"]
 """
-Auto-generated adapter for Cerebrum block: procore_cde_client
-Wraps app.blocks.procore_cde_client into a synchronous run() function.
-"""
 
-import asyncio
-from app.blocks.procore_cde_client import ProcoreCdeClientBlock
+from __future__ import annotations
 
+import json
+import sys
+from pathlib import Path
+from typing import Any
 
-def _run_async(coro):
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
+from kprocore import NEEDS, ProcoreReader
+
+__all__ = ["NEEDS", "ProcoreReader", "run"]
 
 
-def run(**kwargs):
-    instance = ProcoreCdeClientBlock()
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
-        message = envelope.get("error") or (
-            inner.get("error") if isinstance(inner, dict) else str(inner)
-        )
-        raise RuntimeError(message or "procore_cde_client block failed")
-    return envelope.get("result", envelope)
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One call: ``action``, ``project_id`` and ``document_id``, by name or as a record under ``input``."""
+    given = kwargs.get("input")
+    if isinstance(given, str):
+        try:
+            given = json.loads(given)
+        except ValueError:
+            pass
+    if given is not None and not isinstance(given, dict):
+        return {"status": "error", "error": f"input must be an object, not {type(given).__name__}; give {{'action': ..., 'project_id': ...}}"}
+    return ProcoreReader().ask({**kwargs, **(given or {})})

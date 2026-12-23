@@ -1,24 +1,380 @@
 {
-  "acceptance": [],
-  "description": "User authentication (<private-repo> port): bcrypt hashes, access token, refresh rotation (single-use), TOTP (RFC 6238). No backtest, no email.",
+  "acceptance": [
+    {
+      "check": "without a signing secret of 32 characters or more nothing starts",
+      "id": "no_secret",
+      "status": "refused"
+    },
+    {
+      "check": "a wrong password and an unknown email are refused in the same words",
+      "id": "wrong_password",
+      "status": "refused"
+    },
+    {
+      "check": "a refresh token that comes a second time is refused and its session ends",
+      "id": "refresh_once",
+      "status": "refused"
+    },
+    {
+      "check": "after five wrong tries in a row the next one must wait",
+      "id": "too_many_tries",
+      "status": "refused"
+    },
+    {
+      "check": "a token of an ended session or a blocked account is refused",
+      "id": "ended_session",
+      "status": "refused"
+    },
+    {
+      "check": "a role that the program asks for beside the input is asked for, and the input cannot say another",
+      "id": "beside_the_input",
+      "status": "refused"
+    },
+    {
+      "check": "of two reset links asked for at once only the newest works",
+      "id": "one_link",
+      "status": "refused"
+    },
+    {
+      "check": "after another signing secret a person with codes on is refused until the codes are cleared",
+      "id": "secret_changed",
+      "status": "refused"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "description": "The product's own sign-in, whole: one folder that saves people in the product's database (a SQLite file, PostgreSQL or an engine it is given) and lets them in. Passwords are hashed; sign-in gives a short access token and a refresh token that works once; sign-out, the end of all sessions and a block hold at once. A changed password ends the other sessions, a reset link works once, wrong tries in a row must wait, and an authenticator app (TOTP) can be asked for; each code works once, the one that turns it on too. The app's secret is saved encrypted (AES-256-GCM, from the package cryptography) with a key made from AUTH_SECRET. Roles are the product's own words, and each customer's people can be kept apart. It needs a signing secret (AUTH_SECRET) and has no default for it. When that is changed, every access token ends, sessions go on with their refresh tokens, and the apps' secrets can no longer be read: those people are refused until an admin clears their codes (clear_totp) and they set them up again. What the program says beside the input, such as the role a page needs, is used; where the two differ, or a word is not known, the call is refused. A change that waits longer than 30 seconds for another is told to try again (TryAgain, or try_again in the answer), and nothing of it was saved. It sends no email and has no screens: the product does. For any product people sign in to.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "48f738d85017648af14f71bfc5a16cbf7c6802c7573a4f9bb6bebfd04938afd9",
     "block.py": "94152c6eb28a803f1210044ef8779825e1c96d54ecba2394de92e7b9b3ac85ce"
   },
   "id": "user_auth",
+  "inputs": [
+    {
+      "description": "What to do",
+      "name": "action",
+      "options": [
+        "register",
+        "login",
+        "refresh",
+        "check",
+        "logout",
+        "sessions",
+        "end_session",
+        "end_all_sessions",
+        "change_password",
+        "start_reset",
+        "finish_reset",
+        "start_confirm",
+        "confirm_email",
+        "setup_totp",
+        "confirm_totp",
+        "stop_totp",
+        "clear_totp",
+        "block",
+        "unblock",
+        "set_role",
+        "people"
+      ],
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The person's email: register, login, the links and the codes",
+      "name": "email",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For register, login and stop_totp",
+      "name": "password",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For register: the person's name",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For set_role: one of the product's roles; a new person has the first. For check: only a person who has it. Give it beside the input, from the program itself",
+      "name": "role",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For login and stop_totp: the six digits, when codes are on",
+      "name": "mfa_code",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For login: what the person uses, shown in their sessions",
+      "name": "device",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For check, logout, sessions, end_session and change_password",
+      "name": "access_token",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For refresh and logout",
+      "name": "refresh_token",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For end_session: which of the person's sessions",
+      "name": "session",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For block, unblock, set_role, clear_totp and end_all_sessions: an id or an email",
+      "name": "user",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For change_password",
+      "name": "old_password",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For change_password and finish_reset",
+      "name": "new_password",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For finish_reset and confirm_email: from the link",
+      "name": "token",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For confirm_totp: the six digits",
+      "name": "code",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For setup_totp: the product's name, shown in the app",
+      "name": "issuer",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For people: how many at most",
+      "name": "limit",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "For people: how many to pass over",
+      "name": "offset",
+      "required": false,
+      "type": "number"
+    }
+  ],
+  "layer": 1,
   "name": "User Auth",
   "never": [],
+  "outputs": [
+    {
+      "description": "ok or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Why not, in fixed words",
+      "name": "error",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The same for the person to read",
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Seconds until the next try is taken",
+      "name": "wait_s",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "True when another change was in the way: nothing was saved, and the call may be made again",
+      "name": "try_again",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Shown with each call",
+      "name": "access_token",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For the next pair, once",
+      "name": "refresh_token",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Seconds the access token lasts",
+      "name": "expires_in",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The person",
+      "name": "id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The person's email",
+      "name": "email",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The person's role",
+      "name": "role",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Whose person it is",
+      "name": "customer",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The account is closed",
+      "name": "blocked",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "The email was proved",
+      "name": "confirmed",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "The session",
+      "name": "session",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The person's open sessions",
+      "name": "sessions",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The people",
+      "name": "people",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "How many sessions ended",
+      "name": "ended",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The password was changed",
+      "name": "changed",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "For the one-time link; null when no open account has the email",
+      "name": "token",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For the authenticator app",
+      "name": "secret",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The same as a QR code holds it",
+      "name": "uri",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Codes are on",
+      "name": "totp_enabled",
+      "required": false,
+      "type": "boolean"
+    }
+  ],
+  "package": "kaccounts",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
-    "network": false
+    "filesystem": true,
+    "imports": [
+      "bcrypt",
+      "cryptography",
+      "psycopg",
+      "sqlalchemy"
+    ],
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
-  "reads": [],
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "env",
+      "scope": "DATABASE_URL"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:AUTH_SECRET"
+    },
+    {
+      "kind": "database",
+      "scope": "auth_ tables"
+    }
+  ],
+  "requires": [],
   "signature": "AmXUYKVYE37FFuycvx6Rqf03S1ZB+qJ2CZjCveR9m8h7HTr0fw/RD072nDEtk+0ARy+PKbstYNIpRRwXiDe5CQ==",
+  "tags": [
+    "auth",
+    "sign-in",
+    "sessions",
+    "jwt",
+    "totp"
+  ],
   "trust_tier": "platform",
-  "version": "1.0.0",
-  "writes": []
+  "version": "2.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "database",
+      "scope": "auth_ tables"
+    }
+  ]
 }

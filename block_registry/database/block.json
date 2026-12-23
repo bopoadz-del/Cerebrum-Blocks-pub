@@ -1,14 +1,39 @@
 {
   "acceptance": [
     {
-      "check": "errors on an unknown or missing action",
       "id": "unknown_action",
+      "check": "errors on an unknown or missing action",
       "status": "failed"
+    },
+    {
+      "id": "empty_where",
+      "check": "a change or a removal without a condition is refused, and nothing is changed",
+      "status": "refused"
+    },
+    {
+      "id": "name_with_sql",
+      "check": "a table or column name that is not letters, digits and _ is refused",
+      "status": "refused"
+    },
+    {
+      "id": "read_only_query",
+      "check": "an SQL statement that would change anything is refused by the database itself",
+      "status": "refused"
+    },
+    {
+      "id": "waited_too_long",
+      "check": "a change that waits longer than 30 seconds for another one is not saved, and is told to try again",
+      "status": "failed"
+    },
+    {
+      "id": "beside_the_input",
+      "check": "what the program says beside the input is used, and refused where the input says otherwise",
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
   "capability_class": "records",
-  "description": "",
+  "description": "The product's own database, whole: one folder that opens a SQLite file or PostgreSQL from one setting (DATABASE_URL) and keeps every row on disk, for any number of threads. It makes tables, saves, reads, changes, removes, counts and adds up; a transaction does all or nothing, and what is read in it (rows, a count, a total, that there is no row) stays true until it ends, in SQLite and in PostgreSQL. So a product puts a check and the change that rests on it in one transaction and keeps it short, for other changes wait for it; one that waits longer than 30 seconds is told to try again (TryAgain, or try_again in the answer): nothing was saved, and the whole transaction is done again. A program that writes to PostgreSQL past this block does not wait. One customer's rows can be held apart. Money and quantities are exact, and a total is given apart for each currency or unit. A name can never carry SQL, a change or removal without a condition is refused, and own SQL can only read. What the program says beside the input is used; where the two differ, or a word is not known, the call is refused. It does not change the columns of a table that is there. For any product that keeps records.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "5025bc6b4f0687db4d3219826e5fa1b6ea5801e1c0aa9f9fa39582abc5d19f49",
@@ -21,56 +46,199 @@
   "id": "database",
   "inputs": [
     {
-      "description": "JSON payload for the selected action",
-      "name": "input",
+      "description": "What to do",
+      "name": "action",
+      "required": true,
+      "type": "string",
+      "options": [
+        "create_table",
+        "insert",
+        "read",
+        "update",
+        "delete",
+        "count",
+        "total",
+        "list_tables",
+        "describe",
+        "query",
+        "health"
+      ]
+    },
+    {
+      "description": "The table: letters, digits and _",
+      "name": "table",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For create_table: each column with its type (text, integer, decimal, boolean, date, datetime, json), or with {type, places, digits, required, unique, key}",
+      "name": "schema",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "For create_table: groups of columns no two rows may share",
+      "name": "unique",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "For insert: one row, or a list of rows. For update: the new values",
+      "name": "values",
       "required": false,
       "type": "json"
     },
     {
-      "default": "query",
-      "description": "Action",
-      "name": "action",
-      "options": [
-        "query",
-        "insert",
-        "update",
-        "delete",
-        "create_table",
-        "list_tables"
-      ],
+      "description": "Which rows: a value for each column, or a comparison such as {\"amount\": {\">=\": 10}}. Required to update and delete",
+      "name": "where",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "For read: a column or a list of them; - in front turns it round",
+      "name": "order",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "For read: how many rows at most",
+      "name": "limit",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "For read: how many rows to pass over",
+      "name": "offset",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "For total: the decimal or integer column to add up",
+      "name": "column",
       "required": false,
       "type": "string"
     },
     {
-      "default": "sqlite",
-      "description": "Configuration parameter: backend",
-      "name": "backend",
+      "description": "For total: the column that holds the currency or the unit",
+      "name": "per",
       "required": false,
       "type": "string"
     },
     {
-      "default": null,
-      "description": "Configuration parameter: connection_string",
-      "name": "connection_string",
+      "description": "For query: one statement that reads",
+      "name": "sql",
       "required": false,
-      "type": "string"
+      "type": "text"
+    },
+    {
+      "description": "For query: the values of the statement",
+      "name": "params",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Hold the action to one customer's rows, such as {\"customer\": \"c-7\"}. Give it beside the input, from the program itself",
+      "name": "only",
+      "required": false,
+      "type": "object"
     }
   ],
   "layer": 0,
   "name": "Database",
-  "never": [],
+  "never": [
+    {
+      "kind": "database",
+      "scope": "a change through the query action"
+    }
+  ],
   "outputs": [
     {
-      "description": "Rows",
+      "description": "ok or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Why it was refused or not done",
+      "name": "error",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "True when another change was in the way: nothing was saved, and the whole of it may be done again",
+      "name": "try_again",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Rows; exact numbers are digits as text",
       "name": "rows",
+      "required": false,
       "type": "json"
+    },
+    {
+      "description": "How many rows or tables",
+      "name": "count",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The columns' names, or what they are",
+      "name": "columns",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The new row's key",
+      "name": "id",
+      "required": false,
+      "type": "any"
+    },
+    {
+      "description": "The new rows' keys",
+      "name": "ids",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "How many rows were saved, changed or removed",
+      "name": "rows_affected",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "One exact total for each currency or unit",
+      "name": "totals",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The tables' names",
+      "name": "tables",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "False when the table was there with the same columns",
+      "name": "created",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "The database answered",
+      "name": "healthy",
+      "required": false,
+      "type": "boolean"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
-    "network": false
+    "filesystem": true,
+    "imports": [
+      "psycopg",
+      "sqlalchemy"
+    ],
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -80,20 +248,14 @@
     },
     {
       "kind": "env",
-      "scope": "process"
-    },
-    {
-      "kind": "config",
-      "scope": "runtime"
+      "scope": "DATABASE_URL, DATA_DIR"
     },
     {
       "kind": "database",
       "scope": "sql"
     }
   ],
-  "requires": [
-    "config"
-  ],
+  "requires": [],
   "signature": "77mBPbK7Omtl/IdKmd3MBn0G3EH2pj1f+CZfsgFIE/i70Qh2gl0nykze3/rpV5pjMjyyCKgdFLHBvo+fp8pwCg==",
   "tags": [
     "infrastructure",
@@ -103,35 +265,90 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "JSON payload for the selected action",
-      "name": "input",
+      "label": "Action",
+      "name": "action",
+      "widget": "select",
+      "options": [
+        "create_table",
+        "insert",
+        "read",
+        "update",
+        "delete",
+        "count",
+        "total",
+        "list_tables",
+        "describe",
+        "query",
+        "health"
+      ]
+    },
+    {
+      "label": "Table",
+      "name": "table",
+      "widget": "text"
+    },
+    {
+      "label": "Schema",
+      "name": "schema",
       "widget": "json"
     },
     {
-      "label": "Action",
-      "name": "action",
-      "options": [
-        "query",
-        "insert",
-        "update",
-        "delete",
-        "create_table",
-        "list_tables"
-      ],
-      "widget": "select"
+      "label": "Unique",
+      "name": "unique",
+      "widget": "json"
     },
     {
-      "label": "Backend",
-      "name": "backend",
+      "label": "Values",
+      "name": "values",
+      "widget": "json"
+    },
+    {
+      "label": "Where",
+      "name": "where",
+      "widget": "json"
+    },
+    {
+      "label": "Order",
+      "name": "order",
+      "widget": "json"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "json"
+    },
+    {
+      "label": "Offset",
+      "name": "offset",
+      "widget": "json"
+    },
+    {
+      "label": "Column",
+      "name": "column",
       "widget": "text"
     },
     {
-      "label": "Connection String",
-      "name": "connection_string",
+      "label": "Per",
+      "name": "per",
       "widget": "text"
+    },
+    {
+      "label": "Sql",
+      "name": "sql",
+      "widget": "json"
+    },
+    {
+      "label": "Params",
+      "name": "params",
+      "widget": "json"
+    },
+    {
+      "label": "Only",
+      "name": "only",
+      "widget": "json"
     }
   ],
-  "version": "1.0.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",
@@ -141,5 +358,6 @@
       "kind": "database",
       "scope": "sql"
     }
-  ]
+  ],
+  "package": "kdatabase"
 }

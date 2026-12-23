@@ -1,22 +1,24 @@
-"""Wave 1.4 regression tests — spec_analyzer ports from The_Fork.
+"""Wave 1.4 regression tests — spec_analyzer.
 
 Locks the citation-regex fixes: BS EN before BS, ASTM year suffixes,
 AS (Australian) and IBC codes, and grade-stopword filtering.
 """
 
+import asyncio
+
 from app.blocks.spec_analyzer import SpecAnalyzerBlock
 
 
 def _grades(text: str):
-    block = SpecAnalyzerBlock()
+    out = asyncio.run(SpecAnalyzerBlock().process({"text": text}))
     # Tuples, NOT frozensets: frozenset iteration order is hash-dependent
     # (varies with PYTHONHASHSEED), which made unpacking flaky.
-    return {(g["type"], g["value"]) for g in block._extract_grades(text)}
+    return {(g["type"], g["value"]) for g in out["grade_requirements"]}
 
 
 def test_bs_en_matches_before_bs():
     out = _grades("Concrete per BS EN 1992-1-1 and BS 8500.")
-    assert ("bs_en_standard", "1992-1") in out
+    assert ("bs_en_standard", "1992-1-1") in out
     assert ("bs_standard", "8500") in out
 
 

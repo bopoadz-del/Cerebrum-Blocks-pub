@@ -9,6 +9,13 @@ from app.prompts.codegen_system import build_codegen_prompt
 from app.blocks.formula_executor_v2 import FormulaExecutorV2Block
 
 
+@pytest.fixture(autouse=True)
+def _the_operator_allows_code_here(monkeypatch):
+    """Without this setting, or a runner, code that comes with a request is refused."""
+    monkeypatch.delenv("SANDBOX_RUNNER_URL", raising=False)
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
+
+
 # ---------------------------------------------------------------------------
 # Prompt policy tests
 # ---------------------------------------------------------------------------
@@ -143,15 +150,15 @@ def _fence(code: str) -> str:
 
 
 # ==========================================================================
-# HARVESTED FROM The_Fork: tests/test_formula_executor_v2.py
+# HARVESTED FROM the donor app: tests/test_formula_executor_v2.py
 #
 # The Store's own file above is mock-shaped prompt/sandbox coverage. These
 # tests drive FormulaExecutorV2Block.process end to end: generate -> run ->
 # retry-on-traceback -> cache -> re-run cached code. They are what makes a
 # control-delete of process() go RED.
 #
-# LAYOUT ADAPTATIONS (The_Fork -> Cerebrum-Blocks), assertions unchanged:
-#   * The_Fork's app/core/session_store.py (InMemorySessionStore) has no
+# LAYOUT ADAPTATIONS (the donor app -> Cerebrum-Blocks), assertions unchanged:
+#   * the donor app's app/core/session_store.py (InMemorySessionStore) has no
 #     counterpart here, only the ProjectSession schema such a store holds.
 #     Sessions are built with ProjectSession.new(); the store round-trip test
 #     round-trips through model_dump()/model_validate() instead of
@@ -159,11 +166,11 @@ def _fence(code: str) -> str:
 #
 # NOT HARVESTED (and why):
 #   * test_legacy_v1_name_no_longer_registered -- asserts "formula_executor"
-#     is absent from BLOCK_REGISTRY. That is The_Fork's audit decision; this
+#     is absent from BLOCK_REGISTRY. That is the donor app's audit decision; this
 #     repo ships app/blocks/formula_executor.py deliberately and registers it
 #     in the construction kit, so the assertion is wrong here, not weak.
 #   * test_v2_is_registered -- registration here is gated on an active domain
-#     kit (CEREBRUM_DOMAIN_KITS), not unconditional as in The_Fork; the Store
+#     kit (CEREBRUM_DOMAIN_KITS), not unconditional as in the donor app; the Store
 #     already covers it in tests/core/test_kit_block_validation.py.
 # ==========================================================================
 

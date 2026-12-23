@@ -259,15 +259,19 @@ async def test_process_refuses_a_reset_with_no_formula_id():
     assert result["error"] == "formula_id required for reset"
 
 
-async def test_process_defaults_to_status_when_handed_nothing():
-    """A bare call is a status query over an empty store -- not a recorded
-    correction with invented numbers."""
-    result = await _block().process({})
+async def test_process_refuses_a_call_that_names_no_operation():
+    """This test used to pin the fault: nothing in, "success" out. A status is
+    given to whoever asks for one."""
+    block = _block()
+    result = await block.process({})
 
-    assert result["status"] == "success"
-    assert result["total_formulas"] == 0
-    assert result["tier_distribution"] == {}
-    assert result["formula_summary"] == {}
+    assert result["status"] == "error"
+    assert "record_correction" in result["error"]
+    assert "total_formulas" not in result
+
+    asked = await block.process({"action": "status"})
+    assert asked["status"] == "success"
+    assert asked["total_formulas"] == 0
 
 
 async def test_execute_carries_the_payload_process_computed():

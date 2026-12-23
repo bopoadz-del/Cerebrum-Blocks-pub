@@ -1,8 +1,16 @@
-"""Code Block - Sandboxed Python execution via subprocess + AST analysis"""
+"""Code Block - runs a caller's Python or JavaScript, and reads Python without running it (``analyze``)
+
+A program that came with a request runs in the separate runner at ``SANDBOX_RUNNER_URL`` (Python only, and only Python's
+own library), or in a process of this machine where the operator has set ``SANDBOX_ALLOW_IN_PROCESS=1``. That process is
+no jail: it reaches what the server can, without the server's secrets. With neither, it is refused (app/core/sandbox.py).
+``analyze`` parses the text and runs nothing, so it needs neither.
+"""
 
 import ast
+import asyncio
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,7 +18,9 @@ import time
 from typing import Any, Dict
 
 from app.core.universal_base import UniversalBlock
-from app.core.http_errors import error_kind
+from app.core.http_errors import UNAVAILABLE, error_kind
+from app.core.sandbox import end_process, in_process_allowed, refusal, runner_url
+from app.core.subprocess_env import scrubbed_env
 
 logger = logging.getLogger(__name__)
 
@@ -23,12 +33,18 @@ _DANGEROUS_PATTERNS = [
 ]
 
 
+#: What Python says of a text it cannot parse: a mistake in it, a null character, or nesting without end.
+_NOT_PYTHON = (SyntaxError, ValueError, RecursionError, MemoryError)
+
+
 def _syntax_check(code: str) -> str | None:
     try:
         ast.parse(code)
         return None
     except SyntaxError as e:
         return f"SyntaxError at line {e.lineno}: {e.msg}"
+    except _NOT_PYTHON as e:
+        return f"The code cannot be read as Python: {e or type(e).__name__}"
 
 
 def _analyze(code: str) -> Dict:
@@ -39,8 +55,8 @@ def _analyze(code: str) -> Dict:
 
     try:
         tree = ast.parse(code)
-    except SyntaxError as e:
-        return {"valid": False, "error": str(e), "error_kind": error_kind(e), "issues": issues}
+    except _NOT_PYTHON as e:
+        return {"valid": False, "error": str(e) or type(e).__name__, "error_kind": error_kind(e), "issues": issues}
 
     imports = [
         node.names[0].name if hasattr(node, "names") and node.names else ""
@@ -69,75 +85,50 @@ def _run_python(code: str, timeout: int) -> Dict:
     syntax_err = _syntax_check(code)
     if syntax_err:
         return {"status": "error", "error": syntax_err, "output": "", "exit_code": 1}
-
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
-        f.write(code)
-        tmpfile = f.name
-
-    try:
-        start = time.monotonic()
-        proc = subprocess.run(
-            [sys.executable, tmpfile],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
-        )
-        elapsed_ms = int((time.monotonic() - start) * 1000)
-
-        stdout = proc.stdout[:_MAX_OUTPUT]
-        stderr = proc.stderr[:2000]
-
-        return {
-            "status": "success" if proc.returncode == 0 else "error",
-            "output": stdout,
-            "stderr": stderr if stderr else None,
-            "exit_code": proc.returncode,
-            "execution_time_ms": elapsed_ms,
-        }
-    except subprocess.TimeoutExpired:
-        return {"status": "error", "error": f"Execution timed out after {timeout}s", "output": ""}
-    except Exception as e:
-        return {"status": "error", "error": str(e), "error_kind": error_kind(e), "output": ""}
-    finally:
-        try:
-            os.unlink(tmpfile)
-        except OSError:
-            pass
+    return _run_here([sys.executable], code, ".py", timeout)
 
 
 def _run_node(code: str, timeout: int) -> Dict:
-    node_bin = "node"
-    if subprocess.run(["which", node_bin], capture_output=True).returncode != 0:
-        return {"status": "error", "error": "Node.js not available on this server"}
+    node_bin = shutil.which("node")
+    if not node_bin:
+        return {"status": "error", "error": "Node.js not available on this server", "error_kind": UNAVAILABLE}
+    return _run_here([node_bin], code, ".js", timeout)
 
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".js", delete=False) as f:
+
+def _run_here(command: list[str], code: str, suffix: str, timeout: int) -> Dict:
+    """Run it in a process of this machine; it and all it started are ended at the time limit."""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=suffix, delete=False, encoding="utf-8", errors="replace") as f:
         f.write(code)
         tmpfile = f.name
 
     try:
         start = time.monotonic()
-        proc = subprocess.run(
-            [node_bin, tmpfile],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
+        proc = subprocess.Popen(
+            [*command, tmpfile], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace", start_new_session=True,
+            env=scrubbed_env({"PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8"}),
         )
-        elapsed_ms = int((time.monotonic() - start) * 1000)
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            end_process(proc)
+            proc.communicate()
+            return {"status": "error", "error": f"Execution timed out after {timeout}s", "output": ""}
         return {
             "status": "success" if proc.returncode == 0 else "error",
-            "output": proc.stdout[:_MAX_OUTPUT],
-            "stderr": proc.stderr[:2000] or None,
+            "output": stdout[:_MAX_OUTPUT],
+            "stderr": stderr[:2000] or None,
             "exit_code": proc.returncode,
-            "execution_time_ms": elapsed_ms,
+            "execution_time_ms": int((time.monotonic() - start) * 1000),
+            "error": None if proc.returncode == 0 else stderr[-2000:].strip() or f"the program ended with exit code {proc.returncode}",
         }
-    except subprocess.TimeoutExpired:
-        return {"status": "error", "error": f"Execution timed out after {timeout}s", "output": ""}
+    except OSError as e:
+        return {"status": "error", "error": f"The program could not be started: {e}", "error_kind": error_kind(e), "output": ""}
     finally:
         try:
             os.unlink(tmpfile)
         except OSError:
-            pass
+            logger.warning("code: the temporary file %s could not be removed", tmpfile)
 
 
 class CodeBlock(UniversalBlock):
@@ -145,7 +136,7 @@ class CodeBlock(UniversalBlock):
 
     name = "code"
     version = "2.0"
-    description = "Execute Python or JavaScript code; analyze code for issues"
+    description = "Runs a caller's Python or JavaScript in the separate runner, or on this machine where the operator allows it; reads Python for issues without running it"
     layer = 3
     tags = ["domain", "code", "execution"]
     requires = []
@@ -174,63 +165,49 @@ class CodeBlock(UniversalBlock):
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
 
-        code = ""
-        if isinstance(input_data, str):
-            code = input_data
-        elif isinstance(input_data, dict):
-            code = (input_data.get("code") or input_data.get("text") or
-                    input_data.get("input") or params.get("code", ""))
-        else:
-            code = params.get("code", "")
+        if input_data is not None and not isinstance(input_data, (str, dict)):
+            return {"status": "error", "error": f"The input must be code or a record, not {type(input_data).__name__}"}
+        data = input_data if isinstance(input_data, dict) else {"code": input_data}
+        code = data.get("code") or data.get("text") or data.get("input") or params.get("code") or ""
+        language = data.get("language") or params.get("language") or "python"
+        operation = data.get("operation") or params.get("operation") or "execute"
+        timeout = data.get("timeout") or params.get("timeout") or _TIMEOUT
 
-        language = params.get("language", "python").lower()
-        operation = params.get("operation", "execute")
-        timeout = min(int(params.get("timeout", _TIMEOUT)), 30)
-
-        if not code or not code.strip():
-            return {"status": "error", "error": "No code provided"}
+        if not isinstance(code, str) or not code.strip():
+            return {"status": "error", "operation": operation, "error": "No code provided"}
+        if operation not in ("execute", "analyze"):
+            return {"status": "error", "operation": operation, "error": f"Unknown operation: {operation!r}. Use: execute, analyze"}
+        if not isinstance(language, str) or language.lower() not in ("python", "py", "javascript", "js", "node"):
+            return {"status": "error", "operation": operation, "error": f"Unsupported language: {language!r}. Supported: python, javascript"}
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 30:
+            return {"status": "error", "operation": operation, "error": "timeout must be a number of seconds from 1 to 30"}
+        language, timeout = language.lower(), int(timeout)
+        python = language in ("python", "py")
 
         if operation == "analyze":
-            analysis = _analyze(code)
-            return {
-                "status": "success",
-                "operation": "analyze",
-                "language": language,
-                **analysis,
-            }
+            if not python:
+                return {"status": "error", "operation": operation, "error": "analyze reads Python only"}
+            return {"status": "success", "operation": operation, "language": language, **_analyze(code)}
 
-        # execute
-        if language in ("python", "py"):
-            sandbox_url = os.getenv("SANDBOX_RUNNER_URL")
-            if sandbox_url:
-                runner_result = await self._exec_via_runner(
-                    sandbox_url,
-                    language="python",
-                    code=code,
-                    input_values=params.get("input_values", {}) if isinstance(params.get("input_values", {}), dict) else {},
-                    timeout_s=timeout,
-                )
-                if runner_result is not None:
-                    result = runner_result
-                else:
-                    # Network/HTTP failure — fall back to in-process so the
-                    # caller never sees a 500 just because the runner is down.
-                    result = _run_python(code, timeout)
+        result = None
+        url = runner_url()
+        if python and url:
+            values = data.get("input_values") or params.get("input_values") or {}
+            if not isinstance(values, dict):
+                return {"status": "error", "operation": operation, "error": "input_values must be an object of name -> value"}
+            result = await self._exec_via_runner(url, language="python", code=code, input_values=values, timeout_s=timeout)
+        if result is None:
+            if in_process_allowed():
+                result = await asyncio.to_thread(_run_python if python else _run_node, code, timeout)
             else:
-                result = _run_python(code, timeout)
-        elif language in ("javascript", "js", "node"):
-            result = _run_node(code, timeout)
-        else:
-            return {
-                "status": "error",
-                "error": f"Unsupported language: {language}. Supported: python, javascript",
-            }
+                why = refusal(runner_failed=bool(url)) if python else f"The runner takes no JavaScript. {refusal()}"
+                result = {"status": "error", "error": why, "error_kind": UNAVAILABLE, "output": ""}
 
         return {
             **result,
             "language": language,
             "operation": operation,
-            "lines_executed": len(code.splitlines()),
+            "lines_executed": 0 if result.get("error_kind") == UNAVAILABLE else len(code.splitlines()),
         }
 
     async def _exec_via_runner(
@@ -243,8 +220,8 @@ class CodeBlock(UniversalBlock):
         timeout_s: int,
     ):
         """POST to the sandbox runner. Returns a dict matching this block's
-        existing _run_python output shape on success, or None on network /
-        HTTP errors so the caller can fall back to in-process."""
+        existing _run_python output shape on success, or None when the
+        runner gave no answer."""
         try:
             import httpx
         except ImportError:
@@ -260,13 +237,13 @@ class CodeBlock(UniversalBlock):
         try:
             async with httpx.AsyncClient(timeout=timeout_s + 5) as client:
                 resp = await client.post(f"{url.rstrip('/')}/exec", json=payload)
-        except (httpx.HTTPError, OSError) as e:
-            logger.warning("sandbox runner network error: %s; falling back to in-process", e)
+        except (httpx.HTTPError, httpx.InvalidURL, OSError, TypeError, ValueError) as e:
+            logger.warning("code: the sandbox runner gave no answer (%s)", type(e).__name__)
             return None
 
         if resp.status_code != 200:
             logger.warning(
-                "sandbox runner returned %s; falling back to in-process",
+                "code: the sandbox runner answered HTTP %s",
                 resp.status_code,
             )
             return None
@@ -274,7 +251,9 @@ class CodeBlock(UniversalBlock):
         try:
             data = resp.json()
         except ValueError:
-            logger.warning("sandbox runner returned non-JSON; falling back")
+            data = None
+        if not isinstance(data, dict):
+            logger.warning("code: the sandbox runner answered no JSON record")
             return None
 
         # Translate runner shape -> code-block shape

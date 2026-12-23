@@ -1,7 +1,28 @@
 {
-  "acceptance": [],
+  "acceptance": [
+    {
+      "check": "a call with no formula name, or an unknown one, is refused and the nearest names are offered",
+      "id": "no_name",
+      "status": "refused"
+    },
+    {
+      "check": "a formula called without its inputs names them and runs on no sample sizes",
+      "id": "missing_input",
+      "status": "refused"
+    },
+    {
+      "check": "a length written in kg is refused; one written in ft is converted",
+      "id": "wrong_unit",
+      "status": "refused"
+    },
+    {
+      "check": "sizes of two shapes with no shape named, an earned value above the budget at completion, and a number too large to hold are refused",
+      "id": "at_odds",
+      "status": "refused"
+    }
+  ],
   "author": "Cerebrum Team",
-  "description": "Execute construction formulas in sandbox with unit validation",
+  "description": "34 checked formulas run by name: concrete, excavation, backfill, reinforcement and finishes quantities; cost build-ups, line totals, interim payments, break-even, returns; earned value; productivity and material wastage; dates; unit conversion; one arithmetic step with units. Each input is converted to its unit and held to its range; what is missing, of the wrong unit or in mixed currencies is refused in words. Figures are worked on exact decimals and rounded half up. The answer carries units, the conversions and defaults it used, what it assumed and how to change that, what was given and not used, and how it was worked. No rate, price or currency is built in.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "017bb130423d06329fd5ca01301b356fef2aaca0347522883ef848374295047b",
@@ -14,38 +35,23 @@
   "id": "formula_executor",
   "inputs": [
     {
-      "description": "{\"formula_key\": \"concrete_volume_slab\", \"input_values\": {\"length_m\": 10, \"width_m\": 8, \"thickness_m\": 0.2}}",
-      "name": "input",
+      "description": "The formula's name, such as concrete_volume; needed to run or describe one",
+      "name": "formula_key",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The inputs by name: a number, or a number with its unit, such as {\"length_m\": \"20 ft\", \"width_m\": 8, \"thickness_m\": \"200 mm\"}; hours_per_day, days_per_week and crew_size may be added when a unit needs them, and currency for amounts of money",
+      "name": "input_values",
       "required": false,
       "type": "json"
     },
     {
-      "default": 50,
-      "description": "Configuration parameter: max_code_lines",
-      "name": "max_code_lines",
+      "default": "run",
+      "description": "run, list (every formula held) or describe (one formula's inputs, units and ranges)",
+      "name": "operation",
       "required": false,
-      "type": "number"
-    },
-    {
-      "default": 10,
-      "description": "Configuration parameter: timeout_seconds",
-      "name": "timeout_seconds",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: allow_sympy",
-      "name": "allow_sympy",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: allow_numpy",
-      "name": "allow_numpy",
-      "required": false,
-      "type": "boolean"
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -53,21 +59,139 @@
   "never": [],
   "outputs": [
     {
-      "description": "Generated Code",
-      "name": "generated_code",
-      "type": "code"
+      "description": "success or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
     },
     {
-      "description": "Result",
+      "description": "Why nothing was worked, in words",
+      "name": "error",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The formula that ran",
+      "name": "formula_key",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What it works out",
+      "name": "formula_description",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The answer: the formula's one main figure, or all its named figures",
       "name": "execution_result",
-      "type": "text"
+      "required": false,
+      "type": "json"
     },
     {
-      "description": "Unit Output",
-      "name": "unit_validated_output",
+      "description": "The unit of the answer",
+      "name": "unit",
+      "required": false,
       "type": "json"
+    },
+    {
+      "description": "Every figure the formula gives, by name",
+      "name": "result",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The unit of each figure",
+      "name": "units",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The inputs as the formula received them",
+      "name": "input_values",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Each unit conversion made",
+      "name": "conversions",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "Each default the run used",
+      "name": "defaults_used",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Each constant the run applied, with its source or that it has none",
+      "name": "constants_used",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "What the run took for granted because nobody gave it (a waste factor, a mix, no retention limit), each with its value, what it is and how to change it",
+      "name": "assumptions",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "Each input that was given and has no part in the figures, with the reason",
+      "name": "not_used",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The figures of the formula that these inputs are not enough for",
+      "name": "not_worked",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "How it is worked",
+      "name": "method",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The standard it follows, where one is declared",
+      "name": "standard",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The currency the amounts were written in; null when none was",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "That no currency was given",
+      "name": "note",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The old name it was asked by",
+      "name": "asked_as",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The nearest names, when the name is not held",
+      "name": "nearest",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The inputs still to give",
+      "name": "missing",
+      "required": false,
+      "type": "list"
     }
   ],
+  "package": "kformulas",
   "permissions": {
     "blocks": [],
     "filesystem": false,
@@ -79,18 +203,6 @@
     {
       "kind": "caller",
       "scope": "input"
-    },
-    {
-      "kind": "env",
-      "scope": "process"
-    },
-    {
-      "kind": "config",
-      "scope": "runtime"
-    },
-    {
-      "kind": "network",
-      "scope": "http.outbound"
     }
   ],
   "requires": [],
@@ -100,39 +212,29 @@
     "construction",
     "formula",
     "math",
-    "code",
     "units",
-    "sandbox"
+    "cost",
+    "quantities"
   ],
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"formula_key\": \"concrete_volume_slab\", \"input_values\": {\"length_m\": 10, \"width_m\": 8, \"thickness_m\": 0.2}}",
-      "name": "input",
+      "label": "Formula",
+      "name": "formula_key",
+      "widget": "text"
+    },
+    {
+      "label": "Inputs",
+      "name": "input_values",
       "widget": "json"
     },
     {
-      "label": "Max Code Lines",
-      "name": "max_code_lines",
-      "widget": "number"
-    },
-    {
-      "label": "Timeout Seconds",
-      "name": "timeout_seconds",
-      "widget": "number"
-    },
-    {
-      "label": "Allow Sympy",
-      "name": "allow_sympy",
-      "widget": "toggle"
-    },
-    {
-      "label": "Allow Numpy",
-      "name": "allow_numpy",
-      "widget": "toggle"
+      "label": "Operation",
+      "name": "operation",
+      "widget": "text"
     }
   ],
-  "version": "1.0.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",

@@ -91,7 +91,7 @@ def _schema() -> dict:
             config_params={"max_size": 10000, "default_ttl": 3600, "cleanup_interval": 300},
         ),
         "migration": action_ui_schema(
-            ["migrate", "rollback", "status", "create_migration", "seed_data", "list_pending", "verify", "force_version"],
+            ["migrate", "status", "list_pending", "verify", "rollback", "force_version", "create_migration"],
         ),
         "monitoring": action_ui_schema(
             ["record_call", "leaderboard", "provider_status", "recommend", "health_report", "predictive_failover"],

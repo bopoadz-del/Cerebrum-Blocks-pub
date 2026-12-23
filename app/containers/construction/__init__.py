@@ -3,11 +3,14 @@
 import logging
 import os
 import re
+import zlib
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.universal_base import UniversalContainer
+from block_registry.primavera.kprimavera.models import Refused, plain
+from block_registry.primavera.kprimavera.programme import open_schedule
 
 from .boq import ConstructionBoqMixin
 from .chat import ConstructionChatMixin
@@ -378,79 +381,100 @@ class ConstructionContainer(
     def _get_primavera_parser_block(self):
         """Resolve the primavera_parser block — dependency injection first, registry fallback."""
         return self._resolve_block("primavera_parser")
-    def _parse_xml_schedule(self, file_path: str) -> Dict:
+    def _parse_xml_schedule(self, file_path: str, project: Any = None, hours_per_day: Any = None) -> Dict:
+        """A P6 XML export in the flat shape of ``_parse_xer_file``, read by the primavera block's code.
+
+        ``duration`` is in hours of an eight-hour day, as there: eight for each working day. ``project`` names one when
+        the file holds several, and ``hours_per_day`` is used where the file gives none. A figure the file does not hold
+        is None. A file that is no schedule, or holds no activity, or ends before its end, is an error.
+        """
+        from app.core.file_crypto import open_plaintext
+
         try:
-            import xml.etree.ElementTree as ET
-            tree = ET.parse(file_path)
-            root = tree.getroot()
-        
-            activities = []
-            for activity in root.findall('.//Activity') if root else []:
-                act_data = {
-                    "id": activity.findtext('ID', ''),
-                    "name": activity.findtext('Name', ''),
-                    "start": activity.findtext('Start', ''),
-                    "finish": activity.findtext('Finish', ''),
-                    "duration": activity.findtext('Duration', 0),
-                    "total_float": activity.findtext('TotalFloat', 0),
-                    "percent_complete": activity.findtext('PercentComplete', 0)
-                }
-                activities.append(act_data)
-        
-            return {
-                "status": "success",
-                "file_type": "xml",
-                "activities": activities
-            }
-        except Exception as e:
-            return {"status": "error", "error": f"XML parse failed: {str(e)}"}
+            with open_plaintext(file_path) as plain_path:
+                schedule = open_schedule(Path(plain_path).read_bytes(), project, hours_per_day)
+        except Refused as e:
+            return {"status": "error", "error": f"the XML schedule cannot be used: {e}"}
+        except Exception as e:  # noqa: BLE001 - a file that cannot be opened or decrypted is an answer, not a crash
+            return {"status": "error", "error": f"XML parse failed: {e}"}
+        if schedule.source != "p6xml":
+            return {"status": "error", "error": "the file is a .xer export under another name: give it its .xer ending"}
+
+        of = schedule.project
+        return {
+            "status": "success",
+            "file_type": "xml",
+            "project_id": of["id"],
+            "project_name": of["name"],
+            "data_date": (of["data_date"] or of["planned_start"]) and (of["data_date"] or of["planned_start"]).isoformat(),
+            "activities": [{
+                "id": t["code"],
+                "name": t["name"],
+                "start": t["start"] and t["start"].isoformat(),
+                "finish": t["finish"] and t["finish"].isoformat(),
+                "duration": None if t["days"] is None else plain(t["days"] * 8),
+                "total_float": plain(t["float_days"]),
+                "percent_complete": plain(t["percent"]),
+                "wbs": t["wbs_code"],
+                "type": t["type"],
+                "status": t["status"],
+            } for t in schedule.tasks],
+            "notes": list(schedule.notes),
+        }
+
     def _calculate_cpm(self, schedule_data: Dict) -> Dict:
+        """The critical activities by the total float the file states. One whose float it does not state is not guessed."""
         activities = schedule_data.get("activities", [])
-    
-        if not activities:
-            return {"critical_path": [], "project_duration_days": 0, "average_float": 0}
-    
-        critical_activities = [a for a in activities if a.get("total_float", 999) <= 0.1]
-    
-        if not critical_activities:
-            min_float = min((a.get("total_float", 999) for a in activities), default=0)
-            critical_activities = [a for a in activities if a.get("total_float", 999) <= min_float + 0.1]
-    
-        duration = 0
-        if critical_activities:
-            try:
-                start_dates = [datetime.fromisoformat(a.get("start", "").replace('Z', '+00:00')) for a in critical_activities if a.get("start")]
-                finish_dates = [datetime.fromisoformat(a.get("finish", "").replace('Z', '+00:00')) for a in critical_activities if a.get("finish")]
-                if start_dates and finish_dates:
-                    duration = (max(finish_dates) - min(start_dates)).days
-            except Exception:
-                duration = sum(a.get("duration", 0) for a in critical_activities) / 8
-    
-        floats = [a.get("total_float", 0) for a in activities if a.get("total_float", 999) < 999]
-        avg_float = sum(floats) / len(floats) if floats else 0
-        near_critical = [a for a in schedule_data.get("activities", []) if 0 < a.get("total_float", 999) < 5]
-    
+        known = [a for a in activities if a.get("total_float") is not None]
+        floats = [a["total_float"] for a in known]
+        # The least float is critical when nothing stands at zero: a programme with a must-finish date has slack all along.
+        limit = 0.1 if floats and min(floats) <= 0.1 else min(floats, default=0) + 0.1
+        critical_activities = [a for a in known if a["total_float"] <= limit]
+        near_critical = [a for a in known if 0 < a["total_float"] < 5]
+        path_days = self._span_days(critical_activities)
+        notes = []
+        if activities and not known:
+            notes.append("the file states no total float, so the critical path is not known")
+        elif len(known) < len(activities):
+            notes.append(f"the file states no total float for {len(activities) - len(known)} of {len(activities)} activities; they are not in the critical path")
+
         return {
             "critical_path": [a["id"] for a in critical_activities],
             "critical_path_activities": critical_activities,
-            "critical_path_duration": duration,
+            "critical_path_duration": path_days,
             "critical_count": len(critical_activities),
             "near_critical_count": len(near_critical),
             "near_critical_activities": near_critical[:10],
-            "average_float": avg_float,
-            "project_duration_days": duration,
-            "driving_paths": []
+            "average_float": sum(floats) / len(floats) if floats else None,
+            "project_duration_days": path_days if known else self._span_days(activities),
+            "driving_paths": [],
+            "notes": notes,
         }
+
+    @staticmethod
+    def _span_days(activities: List[Dict]) -> Optional[int]:
+        """Days from the first start to the last finish; None when the dates are not there."""
+        def days(field: str) -> List[datetime]:
+            found = []
+            for a in activities:
+                try:
+                    found.append(datetime.fromisoformat((a.get(field) or "").replace("Z", "+00:00")).replace(tzinfo=None))
+                except ValueError:
+                    continue
+            return found
+        starts, finishes = days("start"), days("finish")
+        return (max(finishes) - min(starts)).days if starts and finishes else None
+
     def _extract_milestones(self, schedule_data: Dict) -> List[Dict]:
         milestones = []
         for act in schedule_data.get("activities", [])[:100]:
-            name = act.get("name", "").lower()
+            name = (act.get("name") or "").lower()
             if any(k in name for k in ["milestone", "substantial completion", "practical completion", "handover", "start", "finish"]):
                 milestones.append({"id": act.get("id"), "name": act.get("name"), "date": act.get("start") or act.get("finish")})
         return milestones
     def _generate_schedule_recommendations(self, cpm: Dict, delay_analysis: Optional[Dict]) -> List[str]:
         recs = []
-        if cpm.get("average_float", 999) < 2:
+        if cpm.get("average_float") is not None and cpm["average_float"] < 2:
             recs.append("Schedule is tightly constrained - consider adding buffers")
         if delay_analysis and delay_analysis.get("total_delay_days", 0) > 7:
             recs.append("Significant delays detected - implement recovery plan immediately")
@@ -683,14 +707,28 @@ class ConstructionContainer(
         return next((t for t in trades if t in text.lower()), "general")
     async def analyze_schedule_risk(self, input_data: Any, params: Dict) -> Dict:
         return await self.parse_primavera_schedule(input_data, params)
+    def _drawing_reader(self):
+        """The drawing_qto block, also where no block registry runs (a product or a test that holds the container alone)."""
+        block = self._resolve_block("drawing_qto")
+        if block is None:
+            from app.blocks.drawing_qto import DrawingQTOBlock
+
+            block = DrawingQTOBlock()
+        return block
+    def _read_off_page(self, what: str, page) -> List[Dict]:
+        """``tables_on`` or ``markups_on`` of the drawing_qto block for one open page. A page that cannot be read is logged,
+        for an empty list means that the page holds none."""
+        try:
+            return getattr(self._drawing_reader(), what)(page)
+        except Exception:
+            logger.warning("drawing_qto.%s could not read page %s; reporting none", what, getattr(page, "number", "?"), exc_info=True)
+            return []
     def _extract_tables_advanced(self, page) -> List[Dict]:
-        """Not yet implemented; returns empty list — callers should check."""
-        # TODO: integrate a real PDF table extractor (e.g. pdfplumber / camelot).
-        return []
+        """The ruled tables of a drawing page, cell by cell, with a hint of their kind (drawing_qto)."""
+        return self._read_off_page("tables_on", page)
     def _extract_annotations(self, page) -> List[Dict]:
-        """Not yet implemented; returns empty list — callers should check."""
-        # TODO: walk page annotations (PyMuPDF `page.annots()`) and normalise.
-        return []
+        """The review marks on a drawing page with their author (drawing_qto)."""
+        return self._read_off_page("markups_on", page)
     def _extract_specs_advanced(self, text: str) -> List[Dict]:
         specs = []
         grade_pattern = r'\b(C\d{2,3}|M\d{2,3}|S\d{2,3}|Grade\s+\d+)\b'
@@ -702,7 +740,13 @@ class ConstructionContainer(
             })
         return specs
     def _extract_title_block(self, sheet_data: Dict) -> Dict:
-        return {}
+        """The labelled title-block fields of a sheet's plain text (drawing_qto). A field that is not there is None, and
+        ``fields_found`` counts the ones that are."""
+        return self._drawing_reader().fields_from_text((sheet_data or {}).get("raw_text") or "")
+    async def _read_title_block(self, file_path: str, sheet_data: Dict) -> Dict:
+        """The title block of a drawing's first page by where its labels stand, or from its text when only that is at hand."""
+        read = await self._drawing_reader().process({"file_path": file_path}, {"action": "title_block"})
+        return read if read.get("status") == "success" else self._extract_title_block(sheet_data)
     def _extract_scale(self, text: str) -> Optional[str]:
         scale_match = re.search(r'\b\d+\s*:\s*\d+\b', text)
         return scale_match.group(0) if scale_match else None
@@ -722,14 +766,18 @@ class ConstructionContainer(
     def _normalize_block_clash(self, clash: Dict, model_file: str) -> Dict:
         """Normalize a bim_extractor clash into the container clash shape so the
         thin shaping helpers (by-discipline grouping, coordination agenda) work."""
-        category = clash.get("category", "unknown")
+        sides = [clash.get(k) or "unknown" for k in ("category_a", "category_b")]
+        names = [clash.get(f"name_{k}") or clash.get(f"element_{k}") for k in ("a", "b")]
+        key = "|".join(str(v) for v in (model_file, clash.get("element_a"), clash.get("element_b")))
         return {
-            "clash_id": f"CLASH-{abs(hash((model_file, clash.get('element_a'), clash.get('element_b')))) % 100000:05d}",
-            "type": clash.get("type", "name_duplicate"),
-            "description": clash.get("description", ""),
+            # the same pair keeps its number from one run to the next
+            "clash_id": f"CLASH-{zlib.crc32(key.encode('utf-8')):08X}",
+            "type": clash.get("type"),
+            "description": f"{names[0]} ({sides[0]}) runs {clash.get('overlap_mm')} mm into {names[1]} ({sides[1]})",
             "severity": clash.get("severity", "warning"),
-            "involved_disciplines": [category],
-            "category": category,
+            "involved_disciplines": sorted(set(sides)),
+            "category": " / ".join(sides),
+            "overlap_mm": clash.get("overlap_mm"),
             "element_a": clash.get("element_a"),
             "element_b": clash.get("element_b"),
             "model_file": model_file,

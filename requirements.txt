@@ -57,6 +57,10 @@ PyYAML==6.0.3
 # the only test that reaches it, tests/universal_kernel/test_trust_chain.py,
 # was one of the 103 files never executed.
 bcrypt==4.2.1
+# Imported by block_registry/database/kdatabase and block_registry/user_auth/kaccounts.
+# psycopg is the PostgreSQL driver of both.
+SQLAlchemy==2.0.52
+psycopg[binary]==3.3.11
 
 # Sandboxed code execution for formula_executor_v2 / reasoning engine
 RestrictedPython==8.4

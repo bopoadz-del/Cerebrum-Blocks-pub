@@ -17,11 +17,6 @@ from typing import Any, Dict
 
 import pytest
 
-pytestmark = pytest.mark.skipif(
-    sys.platform == "win32",
-    reason="Unix-only 'resource' module required by app.blocks.sandbox",
-)
-
 
 # ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -94,20 +89,26 @@ async def test_code_block_uses_runner_when_env_set(monkeypatch):
 @pytest.mark.asyncio
 async def test_code_block_inprocess_when_env_unset(monkeypatch):
     monkeypatch.delenv("SANDBOX_RUNNER_URL", raising=False)
+    monkeypatch.delenv("SANDBOX_ALLOW_IN_PROCESS", raising=False)
     calls: list = []
     _install_fake_httpx_post(monkeypatch, _FakeResponse(200, {}), calls)
 
     from app.blocks.code import CodeBlock
     block = CodeBlock()
+    refused = await block.process("x = 1", {"language": "python"})
+    assert refused["status"] == "error" and "SANDBOX_ALLOW_IN_PROCESS" in refused["error"]
+
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
     res = await block.process("x = 1", {"language": "python"})
 
     assert calls == [], "no httpx call should have been made"
-    assert res["status"] in ("success", "error")  # in-process runs
+    assert res["status"] == "success"
 
 
 @pytest.mark.asyncio
 async def test_code_block_falls_back_on_network_error(monkeypatch):
     monkeypatch.setenv("SANDBOX_RUNNER_URL", "http://runner:8001")
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
     import httpx
     _install_failing_httpx_post(monkeypatch, httpx.ConnectError("boom"))
 
@@ -115,10 +116,8 @@ async def test_code_block_falls_back_on_network_error(monkeypatch):
     block = CodeBlock()
     res = await block.process("x = 2 + 2", {"language": "python"})
 
-    # Falls back to in-process — must be a sensible result, not a 500.
-    assert "status" in res
-    assert res["status"] in ("success", "error")
-    assert "error" not in res or res["status"] == "error"
+    # The operator allows it here, so it runs here.
+    assert res["status"] == "success"
 
 
 # ── sandbox.py wiring ────────────────────────────────────────────────────
@@ -195,6 +194,7 @@ async def test_sandbox_block_bash_uses_runner_after_allowlist(monkeypatch):
 @pytest.mark.asyncio
 async def test_sandbox_block_falls_back_on_runner_error(monkeypatch):
     monkeypatch.setenv("SANDBOX_RUNNER_URL", "http://runner:8001")
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
     import httpx
     _install_failing_httpx_post(monkeypatch, httpx.ConnectError("nope"))
 
@@ -206,9 +206,8 @@ async def test_sandbox_block_falls_back_on_runner_error(monkeypatch):
         "language": "python",
     })
 
-    # Falls back to in-process exec; must return a dict, not raise.
-    assert isinstance(res, dict)
-    assert "success" in res or "error" in res
+    # The operator allows it here, so it runs here.
+    assert res["success"] is True and res["result"] == 2
 
 
 # ── formula_executor.py wiring ───────────────────────────────────────────
@@ -275,12 +274,13 @@ async def test_formula_executor_falls_back_on_runner_error(monkeypatch):
 
     from app.blocks.formula_executor import FormulaExecutorBlock
     block = FormulaExecutorBlock()
-    res = await block.process({
-        "custom_code": "result = 5 + 5",
-        "input_values": {},
-    })
+    asked = {"custom_code": "result = 5 + 5", "input_values": {}}
 
-    # Should fall back to in-process exec successfully.
+    # No answer from the runner: refused, unless the operator allows it here.
+    monkeypatch.delenv("SANDBOX_ALLOW_IN_PROCESS", raising=False)
+    assert (await block.process(asked))["status"] == "error"
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
+    res = await block.process(asked)
     assert res["status"] == "success"
     assert res["execution_result"] == 10
 

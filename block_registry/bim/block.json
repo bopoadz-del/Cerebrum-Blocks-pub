@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Reads IFC models. parse_ifc: every element with its properties and counts by category. get_elements: the elements of one type, by property. spatial_query: the elements whose box meets a box given in metres. compare_versions: every element type of two versions, and the elements added, removed and renamed, by their IFC id. index_folder: the BIM files of a folder and what each model holds. process_pdf hands a PDF drawing to the drawing_qto block. It runs on the code of the bim_extractor block, and of drawing_qto for process_pdf: take their folders and keep them beside this one. A DWG is refused: export IFC. Not looked for: changes of shape or quantity between versions.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "1468d80a1aced2b886f30a665e8bc64c957385f3226f4079f46e0a0176183957",
@@ -20,13 +20,12 @@
   "id": "bim",
   "inputs": [
     {
-      "description": "IFC/DWG/PDF path or folder payload",
+      "description": "Path of an IFC model (.ifc), or an object with the fields below",
       "name": "input",
       "required": false,
       "type": "file"
     },
     {
-      "default": "index_folder",
       "description": "Action",
       "name": "action",
       "options": [
@@ -38,29 +37,69 @@
         "spatial_query",
         "compare_versions"
       ],
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The model; for process_pdf the .pdf drawing",
+      "name": "file_path",
       "required": false,
       "type": "string"
     },
     {
-      "default": true,
-      "description": "Configuration parameter: ifc_enabled",
-      "name": "ifc_enabled",
+      "description": "parse_ifc, spatial_query: IFC types to keep, with their subtypes",
+      "name": "element_types",
       "required": false,
-      "type": "boolean"
+      "type": "array"
     },
     {
-      "default": true,
-      "description": "Configuration parameter: dwg_enabled",
-      "name": "dwg_enabled",
+      "description": "get_elements: one IFC type such as IfcWall",
+      "name": "element_type",
       "required": false,
-      "type": "boolean"
+      "type": "string"
     },
     {
-      "default": true,
-      "description": "Configuration parameter: auto_index",
-      "name": "auto_index",
+      "description": "get_elements: the values looked for, {\"<property set>.<property>\": <value>}",
+      "name": "properties",
       "required": false,
-      "type": "boolean"
+      "type": "json"
+    },
+    {
+      "description": "spatial_query: [xmin, ymin, zmin, xmax, ymax, zmax] in metres",
+      "name": "bbox",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "default": 60,
+      "description": "spatial_query: how long it may look; past it the call is refused",
+      "name": "timeout_s",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "compare_versions: path of the earlier model",
+      "name": "old_version",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "compare_versions: path of the later model",
+      "name": "new_version",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "index_folder: the folder",
+      "name": "folder_path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "index_folder: handed back with the answer",
+      "name": "project_id",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 6,
@@ -73,10 +112,16 @@
       "type": "json"
     }
   ],
+  "package": "ifcmodels",
   "permissions": {
-    "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "blocks": [
+      "bim_extractor",
+      "drawing_qto"
+    ],
+    "filesystem": true,
+    "imports": [
+      "ifcopenshell"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -88,18 +133,11 @@
     {
       "kind": "file",
       "scope": "local.read"
-    },
-    {
-      "kind": "config",
-      "scope": "runtime"
     }
   ],
   "requires": [
-    "config",
-    "storage",
-    "vector",
-    "pdf",
-    "ocr"
+    "bim_extractor",
+    "drawing_qto"
   ],
   "signature": "dsLjThwnGqf1MKYOQFEJ1quV7V7nuBkwINX0efoeeYCZET6PS9K+/UnSKRZS5SEVc8XtBcAMX78j6s6uwdQfAA==",
   "tags": [
@@ -111,7 +149,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "IFC/DWG/PDF path or folder payload",
+      "label": "IFC path or folder payload",
       "name": "input",
       "widget": "file"
     },
@@ -128,24 +166,9 @@
         "compare_versions"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Ifc Enabled",
-      "name": "ifc_enabled",
-      "widget": "toggle"
-    },
-    {
-      "label": "Dwg Enabled",
-      "name": "dwg_enabled",
-      "widget": "toggle"
-    },
-    {
-      "label": "Auto Index",
-      "name": "auto_index",
-      "widget": "toggle"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.3.0",
   "writes": [
     {
       "kind": "caller",
@@ -153,15 +176,7 @@
     },
     {
       "kind": "file",
-      "scope": "local.write"
-    },
-    {
-      "kind": "file",
       "scope": "temp"
-    },
-    {
-      "kind": "memory",
-      "scope": "cache"
     }
   ]
 }

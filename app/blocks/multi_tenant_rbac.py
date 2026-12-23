@@ -1,124 +1,70 @@
-"""Multi-tenant RBAC, fail closed.
+"""Multi-tenant RBAC for the Store. The code is the block's own, in block_registry/multi_tenant_rbac/tenant_access_core;
+this class only gives it the Store's way of being called.
 
-Donor: <private-repo> backend/app/auth/dependencies.py and
-backend/tests/auth/test_rbac.py
-Ported: require_permission, require_any, require_all, tenant and project
-visibility that exclude non-members.
-Left behind: SQLAlchemy, FastAPI, JWT decode (callers pass a principal dict).
-Did not touch governance or audit.
-Classification: verified_executable.
-Membership is in-process only.
+It saves to ``config["database"]`` (a database URL or an SQLAlchemy engine), or else to a file in DATA_DIR.
 """
 from __future__ import annotations
 
-from typing import Dict, Iterable
+import asyncio
+import os
+from typing import Any
 
 from app.core.universal_base import UniversalBlock
-
-
-def has_permission(granted, permission: str) -> bool:
-    return permission in (granted or [])
-
-
-def has_any(granted, permissions: Iterable[str]) -> bool:
-    have = set(granted or [])
-    return any(item in have for item in permissions)
-
-
-def has_all(granted, permissions: Iterable[str]) -> bool:
-    have = set(granted or [])
-    needed = list(permissions)
-    return bool(needed) and all(item in have for item in needed)
+from block_registry.multi_tenant_rbac.tenant_access_core import ACTIONS, Access, answer
 
 
 class MultiTenantRbacBlock(UniversalBlock):
-    """In-process tenant and project membership. Missing membership is denial."""
+    """Customers, members, roles, permissions and resources in a database. What is not known is denied."""
 
     name = "multi_tenant_rbac"
-    version = "1.0.0"
+    version = "2.0.0"
+    description = (
+        "Who may do what, for each customer: members, roles, permissions and resources saved in a database. Every "
+        "change is checked against the rights of the person who asks; anything unknown is denied."
+    )
     classification = "verified_executable"
     requires = []
     layer = 1
     tags = ["rbac", "tenant"]
-    default_config = {"persistence": "in_process"}
-    ui_schema = {"input": {"type": "json"}, "output": {"type": "json"}, "params": [], "quick_actions": []}
+    default_config = {"database": None}
+    ui_schema = {
+        "input": {"type": "json"}, "output": {"type": "json"}, "quick_actions": [],
+        "params": [{"name": "action", "type": "select", "label": "Action", "options": list(ACTIONS)}],
+    }
 
     def __init__(self, hal_block=None, config=None):
         super().__init__(hal_block, config)
-        self.tenants = {}
-        self.members = {}
-        self.projects = {}
-        self.project_members = {}
+        self._access: Access | None = None
 
-    def create_tenant(self, data: Dict) -> Dict:
-        tenant_id = (data.get("tenant_id") or "").strip()
-        owner = (data.get("owner_id") or "").strip()
-        if not tenant_id or not owner:
-            return {"status": "error", "error": "tenant_id and owner_id required"}
-        if tenant_id in self.tenants:
-            return {"status": "error", "error": "tenant exists"}
-        self.tenants[tenant_id] = {"name": data.get("name") or tenant_id}
-        self.members[(owner, tenant_id)] = "owner"
-        return {"status": "ok", "tenant_id": tenant_id}
+    def _opened(self) -> Access:
+        if self._access is None:
+            database = self.config.get("database")
+            if database is None:
+                database = "sqlite:///" + os.path.join(os.getenv("DATA_DIR", "./data"), "multi_tenant_rbac.db")
+            self._access = Access(database)
+        return self._access
 
-    def add_member(self, data: Dict) -> Dict:
-        tenant_id = (data.get("tenant_id") or "").strip()
-        user_id = (data.get("user_id") or "").strip()
-        if tenant_id not in self.tenants or not user_id:
-            return {"status": "error", "error": "unknown tenant or user"}
-        self.members[(user_id, tenant_id)] = data.get("role") or "member"
-        return {"status": "ok"}
+    def ask(self, action: Any, data: Any, params: dict | None = None) -> dict:
+        return answer(self._opened, action, data, params)
 
-    def create_project(self, data: Dict) -> Dict:
-        tenant_id = (data.get("tenant_id") or "").strip()
-        project_id = (data.get("project_id") or "").strip()
-        owner = (data.get("owner_id") or "").strip()
-        if (owner, tenant_id) not in self.members:
-            return {"status": "error", "error": "tenant_access_denied", "code": 403}
-        if not project_id:
-            return {"status": "error", "error": "project_id required"}
-        self.projects[project_id] = {"tenant_id": tenant_id}
-        self.project_members[(owner, project_id)] = "owner"
-        return {"status": "ok", "project_id": project_id}
+    def create_tenant(self, data: dict) -> dict:
+        return self.ask("create_tenant", data)
 
-    def visible_tenants(self, user_id: str):
-        return sorted(tid for (uid, tid) in self.members if uid == user_id)
+    def add_member(self, data: dict) -> dict:
+        return self.ask("add_member", data)
 
-    def visible_projects(self, user_id: str, tenant_id: str):
-        if (user_id, tenant_id) not in self.members:
-            return []
-        return sorted(
-            pid for pid, row in self.projects.items()
-            if row["tenant_id"] == tenant_id and (user_id, pid) in self.project_members
-        )
+    def create_project(self, data: dict) -> dict:
+        return self.ask("create_project", data)
 
-    def check(self, data: Dict) -> Dict:
-        granted = data.get("permissions") or []
-        mode = data.get("mode") or "all"
-        needed = data.get("needed") or []
-        if mode == "any":
-            ok = has_any(granted, needed)
-        elif mode == "one":
-            ok = len(needed) == 1 and has_permission(granted, needed[0])
-        else:
-            ok = has_all(granted, needed)
-        if not ok:
-            return {"status": "error", "error": "permission denied", "code": 403}
-        return {"status": "ok"}
+    def check(self, data: dict) -> dict:
+        return self.ask("check", data)
 
-    async def process(self, input_data, params=None):
-        data = input_data or {}
-        action = (params or {}).get("action") or data.get("action")
-        if action == "create_tenant":
-            return self.create_tenant(data)
-        if action == "add_member":
-            return self.add_member(data)
-        if action == "create_project":
-            return self.create_project(data)
-        if action == "list_tenants":
-            return {"status": "ok", "tenants": self.visible_tenants(data.get("user_id") or "")}
-        if action == "list_projects":
-            return {"status": "ok", "projects": self.visible_projects(data.get("user_id") or "", data.get("tenant_id") or "")}
-        if action == "check":
-            return self.check(data)
-        return {"status": "error", "error": "Unknown action: %s" % action}
+    def visible_tenants(self, user_id: str) -> list[str]:
+        return self.ask("list_tenants", {"user_id": user_id}).get("tenants", [])
+
+    def visible_projects(self, user_id: str, tenant_id: str) -> list[str]:
+        return self.ask("list_projects", {"user_id": user_id, "tenant_id": tenant_id}).get("projects", [])
+
+    async def process(self, input_data: Any, params: dict | None = None) -> dict:
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        return await asyncio.to_thread(self.ask, None, {} if input_data is None else input_data, params)

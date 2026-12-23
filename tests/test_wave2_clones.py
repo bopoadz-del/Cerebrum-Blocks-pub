@@ -59,8 +59,10 @@ def test_bcf_zip_contains_markup_and_no_fake_snapshot(tmp_path: Path):
     assert result["topics"] == 1
     with zipfile.ZipFile(dest) as zf:
         names = set(zf.namelist())
-        assert "c1/snapshot.png" not in names
-        markup = zf.read("c1/markup.bcf").decode("utf-8")
+        # BCF names a topic's folder by a GUID, so the clash's own id "c1" is answered with the one it was given
+        guid = result["topic_guids"]["c1"]
+        assert f"{guid}/snapshot.png" not in names
+        markup = zf.read(f"{guid}/markup.bcf").decode("utf-8")
     assert "volume=1.0" in markup
     assert "col vs wall" in markup
 
@@ -97,8 +99,9 @@ async def test_estate_bearer_denies_other_estate():
 
 
 @pytest.mark.asyncio
-async def test_user_auth_rotates_refresh_and_checks_totp():
-    block = UserAuthBlock(None, {"jwt_secret": "unit-secret"})
+async def test_user_auth_rotates_refresh_and_checks_totp(tmp_path):
+    # The people are saved now, so it needs a database; and a secret short enough to guess is refused.
+    block = UserAuthBlock(None, {"jwt_secret": "a-secret-for-this-test-only-0123456789", "database_url": str(tmp_path / "people.db")})
     assert (await block.process({"action": "register", "email": "a@b.co", "password": "password1"}))["status"] == "ok"
     login = await block.process({"action": "login", "email": "a@b.co", "password": "password1"})
     assert login["status"] == "ok"
@@ -113,20 +116,26 @@ async def test_user_auth_rotates_refresh_and_checks_totp():
     assert (await block.process({"action": "confirm_totp", "email": "a@b.co", "code": code}))["totp_enabled"] is True
     blocked = await block.process({"action": "login", "email": "a@b.co", "password": "password1"})
     assert blocked["error"] == "mfa required"
-    allowed = await block.process({"action": "login", "email": "a@b.co", "password": "password1", "mfa_code": code})
+    # the code that turned codes on is used up by it: the next one, which a phone a little ahead shows already
+    used = await block.process({"action": "login", "email": "a@b.co", "password": "password1", "mfa_code": code})
+    assert used["error"] == "mfa required"
+    following = totp_at(setup["secret"], int(time.time()) + 30)
+    allowed = await block.process({"action": "login", "email": "a@b.co", "password": "password1", "mfa_code": following})
     assert allowed["status"] == "ok"
 
 
-def test_tenant_rbac_hides_foreign_tenant_and_project():
-    block = MultiTenantRbacBlock(None, {})
+def test_tenant_rbac_hides_foreign_tenant_and_project(tmp_path: Path):
+    block = MultiTenantRbacBlock(None, {"database": "sqlite:///" + (tmp_path / "access.db").as_posix()})
     assert block.create_tenant({"tenant_id": "acme", "owner_id": "owner"})["status"] == "ok"
     assert block.create_project({"tenant_id": "acme", "project_id": "alpha", "owner_id": "owner"})["status"] == "ok"
-    assert block.add_member({"tenant_id": "acme", "user_id": "member"})["status"] == "ok"
+    # it used to be added with nobody asking: anybody could join any tenant
+    assert block.add_member({"tenant_id": "acme", "user_id": "member"})["status"] == "error"
+    assert block.add_member({"tenant_id": "acme", "user_id": "member", "asked_by": "owner"})["status"] == "ok"
     assert block.visible_tenants("stranger") == []
     assert block.visible_projects("member", "acme") == []
     assert block.visible_projects("owner", "acme") == ["alpha"]
     denied = block.check({"permissions": ["authenticated"], "needed": ["superpower"], "mode": "one"})
-    assert denied["code"] == 403
+    assert denied["code"] == 400 and denied["allowed"] is False, "a request that says what it may do is not a question about a member"
 
 
 def test_procore_is_read_only_and_fail_closed():
@@ -134,8 +143,10 @@ def test_procore_is_read_only_and_fail_closed():
 
     def http_get(url, token):
         calls.append((url, token))
-        if url.endswith("/documents"):
+        if "/documents?page=1&" in url:
             return 200, [{"id": 9, "name": "plan.pdf", "revision": "A"}]
+        if "/documents?page=2&" in url:
+            return 200, []
         return 500, {}
 
     bare = ProcoreCdeClientBlock(None, {})
@@ -146,5 +157,5 @@ def test_procore_is_read_only_and_fail_closed():
     listed = live.list_documents("44")
     assert listed["status"] == "ok"
     assert listed["documents"] == [{"id": "9", "title": "plan.pdf", "filename": "plan.pdf", "revision": "A"}]
-    assert calls[0][0].endswith("/rest/v1.0/projects/44/documents")
+    assert calls[0][0].split("?")[0].endswith("/rest/v1.0/projects/44/documents")
     assert live.download_document("44", "9")["error"] == "procore download not implemented"

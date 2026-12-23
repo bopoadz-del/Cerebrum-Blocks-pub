@@ -35,8 +35,8 @@ array index, so a span locator reconstructs the same cell across runs.
 FAIL CLOSED
 -----------
 Unknown provider, empty allowlist, missing consent, a commit with no writer
-transport, or a stage that no longer matches its content are explicit refusals —
-never a quiet success. No secret enters code, trace, or audit record.
+transport, a write the provider did not confirm, or a stage that no longer
+matches its content are explicit refusals — never a quiet success. No secret enters code, trace, or audit record.
 """
 
 from __future__ import annotations
@@ -306,9 +306,33 @@ _PROVIDERS: Dict[str, Callable[[], SheetAdapter]] = {
     "google_sheets": GoogleSheetsAdapter,
 }
 
-#: A writer transport applies a shaped request and returns the provider
-#: response. Injected for a live deployment / tests; absent, commit fails closed.
+#: A writer transport applies a shaped request and returns what came of it. It
+#: is the product's own code, so it knows its provider's answer; this block does
+#: not guess at it. The dict it returns confirms the write with either of
+#:
+#:   ``ok``            the value True itself, once every cell stands in the sheet
+#:   ``updatedCells``  the number of cells the provider says it wrote; it must be
+#:                     the number of cells in ``request["data"]``
+#:
+#: With both given, both must hold. Anything else, a refusal, a status in words
+#: or a part of the cells, is answered "the provider did not confirm the write".
+#: ``error`` or ``errors`` with something in it takes a confirmation back. Other
+#: fields go to the caller as ``provider_response``. Absent a transport, commit
+#: fails closed.
 Transport = Callable[[str, Dict[str, Any]], Dict[str, Any]]
+
+
+def _confirmed(response: Any, cells: int) -> bool:
+    """Whether the transport's answer says that all the cells were written (see :data:`Transport`)."""
+    if not isinstance(response, dict) or response.get("error") or response.get("errors"):
+        return False
+    said = []
+    if "ok" in response:
+        said.append(response["ok"] is True)
+    if "updatedCells" in response:
+        count = response["updatedCells"]
+        said.append(isinstance(count, int) and not isinstance(count, bool) and count == cells)
+    return bool(said) and all(said)
 
 
 # --------------------------------------------------------------------------
@@ -544,7 +568,7 @@ class ConnectorSheetWriteBlock(UniversalBlock):
             ).to_dict()
 
         # A write counts only when the provider confirmed it.
-        if not isinstance(response, dict) or not response or response.get("error") or response.get("errors"):
+        if not _confirmed(response, len(updates)):
             self._emit_trace(
                 "commit", {"action": "commit", "target": target}, "failed",
                 started_at, started, consent_decision="granted", egress=True,
@@ -563,7 +587,7 @@ class ConnectorSheetWriteBlock(UniversalBlock):
         data = {
             "written": len(updates),
             "rows": len(row_keys),
-            "provider_response": _redact(response) if isinstance(response, dict) else {},
+            "provider_response": _redact(response),
             **spans_payload(spans),
         }
         self._emit_trace(

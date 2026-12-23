@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Extract grade requirements, material specs, and compliance flags from specification PDFs",
+  "description": "Reads a specification, a text or a PDF with a text layer: strengths with their unit and direction (f'c, fy, MPa, psi, ksi, N/mm2, kg/cm2), grades and classes, the standards it names with part and year, materials and duties. What a sentence rules out (shall not be Grade 40) is listed apart and never among what is asked for; what can be read two ways is listed as not read, with the reason. What a grade or a standard means is given for the common ones only. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3d0ba183c96eaa0c2ef6090578fc1aef546e6bebb5211e11d36c4e21eb79b595",
@@ -14,32 +14,23 @@
   "id": "spec_analyzer",
   "inputs": [
     {
-      "description": "Upload project specification PDF...",
+      "description": "The text of a specification, or a record with text or file_path",
       "name": "input",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The path of a PDF",
+      "name": "file_path",
       "required": false,
       "type": "file"
     },
     {
       "default": 100,
-      "description": "Configuration parameter: max_pages",
+      "description": "The most pages of a PDF to read; pages left unread are told",
       "name": "max_pages",
       "required": false,
       "type": "number"
-    },
-    {
-      "default": [
-        "astm",
-        "aci",
-        "aisc",
-        "iso",
-        "bs",
-        "en",
-        "saso"
-      ],
-      "description": "Configuration parameter: compliance_standards",
-      "name": "compliance_standards",
-      "required": false,
-      "type": "array"
     }
   ],
   "layer": 3,
@@ -47,30 +38,68 @@
   "never": [],
   "outputs": [
     {
-      "description": "Grade Requirements",
+      "description": "Every strength (value, amount, unit, mpa, bound), grade and standard that is asked for, with its sentence",
       "name": "grade_requirements",
       "type": "list"
     },
     {
-      "description": "Material Specs",
+      "description": "The standards alone, once each, with what they cover where it is known",
+      "name": "standards_referenced",
+      "type": "list"
+    },
+    {
+      "description": "What the text says of each material",
       "name": "material_specs",
       "type": "list"
     },
     {
-      "description": "Compliance Flags",
+      "description": "Duties: conform to, approval, submittal, certificate ..., each with its sentence",
       "name": "compliance_flags",
       "type": "list"
     },
     {
-      "description": "Sections",
+      "description": "Grades, strengths and standards that the text says shall not be",
+      "name": "excluded",
+      "type": "list"
+    },
+    {
+      "description": "What shall not be done with a material",
+      "name": "material_prohibitions",
+      "type": "list"
+    },
+    {
+      "description": "Duties the text says are not required, or leaves unsure",
+      "name": "compliance_not_asked_for",
+      "type": "list"
+    },
+    {
+      "description": "Figures and codes with more than one reading, with the reason",
+      "name": "not_read",
+      "type": "list"
+    },
+    {
+      "description": "Every other quantity of the text with its unit and direction",
+      "name": "quantities",
+      "type": "list"
+    },
+    {
+      "description": "How many sections there are; their titles are in sections",
       "name": "sections_found",
       "type": "number"
+    },
+    {
+      "description": "Pages of a PDF that hold no text and were not read",
+      "name": "pages_without_text",
+      "type": "list"
     }
   ],
+  "package": "kspecread",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "fitz"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -82,19 +111,9 @@
     {
       "kind": "file",
       "scope": "local.read"
-    },
-    {
-      "kind": "file",
-      "scope": "input_document"
-    },
-    {
-      "kind": "config",
-      "scope": "runtime"
     }
   ],
-  "requires": [
-    "pdf"
-  ],
+  "requires": [],
   "signature": "9tTsgwPQJUW29pV3O6leJPaqWDVUSe7xxCDcBrY5/Dmw4jEKbKdxjkgFI8Uk4zn/1VdBwOR1Q4yEosCSAmYoAg==",
   "tags": [
     "domain",
@@ -107,19 +126,19 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Upload project specification PDF...",
+      "label": "Specification text",
       "name": "input",
+      "widget": "text"
+    },
+    {
+      "label": "PDF file",
+      "name": "file_path",
       "widget": "file"
     },
     {
       "label": "Max Pages",
       "name": "max_pages",
       "widget": "number"
-    },
-    {
-      "label": "Compliance Standards",
-      "name": "compliance_standards",
-      "widget": "json"
     }
   ],
   "version": "1.0.0",

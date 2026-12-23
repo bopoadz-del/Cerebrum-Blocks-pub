@@ -11,15 +11,18 @@ from app.blocks.monitoring import MonitoringBlock
 
 
 @pytest.mark.asyncio
-async def test_migration_backup_refuses_without_id():
-    block = MigrationBlock(None, {})
-    created = await block._create_backup()
-    assert created["status"] == "error"
-    assert created["error"] == "migration backup not implemented"
-    assert "backup_id" not in created
-    restored = await block._restore_backup(created)
-    assert restored["status"] == "error"
-    assert "backup_id" not in restored
+async def test_migration_names_a_copy_only_when_it_made_one(tmp_path):
+    """It used to hold that no copy could be made at all."""
+    (tmp_path / "steps").mkdir()
+    (tmp_path / "steps" / "1_a.sql").write_text("CREATE TABLE a (x);")
+    block = MigrationBlock(None, {"database": str(tmp_path / "app.db"), "migrations_dir": str(tmp_path / "steps")})
+    first = await block.process({"action": "migrate"})
+    assert first["status"] == "ok" and first["copy"] is None
+    (tmp_path / "steps" / "2_b.sql").write_text("CREATE TABLE b (x);")
+    second = await block.process({"action": "migrate"})
+    assert (tmp_path / "backups" / second["copy"]).is_file()
+    refused = await block.process({"action": "rollback", "copy": "backup_1"})
+    assert refused["status"] == "error" and "no copy 'backup_1'" in refused["error"]
 
 
 @pytest.mark.asyncio

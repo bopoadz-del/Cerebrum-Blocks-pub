@@ -91,11 +91,11 @@ def _retrain_formula_impl(formula_id: str) -> Dict[str, Any]:
         logger.exception("retrain: learning_engine block not available")
         return {"status": "error", "error": str(exc), "formula_id": formula_id}
 
-    history = (
-        engine.get_correction_history(formula_id)
-        if hasattr(engine, "get_correction_history")
-        else []
-    )
+    try:
+        history = engine.get_correction_history(formula_id) if hasattr(engine, "get_correction_history") else []
+    except Exception as exc:
+        logger.exception("retrain: the history cannot be read")
+        return {"status": "error", "error": str(exc), "formula_id": formula_id}
     if len(history) < 30:
         return {
             "status": "skipped",
@@ -124,9 +124,12 @@ def _retrain_formula_impl(formula_id: str) -> Dict[str, Any]:
             "candidate_coefficients": coeffs,
         }
 
-    # Persist
-    if hasattr(engine, "set_coefficients"):
-        engine.set_coefficients(formula_id, coeffs)
+    # Persist. An engine that keeps to memory says False: the fit then holds in this process only.
+    try:
+        saved = engine.set_coefficients(formula_id, coeffs) if hasattr(engine, "set_coefficients") else False
+    except Exception as exc:
+        logger.exception("retrain: the new fit cannot be kept")
+        return {"status": "error", "error": str(exc), "formula_id": formula_id}
 
     # Log to MLflow if active
     try:
@@ -140,7 +143,7 @@ def _retrain_formula_impl(formula_id: str) -> Dict[str, Any]:
     except Exception:
         logger.exception("retrain: MLflow logging failed")
 
-    return {"status": "updated", "formula_id": formula_id, "coefficients": coeffs}
+    return {"status": "updated", "formula_id": formula_id, "coefficients": coeffs, "saved": saved is True}
 
 
 # Celery task wrapper

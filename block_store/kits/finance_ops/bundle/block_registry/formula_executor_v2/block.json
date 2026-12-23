@@ -2,7 +2,7 @@
   "acceptance": [],
   "author": "Cerebrum Team",
   "capability_class": "shared_reasoning",
-  "description": "LLM-assisted formula drafting with a deterministic validation gate and RestrictedPython sandbox execution; never authorizes on its own.",
+  "description": "A model writes Python for a described calculation, and it runs in the separate sandbox runner (SANDBOX_RUNNER_URL), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither set it refuses and says so. The runner holds Python's own library only. It never authorizes on its own.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "2769cedd19db5ae6a853c5f07342a094e08acbb71d40c4e8e672e2d5523fb784",
@@ -55,13 +55,13 @@
       "type": "json"
     },
     {
-      "description": "The Python the model generated and the sandbox ran",
+      "description": "The Python the model generated and the runner ran",
       "name": "generated_code",
       "required": false,
       "type": "code"
     },
     {
-      "description": "Captured sandbox output",
+      "description": "What the code printed",
       "name": "stdout",
       "required": false,
       "type": "string"
@@ -91,13 +91,19 @@
       "type": "json"
     },
     {
-      "description": "Why the calculation failed",
+      "description": "Why the calculation failed, or why the code was not run",
       "name": "error",
       "required": false,
       "type": "string"
     },
     {
-      "description": "Sandbox traceback of the last failure",
+      "description": "unavailable when a key, the model or the sandbox runner is missing",
+      "name": "error_kind",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The error of the last failure",
       "name": "traceback",
       "required": false,
       "type": "string"

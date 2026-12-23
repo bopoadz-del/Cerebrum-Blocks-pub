@@ -1,14 +1,72 @@
 {
   "acceptance": [],
-  "description": "Read-only Procore CDE client implementing The_Fork's CdeClient read protocol. Unconfigured calls make no HTTP request; post and download refuse. Not a live certified Procore login.",
+  "description": "Reads the documents and the questions (RFIs) of a Procore project, every page of them. It writes nothing and downloads no file: those actions refuse. The account is set by PROCORE_BASE_URL and PROCORE_TOKEN; the token goes over https only, and to no other address. Without an account nothing is asked. Tested against a stand-in, not with a real account. Needs only Python.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "bd3a4da8e3659b221c8fe20ddc07a2866cfa4ee4b99661c6404038084b5a43ef",
     "block.py": "a93174ed21121d6c08d3fdbcec8959b4dd0371d062ba83c321e24e4e190c17e5"
   },
   "id": "procore_cde_client",
+  "inputs": [
+    {
+      "description": "list_documents, get_document or list_mail; download_document, post_mail and post_rfi refuse",
+      "name": "action",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The project's id in Procore",
+      "name": "project_id",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "For get_document",
+      "name": "document_id",
+      "required": false,
+      "type": "string"
+    }
+  ],
   "name": "Procore CDE Client",
-  "never": [],
+  "never": [
+    {
+      "kind": "network",
+      "scope": "a change in Procore"
+    }
+  ],
+  "outputs": [
+    {
+      "description": "id, title, filename and revision of each document",
+      "name": "documents",
+      "type": "array"
+    },
+    {
+      "description": "One document",
+      "name": "document",
+      "type": "json"
+    },
+    {
+      "description": "id, subject, mail_type and status of each RFI",
+      "name": "mail",
+      "type": "array"
+    },
+    {
+      "description": "How many rows were read",
+      "name": "total",
+      "type": "number"
+    },
+    {
+      "description": "Rows that were left out, with the reason",
+      "name": "problems",
+      "type": "array"
+    },
+    {
+      "description": "Why there is no answer",
+      "name": "error",
+      "type": "string"
+    }
+  ],
+  "package": "kprocore",
   "permissions": {
     "blocks": [],
     "filesystem": false,
@@ -18,9 +76,28 @@
     "network": true
   },
   "publisher_id": "cerebrum_platform",
-  "reads": [],
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "env",
+      "scope": "PROCORE_BASE_URL, PROCORE_TOKEN"
+    },
+    {
+      "kind": "network",
+      "scope": "http.outbound"
+    }
+  ],
+  "requires": [],
   "signature": "hrJUqncih6vQorBZ2Y8ULvr0s02QX6sqSzN7ZfotdiO2rlUlEKOxiZgv4G7cD0H5mDRmQdTkN72AIY2QQVTOBA==",
   "trust_tier": "platform",
   "version": "1.0.0",
-  "writes": []
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    }
+  ]
 }

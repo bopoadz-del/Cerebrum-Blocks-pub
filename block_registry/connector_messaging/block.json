@@ -60,6 +60,14 @@
     {
       "mode": "no_provider_message_id",
       "status": "failed"
+    },
+    {
+      "mode": "empty_or_blank_body",
+      "status": "failed"
+    },
+    {
+      "mode": "inbound_field_of_wrong_type",
+      "status": "failed"
     }
   ],
   "id": "connector_messaging",
