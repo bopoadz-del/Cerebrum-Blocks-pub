@@ -1,0 +1,2 @@
+# What the block imports. A server database needs its own driver as well, such as psycopg2-binary for PostgreSQL.
+SQLAlchemy>=2.0,<3

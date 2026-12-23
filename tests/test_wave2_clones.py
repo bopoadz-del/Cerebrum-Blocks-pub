@@ -117,11 +117,13 @@ async def test_user_auth_rotates_refresh_and_checks_totp():
     assert allowed["status"] == "ok"
 
 
-def test_tenant_rbac_hides_foreign_tenant_and_project():
-    block = MultiTenantRbacBlock(None, {})
+def test_tenant_rbac_hides_foreign_tenant_and_project(tmp_path: Path):
+    block = MultiTenantRbacBlock(None, {"database": "sqlite:///" + (tmp_path / "access.db").as_posix()})
     assert block.create_tenant({"tenant_id": "acme", "owner_id": "owner"})["status"] == "ok"
     assert block.create_project({"tenant_id": "acme", "project_id": "alpha", "owner_id": "owner"})["status"] == "ok"
-    assert block.add_member({"tenant_id": "acme", "user_id": "member"})["status"] == "ok"
+    # it used to be added with nobody asking: anybody could join any tenant
+    assert block.add_member({"tenant_id": "acme", "user_id": "member"})["status"] == "error"
+    assert block.add_member({"tenant_id": "acme", "user_id": "member", "asked_by": "owner"})["status"] == "ok"
     assert block.visible_tenants("stranger") == []
     assert block.visible_projects("member", "acme") == []
     assert block.visible_projects("owner", "acme") == ["alpha"]
