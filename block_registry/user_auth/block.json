@@ -45,11 +45,11 @@
   "description": "The product's own sign-in, whole: one folder that saves people in the product's database (a SQLite file, PostgreSQL or an engine it is given) and lets them in. Passwords are hashed; sign-in gives a short access token and a refresh token that works once; sign-out, the end of all sessions and a block hold at once. A changed password ends the other sessions, a reset link works once, wrong tries in a row must wait, and an authenticator app (TOTP) can be asked for; each code works once, the one that turns it on too. The app's secret is saved encrypted (AES-256-GCM, from the package cryptography) with a key made from AUTH_SECRET. Roles are the product's own words, and each customer's people can be kept apart. It needs a signing secret (AUTH_SECRET) and has no default for it. When that is changed, every access token ends, sessions go on with their refresh tokens, and the apps' secrets can no longer be read: those people are refused until an admin clears their codes (clear_totp) and they set them up again. What the program says beside the input, such as the role a page needs, is used; where the two differ, or a word is not known, the call is refused. A change that waits longer than 30 seconds for another is told to try again (TryAgain, or try_again in the answer), and nothing of it was saved. It sends no email and has no screens: the product does. For any product people sign in to.",
   "digests": {
     "Dockerfile": "de0f4f2a147faad4409ec6b0634346aa750788e4722ef3a830cda5cfc685e12a",
-    "block.json": "06458ffd33825518dc09b93da36a00736d1d2fc6639218229b952b46b7cd30d3",
+    "block.json": "c982076cc8551bb0528c54b1774c1778c369087aae3c7a4aa6cb3c506d8a791d",
     "block.py": "35111588a6f07ed8c2d35239809590a8a7058defbcfd81f6428a1fd486dfa673",
     "kaccounts/__init__.py": "7e769140ae97f7ff843deeae8d9ad9754b1e4e539ad89ae89ba2a7219940b5d3",
-    "kaccounts/accounts.py": "a59773682eaaab53453070944d9e5a878c78812747d74323461fb0cb5379d595",
-    "kaccounts/actions.py": "ac61d3cf901b656e57cda08b23df29d5394945e6c8126dc4493272dd61824dd2",
+    "kaccounts/accounts.py": "dddb63904f0f6dbca9844571db83974b65fe5957702dd8cfbde4efed4def8ffe",
+    "kaccounts/actions.py": "1fc8cce762db7ea8c3bc3b4e13746c8bfa638a25f0db24909aa8d5afaf82e8dd",
     "kaccounts/errors.py": "07723ad67ab4aa5970b79e87ed18e35ade83025f20fee4f7da5bee813a53dca7",
     "kaccounts/secrets_and_codes.py": "22e7fa3d5c528376504144da7c4b5dac2d8663369b087f8eff4c84e0207bdb1b",
     "kaccounts/tables.py": "d61a6168228f1de2ad3d461cbe2c5bd52647d3dad47355686e7c9d3ab90a6394",
@@ -383,7 +383,7 @@
     }
   ],
   "requires": [],
-  "signature": "disOkNMRWwoUFTJT5NIYtwWR615yIs4s7xFRyv0WFmZVf8w0KjBeRn0MJyHGg2JVK0Pwk//GI9VoigSO+OE5Bw==",
+  "signature": "RSLsnFQwxxHgeOUS4wsTIhxlrxpvQNcZ0FwdbIm1e0IyjT0SDeA0MZC7fcyjAScufLPWeo1mkfrGblUlF8y+BA==",
   "tags": [
     "auth",
     "sign-in",

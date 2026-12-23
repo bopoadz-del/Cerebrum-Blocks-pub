@@ -36,12 +36,12 @@
   "description": "Who may do what, for each customer of a product. Customers, members, roles, permissions and resources are saved in the product's own database (a URL or an SQLAlchemy engine) and are still there after a restart. The first owner is made with the customer; every change names who asks and is checked against that person's own rights; the last owner stays; another customer's things are answered as if they did not exist. The product keeps its own sign-in and hands over the signed-in person's id. Who asks and for which customer are the product's own words: they stand beside input, and a request's words in input. Where the two differ the call is refused. A call that says neither beside input is taken as the product's own, whole. Behind a server that calls every block in one way and marks the call with _namespace, as the Store's API does, its tenant_id is the customer and its user_id the person who asks, and a call that names another asker is refused. An unknown or misspelt field is refused. The input alone may name the customer when the product names the person, because that person's rights there are looked up. Whoever creates a resource is its owner and holds every permission of the customer on that one resource, also those they lack on the customer; only the permissions that speak of the customer as a whole stay out. Packages: SQLAlchemy, and psycopg[binary] for a PostgreSQL address; for MySQL or MariaDB add PyMySQL and start the address with mysql+pymysql://.",
   "digests": {
     "Dockerfile": "9b3d10c2119bd44045f47a9966bb99f9e9b58d6f71b3d94d9263a21164b17a46",
-    "block.json": "59b55eafffbb9bd31efb9e668f7b6565fceae0cb43eb510ea76efb9f2828b856",
+    "block.json": "faceb11db67779775c08ccb35a352a11fc966a25b9982f31516645325de49fbd",
     "block.py": "aef9e29bf6e8371c1e9cf69ef2225e74084550ca8ff020516d0fc5c2f084a934",
     "requirements.txt": "dc736f63e138aac6540b264d565cb800d29ca4944ead51a5c5fe79570388afb8",
     "tenant_access_core/__init__.py": "93503d4a153bf55d5e7af19e67c110cf732f6c106f8f11e520524f583887e1cd",
     "tenant_access_core/access.py": "a107bfafcd1b2116845100f02df251776e2e1d781fe2f5b009504868879bd1a2",
-    "tenant_access_core/answers.py": "e5e73f7442cfdefc65ef8815a833ba00218b12ba9482d007021c1909824f7498",
+    "tenant_access_core/answers.py": "10e39c6516398662512fe023722377458cbef5b9150dbb46e181e1a40a922ad8",
     "tenant_access_core/call.py": "5d14f9cd6de0bed032a3a3b67bb138af4db9f54c6be430e94687152ba613defb",
     "tenant_access_core/store.py": "2b741d0ad9fc8543bdff990653ed8c8e1d1e62333021d39efa36cee64a5af529"
   },
@@ -243,7 +243,7 @@
     }
   ],
   "requires": [],
-  "signature": "nOzZ0yDceB7DYevrsy8yTU3np+GUic74o/1VtH+P+OkbiGjuCe50JmK05A9iIdld/XO5ujQodz3CRdmdFqIxDg==",
+  "signature": "wRHhI8JqCzL7jJ7ZtmnO8ksj3LKmNrRGbORWJstAU+6LnfN6q3SsvI5OhcEwjYbzkn3l6Oj1Hw5MjY7TmztWAg==",
   "tags": [
     "rbac",
     "tenant",
