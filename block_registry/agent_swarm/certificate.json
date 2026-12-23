@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "547bcb95ba320e38e6ef78d4cf3d9a99b5ded0c9cf62b0ffa69c7e93e5eee1c9",
+  "files": [
+    "block_registry/agent_swarm/block.py",
+    "app/blocks/agent_swarm.py",
+    "app/core/http_errors.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "agent_swarm",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Live multi-agent execution needs the Moonshot/Kimi API key (KIMI_API_KEY or MOONSHOT_API_KEY) and the vector_search block for memory; graded via input validation, dependency resolution, and the honest per-task 'unavailable' failure path (a task with no key is recorded status=failed, error_kind=unavailable, not a fabricated success)."
+  ],
+  "needs_account": [
+    "KIMI_API_KEY",
+    "MOONSHOT_API_KEY"
+  ],
+  "packages": [
+    "httpx==0.28.1"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [
+      "live LLM agent task execution (needs account)"
+    ],
+    "passed": 7,
+    "ran": 7
+  },
+  "verdict": "pass_with_limits"
+}
