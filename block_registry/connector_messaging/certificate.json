@@ -1,0 +1,38 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "2bc00a4afe796dd3d7057da6c38b061ddba095de711dfced11cb596e99de2cc0",
+  "files": [
+    "app/blocks/connector_messaging.py",
+    "app/core/block_result.py",
+    "app/core/universal_base.py",
+    "block_registry/connector_messaging/block.py"
+  ],
+  "graded_at": "2026-12-23T16:17:37Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "connector_messaging",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "delivery to a real messaging provider needs a wired transport adapter / account; absent here, `send` fails closed ('never a quiet success'). The block's own suite (20 tests) exercises send/receive through a mock transport, and every action refuses bad input cleanly with a specific reason."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "live delivery to a real messaging provider (needs a wired transport/account)"
+    ],
+    "passed": 24,
+    "ran": 24
+  },
+  "verdict": "pass_with_limits"
+}
