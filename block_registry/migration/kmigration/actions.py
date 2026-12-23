@@ -1,0 +1,57 @@
+"""The same, asked by name, with plain values in and out."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from .errors import MigrationError, Refused, StepFailed
+from .migrations import Migrations
+
+
+def _migrate(m: Migrations, to_version: Any = None, dry_run: Any = False) -> dict[str, Any]:
+    if not isinstance(dry_run, bool):
+        raise Refused(f"dry_run is true or false, not {dry_run!r}")
+    out = m.migrate(to_version, dry_run)
+    return {**out, "migrations_run": 0 if dry_run else len(out["applied"])}
+
+
+def _list_pending(m: Migrations) -> dict[str, Any]:
+    waiting = m.status()["waiting"]
+    return {"waiting": waiting, "count": len(waiting)}
+
+
+def _verify(m: Migrations) -> dict[str, Any]:
+    now = m.status()
+    return {"valid": not now["problems"], "problems": now["problems"], "checked": len(now["applied"]) + len(now["waiting"])}
+
+
+ACTIONS: dict[str, Callable[..., dict[str, Any]]] = {
+    "migrate": _migrate,
+    "status": lambda m: {**m.status(), "copies": m.copies()},
+    "list_pending": _list_pending,
+    "verify": _verify,
+    "rollback": lambda m, copy=None: m.go_back(copy),
+    "force_version": lambda m, to_version=None: m.adopt(to_version),
+    "create_migration": lambda m, name=None, kind="sql": {"created": m.new_step(name, kind).name},
+}
+
+
+def act(opens: Callable[[], Migrations], action: Any, given: Any) -> dict[str, Any]:
+    """The answer has ``status``: ok, refused, unavailable when a setting is missing, or error."""
+    try:
+        if not isinstance(given, dict):
+            raise Refused("the input has to be an object with an action")
+        if not isinstance(action, str) or action not in ACTIONS:
+            raise Refused(f"action has to be one of {', '.join(ACTIONS)}")
+        given = {k: v for k, v in given.items() if k != "action"}
+        try:
+            return {"status": "ok", **ACTIONS[action](opens(), **given)}
+        except TypeError as exc:
+            if "unexpected keyword argument" not in str(exc):
+                raise
+            raise Refused(f"{action} does not take {str(exc).rsplit(' ', 1)[-1]}") from None
+    except StepFailed as error:
+        return {"status": error.status, "error": str(error), "failed_version": error.step, "copy": error.copy, "applied": []}
+    except MigrationError as error:
+        return {"status": error.status, "error": str(error)}

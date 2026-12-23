@@ -62,41 +62,30 @@ def test_publish_status_follows_the_files_on_disk(tmp_path, monkeypatch, domain)
 # -- migration: an unedited template refuses; a failed run is an error ----------------------
 
 
-class _Host:
-    """What a generated migration script is handed at run time."""
-
-    def get_dependency(self, name):
-        return object()
-
-
-@pytest.mark.parametrize("name", ["add_index", "drop_column"])
-def test_an_unedited_migration_template_refuses_and_the_run_is_an_error(name):
+def _migrations(tmp_path):
     from app.blocks.migration import MigrationBlock
 
-    block = MigrationBlock(config={"backup_before_migrate": False})
-    created = asyncio.run(block._create_migration_script({"name": name}))
-    ns: dict = {}
-    exec(created.get("template") or block.migrations[created["version"]]["template"], ns)
-    with pytest.raises(NotImplementedError, match=name):
-        asyncio.run(ns["up"](_Host()))
-    with pytest.raises(NotImplementedError, match=name):
-        asyncio.run(ns["down"](_Host()))
-    block.migrations[created["version"]]["up"] = lambda _b: ns["up"](_Host())
-    out = asyncio.run(block._run_migration({}))
-    assert out["status"] == "error" and out["failed_version"] == created["version"]
-    assert out["migrations_run"] == 0 and created["version"] not in block.applied_migrations
+    block = MigrationBlock(config={"database": str(tmp_path / "app.db"), "migrations_dir": str(tmp_path / "steps")})
+    return lambda **given: asyncio.run(block.process(given))
 
 
-def test_a_clean_migration_run_is_a_success():
-    from app.blocks.migration import MigrationBlock
+@pytest.mark.parametrize("name,kind", [("add_index", "py"), ("drop_column", "sql")])
+def test_an_unedited_migration_template_refuses_and_the_run_is_an_error(tmp_path, name, kind):
+    ask = _migrations(tmp_path)
+    created = ask(action="create_migration", name=name, kind=kind)["created"]
+    assert (tmp_path / "steps" / created).is_file()
+    out = ask(action="migrate")
+    assert out["status"] == "error" and name in out["error"]
+    if kind == "py":  # refused when it runs; an empty SQL file is refused before anything is opened
+        assert out["failed_version"] == 1 and ask(action="status")["applied"] == []
 
-    async def up(_):
-        return {"ok": True}
 
-    block = MigrationBlock(config={"backup_before_migrate": False})
-    block.migrations["001"] = {"version": "001", "name": "n", "up": up}
-    out = asyncio.run(block._run_migration({}))
-    assert out["status"] == "success" and out["failed_version"] is None
+def test_a_clean_migration_run_is_a_success(tmp_path):
+    ask = _migrations(tmp_path)
+    (tmp_path / "steps").mkdir()
+    (tmp_path / "steps" / "001_n.sql").write_text("CREATE TABLE n (x);")
+    out = ask(action="migrate")
+    assert out["status"] == "ok" and out["migrations_run"] == 1 and ask(action="status")["current"] == 1
 
 
 # -- ocr: why tesseract was not used, and unread confidences, are stated --------------------

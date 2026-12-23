@@ -39,7 +39,6 @@ advanced/secondary extractors below are deferred and must NOT return faked data.
 
 ## Domain kit extractors (roadmap; kits ship with the primary path only)
 - app/blocks/medical_v2.py :: _phi_context  — PHI-context helper; roadmap.
-- app/blocks/migration.py :: _restore_backup  — migration restore helper (backup/restore path uses core/backup.py); roadmap.
 
 ## universal_kernel neutral-kit templates (off every demo flow B1-B6)
 The universal_kernel kit ships neutral provider templates; the `hash` embedding
