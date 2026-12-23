@@ -132,11 +132,49 @@ class AviationGroundingGateBlock(TypedBlock):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
+
+        # --- Input validation -------------------------------------------------
+        # This is a safety-critical gate: it verifies an answer against
+        # citations. If the input is malformed or there is no answer to verify,
+        # it must REFUSE with a clear error and never return a "pass" verdict.
+        if not isinstance(input_data, dict):
+            return {
+                "status": "error",
+                "verdict": "block",
+                "blocked_reason": "Invalid input: expected a JSON object with 'answer', 'citations' and 'query'.",
+            }
+        data = input_data
 
         answer = data.get("answer", "")
+        if answer is not None and not isinstance(answer, str):
+            return {
+                "status": "error",
+                "verdict": "block",
+                "blocked_reason": "Invalid input: 'answer' must be a string.",
+            }
+        answer = (answer or "").strip()
+
         citations = data.get("citations", []) or []
-        query = data.get("query", "")
+        if not isinstance(citations, list):
+            return {
+                "status": "error",
+                "verdict": "block",
+                "blocked_reason": "Invalid input: 'citations' must be a list of chunks.",
+            }
+
+        query_raw = data.get("query", "")
+        query = (query_raw if isinstance(query_raw, str) else "").strip()
+
+        # A grounding gate verifies an answer; with no answer there is nothing to
+        # ground, so it can never pass. Refuse empty/whitespace answers rather
+        # than passing vacuously (success on nothing).
+        if not answer:
+            return {
+                "status": "error",
+                "verdict": "block",
+                "blocked_reason": "No answer provided to verify; a grounding gate cannot pass an empty answer.",
+            }
+
         query_type = (data.get("query_type") or params.get("query_type") or "general").lower()
         threshold = float(
             data.get("confidence_threshold")
@@ -144,13 +182,6 @@ class AviationGroundingGateBlock(TypedBlock):
             or self.config.get("confidence_threshold", 0.75)
         )
         flag_threshold = float(self.config.get("flag_threshold", 0.5))
-
-        if not answer and not query:
-            return {
-                "status": "error",
-                "verdict": "block",
-                "blocked_reason": "Missing answer and query.",
-            }
 
         # Decide whether this query type is safety-critical.
         is_safety_critical = query_type in SAFETY_CRITICAL_DOMAINS or any(
