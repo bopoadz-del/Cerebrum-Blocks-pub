@@ -35,11 +35,47 @@ def _stage(result, name):
 
 # -- stage 1: syntactic -----------------------------------------------------
 
-def test_syntactic_none_fails_and_short_circuits(block):
-    result = _run(_process(block, {"value": None, "context": {"metric": "temperature_degc"}}))
+@pytest.mark.parametrize("payload", [
+    {"value": None, "context": {"metric": "temperature_degc"}},  # nothing given was answered "success" until now
+    {"claim": "   "}, {"value": None, "claim": ""}, {"text": "\n\t"}, {"description": " ", "unit": "m"},
+    {"claim": "the wall is strong enough"}, {"claim": 12345}, "   ",
+])
+def test_nothing_to_validate_is_refused_and_never_passed(block, payload):
+    result = _run(block.process(payload))
+    assert result["status"] == "error" and result["error"].strip()
+    assert "overall" not in result and "stages" not in result
+    assert _run(block.execute(payload))["status"] == "error"
+
+
+def test_syntactic_failure_short_circuits(block):
+    result = _run(_process(block, {"value": "", "context": {"metric": "temperature_degc"}}))
     assert result["overall"] == "fail"
     assert result["first_failure"] == "syntactic"
     assert "skipped" in _stage(result, "physical")["reason"]
+
+
+@pytest.mark.parametrize("claim,overall", [
+    ("a 6 m span on a 400 mm deep beam", "pass"),       # 15 to 1
+    ("a 24 m span on a 300 mm deep beam", "fail"),      # 80 to 1, more than 50
+    ("forty metres span on a fifty millimetre section", "fail"),
+])
+def test_a_claim_with_figures_is_still_judged(block, claim, overall):
+    assert _run(_process(block, {"claim": claim}))["overall"] == overall
+
+
+@pytest.mark.parametrize("payload,says", [
+    ({"value": 5, "unit": 5}, "unit must be text"),
+    ({"value": 5, "context": "concrete"}, "context must be an object"),
+    ({"value": 5, "context": {"physical_min": "low"}}, "physical_min must be a number"),
+])
+def test_a_wrong_type_is_refused_in_words(block, payload, says):
+    result = _run(block.process(payload))
+    assert result["status"] == "error" and says in result["error"]
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-infinity"])
+def test_a_figure_that_is_not_finite_fails_also_as_text(block, value):
+    assert _run(_process(block, {"value": value}))["first_failure"] == "syntactic"
 
 
 def test_syntactic_non_numeric_string_fails(block):

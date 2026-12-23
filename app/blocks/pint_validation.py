@@ -394,9 +394,11 @@ def _check_syntactic(value: Any) -> Dict[str, Any]:
         return {"pass": False, "reason": "value is a bool, not a numeric"}
     if not isinstance(value, (int, float)):
         try:
-            float(value)
+            number = float(value)
         except Exception:
             return {"pass": False, "reason": f"value is not numeric (got {type(value).__name__})"}
+        if not math.isfinite(number):
+            return {"pass": False, "reason": f"value is non-finite ({value})"}
         return {"pass": True, "reason": "value is string-numeric; coerce before reporting"}
     if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
         return {"pass": False, "reason": f"value is non-finite ({value})"}
@@ -647,7 +649,17 @@ class PintValidationBlock(UniversalBlock):
 
         value = data.get("value", params.get("value"))
         unit = data.get("unit", params.get("unit"))
-        ctx = dict(data.get("context") or params.get("context") or {})
+        ctx = data.get("context") or params.get("context") or {}
+        if not isinstance(ctx, dict):
+            return {"status": "error", "error": "context must be an object, such as {\"metric\": \"volume_m3\"}"}
+        ctx = dict(ctx)
+        if unit is not None and not isinstance(unit, str):
+            return {"status": "error", "error": f"unit must be text such as \"m3\" (got {type(unit).__name__})"}
+        for bound in ("physical_min", "physical_max"):
+            if ctx.get(bound) is not None and not _check_syntactic(ctx[bound])["pass"]:
+                return {"status": "error", "error": f"context.{bound} must be a number"}
+            if isinstance(ctx.get(bound), str):
+                ctx[bound] = float(ctx[bound])
         claim = data.get("claim") or data.get("text") or data.get("description") or params.get("claim")
         if isinstance(input_data, str) and not claim:
             claim = input_data
@@ -657,6 +669,22 @@ class PintValidationBlock(UniversalBlock):
         for k in ("slack_factor", "strict", "currency", "metric", "material_type"):
             if k not in ctx and k in params:
                 ctx[k] = params[k]
+
+        # A claim that is only whitespace carries nothing to validate, and
+        # with no numeric value there is nothing to check. Refuse rather than
+        # run the prose branch and pass every stage vacuously: a prompt of
+        # spaces is not a validated pass, and neither is a sentence with no
+        # figure in it.
+        if value is None and not (claim and str(claim).strip()):
+            return {
+                "status": "error",
+                "error": "Provide {value, unit?, context?} or a non-empty claim",
+            }
+        if value is None and not (isinstance(claim, str) and re.search(r"\d", _digitize_english_quantities(claim))):
+            return {
+                "status": "error",
+                "error": "The claim holds no figure, so there is nothing to validate; give a value, or a claim with its figures",
+            }
 
         # Prose claim with no numeric payload: still run Physical on the
         # extracted lengths. Do NOT skip remaining stages (leftover-hat L4).
