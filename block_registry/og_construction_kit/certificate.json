@@ -1,0 +1,49 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "77fb1cb544fa6fcf9a6140476e14f25b850c3ec1bc4a9454488daf579b8d83e3",
+  "files": [
+    "block_registry/og_construction_kit/block.py",
+    "app/blocks/og_construction_kit.py",
+    "app/blocks/kit_block.py",
+    "app/blocks/kit_engine/__init__.py",
+    "app/blocks/kit_engine/engine.py",
+    "app/blocks/kit_engine/figure.py",
+    "app/blocks/kit_engine/invariants.py",
+    "app/blocks/kit_engine/interview.py",
+    "app/blocks/kit_engine/manifest.py",
+    "app/core/universal_base.py",
+    "app/blocks/og_construction/__init__.py",
+    "app/blocks/og_construction/manifest.yaml",
+    "app/blocks/og_construction/invariants.yaml",
+    "app/blocks/og_construction/design_basis.yaml",
+    "app/blocks/og_construction/questions.yaml"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "not_run",
+    "is_real": "not_run",
+    "of_its_kind": "not_run",
+    "refuses_bad_input": "not_run",
+    "runs_outside_the_store": "not_run"
+  },
+  "id": "og_construction_kit",
+  "kind": "block",
+  "level": null,
+  "limits": [],
+  "needs_account": [],
+  "packages": [
+    "PyYAML==6.0.5"
+  ],
+  "reason": "needs figures — interview never run, every design_basis value is null (0 non-null values confirmed); per rubric the frame is graded once (hat_framework) and proven on architecture_kit + rail_kit, these 18 kits are marked needs figures and not graded one by one",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [
+      "not graded individually — reasoning kit with empty figure register (rubric: needs figures)"
+    ],
+    "passed": 0,
+    "ran": 0
+  },
+  "verdict": "not_run"
+}

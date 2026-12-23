@@ -1,0 +1,51 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "01ce6ff5ede9423f2fa37229902a869e2b3f68d6fa90598710e4be2eecd7ece4",
+  "files": [
+    "block_registry/architecture_kit/block.py",
+    "app/blocks/architecture_kit.py",
+    "app/blocks/kit_block.py",
+    "app/blocks/kit_engine/__init__.py",
+    "app/blocks/kit_engine/engine.py",
+    "app/blocks/kit_engine/figure.py",
+    "app/blocks/kit_engine/invariants.py",
+    "app/blocks/kit_engine/interview.py",
+    "app/blocks/kit_engine/manifest.py",
+    "app/core/universal_base.py",
+    "app/blocks/architecture/__init__.py",
+    "app/blocks/architecture/manifest.yaml",
+    "app/blocks/architecture/invariants.yaml",
+    "app/blocks/architecture/design_basis.yaml",
+    "app/blocks/architecture/questions.yaml"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "not_run",
+    "is_real": "pass",
+    "of_its_kind": "not_run",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "not_run"
+  },
+  "id": "architecture_kit",
+  "kind": "block",
+  "level": null,
+  "limits": [
+    "frame mechanism verified on this kit (H0 scope refusal pre-retrieval; H1-H4 hook routing; shared evaluator runs the kit's declared invariants) but design_basis holds no figures"
+  ],
+  "needs_account": [],
+  "packages": [
+    "PyYAML==6.0.5"
+  ],
+  "reason": "needs figures — interview never run, every design_basis value is null (0 of the declared figures answered); the shared reasoning frame runs on this kit but has no domain figures to answer against",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [
+      "does_its_job against real domain figures — kit holds none (interview never run)"
+    ],
+    "passed": 7,
+    "ran": 7
+  },
+  "verdict": "not_run"
+}
