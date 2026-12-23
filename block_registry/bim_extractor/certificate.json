@@ -1,0 +1,37 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "ddff1299eaf76e30ca8f68a8ef9c8165627bf0ad6e00f963b3720229a6810388",
+  "files": [
+    "app/blocks/bim_extractor.py",
+    "app/core/universal_base.py",
+    "block_registry/bim_extractor/block.py"
+  ],
+  "graded_at": "2026-12-23T15:16:11Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "not_run",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "bim_extractor",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "real IFC extraction (ifcopenshell.open + element/quantity/storey/space extraction) is implemented but needs the ifcopenshell package (not installed); without it the block returns an explicitly-labelled demo (mode:'demo' + note 'No valid IFC file provided'), an honest fallback, not a disguised result."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "real IFC extraction (needs ifcopenshell)"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}

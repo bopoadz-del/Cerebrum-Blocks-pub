@@ -1,0 +1,37 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "2ebea78e8e9f95b513d78b1abd0032606f936c2fa67c2c57e02d7a6a7260a23d",
+  "files": [
+    "app/blocks/vdc_clash_detection.py",
+    "app/core/universal_base.py",
+    "block_registry/vdc_clash_detection/block.py"
+  ],
+  "graded_at": "2026-12-23T15:16:11Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "not_run",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "vdc_clash_detection",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "raises AttributeError on a non-dict payload (e.g. a bare number) instead of refusing cleanly — known defect, parked not fixed; valid payloads detect real clashes (IfcColumn vs IfcWall -> critical hard_clash) and empty element sets return an honest empty result."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "non-dict input guarding"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}
