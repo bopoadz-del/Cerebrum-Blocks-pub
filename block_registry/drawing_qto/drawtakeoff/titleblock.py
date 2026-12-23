@@ -12,9 +12,30 @@ import re
 from typing import Any
 
 from . import tables as ruled
-from .cells import GAP, WAYS, Rules, cells_of, follows, frame, joined, one_each, turned, under_headings
+from .cells import (
+    GAP,
+    WAYS,
+    Rules,
+    cells_of,
+    follows,
+    frame,
+    joined,
+    one_each,
+    turned,
+    under_headings,
+)
 from .checks import Refused
-from .labels import DATE, FIELDS, LABEL, SCALE, Found, Labelled, fields_from_text, inline, settle_sheet_no
+from .labels import (
+    DATE,
+    FIELDS,
+    LABEL,
+    SCALE,
+    Found,
+    Labelled,
+    fields_from_text,
+    inline,
+    settle_sheet_no,
+)
 from .pdf import (
     MOST_PAGE_BYTES,
     MOST_RULE_BYTES,
@@ -413,7 +434,7 @@ class _Said:
 
 # ---------- all pages ----------
 def _read_pages(path: str, page: int | None, number_pattern: re.Pattern | None, codes: dict[str, str], reader: Reader,
-                max_page_bytes: int = MOST_PAGE_BYTES, whole: bool = False) -> tuple[list[dict[str, Any]], dict[int, str], int]:
+                max_page_bytes: int = MOST_PAGE_BYTES) -> tuple[list[dict[str, Any]], dict[int, str], int]:
     out, unread = [], {}
     codes = {k.strip().upper(): v.strip() for k, v in codes.items()}
     with opened(path) as doc:
@@ -431,11 +452,12 @@ def _read_pages(path: str, page: int | None, number_pattern: re.Pattern | None, 
             rules = Rules((written.point(a), written.point(b)) for a, b in [*ruled_here, *written.lines])
             grids: list[dict[str, Any]] = []
             most = min(max_page_bytes, MOST_TABLE_BYTES) if max_page_bytes == MOST_PAGE_BYTES else max_page_bytes
-            if whole and not written.ocr and len(sheet.read_contents() or b"") > most:
+            if not written.ocr and len(sheet.read_contents() or b"") > most:
                 unread[number] = (f"{unread[number]} " if number in unread else "") + (
-                    "Its drawing instructions are too many to look for ruled tables; the words of its tables are among the notes. "
+                    "Its drawing instructions are too many to look for ruled tables; the words of its tables are among the notes, "
+                    "and a number in one can stand among the candidates. "
                     "Give a higher max_page_bytes, or ask for the tables of this page.")
-            elif whole and not written.ocr:
+            elif not written.ocr:
                 grids = ruled.tables_on(sheet)
             out.append({**read_page(written, rules, grids, number_pattern, codes), "page": number, "read_by_ocr": written.ocr,
                         **({"note": READ_FROM_A_PICTURE} if written.ocr else {})})
@@ -455,7 +477,7 @@ def _shown(page: dict[str, Any]) -> dict[str, Any]:
 
 def title_block(path: str, *, page: int = 1, number_pattern: re.Pattern | None = None, discipline_codes: dict[str, str] | None = None,
                 ocr: bool = True, ocr_language: str = "eng", max_page_bytes: int = MOST_PAGE_BYTES) -> dict[str, Any]:
-    """The title block of one sheet, as ``read`` gives it."""
+    """The title block of one sheet, read as ``read`` does it: a word that stands in a schedule is no part of it."""
     pages, unread, _ = _read_pages(path, page, number_pattern, discipline_codes or {}, Reader(ocr, ocr_language), max_page_bytes)
     return one_title_block(pages[0], unread.get(page, ""))
 
@@ -472,7 +494,7 @@ def one_title_block(page: dict[str, Any], unread: str = "") -> dict[str, Any]:
 def read(path: str, *, page: int | None = None, number_pattern: re.Pattern | None = None, discipline_codes: dict[str, str] | None = None,
          reader: Reader | None = None, max_page_bytes: int = MOST_PAGE_BYTES) -> dict[str, Any]:
     """Every sheet's title block, and the notes, dimensions, tags, tables, markups and references of the drawing."""
-    pages, unread, count = _read_pages(path, page, number_pattern, discipline_codes or {}, reader or Reader(), max_page_bytes, whole=True)
+    pages, unread, count = _read_pages(path, page, number_pattern, discipline_codes or {}, reader or Reader(), max_page_bytes)
     return {**together(pages, count), "errors": [f"page {n}: {why}" for n, why in unread.items()],
             "markups": ruled.markups(path, page=page)["markups"]}
 

@@ -399,7 +399,7 @@ def test_a_date_on_a_list_is_refused_by_name_where_it_would_not_be_kept(key, tmp
     # an answer handed back holds the dates that were worked out: they are worked out anew, and that is said
     week = {"work_weekdays": [0, 1, 2, 3, 4], "project_start": "2026-03-02"}
     placed = answer("critical_path", {"activities": [{"id": "A", "duration": 3}, {"id": "B", "duration": 2, "predecessors": ["A"]}], **week})["activities"]
-    again = answer("critical_path", {"activities": [{**a, "predecessors": ["A"] if a["id"] == "B" else []} for a in placed], **{**week, "project_start": "2026-03-03"}})
+    again = answer("critical_path", {"activities": [{**a, "predecessors": ["A"] if a["id"] == "B" else []} for a in placed], **week, "project_start": "2026-03-03"})
     assert again["project_finish"] == "2026-03-09" and "worked out anew" in " ".join(again["notes"])
 
 
@@ -466,7 +466,7 @@ def floats(out):
 def test_what_ends_the_project_is_critical_whatever_follows_its_start(tmp_path, tasks, links, floats_by_hand, path, finish):
     content = xer({i: {"days": d} for i, d in tasks.items()}, links)
     given = [{"id": i, "duration": d, "predecessors": [{"id": b, "type": k, "lag": n} for b, a, k, n in links if a == i]} for i, d in tasks.items()]
-    out, by = worked(content)
+    out, _by = worked(content)
     listed = answer("critical_path", {"activities": given})
     for found in (out, listed):
         assert floats(found) == floats_by_hand and found["critical_path"] == path and found["project_duration"] == finish

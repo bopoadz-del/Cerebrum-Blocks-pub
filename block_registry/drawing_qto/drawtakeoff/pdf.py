@@ -24,8 +24,8 @@ TOUCH = 0.01
 SHORTEST = 0.5
 #: A page's drawing instructions beyond this size are not measured: each line becomes a record in memory.
 MOST_PAGE_BYTES = 8_000_000
-#: The ruled lines of a title block are looked for on a page up to this size, and among so many lines: read one by one they take no
-#: memory and about a second for each 8,000,000 bytes; with more lines than this each look takes long.
+#: The ruled lines of a title block are looked for on a page up to this size, and among so many lines: read one by one they take
+#: about two seconds for each 8,000,000 bytes and hardly more memory than the page's own text; among more lines each look takes long.
 MOST_RULE_BYTES, MOST_RULES = 64_000_000, 200_000
 MOST_PAGES = 50
 MOST_ROWS = 500

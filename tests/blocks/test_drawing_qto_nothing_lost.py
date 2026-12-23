@@ -261,13 +261,27 @@ def test_a_heavy_sheet_has_its_whole_title_block_from_both_actions(sheet, lines)
     block, whole = ask(path, action="title_block"), ask(path)
     for out in (block, whole["drawing"]):
         assert (out["drawing_title"], out["revision"], out["scale"], out["drawing_number"]) == (" ".join(lines), "C", "1:50", "K-204")
-    assert "not_read" not in block and "too many to look for ruled tables" in " ".join(whole["errors"])
+    assert "too many to look for ruled tables" in block["not_read"] and "were not looked at" not in block["not_read"]
+    assert whole["errors"] == [f"page 1: {block['not_read']}"]
+
+
+@pytest.mark.parametrize("mark", ["DR-1101", "WN-2204-B"])
+def test_a_number_in_a_schedule_is_no_candidate_for_either_action(sheet, mark):
+    """title_block did not look for tables, so a door in one stood beside the sheet's own number and neither was given."""
+    def draw(page):
+        cells = [(x, y, x + 60, y + 20) for y in (100, 120, 140) for x in (700, 760)]
+        boxes(page, *cells)
+        put(page, *((c[0] + 4, c[1] + 13, t, 6) for c, t in zip(cells, ("DOOR", "WIDTH", mark, "900", "TYPE B", "1200"))))
+        put(page, (690, 540, "K-2044", 9), (690, 555, "SCALE: 1:50", 7), (690, 570, "REV: A", 7))
+
+    path = sheet(draw)
+    block, drawing = ask(path, action="title_block"), ask(path)["drawing"]
+    assert block["drawing_number"] == drawing["drawing_number"] == "K-2044" and block["drawing_number_candidates"] == drawing["drawing_number_candidates"] == ["K-2044"]
 
 
 @pytest.mark.parametrize("limit,said", [(("MOST_RULE_BYTES", 400), "Give a higher max_page_bytes"), (("MOST_RULES", 5), "It has more than 5 level and upright lines")])
 def test_ruled_lines_that_were_not_looked_at_are_named_alike_by_both_actions(sheet, monkeypatch, limit, said):
-    import block_registry.drawing_qto.drawtakeoff.pdf as pdf
-    import block_registry.drawing_qto.drawtakeoff.titleblock as titleblock
+    from block_registry.drawing_qto.drawtakeoff import pdf, titleblock
 
     path = sheet(_ruled_title(TITLES[0]))
     for module in (pdf, titleblock):
