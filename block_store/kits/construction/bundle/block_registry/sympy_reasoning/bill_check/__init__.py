@@ -13,6 +13,8 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Dict, List, Optional, Tuple
 
+from .onecall import NotOneCall, one_call
+
 __all__ = ["answer"]
 
 #: Built on first use and kept: importing sympy costs a second that a boot should not pay.
@@ -400,13 +402,26 @@ def _too_large() -> Fraction:
     raise _Refused("the figure is too large to state")
 
 
-def answer(request: Any, params: Optional[Dict] = None) -> Dict:
-    """One request: a bill with what it is measured by, or an expression. ``params`` may hold variance_threshold_pct."""
-    params = params or {}
-    data = request if isinstance(request, dict) else {}
+_BILL = ("boq_data", "historical_benchmarks", "drawing_data", "spec_data")
+TAKES = ("expression", *_BILL, "variance_threshold_pct")
+#: Names of one field.
+SAME = (("expression", "expr"),)
+
+
+def answer(request: Any, params: Optional[Dict] = None, threshold: Any = 10.0) -> Dict:
+    """One request: a bill with what it is measured by, or an expression. ``request`` is the input, which may be what a request
+    sent; ``params`` is what the product says beside it. Where the two differ it is refused. ``threshold``: the variance, in
+    percent, when the call names none."""
     try:
-        expression = next((v for d in (data, params) for k in ("expression", "expr") if (v := d.get(k)) is not None), None)
-        return _compare(data, params) if expression is None else _work_expression(expression)
+        data = one_call(request, params, TAKES, SAME)
+        expression = data.get("expression")
+        if expression is None:
+            return _compare(data, {"variance_threshold_pct": data.get("variance_threshold_pct", threshold)})
+        if any(name in data for name in _BILL):
+            return {"status": "error", "error": "give an expression to work, or a bill to compare, not both"}
+        return _work_expression(expression)
+    except NotOneCall as why:
+        return {"status": "error", "error": str(why)}
     except _Refused as why:
         return {"status": "error", "error": str(why)}
     except ImportError:

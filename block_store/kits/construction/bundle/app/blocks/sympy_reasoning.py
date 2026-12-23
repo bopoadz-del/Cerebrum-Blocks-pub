@@ -4,7 +4,7 @@ only gives it the Store's way of being called."""
 from typing import Any, Dict
 
 from app.core.universal_base import UniversalBlock
-from block_registry.sympy_reasoning.bill_check import answer
+from block_registry.sympy_reasoning.bill_check import SAME, TAKES, answer
 
 
 class SymPyReasoningBlock(UniversalBlock):
@@ -17,6 +17,8 @@ class SymPyReasoningBlock(UniversalBlock):
     layer = 3
     tags = ["domain", "construction", "reasoning", "math", "symbolic", "sympy"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *(name for names in SAME for name in names))
 
     default_config = {"variance_threshold_pct": 10.0}
 
@@ -46,5 +48,5 @@ class SymPyReasoningBlock(UniversalBlock):
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        given = {"variance_threshold_pct": self.config.get("variance_threshold_pct", 10.0), **(params or {})}
-        return answer(input_data, given)
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        return answer(input_data, params, self.config.get("variance_threshold_pct", 10.0))

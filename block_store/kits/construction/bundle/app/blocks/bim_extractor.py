@@ -7,7 +7,15 @@ from typing import Any
 
 from app.core.file_crypto import open_plaintext
 from app.core.universal_base import UniversalBlock
-from block_registry.bim_extractor.ifcread import SETTINGS, extract
+from block_registry.bim_extractor.ifcread import (
+    MODELS,
+    SETTINGS,
+    TAKES,
+    ModelError,
+    extract,
+    gather,
+    refusal,
+)
 
 
 class BIMExtractorBlock(UniversalBlock):
@@ -19,6 +27,7 @@ class BIMExtractorBlock(UniversalBlock):
     tags = ["domain", "construction", "bim", "ifc", "quantities", "clash"]
     requires = []
     server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *MODELS)
 
     default_config = dict(SETTINGS)
 
@@ -45,12 +54,10 @@ class BIMExtractorBlock(UniversalBlock):
     }
 
     async def process(self, input_data: Any, params: dict | None = None) -> dict:
-        given = params or {}
-        body = input_data
-        if isinstance(input_data, dict):
-            body = next((input_data[k] for k in ("file", "bytes", "file_path", "path", "text", "input") if input_data.get(k) is not None), None)
-        if body is None:
-            body = given.get("file_path")
-        settings = {k: given.get(k, self.config.get(k, v)) for k, v in SETTINGS.items()}
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        try:
+            model, given = gather(input_data, params)
+        except ModelError as exc:
+            return refusal(exc)
         # the Store may keep uploads encrypted; the block itself reads plain files
-        return extract(body, element_types=given.get("element_types"), location=given.get("location"), plain=open_plaintext, **settings)
+        return extract(model, plain=open_plaintext, **{**{k: self.config.get(k, v) for k, v in SETTINGS.items()}, **given})

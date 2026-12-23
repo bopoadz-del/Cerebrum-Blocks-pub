@@ -12,7 +12,7 @@ from typing import Any, Dict, Optional
 from app.core.sandbox import NOT_RUN, run_request_code
 from app.core.http_errors import UNAVAILABLE
 from app.core.universal_base import UniversalBlock
-from block_registry.formula_executor.kformulas import ask, list_formulas
+from block_registry.formula_executor.kformulas import SAME, TAKES, NotOneCall, ask, gather, list_formulas
 
 #: Names a caller's code may use without importing them, as before, and the setting that allows each.
 _READY_NAMES = {
@@ -34,6 +34,8 @@ class FormulaExecutorBlock(UniversalBlock):
     layer = 3
     tags = ["domain", "construction", "formula", "math", "code", "units", "sandbox"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, "custom_code", *(name for names in SAME for name in names))
 
     default_config = {
         "max_code_lines": 50,
@@ -65,22 +67,21 @@ class FormulaExecutorBlock(UniversalBlock):
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        if input_data is not None and not isinstance(input_data, dict):
-            return {"status": "error", "error": "give an object with formula_key and input_values"}
-        request = {**params, **{k: v for k, v in (input_data or {}).items() if v is not None}}
-        if request.get("action") in ("status", "health"):
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        try:
+            request = gather(input_data, params, (*TAKES, "custom_code"))
+        except NotOneCall as exc:
+            return {"status": "error", "error": str(exc)}
+        if request.get("operation") in ("status", "health"):
             return {"status": "success", "ready": True, "total_formulas": list_formulas()["total_formulas"]}
-        if request.get("action") in ("list", "describe") and not request.get("operation"):
-            request["operation"] = request["action"]
-        both = [source.get("input_values") for source in (params, input_data or {})]
-        if all(v is None or isinstance(v, dict) for v in both):
-            request["input_values"] = {**(both[0] or {}), **(both[1] or {})}
 
-        code = request.get("custom_code")
-        if code is not None and not request.get("formula_key"):
+        code = request.pop("custom_code", None)
+        if code is not None and request.get("formula_key"):
+            return {"status": "error", "error": "give a formula_key or custom_code, not both"}
+        if code is not None:
             if not isinstance(code, str) or not code.strip():
                 return {"status": "error", "error": "custom_code is empty: give the code to run, or a formula_key"}
+            request.setdefault("input_values", {})
             if not isinstance(request["input_values"], dict):
                 return {"status": "error", "error": "input_values must be an object of name -> value"}
             return await self._run_custom(code, request["input_values"], str(request.get("formula_description") or ""))

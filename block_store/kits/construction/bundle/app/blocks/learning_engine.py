@@ -5,6 +5,7 @@ from typing import Any, Dict
 
 from app.core.universal_base import UniversalBlock
 from block_registry.learning_engine.learning_core import LearningEngine
+from block_registry.learning_engine.learning_core.engine import SAME, TAKES
 
 
 class LearningEngineBlock(LearningEngine, UniversalBlock):
@@ -14,6 +15,8 @@ class LearningEngineBlock(LearningEngine, UniversalBlock):
     layer = 3
     tags = ["domain", "construction", "ml", "learning", "coefficients", "tier"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *(name for names in SAME for name in names))
 
     default_config = {
         "promotion_mae_threshold": 0.05,   # 5% MAE to promote

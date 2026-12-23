@@ -20,6 +20,7 @@ from typing import Any, Dict, Optional
 
 import httpx
 
+from app.core.one_call import NotOneCall, one_call
 from app.core.universal_base import UniversalBlock
 from app.core.sandbox import BAD_INPUT, NOT_RUN, run_request_code, why_code_cannot_run
 from app.core.formula_definitions import (
@@ -163,7 +164,11 @@ class FormulaExecutorV2Block(UniversalBlock):
                 )
             return resp.json()["choices"][0]["message"]["content"]
 
-    TASK_FIELDS = ("task", "formula_description", "text", "input")
+    TAKES = ("task", "variables", "session")
+    #: Names of one field: the Store puts a bare text under ``text``.
+    SAME = (("task", "formula_description", "text", "input", "url"), ("variables", "input_values"))
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = ("task", "variables", "session", "formula_description", "text", "input", "url", "input_values")
 
     @classmethod
     def _read_request(cls, input_data: Any, params: Dict):
@@ -175,32 +180,18 @@ class FormulaExecutorV2Block(UniversalBlock):
                 "input must be a task description or an object with 'task' and "
                 f"'variables' (got {type(input_data).__name__})"
             )
-        data = input_data or {}
-        # InputAdapter wraps a bare string as {"text": "..."}; accept that and
-        # the legacy {"input": "..."} shape as the task description too.
-        task = None
-        for source in (data, params):
-            for field in cls.TASK_FIELDS if source is data else ("task",):
-                value = source.get(field)
-                if value is None:
-                    continue
-                if not isinstance(value, str):
-                    return None, None, None, (
-                        f"'{field}' must be a string (got {type(value).__name__})"
-                    )
-                if value.strip():
-                    task = value
-                    break
-            if task:
-                break
-        if not task:
+        # what stands beside the input is what the program says: where the two differ the call is refused
+        try:
+            data = one_call(input_data, params, cls.TAKES, cls.SAME)
+        except NotOneCall as exc:
+            return None, None, None, str(exc)
+        task = data.get("task")
+        if task is not None and not isinstance(task, str):
+            return None, None, None, f"'task' must be a string (got {type(task).__name__})"
+        if not task or not task.strip():
             return None, None, None, "No task description provided"
 
-        variables = data.get("variables")
-        if variables is None:
-            variables = data.get("input_values")
-        if variables is None:
-            variables = {}
+        variables = data.get("variables", {})
         if not isinstance(variables, dict):
             return None, None, None, "variables must be an object of name -> value"
         bad = [k for k in variables if not isinstance(k, str) or not k.isidentifier()]
@@ -209,7 +200,7 @@ class FormulaExecutorV2Block(UniversalBlock):
                 f"variable names must be Python identifiers (got {', '.join(map(repr, bad))})"
             )
 
-        session = data.get("session") if data.get("session") is not None else params.get("session")
+        session = data.get("session")
         if session is not None and not isinstance(getattr(session, "code_cache", None), dict):
             return None, None, None, (
                 "session must be a project session object (it is supplied by the "

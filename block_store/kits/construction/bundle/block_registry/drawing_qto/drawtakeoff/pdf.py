@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
-import fitz  # PyMuPDF
+import pymupdf as fitz  # its old name prints a warning on standard output from 1.28.2 on
 
 from . import scan
 from .cells import GAP, LEAST_RULE, WAYS, cells_of, frame

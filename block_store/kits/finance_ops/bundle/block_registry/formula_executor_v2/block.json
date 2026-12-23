@@ -2,7 +2,7 @@
   "acceptance": [],
   "author": "Cerebrum Team",
   "capability_class": "shared_reasoning",
-  "description": "A model writes Python for a described calculation, and it runs in the separate sandbox runner (SANDBOX_RUNNER_URL), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither set it refuses and says so. The runner holds Python's own library only. It never authorizes on its own.",
+  "description": "A model writes Python for a described calculation, and it runs in the separate sandbox runner (SANDBOX_RUNNER_URL), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither set it refuses and says so. The runner holds Python's own library only. It never authorizes on its own. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "d7dfd26d66d9a7a617d7b79a1d315f10213cfae51bb532ca03c363c8f59cfd54",

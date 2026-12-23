@@ -28,6 +28,7 @@ from .model import (
     refusal,
     units_of,
 )
+from .onecall import NotOneCall, one_call
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,23 @@ SETTINGS: dict[str, Any] = {
     "clash_timeout_s": 60.0,
     "max_rows": 500,
 }
+
+
+#: The model goes by several names: a Store that is handed a bare text puts it under ``text``.
+MODELS = ("file_path", "file", "bytes", "path", "text", "input", "url")
+TAKES = ("file_path", *SETTINGS, "element_types", "location")
+
+
+def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
+    """``(model, settings)`` of a call. ``inside`` is the input, a path, the bytes or an object, and may be what a request sent;
+    ``beside`` is what the product says. Where the two differ the call is refused."""
+    if inside is not None and not isinstance(inside, dict):
+        inside = {"file_path": inside}
+    try:
+        given = one_call(inside, beside, TAKES, (MODELS,))
+    except NotOneCall as exc:
+        raise ModelError(f"{exc}.") from None
+    return given.pop("file_path", None), given
 
 
 def extract(source: Any, *, element_types: Any = None, location: Any = None, plain: Callable[[str], Any] = contextlib.nullcontext,

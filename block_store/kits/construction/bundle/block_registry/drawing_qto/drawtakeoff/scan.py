@@ -127,7 +127,7 @@ def _keep(out: list[Any], held: list[int], thick: int, level: bool) -> bool:
 def _words(page: Any, language: str, turn: int, lines: list[Any] | None = None) -> list[dict[str, Any]]:
     """What tesseract reads on the page as it is seen, or turned by some quarter turns. Boxes are on the page as seen. The
     ruled lines of the picture are put in ``lines``."""
-    import fitz
+    import pymupdf as fitz
     from PIL import Image
 
     tesseract = _program()

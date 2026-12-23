@@ -11,7 +11,7 @@ _NO = r"(?:\s*(?:NUMBERS?|NOS?)\b\.?)"
 _CODE = r"(?=[A-Z0-9\-_/.]*\d)[A-Z0-9]+(?:[-_/.][A-Z0-9]+)*(?![A-Z0-9])(?!\s*(?:MM|CM|M|KG|NOS?)\b)"
 _LINK = r"\s*(?:,\s*(?:AND|OR)?|&|\+|;|\bAND\b|\bOR\b|\bTO\b|\bTHROUGH\b|\bTHRU\b)\s*"
 #: A dash or a stroke that stands free joins two numbers only when they are written alike: "S-101 - S-104", not "S-101 - 2ND FLOOR".
-_FREE = r"\s+[-\u2013\u2014/]\s+|\s*[\u2013\u2014]\s*"
+_FREE = r"\s+[-\u2013\u2014/]\s+|\s*(?:[\u2013\u2014\u2026]|\.{2,3})\s*"
 _LIST = rf"(?P<targets>{_CODE}(?:(?:{_LINK}|{_FREE})(?:{_SHEET}{_NO}?\s*[:.\-]?\s*)?{_CODE})*)"
 _POINTS = r"(?:SEE|REF(?:ER(?:RED|ENCE)?)?|READ(?:\s+WITH)?|CONJUNCTION\s+WITH|SHOWN|DETAILED|INDICATED|PER|ALSO|WITH)"
 #: A number that has the form of a drawing's by itself, with no word that says so: letters, a separator and figures, or a letter and three
@@ -52,7 +52,7 @@ def _targets(words: str, marked: bool) -> list[str]:
     for one in _ONE.finditer(re.sub(rf"(?<![A-Z0-9\-_/.]){_MARK}(?={_OWN})", " ", words, flags=re.IGNORECASE) if marked else words):
         code = re.sub(r"(?<=\d)MATCH$", "", one.group(0).upper().rstrip("."))  # two callouts plotted one on the other
         between = one.string[end:one.start()].strip()
-        if out and between in ("-", "\u2013", "\u2014", "/") and (_alike(code) != _alike(out[-1]) or not re.search("[A-Z]", code)):
+        if out and between in ("-", "\u2013", "\u2014", "/", "..", "...", "\u2026") and (_alike(code) != _alike(out[-1]) or not re.search("[A-Z]", code)):
             break
         end = one.end()
         pair = code.split("/")  # "E-101/E-102" is two numbers, "MVP/ST/0042" is one

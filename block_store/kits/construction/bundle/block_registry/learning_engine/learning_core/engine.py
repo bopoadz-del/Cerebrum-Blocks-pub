@@ -16,6 +16,7 @@ from contextlib import contextmanager, nullcontext
 from typing import Any, Dict, List, Optional
 
 from .credibility import CredibilityRecord, CredibilityScorer, CredibilityTier
+from .onecall import NotOneCall, one_call
 from .stores import MemoryLearningStore
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,9 @@ _IN_MEMORY = ("held in memory only: it is gone when this engine is. Hand the eng
               "(storage_backend, or store_path when it is run as a part of its own)")
 
 _OPERATIONS = ("record_correction", "tune", "promote", "status", "reset")
+TAKES = ("operation", "text", "correction_data", "formula_id", "predicted", "actual", "execution_history", *SETTINGS)
+#: Names of one field: every other block calls its operation an action, and a Store that is handed a bare text puts it under ``text``.
+SAME = (("operation", "action"), ("text", "input", "url"))
 
 
 def _number(value: Any) -> Optional[float]:
@@ -292,21 +296,24 @@ class LearningEngine:
             self._refused = True
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-
-        text = next((v.strip() for v in (data.get("text"), data.get("input")) if isinstance(v, str) and v.strip()), None)
-        # Callers name it "operation" or, as for every other block, "action".
-        # An action that is not one of these belongs to whoever passed the call on.
-        action = next((v for v in (data.get("action"), params.get("action")) if v in _OPERATIONS), None)
-        operation = data.get("operation") or params.get("operation") or action or text
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        try:
+            data = one_call({"text": input_data} if isinstance(input_data, str) else input_data, params, TAKES, SAME)
+            correction = data.get("correction_data")
+            if isinstance(correction, dict):  # a figure of the correction may stand in it or beside it, and is one figure
+                data["correction_data"] = one_call(correction, {k: data[k] for k in ("formula_id", "predicted", "actual") if k in data})
+        except NotOneCall as exc:
+            return _error(str(exc))
+        params = data
+        text = data["text"].strip() if isinstance(data.get("text"), str) else None
+        operation = data.get("operation") or text
         if not operation and data.get("correction_data"):
             operation = "record_correction"
         if not operation:
             return _error(f"name the operation. Use: {', '.join(_OPERATIONS)}")
         if operation not in _OPERATIONS:
             return _error(f"Unknown operation: {str(operation)[:60]}. Use: {', '.join(_OPERATIONS)}")
-        formula_id = _first(data.get("formula_id"), params.get("formula_id"))
+        formula_id = data.get("formula_id")
         if formula_id is not None and not (isinstance(formula_id, str) and formula_id.strip()):
             return _error("formula_id must be the formula's name")
 

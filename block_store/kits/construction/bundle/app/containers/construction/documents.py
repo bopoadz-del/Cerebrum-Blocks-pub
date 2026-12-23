@@ -10,7 +10,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.construction_types import Measurement, SpecItem, RiskItem
 
-from .helpers import _parse_money_str, _safe_float, _safe_iso_date
+from .helpers import (
+    _parse_money_str,
+    _safe_float,
+    _safe_iso_date,
+    for_block,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -371,7 +376,7 @@ class ConstructionDocumentsMixin:
 
         # Delegate grade/material/compliance extraction to the block.
         block_input = {"file_path": file_path} if file_path else {"text": extracted_text}
-        result = await block.process(block_input, p)
+        result = await block.process(block_input, for_block(block, p))
         if not isinstance(result, dict) or result.get("status") != "success":
             err = result.get("error") if isinstance(result, dict) else "spec_analyzer block failed"
             return {
@@ -678,7 +683,7 @@ class ConstructionDocumentsMixin:
         if block is None:
             return {"status": "error", "action": "bim_analysis", "error": "bim_extractor block unavailable"}
 
-        result = await block.process({"file_path": ifc_file}, p)
+        result = await block.process({"file_path": ifc_file}, for_block(block, p))
         if not isinstance(result, dict) or result.get("status") != "success":
             return {
                 "status": "error",
@@ -865,7 +870,7 @@ class ConstructionDocumentsMixin:
 
         # The block runs an intra-model clash report per file; aggregate across
         # the supplied discipline models. Cross-model clashing is not fabricated.
-        block_params = dict(p)
+        block_params = for_block(block, p)
         block_params["run_clash_detection"] = True
         clashes: List[Dict] = []
         total_elements = found = 0

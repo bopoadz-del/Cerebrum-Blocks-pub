@@ -10,13 +10,15 @@ from app.core.file_crypto import open_plaintext
 from app.core.universal_base import UniversalBlock
 from block_registry.drawing_qto.drawtakeoff import (
     ACTIONS,
+    PATHS,
+    TAKES,
+    Refused,
     fields_from_text,
+    gather,
     markups_on,
     tables_on,
     take_off,
 )
-
-_SETTINGS = {name for names in ACTIONS.values() for name in names}
 
 
 class DrawingQTOBlock(UniversalBlock):
@@ -28,6 +30,7 @@ class DrawingQTOBlock(UniversalBlock):
     tags = ["domain", "construction", "drawing", "qto", "dxf", "pdf", "quantities"]
     requires = []
     server_words = ()  # a word it does not know is refused, the server's too
+    takes = (*TAKES, *PATHS)
 
     default_config = {"unit_scale": 1.0, "area_layer_filter": [], "min_area_m2": 0.01}
 
@@ -53,18 +56,17 @@ class DrawingQTOBlock(UniversalBlock):
     }
 
     async def process(self, input_data: Any, params: dict = None) -> dict:
-        given = {**(params or {}), **input_data} if isinstance(input_data, dict) else dict(params or {})
-        path = next((given[k] for k in ("file_path", "text", "input") if given.get(k) is not None), None)
-        if not isinstance(input_data, dict) and input_data is not None:
-            path = input_data
-        settings = {k: given[k] for k in _SETTINGS if given.get(k) is not None}
-        if isinstance(path, str) and path.strip().lower().endswith(".dxf") and given.get("action") in (None, "read", "measure"):
+        try:
+            path, action, settings = gather(input_data, params)
+        except Refused as exc:
+            return {"status": "error", "error": str(exc)}
+        if isinstance(path, str) and path.strip().lower().endswith(".dxf") and action in (None, "read", "measure"):
             settings = {**{k: v for k in self.default_config if (v := self.config.get(k)) is not None}, **settings}
         if not isinstance(path, str) or not os.path.isfile(path):
-            return take_off(path, given.get("action"), **settings)
+            return take_off(path, action, **settings)
         # the Store may keep uploads encrypted; the block itself reads plain files
         with open_plaintext(path) as plain:
-            return take_off(plain, given.get("action"), **settings)
+            return take_off(plain, action, **settings)
 
     # What the construction container reads from a page it has open.
     tables_on = staticmethod(tables_on)

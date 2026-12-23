@@ -15,7 +15,7 @@ from block_registry.primavera.kprimavera.programme import open_schedule
 from .boq import ConstructionBoqMixin
 from .chat import ConstructionChatMixin
 from .documents import ConstructionDocumentsMixin
-from .helpers import _parse_money_str, _safe_float, one_call
+from .helpers import _parse_money_str, _safe_float, handed_on, one_call
 from .qto import ConstructionQtoMixin
 from .schedule import ConstructionScheduleMixin
 
@@ -1617,13 +1617,13 @@ class ConstructionContainer(
         block = self._resolve_block("spec_analyzer")
         if block is None:
             return {"status": "error", "error": "spec_analyzer block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     async def sympy_reason(self, input_data: Any, params: Dict) -> Dict:
         """Delegate to SymPyReasoningBlock: variance analysis + recommendations."""
         block = self._resolve_block("sympy_reasoning")
         if block is None:
             return {"status": "error", "error": "sympy_reasoning block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     async def orchestrate(self, input_data: Any, params: Dict) -> Dict:
         """Delegate to SmartOrchestratorBlock: keyword → action routing."""
         block = self._resolve_block("smart_orchestrator")
@@ -1635,25 +1635,25 @@ class ConstructionContainer(
         block = self._resolve_block("formula_executor_v2")
         if block is None:
             return {"status": "error", "error": "formula_executor_v2 block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     async def bim_extract(self, input_data: Any, params: Dict) -> Dict:
         """Delegate to BIMExtractorBlock: IFC element + quantity extraction."""
         block = self._resolve_block("bim_extractor")
         if block is None:
             return {"status": "error", "error": "bim_extractor block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     async def learn(self, input_data: Any, params: Dict) -> Dict:
         """Delegate to LearningEngineBlock: record corrections + promote tiers."""
         block = self._resolve_block("learning_engine")
         if block is None:
             return {"status": "error", "error": "learning_engine block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     async def recommend(self, input_data: Any, params: Dict) -> Dict:
         """Delegate to RecommendationTemplateBlock: rule-based recommendations."""
         block = self._resolve_block("recommendation_template")
         if block is None:
             return {"status": "error", "error": "recommendation_template block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     @staticmethod
     def _detect_project_type_from_brief(brief: str) -> str:
         """Keyword heuristic to infer project_type from a free-text brief."""

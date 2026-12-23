@@ -20,6 +20,7 @@ from .base.concrete import _CONCRETE_SHAPE_DIMENSIONS, _CONCRETE_SHAPE_WORDS
 from .base.units import CONVERSION_CONTEXT, normalise_rate, parse_unit, unit_key
 from .currencies import CODES
 from .exact import Exact, as_plain, worked_exactly
+from .onecall import NotOneCall, one_call
 from .registry import (
     _AMOUNT_UNITS,
     _PAST_FLOAT,
@@ -584,6 +585,27 @@ def list_formulas() -> dict[str, Any]:
     """Every formula held, each in a line with its inputs; ``describe`` gives one in full."""
     held = {s.name: {"display_name": s.display_name, "group": s.owner, "description": s.description, "params": list(s.params)} for s in all_specs()}
     return {"status": "success", "formula_library": held, "total_formulas": len(held), "old_names": {old: row[0] for old, row in ALIASES.items() if old != row[0]}}
+
+
+TAKES = ("formula_key", "formula_description", "input_values", "operation")
+#: Names of one field: every other block calls its operation an action.
+SAME = (("operation", "action"),)
+
+
+def gather(inside: Any, beside: Any, takes: Any = TAKES) -> dict[str, Any]:
+    """The request of a call. ``inside`` is the input, which may be what a request sent; ``beside`` is what the product says.
+    Where the two differ the call is refused, and the figures of ``input_values`` are held against each other one by one."""
+    if inside is not None and not isinstance(inside, dict):
+        raise NotOneCall("give an object with formula_key and input_values")
+    both = [{} if place is None else dict(place) for place in (inside, beside)]
+    figures = [place.get("input_values") for place in both]
+    if all(isinstance(values, dict) for values in figures):
+        try:
+            together = one_call(*figures)
+        except NotOneCall as exc:
+            raise NotOneCall(f"input_values: {exc}") from None
+        both[0]["input_values"] = both[1]["input_values"] = together
+    return one_call(*both, takes, SAME)
 
 
 def ask(request: Any) -> dict[str, Any]:

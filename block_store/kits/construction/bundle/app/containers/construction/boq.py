@@ -1898,4 +1898,4 @@ class ConstructionBoqMixin:
             "location": p.get("location") or data.get("location", "US National Average"),
             "project_type": p.get("project_type") or data.get("project_type", "general_building"),
         }
-        return await block.process(data, lookup_params)
+        return await block.process({}, lookup_params)

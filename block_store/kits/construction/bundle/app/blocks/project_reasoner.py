@@ -51,6 +51,7 @@ def _build_sources_from_excerpts(excerpts: list) -> list:
         })
     return out
 
+from app.core.one_call import NotOneCall, one_call
 from app.core.universal_base import UniversalBlock
 from app.core.plan_executor import PlanExecutor
 from app.prompts.reasoner_system import build_reasoner_prompt
@@ -202,17 +203,22 @@ class ProjectReasonerBlock(UniversalBlock):
             return _NO_PLAN_NO_CONTEXT_MESSAGE, []
         return answer, _build_sources_from_excerpts(excerpts)
 
-    async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        request = data.get("request") or data.get("text") \
-            or params.get("request") \
-            or (str(input_data) if not isinstance(input_data, dict) else "")
-        session: ProjectSession = data.get("session") or params.get("session")
-        project_id = data.get("project_id") or params.get("project_id")
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = ("request", "session", "project_id", "document_excerpts", "text", "input", "url")
 
-        request = request or ""
-        if not request.strip():
+    async def process(self, input_data: Any, params: Dict = None) -> Dict:
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        if input_data is not None and not isinstance(input_data, dict):
+            input_data = {"request": str(input_data)}
+        try:
+            data = one_call(input_data, params, self.takes, (("request", "text", "input", "url"),))
+        except NotOneCall as exc:
+            return {"status": "error", "error": str(exc)}
+        request = data.get("request") or ""
+        session: ProjectSession = data.get("session")
+        project_id = data.get("project_id")
+
+        if not isinstance(request, str) or not request.strip():
             return {"status": "error", "error": "No request provided"}
         if session is None:
             return {"status": "error", "error": "No session provided"}
@@ -225,7 +231,7 @@ class ProjectReasonerBlock(UniversalBlock):
         # falls back to session-state-only planning, the real alternative
         # branch matching the old behavior.
         excerpts = list(
-            data.get("document_excerpts") or params.get("document_excerpts") or []
+            data.get("document_excerpts") or []
         )
 
         # ── UNDERSTAND + PLAN ────────────────────────────────────────────

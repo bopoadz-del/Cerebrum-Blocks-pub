@@ -20,6 +20,8 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
+from .onecall import NotOneCall, one_call
+
 #: Above each figure the severity named beside it; below the last one there is nothing to recommend.
 _THRESHOLDS: dict[str, dict[str, Any]] = {
     "cost": {"field": "variance_pct", "above": [[20, "critical"], [10, "high"], [5, "medium"]], "either_way": True},
@@ -322,22 +324,29 @@ def list_rules(rules: dict[str, dict[str, Any]], problem: str = "") -> dict[str,
     }
 
 
-def answer(data: dict[str, Any], params: dict[str, Any], rules_path: Any, most: Any = 20, steps: Any = True) -> dict[str, Any]:
-    """One call: ``operation`` recommend or list_rules, with the rows and the settings of the call."""
-    operation = data.get("operation") or params.get("operation") or "recommend"
+TAKES = ("operation", "variance_data", "currency", "max_recommendations", "include_action_items")
+#: Names of one field: every other block calls its operation an action.
+SAME = (("operation", "action"),)
+
+
+def answer(inside: Any, beside: Any, rules_path: Any, most: Any = 20, steps: Any = True) -> dict[str, Any]:
+    """One call: ``operation`` recommend or list_rules, with the rows and the settings of the call. ``inside`` is the
+    input, which may be what a request sent; ``beside`` is what the product says. Where the two differ the call is refused."""
+    try:
+        data = one_call(inside, beside, TAKES, SAME)
+    except NotOneCall as exc:
+        return {"status": "error", "error": str(exc)}
+    operation = data.get("operation", "recommend")
     if operation not in ("recommend", "list_rules"):
         return {"status": "error", "error": f"Unknown operation: {operation}. Use: recommend, list_rules"}
     rules, problem = load_rules(rules_path)
     if operation == "list_rules":
         return list_rules(rules, problem)
 
-    def setting(name: str, default: Any) -> Any:
-        return next((source[name] for source in (params, data) if source.get(name) is not None), default)
-
-    steps = setting("include_action_items", steps)
+    steps = data.get("include_action_items", steps)
     if not isinstance(steps, bool):
         return {"status": "error", "error": "include_action_items must be true or false"}
-    out = recommend(data.get("variance_data"), rules, data.get("currency", params.get("currency")), setting("max_recommendations", most), steps)
+    out = recommend(data.get("variance_data"), rules, data.get("currency"), data.get("max_recommendations", most), steps)
     return {**out, "rules_problem": problem} if problem else out
 
 

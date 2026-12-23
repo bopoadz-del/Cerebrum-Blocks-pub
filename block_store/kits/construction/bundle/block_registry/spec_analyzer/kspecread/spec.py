@@ -14,6 +14,7 @@ from bisect import bisect_right
 from typing import Any
 
 from .grades import lookup_grade, lookup_standard
+from .onecall import NotOneCall, one_call
 from .quantities import read_quantities, sentences, unit_of
 from .wording import direction, stated
 
@@ -288,7 +289,7 @@ def read_spec(text: str) -> dict[str, Any]:
 def read_pdf(path: str, most: int = 100) -> dict[str, Any]:
     """``text``, how many pages were read and are in the file, and the pages without text (a scan). ValueError for a file
     that is cut short; ImportError without pymupdf."""
-    import fitz
+    import pymupdf as fitz  # its old name prints a warning on standard output from 1.28.2 on
 
     with fitz.open(path) as doc:
         in_file = len(doc)
@@ -308,6 +309,27 @@ def _has_its_end(path: str) -> bool:
 
 def refused(message: str, **more: Any) -> dict[str, Any]:
     return {"status": "error", "error": message, **more}
+
+
+TAKES = ("file_path", "text", "max_pages")
+#: Names of one field: a Store that is handed a bare text or an address puts it under ``text``.
+SAME = (("text", "input", "url"),)
+
+
+def gather(inside: Any, beside: Any) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """``(fields, the refusal or None)`` of a call. ``inside`` is the input, the text or a record, and may be what a request sent;
+    ``beside`` is what the product says. Where the two differ the call is refused."""
+    if inside is not None and not isinstance(inside, dict):
+        inside = {"text": inside}
+    try:
+        given = one_call(inside, beside, TAKES, SAME)
+    except NotOneCall as exc:
+        return {}, refused(str(exc))
+    whole = [place for place in (inside, beside) if place and place.get("file_path") is not None and any(place.get(n) is not None for n in SAME[0])]
+    if "file_path" in given and "text" in given and not whole:
+        return {}, refused("file_path is said in the input and the text beside it, or the other way round, and which of the two is the "
+                           "specification is not told. Give one")
+    return given, None
 
 
 def wrong_input(file_path: Any, text: Any, most: Any) -> dict[str, Any] | None:
