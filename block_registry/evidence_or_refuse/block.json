@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "a54e984c66e414b1628aa263cd113e683d49471eb8ab3f50e88caa69f042da3e",
-    "block.py": "f6d2faaa39f84003babae3705d465471c59855a733813ff73dd6df42d94bd476"
+    "block.py": "f6d2faaa39f84003babae3705d465471c59855a733813ff73dd6df42d94bd476",
+    "certificate.json": "e1079f8d12d8c8164176f28463789892a779910c3db398e09d01090607dbcd73"
   },
   "id": "evidence_or_refuse",
   "inputs": [
@@ -49,7 +50,7 @@
     }
   ],
   "requires": [],
-  "signature": "8Z4suV80FEqY9QpveMcSlswBvVY8ScmKXFpDAtUXdBJRvtTw0/XRWge+kFllYCLBYkPHplhK5fu+4hBY8qBOCQ==",
+  "signature": "r82XSb/Wpwy/6/khogMuhWFi2J7q+bdd4LYN2hnIN8GhonGtPnIi05dWPSA2Gl65OkzbwmVRYJ++Vbf3HKs1Dg==",
   "tags": [
     "evidence",
     "grounding",
