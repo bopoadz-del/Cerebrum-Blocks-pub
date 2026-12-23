@@ -1,0 +1,32 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "4d96ed1b01ba5b4bd36d9d0d1c4c48c9bf71e7c887e33cd42718244738ce2024",
+  "files": [
+    "block_store/kits/universal_kernel/manifest.json",
+    "app/core/universal_base.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "not_run",
+    "is_real": "not_run",
+    "of_its_kind": "not_run",
+    "refuses_bad_input": "not_run",
+    "runs_outside_the_store": "not_run"
+  },
+  "id": "universal_kernel",
+  "kind": "kit",
+  "level": null,
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "The universal_kernel kit has no block-spec map / container to run a kit chain through in a kit boot (its 24 parts register through the kernel, not get_block), so a single chain could not be exercised here. The 24 kernel parts are graded individually elsewhere (23 pass/pass_with_limits; llm_provider needs an account). Graded not_run as a kit.",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [],
+    "passed": 2,
+    "ran": 2
+  },
+  "verdict": "not_run"
+}
