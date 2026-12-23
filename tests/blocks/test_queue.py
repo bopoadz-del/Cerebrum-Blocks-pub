@@ -84,7 +84,7 @@ async def test_memory_backend_roundtrip_and_declares_itself(memory_env):
     acked = await _run(block, "ack", job_id=job["id"])
     assert acked == {"acked": True, "job_id": job["id"], "backend": "memory", "persistence": "in_process"}
     assert (await _run(block, "status", job_id=job["id"]))["status"] == "completed"
-    assert await _run(block, "dequeue", queue="default") is None
+    assert (await _run(block, "dequeue", queue="default"))["empty"] is True
 
     health = block.health()
     assert health["backend"] == "memory"
@@ -133,7 +133,7 @@ async def test_redis_backend_roundtrip_on_fakeredis(redis_env):
     assert acked["acked"] is True and acked["backend"] == "redis"
     assert (await _run(block, "list", queue="docs"))["reserved"] == 0
     assert (await _run(block, "status", job_id=job["id"]))["status"] == "completed"
-    assert await _run(block, "dequeue", queue="docs") is None
+    assert (await _run(block, "dequeue", queue="docs"))["empty"] is True
 
 
 async def test_redis_backend_survives_a_new_block_instance(redis_env):
@@ -154,7 +154,7 @@ async def test_redis_visibility_timeout_redelivers_unacked_job(redis_env):
 
     first = await _run(block, "dequeue", queue="default")
     assert first["id"] == queued["job_id"]
-    assert await _run(block, "dequeue", queue="default") is None, "reserved, not visible"
+    assert (await _run(block, "dequeue", queue="default"))["empty"] is True, "reserved, not visible"
 
     await asyncio.sleep(0.12)
     again = await _run(block, "dequeue", queue="default")
@@ -166,7 +166,7 @@ async def test_redis_visibility_timeout_redelivers_unacked_job(redis_env):
 
     assert (await _run(block, "ack", job_id=again["id"]))["acked"] is True
     await asyncio.sleep(0.12)
-    assert await _run(block, "dequeue", queue="default") is None, "an acked job is never re-delivered"
+    assert (await _run(block, "dequeue", queue="default"))["empty"] is True, "an acked job is never re-delivered"
 
 
 async def test_redis_ack_after_expiry_is_refused_not_faked(redis_env):
@@ -288,6 +288,10 @@ async def test_public_contract_identical_across_backends(monkeypatch):
             k: v for k, v in redis[step].items() if k in ("status", "type", "acked")
         }
     assert memory["dequeue"]["payload"] == redis["dequeue"]["payload"] == PAYLOAD
-    assert memory["empty"] is None and redis["empty"] is None
-    assert memory["missing"] == redis["missing"] == {"error": "job_not_found"}
-    assert memory["unknown"] == redis["unknown"] == {"error": "Unknown action: bogus"}
+    # An empty queue is an answer, not a bare None; refusals carry status error.
+    assert memory["empty"]["empty"] is True and redis["empty"]["empty"] is True
+    assert memory["empty"]["id"] is None and redis["empty"]["id"] is None
+    assert memory["missing"] == redis["missing"] == {
+        "status": "error", "error": "job_not_found", "job_id": "job_nope"}
+    assert memory["unknown"]["status"] == redis["unknown"]["status"] == "error"
+    assert memory["unknown"]["error"] == redis["unknown"]["error"] == "Unknown action: bogus"

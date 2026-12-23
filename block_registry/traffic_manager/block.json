@@ -10,7 +10,7 @@
   "description": "Governance layer between block-to-block calls",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "a8ac6153d38388e2d1b43ef426536abdbc820d89b5cc896fe187e6214f3f29ad",
+    "block.json": "ea23fc59a9a641e59f86a9495943587369dbe5bfd477b5373a52e7d14ddb437e",
     "block.py": "7077019e0de8bb5692d4f7663bde75843f74df95347af284ae024e607af61c62"
   },
   "execution": {
@@ -26,57 +26,21 @@
       "type": "json"
     },
     {
-      "default": [
-        "zvec",
-        "pdf",
-        "construction"
+      "default": "route",
+      "description": "What the block does; one of: route, check_limit, check_circuit, reset_circuit, get_stats; take no input payload: get_stats",
+      "input_free": [
+        "get_stats"
       ],
-      "description": "Configuration parameter: heavy_blocks",
-      "name": "heavy_blocks",
+      "name": "operation",
+      "options": [
+        "route",
+        "check_limit",
+        "check_circuit",
+        "reset_circuit",
+        "get_stats"
+      ],
       "required": false,
-      "type": "array"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: rate_limit_enabled",
-      "name": "rate_limit_enabled",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: circuit_breaker_enabled",
-      "name": "circuit_breaker_enabled",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: queue_enabled",
-      "name": "queue_enabled",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": 1000,
-      "description": "Configuration parameter: default_quota",
-      "name": "default_quota",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 5,
-      "description": "Configuration parameter: circuit_threshold",
-      "name": "circuit_threshold",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 60,
-      "description": "Configuration parameter: circuit_timeout",
-      "name": "circuit_timeout",
-      "required": false,
-      "type": "number"
+      "type": "string"
     }
   ],
   "layer": 1,
@@ -84,12 +48,18 @@
   "never": [],
   "outputs": [
     {
+      "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "failover",
+      "queue",
+      "rate_limiter"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -114,7 +84,7 @@
     "failover",
     "queue"
   ],
-  "signature": "UqAcZoS7TmNsHw/dE78TvdIazDIYIzx1LuaKGdvOsw1teWTeD3dJmFv60mKuDu3pXdmE8t/1Dbe1Cof3yi0ZBg==",
+  "signature": "pGxmMxrznEryeeszdY7EVBVw6CEpAJ1u6yFTTRR74ezPWG6Od6D3f+XceJvCGQg8rgod4L1k+c/t+MPzd1vyBw==",
   "tags": [
     "security",
     "governance",
@@ -129,39 +99,16 @@
       "widget": "json"
     },
     {
-      "label": "Heavy Blocks",
-      "name": "heavy_blocks",
-      "widget": "json"
-    },
-    {
-      "label": "Rate Limit Enabled",
-      "name": "rate_limit_enabled",
-      "widget": "toggle"
-    },
-    {
-      "label": "Circuit Breaker Enabled",
-      "name": "circuit_breaker_enabled",
-      "widget": "toggle"
-    },
-    {
-      "label": "Queue Enabled",
-      "name": "queue_enabled",
-      "widget": "toggle"
-    },
-    {
-      "label": "Default Quota",
-      "name": "default_quota",
-      "widget": "number"
-    },
-    {
-      "label": "Circuit Threshold",
-      "name": "circuit_threshold",
-      "widget": "number"
-    },
-    {
-      "label": "Circuit Timeout",
-      "name": "circuit_timeout",
-      "widget": "number"
+      "label": "Operation",
+      "name": "operation",
+      "options": [
+        "route",
+        "check_limit",
+        "check_circuit",
+        "reset_circuit",
+        "get_stats"
+      ],
+      "widget": "select"
     }
   ],
   "version": "1.0.0",

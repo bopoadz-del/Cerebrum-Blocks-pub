@@ -23,6 +23,11 @@ from threading import Lock
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.universal_base import UniversalBlock
+from app.core.http_errors import UNAVAILABLE
+
+import logging
+
+logger = logging.getLogger(__name__)
 
 _MAX_IMAGE_BYTES = 15 * 1024 * 1024  # 15 MB — generous for local processing
 
@@ -50,6 +55,21 @@ async def _download_to_temp(url: str) -> str:
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as f:
         f.write(resp.content)
         return f.name
+
+
+def _not_an_image(file_path: str) -> Optional[str]:
+    """None when PIL can identify the file's bytes as an image, else why not."""
+    from PIL import Image
+
+    from app.core.file_crypto import open_plaintext
+
+    try:
+        with open_plaintext(file_path) as plain_path:
+            with Image.open(plain_path) as img:
+                img.verify()
+    except Exception:
+        return "Not an image: the file's content is not an image format PIL can read"
+    return None
 
 
 def _pil_metadata(file_path: str) -> Dict:
@@ -110,8 +130,9 @@ def _tesseract_ocr(file_path: str) -> Tuple[str, float]:
             confs = [int(c) for c in data.get("conf", []) if str(c).isdigit() and int(c) >= 0]
             if confs:
                 confidence = sum(confs) / len(confs) / 100.0
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("image: tesseract word confidences unavailable, confidence left 0.0: %s: %s",
+                           type(e).__name__, e)
 
     return text, confidence
 
@@ -131,11 +152,9 @@ def _yolo_available() -> bool:
     from its own CDN (not Hugging Face), so callers can rely on
     ``available()`` to gate the operation without separately checking
     for the weights file."""
-    try:
-        import ultralytics  # noqa: F401
-        return True
-    except ImportError:
-        return False
+    import importlib.util
+
+    return importlib.util.find_spec("ultralytics") is not None
 
 
 def _get_yolo_model(model_name: Optional[str] = None):
@@ -246,25 +265,50 @@ class ImageBlock(UniversalBlock):
         ],
     }
 
+    OPERATIONS = ("analyze", "construction", "metadata", "extract_text",
+                  "detect_objects", "detect", "detection")
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        operation = params.get("operation", "analyze")
+        operation = params.get("operation") or params.get("action")
+        if operation is None and isinstance(input_data, dict):
+            operation = input_data.get("operation")
+        operation = operation or "analyze"
+        if operation not in self.OPERATIONS:
+            return {"status": "error", "operation": operation,
+                    "error": f"Unknown operation: {operation}. Use: {', '.join(self.OPERATIONS)}"}
+        conf = params.get("conf_threshold", 0.25)
+        if isinstance(conf, bool) or not isinstance(conf, (int, float)) or not 0 < conf <= 1:
+            return {"status": "error", "operation": operation,
+                    "error": "conf_threshold must be a number in (0, 1]"}
 
         file_path, tmp_path = await self._resolve_source(input_data)
         if isinstance(file_path, dict):
             return file_path  # error dict
 
         try:
+            if not isinstance(file_path, str):
+                return {"status": "error", "operation": operation,
+                        "error": f"file_path must be a string (got {type(file_path).__name__})"}
+            if not os.path.isfile(file_path):
+                return {"status": "error", "operation": operation, "error": f"File not found: {file_path}"}
             file_size = os.path.getsize(file_path)
             if file_size > _MAX_IMAGE_BYTES:
                 return {"status": "error", "error": f"Image too large (max {_MAX_IMAGE_BYTES // (1024*1024)} MB)"}
+            problem = _not_an_image(file_path)
+            if problem:
+                return {"status": "error", "operation": operation, "error": problem}
 
             if operation == "metadata":
                 meta = _pil_metadata(file_path)
                 return {"status": "success", "operation": "metadata", "provider": "pil", **meta}
 
             if operation == "extract_text":
-                text, confidence = _tesseract_ocr(file_path)
+                try:
+                    text, confidence = _tesseract_ocr(file_path)
+                except Exception as e:
+                    return {"status": "error", "operation": operation, "provider": "tesseract",
+                            "error": f"Tesseract OCR unavailable: {type(e).__name__}: {e}"}
                 if not text:
                     return {
                         "status": "success",
@@ -290,18 +334,20 @@ class ImageBlock(UniversalBlock):
             # trace.
             if operation in ("detect_objects", "detect", "detection"):
                 if not _yolo_available():
+                    # Detection was the whole request: no detector, no answer
+                    # -- never an empty list that reads as "nothing found".
                     return {
-                        "status": "success",
+                        "status": "error",
                         "operation": operation,
                         "provider": "yolo",
                         "available": False,
-                        "detections": [],
-                        "note": (
+                        "error_kind": UNAVAILABLE,
+                        "error": (
                             "Object detection unavailable: ultralytics not installed. "
                             "Install with `pip install -r requirements-cv.txt`."
                         ),
                     }
-                conf = float(params.get("conf_threshold", 0.25))
+                conf = float(conf)
                 try:
                     detections = _yolo_detect(file_path, conf_threshold=conf)
                 except Exception as e:

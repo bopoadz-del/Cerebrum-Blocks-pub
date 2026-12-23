@@ -48,6 +48,7 @@
     "app/core/confidence.py",
     "app/core/schema_registry.py",
     "app/core/domain_block_v2.py",
+    "app/core/document_facts.py",
     "app/core/metric_utils.py",
     "app/core/typed_block.py",
     "app/core/universal_base.py",
@@ -83,6 +84,10 @@
     {
       "src": "app/core/domain_block_v2.py",
       "dest": "app/core/domain_block_v2.py"
+    },
+    {
+      "src": "app/core/document_facts.py",
+      "dest": "app/core/document_facts.py"
     },
     {
       "src": "app/core/metric_utils.py",

@@ -4,7 +4,7 @@
   "description": "Retail document analysis with typed input/output \u2014 deterministic regex + math (entities, metrics, compliance flags, risk scores). No LLM, no external APIs.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "19d3d165c0b9dd7544ed92b730a1d79f85181f1b757b5f135a87761c4d80d85e",
+    "block.json": "1c1f9cabd2ca6101a6075d72ff6e51c9841d929f54ee820417f46c6eb8a43870",
     "block.py": "cf19f240b66e1e7e7331977bc8e25b7705ed372f5ff567314592e0a86bae7bbb"
   },
   "execution": {
@@ -14,8 +14,98 @@
   "id": "retail_v2",
   "inputs": [
     {
-      "description": "Document text (TextContent) to analyse for retail entities, metrics, compliance flags and risk scores",
+      "description": "Document text to analyse; a TextContent object ({\"text\": ...}) is also accepted, or pass 'text' on its own",
       "name": "input",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Document text to analyse",
+      "name": "text",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: analysis_type",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: aov",
+      "name": "aov",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: cart_abandonment",
+      "name": "cart_abandonment",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: confidence_threshold",
+      "name": "confidence_threshold",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: conversion_rate",
+      "name": "conversion_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: custom_rules",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: document_type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: gross_margin",
+      "name": "gross_margin",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: include_raw",
+      "name": "include_raw",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Per-call option read by the block: inventory_turnover",
+      "name": "inventory_turnover",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: return_rate",
+      "name": "return_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: rules",
+      "name": "rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: sell_through_rate",
+      "name": "sell_through_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: shrinkage",
+      "name": "shrinkage",
       "required": false,
       "type": "json"
     }
@@ -23,12 +113,86 @@
   "layer": 3,
   "name": "Retail V2",
   "never": [],
-  "outputs": {
-    "result": {
-      "description": "RetailAnalysis: entities, metrics, compliance flags, risk scores",
+  "outputs": [
+    {
+      "description": "Document Type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Entities",
+      "name": "entities",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Metrics",
+      "name": "metrics",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Financials",
+      "name": "financials",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Compliance Flags",
+      "name": "compliance_flags",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Risk Scores",
+      "name": "risk_scores",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Key Figures",
+      "name": "key_figures",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Identifiers",
+      "name": "identifiers",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Parties",
+      "name": "parties",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Conclusion",
+      "name": "conclusion",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Confidence",
+      "name": "confidence",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Raw Text",
+      "name": "raw_text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
       "type": "json"
     }
-  },
+  ],
   "permissions": {
     "blocks": [],
     "filesystem": false,
@@ -37,7 +201,8 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "8v7udpP7TStrh7P9ACHubSV9QBxnGCesneHXtZjJsgko1AVCPGg/lkNcgaKlHXPQAvrDkSZJil0WCnmhHV46Bg==",
+  "requires": [],
+  "signature": "wf7TonJQq9DDgpsxoiQp6ejkIMManbiSF7pU8Gf9FLKO/BAZPVZr/v2s5DyJhYEbMIPU4DT8vVXmQlByMtNBAg==",
   "tags": [
     "domain",
     "retail",
@@ -46,6 +211,88 @@
     "deterministic"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Document text to analyse",
+      "name": "input",
+      "widget": "textarea"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Analysis Type",
+      "name": "analysis_type",
+      "widget": "text"
+    },
+    {
+      "label": "Aov",
+      "name": "aov",
+      "widget": "json"
+    },
+    {
+      "label": "Cart Abandonment",
+      "name": "cart_abandonment",
+      "widget": "json"
+    },
+    {
+      "label": "Confidence Threshold",
+      "name": "confidence_threshold",
+      "widget": "number"
+    },
+    {
+      "label": "Conversion Rate",
+      "name": "conversion_rate",
+      "widget": "json"
+    },
+    {
+      "label": "Custom Rules",
+      "name": "custom_rules",
+      "widget": "json"
+    },
+    {
+      "label": "Document Type",
+      "name": "document_type",
+      "widget": "text"
+    },
+    {
+      "label": "Gross Margin",
+      "name": "gross_margin",
+      "widget": "json"
+    },
+    {
+      "label": "Include Raw",
+      "name": "include_raw",
+      "widget": "toggle"
+    },
+    {
+      "label": "Inventory Turnover",
+      "name": "inventory_turnover",
+      "widget": "json"
+    },
+    {
+      "label": "Return Rate",
+      "name": "return_rate",
+      "widget": "json"
+    },
+    {
+      "label": "Rules",
+      "name": "rules",
+      "widget": "json"
+    },
+    {
+      "label": "Sell Through Rate",
+      "name": "sell_through_rate",
+      "widget": "json"
+    },
+    {
+      "label": "Shrinkage",
+      "name": "shrinkage",
+      "widget": "json"
+    }
+  ],
   "version": "2.0",
   "writes": []
 }

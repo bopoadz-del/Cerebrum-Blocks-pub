@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "Natural-language access to the construction knowledge base.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "d8dae2564265766855bd96d06b439a4c6b726982255a05199ae887c144f37f18",
     "block.py": "3793e4b84eba79b79b41df51c8a3eb22c2e50fdc00c0cdcc4231d7b100a1c20c"
   },
@@ -25,7 +26,7 @@
       "scope": "local"
     }
   ],
-  "signature": "U3EdaRq481KOURY9JWT8X6b6AuAz1VeUWCAAO37jXkwDRj7IKwOfq9f4DxQksDb0vOQAU427wjbu25rbsbikBw==",
+  "signature": "k9M6tHLJ6pOrmjK0tyRK7J1BQAMyiPVQU/SDnx/EqnwCBsMIdhdsKvZW5uHO1dB6kGe3ge2rpodCNm3hNXSrDQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": [

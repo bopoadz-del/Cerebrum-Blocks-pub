@@ -10,7 +10,7 @@
   "description": "",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "2b64fafb6dc5f53491461e88c7c18bacb195ae4bd1beaf7e997db7c008d96eff",
+    "block.json": "1ff9d2d06a0f1f05e472dec6d046bf270d077031de8351d58bf865f92dece05e",
     "block.py": "8b121df4483e1dbdd29a9bd9d137a29e7d2c3e0fd27947f3d8bd3352a0585401"
   },
   "execution": {
@@ -27,7 +27,14 @@
     },
     {
       "default": "record_call",
-      "description": "Action",
+      "description": "What the block does; one of: record_call, leaderboard, provider_status, recommend, health_report, predictive_failover, add_provider; take no input payload: leaderboard, provider_status, recommend, health_report, predictive_failover",
+      "input_free": [
+        "leaderboard",
+        "provider_status",
+        "recommend",
+        "health_report",
+        "predictive_failover"
+      ],
       "name": "action",
       "options": [
         "record_call",
@@ -35,31 +42,29 @@
         "provider_status",
         "recommend",
         "health_report",
-        "predictive_failover"
+        "predictive_failover",
+        "add_provider"
       ],
       "required": false,
       "type": "string"
     },
     {
-      "default": [
-        "deepseek",
-        "anthropic"
-      ],
-      "description": "Track Providers",
+      "default": [],
+      "description": "Per-call override of the block setting 'track_providers'",
       "name": "track_providers",
       "required": false,
       "type": "json"
     },
     {
       "default": 100,
-      "description": "Window Size",
+      "description": "Per-call override of the block setting 'window_size'",
       "name": "window_size",
       "required": false,
       "type": "number"
     },
     {
       "default": 0.3,
-      "description": "Prediction Threshold",
+      "description": "Per-call override of the block setting 'prediction_threshold'",
       "name": "prediction_threshold",
       "required": false,
       "type": "number"
@@ -72,11 +77,15 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "config",
+      "memory"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -100,7 +109,7 @@
     "config",
     "memory"
   ],
-  "signature": "8rPDU0J5FjSRlmzicqfTFkThjQOpUc+Q3KGwQYi4t1X01jJN9T6aXhXJ019exmO6pYU9h4tH7BIyYsudES0oDA==",
+  "signature": "Gz3bPH7SENeAYZ/dBvNWaQnuLJXfmivBG+V21ExgrrmreAJmSaTPknb8vHyANXAgGUBqznuSCSezfLZ5WlOyAQ==",
   "tags": [
     "monitoring",
     "observability",
@@ -122,7 +131,8 @@
         "provider_status",
         "recommend",
         "health_report",
-        "predictive_failover"
+        "predictive_failover",
+        "add_provider"
       ],
       "widget": "select"
     },

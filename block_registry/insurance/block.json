@@ -2,7 +2,9 @@
   "acceptance": [],
   "description": "Insurance domain container adapter.",
   "digests": {
-    "block.json": "e497e9cc83777ccf176e2875ea01bf4e31e31b061fb1ee82874e0367587c6311"
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "e497e9cc83777ccf176e2875ea01bf4e31e31b061fb1ee82874e0367587c6311",
+    "block.py": "03849eef20865950b42319dda523c6359643e0305c3bba452b70e0e1a2050d6e"
   },
   "id": "insurance",
   "name": "Insurance Container",
@@ -24,7 +26,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "T6y+XrK5DF2hJAlQJKtydkCkAEcLOj11aD8eIKOeRe+HwJq7tEc5Q58+lKTWrUP9E7AGQHiN9Iw8RB9I6z/gCA==",
+  "signature": "VthBHYEwvUrx8GXXauyH1JgtJB08TCj8rBDqEvrZflZ4sxb7Oz/+iKVvYKwmLGPl6cFbngRaw2uE0iVCQtILAw==",
   "tags": [
     "domain",
     "container",

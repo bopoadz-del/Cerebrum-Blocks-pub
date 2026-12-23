@@ -36,10 +36,12 @@ class ChatBlock(TypedBlock):
     requires = []
 
     default_config = {
-        "default_provider": "kimi",
         "max_tokens": 2048,
         "temperature": 0.7,
     }
+    call_config_keys = ("max_tokens", "temperature")
+    #: Input fields that carry the user's prompt, in precedence order.
+    PROMPT_FIELDS = ("text", "message", "prompt", "content", "extracted_text")
 
     accepted_input_types = ["Text", "TextContent", "ChatMessage"]
     produced_output_types = ["Text", "TextContent", "ChatMessage"]
@@ -79,20 +81,55 @@ class ChatBlock(TypedBlock):
         ],
     }
 
+    @staticmethod
+    def _refuse(message: str) -> Dict[str, Any]:
+        return {"status": "error", "error": message}
+
+    def _prompt(self, input_data: Any):
+        """(prompt, problem). A prompt field that is present must be text."""
+        if isinstance(input_data, str):
+            return input_data, None
+        if not isinstance(input_data, dict):
+            return None, (
+                f"input must be text or an object with a 'text' prompt "
+                f"(got {type(input_data).__name__})"
+            )
+        for field in self.PROMPT_FIELDS:
+            if field in input_data and input_data[field] is not None:
+                value = input_data[field]
+                if not isinstance(value, str):
+                    return None, f"'{field}' must be a string (got {type(value).__name__})"
+                return value, None
+        # A chained block's structured output with no prompt field is passed
+        # on as its JSON text; an object with nothing in it is no prompt.
+        payload = {k: v for k, v in input_data.items()
+                   if k not in ("max_tokens", "temperature", "stream", "model",
+                                "system_prompt", "system_prompt_file", "use_rag",
+                                "project_id", "rag_k", "action")}
+        if not payload:
+            return None, "chat requires a prompt in 'text'"
+        if set(payload) in ({"data"}, {"items"}):
+            # The input adapter's wrapping of a bare number/boolean/list.
+            raw = payload.get("data", payload.get("items"))
+            return None, (
+                "input must be text or an object with a 'text' prompt "
+                f"(got {type(raw).__name__})"
+            )
+        return str(payload), None
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        if isinstance(input_data, dict):
-            message = (
-                input_data.get("text")
-                or input_data.get("content")
-                or input_data.get("extracted_text")
-                or str(input_data)
-            )
-        else:
-            message = str(input_data)
+        message, problem = self._prompt(input_data)
+        if problem:
+            return self._refuse(problem)
 
         max_tokens = params.get("max_tokens", self.config.get("max_tokens", 2048))
         temperature = params.get("temperature", self.config.get("temperature", 0.7))
+        if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
+            return self._refuse("max_tokens must be a positive integer")
+        if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) \
+                or not 0 <= temperature <= 2:
+            return self._refuse("temperature must be a number between 0 and 2")
         stream = params.get("stream", False)
         model = params.get("model")  # None -> use Kimi default from llm_config
 

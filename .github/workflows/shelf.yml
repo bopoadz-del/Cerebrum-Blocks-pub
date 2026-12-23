@@ -1,0 +1,65 @@
+name: Shelf check
+
+# The Store is a shelf of blocks, kits, containers and packs. Nothing here runs
+# as a platform, so a pull request is held only to what a shelf needs: no secret
+# in a file, every card whole and signed, every block closed over files the
+# Store ships, and the tests of what changed. Whether a block is good is its
+# certificate's to say, never this workflow's.
+#
+# The platform's own checks (ci.yml, docker-publish.yml, lane2-conformance.yml,
+# neutral-platform.yml, deploy-aws.yml) are kept and started by hand.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shelf:
+    name: Shelf check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ENV: test
+      CEREBRUM_VIRGIN: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: No secrets
+        run: python scripts/scan_secrets.py
+
+      - name: Every card is whole and signed
+        run: |
+          grep -E '^(cryptography|httpx|aiohttp|pydantic|pytest|pytest-asyncio)==' requirements.txt | xargs pip install -q
+          python scripts/shelf_check.py cards
+
+      - name: Every certificate stands with its item and still holds
+        run: python scripts/certificates.py check
+
+      - name: Every block is closed over files the Store ships
+        run: python -m pytest -q --noconftest tests/test_block_import_closure.py
+
+      - name: Find the tests of what changed
+        id: changed
+        run: python scripts/shelf_check.py tests --base "origin/${{ github.base_ref || 'main' }}" > "$RUNNER_TEMP/tests.txt" && cat "$RUNNER_TEMP/tests.txt" && echo "count=$(wc -l < "$RUNNER_TEMP/tests.txt")" >> "$GITHUB_OUTPUT"
+
+      - name: Tests of what changed
+        if: steps.changed.outputs.count != '0'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr poppler-utils libgl1 libglib2.0-0 libmagic1
+          pip install -q -r requirements.txt pytest-timeout==2.4.0
+          xargs -a "$RUNNER_TEMP/tests.txt" python -m pytest -q --timeout=90 --timeout-method=thread

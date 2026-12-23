@@ -2,6 +2,7 @@
   "acceptance": [],
   "description": "Fail-closed multi-tenant RBAC (<private-repo> port): permission checks with tenant and project visibility. No DB \u2014 in-process role store.",
   "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "b8059bdaabe2ea65c22fb3357868df4730f606eca0083e3e648a24b11e178869",
     "block.py": "9ff7dfeb0c6738073531507bf904ec2cb5456c075cd7aa1fd203e9a75aa18d3d"
   },
@@ -16,7 +17,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "/K3PQHi2fyc1oIJ/j5wh9gaIsmTPnAPQRirbU9emJh9RODDpH9+FklwInMH9I6F11Fys7CwKlZQbPRzn3eL6Bg==",
+  "signature": "wQm2Rd0fdfOtuuWQcbsSMzeu1DQVlN15OyTk8dyn3ceYXktEZSPEWb70idpEthN+bwnnz3XMrKjGukq6R0TqDA==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

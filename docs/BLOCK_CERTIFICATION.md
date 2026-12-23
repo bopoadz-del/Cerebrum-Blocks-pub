@@ -30,7 +30,7 @@ gut proves nothing about the block's payloads.
 
 ## Registry
 
-`block_certifications.json` is the source of truth: `module`, `class`,
+`control_delete_gate.json` is the source of truth: `module`, `class`,
 `method`, `tests`, `fixture`, `certified`, `include_in_ci`.
 
 - `include_in_ci: true` entries run on every CI push via
@@ -42,7 +42,7 @@ gut proves nothing about the block's payloads.
 ## Certifying a new block
 
 1. Ensure the block has payload-asserting tests (not shape-only).
-2. Add an entry to `block_certifications.json` with its real fixture.
+2. Add an entry to `control_delete_gate.json` with its real fixture.
 3. `python scripts/certify_block.py --block <id>` — fix until PASS.
 4. Set `include_in_ci: true` once green.
 

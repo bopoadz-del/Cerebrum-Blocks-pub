@@ -15,16 +15,122 @@
   "description": "Hotel domain analysis: keyword-based document-type detection across 8 hotel document types with ADR/RevPAR/GOPPAR/risk extraction.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "fe3e11eb4d37b0cf3140cb1f7a3c182621225c96463c6752fb66a19dcb2251f8",
+    "block.json": "c751faaa2ea9c6b51db7e570480d775fb5e8bc6ecfc407f822a6e8406cfed421",
     "block.py": "e9f8b5bdcd7791ddb6f55fa72135985b3e0f4eb2064640d48a53455973bcb28e"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/hotel_v2:latest",
+    "type": "docker"
   },
   "id": "hotel_v2",
   "inputs": [
     {
-      "description": "Document text to analyze",
-      "name": "text",
+      "description": "Document text to analyse; a TextContent object ({\"text\": ...}) is also accepted, or pass 'text' on its own",
+      "name": "input",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Document text to analyse",
+      "name": "text",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: analysis_type",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: cancellations",
+      "name": "cancellations",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: confidence_threshold",
+      "name": "confidence_threshold",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: custom_rules",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: document_type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: gross_profit",
+      "name": "gross_profit",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: include_raw",
+      "name": "include_raw",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Per-call option read by the block: no_shows",
+      "name": "no_shows",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: room_revenue",
+      "name": "room_revenue",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: rooms_sold",
+      "name": "rooms_sold",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: rules",
+      "name": "rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: total_arrivals",
+      "name": "total_arrivals",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: total_bookings",
+      "name": "total_bookings",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: total_revenue",
+      "name": "total_revenue",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: total_rooms",
+      "name": "total_rooms",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: walk_ins",
+      "name": "walk_ins",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -32,8 +138,81 @@
   "never": [],
   "outputs": [
     {
-      "description": "Capability result",
-      "name": "result",
+      "description": "Document Type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Entities",
+      "name": "entities",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Metrics",
+      "name": "metrics",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Financials",
+      "name": "financials",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Compliance Flags",
+      "name": "compliance_flags",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Risk Scores",
+      "name": "risk_scores",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Key Figures",
+      "name": "key_figures",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Identifiers",
+      "name": "identifiers",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Parties",
+      "name": "parties",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Conclusion",
+      "name": "conclusion",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Confidence",
+      "name": "confidence",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Raw Text",
+      "name": "raw_text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
       "type": "json"
     }
   ],
@@ -51,14 +230,106 @@
     }
   ],
   "requires": [],
-  "signature": "dhJp0Lcp0NV8NHvlwuDj0UQdmnvZk/2n/bHUHfBOgkzdU8DCqCAkeKzqAL6QFb5H1oUH77D+jhB8MDeK+ytZAA==",
+  "signature": "rD+a/QAPIYZeSWro90p1BJzt24jJ6Pm/gWS3LzEZu1/pNDeoCj5MR+hCgGg85mfYwErPSpa/HPmUvrRZbKkqAA==",
   "tags": [
     "domain",
     "vertical",
     "hotel"
   ],
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "ui_schema": [
+    {
+      "label": "Document text to analyse",
+      "name": "input",
+      "widget": "textarea"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Analysis Type",
+      "name": "analysis_type",
+      "widget": "text"
+    },
+    {
+      "label": "Cancellations",
+      "name": "cancellations",
+      "widget": "json"
+    },
+    {
+      "label": "Confidence Threshold",
+      "name": "confidence_threshold",
+      "widget": "number"
+    },
+    {
+      "label": "Custom Rules",
+      "name": "custom_rules",
+      "widget": "json"
+    },
+    {
+      "label": "Document Type",
+      "name": "document_type",
+      "widget": "text"
+    },
+    {
+      "label": "Gross Profit",
+      "name": "gross_profit",
+      "widget": "json"
+    },
+    {
+      "label": "Include Raw",
+      "name": "include_raw",
+      "widget": "toggle"
+    },
+    {
+      "label": "No Shows",
+      "name": "no_shows",
+      "widget": "json"
+    },
+    {
+      "label": "Room Revenue",
+      "name": "room_revenue",
+      "widget": "json"
+    },
+    {
+      "label": "Rooms Sold",
+      "name": "rooms_sold",
+      "widget": "json"
+    },
+    {
+      "label": "Rules",
+      "name": "rules",
+      "widget": "json"
+    },
+    {
+      "label": "Total Arrivals",
+      "name": "total_arrivals",
+      "widget": "json"
+    },
+    {
+      "label": "Total Bookings",
+      "name": "total_bookings",
+      "widget": "json"
+    },
+    {
+      "label": "Total Revenue",
+      "name": "total_revenue",
+      "widget": "json"
+    },
+    {
+      "label": "Total Rooms",
+      "name": "total_rooms",
+      "widget": "json"
+    },
+    {
+      "label": "Walk Ins",
+      "name": "walk_ins",
+      "widget": "json"
+    }
+  ],
+  "version": "2.0",
   "writes": [
     {
       "kind": "caller",

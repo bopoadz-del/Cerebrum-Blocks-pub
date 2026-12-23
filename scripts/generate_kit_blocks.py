@@ -15,7 +15,7 @@ seventeen times:
 The block id is `<kit>_kit`, deliberately NOT `<kit>_reasoning`: five kits already
 publish a `<kit>_reasoning` block built on a hand-written gate, three of them
 signed. The declarative kit is ADDED beside them, never over them.
-  block_certifications.json                    entry against `process`
+  control_delete_gate.json                    entry against `process`
 
 Idempotent, and it never overwrites a signature: `block.json` keeps any
 `signature` and `digests` already present, because re-signing on every run would
@@ -36,7 +36,7 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BLOCKS = ROOT / "app" / "blocks"
 REGISTRY = ROOT / "block_registry"
-CERTS = ROOT / "block_certifications.json"
+CERTS = ROOT / "control_delete_gate.json"
 REFERENCE_DOCKERFILE = REGISTRY / "datacentre_kit" / "Dockerfile"
 
 ADAPTER = '''#!/usr/bin/env python3

@@ -61,11 +61,8 @@ def permission_errors(text: str, job: str = "deploy") -> list:
 def trigger_errors(text: str) -> list:
     on = _load(text).get("on")
     errs = []
-    if not isinstance(on, dict) or set(on) != {"push", "workflow_dispatch"}:
+    if not isinstance(on, dict) or set(on) != {"workflow_dispatch"}:
         errs.append(f"triggers {sorted(on) if isinstance(on, dict) else on!r}")
-        return errs
-    if on["push"] != {"branches": ["main"]}:
-        errs.append(f"push filter {on['push']!r}")
     return errs
 
 
@@ -95,7 +92,7 @@ def test_deploy_permissions_are_exactly_job_scoped_least_privilege():
     assert permission_errors(_wf()) == []
 
 
-def test_deploy_triggers_are_exactly_push_main_and_dispatch():
+def test_a_deploy_is_started_by_hand_only():
     assert trigger_errors(_wf()) == []
 
 
@@ -188,10 +185,10 @@ def test_permission_detector_two_inputs(text, n_errors):
 @pytest.mark.parametrize(
     "text, n_errors",
     [
-        ("on:\n  push:\n    branches: [main]\n  workflow_dispatch:\n", 0),
+        ("on:\n  workflow_dispatch:\n", 0),
+        ("on:\n  push:\n    branches: [main]\n  workflow_dispatch:\n", 1),
         ("on:\n  push:\n    branches: [main]\n  workflow_dispatch:\n  pull_request_target:\n", 1),
         ("on:\n  push:\n    branches: [main]\n  workflow_dispatch:\n  pull_request:\n", 1),
-        ("on:\n  push:\n    branches: [main, dev]\n  workflow_dispatch:\n", 1),
     ],
 )
 def test_trigger_detector_two_inputs(text, n_errors):
@@ -237,15 +234,15 @@ def test_arn_detector_reads_a_regional_arn(region):
     assert account_id_literals(f'R = "arn:aws:ecr:{region}:{acct}:repository/x"\n', False) == [acct]
 
 
-@pytest.mark.parametrize(  # D7: a wrong trigger set reports only the trigger error
+@pytest.mark.parametrize(  # D7: a wrong trigger set is named whole
     "text, errs",
     [
-        ("on:\n  workflow_dispatch:\n", ["triggers ['workflow_dispatch']"]),
+        ("on:\n  push:\n    branches: [main]\n", ["triggers ['push']"]),
         (
             "on:\n  push:\n    branches: [dev]\n  workflow_dispatch:\n  pull_request:\n",
             ["triggers ['pull_request', 'push', 'workflow_dispatch']"],
         ),
     ],
 )
-def test_trigger_detector_wrong_set_stops_before_push_filter(text, errs):
+def test_trigger_detector_names_the_wrong_set(text, errs):
     assert trigger_errors(text) == errs

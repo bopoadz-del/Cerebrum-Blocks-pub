@@ -3,14 +3,127 @@
   "author": "Cerebrum Team",
   "description": "Typed financial document analysis for statements, audit reports, KYC/AML, formulas, regulatory flags, and risk scoring.",
   "digests": {
-    "block.json": "cfacc14494e88b0d992f80cbdd093578128e2c4bb197e2c88182d4a415a2dbcd",
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "1be0db2ea9d5a39fffae5de460b7352d40bc512bfc9ac6e7066dc715d8b8b326",
     "block.py": "c96ee4f46335315ef8b4074fae7c290801efb685ad117bec6cd9ed8527e0c419"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/finance_v2:latest",
+    "type": "docker"
   },
   "id": "finance_v2",
   "inputs": [
     {
-      "description": "Finance document payload",
+      "description": "Document text to analyse; a TextContent object ({\"text\": ...}) is also accepted, or pass 'text' on its own",
       "name": "input",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Document text to analyse",
+      "name": "text",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: K",
+      "name": "K",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: S",
+      "name": "S",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: T",
+      "name": "T",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: analysis_type",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: cash_flows",
+      "name": "cash_flows",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: confidence_level",
+      "name": "confidence_level",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: confidence_threshold",
+      "name": "confidence_threshold",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: custom_rules",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: discount_rate",
+      "name": "discount_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: document_type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: include_raw",
+      "name": "include_raw",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Per-call option read by the block: option_type",
+      "name": "option_type",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: r",
+      "name": "r",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: returns",
+      "name": "returns",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: risk_free_rate",
+      "name": "risk_free_rate",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Per-call option read by the block: rules",
+      "name": "rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Per-call option read by the block: sigma",
+      "name": "sigma",
       "required": false,
       "type": "json"
     }
@@ -20,8 +133,87 @@
   "never": [],
   "outputs": [
     {
-      "description": "Typed finance analysis",
-      "name": "result",
+      "description": "Document Type",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Entities",
+      "name": "entities",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Financials",
+      "name": "financials",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Formulas",
+      "name": "formulas",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Regulatory Flags",
+      "name": "regulatory_flags",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Risk Scores",
+      "name": "risk_scores",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Metrics",
+      "name": "metrics",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Key Figures",
+      "name": "key_figures",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Identifiers",
+      "name": "identifiers",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Parties",
+      "name": "parties",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Conclusion",
+      "name": "conclusion",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Confidence",
+      "name": "confidence",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Raw Text",
+      "name": "raw_text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Metadata",
+      "name": "metadata",
+      "required": false,
       "type": "json"
     }
   ],
@@ -49,7 +241,8 @@
       "scope": "runtime"
     }
   ],
-  "signature": "WGmlzeAP71TiIQkttCbRSac3pYQ7d2HbWX9I8rFtnW/NsqhN9qOnI5rafd0LHm2At14FMIyfwZtrs4ErII56BQ==",
+  "requires": [],
+  "signature": "gi86O1oKIkbFvZZc+Grvvp0McRr7eO9PetXha54eudbw6jXJnIB2O3GsGH7s9ML0YUmpTVlEv8wBLub0N8s/Aw==",
   "tags": [
     "domain",
     "finance",
@@ -58,7 +251,104 @@
     "deterministic"
   ],
   "trust_tier": "platform",
-  "version": "2.0.0",
+  "ui_schema": [
+    {
+      "label": "Document text to analyse",
+      "name": "input",
+      "widget": "textarea"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "K",
+      "name": "K",
+      "widget": "json"
+    },
+    {
+      "label": "S",
+      "name": "S",
+      "widget": "json"
+    },
+    {
+      "label": "T",
+      "name": "T",
+      "widget": "json"
+    },
+    {
+      "label": "Analysis Type",
+      "name": "analysis_type",
+      "widget": "text"
+    },
+    {
+      "label": "Cash Flows",
+      "name": "cash_flows",
+      "widget": "json"
+    },
+    {
+      "label": "Confidence Level",
+      "name": "confidence_level",
+      "widget": "json"
+    },
+    {
+      "label": "Confidence Threshold",
+      "name": "confidence_threshold",
+      "widget": "number"
+    },
+    {
+      "label": "Custom Rules",
+      "name": "custom_rules",
+      "widget": "json"
+    },
+    {
+      "label": "Discount Rate",
+      "name": "discount_rate",
+      "widget": "json"
+    },
+    {
+      "label": "Document Type",
+      "name": "document_type",
+      "widget": "text"
+    },
+    {
+      "label": "Include Raw",
+      "name": "include_raw",
+      "widget": "toggle"
+    },
+    {
+      "label": "Option Type",
+      "name": "option_type",
+      "widget": "json"
+    },
+    {
+      "label": "R",
+      "name": "r",
+      "widget": "json"
+    },
+    {
+      "label": "Returns",
+      "name": "returns",
+      "widget": "json"
+    },
+    {
+      "label": "Risk Free Rate",
+      "name": "risk_free_rate",
+      "widget": "json"
+    },
+    {
+      "label": "Rules",
+      "name": "rules",
+      "widget": "json"
+    },
+    {
+      "label": "Sigma",
+      "name": "sigma",
+      "widget": "json"
+    }
+  ],
+  "version": "2.0",
   "writes": [
     {
       "kind": "caller",
