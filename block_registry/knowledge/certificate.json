@@ -1,0 +1,45 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "689c0c5b5379e9b2f3451e63123e53dd82b3d6b2f4d126541a9e83eb8fdce40b",
+  "files": [
+    "app/blocks/knowledge.py",
+    "app/core/__init__.py",
+    "app/core/answer_contract.py",
+    "app/core/http_errors.py",
+    "app/core/llm_config.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "block_registry/knowledge/block.py"
+  ],
+  "graded_at": "2026-12-23T10:58:36Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "knowledge",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "ask/answer needs the Kimi LLM provider — not_run (needs account)"
+  ],
+  "needs_account": [
+    "OPENROUTER_API_KEY",
+    "VECTOR_DB_URL"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "ask/answer needs the Kimi LLM provider — not_run (needs account)"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}
