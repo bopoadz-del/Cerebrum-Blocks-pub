@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from app.core.universal_base import UniversalBlock
@@ -20,13 +22,29 @@ from app.core.http_errors import UNAVAILABLE
 
 logger = logging.getLogger("cerebrum.blocks.procore_cde_client")
 
+#: What each action needs beside its name.
+_NEEDS = {
+    "list_documents": ("project_id",),
+    "get_document": ("project_id", "document_id"),
+    "list_mail": ("project_id",),
+    "download_document": ("project_id", "document_id"),
+    "post_mail": ("project_id",),
+    "post_rfi": ("project_id",),
+}
+
+
+def _bad_id(name: str, value: Any) -> Optional[Dict]:
+    """A refusal when the id is missing or no id. It stands in the address, so it holds no other sign."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return {"status": "error", "error": "%s is required" % name}
+    if isinstance(value, bool) or not isinstance(value, (str, int)) or not re.fullmatch(r"[A-Za-z0-9_-]+", str(value)):
+        return {"status": "error", "error": "%s must be an id of letters and digits, not %r" % (name, value)}
+    return None
+
 
 def _as_list(payload: Any) -> Optional[List]:
-    if isinstance(payload, list):
-        return payload
-    if isinstance(payload, dict) and isinstance(payload.get("data"), list):
-        return payload["data"]
-    return None
+    rows = payload.get("data") if isinstance(payload, dict) else payload
+    return rows if isinstance(rows, list) and all(isinstance(row, dict) for row in rows) else None
 
 
 class ProcoreCdeClientBlock(UniversalBlock):
@@ -60,6 +78,9 @@ class ProcoreCdeClientBlock(UniversalBlock):
             with urlopen(req, timeout=10) as resp:
                 raw = resp.read()
                 status = int(resp.status)
+        except HTTPError as exc:
+            logger.warning("procore GET refused url=%s status=%s", url, exc.code)
+            return int(exc.code), {"error": type(exc).__name__}
         except Exception as exc:
             logger.warning("procore GET failed url=%s error=%s", url, exc)
             return 0, {"error": type(exc).__name__}
@@ -69,13 +90,18 @@ class ProcoreCdeClientBlock(UniversalBlock):
             logger.warning("procore body was not json url=%s error=%s", url, exc)
             return status, {"error": "not_json"}
 
-    def _guard(self):
+    def _guard(self, **ids: Any):
+        """Bad ids first: they are wrong whether or not the account is set up."""
+        for name, value in ids.items():
+            refused = _bad_id(name, value)
+            if refused:
+                return refused
         if not self.configured():
             return {"status": "error", "error": "procore not configured", "error_kind": UNAVAILABLE}
         return None
 
     def list_documents(self, project_id: str) -> Dict:
-        denied = self._guard()
+        denied = self._guard(project_id=project_id)
         if denied:
             return denied
         path = "/rest/v1.0/projects/%s/documents" % project_id
@@ -86,7 +112,7 @@ class ProcoreCdeClientBlock(UniversalBlock):
         return {"status": "ok", "documents": [self._document(item) for item in rows], "path": path}
 
     def get_document(self, project_id: str, document_id: str) -> Dict:
-        denied = self._guard()
+        denied = self._guard(project_id=project_id, document_id=document_id)
         if denied:
             return denied
         path = "/rest/v1.0/projects/%s/documents/%s" % (project_id, document_id)
@@ -98,7 +124,7 @@ class ProcoreCdeClientBlock(UniversalBlock):
         return {"status": "ok", "document": doc}
 
     def list_mail(self, project_id: str) -> Dict:
-        denied = self._guard()
+        denied = self._guard(project_id=project_id)
         if denied:
             return denied
         path = "/rest/v1.0/projects/%s/rfis" % project_id
@@ -109,7 +135,7 @@ class ProcoreCdeClientBlock(UniversalBlock):
         return {"status": "ok", "mail": [self._mail(item) for item in rows], "path": path}
 
     def download_document(self, project_id: str, document_id: str) -> Dict:
-        denied = self._guard()
+        denied = self._guard(project_id=project_id, document_id=document_id)
         if denied:
             return denied
         return {
@@ -139,17 +165,24 @@ class ProcoreCdeClientBlock(UniversalBlock):
         }
 
     async def process(self, input_data, params=None):
-        data = input_data or {}
+        data, refusal = self.input_object(input_data, "give {'action': ..., 'project_id': ...}")
+        if refusal:
+            return {"status": "error", "error": refusal}
         action = (params or {}).get("action") or data.get("action")
-        project_id = str(data.get("project_id") or "")
+        if not isinstance(action, str) or action not in _NEEDS:
+            asked = "action is required" if not action else "Unknown action: %s" % (action,)
+            return {"status": "error", "error": "%s. Use: %s" % (asked, ", ".join(_NEEDS))}
+        for name in _NEEDS[action]:
+            refused = _bad_id(name, data.get(name))
+            if refused:
+                return refused
+        project_id, document_id = str(data["project_id"]), str(data.get("document_id"))
         if action == "list_documents":
             return self.list_documents(project_id)
         if action == "get_document":
-            return self.get_document(project_id, str(data.get("document_id") or ""))
+            return self.get_document(project_id, document_id)
         if action == "list_mail":
             return self.list_mail(project_id)
         if action == "download_document":
-            return self.download_document(project_id, str(data.get("document_id") or ""))
-        if action in ("post_mail", "post_rfi"):
-            return self.post_mail(project_id, data.get("draft") or {})
-        return {"status": "error", "error": "Unknown action: %s" % action}
+            return self.download_document(project_id, document_id)
+        return self.post_mail(project_id, data.get("draft") or {})
