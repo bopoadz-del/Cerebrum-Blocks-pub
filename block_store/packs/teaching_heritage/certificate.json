@@ -21,7 +21,8 @@
   "limits": [
     "no answer of a real model was tried (the chain uses a stand-in model)",
     "worked-example numbers are declared made-up/illustrative; no live building figures are asserted",
-    "refuses_bad_input is enforced by the kernel_harness loader (load_knowledge), which every pack shares, not by pack-specific code"
+    "refuses_bad_input is enforced by the kernel_harness loader (load_knowledge), which every pack shares, not by pack-specific code",
+    "fabric_retained_pct gives a negative share, not a refusal, when more is entered as removed than there was (80 less 90 gives -12.5 %), and no method says so"
   ],
   "needs_account": [],
   "packages": [],
@@ -30,8 +31,8 @@
   "tested_by": "NWIRE",
   "testing": {
     "not_covered": [],
-    "passed": 9,
-    "ran": 9
+    "passed": 16,
+    "ran": 16
   },
   "verdict": "pass_with_limits"
 }

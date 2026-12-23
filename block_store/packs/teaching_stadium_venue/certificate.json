@@ -19,7 +19,8 @@
   "kind": "pack",
   "level": "pilot",
   "limits": [
-    "no answer of a real model was tried — every ask used a scripted model stand-in installed on the kernel_harness router"
+    "no answer of a real model was tried — every ask used a scripted model stand-in installed on the kernel_harness router",
+    "the old rule that a safety-critical figure names the kind of venue, the governing body and the operating phase is taught whole only in the capacity, entry and exit, rigging and reuse methods: the pitch and lighting methods do not ask for the kind of venue, and the live-systems method (cameras, emergency messages) asks for none of the three"
   ],
   "needs_account": [],
   "packages": [],
@@ -28,8 +29,8 @@
   "tested_by": "NWIRE",
   "testing": {
     "not_covered": [],
-    "passed": 14,
-    "ran": 14
+    "passed": 21,
+    "ran": 21
   },
   "verdict": "pass_with_limits"
 }

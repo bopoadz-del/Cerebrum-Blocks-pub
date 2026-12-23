@@ -21,7 +21,8 @@
   "limits": [
     "no answer of a real model was tried (the chain uses a stand-in model)",
     "worked-example numbers are declared made-up/illustrative; band ranges (e.g. 0.02-1.5 gpm/ft2, 4 h) are labelled working/reading checks, not standards, matching the coded layer",
-    "refuses_bad_input is enforced by the kernel_harness loader (load_knowledge), which every pack shares, not by pack-specific code"
+    "refuses_bad_input is enforced by the kernel_harness loader (load_knowledge), which every pack shares, not by pack-specific code",
+    "elapsed_minutes gives a negative number, not a refusal, when a midnight between the two times is left out (21:00 to 00:20 gives -1240, not 200), and no method says so: a negative age would pass the 15-minute check as fresh"
   ],
   "needs_account": [],
   "packages": [],
@@ -30,8 +31,8 @@
   "tested_by": "NWIRE",
   "testing": {
     "not_covered": [],
-    "passed": 9,
-    "ran": 9
+    "passed": 16,
+    "ran": 16
   },
   "verdict": "pass_with_limits"
 }

@@ -19,7 +19,8 @@
   "kind": "pack",
   "level": "pilot",
   "limits": [
-    "no answer of a real model was tried — every ask used a scripted model stand-in installed on the kernel_harness router"
+    "no answer of a real model was tried — every ask used a scripted model stand-in installed on the kernel_harness router",
+    "weld_share and tool_time_ratio give more than the whole, not a refusal, when the part is larger than the total (60 of 50 welds gives 1.2), and no method says so"
   ],
   "needs_account": [],
   "packages": [],
@@ -28,8 +29,8 @@
   "tested_by": "NWIRE",
   "testing": {
     "not_covered": [],
-    "passed": 13,
-    "ran": 13
+    "passed": 20,
+    "ran": 20
   },
   "verdict": "pass_with_limits"
 }

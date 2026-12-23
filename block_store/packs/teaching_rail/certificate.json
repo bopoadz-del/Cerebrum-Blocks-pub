@@ -20,7 +20,9 @@
   "level": "pilot",
   "limits": [
     "no answer of a real model was tried — every ask used a scripted model stand-in installed on the kernel_harness router",
-    "old rail layer's three flag-severity numeric sanity bands (speed 0-125 mph, SFT -10..60 degC, face pressure 0-10 bar) are not restated as numbers; they are flag-only, new to the old gate, and are real figures the pack excludes by design — the unit-transposition intent behind them is taught and the harness enforces units on every call_formula"
+    "old rail layer's three flag-severity numeric sanity bands (speed 0-125 mph, SFT -10..60 degC, face pressure 0-10 bar) are not restated as numbers; they are flag-only, new to the old gate, and are real figures the pack excludes by design — the unit-transposition intent behind them is taught and the harness enforces units on every call_formula",
+    "reading_age_min gives a negative number, not a refusal, when a midnight between the two times is left out (21:00 to 00:20 gives -1240, not 200), and no method says so: a negative age would pass the one-hour check as live",
+    "effective_possession_pct and cost_per_effective_hour give negative figures, not a refusal, when more hours are lost than the possession has (9 of 8 gives -12.5 % and -10000 an hour), and no method says so"
   ],
   "needs_account": [],
   "packages": [],
@@ -29,8 +31,8 @@
   "tested_by": "NWIRE",
   "testing": {
     "not_covered": [],
-    "passed": 18,
-    "ran": 18
+    "passed": 25,
+    "ran": 25
   },
   "verdict": "pass_with_limits"
 }
