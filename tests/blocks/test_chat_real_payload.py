@@ -222,23 +222,27 @@ async def test_provider_http_error_is_reported_through_the_offline_template(
 
     result = await ChatBlock().process({"text": "ping"}, {})
 
-    assert result["status"] == "success", "chat must never go dark"
+    # No completion was produced, so chat reports unavailable rather than
+    # dressing the offline notice up as a success. The notice is in `detail`.
+    assert result["status"] == "error"
+    assert result["error_kind"] == "unavailable"
     assert result["provider"] == "offline_template"
     assert result["model"] == "template:v1"
     assert "HTTP 503" in result["primary_error"]
     assert "upstream capacity exceeded" in result["primary_error"]
-    assert "**Chat is running in offline mode.**" in result["text"]
-    assert "> ping" in result["text"]
+    assert "**Chat is running in offline mode.**" in result["detail"]
+    assert "> ping" in result["detail"]
 
 
 async def test_no_key_names_the_env_var_that_would_restore_chat(offline_env):
     result = await ChatBlock().process({"text": "estimate the rebar tonnage"}, {})
 
-    assert result["status"] == "success"
+    assert result["status"] == "error"
+    assert result["error_kind"] == "unavailable"
     assert result["provider"] == "offline_template"
     assert result["primary_error"] == "MOONSHOT_API_KEY not configured"
-    assert "Set `KIMI_API_KEY` (or `MOONSHOT_API_KEY`) in `.env`." in result["text"]
-    assert "> estimate the rebar tonnage" in result["text"]
+    assert "Set `KIMI_API_KEY` (or `MOONSHOT_API_KEY`) in `.env`." in result["detail"]
+    assert "> estimate the rebar tonnage" in result["detail"]
 
 
 async def test_offline_template_truncates_the_echoed_message_at_240_chars(offline_env):
@@ -246,8 +250,8 @@ async def test_offline_template_truncates_the_echoed_message_at_240_chars(offlin
     result = await ChatBlock().process({"text": message}, {})
 
     assert result["provider"] == "offline_template"
-    assert "> " + "A" * 237 + "...\n" in result["text"]
-    assert "A" * 238 not in result["text"], "message echoed past the 240-char cap"
+    assert "> " + "A" * 237 + "...\n" in result["detail"]
+    assert "A" * 238 not in result["detail"], "message echoed past the 240-char cap"
 
 
 async def test_blank_message_is_refused_not_echoed(offline_env):
