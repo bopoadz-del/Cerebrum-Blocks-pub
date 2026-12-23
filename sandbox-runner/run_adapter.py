@@ -16,6 +16,7 @@ the envelope stays ``success: true`` with the error inside ``output``.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import json
 import sys
@@ -43,7 +44,9 @@ def main() -> None:
     if not isinstance(payload, dict):
         payload = {"input": payload}
     try:
-        result = _load_run(adapter_path)(**payload)
+        # what a block prints is not part of the answer on stdout
+        with contextlib.redirect_stdout(sys.stderr):
+            result = _load_run(adapter_path)(**payload)
         envelope = {"success": True, "output": result}
     except Exception as exc:  # noqa: BLE001 — an adapter error is a result, not a crash
         envelope = {"success": True, "output": {"status": "error", "error": str(exc)}}

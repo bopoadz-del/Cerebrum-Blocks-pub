@@ -26,6 +26,7 @@ class WhatsappWebhookBlock(UniversalBlock):
     layer = 5
     tags: ClassVar = ["whatsapp", "webhook", "messaging"]
     requires: ClassVar = []
+    server_words: ClassVar = ()  # a word it does not know is refused, the server's too
     default_config: ClassVar = {}  # the settings of kwhatsapp by name, and "file"; without them, the environment's
 
     ui_schema: ClassVar = {

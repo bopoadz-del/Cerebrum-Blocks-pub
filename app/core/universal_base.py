@@ -162,6 +162,12 @@ class UniversalBlock(ABC):
     #: URL, a data directory, PHI redaction) are deployment configuration and
     #: must never be caller-settable.
     call_config_keys: tuple = ()
+    #: Which of the words the Store's server adds to every call (``tenant_id``,
+    #: ``user_id``, ``_namespace``) this block is given. None is all of them,
+    #: so that a block which reads one always sees the server's. A block that
+    #: refuses a word it does not know lists here the ones it takes: ``()``
+    #: when it takes none. See app/core/trust_scope.py.
+    server_words: Optional[Tuple[str, ...]] = None
     author: str = ""
     
     # UI Schema - Auto-configures Universal UI Shell (frontend)

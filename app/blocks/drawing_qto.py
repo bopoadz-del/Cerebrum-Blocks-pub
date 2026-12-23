@@ -27,6 +27,7 @@ class DrawingQTOBlock(UniversalBlock):
     layer = 3
     tags = ["domain", "construction", "drawing", "qto", "dxf", "pdf", "quantities"]
     requires = []
+    server_words = ()  # a word it does not know is refused, the server's too
 
     default_config = {"unit_scale": 1.0, "area_layer_filter": [], "min_area_m2": 0.01}
 

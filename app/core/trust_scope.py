@@ -59,14 +59,20 @@ def enforce_trust_scope(
     input_data: Any,
     params: Optional[Dict[str, Any]],
     auth: Dict[str, Any],
+    words: Optional[Tuple[str, ...]] = None,
 ) -> Tuple[Any, Dict[str, Any], list]:
     """Return (input, params, warnings) with scope enforced.
 
     Reserved scope keys are stripped from caller input/params and replaced by
     the server-derived scope so blocks that read ``tenant_id``/``user_id``
     get the platform's truth, never the caller's claim.
+
+    ``words`` are the words of the scope that the block takes (its class's
+    ``server_words``); None is all of them. A block that refuses a word it
+    does not know is not given the others. The caller's own are stripped
+    either way.
     """
-    scope = server_scope(auth)
+    scope = {k: v for k, v in server_scope(auth).items() if words is None or k in words}
     warnings: list = []
 
     clean_params, w = _strip(dict(params or {}))

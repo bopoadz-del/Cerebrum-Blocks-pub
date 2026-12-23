@@ -16,6 +16,7 @@ class SapOdataConnectorBlock(UniversalBlock):
     layer = 2
     tags: ClassVar = ["connector", "sap", "odata", "erp", "finance"]
     requires: ClassVar = []
+    server_words: ClassVar = ()  # a word it does not know is refused, the server's too
     default_config: ClassVar = {}  # the settings of kodata by name in small letters; without one, the environment's
 
     ui_schema: ClassVar = {

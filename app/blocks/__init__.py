@@ -110,6 +110,15 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "medical_ehr_connector": ("app.blocks.medical_ehr_connector", "MedicalEHRConnectorBlock"),
     "construction_advisor": ("app.blocks.construction_advisor", "ConstructionAdvisorBlock"),
     "historical_benchmark": ("app.blocks.historical_benchmark", "HistoricalBenchmarkBlock"),
+    # historical_benchmark's record keeps its samples in it: a server only finds a sibling that is listed here
+    "learning_engine": ("app.blocks.learning_engine", "LearningEngineBlock"),
+    # no kit declares these, so without an entry nobody could reach their Store class
+    "audit_chain": ("app.blocks.audit_chain", "AuditChainBlock"),
+    "multi_tenant_rbac": ("app.blocks.multi_tenant_rbac", "MultiTenantRbacBlock"),
+    "procore_cde_client": ("app.blocks.procore_cde_client", "ProcoreCdeClientBlock"),
+    "user_auth": ("app.blocks.user_auth", "UserAuthBlock"),
+    "vdc_bcf_export": ("app.blocks.vdc_bcf_export", "VdcBcfExportBlock"),
+    "vdc_clash_detection": ("app.blocks.vdc_clash_detection", "VdcClashDetectionBlock"),
     "mcp_adapter": ("app.blocks.mcp_adapter", "MCPAdapterBlock"),
     "geometry_engine": ("app.blocks.geometry_engine", "GeometryEngineBlock"),
     "clearance_rules": ("app.blocks.clearance_rules", "ClearanceRulesBlock"),

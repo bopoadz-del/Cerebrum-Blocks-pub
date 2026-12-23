@@ -20,6 +20,7 @@ class DatabaseBlock(UniversalBlock):
     """Tables in a SQLite file or PostgreSQL: make, save, read, change, remove, count and add up."""
     name = "database"
     version = "2.0.0"
+    server_words: ClassVar = ()  # a word it does not know is refused, the server's too
     requires: ClassVar = ["config"]
     layer = 0  # Infrastructure layer
     tags: ClassVar = ["infrastructure", "database", "storage"]

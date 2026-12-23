@@ -21,6 +21,7 @@ class UserAuthBlock(UniversalBlock):
     name = "user_auth"
     version = "2.0.0"
     classification = "verified_executable"
+    server_words: ClassVar = ()  # a word it does not know is refused, the server's too
     requires: ClassVar = []
     layer = 1
     tags: ClassVar = ["auth", "jwt", "totp"]

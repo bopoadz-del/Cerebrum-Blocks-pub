@@ -24,6 +24,7 @@ class PrimaveraBlock(UniversalBlock):
     layer = 3
     tags: ClassVar[list[str]] = ["domain", "construction", "schedule", "primavera", "xer", "cpm"]
     requires: ClassVar[list[str]] = []
+    server_words: ClassVar[tuple[str, ...]] = ()  # a word it does not know is refused, the server's too
 
     default_config: ClassVar[dict[str, Any]] = {}
 

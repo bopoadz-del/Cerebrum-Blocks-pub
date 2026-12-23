@@ -6,8 +6,9 @@ object and decides whether a block is safe to run in-process.
 
 from __future__ import annotations
 
+import ast
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
@@ -25,6 +26,76 @@ PRIVILEGED_MODULES: Set[str] = {
     "sys",
     "importlib",
 }
+
+
+def sys_only_finds_own_folder(tree: ast.AST) -> bool:
+    """True when all an adapter does with ``sys`` is put a folder found from its own ``__file__`` on ``sys.path``.
+
+    A block that carries its code in a folder beside ``block.py`` needs that
+    much to be loaded from wherever a product puts it, and it is no privilege.
+    Any other use of ``sys``, another name for it, or a path that does not come
+    from ``__file__`` is one. Read from the source, so the answer does not
+    rest on what the card says of itself.
+    """
+    own = {"__file__"}
+
+    def comes_from_file(node: ast.AST) -> bool:
+        names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
+        texts = [n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+        return bool(names & own) and names <= own | {"Path", "str"} and not any(".." in t or t[:1] in "/\\" or ":" in t for t in texts)
+
+    nodes = list(ast.walk(tree))
+    elsewhere = {n.arg for n in nodes if isinstance(n, ast.arg)} | {n.name for n in nodes if isinstance(n, ast.ExceptHandler) and n.name}
+    elsewhere |= {n.name for n in nodes if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    for node in nodes:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                if (getattr(node, "module", None), alias.name, alias.asname) != ("pathlib", "Path", None):
+                    elsewhere.add(alias.asname or alias.name)
+    stored = {n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    if {"__file__", "Path", "str", "sys"} & (stored | elsewhere - {"sys"}):
+        return False
+    for _ in range(3):  # a name made from a name made from __file__
+        bound: Dict[str, List[bool]] = {name: [False] for name in elsewhere}
+        counted: Set[int] = set()
+        for node in nodes:
+            if isinstance(node, ast.Assign):
+                pairs = [(target, comes_from_file(node.value)) for target in node.targets]
+            elif isinstance(node, (ast.For, ast.AsyncFor)):
+                parts = node.iter.elts if isinstance(node.iter, (ast.Tuple, ast.List)) else [node.iter]
+                pairs = [(node.target, bool(parts) and all(comes_from_file(p) for p in parts))]
+            elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)) and node.value is not None:
+                pairs = [(node.target, isinstance(node, ast.AnnAssign) and comes_from_file(node.value))]
+            else:
+                continue
+            for target, fine in pairs:
+                for name in ast.walk(target):
+                    if isinstance(name, ast.Name):
+                        counted.add(id(name))
+                        bound.setdefault(name.id, []).append(fine)
+        for node in nodes:  # bound in any other way: with, a comprehension, a match
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and id(node) not in counted:
+                bound.setdefault(node.id, []).append(False)
+        own |= {name for name, fine in bound.items() if all(fine)}
+
+    allowed: Set[int] = set()
+    seen = False
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] == "sys":
+                    if alias.name != "sys" or alias.asname:
+                        return False
+                    seen = True
+        elif isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "sys":
+            return False
+        elif isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], (ast.In, ast.NotIn)):
+            allowed.add(id(node.comparators[0]))
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("insert", "append")
+                and node.args and not node.keywords and comes_from_file(node.args[-1])):
+            allowed.add(id(node.func.value))
+    paths = {id(n.value) for n in nodes if isinstance(n, ast.Attribute) and n.attr == "path" and id(n) in allowed}
+    return seen and all(id(n) in paths for n in nodes if isinstance(n, ast.Name) and n.id == "sys")
 
 
 @dataclass(frozen=True)
@@ -117,7 +188,9 @@ class BlockCapabilities:
         """Load capabilities from ``block_registry/<name>/block.json``.
 
         Returns a default (safe) capability object if the manifest is missing
-        or unreadable.
+        or unreadable. A card names ``sys`` when its adapter imports it; when
+        all that is for is to find the block's own folder it is no privilege
+        and is left out here.
         """
         if registry_root is None:
             registry_root = Path(__file__).resolve().parents[2] / "block_registry"
@@ -128,4 +201,12 @@ class BlockCapabilities:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             return cls()
-        return cls.from_manifest(manifest)
+        caps = cls.from_manifest(manifest)
+        if "sys" in caps.imports:
+            try:
+                tree = ast.parse((manifest_path.parent / "block.py").read_text(encoding="utf-8"))
+            except (OSError, SyntaxError, ValueError):
+                return caps
+            if sys_only_finds_own_folder(tree):
+                caps = replace(caps, imports=[name for name in caps.imports if name != "sys"])
+        return caps
