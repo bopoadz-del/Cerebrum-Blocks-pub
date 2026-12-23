@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "2cac73b7cbd25f7db8776b7b2b45871def883c7272543df3baf2f7e0a6e82bd7",
-    "block.py": "713698d7188d375c5c13d7fbd6e1af8b38845e7934b05a11318709a640c53c0b",
-    "certificate.json": "abd7b856340df92b6222fbbccf1029656804175b8cbcad6c2bdd2ecca6ca8cfc"
+    "block.py": "713698d7188d375c5c13d7fbd6e1af8b38845e7934b05a11318709a640c53c0b"
   },
   "id": "audit_fail_closed",
   "inputs": [
@@ -59,7 +58,7 @@
     }
   ],
   "requires": [],
-  "signature": "oJi+oBju4KZnyiOrOYFeLW4ZhNfJ+xEJBXy5yco2kX5QrfizspnWe/lx3QKcsS4NbaFQRSkvAleEmPjeHb8lDw==",
+  "signature": "9CfssdLbZNUlpn+gZBAtPdTO1vRrGGQqfcIdghrveR0HpmJJ98oZIo/qPxLZeexdVAqhv0uqfchp3s7Y1mKACQ==",
   "tags": [
     "security",
     "audit",

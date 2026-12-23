@@ -11,8 +11,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "251ce5f7c822ecc02c2f083cee2d4f31c0feb32fb533a4d4cd330486a64b57b7",
-    "block.py": "2b4f4b839737ed43372c02b961c3777082e81b436c620ce1adaa0989bfe1deb0",
-    "certificate.json": "0748729259fc161967222fbb369b4d425a47645377ddcf636904eec18b63d9b6"
+    "block.py": "2b4f4b839737ed43372c02b961c3777082e81b436c620ce1adaa0989bfe1deb0"
   },
   "id": "governance_gate",
   "inputs": [
@@ -53,7 +52,7 @@
     }
   ],
   "requires": [],
-  "signature": "UL0CO5U4DgpkaDnsUDW5frXjA29sYtWX35LcQiKUK7E9gsGr6/9gcu+ETrWThmaw7o+1GdRRkRUHNdKPZqcfDg==",
+  "signature": "Xfj5H5/20iGUVExtAXI7NoaprKt7CmxzZQPo3MioD+qeyA8CT8vwZ8RUK5N35745wkvqjqI2nKC3WP181bkmAA==",
   "tags": [
     "governance",
     "approval",

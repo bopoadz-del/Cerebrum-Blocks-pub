@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "0de0edbd6e68381cc740cf6ef68cda77992cdd8d23ff2bcd6b225555a86b9b89",
-    "block.py": "718afc70dbc1abdd62194dc553cbe0a2428c72036a80ae89036578f781f4a570",
-    "certificate.json": "2826cf46469ef6681b78bd35f28b0d142dda9f14b74c202dd8d3df130bb5bddd"
+    "block.py": "718afc70dbc1abdd62194dc553cbe0a2428c72036a80ae89036578f781f4a570"
   },
   "id": "guest_rfm_segmentation",
   "inputs": [
@@ -56,7 +55,7 @@
     }
   ],
   "requires": [],
-  "signature": "Hh+U3CjlhevG+/NIHq6F9CLgU1SA6d3fsl41IhP0BYtM1AHglHm8PMqIiV1UtLfLaZp9odqhFG9z74TlUg97DA==",
+  "signature": "m3YWR2SIOBQb5l1qEHVyMdIIWiZbAlmawdTHF5LJQiiUwUdy3+jS//iYN05g8lXQQztG0lrBb9JCdxdeQbIOAw==",
   "tags": [
     "hotel",
     "crm",

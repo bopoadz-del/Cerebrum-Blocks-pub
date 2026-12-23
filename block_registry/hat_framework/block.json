@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "4c0fdc6832fb22840ddd889d3ce8f0265e2bcc50aa35868381583cebc155ec61",
-    "block.py": "aaa367c4056eb72afd92b00fb1cc979ed38d24ee3365640472f924ced839a915",
-    "certificate.json": "8e9470baf6c5beb839b649d699c461caa4d7980f0dff695c40f18a354435bed8"
+    "block.py": "aaa367c4056eb72afd92b00fb1cc979ed38d24ee3365640472f924ced839a915"
   },
   "id": "hat_framework",
   "inputs": [
@@ -59,7 +58,7 @@
     }
   ],
   "requires": [],
-  "signature": "S0J/BgovIA24yfvzf/reQGvkCWl+brQQ6mmGp8jHFkxvZ3LdlhXYUj1I2ET5wCeHs3pCHq+Mmupv3gjZ/E3BBw==",
+  "signature": "5Qvse/uFoj4bFK6r6xkG7JziWaJpMoONB8vk3g5aSXZytWerIMxc0/hG+lLz2t4Q+IDytpKaHgUxuTWLvf34Bg==",
   "tags": [
     "agent",
     "hat",

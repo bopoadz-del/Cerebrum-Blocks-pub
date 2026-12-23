@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "1ca4b01f520270b8b2a954cf11a43f512652e89fcfa67b7613adc190e41dcbb3",
-    "block.py": "0f28173dd0d583b0651b6a4b8d95c8250dc2500149d84fc724554d96f664efc5",
-    "certificate.json": "52d7a3baac75032a1e2477e70201562489b7507146e7ae6df49c1047e1a9ac62"
+    "block.py": "0f28173dd0d583b0651b6a4b8d95c8250dc2500149d84fc724554d96f664efc5"
   },
   "id": "answer_quality_scorer",
   "inputs": [
@@ -57,7 +56,7 @@
     }
   ],
   "requires": [],
-  "signature": "LVBhR79s5MmkJP2Whw88+7t/rt0juoXL8Y670GK1kWbMIBEh5Cdo1uaWnndBOTMo73TkeoESpQFvgaxOSUz+BQ==",
+  "signature": "PAbrkz1SQZblgq1tosizs7XZVtPj2vVhnPzL6UYWqqGD1PqbsMu+PJI/8ic5YctsKfUTMNByx9vNZgmKC/wzBQ==",
   "tags": [
     "eval",
     "quality",

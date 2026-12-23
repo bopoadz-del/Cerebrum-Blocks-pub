@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "f96c1915cfafbc62827d49ff8edfea088a3cfe16f82619ad12db166e46f8a182",
-    "block.py": "efec66f18ba44dbdbe640f4f9ac558e730fe92c8fca19abd70c6389f6b9f4f8a",
-    "certificate.json": "6107a77cf55aefdcb49af030fe59beaa7c978c8294cf6ab0a1d24ad205eb2bfd"
+    "block.py": "efec66f18ba44dbdbe640f4f9ac558e730fe92c8fca19abd70c6389f6b9f4f8a"
   },
   "id": "prediction_accuracy_tracker",
   "inputs": [
@@ -57,7 +56,7 @@
     }
   ],
   "requires": [],
-  "signature": "syEmPhIwOyB+JWmfhR02h8amxyzxtbvGuszwuaKIEldkj/osPfGlum9AR/UWDAm+5pzVSBzO9jWXfIDDald8CA==",
+  "signature": "jlk+RsjkpK4wt3BtIvrKnhQajleVW5sDgbkhNAZqKtOcvAAAXKCqqSToWl4tg+M4zCvnlJPhlHthzKCZc3fPDA==",
   "tags": [
     "finance",
     "analytics",

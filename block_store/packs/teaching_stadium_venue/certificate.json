@@ -1,9 +1,10 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "2eb22fba37bab5b48ba23ec26a8d15bb7af0e22e32f2dc12898798efbefa00e0",
+  "content_hash": "abc25849dbcd4d562c0dc51f672331ec6ccbead226b6ee0aa1d2424e3dda3c9d",
   "files": [
-    "block_store/kits/universal_kernel/wave1/audit_evidence/__init__.py",
-    "block_store/kits/universal_kernel/wave1/audit_evidence/code.py"
+    "block_store/packs/teaching_stadium_venue/README.md",
+    "block_store/packs/teaching_stadium_venue/manifest.json",
+    "block_store/packs/teaching_stadium_venue/teaching.json"
   ],
   "graded_at": "2026-12-23",
   "graded_by": "NWIRE",
@@ -14,10 +15,12 @@
     "refuses_bad_input": "pass",
     "runs_outside_the_store": "pass"
   },
-  "id": "audit_evidence",
-  "kind": "kernel",
+  "id": "teaching_stadium_venue",
+  "kind": "pack",
   "level": "pilot",
-  "limits": [],
+  "limits": [
+    "no answer of a real model was tried — every ask used a scripted model stand-in installed on the kernel_harness router"
+  ],
   "needs_account": [],
   "packages": [],
   "reason": "",
@@ -25,8 +28,8 @@
   "tested_by": "NWIRE",
   "testing": {
     "not_covered": [],
-    "passed": 10,
-    "ran": 10
+    "passed": 21,
+    "ran": 21
   },
-  "verdict": "pass"
+  "verdict": "pass_with_limits"
 }

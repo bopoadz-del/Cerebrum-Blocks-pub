@@ -21,8 +21,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "7ae6320a42cf1b8c78335dac8d8b63ab9d37a74709d21ef090378820927e1eec",
-    "block.py": "9e9a711086e68109aa4d0fc3884caf6d310d08f8cd8889c27e23e6a9260fcf89",
-    "certificate.json": "f826c8ed3b1f38040f435cebf5409eb9a7e31662871625d784f9b3de5706697c"
+    "block.py": "9e9a711086e68109aa4d0fc3884caf6d310d08f8cd8889c27e23e6a9260fcf89"
   },
   "id": "hospitality_connectors",
   "inputs": [
@@ -65,7 +64,7 @@
     }
   ],
   "requires": [],
-  "signature": "jTkn2tSL3tzPeb640H5qaz/XnFQPthIqE5vA1DXYa8M4FJAxOhLDVLwodsrw8ZH32OJD3HnEyDwweFvMYoe0Cw==",
+  "signature": "g9KKx2aqGMPobZIJoXCDr/PggS4CVBCVnT3B4lKJiLoBxdhnU/tZKqwKjpZNpSKRv9mo1l0sIYpi4iPh0isIBA==",
   "tags": [
     "connector",
     "hotel",

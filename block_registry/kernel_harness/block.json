@@ -13,7 +13,6 @@
     "Dockerfile": "80b9a0bb64faa7566958592e7684c5c926214fdfddacdd447b320317154e79d1",
     "block.json": "57b55fcf55bdefa77c7a1868b404dbbed60c7149f9ef03c2772e8251d5913cdd",
     "block.py": "1b7cf4074a2a2a9360e1ec3dc3a4d89cd392c35fd968ad27bb0149fc4fb4ce12",
-    "certificate.json": "827174e1cfe60adea51a6af7a406822b457be40b1dc134ff0351b139c042fc90",
     "kharness/LICENSE": "252880ccae4b547907accd5bc2ab7c9200ada46900af0f48efefe8e6e8361c6d",
     "kharness/__init__.py": "5baf2ec0e1f9ceb9653f5adff4575e14f2863d7abe5e36e44b90f69889c779f1",
     "kharness/__main__.py": "df5b935df54295758d38e19c962313a7e844c97f34d8bad346b9ed223147532c",
@@ -172,7 +171,7 @@
     }
   ],
   "requires": [],
-  "signature": "SF76EniLdGUnNgqMEpiqrPv8X5OmZAKkzKc63Lyk0o5QHpdex52PDuK4ANpgPlrcQc2q+upm9C5EQ6iH58uJCA==",
+  "signature": "AGiHRn6whEI3yhzFZc0OPIT50rPW4gCsU418GQdsPtE1YXfLwdckBS2cCmvbyBTiTGsMufzanSP+Go+YRPdZDA==",
   "tags": [
     "ai",
     "assistant",
