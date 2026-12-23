@@ -371,22 +371,113 @@ def test_the_parser_never_puts_the_planned_start_for_the_data_date(tmp_path):
     assert parse(tmp_path, xer({"A": {"days": 5}}))["schedule_data"]["project"]["data_date"] == "2026-03-02"
 
 
+# ---------- what an activity can slip ----------
+def floats(out):
+    return {a["id"]: a["total_float"] for a in out["activities"]}
+
+
+@pytest.mark.parametrize("tasks,links,floats_by_hand,path,finish", [
+    # A of 10 days ends the project; B of 2 is tied to its start and may slip eight
+    ({"A": 10, "B": 2}, [("A", "B", "SS", 0)], {"A": 0, "B": 8}, ["A"], 10),
+    # S, then A; B of 4 starts a day after A: it ends on day 7 of 12
+    ({"S": 2, "A": 10, "B": 4}, [("S", "A", "FS", 0), ("A", "B", "SS", 1)], {"S": 0, "A": 0, "B": 5}, ["S", "A"], 12),
+    # two follow A, both by its start, and one of them ends it all with A
+    ({"A": 6, "B": 1, "C": 4}, [("A", "B", "SS", 0), ("A", "C", "SS", 2)], {"A": 0, "B": 5, "C": 0}, ["A", "C"], 6),
+    # B may end as soon as A has started
+    ({"A": 9, "B": 3}, [("A", "B", "SF", 1)], {"A": 0, "B": 6}, ["A"], 9),
+    # B starts four days before A ends, and is short: A still ends it
+    ({"A": 9, "B": 2}, [("A", "B", "FS", -4)], {"A": 0, "B": 2}, ["A"], 9),
+    ({"A": 5, "B": 5}, [("A", "B", "FF", -3)], {"A": 0, "B": 0}, ["A", "B"], 5),
+])
+def test_what_ends_the_project_is_critical_whatever_follows_its_start(tmp_path, tasks, links, floats_by_hand, path, finish):
+    content = xer({i: {"days": d} for i, d in tasks.items()}, links)
+    given = [{"id": i, "duration": d, "predecessors": [{"id": b, "type": k, "lag": n} for b, a, k, n in links if a == i]} for i, d in tasks.items()]
+    out, by = worked(content)
+    listed = answer("critical_path", {"activities": given})
+    for found in (out, listed):
+        assert floats(found) == floats_by_hand and found["critical_path"] == path and found["project_duration"] == finish
+        assert all(a["late_finish_day"] <= finish for a in found["activities"])
+    assert parse(tmp_path, content)["critical_path"] == path
+    results = engine(activities=given)["result"]
+    assert results["critical_path"] == path and {r["id"]: r["total_float"] for r in results["results"]} == floats_by_hand
+    # a day off what is critical and ends the project is a day gained, or another activity ends it
+    cut = engine(action="compress", activities=given, reductions={path[-1]: 1})["result"]
+    assert cut["critical_path"] and cut["project_duration"] <= finish
+
+
+def test_a_must_finish_date_is_the_end_float_counts_to():
+    """A ends on Friday 13 March, B is tied to its start. To Wednesday 18 there are three days; to Wednesday 11, two are missing."""
+    tasks, links = {"A": {"days": 10}, "B": {"days": 2}}, [("A", "B", "SS", 0)]
+    for must, expected in (("2026-03-18 17:00", {"A": 3, "B": 11}), ("2026-03-11 17:00", {"A": -2, "B": 6})):
+        out, by = worked(xer(tasks, links, project={"plan_end_date": must}))
+        assert floats(out) == expected and max(a["late_finish"] for a in by.values()) == must[:10]
+
+
+SUN_TO_THU = {d: EIGHT for d in (1, 2, 3, 4, 5)}
+
+
+@pytest.mark.parametrize("week,days,kind,spare", [
+    # A ends on Saturday 7 March and may end on Sunday 8: B starts on Monday whatever stands between them
+    (SEVEN, 6, "TT_FinMile", 1), (SEVEN, 6, "TT_Mile", 1), (SEVEN, 6, None, 1), (SEVEN, 5, "TT_FinMile", 2), (SEVEN, 5, "TT_Mile", 2),
+    (SIX, 5, "TT_FinMile", 1), (SEVEN, 7, "TT_FinMile", 0),
+    # Sunday to Thursday, five days from Monday 2 March end on Sunday 8: the next day it works is Monday, when B starts
+    (SUN_TO_THU, 5, "TT_FinMile", 0), (SUN_TO_THU, 5, "TT_Mile", 0),
+])
+def test_a_milestone_on_another_calendar_takes_no_float(week, days, kind, spare):
+    calendars = {1: clndr_data(FIVE), 2: clndr_data(week)}
+    tasks = {"A": {"days": days, "calendar": 2}, **({"M": {"days": 0, "kind": kind}} if kind else {}), "B": {"days": 5}}
+    chain = list(tasks)
+    out, by = worked(xer(tasks, [(a, b, "FS", 0) for a, b in zip(chain, chain[1:])], calendars=calendars))
+    assert floats(out) == {"A": spare, "B": 0, **({"M": 0} if kind else {})} and by["B"]["start"] == "2026-03-09"
+    assert by["A"]["late_start"] >= "2026-03-02"
+    if kind:  # it cannot slip, so its late date is its early date, on the same side of the week-end
+        assert (by["M"]["late_start"], by["M"]["late_finish"]) == dates(by["M"])
+
+
+def test_two_milestones_and_three_calendars_and_a_lag_back_leave_nothing_late():
+    """A ends on Saturday 7 March, the first milestone is Monday to Friday, the second Sunday to Thursday, and B starts
+    two days before it: nothing is held to a date, so nothing is short of time."""
+    calendars = {1: clndr_data(FIVE), 2: clndr_data(SEVEN), 3: clndr_data(SUN_TO_THU)}
+    for first, second in (("TT_FinMile", "TT_FinMile"), ("TT_Mile", "TT_FinMile"), ("TT_FinMile", "TT_Mile")):
+        for lag in (-2, -1, 0, 1):
+            tasks = {"A": {"days": 6, "calendar": 2}, "M": {"days": 0, "kind": first}, "N": {"days": 0, "kind": second, "calendar": 3}, "B": {"days": 9}}
+            out, _by = worked(xer(tasks, [("A", "M", "FS", 0), ("M", "N", "FS", 0), ("N", "B", "FS", lag)], calendars=calendars))
+            assert min(floats(out).values()) == 0 and "B" in out["critical_path"], (first, second, lag)
+
+
+def test_work_ends_with_its_shift_as_primavera_has_it():
+    """B works Monday to Friday and must not end before A does, around the clock. A ends with it on Friday 6 March at
+    17:00. B would still hand on to C on Monday if A ended in the week-end, but B's own last day is Friday."""
+    calendars = {1: clndr_data(FIVE), 2: clndr_data({d: [("00:00", "00:00")] for d in range(1, 8)})}
+    round_the_clock = {"days": 105 / 8, "calendar": 2}
+    out, _by = worked(xer({"A": round_the_clock, "B": {"days": 5}, "C": {"days": 1}}, [("A", "B", "FF", 0), ("B", "C", "FS", 0)], calendars=calendars))
+    assert floats(out) == {"A": 0, "B": 0, "C": 0}
+
+
 # ---------- a second calculation ----------
 @pytest.mark.parametrize("under_way", [False, True])
-def test_random_programmes_come_out_as_an_hour_by_hour_search_finds_them(under_way):
-    for seed in range(200):
+def test_random_programmes_come_out_as_slipping_each_activity_shows(under_way):
+    """``primavera_search`` slips every activity by half hours and works the whole programme out again each time."""
+    for seed in range(250):
         rng = random.Random(f"{seed} {under_way}")
         calendars, items, now, options = search.network(rng, under_way)
         placed, end = search.solve(items, now, options)
         content = search.as_xer(calendars, items, now, options, placed, end)
         out, _by = worked(content)
-        assert out["project_finish_at"] == search.at(end).isoformat(timespec="minutes") and out["agrees_with_primavera"] is not False, seed
+        assert out["project_finish_at"] == search.at(end).isoformat(timespec="minutes"), seed
+        assert out["critical_path"] or options["must"] is not None or not placed, seed
         programme = open_schedule(content)
         ours = critical.work_out(programme, programme.project["data_date"], None, programme.week({})[0]).done.placed
+        # what is put as late as possible stands on the last minute that will do; the search goes by half hours
+        near = timedelta(minutes=59 if any(a["held"][0] == "CS_ALAP" for a in items) else 0)
         for i, expected in placed.items():
             p = ours[f"T{i}"]
-            found = (*(moment(x) for x in (p.early_start, p.early_finish, p.late_start, p.late_finish)), p.total_float / 60, p.free_float / 60)
-            assert found == (*(search.at(x) for x in expected[:4]), *expected[4:]), (seed, i)
+            found = (*(moment(x) for x in (p.early_start, p.early_finish, p.late_start, p.late_finish)),
+                     *(timedelta(minutes=int(x)) for x in (p.total_float, p.free_float)))
+            by_hand = (*(search.at(x) for x in expected[:4]), *(timedelta(hours=x) for x in expected[4:]))
+            assert all(abs(a - b) <= near for a, b in zip(found, by_hand)), (seed, i, found, by_hand)
+        if not near:
+            assert out["agrees_with_primavera"] is not False, seed
 
 
 def test_dates_of_an_update_move_with_the_data_date():
