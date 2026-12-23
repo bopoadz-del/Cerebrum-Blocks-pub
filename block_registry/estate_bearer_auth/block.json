@@ -4,7 +4,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ce918d4055f66f8c6cfd3eb48468a7ed7696ead8b427398f4b41354dec48dd1e",
-    "block.py": "e377838a1035934977285e1360ae8f054a525df52d81ab0b08fd020f2c9f11eb"
+    "block.py": "e377838a1035934977285e1360ae8f054a525df52d81ab0b08fd020f2c9f11eb",
+    "certificate.json": "a48f8f612191cd986a6db5d7ff68573195f6cb9b4619e83058b8a00f1fc48666"
   },
   "id": "estate_bearer_auth",
   "name": "Estate Bearer Auth",
@@ -17,7 +18,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "BxiLA/EzdJpf7H/JzeEof3swEZggok0w+ltY9Vm2J7vp5hzXbzUfwnGs7urUM2jFymvnPTMsVqjsAffypsyMDw==",
+  "signature": "WhZm93KnNKdm7s75YqAI1n0FjQ1R9a/I3h+xbSKdWx24Y2MAanSHoJMowOV8FdPEeEDVlj9j2HcdIV8bLfTWDg==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []
