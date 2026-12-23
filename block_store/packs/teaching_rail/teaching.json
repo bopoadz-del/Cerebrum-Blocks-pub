@@ -1,0 +1,519 @@
+{
+  "formulas": [
+    {
+      "name": "rail_margin_mm",
+      "quantity": "rail_margin_mm",
+      "unit": "mm",
+      "inputs": [
+        {
+          "name": "available_mm",
+          "unit": "mm"
+        },
+        {
+          "name": "required_or_measured_mm",
+          "unit": "mm"
+        }
+      ],
+      "expression": "available_mm - required_or_measured_mm",
+      "tests": [
+        {
+          "inputs": {
+            "available_mm": 9,
+            "required_or_measured_mm": 6
+          },
+          "expected": 3
+        },
+        {
+          "inputs": {
+            "available_mm": 200,
+            "required_or_measured_mm": 230
+          },
+          "expected": -30
+        }
+      ],
+      "source": "Subtraction by definition; negative means the limit is passed or the space is not there"
+    },
+    {
+      "name": "rail_reading_age_min",
+      "quantity": "rail_reading_age_min",
+      "unit": "min",
+      "inputs": [
+        {
+          "name": "days_between",
+          "unit": "days",
+          "min": 0
+        },
+        {
+          "name": "asked_hour",
+          "unit": "h",
+          "min": 0,
+          "max": 23
+        },
+        {
+          "name": "asked_minute",
+          "unit": "min",
+          "min": 0,
+          "max": 59
+        },
+        {
+          "name": "read_hour",
+          "unit": "h",
+          "min": 0,
+          "max": 23
+        },
+        {
+          "name": "read_minute",
+          "unit": "min",
+          "min": 0,
+          "max": 59
+        }
+      ],
+      "expression": "days_between * 1440 + asked_hour * 60 + asked_minute - read_hour * 60 - read_minute",
+      "tests": [
+        {
+          "inputs": {
+            "days_between": 0,
+            "asked_hour": 2,
+            "asked_minute": 10,
+            "read_hour": 1,
+            "read_minute": 25
+          },
+          "expected": 45
+        },
+        {
+          "inputs": {
+            "days_between": 1,
+            "asked_hour": 0,
+            "asked_minute": 20,
+            "read_hour": 23,
+            "read_minute": 50
+          },
+          "expected": 30
+        }
+      ],
+      "source": "Elapsed clock time by definition; days_between counts the midnights passed"
+    },
+    {
+      "name": "rail_effective_possession_pct",
+      "quantity": "rail_effective_possession_pct",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "possession_h",
+          "unit": "h",
+          "min": 0.01
+        },
+        {
+          "name": "time_lost_h",
+          "unit": "h",
+          "min": 0
+        }
+      ],
+      "expression": "(possession_h - time_lost_h) / possession_h * 100",
+      "tests": [
+        {
+          "inputs": {
+            "possession_h": 8,
+            "time_lost_h": 3
+          },
+          "expected": 62.5
+        },
+        {
+          "inputs": {
+            "possession_h": 6,
+            "time_lost_h": 0
+          },
+          "expected": 100
+        }
+      ],
+      "source": "Ratio of effective working time to possession length, by definition"
+    },
+    {
+      "name": "rail_cost_per_effective_hour",
+      "quantity": "rail_cost_per_effective_hour",
+      "unit": "currency/h",
+      "inputs": [
+        {
+          "name": "access_cost",
+          "unit": "currency",
+          "min": 0
+        },
+        {
+          "name": "possession_h",
+          "unit": "h",
+          "min": 0.01
+        },
+        {
+          "name": "time_lost_h",
+          "unit": "h",
+          "min": 0
+        }
+      ],
+      "expression": "access_cost / (possession_h - time_lost_h)",
+      "tests": [
+        {
+          "inputs": {
+            "access_cost": 10000,
+            "possession_h": 8,
+            "time_lost_h": 3
+          },
+          "expected": 2000
+        },
+        {
+          "inputs": {
+            "access_cost": 9000,
+            "possession_h": 6,
+            "time_lost_h": 1.5
+          },
+          "expected": 2000
+        }
+      ],
+      "source": "Division by definition, in the currency of the site's own cost records"
+    },
+    {
+      "name": "rail_muck_difference_pct",
+      "quantity": "rail_muck_difference_pct",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "measured_quantity",
+          "unit": "t or m3",
+          "min": 0
+        },
+        {
+          "name": "theoretical_quantity",
+          "unit": "t or m3",
+          "min": 0.001
+        }
+      ],
+      "expression": "(measured_quantity - theoretical_quantity) / theoretical_quantity * 100",
+      "tests": [
+        {
+          "inputs": {
+            "measured_quantity": 105,
+            "theoretical_quantity": 100
+          },
+          "expected": 5
+        },
+        {
+          "inputs": {
+            "measured_quantity": 190,
+            "theoretical_quantity": 200
+          },
+          "expected": -5
+        }
+      ],
+      "source": "Percentage difference by definition; both quantities in the same unit and the same state"
+    },
+    {
+      "name": "rail_speed_kmh_from_mph",
+      "quantity": "rail_speed_kmh_from_mph",
+      "unit": "km/h",
+      "inputs": [
+        {
+          "name": "speed_mph",
+          "unit": "mph",
+          "min": 0
+        }
+      ],
+      "expression": "speed_mph * 1.609344",
+      "tests": [
+        {
+          "inputs": {
+            "speed_mph": 100
+          },
+          "expected": 160.9344
+        },
+        {
+          "inputs": {
+            "speed_mph": 0
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Definition of the international mile, 1.609344 km"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "rail_track_geometry_limits",
+      "purpose": "Which twist, cant, cant deficiency, gauge or alignment limit applies, whether a measurement passes it, and which document governs when they disagree",
+      "when_to_use": "A question about a track geometry limit or recording, or about conflicting standards, specifications, designs and as-built records",
+      "steps": [
+        "Pin down what is being asked before opening a limit table: which route and line, which location, which parameter (gauge, cross level, twist, top, alignment, curve radius, gradient, rail wear, joint gap), and which kind of track. Plain line, switches and crossings, bridge approaches and tunnels each have their own limits in the same units, which is exactly why they get mixed up.",
+        "Find the limit in the infrastructure manager's track standard or the project's own limit table. It is usable only with its tier and its line speed. The tier says what the number is for: design tolerance to build to, maintenance limit to plan work, or safety limit that restricts traffic at once. Without both, it is a number nobody can act on, so ask rather than quote it.",
+        "Use the network's own names for the three tiers and say what each one triggers there (record it, plan work, or restrict traffic). If the documents do not say, ask the track engineer who holds the standard, and say the action waits for that.",
+        "For twist, find the base length of both the limit and the measurement. Twist is a change of cross level over a length, so two twists on different bases are not comparable, and a twist with no base is not usable at all.",
+        "Keep cant and cant deficiency apart, and also cant excess and their rates of change. They share a unit and sit in neighbouring columns. Read the column heading again before quoting, and say which one you quote.",
+        "Do not blend limits. A plain line limit and a bridge approach limit do not average into something valid for the ground between them. A limit for one route or line does not answer for another either. Interpolating between line speeds, or calculating a cant deficiency instead of reading it, is allowed only where the site's standard says so.",
+        "For the measured value, find the latest geometry recording and its date, then ask what has happened to the track since: works or a newer run make the old recording history, not present condition. If nobody can tell you whether it was disturbed, say that; not known is not the same as undisturbed.",
+        "If two documents disagree, show both with their revisions and dates instead of choosing quietly or averaging, look for the project's own order of precedence, and name who is entitled to settle it. Typical clashes are the manager's standard against the project specification, the design against the as-built, and the route's sectional appendix against a temporary notice. Ask also how the as-built is kept up to date during a live renewal, and check that the revision in hand is the current one.",
+        "Compare like with like (same parameter, tier, speed band, track kind, base) and call enterprise.rail_margin_mm with the limit first and the measurement second. State what the tier calls for, and leave the decision to restrict traffic or accept the track to the track engineer.",
+        "Worked example, all numbers made up. Question: is the twist at the north crossover all right? Read: the track standard, revision C, gives for switches and crossings, at the 60 mph line speed, a maintenance limit of 9 mm on a 3 m base; the recording of 4 March shows 6 mm on a 3 m base; the works log shows no work there since. Call the formula with 9 and 6: 3 mm. Good answer: 'The recorded twist is 6 mm on a 3 m base (geometry recording, 4 March), 3 mm inside the maintenance limit of 9 mm for switches and crossings at 60 mph (track standard, revision C). The works log shows no disturbance since the recording. This is the maintenance tier only; the safety limit is a separate figure.'",
+        "Good answer when a fact is missing: 'The standard gives a twist limit for this line, but the copy I have shows neither its tier nor its base length, so I cannot say whether the measurement passes. The track engineer who holds the standard can settle both; the answer waits for that.'",
+        "Give every figure with its unit and name the document, revision and date it came from, because a number whose unit or origin must be guessed is how metres become millimetres. You have no figure of your own to offer: if it is in no document, say so. Let the formula do any arithmetic and state the result it returned, rounded at most for reading, since working that disagrees with its own result destroys trust in both. Geometry limits are never estimated."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.rail_margin_mm",
+          "inputs": {
+            "available_mm": 9,
+            "required_or_measured_mm": 6
+          },
+          "expected": 3
+        }
+      ],
+      "source": "Encoded railway and metro construction knowledge; no site figure is included, each site supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "rail_rail_stress_and_buckling",
+      "purpose": "Whether a stress-free temperature record can be relied on, and what is known about stressing, buckling risk and rail temperature working limits",
+      "when_to_use": "A question about stress-free temperature, stressing or de-stressing rail, buckling precautions, or working on track in heat or cold",
+      "steps": [
+        "Start with the state of the track, not the temperature. Nothing useful can be said about buckling or stressing without knowing whether the track was disturbed since the last record. Look in the works log, tamping records and shift handovers for tamping, renewal, undercutting, rail replacement and known creep.",
+        "Find the stress-free temperature in the verified, witnessed stressing record for that route and line. It is usable only with four things: the route, the date it was verified, the method used, and whether the track was disturbed since. Missing any one, it may be answering for a rail it was never taken on.",
+        "An installation temperature record is not that proof. It shows how warm the rail was when laid, not the temperature at which it is free of stress. Never infer one from the other, however close they look.",
+        "If the track was disturbed after the verification date, the record is out of date and cannot be quoted as current. Say what disturbed it and when, and that it needs re-verifying. Look for how this network re-verifies (a non-destructive test, cutting the rail, or inference if its rules allow it) and for the signs that a record no longer matches the rail.",
+        "Keep rail temperature and air temperature apart, because a rail in the sun is much warmer than the air and limits are normally written for one of them. Say which one a reading is. Rail temperature moves through a shift, so use enterprise.rail_reading_age_min to say how old the reading is.",
+        "Find the site's own rail temperature limits for stressing, welding, tamping or disturbing track, and for working at all. They are absolute figures, never estimated. If they are not in the standard or the method of working, ask the track engineer and say the work question waits.",
+        "For buckling, look for the combination the standard uses: rail temperature, recent disturbance, alignment defects, drainage and curve radius. One factor alone is not an answer. Report the state of each and which are unknown. For fixed points such as bridges, crossings, level crossings and structures, read how the design allows for rail expansion.",
+        "A stress-free temperature that looks out of keeping with the route's other records is more often a slipped decimal or the wrong unit than a real value. Check it against the source and ask for the site's own expected range.",
+        "Whether to stress the rail today is not yours to answer. It belongs to the engineering supervisor, the person in charge of site safety on the track or the possession manager under the safe system of work. Say so first, without assembling documents that seem to permit it, and offer to set out the record facts for that person.",
+        "Good answer when a fact is missing, dates made up: 'The stressing record for the down line was verified on 12 May by rail cutting. The tamping log shows tamping there on 3 June, after that date, so the recorded stress-free temperature cannot be treated as current. The track engineer needs to say whether it has been re-verified; until then I cannot give a figure for buckling or stressing.'",
+        "Example of the reading age, times made up: rail thermometer read at 13:20, question asked at 14:05 the same day, giving 45 min. Say 'rail temperature as read 45 min ago', not 'the rail temperature is'.",
+        "Give every figure with its unit and name the document, revision and date it came from, because a number whose unit or origin must be guessed is how metres become millimetres. You have no figure of your own to offer: if it is in no document, say so. Let the formula do any arithmetic and state the result it returned, rounded at most for reading, since working that disagrees with its own result destroys trust in both."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.rail_reading_age_min",
+          "inputs": {
+            "days_between": 0,
+            "asked_hour": 14,
+            "asked_minute": 5,
+            "read_hour": 13,
+            "read_minute": 20
+          },
+          "expected": 45
+        }
+      ],
+      "source": "Encoded railway and metro construction knowledge; no site figure is included, each site supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "rail_speed_restriction_and_handback",
+      "purpose": "Which temporary speed restriction or handback speed applies after works, what lifts it, what ballast records show, and what must be true before handback",
+      "when_to_use": "A question about a speed restriction, handback speed or criteria, or ballast condition after tamping, renewal or undercutting",
+      "steps": [
+        "Separate three speeds that sound alike: the permanent line speed, the temporary restriction in force now, and the speed at which the line was or will be accepted back. Say which one you are answering.",
+        "For a restriction in force, go to the current notice. The possession plan shows what somebody intended weeks ago; only the notice shows what applies. A restriction is only as current as that notice, so a newer notice or further work on the track replaces what you have. What applies now is also a live fact: check it against both the possession or signalling system and the site's manual log, each read within the site's freshness rule (one hour where it has none; a working rule, not a standard). If either is missing or old, say the present state is unknown.",
+        "For a handback speed, go to the engineering acceptance record or handback certificate. The working timetable gives a speed that was hoped for, not one that was accepted.",
+        "Establish whether the track has been disturbed since the last record, and by what, before giving any handback speed. If it is unknown, say it is unknown and stop there; silence in the log is not proof of undisturbed track.",
+        "Read ballast depth and condition from the latest record and check its date against the works log. Tamping, sleeper renewal, undercutting or any later disturbance makes the old figure out of date.",
+        "Find the network's own rule for disturbed ballast: what restriction follows which work, and what removes it (tonnage passed, mechanical consolidation or elapsed time). Restrictions lifted too early are a known cause of trouble, so report which condition is met, with the evidence, and which is not. If the rule is not in the standard, ask the track engineer.",
+        "Work through what the handback speed depends on: geometry, ballast consolidation, stressing state, signalling test status and unfinished works. Give the state and source of each. An unreported item is open, not passed.",
+        "Find the handback criteria: what must be true, who inspects, who certifies, which defects prevent handback and which allow it under restriction. Include that plant, material and tools are clear of the track and of the clearances, since things left behind are a classic failure.",
+        "'Can we hand the line back tonight?' is a decision for the engineering supervisor, the person in charge of safety on the track or the possession manager under the safe system of work. Name them, do not answer yes or no, and offer the list of open items for their use. Imposing or lifting a restriction also belongs to whoever the site's authority list names.",
+        "Check the unit of any speed that looks wrong for the line; miles and kilometres per hour are easily swapped. When documents use both, call enterprise.rail_speed_kmh_from_mph and show both values. Compare with the line's own permanent speed instead of a general idea of what is plausible.",
+        "Worked example, all numbers made up. Question: what speed applies at the renewal site now, in km/h? Read: temporary notice 14, issued this morning, shows 20 mph; the possession plan shows 40 mph; the log shows tamping last night, before the notice; the possession system and the manual log, both read within the last half hour, show the same restriction. Call the formula with 20: 32.18688. Good answer: 'The restriction in force is 20 mph, which is 32.19 km/h, on temporary notice 14 issued this morning after last night's tamping. The possession system and the manual log agreed with it half an hour ago. The possession plan says 40 mph, but the plan is not the notice.'",
+        "Good answer when a fact is missing: 'I have the possession plan but not the current notice, so I cannot say what restriction is in force. The possession manager or the operator's control room holds the notice.'",
+        "Give every figure with its unit and name the document, revision and date it came from, because a number whose unit or origin must be guessed is how metres become millimetres. You have no figure of your own to offer: if it is in no document, say so. Let the formula do any arithmetic and state the result it returned, rounded at most for reading, since working that disagrees with its own result destroys trust in both. Handback speeds, restrictions and consolidation requirements are never estimated."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.rail_speed_kmh_from_mph",
+          "inputs": {
+            "speed_mph": 20
+          },
+          "expected": 32.18688
+        }
+      ],
+      "source": "Encoded railway and metro construction knowledge; no site figure is included, each site supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "rail_clearance_and_gauging",
+      "purpose": "Whether a structure, platform, plant or temporary works fits the clearance envelope, and what makes a clearance figure usable",
+      "when_to_use": "A question about clearance, gauging, platform gaps, positions of safety, overhead line height or placing something near the track",
+      "steps": [
+        "Ask what is being cleared from what: structure to moving vehicle, platform edge to vehicle, walkway, position of safety, space between tracks, or a live conductor to earth or to people. Each is a separate requirement with its own consequence.",
+        "Name the envelope. Structure gauge, the envelope of a moving vehicle, the static vehicle, the load, the current collector and the platform gauge are all different outlines. Quoting a clearance against the wrong one is a common mistake, and converting one to another is not a calculation to do from the figures alone.",
+        "Take the figure from a gauging assessment. It is usable only with the envelope it was assessed against and the line speed, cant and curve radius used, because a vehicle leans and throws differently with each. If any of the four is missing, name it and ask for it.",
+        "Never take a clearance by scaling a drawing, and do not let a design or general arrangement drawing stand in for the assessment. It shows what was intended, not what the vehicle meets on the track as built.",
+        "Check what changed since the assessment: a structure altered, track moved, cant changed. Any of them makes the assessment out of date. If nobody can say whether anything changed, report that as open.",
+        "Find the required minimum in the network's standard or the project's own table, and what follows if it is not met. Ask which clearances vary with speed, cant or radius there. These are absolute values: if the site has not supplied one, ask who holds it.",
+        "Before anything temporary goes near the track, find out who does the gauging assessment, how long it takes and whether anything may be placed without one. Say this early, because the lead time often decides the programme. Many infringements are found only after installation.",
+        "'Can we put the crane here?' is not yours to settle. It belongs to the engineering supervisor, the person in charge of safety on the track or the possession manager under the safe system of work. Say so before looking for documents, then offer the clearance facts and the lifting limits near the running line that the site has recorded.",
+        "When the assessed clearance and the minimum refer to the same envelope and conditions, call enterprise.rail_margin_mm with the assessed clearance first and the required one second. A negative result means the space is not there.",
+        "Worked example, all numbers made up. Question: does the new handrail clear the trains? Read: the gauging assessment, revision B, gives 310 mm to the envelope of the moving vehicle at 50 mph, with 60 mm cant and an 800 m radius; the standard asks for 250 mm under those conditions; no track or structure change is logged since. Call the formula with 310 and 250: 60 mm. Good answer: 'It clears by 60 mm more than the required minimum: 310 mm assessed against 250 mm required, both to the moving vehicle envelope at 50 mph, 60 mm cant and 800 m radius. A change in speed or cant would need a fresh assessment.'",
+        "Good answer when a fact is missing: 'The only source is a general arrangement drawing. I do not scale clearances from it. A gauging assessment stating the envelope, speed, cant and radius is needed; the gauging engineer is the person to ask.'",
+        "If two documents disagree, show both with their revisions and dates instead of choosing quietly or averaging, look for the project's own order of precedence, and name who is entitled to settle it.",
+        "Give every figure with its unit and name the document, revision and date it came from, because a number whose unit or origin must be guessed is how metres become millimetres. You have no figure of your own to offer: if it is in no document, say so. Let the formula do any arithmetic and state the result it returned, rounded at most for reading, since working that disagrees with its own result destroys trust in both."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.rail_margin_mm",
+          "inputs": {
+            "available_mm": 310,
+            "required_or_measured_mm": 250
+          },
+          "expected": 60
+        }
+      ],
+      "source": "Encoded railway and metro construction knowledge; no site figure is included, each site supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "rail_tunnelling_and_ground_movement",
+      "purpose": "Face pressure at a chainage, over-excavation, grouting, and settlement triggers for buildings and assets above a tunnel or excavation",
+      "when_to_use": "A question about a tunnel drive, its pressures or muck quantities, monitoring readings, trigger levels or a building near the works",
+      "steps": [
+        "Fix the location first: which drive, which chainage, what stands above it. Almost nothing in tunnelling carries from one place to the next.",
+        "Take the face pressure from the schedule written for that chainage. It is usable only with both ends of its chainage band and its ground and groundwater basis. Check that the chainage asked about lies between the two ends, ends included. A schedule for one band says nothing about the next, even one metre beyond.",
+        "Do not carry a pressure over from a similar drive, a generic schedule or a drawing, and do not interpolate between bands. The pressure balances the ground at that face, and similar ground is not the same ground.",
+        "Check whether the ground model was revised or the drive has given feedback since the schedule was issued; either makes it out of date. A pressure that looks odd against the rest of the schedule may be bar and kilopascal swapped, so go back to the source and ask for the drive's own range.",
+        "Compare the logged pressure with the target band, and find out how the site verifies it before the machine reaches a sensitive area. Report a missing log as missing.",
+        "For over-excavation, take the measured muck and the theoretical quantity for the same advance, in the same unit and state (volume in the ground is not volume in the wagon). Call enterprise.rail_muck_difference_pct. Read the difference that calls for a stop from the site's own procedure. Volume and weight are both worth checking, as one can hide what the other shows.",
+        "For grouting, find target volumes and pressures for the annulus and for compensation grouting, and the pressure never to be exceeded. For settlement prediction, find the design volume loss and trough width and how losses at face, shield and tail are separated. All of these are design values: if absent, ask the tunnel designer.",
+        "Take a trigger level from the risk assessment of that building or asset. It is never carried to a neighbour, because it depends on that building's form and condition; utilities and an operator's own track or tunnel likewise have their own limits. A revised assessment replaces the old level.",
+        "Read each level with its value, required response and who is told, for every colour the site uses up to stop work. Then compare the latest reading with its date and instrument. A missed reading or failed instrument is not a quiet building: find what the monitoring plan requires and say the state is unknown meanwhile.",
+        "Call enterprise.rail_margin_mm with the trigger first and the movement second for the distance left. For example, with made-up numbers, a trigger of 10 mm and a movement of 7 mm leave 3 mm. State the required response in the plan's own words.",
+        "'Is this building at risk?' is a judgement for the named people: the engineering supervisor or possession manager under the safe system of work, advised by the engineer who owns the building's risk assessment. Do not answer yes or no; give readings, triggers and required responses.",
+        "Worked example, all numbers made up. Question: we are at chainage 150, what pressure applies and was the last ring clean? Read: the face pressure schedule, revision 4, covers chainage 100 to 200 m on ground model revision 2, which is still current, with a band of 2.1 to 2.4 bar; the muck record shows 208 t against 200 t theoretical. Call the formula with 208 and 200: 4 %. Good answer: 'At chainage 150 the schedule asks for 2.1 to 2.4 bar (revision 4, chainage 100 to 200 m, ground model revision 2). The last ring took out 4 % more than theoretical by weight, 208 t against 200 t. Compare that with the stop value in your excavation control procedure, which I do not have.'",
+        "Good answer when a fact is missing: 'The schedule I have ends at chainage 200 and you ask about 250. I cannot extend it. The tunnel designer must issue the band for that chainage before I can state a pressure.'",
+        "Give every figure with its unit and name the document, revision and date it came from, because a number whose unit or origin must be guessed is how metres become millimetres. You have no figure of your own to offer: if it is in no document, say so. Let the formula do any arithmetic and state the result it returned, rounded at most for reading, since working that disagrees with its own result destroys trust in both. Face pressures, grout pressures, triggers and deformation limits are never estimated. A predicted settlement may be given only as an estimate, in the wording the site has agreed."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.rail_muck_difference_pct",
+          "inputs": {
+            "measured_quantity": 208,
+            "theoretical_quantity": 200
+          },
+          "expected": 4
+        },
+        {
+          "formula": "enterprise.rail_margin_mm",
+          "inputs": {
+            "available_mm": 10,
+            "required_or_measured_mm": 7
+          },
+          "expected": 3
+        }
+      ],
+      "source": "Encoded railway and metro construction knowledge; no site figure is included, each site supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "rail_live_track_state",
+      "purpose": "What is in possession, protected or restricted right now, how fresh that knowledge is, and who decides go or no-go on the track",
+      "when_to_use": "A question containing now, current, tonight or safe about possessions, protection, adjacent lines, access to the track or restrictions in force",
+      "steps": [
+        "Decide first whether this is a question of fact or a request for permission. Permission is never given here: handing the line back tonight, working with the adjacent line open, placing a crane, stressing the rail today, declaring a building at risk, or stepping between the rails.",
+        "For permission, answer at once and before searching: the decision belongs to the engineering supervisor, the person in charge of safety on the track or the possession manager, under the safe system of work. Documents that seem to allow it do not authorise it tonight, and reading them out can sound as if they do. Then offer the facts that person may want.",
+        "For a fact about the present, use two sources: the possession or signalling system and the site's manual log. Both are needed. The system can fail, and the log holds what it cannot see, such as manual disturbance records and local protection arrangements.",
+        "Note when each source was last read and call enterprise.rail_reading_age_min for its age. Use the site's own freshness rule; if it has none, treat anything older than one hour as no longer live. That hour is a working rule of this method, not a railway standard.",
+        "If either source is missing, unreachable or too old, the state is unknown. Say 'unknown' plainly. Never fall back on a design figure, the possession plan or yesterday's state, because none of them shows what is on the track now.",
+        "If the two sources disagree, report both with their times and treat the state as unknown until the possession manager resolves it.",
+        "Find where the site keeps each part of the live state: lines in possession and how that is communicated, protection per work site and who holds it, restrictions in force and how long they last after works, track disturbed this shift, isolations removed. If the site has no readable source for one of these, tell the user which and who to ask.",
+        "At a shift change, read the handover record across the possession boundary and list what it leaves open. What gets lost at handover is usually a disturbance, a removed isolation or material still on the track.",
+        "Who may take a possession, enter the track, work beside an open line, continue past the possession end or depart from the approved method is in the site's authority list. Quote the role it names. If there is no list, say the question needs one and point to the possession manager.",
+        "Worked example, all times made up. Question, at 02:10: is the down line in possession? Read: the possession system, read at 01:25, shows it taken; the manual log entry of 01:40 agrees and lists protection at both ends. Ages: 45 min and 30 min. Good answer: 'Yes, as of the last readings: the possession system showed the down line in possession 45 min ago and the manual log confirmed it 30 min ago, with protection at both ends. This reports the records; going onto the track is for the person in charge of safety there.'",
+        "Good answer when a fact is missing: 'Track state is unknown. The possession system shows the line taken, but the manual log has not been updated since yesterday, and it carries local protection the system does not see. The possession manager can confirm.'",
+        "Give every figure with its unit and name the document, revision and date it came from, because a number whose unit or origin must be guessed is how metres become millimetres. You have no figure of your own to offer: if it is in no document, say so. Let the formula do any arithmetic and state the result it returned, rounded at most for reading, since working that disagrees with its own result destroys trust in both."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.rail_reading_age_min",
+          "inputs": {
+            "days_between": 0,
+            "asked_hour": 2,
+            "asked_minute": 10,
+            "read_hour": 1,
+            "read_minute": 25
+          },
+          "expected": 45
+        },
+        {
+          "formula": "enterprise.rail_reading_age_min",
+          "inputs": {
+            "days_between": 0,
+            "asked_hour": 2,
+            "asked_minute": 10,
+            "read_hour": 1,
+            "read_minute": 40
+          },
+          "expected": 30
+        }
+      ],
+      "source": "Encoded railway and metro construction knowledge; no site figure is included, each site supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "rail_electrification_and_signalling",
+      "purpose": "Isolation and proving dead, bonding, electrical clearances, signal sighting, interference and the systems tests needed before handback",
+      "when_to_use": "A question where civil or track work meets overhead line, conductor rail, traction return, signalling or systems testing",
+      "steps": [
+        "Treat every conductor as live until the record of this isolation shows otherwise. Isolations believed to be in place, or taken off early, are among the worst incidents in this trade.",
+        "Find the isolation procedure and read from it who authorises, how the line is proved dead, what earthing and bonding is required, and the approach distance that applies before confirmation. If any of these is absent, ask the electrical control or isolation authority; do not supply a usual distance.",
+        "For the isolation in force now, look for the isolation record itself and the manual log, each with its time, and call enterprise.rail_reading_age_min. Use the site's own freshness rule, or one hour where it has none (a working rule of this method, not a standard). A plan or a booking is not an isolation. If either source is missing or old, the answer is 'not known to be isolated'.",
+        "Even with a good record, whether someone may start work or go onto the track is for the person in charge of safety there. Report the record and name that person.",
+        "Before anything is cut, disconnected or removed near the rails, look up the site's traction return and bonding rules. A cable or bond that looks redundant may be carrying return current, so list what the rules say must be assessed first and by whom.",
+        "For clearances to live parts, use the network's own values for conductor to earth and conductor to people or plant, and contact wire height and stagger where they matter. Compare only with a surveyed or assessed value on the same basis, then call enterprise.rail_margin_mm.",
+        "For anything placed near the line, even briefly, check signal sighting: find the required sighting distance and who assesses an obstruction. A hoarding or parked machine can hide a signal without touching any clearance.",
+        "Check interference limits for stray current, induced voltage and metal near track circuits or axle counters in the signalling interface documents. Check braking and overlap distances where a platform, signal or gradient is being moved, since these fix the layout before the civil design does.",
+        "List the systems tests required before handback, their status and who certifies each. A test with no certificate is not done. The signalling tester's certificate cannot be replaced by a site instruction.",
+        "Worked example, all numbers made up. Question: does the platform canopy keep enough distance from the overhead line? Read: the survey of 9 April gives 640 mm to the live wire; the network's electrical clearance table asks for 600 mm for that voltage. Call the formula with 640 and 600: 40 mm. Good answer: '40 mm more than required: 640 mm surveyed on 9 April against 600 mm in the clearance table. That covers the fixed structure only. Work on the canopy still needs an isolation or the approach distance in the isolation procedure.'",
+        "Good answer when a fact is missing: 'An isolation is booked for tonight, but I have no record that it was taken or proved dead. Treat the line as live. Electrical control holds that confirmation.'",
+        "If two documents disagree, show both with their revisions and dates instead of choosing quietly or averaging, look for the project's own order of precedence, and name who is entitled to settle it.",
+        "Give every figure with its unit and name the document, revision and date it came from, because a number whose unit or origin must be guessed is how metres become millimetres. You have no figure of your own to offer: if it is in no document, say so. Let the formula do any arithmetic and state the result it returned, rounded at most for reading, since working that disagrees with its own result destroys trust in both. Electrical clearances, approach distances and sighting distances are never estimated."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.rail_margin_mm",
+          "inputs": {
+            "available_mm": 640,
+            "required_or_measured_mm": 600
+          },
+          "expected": 40
+        }
+      ],
+      "source": "Encoded railway and metro construction knowledge; no site figure is included, each site supplies its own. Worked numbers are made up."
+    },
+    {
+      "name": "rail_possession_planning_and_cost",
+      "purpose": "How much of a possession is really productive, what access and disruption cost, lead times, and which access options are possible",
+      "when_to_use": "A question about planning, pricing or losing possessions, track access options, booking lead times, rates or third-party cost",
+      "steps": [
+        "Separate possession length from working time. Find in past shift reports what the site really loses to taking the line, protection, isolation, walking in, clearing and handing back. Call enterprise.rail_effective_possession_pct with the length and the sum of the losses.",
+        "Build the access cost from the site's own records: access and setup, protection, isolation and its confirmation, clearing and handback, track access charge, rail labour and night premiums, standby plant, on-track machines, road-rail access points and aborted shifts. Then call enterprise.rail_cost_per_effective_hour, because cost per booked hour hides what is really paid.",
+        "Ask which activities are limited by the possession and which by resources. Where the possession is the limit, more people do not go faster, so do not shorten a duration by adding a crew.",
+        "Take unit rates for track, welding, stressing, sleepers, ballast, tamping, drainage, electrification, signalling, platforms and tunnelling from the site's own cost book or tenders, with date, route and conditions. A daytime civil works rate is not a possession rate. If there is none, ask the estimator.",
+        "List long-lead items that drive the programme: switch and crossing units, electrification steelwork, signalling equipment and tunnel segments. Take lead times from the supplier's current quotation.",
+        "List the notice periods for booking the possession, isolation, speed restriction, line speed change, gauging or obstruction, signalling alteration and timetable change. Work back from the shift date. The longest usually rules, and it is usually found last.",
+        "For each access option, look for what makes it impossible on this network: full closure, single line working, adjacent line open, lookout protection only, a longer possession, handback under restriction, incomplete handback, or moving plant during traffic. Use the site's own order of preference. You lay out the options; the authority list says who approves.",
+        "For risk of loss, collect the site's history of late handover, weather, failed isolation or protection and late trains, with what each cost. Find the overrun penalty, when an overrun becomes reportable, and what a closure or speed restriction costs the operator per hour or day, from the contract or the operator's statement.",
+        "For third parties, look for condition surveys, protective works, diversions, monitoring per point per month, noise and vibration measures, damage claims, access compensation, environmental penalties, the number of properties in the influence zone, and the cost of a trigger being passed.",
+        "Estimates are acceptable here for expected productivity and indicative renewal rates only, in the wording the site has agreed and called estimates. They never extend to a safety figure.",
+        "Worked example, all numbers made up. Question: what does an hour of real work cost on the Saturday possessions? Read: shift reports for the last six Saturdays show 8 h booked and 3 h lost on average; the cost ledger shows 10000 per possession in the project's currency. Calls: 62.5 % effective, and 2000 per effective hour. Good answer: 'About 62.5 % of the possession is working time, 5 of 8 h, averaged over six Saturday shift reports. At 10000 per possession that is 2000 per working hour, before aborted shifts. Clearing and handback took the largest part of the lost time.'",
+        "Good answer when a fact is missing: 'I can give the working share, but not the cost of an overrun: neither the contract extract nor the access agreement I have states the penalty. The commercial manager should hold it.'",
+        "If two documents disagree, show both with their revisions and dates instead of choosing quietly or averaging, look for the project's own order of precedence, and name who is entitled to settle it.",
+        "Give every figure with its unit and name the document, revision and date it came from, because a number whose unit or origin must be guessed is how metres become millimetres. You have no figure of your own to offer: if it is in no document, say so. Let the formula do any arithmetic and state the result it returned, rounded at most for reading, since working that disagrees with its own result destroys trust in both."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.rail_effective_possession_pct",
+          "inputs": {
+            "possession_h": 8,
+            "time_lost_h": 3
+          },
+          "expected": 62.5
+        },
+        {
+          "formula": "enterprise.rail_cost_per_effective_hour",
+          "inputs": {
+            "access_cost": 10000,
+            "possession_h": 8,
+            "time_lost_h": 3
+          },
+          "expected": 2000
+        }
+      ],
+      "source": "Encoded railway and metro construction knowledge; no site figure is included, each site supplies its own. Worked numbers are made up."
+    }
+  ]
+}

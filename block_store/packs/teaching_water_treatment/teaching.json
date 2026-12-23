@@ -1,0 +1,446 @@
+{
+  "formulas": [
+    {
+      "name": "water_treatment_ct_achieved",
+      "quantity": "water_treatment_ct_achieved",
+      "unit": "mg.min/L",
+      "inputs": [
+        {
+          "name": "residual",
+          "unit": "mg/L",
+          "min": 0
+        },
+        {
+          "name": "contact_time",
+          "unit": "min",
+          "min": 0
+        }
+      ],
+      "expression": "residual * contact_time",
+      "tests": [
+        {
+          "inputs": {
+            "residual": 0.8,
+            "contact_time": 30
+          },
+          "expected": 24
+        }
+      ],
+      "source": "CT by definition: disinfectant residual (C) times contact time (T), for one disinfection segment"
+    },
+    {
+      "name": "water_treatment_ratio_to_requirement",
+      "quantity": "water_treatment_ratio_to_requirement",
+      "unit": "ratio",
+      "inputs": [
+        {
+          "name": "value",
+          "unit": "same unit as requirement",
+          "min": 0
+        },
+        {
+          "name": "requirement",
+          "unit": "same unit as value",
+          "min": 1e-09
+        }
+      ],
+      "expression": "value / requirement",
+      "tests": [
+        {
+          "inputs": {
+            "value": 24,
+            "requirement": 20
+          },
+          "expected": 1.2
+        },
+        {
+          "inputs": {
+            "value": 0.2,
+            "requirement": 0.4
+          },
+          "expected": 0.5
+        }
+      ],
+      "source": "Ratio by definition; for CT achieved over CT required it is the inactivation ratio"
+    },
+    {
+      "name": "water_treatment_contact_time",
+      "quantity": "water_treatment_contact_time",
+      "unit": "min",
+      "inputs": [
+        {
+          "name": "water_volume",
+          "unit": "m3",
+          "min": 0
+        },
+        {
+          "name": "flow",
+          "unit": "m3/h",
+          "min": 0.001
+        },
+        {
+          "name": "baffling_factor",
+          "unit": "ratio",
+          "min": 0,
+          "max": 1
+        }
+      ],
+      "expression": "water_volume / flow * 60 * baffling_factor",
+      "tests": [
+        {
+          "inputs": {
+            "water_volume": 600,
+            "flow": 600,
+            "baffling_factor": 0.5
+          },
+          "expected": 30
+        },
+        {
+          "inputs": {
+            "water_volume": 600,
+            "flow": 600,
+            "baffling_factor": 1
+          },
+          "expected": 60
+        }
+      ],
+      "source": "Theoretical detention is volume over flow; T10 is that time multiplied by the baffling factor. With a factor of 1 the result is theoretical detention only"
+    },
+    {
+      "name": "water_treatment_dose_as_active",
+      "quantity": "water_treatment_dose_as_active",
+      "unit": "mg/L",
+      "inputs": [
+        {
+          "name": "dose_as_product",
+          "unit": "mg/L",
+          "min": 0
+        },
+        {
+          "name": "delivered_strength",
+          "unit": "% by weight",
+          "min": 0,
+          "max": 100
+        }
+      ],
+      "expression": "dose_as_product * delivered_strength / 100",
+      "tests": [
+        {
+          "inputs": {
+            "dose_as_product": 20,
+            "delivered_strength": 11
+          },
+          "expected": 2.2
+        }
+      ],
+      "source": "By definition: the active part of the product is its measured strength by weight"
+    },
+    {
+      "name": "water_treatment_rate_per_area",
+      "quantity": "water_treatment_rate_per_area",
+      "unit": "m/h",
+      "inputs": [
+        {
+          "name": "flow",
+          "unit": "m3/h",
+          "min": 0
+        },
+        {
+          "name": "area",
+          "unit": "m2",
+          "min": 0.001
+        }
+      ],
+      "expression": "flow / area",
+      "tests": [
+        {
+          "inputs": {
+            "flow": 240,
+            "area": 40
+          },
+          "expected": 6
+        }
+      ],
+      "source": "By definition: flow over the area it passes; 1 m/h is the same as 1000 L per m2 per hour (LMH), the usual unit of membrane flux"
+    },
+    {
+      "name": "water_treatment_storage_cover",
+      "quantity": "water_treatment_storage_cover",
+      "unit": "h",
+      "inputs": [
+        {
+          "name": "usable_storage",
+          "unit": "m3",
+          "min": 0
+        },
+        {
+          "name": "demand",
+          "unit": "m3/h",
+          "min": 0
+        },
+        {
+          "name": "supply_continuing",
+          "unit": "m3/h",
+          "min": 0
+        }
+      ],
+      "expression": "usable_storage / (demand - supply_continuing)",
+      "tests": [
+        {
+          "inputs": {
+            "usable_storage": 4000,
+            "demand": 800,
+            "supply_continuing": 300
+          },
+          "expected": 8
+        }
+      ],
+      "source": "By definition: water that can be drawn over the rate storage falls. It applies only while demand is above the supply that continues"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "water_treatment_disinfection_ct",
+      "purpose": "Whether disinfection is enough: CT required for the day's water against CT achieved, by segment, and log inactivation",
+      "when_to_use": "Questions such as 'did we meet CT today?', 'what CT do we need at this temperature?', 'what is our inactivation ratio?', 'how many logs do we get?'",
+      "steps": [
+        "Fix five things before looking up CT required: water temperature, pH, disinfectant, target organism and the log reduction wanted. Each one moves the number, so a CT value without all five cannot be checked, and all five go in the answer.",
+        "Find the CT table the regulation or permit names, and read the row for the actual temperature and pH of the day. Do not take a value between two rows, an average, or simply the nearest row. If the conditions fall between rows, look in the permit or plant method for which row to use, and if it is silent show both rows and ask the water quality lead.",
+        "Take C, the residual, from the point the permit names, usually ahead of the first customer. Say whether it is free or total chlorine, and at what time, since total chlorine read as free overstates disinfection.",
+        "Take T from a contact time with a known basis at the flow the permit asks for, which may be peak hourly, and with the actual tank level. Use the teaching on contact time for this; theoretical detention does not stand in where T10 is required, as part of the water passes much faster than the average.",
+        "Call enterprise.water_treatment_ct_achieved for each segment, then enterprise.water_treatment_ratio_to_requirement with CT achieved first and CT required second. One or more means the requirement is met for that segment and those conditions.",
+        "With several segments, find how many the train has and how the plant's method adds them, and show each one. Log credit for a process comes from the regulator's approval, so quote that and not a textbook value. If the method is not on file, ask the process engineer and give the segments without a total.",
+        "Check that the figures still hold. A CT requirement or a study behind it is overtaken by a new tracer study, a physical change, a changed way of operating or a change of disinfectant. If you cannot see whether one happened, say the current position is unknown.",
+        "The residual must come from an analyser confirmed as working and in calibration, or from the grab sample the permit allows instead.",
+        "Meeting CT does not make the water safe to supply; that is judged by the duty certified operator on everything together.",
+        "For ozone, chlorine dioxide, chloramine or UV, use the plant's own approved method for its CT or dose, and name who owns it. A table for one disinfectant is never used for another.",
+        "Worked example, with made-up numbers. Question: 'Did we meet CT this morning?' Read: online record at the contact tank outlet, free chlorine 0.8 mg/L at its lowest this morning, 12 degC, pH 7.5, analyser calibrated; tracer study, T10 of 30 min at peak hourly flow with the tank at its working level, no change since; the table named in the permit, row 12 degC and pH 7.5, free chlorine, the organism and log target in the permit: 20 mg.min/L. Calls: CT achieved 24; ratio 1.2. Good answer: 'Yes, at the lowest reading this morning. CT achieved was 24 mg.min/L, 0.8 mg/L free chlorine [online record] for a T10 of 30 minutes at peak hourly flow [tracer study], against 20 required for 12 degC and pH 7.5 for the organism and log target in the permit [CT table row]. The ratio is 1.2.'",
+        "Good answer when a fact is missing: 'I have the residual and contact time, but no pH for the same hour, and the required CT depends on it. The online pH record or the shift log should show it; until then I cannot say whether CT was met.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.water_treatment_ct_achieved",
+          "inputs": {
+            "residual": 0.8,
+            "contact_time": 30
+          },
+          "expected": 24
+        },
+        {
+          "formula": "enterprise.water_treatment_ratio_to_requirement",
+          "inputs": {
+            "value": 24,
+            "requirement": 20
+          },
+          "expected": 1.2
+        }
+      ],
+      "source": "Water treatment encoding sheet, sections 4.1 to 4.7, 8.3, 8.4 and 8.5"
+    },
+    {
+      "name": "water_treatment_contact_time_basis",
+      "purpose": "The contact time of a tank: theoretical, T10 or tracer study, at which flow and level, and whether the study still applies",
+      "when_to_use": "Questions such as 'what is the contact time in the clearwell?', 'can we use the detention time?', 'does the tracer study still hold after the baffle work?', 'what if the tank is half full?'",
+      "steps": [
+        "Find which basis the figure has: theoretical detention, T10 from a baffling factor, or T10 from a tracer study. The basis is part of the figure. T10 is the time by which only a tenth of the water has passed, so it protects the fastest water; the theoretical figure is an average.",
+        "For a contact tank or clearwell, look for the tracer study report and its date. For a very short chamber such as rapid mix, theoretical detention may be the accepted basis. Do not use one tank's basis for another; the permit or design report says which is accepted for each.",
+        "Take the flow it was calculated at: peak hourly, average or another. More flow means less time, so a time at average flow overstates the worst hour. Use the flow the permit asks for.",
+        "Take the tank level that was assumed and compare it with the actual level. A tank below the level in the study gives less time. See how the plant's method corrects for it; if there is no method, ask the process engineer.",
+        "Check for changes since the study: tank modification, baffle change or damage, a different inlet or outlet. After any of these the time is no longer valid until it is determined again. Look in the works and maintenance records, not only in the study.",
+        "If the plant's rules allow a baffling factor, take the factor and its source from the design report or the regulator's approval, never from the look of the tank. Call enterprise.water_treatment_contact_time with the water volume at actual level, the flow and the factor. With a factor of 1 the result is theoretical and must be called so.",
+        "State the result with its basis, flow and level. Without those three the figure should not be used by anybody.",
+        "A study from another plant or train is not used, even for an identical tank.",
+        "Worked example, with made-up numbers. Read: level record, 600 m3 of water in the tank; flow record, 600 m3/h at the peak hour; approved baffling factor 0.5 in the design report; no works on the tank since. The call gives 30 min. Good answer: 'T10 is 30 minutes at the peak hourly flow of 600 m3/h with 600 m3 in the tank, using the approved baffling factor of 0.5 [design report]. The theoretical detention is 60 minutes and is not the figure to use for disinfection credit.'",
+        "Good answer when a fact is missing: 'The tracer study gives a T10, but the maintenance record shows baffles replaced after it, so that time cannot be used now. A new determination is needed; the process engineer can say whether one is planned.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.water_treatment_contact_time",
+          "inputs": {
+            "water_volume": 600,
+            "flow": 600,
+            "baffling_factor": 0.5
+          },
+          "expected": 30
+        }
+      ],
+      "source": "Water treatment encoding sheet, sections 4.1, 4.2, 4.3, 4.6, 4.8 and 8.4"
+    },
+    {
+      "name": "water_treatment_chemical_dose",
+      "purpose": "Chemical doses: as product or as active, at the delivered strength, what sets the dose, its permitted maximum, and pump settings",
+      "when_to_use": "Questions such as 'what is our chlorine dose?', 'is the hypochlorite dose right after the new delivery?', 'why did the coagulant dose go up?', 'can we raise the dose?'",
+      "steps": [
+        "Ask whether the dose is as product or as active ingredient, for example as chlorine or as aluminium oxide. The two differ several times over, and mixing them is the classic dosing error. Give the basis with every dose.",
+        "Find the delivered strength on the certificate of analysis of the delivery now in use, or a later site measurement. The strength on the label or in the datasheet is not used: hypochlorite in particular weakens in storage.",
+        "Each delivery ends the previous strength. If a delivery has arrived and its certificate is not recorded, the strength is unknown until it is; say so, and name the stores or laboratory contact who should have it.",
+        "Call enterprise.water_treatment_dose_as_active with the product dose and the measured strength in per cent by weight. If the certificate gives grams per litre or trade per cent, do not enter it as it is; ask the laboratory for the strength by weight or for the density to convert it.",
+        "Find what sets this dose at the plant: a jar test, online control or a standing recipe. Give the date of the jar test and the raw water it was made with, because it speaks only for that water. Ask who may change a standing recipe, and do not suggest that the shift change it on the assistant's word.",
+        "When a dose moved, look at raw water turbidity, temperature, algae, organic carbon, pH and season for the same days, and at the plant's own relationship between them if it has one. Say what moved together and avoid claiming a cause from that alone.",
+        "Check the permit and the regulation for a maximum dose of that chemical. If one exists, a planned dose is compared with it on the same basis. If the plant uses a normal range, working outside it needs approval from the person named in the authority list.",
+        "Do not scale a dose from another flow, another plant or another train. If the plant allows scaling by flow for pump setting, say that it was done.",
+        "Chlorine dose, chlorine demand and residual are three figures: demand is what the water uses up. Say which one is meant and whether the residual is free or total.",
+        "For unit costs and stock use the purchase record and the stores record with their dates. A forecast of consumption is an estimate and is called one.",
+        "Worked example, with made-up numbers. Question: 'What is our chlorine dose since the delivery?' Read: dosing record, 20 mg/L as product; certificate for this delivery, 11 % by weight. The call gives 2.2 mg/L. Good answer: '2.2 mg/L as chlorine: 20 mg/L of product [dosing record] at the delivered strength of 11 % [certificate, delivery date].'",
+        "Good answer when a fact is missing: 'The dose is 20 mg/L as product. I cannot give it as chlorine, as the certificate for Tuesday's delivery is not on file and the previous one no longer applies. The laboratory can measure it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.water_treatment_dose_as_active",
+          "inputs": {
+            "dose_as_product": 20,
+            "delivered_strength": 11
+          },
+          "expected": 2.2
+        }
+      ],
+      "source": "Water treatment encoding sheet, sections 1, 8.3, 8.4, 9 and 13.1; staleness list for chemical strength"
+    },
+    {
+      "name": "water_treatment_compliance_limits",
+      "purpose": "The limit that applies to turbidity, chlorine residual or another parameter, and whether a reading is within it",
+      "when_to_use": "Questions such as 'what is our turbidity limit?', 'did we exceed?', 'is the residual high enough?', 'whom do we have to notify?'",
+      "steps": [
+        "Read the limit in the national drinking water regulation, then in the plant's permit. A design document, operating manual, written procedure or shift instruction is not proof of a limit, even when it prints the number, since such targets are set for other purposes.",
+        "Give the limit with the regulation, the permit and the averaging basis: instantaneous, running average or percentile. A single reading above a running-average limit may not be an exceedance, and the opposite mistake hides a real one. Add the monitoring frequency.",
+        "Say exactly what is limited: combined filter or individual filter turbidity; free or total chlorine; plant outlet or far point of the network. A limit for one place is wrong for another.",
+        "If the regulation and the permit, or any two accepted sources, give different limits, do not choose. Report both with references and say which is stricter, and pass it to the water quality lead. A permit stricter than the regulation is a standing difference to be shown, not an error to be tidied away.",
+        "Check the permit is the version in force. A renewal or variation ends the earlier one, so ask who keeps the register if you cannot see it, and call the limit unconfirmed until then.",
+        "For the reading, confirm that the analyser was working and in calibration at that time. If its status is not known or its calibration has expired, the compliance value is unknown; a design or usual value is not offered instead. Find in the permit where the value comes from when the analyser is down, often a grab sample at a set interval.",
+        "Put the reading on the limit's own averaging basis before comparing. Then enterprise.water_treatment_ratio_to_requirement may be used with the reading first and the limit second. For a maximum, above one is over the limit; for a minimum such as a residual, below one is short. Say which kind it is, as the same ratio means opposite things.",
+        "For a possible exceedance, find in the permit who must be told and within what time, and put that near the top of the answer because the clock is running. The water quality lead confirms the exceedance and makes the notification.",
+        "A public notice, whether boil water, do not drink or do not use, is decided by the water quality lead with the regulator. Give the readings, the trigger text in the permit and the time of each.",
+        "For disinfection by-products, metals, fluoride, nitrate and the rest of the permit list, follow the same steps, one parameter at a time.",
+        "Worked example, with made-up numbers. Question: 'Are we within the turbidity limit?' Read: regulation and permit, both 0.4 NTU for combined filter water as a monthly percentile; the record on that same basis 0.2 NTU; analyser calibrated and in service. The call gives 0.5. Good answer: 'Yes on the month so far. Combined filter turbidity is 0.2 NTU on the percentile basis, half the 0.4 NTU limit [regulation clause], [permit condition], from an analyser in calibration [record]. Individual filters have their own limit, which I have not checked here.'",
+        "Good answer when a fact is missing: 'The reading at 03:00 is below the limit, but the analyser's calibration had expired, so I cannot confirm compliance for that hour. The permit asks for a grab sample in that case; I found none in the laboratory record.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.water_treatment_ratio_to_requirement",
+          "inputs": {
+            "value": 0.2,
+            "requirement": 0.4
+          },
+          "expected": 0.5
+        }
+      ],
+      "source": "Water treatment encoding sheet, sections 2, 8.1, 8.3, 8.5, 8.6 and 12.2"
+    },
+    {
+      "name": "water_treatment_filters_and_membranes",
+      "purpose": "Filter loading, backwash, filter-to-waste, clarifier loading and membrane flux: working them out and judging them by plant limits",
+      "when_to_use": "Questions such as 'how hard are the filters working with one out?', 'when must we backwash?', 'can we skip filter-to-waste?', 'has the membrane flux dropped enough for a clean?'",
+      "steps": [
+        "Name the filter, train or membrane unit. Settings and limits are often particular to one filter, so do not carry them to its neighbour without a source.",
+        "For loading, take the flow through the unit and the area in service. Leave out any filter that is off or in backwash, because the others then carry its flow; this is the moment the limit is passed. Call enterprise.water_treatment_rate_per_area. The same call gives clarifier surface loading.",
+        "For membrane flux, the same division gives m/h, and 1 m/h is 1000 L per m2 per hour. State the unit shown on the plant's own trend.",
+        "Compare with the maximum rate in the permit or design report. If the plant has none on file, ask the process engineer and give the rate without a verdict.",
+        "For backwash, find the plant's triggers: head loss, turbidity breakthrough, run hours, or whichever comes first, and the turbidity that must not be passed. Report each trigger with the present reading and its time. Expected run length may be given as an estimate, called so.",
+        "For filter-to-waste after backwash, find the requirement in the permit and the procedure. Whether it can be skipped is decided by the plant manager within the permit; do not offer reasons why it would be all right this time, as the first water after backwash is when particles pass.",
+        "Returning a filter after a turbidity spike is also an approval, held by the person in the plant's authority list. Give the turbidity trend since the spike and the time it has been steady.",
+        "For membranes, compare normalised figures only, since a cold day lowers flux without any fouling. Find the plant's decline that calls for a clean and the one that calls for replacement, and the integrity test limit. If normalisation is not done, say the comparison is not yet valid.",
+        "Recovery, concentration, sludge production, water age and energy per cubic metre follow the plant's own method; name the method and its owner before giving a figure.",
+        "Worked example, with made-up numbers. Question: 'What is the loading with filter 3 off?' Read: flow 240 m3/h; three filters remaining, 40 m2 in total; design report maximum 7 m/h. The call gives 6 m/h. Good answer: '6 m/h across the three filters in service: 240 m3/h over 40 m2 [flow record], [design report]. The design maximum is 7 m/h, so there is room, though not enough for a second filter to be off without checking again.'",
+        "Good answer when a fact is missing: 'I can give the loading, 6 m/h, but no maximum rate is in the files, so I cannot say if it is acceptable. The process engineer or the permit holder would have it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.water_treatment_rate_per_area",
+          "inputs": {
+            "flow": 240,
+            "area": 40
+          },
+          "expected": 6
+        }
+      ],
+      "source": "Water treatment encoding sheet, sections 5, 6.4, 9 and 11"
+    },
+    {
+      "name": "water_treatment_supply_decisions",
+      "purpose": "Raw water trouble, a failed unit, 'is it safe to supply', a boil notice or a shutdown: options, storage hours, cost, and who decides",
+      "when_to_use": "Questions such as 'is this water safe to supply?', 'do we need a boil notice?', 'how long can storage carry us?', 'should we cut output or take the train off?'",
+      "steps": [
+        "Begin with who decides, since these are decisions of a named person and no document makes them. Safe to supply: the duty certified operator. Boil notice, issuing or lifting: the water quality lead with the regulator. Skipping filter-to-waste: the plant manager within the permit. Never write that the water is safe or that no notice is needed; give what the records show.",
+        "Set out the live picture with times: raw water, residual, turbidity, units in service, tank levels. Compare the control system's readings with the design figures and say which is which; a design capacity is not today's output. If a reading or analyser is not confirmed, call it unknown.",
+        "Look for the plant's own order of action when raw water worsens or a unit fails, and follow that order in the answer.",
+        "List the options: raise a dose, reduce output, take a filter or train off, run with a unit bypassed, draw down storage, bring water in, shut down and give notice, restart. For each, first say what makes it impossible here, such as a permit limit, lost contact time or lack of stock. Treatment limits are not traded for demand.",
+        "Show the effect on disinfection of any option that changes flow, tank level or dose. Drawing down the contact tank shortens contact time at the very moment it is needed.",
+        "For storage, take water that can really be drawn from the present level down to the lowest usable level, the demand for this hour of day, and any supply still coming in. Call enterprise.water_treatment_storage_cover. If supply is equal to demand or more, storage is not falling and the call does not apply. Give it by zone when zones are fed separately, and call it an estimate since demand moves.",
+        "For cost, use the organisation's own figures: lost production, bought or tankered water, notice cost, penalty, flushing and sampling, compensation, and energy by tariff period. Find where the problem stops being operational and becomes public. If no figures are on file, give the volumes and hours only, and ask finance.",
+        "Name the approval each option needs from the authority list: working outside the dose range, bypassing a unit, returning a filter, accepting water into supply after an exceedance. If there is no list, the plant manager says who.",
+        "Worked example, with made-up numbers. Question: 'One train has failed. How long have we got?' Read: usable storage 4000 m3 at 16:00; demand 800 m3/h; the other train giving 300 m3/h. The call gives 8 h. Good answer: 'About 8 hours from 16:00, an estimate at the present demand: 4000 m3 usable [level record], with 800 m3/h going out and 300 m3/h still coming in [flow records]. The evening peak would shorten it. Options and what blocks each are below; the plant manager decides on reduced output.'",
+        "Good answer to 'is it safe to supply?': 'The duty certified operator decides that. For that decision: free chlorine and turbidity at the outlet were within the permit at 16:00 [records]; the CT for this hour cannot be confirmed because the tank level reading is missing.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.water_treatment_storage_cover",
+          "inputs": {
+            "usable_storage": 4000,
+            "demand": 800,
+            "supply_continuing": 300
+          },
+          "expected": 8
+        }
+      ],
+      "source": "Water treatment encoding sheet, sections 3, 6 and 11; storage hours by definition"
+    },
+    {
+      "name": "water_treatment_chemical_and_entry_safety",
+      "purpose": "Chlorine rooms, confined spaces, chemical storage, spills and gas release: what the site's papers say and who permits entry",
+      "when_to_use": "Questions such as 'can I enter the chlorine room?', 'what is our gas alarm setting?', 'can these two chemicals be stored together?', 'how much may we store?'",
+      "steps": [
+        "If there may be a gas release, a spill or a person hurt now, put the site's emergency steps and contact first and leave the analysis for later. Tell the person to stay out.",
+        "Entry to a chlorine room or confined space is given only through the permit-to-enter process, and it needs an atmospheric test at the time. Never say someone can enter. Say which permit is needed, who issues it and what test it asks for. A reading from earlier in the shift is not today's air.",
+        "Take exposure limits, alarm settings and the evacuation trigger from the site's own safety file and give the kind of limit with each: time-weighted average, short-term or ceiling. They protect against different things. If the site's figure is not on file, ask the safety lead; do not supply one from general knowledge.",
+        "Find where breathing apparatus is kept, who is trained to use it and whether the training is in date, and the state of the scrubber or containment.",
+        "For each chemical, read the current safety data sheet and the site's rules on what must never be stored or dosed next to it. Name the pair and the source. If the sheet is missing, treat the question as unanswered.",
+        "For containment, compare the bund's volume with what the site's rules require, and look at what is actually stored behind it now.",
+        "For quantities, find the maximum allowed on site by regulation, which is not the same as what the tanks can hold. Compare the stock on the day plus any delivery on order, using enterprise.water_treatment_ratio_to_requirement with stock first and the permitted maximum second, in the same unit and on the same basis. Above one is over the limit.",
+        "For gas release, dose failure, contamination, power loss or flood, give the written emergency protocol and where the copy is kept. If none is found, say that plainly, as its absence matters by itself.",
+        "None of these limits is estimated or rounded in the plant's favour.",
+        "Worked example, with made-up numbers. Question: 'Can we take the delivery on Friday?' Read: stock 6 t and delivery 3 t, together 9 t as product; site permit maximum 10 t as product. The call gives 0.9. Good answer: 'With the delivery the site would hold 9 t against a permitted 10 t, 90 % of the limit [stock record], [permit condition]. The bund and spacing rules still need the safety lead's check.'",
+        "Good answer to 'can I enter the chlorine room?': 'Not on my word. Entry needs the site's permit and an atmospheric test now; the permit issuer on shift arranges both [entry procedure]. If the alarm has sounded, stay out and follow the release protocol [location].'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.water_treatment_ratio_to_requirement",
+          "inputs": {
+            "value": 9,
+            "requirement": 10
+          },
+          "expected": 0.9
+        }
+      ],
+      "source": "Water treatment encoding sheet, sections 7, 8.3, 9 and 11"
+    },
+    {
+      "name": "water_treatment_source_and_currency",
+      "purpose": "Which document governs, whether it is still valid, what may be derived or carried over, and how to report a conflict or a gap",
+      "when_to_use": "When sources disagree, when a permit, study, manual or certificate may be out of date, when a figure comes from another plant, or when somebody asks for an estimate.",
+      "steps": [
+        "Use this order, highest first, and ask the organisation to confirm its own: national drinking water regulation, permit, health authority directive, design basis, tracer study, operating manual, written procedure, chemical supplier advice, shift instruction. A superseded permit, and a tracer study made before a tank was modified, prove nothing about today.",
+        "When two sources conflict on a compliance limit, do not answer with one of them. Give both, their dates and which is stricter, and report it to the water quality lead. For other figures, such as a manual against the design basis, show both, say which stands higher and who owns the correction.",
+        "Check what ends each document. Permit: renewal or variation. Tracer study or contact time: tank, baffle, operating or disinfectant change. Chemical strength: every delivery. Analyser: calibration expiry. Operating manual: a revision. Jar test: a change in raw water. If you cannot tell whether the event took place, say the status is unknown and do not present the older figure as current.",
+        "Look for how anyone knows a document is current here, such as a register, a revision field or one person's memory. If it is a person, name the role and ask.",
+        "With every figure give its unit, plant, train and parameter, and the date it was recorded, because one without them ends up answering for another unit. Cite so that the page can be found: regulation and clause, permit number and condition, table and row, study date and conditions, manual revision and section, certificate and delivery date.",
+        "Keep figures at home. A value from a similar plant or another train is not used here, however close the design. Say whose it is and what is needed instead.",
+        "Four shortcuts are never taken: a CT value between two temperature rows, label strength for hypochlorite, theoretical detention where T10 is asked for, and a figure from a similar plant. Each makes the plant look better than it is.",
+        "For other working, such as adding log credits or scaling a dose to another flow, look first whether the plant's rules allow it, then show the steps.",
+        "CT, contact time, limits, log credits, residual limits, maximum doses, exposure and entry limits, filter rates and storage limits are never estimated. Run length, chemical use forecasts and sludge production may be, and are then called estimates in the same sentence.",
+        "When asked what has gone wrong before, search the incident and exceedance records. Known patterns to look for are product and active dose mixed up, contact time on the wrong basis, free and total chlorine confused, a superseded permit or wrong table row, an analyser out of calibration. Report only what the records show.",
+        "Worked example, with made-up numbers. A shift note gives a dose of 3 mg/L as chlorine from 24 mg/L of product. The certificate of the present delivery says 10 % by weight. The call gives 2.4 mg/L. Good answer: 'The note's 3 mg/L does not fit the delivery in use: 24 mg/L of product [shift note] at 10 % [certificate] is 2.4 mg/L as chlorine. An earlier delivery's strength may have been used. The residual since the delivery is worth checking.' With no certificate on file, say that the note cannot be confirmed and that the laboratory's measurement is needed."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.water_treatment_dose_as_active",
+          "inputs": {
+            "dose_as_product": 24,
+            "delivered_strength": 10
+          },
+          "expected": 2.4
+        }
+      ],
+      "source": "Water treatment encoding sheet, sections 8 to 14; order of sources from the domain's own list"
+    }
+  ]
+}

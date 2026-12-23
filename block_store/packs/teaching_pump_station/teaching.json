@@ -1,0 +1,523 @@
+{
+  "formulas": [
+    {
+      "name": "pump_station_npsh_headroom",
+      "quantity": "pump_station_npsh_headroom",
+      "unit": "m",
+      "inputs": [
+        {
+          "name": "npsh_available",
+          "unit": "m"
+        },
+        {
+          "name": "npsh_required",
+          "unit": "m",
+          "min": 0
+        },
+        {
+          "name": "required_margin",
+          "unit": "m",
+          "min": 0
+        },
+        {
+          "name": "required_margin_percent",
+          "unit": "%",
+          "min": 0
+        }
+      ],
+      "expression": "npsh_available - npsh_required - required_margin - npsh_required * required_margin_percent / 100",
+      "tests": [
+        {
+          "inputs": {
+            "npsh_available": 6,
+            "npsh_required": 4,
+            "required_margin": 1,
+            "required_margin_percent": 0
+          },
+          "expected": 1
+        },
+        {
+          "inputs": {
+            "npsh_available": 5,
+            "npsh_required": 4,
+            "required_margin": 0,
+            "required_margin_percent": 50
+          },
+          "expected": -1
+        },
+        {
+          "inputs": {
+            "npsh_available": 6,
+            "npsh_required": 4,
+            "required_margin": 0,
+            "required_margin_percent": 0
+          },
+          "expected": 2
+        }
+      ],
+      "source": "Definition of the margin: available less required head, less the margin the site's standard asks for (as metres or as a percentage of NPSHr; the other is 0)"
+    },
+    {
+      "name": "pump_station_head_to_pressure",
+      "quantity": "pump_station_head_to_pressure",
+      "unit": "bar",
+      "inputs": [
+        {
+          "name": "head",
+          "unit": "m"
+        },
+        {
+          "name": "density",
+          "unit": "kg/m3",
+          "min": 0.001
+        }
+      ],
+      "expression": "head * density * 9.80665 / 100000",
+      "tests": [
+        {
+          "inputs": {
+            "head": 10,
+            "density": 1000
+          },
+          "expected": 0.980665
+        },
+        {
+          "inputs": {
+            "head": 100,
+            "density": 1000
+          },
+          "expected": 9.80665
+        }
+      ],
+      "source": "Hydrostatic definition: pressure = density x standard gravity (9.80665 m/s2) x head; 1 bar = 100000 Pa"
+    },
+    {
+      "name": "pump_station_min_working_volume",
+      "quantity": "pump_station_min_working_volume",
+      "unit": "m3",
+      "inputs": [
+        {
+          "name": "inflow",
+          "unit": "m3/h",
+          "min": 0
+        },
+        {
+          "name": "pump_flow",
+          "unit": "m3/h",
+          "min": 0.001
+        },
+        {
+          "name": "permitted_starts",
+          "unit": "1/h",
+          "min": 0.001
+        }
+      ],
+      "expression": "inflow * (pump_flow - inflow) / (permitted_starts * pump_flow)",
+      "tests": [
+        {
+          "inputs": {
+            "inflow": 100,
+            "pump_flow": 200,
+            "permitted_starts": 10
+          },
+          "expected": 5
+        },
+        {
+          "inputs": {
+            "inflow": 50,
+            "pump_flow": 200,
+            "permitted_starts": 10
+          },
+          "expected": 3.75
+        }
+      ],
+      "source": "Volume balance for one fixed-speed pump on steady inflow: a cycle is the time to fill plus the time to empty the working volume"
+    },
+    {
+      "name": "pump_station_storage_time",
+      "quantity": "pump_station_storage_time",
+      "unit": "h",
+      "inputs": [
+        {
+          "name": "volume",
+          "unit": "m3",
+          "min": 0
+        },
+        {
+          "name": "net_flow",
+          "unit": "m3/h",
+          "min": 0.001
+        }
+      ],
+      "expression": "volume / net_flow",
+      "tests": [
+        {
+          "inputs": {
+            "volume": 100,
+            "net_flow": 50
+          },
+          "expected": 2
+        }
+      ],
+      "source": "Volume divided by flow, by definition"
+    },
+    {
+      "name": "pump_station_specific_energy",
+      "quantity": "pump_station_specific_energy",
+      "unit": "kWh/m3",
+      "inputs": [
+        {
+          "name": "energy",
+          "unit": "kWh",
+          "min": 0
+        },
+        {
+          "name": "volume_pumped",
+          "unit": "m3",
+          "min": 0.001
+        }
+      ],
+      "expression": "energy / volume_pumped",
+      "tests": [
+        {
+          "inputs": {
+            "energy": 300,
+            "volume_pumped": 1000
+          },
+          "expected": 0.3
+        }
+      ],
+      "source": "Energy used per cubic metre pumped, by definition"
+    },
+    {
+      "name": "pump_station_efficiency_loss_cost",
+      "quantity": "pump_station_efficiency_loss_cost",
+      "unit": "currency",
+      "inputs": [
+        {
+          "name": "energy_at_reference",
+          "unit": "kWh",
+          "min": 0
+        },
+        {
+          "name": "tariff",
+          "unit": "currency/kWh",
+          "min": 0
+        },
+        {
+          "name": "reference_efficiency",
+          "unit": "%",
+          "min": 0.001,
+          "max": 100
+        },
+        {
+          "name": "present_efficiency",
+          "unit": "%",
+          "min": 0.001,
+          "max": 100
+        }
+      ],
+      "expression": "energy_at_reference * tariff * (reference_efficiency / present_efficiency - 1)",
+      "tests": [
+        {
+          "inputs": {
+            "energy_at_reference": 100000,
+            "tariff": 0.1,
+            "reference_efficiency": 75,
+            "present_efficiency": 60
+          },
+          "expected": 2500
+        },
+        {
+          "inputs": {
+            "energy_at_reference": 100000,
+            "tariff": 0.1,
+            "reference_efficiency": 70,
+            "present_efficiency": 70
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Definition of efficiency: for the same water lifted through the same head, energy varies as one over efficiency"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "pump_station_quote_a_pump_or_station_figure",
+      "purpose": "Quote a rated figure, limit or curve value for one pump or station: which document proves it, what must travel with it, whether it is still current",
+      "when_to_use": "Someone asks what a limit, rating, duty point or curve value is, whether a figure can be trusted, or which of two documents is right.",
+      "steps": [
+        "Pin down the thing before the number: which station, which pump tag, the make and model, the impeller diameter and trim, and the running speed. Look in the station register or the pump datasheet. If the question leaves the pump open, ask, because a figure that is right for one pump is often wrong for the one beside it.",
+        "Know what the register should hold, so you can tell what is missing: number of pumps and whether each is duty, assist or standby and how they are sequenced; rated flow and head at the duty point; the best-efficiency flow; motor power, voltage and full-load current; whether a variable-speed drive is fitted and its range; static lift, lowest and highest; the rising main's diameter, length and material; wet well volume, gross and working; and design peak inflow. Each entry needs its own source.",
+        "Take curve figures (NPSHr, the preferred flow range) from the manufacturer's datasheet or curve for THIS trim and speed. If there is none, the design basis report may stand in, and you say that it does. An operating procedure, a maintenance record or a shift instruction that repeats the number is not proof of it. A general curve for the model, or a curve for another trim, is not proof either: trimming moves the whole curve.",
+        "For a surge pressure, both papers must agree: a surge study of this station's present arrangement, built on the curve of the pump and trim now installed. For a setpoint, the proof is what is loaded in the live SCADA now. A design document says what was intended, not what is set.",
+        "When sources differ, the usual order of weight is: national regulation or discharge consent, then the standard (ANSI/HI or ISO), design basis report, surge study, manufacturer's datasheet, live SCADA, operating procedure, maintenance record, shift instruction. That is about which rules, not about who knows best: the datasheet still speaks for the pump's curve and SCADA for the live setting. Look for the site's own written ranking first, and for its rule on a maker's limit against its own procedure. Show both figures with their sources, say which one you used and why, and never average them.",
+        "Check that nothing has happened since the document was made. A curve is out of date after an impeller trim change, wear or a replacement pump. A surge study is out of date after a change of pump, valve closing time, main or air vessel. NPSHa is out of date after a change of season, level regime or screen fouling, so look at conditions this shift. Setpoints are out of date after any SCADA change, a tested efficiency after wear, and a wet well volume after silting. Find the change in the maintenance, modification and SCADA logs. If you cannot see those logs, say that you do not know whether the figure is current; do not pass off the design figure as today's.",
+        "Do not stretch a figure. Never read a curve past its published end, never carry a curve or interpolate between trims, never take a surge result from another station, and never turn head into pressure without the liquid's density. For lesser moves (the affinity laws for a speed change, reading between points on one curve, combining curves for parallel running, calculating NPSHa) find out whether the site allows them and who checks them. If the site has not said, name the method and ask. For the system head curve and duty point, friction loss, main velocity and air vessel size, use the site's issued calculation, and say which standard it follows and who owns it.",
+        "Convert head to pressure only with enterprise.pump_station_head_to_pressure and the density of the liquid at its temperature from the site's data. Mixing head and pressure is a common and costly slip, so write the unit every time, and say gross or working for a volume, m3/h or L/s for a flow, shaft or input for a power.",
+        "Some figures are never offered as estimates, because people act on them as walls: the NPSH margin, surge and discharge pressure limits, the main's rating, the overflow level setpoint, H2S evacuation level, submergence, minimum continuous flow, the preferred and allowable flow limits, starts per hour, motor current and temperature limits, vibration trip, confined-space limits, lifting capacity and electrical isolation values. If one is not in the files, say so. Expected run hours, an energy forecast or remaining bearing life may be estimates if the site accepts them, worded the way the site wants and labelled as estimates.",
+        "Worked case, with made-up numbers. Question: 'What pressure does the shut-off head of pump 2 put on the delivery flange?' Read: the datasheet curve for the installed trim and speed gives 50 m; the maintenance log shows no trim or impeller change since; the site's water data gives 1000 kg/m3. Call enterprise.pump_station_head_to_pressure with head 50 and density 1000: 4.903325 bar. Good answer: 'About 4.9 bar added by the pump at no flow, from 50 m on the datasheet curve for the installed trim [file, page] and a density of 1000 kg/m3 [file]. The suction-side pressure comes on top. No impeller change is logged since that curve.'",
+        "When it is missing, a good answer reads: 'I cannot give NPSHr for pump 2. The curve on file is for the full-diameter impeller, and the overhaul record shows it was trimmed. The figure waits for the manufacturer's curve for the present trim; the rotating equipment engineer or the maker should hold it.' Then list what you did find, so the asker is a step further on.",
+        "Cite each figure by document, page or drawing, revision or test date, and pump or station; for a curve add model, trim and speed, for a study the date and the arrangement modelled, for a setpoint the live SCADA reading and its time. If no one can tell you how the current issue is recognised on this site, say that too, since it is a finding in itself."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.pump_station_head_to_pressure",
+          "inputs": {
+            "head": 50,
+            "density": 1000
+          },
+          "expected": 4.903325
+        }
+      ],
+      "source": "The product owner's encoded method for water pump station operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "pump_station_suction_and_cavitation",
+      "purpose": "Judge whether a pump has enough suction head (NPSH) in the worst case, or why it cavitates; also submergence and air drawing",
+      "when_to_use": "Questions on NPSHa, NPSHr, NPSH margin, cavitation noise or damage, low suction, a dirty screen, low wet well level or submergence.",
+      "steps": [
+        "Find NPSHr on the datasheet curve for this pump, trim and speed, at the flow being asked about. NPSHr is the point where the head has already fallen by 3%, so the pump is cavitating at that value. It is not a safe limit, and treating it as one is the classic mistake. Never give NPSHr without the margin the site requires and where that margin is written.",
+        "Find the required margin in the site's engineering standard: a fixed head in metres, a percentage of NPSHr, or a class to ANSI/HI 9.6.1. Which one it is changes the sum, so state it. If the standard gives a ratio of NPSHa to NPSHr, the percentage is the part above one. If the site has no written margin, ask the rotating equipment engineer; do not supply a customary one.",
+        "Find NPSHa and see which case it is for: design or worst. Worst case is the one that matters, since that is when the pump is damaged: summer temperature, lowest level, highest flow, dirty screen. An NPSHa with no case named is not usable; say so and ask for the calculation behind it.",
+        "Compare that calculation with this shift. Water temperature, level regime and screen fouling all move NPSHa, so look at the level trend, the temperature and the screen's differential or cleaning log. If they are outside what the calculation assumed, its NPSHa no longer holds and needs working again by whoever owns it.",
+        "Put both figures at the same flow, then call enterprise.pump_station_npsh_headroom with the required margin as metres or as a percentage and 0 for the other. A result below zero means the site's own margin is not met, even if NPSHa is above NPSHr. With both margins at 0 it gives the plain difference, useful for describing what is there but not for calling it acceptable.",
+        "Ask whether the pump is of high or very high suction energy and how the site knows, because cavitation does more harm in such a pump, and the site's standard may ask more margin for it. That is the engineer's classification, not yours.",
+        "Look at submergence separately. A pump can have enough NPSH and still draw air through a vortex. Compare the lowest level reached with the site's minimum submergence for that suction, both measured from the same datum, and check that the low-level stop sits above it.",
+        "Look at history: past cavitation or dry-run events, and the number behind them. If the same pump has suffered before at a level now called normal, say it.",
+        "Worked case, with made-up numbers. Question: 'Is pump 1 all right on suction this summer?' Read: NPSH calculation, worst case (summer, low level, maximum flow, dirty screen), 6.0 m; datasheet for the installed trim at that flow, NPSHr 4.2 m; site standard, margin 20% of NPSHr. Call enterprise.pump_station_npsh_headroom with 6.0, 4.2, 0 and 20: 0.96 m. Good answer: 'Yes on paper, with 0.96 m to spare beyond the 20% margin the site standard asks for. Worst-case NPSHa is 6.0 m [file, page] against NPSHr 4.2 m at the same flow and trim [file, page]. It holds while the level stays above the low level in that calculation; last night's trend did [file].'",
+        "When the case is missing, a good answer reads: 'The report gives NPSHa of 7 m but not whether it is the design or the worst case, so I would not rest a decision on it. NPSHr is 4.2 m for this trim, and the site asks for 20% on top. The answer waits for the worst-case NPSHa; the author of the design basis report or the rotating equipment engineer should have it.'",
+        "If the real question is whether the pump may be run harder, set out the headroom and the flow position and leave the decision to the rotating equipment engineer, who has to weigh both."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.pump_station_npsh_headroom",
+          "inputs": {
+            "npsh_available": 6.0,
+            "npsh_required": 4.2,
+            "required_margin": 0,
+            "required_margin_percent": 20
+          },
+          "expected": 0.96
+        },
+        {
+          "formula": "enterprise.pump_station_npsh_headroom",
+          "inputs": {
+            "npsh_available": 5.0,
+            "npsh_required": 4.5,
+            "required_margin": 1.0,
+            "required_margin_percent": 0
+          },
+          "expected": -0.5
+        }
+      ],
+      "source": "The product owner's encoded method for water pump station operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "pump_station_flow_range_and_running_harder",
+      "purpose": "Where a pump may run on its curve: preferred and allowable flow range, minimum flow, speed changes, pumps in parallel, and 'can we run it harder'",
+      "when_to_use": "Someone wants more or less flow, runs pumps together, changes speed, throttles, or asks if a pump is in range or oversized.",
+      "steps": [
+        "Find both ends of the range for this pump, trim and speed, and take both from the same document. A flow window with one side missing invites someone to run off the other end, and two ends from two documents may belong to two different pumps. If only one side is there, give no range; say which end is missing.",
+        "Name the range. The preferred operating region (POR) is where the pump is meant to live; the allowable operating region (AOR) is wider, and the pump pays for time spent there. Any figure for the AOR needs with it what authorises running there and for how long. Look in the operating procedure or the engineering standard; if it is not written, ask the rotating equipment engineer.",
+        "Find the minimum continuous flow for the pump and what actually enforces it: a recycle line, a low-flow trip, a control limit, or only a line in the procedure. It matters because a limit nothing enforces will be crossed at night.",
+        "Find where the pump is really running: flow and head or pressure from SCADA at a stated time, or the last test. Put the point on the curve for the present trim. If the readings do not fall on the curve, suspect wear, a changed trim or a wrong instrument before you trust either.",
+        "For pumps in parallel, check each pump at the combined duty, not the total. Together they push back up the system curve, so each gives less than when alone, and the weaker one can be forced towards minimum flow. Look for the site's own parallel running check. If the site does not allow you to combine curves, ask for the engineer's.",
+        "For a speed change, know the drive's range on that pump and look for a curve at the new speed. Scaling with the affinity laws is acceptable only where the site says it is, and it says nothing about static lift, NPSH margin or a trimmed impeller.",
+        "Ask which pumps are oversized for present demand and how the site runs them. Throttling, short cycling and living in the AOR often trace back to that, and the lasting remedy is not a setting.",
+        "When asked for more, set out side by side: present flow and both ends of the named range; NPSH headroom at the higher flow, since NPSHr rises with flow and NPSHa falls; motor current and temperature against their limits; the longest continuous run the pump is allowed; discharge pressure against its limit; and vibration now. Convert any head to pressure with enterprise.pump_station_head_to_pressure before comparing it with a gauge or a rating.",
+        "Then hand over the decision: whether a pump may be run harder belongs to the rotating equipment engineer, after looking at both the flow region and the NPSH. Say what each fact means for the choice, not that it may be done.",
+        "Worked wording, with made-up numbers. Question: 'Can we push pump 3 to 420 m3/h for the festival week?' Good answer: 'That is for the rotating equipment engineer. The facts: the datasheet for the installed trim gives a preferred range of 250 to 400 m3/h and an allowable range of 180 to 450 [file, page], so 420 is in the allowable range, not the preferred one. The operating procedure lets the duty engineer authorise that for 24 hours only [file, page], less than a week. The curve gives 62 m at that flow, which is 6.08 bar with water at 1000 kg/m3, below the discharge limit on file [file, page]. I found no worst-case NPSHa at 420 m3/h; the decision needs it first.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.pump_station_head_to_pressure",
+          "inputs": {
+            "head": 62,
+            "density": 1000
+          },
+          "expected": 6.0801229999999995
+        }
+      ],
+      "source": "The product owner's encoded method for water pump station operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "pump_station_surge_and_rising_main",
+      "purpose": "Check pressure in the discharge and rising main: surge study still valid, surge and discharge limits, 'will the main take it'",
+      "when_to_use": "Questions on water hammer, a valve or pump change, air vessels, a burst, main rating, discharge pressure or power-failure surge.",
+      "steps": [
+        "Find the station's own surge study, its date, and the arrangement it modelled: pumps and trims, valve closing times, main length, diameter and material, air vessel size and settings. The result belongs to that arrangement only, and never to another station, however alike it looks.",
+        "List what has changed since: pump or trim, valve closing time, main (a relined or replaced length counts), air vessel. Look in the modification, maintenance and valve-setting records. One such change makes the study out of date, because each alters the wave itself. A study from before a valve or main change is not proof of today's surge pressure even though the number is still printed there.",
+        "If you cannot see whether anything changed, say so and hold the figure back. Do not fall back on the design pressure as if it were the present surge pressure.",
+        "Look at each case the study should cover: power failure with all running pumps, and valve closure. If only one is there, name the missing one; loss of power matters because nobody chooses when it comes.",
+        "Collect the limits separately, each with its source: greatest permitted surge pressure, greatest discharge pressure for the pump at this trim, pressure rating of the main at its weakest length, and the pump's runout flow. The lowest rules. A rating for the new pipe says nothing about an old length further on.",
+        "Compare like with like. Surge studies often speak in metres of head above a datum, ratings in bar at a point. Take off the level difference to the point concerned, then use enterprise.pump_station_head_to_pressure with the liquid's density. Skipping the density or the datum is how a good-looking comparison goes wrong.",
+        "Check that what the study relies on is in service today: air vessel charged and at its level, non-return valve sound, slow-closing valve still set to the time assumed. A correct study of protection that is out of order does not protect the main.",
+        "'Will the main take this pressure' is answered from a current surge study by the network engineer. Give the figures, the changes you found and what is missing, and say that the decision is the network engineer's.",
+        "Worked case, with made-up numbers. Question: 'We shortened the closing time on the delivery valve. Is the main still fine?' Read: surge study dated two years ago modelled 60 s; the valve record shows 20 s since last month; highest head in the study at the low point 90 m; main rated 10 bar there. Call enterprise.pump_station_head_to_pressure with head 90 and density 1000: 8.825985 bar. Good answer: 'I cannot confirm it, and I would treat it as open today. The study found 8.8 bar at the low point against a 10 bar rating [file, page], but for a 60 s closure [file, page]; the valve now closes in 20 s [file, page], so that result no longer describes this main. Quicker closing raises surge. The network engineer should decide whether to put the 60 s back until the study is rerun.'",
+        "Ask about past bursts, and what had been changed just before. A burst traced to a small change is the strongest argument for rerunning the study."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.pump_station_head_to_pressure",
+          "inputs": {
+            "head": 90,
+            "density": 1000
+          },
+          "expected": 8.825985
+        }
+      ],
+      "source": "The product owner's encoded method for water pump station operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "pump_station_trips_protections_and_trouble",
+      "purpose": "A pump or station is in trouble: trip setpoints, alarms, bypassed protection, reset and restart, options open and who decides",
+      "when_to_use": "A pump tripped, an alarm stands, a setpoint is asked, someone wants to bypass, reset, restart, or choose what to do next.",
+      "steps": [
+        "Before you quote any trip or alarm setpoint, vibration trip included, find out whether that protection is in service now. Look at live SCADA and at the register of overrides and forced signals: is it active, bypassed, forced or in manual, since when, approved by whom, until when. A setpoint without that tells people they are protected when they may not be. If you cannot see the state, answer 'not known', name who can look, and do not offer the design setpoint in its place.",
+        "Take the setpoint from the live configuration with its revision and the time read. If the design document says something else, show both, point out the difference as a finding, and use the site's own rule for which governs. Someone changed it for a reason or by mistake, and either is worth knowing.",
+        "Go through the station's protection list for gaps: low level or dry run, high level, overflow level, low suction, high discharge, motor overcurrent and over-temperature, seal water, vibration, bearing temperature, surge or non-return valve failure, no flow, and drive fault. For each want the setpoint, whether it trips or only alarms, how it is proved and when it was last tested. The screen or the piping diagram often does not show a bypass; ask where on this site it would be seen.",
+        "After a trip, first gather the cause: first alarm in the sequence, trends for the minutes before, what was being done, earlier trips of the same pump. Reset and restart belong to the duty engineer once the cause is determined, because resetting an unexplained trip repeats the damage with the evidence gone. Say what the record points to and what is still unexplained.",
+        "'Can we bypass this trip' belongs to the override procedure and the authorising engineer. Give that person what the decision needs: what the trip protects, whether anything else covers it, what watch would take its place, the longest time the procedure allows, and who must sign.",
+        "Set out the options for this station and what rules each out: run the standby; run both; run outside the preferred range; slow down on the drive; throttle; draw the wet well lower; bypass pumping or tankers; shut down; restart. An option is only real if the pump is available, power allows it, the level stays above the low limit and the person who may authorise it can be reached. Look in the operating procedure, and if it is silent, ask the duty engineer.",
+        "Use the site's own order of priorities and its list of limits that are never traded. If you find neither, ask who holds them, and meanwhile keep people first and say that no one has given you a written order.",
+        "Say how long there is. With the pumps off, the free volume up to the overflow level and the present inflow give the time by enterprise.pump_station_storage_time. Use surveyed working volume, not gross, and inflow now, not the daily average; rain shortens the time.",
+        "Know who may do what, from the site's authority matrix: run outside the preferred range, force a protection, reset without investigation, run below minimum flow, exceed starts per hour, put off safety-critical maintenance, enter the wet or dry well, discharge to the environment. If a name or a role is missing for one of these, that itself needs an answer from the station's manager.",
+        "Learn how the station behaves by itself before advising: control mode (level, pressure, flow, time of day) and who may change it; what happens on power failure and return, and whether pumps restart one after another; and what it does when telemetry fails: stop, run on, or hold the last state. The last matters most, because a frozen reading looks normal.",
+        "Worked case, with made-up numbers. Question: 'Pump 1 tripped on vibration, can I reset it?' Read: SCADA shows the trip at 02:10 and vibration rising for six hours; the override register shows nothing on pump 1; pump 2 is on standby and available; free volume to overflow 45 m3; inflow 90 m3/h. Call enterprise.pump_station_storage_time with 45 and 90: 0.5 h. Good answer: 'Do not reset it yet; the duty engineer decides that once the cause is known. Vibration rose steadily for six hours before the trip [trend], which looks like a fault and not a false signal. With no pump running you have about half an hour before the overflow level: 45 m3 free at 90 m3/h [files]. Pump 2 shows available; starting it is the normal sequence in the procedure [file, page]. Call the duty engineer now.'",
+        "When the state is unknown, a good answer reads: 'The configuration sheet shows a vibration trip, but I cannot see whether it is in service: the override register is not among the files I may read. Treat the pump as unprotected until the control room confirms. I leave the setpoint out so that it is not taken as cover.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.pump_station_storage_time",
+          "inputs": {
+            "volume": 45,
+            "net_flow": 90
+          },
+          "expected": 0.5
+        }
+      ],
+      "source": "The product owner's encoded method for water pump station operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "pump_station_wet_well_volume_starts_and_retention",
+      "purpose": "Wet well questions: working volume, starts per hour, time to overflow, retention and septicity, silting",
+      "when_to_use": "Pumps start too often, level settings are to change, storage or overflow time is asked, or sewage turns septic.",
+      "steps": [
+        "Get the right volume. Gross is the whole chamber; working is what lies between the start and stop levels. Using gross for working is a known cause of short cycling and of overflows. For time to overflow, use the free volume between the present level and the overflow level. Say which you used.",
+        "Get its date. Silt takes working volume away quietly, so a figure from before the last build-up is out of date. Look for the last survey or clean-out and any silting noted since. With no survey, say the volume is the as-built one and may be smaller now. Do not estimate it unless the site allows it.",
+        "Find the permitted starts per hour: the motor maker's datasheet for that motor and starter, and the site's own limit if lower. It is an absolute figure; without it there is no answer on cycling, only a count of actual starts from SCADA.",
+        "Find design inflow, normal and peak, and the pump's delivery at the real duty, not the plate.",
+        "Call enterprise.pump_station_min_working_volume for the volume that keeps one fixed-speed pump within its permitted starts at the inflow asked about, and compare it with the surveyed working volume. The hardest inflow for cycling is not the peak but half the pump's delivery, so check that one too. If inflow equals or exceeds the pump's delivery, the pump runs without stopping and the question becomes overflow. Pumps that take turns share the starts; a drive that follows the level hardly cycles; say if either applies.",
+        "Before anyone lowers the stop level to gain volume, check the minimum submergence and NPSH at the new level, because the volume gained is paid for at the suction. Before anyone raises the start level, check the time left to the overflow level and any sewer that would back up.",
+        "For time to overflow, or for how long water stands in the well, call enterprise.pump_station_storage_time with volume and net flow. Retention is longest at night flow, which is when sewage turns.",
+        "In sewage, find the retention time beyond which this site expects septicity and H2S. It depends on temperature and strength, so only the site's own threshold will do; ask the process or environmental engineer if it is not written. A larger working volume lowers starts and raises retention, so give both when either is to be changed.",
+        "If there has been an overflow, compare what the setpoint should have done with what telemetry recorded at the time. The gap between them is usually the answer.",
+        "Worked case, with made-up numbers. Question: 'Is the wet well big enough for the new pump?' Read: pump delivery at duty 180 m3/h; design inflow 60 m3/h; motor permits 10 starts per hour; last survey, working volume 4.2 m3. Call enterprise.pump_station_min_working_volume at inflow 60: 4.0 m3; at 90, half the delivery: 4.5 m3. Good answer: 'Just enough at design inflow, not at every inflow. At 60 m3/h it needs 4.0 m3 and the survey found 4.2 [files]. When inflow reaches 90 m3/h it needs 4.5, so starts would go above the motor's 10 per hour [file, page]. The control engineer can look at alternating the pumps or at wider levels, once submergence at a lower stop level is checked.'",
+        "When the limit is missing, a good answer reads: 'SCADA counted 14 starts in the busiest hour [file]. Whether that is too many waits for the permitted starts of this motor, which is not in the files; the motor datasheet or the maker will have it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.pump_station_min_working_volume",
+          "inputs": {
+            "inflow": 60,
+            "pump_flow": 180,
+            "permitted_starts": 10
+          },
+          "expected": 4.0
+        },
+        {
+          "formula": "enterprise.pump_station_min_working_volume",
+          "inputs": {
+            "inflow": 90,
+            "pump_flow": 180,
+            "permitted_starts": 10
+          },
+          "expected": 4.5
+        },
+        {
+          "formula": "enterprise.pump_station_storage_time",
+          "inputs": {
+            "volume": 45,
+            "net_flow": 90
+          },
+          "expected": 0.5
+        }
+      ],
+      "source": "The product owner's encoded method for water pump station operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "pump_station_energy_maintenance_and_outage_cost",
+      "purpose": "What pumping costs: energy per m3, efficiency loss, off-peak shifting, overhaul, spares and lead time, cost of a station down",
+      "when_to_use": "Questions on kWh per m3, tariffs, wear, whether to overhaul or replace, spares to hold, or what an outage costs.",
+      "steps": [
+        "Find energy and volume for the same station and the same period: the energy meter and the flow meter, not plate ratings. Call enterprise.pump_station_specific_energy. Compare with the site's target and with the figure at the best-efficiency point, and say the gap. Two stations with different lifts cannot be ranked on this figure alone, since lifting higher takes more.",
+        "Find the tariff that applied: peak, off-peak, demand or capacity charge, and the power factor below which a penalty starts. Take them from the current electricity contract or bill, with its date. A mean price hides the reason to shift load.",
+        "For shifting to off-peak, find what sets the window: storage, retention in sewage, supply pressure, or a network agreement. A saving that breaks one of these is not a saving.",
+        "Find the last efficiency test, its date and method. Wear since then makes it out of date, and actual efficiency belongs to the one pump, not to the model. If the pump has run long since the test, say that today's figure is not known and that a new test is needed.",
+        "To price an efficiency loss, call enterprise.pump_station_efficiency_loss_cost with a year's energy at the better efficiency, the tariff paid, and the two efficiencies in the same terms (pump only, or pump with motor and drive). It holds for the same water and the same head; if demand changed, say so.",
+        "For maintenance choices, gather this site's own cost and lead time for the item: overhaul, impeller, seal, bearing, motor rewind or replacement, drive, emergency call-out, crane, main repair, well clean-out. Use dated quotes, orders or contracts. If none exists, ask procurement or maintenance; do not offer a typical price.",
+        "Find how often this pump type fails here and what usually fails, from work orders. Then the spares held, and the longest-lead item that would keep the station down. A cheap part with a long lead time can matter more than a dear one on the shelf.",
+        "Price an outage in its stages, as the site has them: offline while storage covers it, then storage used up, then overflow, penalty, tankers and compensation, and standby generation if used. It climbs in steps, so give the time at which each begins, with enterprise.pump_station_storage_time for the first, and not one average per hour.",
+        "Label a forecast as a forecast with its assumptions, in the site's own wording if it has one. Leave out any cost you could not find and name it, so that the total is not read as complete.",
+        "Worked case, with made-up numbers. Question: 'Is overhauling pump 2 worth it?' Read: test at commissioning 75%, test last month 60%, both pump only; energy for a year at the better efficiency 500000 kWh; average tariff paid 0.10 per kWh; overhaul quote 20000, eight weeks. Call enterprise.pump_station_efficiency_loss_cost: 12500 a year. Good answer: 'The lost efficiency costs about 12,500 a year [tests, bill], against a quote of 20,000 [file]. On energy alone that is under two years if the overhaul brings back the full 75%, which the maker has not promised in the quote. The pump would be out for eight weeks, so the standby has to be sound first; its last inspection is not in the files.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.pump_station_efficiency_loss_cost",
+          "inputs": {
+            "energy_at_reference": 500000,
+            "tariff": 0.1,
+            "reference_efficiency": 75,
+            "present_efficiency": 60
+          },
+          "expected": 12500
+        },
+        {
+          "formula": "enterprise.pump_station_specific_energy",
+          "inputs": {
+            "energy": 1200,
+            "volume_pumped": 4000
+          },
+          "expected": 0.3
+        }
+      ],
+      "source": "The product owner's encoded method for water pump station operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "pump_station_entry_isolation_and_lifting",
+      "purpose": "Work safely at a station: wet well or chamber entry, H2S, lock-off before mechanical work, pump lifting, emergencies",
+      "when_to_use": "Someone asks about entering a well or chamber, gas levels, isolating a pump, removing it, or what to do in an emergency.",
+      "steps": [
+        "'Is it safe to enter the wet well' is never yours to answer yes. It belongs to the permit process, and it needs an atmospheric test at the time of entry, because gas gathers and moves within minutes and yesterday's reading proves nothing. Say so first, then help to get the permit ready.",
+        "Find how the site classes its spaces: wet well, dry well, valve chamber, screen chamber. A dry well can be a confined space too, and people get hurt where they believed it was not. If the class is not written, treat it as open and ask the safety officer.",
+        "Find the site's own atmospheric entry limits and its H2S alarm and evacuation levels, in ppm, with the document. Do not supply a general figure when they are missing: a level from elsewhere may be too high for this site's rules. Say that the level must come from the safety officer and that no one should enter without it.",
+        "If someone reports a gas alarm or feels unwell, lead with the site's emergency protocol: get out, stay out, call. Do not discuss the reading first. No one follows a colleague into a well without rescue equipment. Find the written protocols for gas, drowning, entrapment, electric shock, overflow and flood, and quote the one that fits.",
+        "For mechanical work, set out the three things to be isolated and proved: electrical (locked off and tried), hydraulic (valves shut, line drained, reverse flow through the non-return valve considered) and stored energy (pressure in the main, air vessel, raised loads, a pump turning backwards). Take the steps from the site's lock-off procedure and the electrical isolation values only from its documents.",
+        "To show why hydraulic isolation matters, turn the static head standing on the valve into pressure with enterprise.pump_station_head_to_pressure and the liquid's density. It is information for whoever writes the permit, not proof that the isolation is good.",
+        "For removing a pump, compare its weight with accessories and water still inside with the rated load of the lifting equipment at that station and its last examination. Find the lifting plan the site requires. The rated load is absolute; do not estimate weight from a similar pump.",
+        "With pumps locked off, tell the planner how long storage lasts, using enterprise.pump_station_storage_time with surveyed free volume and the inflow forecast. It is a limit for the station, never the time a person may stay below.",
+        "Worked wording, with made-up numbers. Question: 'Can one of us nip into the wet well to free the float?' Good answer: 'Not without a permit and a gas test at the opening now; whoever issues permits on your site decides. The site lists the wet well as a confined space [file, page]. For the permit: the pumps would be off, and with 30 m3 free at 60 m3/h there is about half an hour before the high level, so inflow has to be held back or bypassed first [files]. I could not find the site's H2S entry level; get it from the safety officer before anyone lifts the cover. Can the float be freed from above?'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.pump_station_storage_time",
+          "inputs": {
+            "volume": 30,
+            "net_flow": 60
+          },
+          "expected": 0.5
+        },
+        {
+          "formula": "enterprise.pump_station_head_to_pressure",
+          "inputs": {
+            "head": 20,
+            "density": 1000
+          },
+          "expected": 1.96133
+        }
+      ],
+      "source": "The product owner's encoded method for water pump station operations, with its questions to the site; every worked number is made up to show the method"
+    }
+  ]
+}

@@ -1,0 +1,463 @@
+{
+  "formulas": [
+    {
+      "name": "offshore_marine_weather_window_margin",
+      "quantity": "offshore_marine_weather_window_margin",
+      "unit": "h",
+      "inputs": [
+        {
+          "name": "forecast_horizon",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "operation_duration",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "contingency",
+          "unit": "h",
+          "min": 0
+        }
+      ],
+      "expression": "forecast_horizon - operation_duration - contingency",
+      "tests": [
+        {
+          "inputs": {
+            "forecast_horizon": 72,
+            "operation_duration": 40,
+            "contingency": 20
+          },
+          "expected": 12
+        },
+        {
+          "inputs": {
+            "forecast_horizon": 48,
+            "operation_duration": 40,
+            "contingency": 20
+          },
+          "expected": -12
+        }
+      ],
+      "source": "The forecast must cover the operation and its contingency; the margin is what is left"
+    },
+    {
+      "name": "offshore_marine_forecast_limit",
+      "quantity": "offshore_marine_forecast_limit",
+      "unit": "m",
+      "inputs": [
+        {
+          "name": "operating_limit_hs",
+          "unit": "m",
+          "min": 0
+        },
+        {
+          "name": "alpha_factor",
+          "unit": "-",
+          "min": 0,
+          "max": 1
+        }
+      ],
+      "expression": "operating_limit_hs * alpha_factor",
+      "tests": [
+        {
+          "inputs": {
+            "operating_limit_hs": 2,
+            "alpha_factor": 0.7
+          },
+          "expected": 1.4
+        }
+      ],
+      "source": "Definition of the forecast alpha factor: the share of the operating wave limit that a forecast may show, for forecast error"
+    },
+    {
+      "name": "offshore_marine_tension_margin",
+      "quantity": "offshore_marine_tension_margin",
+      "unit": "kN",
+      "inputs": [
+        {
+          "name": "tension",
+          "unit": "kN",
+          "min": 0
+        },
+        {
+          "name": "minimum_tension",
+          "unit": "kN",
+          "min": 0
+        },
+        {
+          "name": "maximum_tension",
+          "unit": "kN",
+          "min": 0
+        }
+      ],
+      "expression": "min(tension - minimum_tension, maximum_tension - tension)",
+      "tests": [
+        {
+          "inputs": {
+            "tension": 500,
+            "minimum_tension": 400,
+            "maximum_tension": 550
+          },
+          "expected": 50
+        },
+        {
+          "inputs": {
+            "tension": 380,
+            "minimum_tension": 400,
+            "maximum_tension": 550
+          },
+          "expected": -20
+        }
+      ],
+      "source": "Distance to the nearer end of the allowed band, by definition; below zero is outside it"
+    },
+    {
+      "name": "offshore_marine_tonnes_to_kn",
+      "quantity": "offshore_marine_tonnes_to_kn",
+      "unit": "kN",
+      "inputs": [
+        {
+          "name": "tonnes",
+          "unit": "t",
+          "min": 0
+        }
+      ],
+      "expression": "tonnes * 9.80665",
+      "tests": [
+        {
+          "inputs": {
+            "tonnes": 10
+          },
+          "expected": 98.0665
+        }
+      ],
+      "source": "Definition: the weight of one tonne at standard gravity, 9.80665 m/s2"
+    },
+    {
+      "name": "offshore_marine_crane_utilisation",
+      "quantity": "offshore_marine_crane_utilisation",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "static_hook_load",
+          "unit": "t",
+          "min": 0
+        },
+        {
+          "name": "dynamic_factor",
+          "unit": "-",
+          "min": 1
+        },
+        {
+          "name": "safe_working_load",
+          "unit": "t",
+          "min": 0.001
+        }
+      ],
+      "expression": "static_hook_load * dynamic_factor / safe_working_load * 100",
+      "tests": [
+        {
+          "inputs": {
+            "static_hook_load": 100,
+            "dynamic_factor": 1.2,
+            "safe_working_load": 200
+          },
+          "expected": 60
+        },
+        {
+          "inputs": {
+            "static_hook_load": 100,
+            "dynamic_factor": 1,
+            "safe_working_load": 80
+          },
+          "expected": 125
+        }
+      ],
+      "source": "Definition: load with its dynamic amplification as a share of the safe working load; the factor is 1 when the load chart already includes it"
+    },
+    {
+      "name": "offshore_marine_standby_cost",
+      "quantity": "offshore_marine_standby_cost",
+      "unit": "currency",
+      "inputs": [
+        {
+          "name": "hours",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "day_rate",
+          "unit": "currency/d",
+          "min": 0
+        }
+      ],
+      "expression": "hours / 24 * day_rate",
+      "tests": [
+        {
+          "inputs": {
+            "hours": 36,
+            "day_rate": 1000
+          },
+          "expected": 1500
+        }
+      ],
+      "source": "Time multiplied by the day rate, by definition"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "offshore_marine_quote_an_envelope_figure",
+      "purpose": "Quote any limit for a lay, reel or lift spread: what must travel with it, which document proves it, whether it still holds and what may not be carried over",
+      "when_to_use": "Someone asks for an allowable, a limit or a setting offshore, or whether a figure from another vessel, project or depth can be used.",
+      "steps": [
+        "First settle which spread the question is about: S-lay, J-lay, reel-lay (flexible or cable) or heavy lift. The limit belongs to the spread type: an S-lay limit is not a J-lay limit, because the pipe leaves the vessel in another shape. If the question does not say, and the daily report or vessel file does not settle it, ask.",
+        "Then settle vessel, water depth range, and pipe, cable or module specification. S-lay is commonly shallow and moored, J-lay and reel-lay deep and dynamically positioned, but read what this vessel is doing. If the site uses words such as shallow or deep, find its own depth limits for them.",
+        "Hold a figure as usable only when you can state all of these: value and unit; spread type; water depth range; pipe or cable specification; static or dynamic; the region of the pipe (overbend, sagbend, touchdown, or none); source and its revision; the sea state it assumes; what it covers; when it was recorded and until when it is valid. If something is missing, name it. A half-labelled figure is how a sagbend allowable ends up answering an overbend question.",
+        "Take the figure from the certified installation analysis for this project and spread. What outranks it: class rules, then flag and statutory requirements. What follows it: the approved procedure, the marine warranty surveyor's approval, the vessel manual, a site instruction. If two disagree, show both, use the higher and say so. If the lower one is stricter, point that out, since someone may have had a reason.",
+        "Papers that state the number and still prove nothing: a draft analysis, a sister project's analysis, a nominal analysis, a draft procedure, a superseded revision, and a verbal approval from the warranty surveyor. Treat them as a hint of whom to ask for the real one.",
+        "Never carry a figure from another spread, from a sister vessel, or from the next depth band, even when only a little deeper. The geometry and the load change, and nothing in the number shows it. The remedy is a new analysis or the installation engineer's written answer.",
+        "Ask what happened since the analysis was issued: a stinger change, roller adjustment, tensioner change, other pipe, a new route, or another depth band. Any of these puts lay tension, strain and stress out of date. Look in the vessel log, the change register and the as-set records. If you cannot see them, say you do not know if the figure still holds; do not give the design figure as the present one.",
+        "For pipe ovality, departure angle and buckle arrestor spacing, follow the same rule: from this pipe's analysis or specification, with revision, never from memory or a similar job.",
+        "Worked wording for a missing fact, with made-up numbers. Question: 'What is the allowable strain?' Good answer: 'I found 0.25% in the installation analysis, revision 3 [file, page], for S-lay in 60 to 90 m of water, static, in the overbend. I have no dynamic value and none for the sagbend, and a static value used in a seaway errs on the unsafe side. Which one do you need? If it is the dynamic one, it waits for the installation engineer: this revision does not state it.'",
+        "Turn tonnes to kilonewtons only with enterprise.offshore_marine_tonnes_to_kn, and give the unit with every figure.",
+        "Cite document, revision, page or table, and date. In the answer say whose spread, which depth and which pipe the figure is for, so that no one takes it to the next job."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.offshore_marine_tonnes_to_kn",
+          "inputs": {
+            "tonnes": 50
+          },
+          "expected": 490.3325
+        }
+      ],
+      "source": "Encoded method for offshore marine installation work; every worked number is made up to show the method"
+    },
+    {
+      "name": "offshore_marine_lay_tension_strain_and_stress",
+      "purpose": "Is the pipe or cable within its lay tension, strain or stress limits: the allowed band, units, static or dynamic, which region, tensioner capacity",
+      "when_to_use": "Questions on top or residual tension, tensioner readings, overbend, sagbend or touchdown limits during pipelay or cable lay.",
+      "steps": [
+        "Look for a band, not a limit. Too little tension buckles the sagbend, too much overstrains the overbend or overloads the tensioner, so both ends count. Take both from the same analysis and revision; a minimum from one and a maximum from another describe a pipe that does not exist. If one end is missing, say which, and do not judge the reading as safe. The same goes for strain and stress.",
+        "Be exact about which tension: top tension at the tensioner, or residual tension on the seabed. They differ by the weight and shape of the hanging pipe and have separate limits.",
+        "State static or dynamic, and the region (overbend, sagbend, touchdown). A static allowable used for a moving vessel errs on the unsafe side, because the waves add to it. If the sheet does not say, ask the installation engineer; do not assume the kinder one.",
+        "Settle the unit before comparing. Use tonnes or kilonewtons, and turn tonnes to kilonewtons with enterprise.offshore_marine_tonnes_to_kn. Tensioner displays, analysis and vessel manual may each use another. If a figure is in kips, or if a table mixes units or gives none, do not use it until its owner has given it in tonnes or kilonewtons.",
+        "Check the figure is for the present set-up. A changed stinger, roller, tensioner, pipe, route or depth band after the analysis puts it out of date. Look in the log and at the as-set stinger record, and at where the vessel is on the route now.",
+        "For S-lay collect stinger radius, roller heights, departure angle, and the allowables of the overbend, sagbend and touchdown. For J-lay collect tower angle, and the sagbend and touchdown allowables. For reel-lay collect the tension band for each stage and the end-fitting's fatigue basis. In each case add tensioner capacity, and what remains if one tensioner is lost, if the analysis or manual gives it.",
+        "Read the present tension from vessel monitoring with its time and its spread over the last minutes. A mean inside the band hides peaks outside it. Compare peaks with a dynamic band.",
+        "Call enterprise.offshore_marine_tension_margin with the reading and both ends in kilonewtons. It gives the distance to the nearer end; below zero is outside. Say which end is near, since the action is opposite.",
+        "Worked case, with made-up numbers. Question: 'Tensioner shows 42 t, are we fine?' Read: monitoring, highest and lowest over ten minutes 44 t and 40 t; certified analysis revision 4, S-lay, 80 to 100 m, this pipe, dynamic, top tension 380 to 450 kN; the log shows no stinger or roller change since; depth now 92 m. Call enterprise.offshore_marine_tonnes_to_kn for 44 and 40: 431.4926 and 392.266 kN. Call enterprise.offshore_marine_tension_margin for each: 18.5074 and 12.266 kN. Good answer: 'Inside the band, but not by much. Peaks of 431 kN and dips of 392 kN sit within 380 to 450 kN [analysis rev 4, page], the low side being nearer with 12 kN left. The band is for this pipe in 80 to 100 m, and you are at 92 m [log]. It stops applying at 100 m, so ask the installation engineer for the next band before you get there.'",
+        "When an end is missing, a good answer reads: 'The analysis page I have gives only the maximum, 450 kN. The low end matters as much, because the pipe can buckle in the sagbend without any alarm at the tensioner. It waits for the minimum from the same revision; the installation engineer has it.'",
+        "Report facts and distance to limits. Whether to go on laying is decided by the master, the offshore installation manager or the construction manager."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.offshore_marine_tension_margin",
+          "inputs": {
+            "tension": 431.4926,
+            "minimum_tension": 380,
+            "maximum_tension": 450
+          },
+          "expected": 18.5074
+        },
+        {
+          "formula": "enterprise.offshore_marine_tension_margin",
+          "inputs": {
+            "tension": 392.266,
+            "minimum_tension": 380,
+            "maximum_tension": 450
+          },
+          "expected": 12.266
+        },
+        {
+          "formula": "enterprise.offshore_marine_tonnes_to_kn",
+          "inputs": {
+            "tonnes": 44
+          },
+          "expected": 431.4926
+        }
+      ],
+      "source": "Encoded method for offshore marine installation work; every worked number is made up to show the method"
+    },
+    {
+      "name": "offshore_marine_stinger_reel_and_bend_settings",
+      "purpose": "Settings that shape the pipe: stinger radius and rollers as actually set, minimum bend radius, spooling, straightener and residual curvature",
+      "when_to_use": "A question on stinger or roller settings, bend radius of pipe or cable, spooling strain, the straightener, or a changed set-up.",
+      "steps": [
+        "Ask for the as-set stinger, not the nominal one. The nominal radius is what the drawing intended; the as-set is what the pipe lies on. Look for the last survey or roller record, signed and dated. Never answer a question on today's setting with the nominal, and if it is all you have, say that it is.",
+        "Any roller adjustment after that record makes it out of date, however small, because one high roller takes the load of its neighbours. Look in the deck log. After an adjustment, strain and stress limits also need the installation engineer's confirmation, since they were worked out for the earlier shape.",
+        "Compare the as-set radius, roller positions and departure angle with those the certified analysis assumed, line by line, and show the differences. Whether a difference is acceptable is for the installation engineer.",
+        "For minimum bend radius, ask if it is for pipe, flexible or cable, and whether for storage, for static or for dynamic handling, and with what tension. These are different figures in the maker's data. Take it for this product and specification only.",
+        "A bend radius is out of date when the product specification or the straightener setting changes, so look at both dates. Check the tightest place on the route off the vessel (reel, chute, wheel, stinger tip), not just the one asked about.",
+        "For reel-lay, gather spooling strain, straightener setting, residual curvature left after it, and the fatigue basis of the end fitting. They work as a chain: strain put in on the reel is taken out by the straightener, and what stays shows on the seabed. Ask for the trial that proved the setting for this pipe.",
+        "If tension is in question as well, give the band as a pair with the setting it was worked out for; use enterprise.offshore_marine_tension_margin for the reading.",
+        "Worked case, with made-up numbers. Question: 'Two rollers were lowered last night, tension 410 kN; carry on with the same limits?' Read: deck log with the adjustment at 23:40; the last as-set record two days older; analysis revision 4 with 380 to 450 kN for the earlier shape. Call enterprise.offshore_marine_tension_margin: 30 kN. Good answer: 'Do not lean on the old limits. 410 kN would have been 30 kN inside the band [analysis, page], but that band was worked out for the roller heights before last night's change [log]. There is no as-set record since. Two things are needed: a new roller survey, and the installation engineer's word on whether the band and the overbend strain still hold. The construction manager decides whether laying goes on meanwhile.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.offshore_marine_tension_margin",
+          "inputs": {
+            "tension": 410,
+            "minimum_tension": 380,
+            "maximum_tension": 450
+          },
+          "expected": 30
+        }
+      ],
+      "source": "Encoded method for offshore marine installation work; every worked number is made up to show the method"
+    },
+    {
+      "name": "offshore_marine_station_keeping_and_dp_capability",
+      "purpose": "Can the vessel hold position: DP capability after a failure, present state of thrusters, generators and references, footprint, drive-off time",
+      "when_to_use": "Questions on DP capability plots, running with a thruster or generator down, footprint limits, drift-off or drive-off.",
+      "steps": [
+        "Ask which failure case. A capability with everything running is not a capability to rely on; what counts is what the vessel can hold after the worst failure it is meant to survive. Every capability figure goes with its named case: intact, or loss of a stated thruster, generator, switchboard or reference.",
+        "Read the present state now: thrusters, generators and position references from vessel monitoring, and defects from this shift's log. You need both, because one shows what runs and the other what the crew does not trust. If either is out of reach, answer that the state is unknown and capability cannot be given; do not offer the plot as today's capability.",
+        "If a thruster, generator or reference has failed, the intact plot is out of date from that moment. Go to the plot for the state the vessel is in, and then to the one after a further failure from there. If the site has no such plot, the answer waits for the DP superintendent or the maker's analysis.",
+        "Read what the plot is of: limiting wind speed (often knots), or a wave height, for each heading, with an assumed current. Compare like with like at today's heading. Do not turn wind into waves yourself.",
+        "For the footprint, find the rings and what each asks for (advise, prepare, disconnect or stop), and the times for drive-off and drift-off against the time to make the work safe. If making safe takes longer than the vessel has, that is the finding to lead with. All of these come from the site's analysis, never from another vessel.",
+        "If the vessel is moored, capability is a question of lines, anchors and winches; ask for the mooring analysis and its one-line-broken case in place of a DP plot.",
+        "'Can we run on two thrusters' is decided by the master, against the capability plot after failure. Give the master the plot, present and forecast weather by heading, and the state of the equipment.",
+        "Compare the time the present conditions are forecast to hold with the time to finish and make safe, by enterprise.offshore_marine_weather_window_margin, since reduced capability turns a small weather change into a loss of position.",
+        "Worked case, with made-up numbers. Question: 'Thruster 3 is out. Are we still good for the tie-in?' Read: monitoring at 14:00, thruster 3 stopped, all else running; shift log, no other defect; plot for thruster 3 lost and then one more generator lost, 28 kt at this heading; wind now 18 kt, forecast 24 kt within 30 h and rising after; tie-in 16 h, contingency 8 h. Call enterprise.offshore_marine_weather_window_margin with 30, 16 and 8: 6 h. Good answer: 'That is for the master. The intact plot no longer applies. With thruster 3 out and one further failure, the plot holds 28 kt at this heading [file, page]; it is blowing 18 and forecast 24 within 30 hours [forecast, issue]. The job with contingency takes 24 hours, leaving 6. Tight points: it holds on this heading only, and the next forecast is due at 18:00.'",
+        "When the state is missing, a good answer reads: 'I have the plots but no reading of what is running, and I have not seen this shift's log. So I cannot say what she can hold now. The DP desk can give both in a minute; then I can pick the right plot.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.offshore_marine_weather_window_margin",
+          "inputs": {
+            "forecast_horizon": 30,
+            "operation_duration": 16,
+            "contingency": 8
+          },
+          "expected": 6
+        }
+      ],
+      "source": "Encoded method for offshore marine installation work; every worked number is made up to show the method"
+    },
+    {
+      "name": "offshore_marine_weather_window_against_the_forecast",
+      "purpose": "Compare a forecast with an operation's weather limits: wave height, period and direction together, forecast allowance, duration plus contingency",
+      "when_to_use": "Someone asks if the weather is good enough, how long the window is, or whether a forecast covers a planned operation.",
+      "steps": [
+        "Get the limits for this operation on this vessel from the approved procedure: wave height, period and direction together, with wind and current if given. Never use wave height alone: a low swell with a long period or on the beam can move the vessel more than a higher wind sea on the bow. If the limit has no period or direction, say it is incomplete and ask who set it.",
+        "Get the newest forecast and note its issue number, time and provider. A forecast is current only until the next issue; as soon as that is out, drop the earlier one, even if it was kinder. If a new issue is due during the talk, say when.",
+        "Establish three times: how far ahead the forecast is trusted, how long the operation takes to reach a safe condition, and the contingency the procedure asks for. Without all three, the forecast cannot be said to cover the job. The trusted distance is the site's to state; days beyond it are only an outlook.",
+        "Call enterprise.offshore_marine_weather_window_margin. Below zero means that the forecast does not cover the operation and its contingency, no matter how calm it looks.",
+        "Find the forecast alpha factor in the procedure and how the procedure applies it. It lowers the limit you compare a forecast with, since forecasts err. Where it is a plain multiplier, call enterprise.offshore_marine_forecast_limit. Without the factor, do not compare the forecast with the bare limit as if that were enough: say what is missing and ask the marine superintendent or warranty surveyor.",
+        "Go through the forecast step by step over the whole period, waves, period and direction in the same row, and find the worst row, not the mean. Mark the first time any one leaves the limits.",
+        "Compare the forecast with what the vessel measures now. If the two already differ, say so, because it tells how far to trust the rest.",
+        "'Is the weather OK' is the master's decision against an issued forecast. Set out what fits and what does not; do not say 'yes, it is fine'.",
+        "Worked case, with made-up numbers. Question: 'Do we have a window for the pull-in?' Read: procedure, limit Hs 2.0 m with periods up to 9 s, within 30 degrees of the bow, alpha 0.75, contingency half the duration; plan, 20 h; forecast issue 14 at 06:00, trusted for 48 h, worst row Hs 1.4 m, 8 s, 20 degrees off the bow. Call enterprise.offshore_marine_forecast_limit with 2.0 and 0.75: 1.5 m. Call enterprise.offshore_marine_weather_window_margin with 48, 20 and 10: 18 h. Good answer: 'The forecast is inside the limits for the whole job, with little to spare on waves; the master decides. Worst row: 1.4 m, 8 s, 20 degrees off the bow [issue 14], against 1.5 m allowed on a forecast (2.0 m limit with the 0.75 factor), 9 s and 30 degrees [procedure, page]. Job and contingency take 30 hours of the 48 trusted. Issue 15 comes at 12:00 and replaces this.'",
+        "When a fact is missing, a good answer reads: 'Waves stay below 1.4 m, but the forecast page has no period or direction, and the procedure limits both. I cannot call that a window. Ask the forecaster for the full table of the same issue.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.offshore_marine_weather_window_margin",
+          "inputs": {
+            "forecast_horizon": 48,
+            "operation_duration": 20,
+            "contingency": 10
+          },
+          "expected": 18
+        },
+        {
+          "formula": "enterprise.offshore_marine_forecast_limit",
+          "inputs": {
+            "operating_limit_hs": 2.0,
+            "alpha_factor": 0.75
+          },
+          "expected": 1.5
+        }
+      ],
+      "source": "Encoded method for offshore marine installation work; every worked number is made up to show the method"
+    },
+    {
+      "name": "offshore_marine_heavy_lift_check",
+      "purpose": "Check a crane lift: capacity for this boom, radius and mode, dynamic and skew factors, rigging, sea state for the lift class",
+      "when_to_use": "Questions on whether a crane can take a module, on load charts, rigging, hook load, or lifting next to a live installation.",
+      "steps": [
+        "Find the safe working load for the crane exactly as it stands: configuration, boom, radius, main or auxiliary hook, over the side or over the stern, and harbour or offshore chart. A capacity without its radius and configuration means nothing. It is never carried to another crane, nor from one set-up to another.",
+        "Take the greatest radius of the whole path, from pick-up through slewing to set-down, because capacity falls as the load goes out. Read it off the lift plan.",
+        "Check today's configuration in the shift log. If configuration, boom or radius has changed since the figure was read, it is out of date, and you go back to the chart.",
+        "Take the weight from the weighing report, and use a calculated one only with the allowance the site's procedure asks for. Add rigging, spreader and hook block unless the chart has taken them off already. Say which.",
+        "Find the dynamic amplification factor in the lift analysis and whether the chart already contains it. This is where two errors sit: leaving it out, or counting it twice. If the chart does not say, ask the lifting engineer.",
+        "Call enterprise.offshore_marine_crane_utilisation with the static hook load, the factor (1 if it is already in the chart) and the safe working load. Compare with the share the site's procedure allows; if there is none, ask the lifting engineer for it.",
+        "Check rigging apart from the crane: safe working load of each sling, shackle and lifting point, valid certificates, and the skew load factor for unequal slings. A crane with room to spare does not help an overloaded sling.",
+        "Find the greatest sea state for this class of lift, and check the forecast against it for wave height, period and direction together, over the lift and its contingency. Find the warranty surveyor's written approval; a spoken one is not proof.",
+        "Where the lift passes over or near a live asset, look for what lies below, what is shut in or depressurised, and the owner's consent. Getting closer is decided by the asset's operator with the marine superintendent. Starting the lift is decided by the master, the offshore installation manager or the construction manager.",
+        "Worked case, with made-up numbers. Question: 'Can the crane take the module?' Read: weighing report 180 t; rigging and block 20 t, not taken off in the chart; lift analysis, dynamic factor 1.15; offshore chart for the present boom, 32 m radius, 300 t, stated as static; the site's procedure allows 90%. Call enterprise.offshore_marine_crane_utilisation with 200, 1.15 and 300: 76.67%. Good answer: 'On capacity, yes: 200 t on the hook with a factor of 1.15 uses about 77% of the 300 t chart value at 32 m, against 90% allowed [files, pages]. It is right for this boom and up to 32 m only. Still open: I found no certificate for two of the slings, and the warranty surveyor's approval on file is a draft. The start is for the construction manager and master.'",
+        "When a fact is missing, a good answer reads: 'The chart gives 300 t but the plan does not say at what radius the module is set down. At greater radius it is less. It waits for the set-down radius from the lifting engineer.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.offshore_marine_crane_utilisation",
+          "inputs": {
+            "static_hook_load": 200,
+            "dynamic_factor": 1.15,
+            "safe_working_load": 300
+          },
+          "expected": 76.66666666666666
+        }
+      ],
+      "source": "Encoded method for offshore marine installation work; every worked number is made up to show the method"
+    },
+    {
+      "name": "offshore_marine_go_or_no_go_briefing",
+      "purpose": "Someone asks may we start, continue, go closer, dive or run on fewer thrusters: gather the facts and name the person who decides",
+      "when_to_use": "Any question of the kind can we start the lift, lay, pull-in or tie-in, should we carry on, is it safe to dive, can we get closer.",
+      "steps": [
+        "Recognise the question in whatever words it comes. Its answer is a decision by a named person who carries the responsibility and sees what no file shows. Say this in the first line, plainly, and never let a set of good figures read as permission.",
+        "Name the right person: starting or continuing a lift, lay, pull-in or tie-in, the master, the offshore installation manager or the construction manager; weather, the master against an issued forecast; running on fewer thrusters, the master against the capability plot after failure; putting a diver in the water, the diving supervisor; going closer to an asset, the asset's operator with the marine superintendent. If the site's own responsibility list differs, use that, and add who holds the role this shift.",
+        "Then be useful: give a one-page picture of what that person needs. State what is planned and how long it takes to reach a safe condition; what the vessel can do now; what the weather will do; which limits are near; which approvals are signed; what is unknown.",
+        "Take each limit with its full label (spread, depth range, pipe or load, static or dynamic, region, revision) and each state with the time read. Mark anything out of date: an analysis from before a change, a forecast before the newest issue, a capability from before a failure.",
+        "Sort it into three short lists: inside the limits, close to or outside, and not known. Put not known where it is seen, because silence is easily read as all right.",
+        "Check forecast against duration and contingency with enterprise.offshore_marine_weather_window_margin, since an operation that cannot be stopped halfway needs the whole of it.",
+        "State the points of no return, and until when stopping is still possible, if the procedure gives them. A time such as 'by 16:00' helps the decision more than a list of risks.",
+        "Do not press the decision with cost. Give the cost of waiting only if asked, and separately.",
+        "Worked wording, with made-up numbers. Question: 'Weather is fine, can we start the pull-in?' Good answer: 'That is for the master and the construction manager. For them: job 20 h and contingency 10 h against 48 h of trusted forecast leaves 18 h [procedure, forecast issue 14]. Inside limits: waves, period, direction. Close: thruster 2 was reported noisy this shift [log]; if it stops, the present capability plot no longer applies. Not known: I found no signed approval from the warranty surveyor, only a mail saying it was agreed by phone, which is not enough. Once cable is in the tube you cannot stop for 6 hours [procedure, page].'",
+        "For a diver, the same, with the diving supervisor. Give the isolations, thrusters near the diver, current and visibility from the files, and nothing that sounds like clearance."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.offshore_marine_weather_window_margin",
+          "inputs": {
+            "forecast_horizon": 48,
+            "operation_duration": 20,
+            "contingency": 10
+          },
+          "expected": 18
+        }
+      ],
+      "source": "Encoded method for offshore marine installation work; every worked number is made up to show the method"
+    },
+    {
+      "name": "offshore_marine_waiting_and_delay_cost",
+      "purpose": "What waiting or delay costs a marine spread: day rate, spread multipliers, how to show it without pushing a decision",
+      "when_to_use": "Questions on the cost of waiting on weather, standby, a late start, or comparing waiting with changing the plan.",
+      "steps": [
+        "Find what is on hire and at what rate: vessel, support vessels, crew, equipment. Look in the charter and the contract's rate schedule, with date and currency. Working, standby and weather rates often differ, so take the one for the state asked about. No typical day rate, ever: ask the commercial manager if it is not in the files.",
+        "Find if the site uses a multiplier for the whole spread over the vessel's rate, who set it and what it covers. Put it into the day rate you use and say so, or list items one by one; not both, or something is counted twice.",
+        "Take the hours from the vessel log for what has been, and from the newest forecast for what is to come. Call the second one a forecast.",
+        "Call enterprise.offshore_marine_standby_cost with hours and day rate. Add mobilisation, demobilisation or a lost slot only with a document for each.",
+        "Say who pays, if the contract says it. Weather at the contractor's risk and weather at the client's risk give the same number and opposite answers.",
+        "Set cost beside safety limits, never against them. Being dear does not make a window longer, and whether to go remains with the master, installation manager or construction manager.",
+        "Worked case, with made-up numbers. Question: 'What did the weather cost us this week?' Read: log, 36 h waiting; contract schedule, standby rate for the vessel 200000 per day, crew and equipment included. Call enterprise.offshore_marine_standby_cost with 36 and 200000: 300000. Good answer: '300,000 for 36 hours at the standby rate of 200,000 a day [log, contract page]. It covers vessel, crew and equipment. The supply boat is hired separately and its rate is not in the files, so the full figure is higher. Under the contract the first 24 hours a month are yours and the rest the client's [page].'",
+        "When the rate is missing, a good answer reads: 'You waited 36 hours [log]. I cannot price it: only the working rate is in the files, and standby is paid differently. The commercial manager has the schedule.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.offshore_marine_standby_cost",
+          "inputs": {
+            "hours": 36,
+            "day_rate": 200000
+          },
+          "expected": 300000
+        }
+      ],
+      "source": "Encoded method for offshore marine installation work; every worked number is made up to show the method"
+    }
+  ]
+}

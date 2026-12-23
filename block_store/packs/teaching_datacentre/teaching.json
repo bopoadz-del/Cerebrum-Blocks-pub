@@ -1,0 +1,445 @@
+{
+  "formulas": [
+    {
+      "name": "datacentre_test_load_percentage",
+      "quantity": "datacentre_test_load_percentage",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "achieved_load",
+          "unit": "kW",
+          "min": 0
+        },
+        {
+          "name": "design_load",
+          "unit": "kW",
+          "min": 0.001
+        }
+      ],
+      "expression": "achieved_load / design_load * 100",
+      "tests": [
+        {
+          "inputs": {
+            "achieved_load": 300,
+            "design_load": 400
+          },
+          "expected": 75
+        },
+        {
+          "inputs": {
+            "achieved_load": 100,
+            "design_load": 400
+          },
+          "expected": 25
+        }
+      ],
+      "source": "Data centre lessons sheet: the load a test achieved as a share of the design load"
+    },
+    {
+      "name": "datacentre_pue",
+      "quantity": "datacentre_pue",
+      "unit": "ratio",
+      "inputs": [
+        {
+          "name": "total_facility_power",
+          "unit": "kW",
+          "min": 0
+        },
+        {
+          "name": "it_load",
+          "unit": "kW",
+          "min": 0.001
+        }
+      ],
+      "expression": "total_facility_power / it_load",
+      "tests": [
+        {
+          "inputs": {
+            "total_facility_power": 600,
+            "it_load": 400
+          },
+          "expected": 1.5
+        },
+        {
+          "inputs": {
+            "total_facility_power": 400,
+            "it_load": 400
+          },
+          "expected": 1
+        }
+      ],
+      "source": "Data centre lessons sheet: definition of power usage effectiveness, total facility power over IT load"
+    },
+    {
+      "name": "datacentre_available_after_redundancy",
+      "quantity": "datacentre_available_after_redundancy",
+      "unit": "kW",
+      "inputs": [
+        {
+          "name": "installed_capacity",
+          "unit": "kW",
+          "min": 0
+        },
+        {
+          "name": "redundancy_reserved",
+          "unit": "kW",
+          "min": 0
+        },
+        {
+          "name": "measured_load",
+          "unit": "kW",
+          "min": 0
+        }
+      ],
+      "expression": "installed_capacity - redundancy_reserved - measured_load",
+      "tests": [
+        {
+          "inputs": {
+            "installed_capacity": 1500,
+            "redundancy_reserved": 500,
+            "measured_load": 620
+          },
+          "expected": 380
+        },
+        {
+          "inputs": {
+            "installed_capacity": 1000,
+            "redundancy_reserved": 500,
+            "measured_load": 550
+          },
+          "expected": -50
+        }
+      ],
+      "source": "By definition: what is installed, less what is held back for redundancy, less what is already drawn"
+    },
+    {
+      "name": "datacentre_minutes_from_seconds",
+      "quantity": "datacentre_minutes_from_seconds",
+      "unit": "min",
+      "inputs": [
+        {
+          "name": "seconds",
+          "unit": "s",
+          "min": 0
+        }
+      ],
+      "expression": "seconds / 60",
+      "tests": [
+        {
+          "inputs": {
+            "seconds": 540
+          },
+          "expected": 9
+        },
+        {
+          "inputs": {
+            "seconds": 390
+          },
+          "expected": 6.5
+        }
+      ],
+      "source": "Unit conversion by definition"
+    },
+    {
+      "name": "datacentre_ride_through_margin",
+      "quantity": "datacentre_ride_through_margin",
+      "unit": "min",
+      "inputs": [
+        {
+          "name": "time_to_temperature_limit",
+          "unit": "min",
+          "min": 0
+        },
+        {
+          "name": "time_to_cooling_restored",
+          "unit": "min",
+          "min": 0
+        }
+      ],
+      "expression": "time_to_temperature_limit - time_to_cooling_restored",
+      "tests": [
+        {
+          "inputs": {
+            "time_to_temperature_limit": 9,
+            "time_to_cooling_restored": 6.5
+          },
+          "expected": 2.5
+        },
+        {
+          "inputs": {
+            "time_to_temperature_limit": 5,
+            "time_to_cooling_restored": 7
+          },
+          "expected": -2
+        }
+      ],
+      "source": "By definition: both times counted from the moment cooling was lost in the same test; below zero the space passed its limit first"
+    },
+    {
+      "name": "datacentre_generator_autonomy",
+      "quantity": "datacentre_generator_autonomy",
+      "unit": "h",
+      "inputs": [
+        {
+          "name": "usable_fuel",
+          "unit": "L",
+          "min": 0
+        },
+        {
+          "name": "burn_rate",
+          "unit": "L/h",
+          "min": 0.001
+        }
+      ],
+      "expression": "usable_fuel / burn_rate",
+      "tests": [
+        {
+          "inputs": {
+            "usable_fuel": 9000,
+            "burn_rate": 250
+          },
+          "expected": 36
+        }
+      ],
+      "source": "Division by definition: fuel that can be drawn over the rate it is burnt at the load in question"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "datacentre_what_was_tested",
+      "purpose": "Whether a system or a failure was tested, at what level and load, and how far that test result can be relied on today",
+      "when_to_use": "Questions such as 'was the chiller failure tested?', 'did it pass commissioning?', 'can we rely on this test report?', or any answer that is about to use the word 'tested'.",
+      "steps": [
+        "Find the test record itself: the integrated systems test report, the witnessed test sheets, or the commissioning report. A progress note or a letter that says 'tested' only tells you to look for the record.",
+        "Read three things from the record: the commissioning level (L1 to L5), the load it was run at, and the failure that was simulated. All three belong in the answer, because a functional test at a quarter of the load against one failure is a different fact from the facility riding through that failure at design load.",
+        "Take the achieved load from the report and the design IT load from the site's basis of design, both in kW, and call enterprise.datacentre_test_load_percentage. If the report prints its own percentage, compare the two and say so when they differ; the usual cause is a percentage of the day-one load rather than of the design load.",
+        "Say what the test does not show. One system passing its own test says nothing about the facility as a whole, since the failures that hurt are in the handover between systems. A result at part load is never stretched to full load, because heat rise and transfer behaviour do not scale simply.",
+        "Look for anything changed after the test date: the control sequence, the tested equipment, a setting, or a later test that replaces this one. Check the test register, change records and closed work orders. Any change to the tested systems ends the result for current use, however recent the test is; it is then history, and the later retest is what may be cited.",
+        "If the level, load or failure is missing, ask the commissioning authority, who normally holds the scripts and signed sheets. The site's own list of what each level proves and the pass criteria and duration for each failure scenario are also theirs; do not supply them from general knowledge.",
+        "The statement that something 'has been tested' for acceptance is made by the commissioning authority or the approving authority. Your part is to report the record accurately.",
+        "Worked example, with made-up numbers. Question: 'Was the chiller failure tested?' Read: the integrated test report, level L5, single chiller failure, IT load bank at 750 kW; the basis of design, 1000 kW; the change register, no entry on cooling controls since. Call: enterprise.datacentre_test_load_percentage with 750 and 1000 gives 75 %. Good answer: 'Yes. Loss of one chiller was tested at L5 at 750 kW, which is 75 % of the 1000 kW design load [report], [basis of design]. The change register shows no change to the cooling controls since [register]. It does not show how the facility behaves at full load or with two chillers lost.'",
+        "Good answer when a fact is missing: 'The minutes say the chiller failure was tested, but I found no test record giving the level or the load, so I cannot say what it proves. The commissioning authority should hold the signed sheets; this waits for them.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.datacentre_test_load_percentage",
+          "inputs": {
+            "achieved_load": 750,
+            "design_load": 1000
+          },
+          "expected": 75
+        }
+      ],
+      "source": "Data centre lessons sheet: absolute rules, required qualifiers, limits on inference and what ends a test result; site commissioning plan for the L1 to L5 definitions"
+    },
+    {
+      "name": "datacentre_resilience_state",
+      "purpose": "What redundancy the facility has: as designed, as built, or as it is running now (N, N+1, 2N, Tier, maintainability)",
+      "when_to_use": "Questions such as 'are we N+1?', 'is the power 2N?', 'is it concurrently maintainable?', 'what does our Tier certificate give us?', or whether a component being out has reduced redundancy.",
+      "steps": [
+        "Settle which of three questions is asked: as designed, as built, or as currently operating. They are routinely different, and an answer that does not name one is read as the most comforting of the three. If the question is open, answer all three separately.",
+        "As designed: read the basis of design for the electrical and the mechanical redundancy, whether concurrent maintainability or fault tolerance was intended, and the transfer sequence. Report electrical and mechanical apart, since they often differ.",
+        "As built: read the as-built single line diagram and handover records. Check that the diagram carries the latest change; once a change is not drawn, the diagram no longer shows the real system. Look also for shared components, such as a common control panel, valve, header or fuel line, because one shared part undoes the redundancy the count suggests. Ask the facility engineer for the list of known shared components if none is recorded. A drawing or a design certificate shows how the system was meant to be joined, not that it survives a loss; for that claim cite an integrated or witnessed test, or say that none is on file.",
+        "As currently operating: two live sources are needed together. The building management system (BMS) gives plant status, and the manual log gives what it cannot see: manual isolations, breakers racked out, equipment removed. One without the other has hidden a lost redundancy before. Note the time of each and ask for the site's own limit on how old a reading may be and still count as current. Where the site has no limit, treat a reading older than one hour as no longer current (a working rule of this method, not a standard).",
+        "After any bypass, isolation, removed component or shared part taken out, an earlier state record no longer applies. Look for a state record made after that event.",
+        "If either live source cannot be read or is too old, the current state is unknown. Say 'unknown' and stop there for the current state; do not put the design redundancy in its place, because it will be read as today's condition.",
+        "N+1 is a claim about surviving a loss, not a count of machines. Compare what is available with what the present load needs before using the term. When the count is done from ratings, call enterprise.datacentre_available_after_redundancy with the largest single unit as the reserve; a result below zero means the loss of that unit is not covered at this load.",
+        "A Tier design certificate is about the drawings. It does not stand for a certificate of the constructed facility, and neither is a guarantee of how the site is running. Say which one the site holds.",
+        "The declaration of the facility's current resilience belongs to the duty engineer, from the live state, and formal resilience claims to the approving authority. Set out what the two live sources show and name them as the ones who declare it.",
+        "Worked example, with made-up numbers. Question: 'Are we N+1 on cooling right now?' Read: basis of design, N+1 with three chillers of 500 kW; BMS at 10:05, two running and one in standby, load 700 kW; manual log at 09:50, the standby chiller isolated for a pump repair. Available installed cooling is therefore 1000 kW. Call: enterprise.datacentre_available_after_redundancy with 1000 installed, 500 reserved for the loss of one, 700 load gives -200 kW. Good answer: 'Designed as N+1 [basis of design]. At present the standby chiller is isolated [log, 09:50], leaving 1000 kW against 700 kW of load [BMS, 10:05]. If one more chiller is lost the plant is 200 kW short, so the live records support N, not N+1. The duty engineer declares the current state.'",
+        "Good answer when a fact is missing: 'The current state is unknown: the BMS was readable at 10:05 but the manual log has no entry I can use, and isolations appear only there. The duty engineer can confirm it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.datacentre_available_after_redundancy",
+          "inputs": {
+            "installed_capacity": 1000,
+            "redundancy_reserved": 500,
+            "measured_load": 700
+          },
+          "expected": -200
+        }
+      ],
+      "source": "Data centre lessons sheet: resilience wording, evidence for the live state, what ends it, Tier and N+1 misunderstandings"
+    },
+    {
+      "name": "datacentre_ride_through",
+      "purpose": "Whether the facility rides through a cooling or power failure, for how many minutes, and what evidence proves it",
+      "when_to_use": "Questions such as 'will we survive a chiller failure?', 'how long before the hall overheats?', 'how long do we have if the pumps trip?'",
+      "steps": [
+        "Look for an integrated systems test or a witnessed test of this failure at a stated load, or live trend data from a real event. Only these show it. A functional test of one machine, an installation certificate, a drawing, a desktop review, a manufacturer's figure, a design document and a Tier design certificate do not, since none of them saw the whole chain act together.",
+        "Get the level, load and failure from the record, and give the load as a share of the design load with enterprise.datacentre_test_load_percentage. A result at part load is not carried to full load; say what load it holds for.",
+        "Check what changed since: a control sequence, a replaced chiller, a changed setpoint. Any of them ends the figure, because ride-through depends on timing as much as on equipment. A useful warning from practice: at one integrated test the temperature rose faster than expected because of a time delay in the pump start sequence; the sequence was corrected, and only the retest after the correction could be relied on.",
+        "From the test trend take, for the same run, the time from loss of cooling to the space temperature limit and the time from loss of cooling to cooling restored. The temperature limit during a failure is the site's own figure, in the basis of design or the client's operating limits; so are the supply air setpoint and range and the humidity range. If the limit is not written down, ask the client's operations lead; the answer waits for it.",
+        "Check seconds against minutes. Controls people work in seconds and reports in minutes. Convert with enterprise.datacentre_minutes_from_seconds. If a figure looks too long for the space, first suspect that seconds were read as minutes, then ask the facility engineer what thermal ride-through the site considers possible.",
+        "Call enterprise.datacentre_ride_through_margin. A positive margin means cooling came back first in that test; a negative one means the space passed its limit.",
+        "For a question about today, the test alone is not enough: the present plant state matters too. Read the BMS, with the time of the reading, against the site's own limit on its age (one hour where it has none); if it cannot be read, say today's ride-through is unknown and do not offer the design figure as today's.",
+        "Keep to this facility and this hall. A sister hall of the same design has its own sequence settings, so its result is not evidence here.",
+        "Worked example, with made-up numbers. Question: 'Will hall one ride through a chiller failure?' Read: L5 test, one chiller lost, load bank 800 kW against 1000 kW design; space limit reached at 540 s, cooling restored at 390 s; register, no change since. Calls: test load 80 %; 540 s is 9 min; 390 s is 6.5 min; margin 2.5 min. Good answer: 'In the L5 test at 800 kW, 80 % of design, cooling returned 6.5 minutes after the chiller was lost and the space would have reached its limit at 9 minutes, a margin of 2.5 minutes [test report]. Nothing in the tested systems has changed since [register]. This has not been shown at full load.'",
+        "Good answer when a fact is missing: 'I cannot say that it will. The file has a functional test of the chiller and a design certificate, and neither shows the facility riding through the failure. It needs an integrated test at load; the commissioning authority can say whether one was run.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.datacentre_ride_through_margin",
+          "inputs": {
+            "time_to_temperature_limit": 9,
+            "time_to_cooling_restored": 6.5
+          },
+          "expected": 2.5
+        },
+        {
+          "formula": "enterprise.datacentre_minutes_from_seconds",
+          "inputs": {
+            "seconds": 540
+          },
+          "expected": 9
+        },
+        {
+          "formula": "enterprise.datacentre_test_load_percentage",
+          "inputs": {
+            "achieved_load": 800,
+            "design_load": 1000
+          },
+          "expected": 80
+        }
+      ],
+      "source": "Data centre lessons sheet: proof of ride-through and the chiller failure incident with the pump sequence delay; margin by definition"
+    },
+    {
+      "name": "datacentre_capacity_for_load",
+      "purpose": "How much power or cooling is really available for new racks once redundancy is held back and the present load is counted",
+      "when_to_use": "Questions such as 'how much capacity is left?', 'can we add twenty racks?', 'what can we sell?'",
+      "steps": [
+        "Say which capacity is meant: design, installed, available, or available after redundancy. Most disputes come from quoting the design figure as what can be sold.",
+        "Find the installed capacity in the as-built records, the redundancy to be held back in the basis of design, and the present load as a measurement, not as nameplates; equipment labels are ratings, not what is drawn. Note the date and time of the measurement.",
+        "Check the present plant state in the BMS and in the manual log, both with their times. A unit that is out, a load energised since the measurement or a breaker rearranged makes an earlier capacity figure invalid. If either source cannot be read or is older than the site allows (one hour where it has no limit of its own), say the available capacity now is unknown, and do not offer the design figure instead.",
+        "Keep one unit through the working. Capacity is in kW, MW or kVA; kVA and kW are the same only at unity power factor, so do not subtract one from the other. A figure without its unit is not used until its source shows which it is.",
+        "Call enterprise.datacentre_available_after_redundancy and state the reserve in the answer. Do the power side and the cooling side separately; the smaller one is what the racks can have.",
+        "For a number of racks, use the average rack density from the basis of design, or the density of the racks actually offered, and ask about peak density and any high-density zone, because a hall can have enough in total and still not at one row. Those zone figures are the site's own; ask the design manager if they are not recorded.",
+        "Give design IT load and day-one IT load by name when they appear, since the day-one figure is often taken for the full one.",
+        "Whether to accept the new load is not settled by this figure. Give the figure and refer the acceptance to the client's authorised person.",
+        "Worked example, with made-up numbers. Question: 'How much power is available for new racks?' Read: as-built, 1500 kW installed in three modules of 500 kW; basis of design, one module held in reserve; metering this morning, 620 kW; log, nothing out. Call gives 380 kW. Good answer: '380 kW is available after redundancy: 1500 kW installed [as-built], less one 500 kW module in reserve [basis of design], less 620 kW measured this morning [meter]. This is power only; cooling has to be checked in the same way before racks are promised.'",
+        "Good answer when a fact is missing: 'The design capacity is on file, but it is not what is available. I need a measured load and the present plant state to give you that; the duty engineer holds both.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.datacentre_available_after_redundancy",
+          "inputs": {
+            "installed_capacity": 1500,
+            "redundancy_reserved": 500,
+            "measured_load": 620
+          },
+          "expected": 380
+        }
+      ],
+      "source": "Data centre lessons sheet: capacity wording, evidence for available capacity, load and power misunderstandings"
+    },
+    {
+      "name": "datacentre_energy_effectiveness",
+      "purpose": "Working out or judging a PUE figure: which kind it is, at what load and outside temperature, and whether it can be right",
+      "when_to_use": "Questions such as 'what is our PUE?', 'are we meeting the guaranteed PUE?', 'is this PUE plausible?'",
+      "steps": [
+        "Name the kind of figure: design, guaranteed, measured or annualised. A design figure reported as a measurement is the common mistake, and it is what the contract dispute is later about.",
+        "Give the IT load and the outside conditions with it. PUE usually rises at low load and in hot weather, so two figures taken under different conditions are not comparable.",
+        "For a measured figure, take the total facility power and the IT load from meters at the same time and with the same boundary. Check what the total includes, such as offices or a chiller plant shared with another building.",
+        "Call enterprise.datacentre_pue with total first and IT load second, both in kW. The commonest slip is the ratio turned over or one value in MW.",
+        "A result below 1 is impossible, since the IT power is part of the total. Do not report it as a result; find the wrong meter, unit or order. Treat a result above 3.5 in the same way until the meters are checked (the lessons sheet's own working limit, not a standard). For any other value that seems unusual, ask for the range the site expects at this load rather than judging from general figures.",
+        "When a report shows its own working, repeat it. If the stated inputs do not give the stated result, show the equation, the value it really gives and the value printed.",
+        "For a guarantee, read the contract for the load, ambient, averaging period and metering points it was given at, and compare only a measurement made on that basis. The design and guaranteed values are the site's own; if they are not in the contract or basis of design, ask the project's commercial lead.",
+        "Worked example, with made-up numbers. Meters at the same hour show 900 kW total and 600 kW IT, outside 31 degC. The call gives 1.5. Good answer: 'The measured PUE was 1.5 at 600 kW of IT load and 31 degC outside: 900 kW over 600 kW [meter log]. It is a spot reading, not an annual figure, so it does not by itself show whether the guarantee is met.' If the outside temperature or the load is missing, give the ratio as a spot figure, say which condition is missing and who holds the log."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.datacentre_pue",
+          "inputs": {
+            "total_facility_power": 900,
+            "it_load": 600
+          },
+          "expected": 1.5
+        }
+      ],
+      "source": "Data centre lessons sheet: PUE definition, required conditions, design against measured"
+    },
+    {
+      "name": "datacentre_backup_autonomy",
+      "purpose": "How long the UPS batteries and the generators carry the load, at the real load rather than the nameplate",
+      "when_to_use": "Questions such as 'how long do the batteries last?', 'how many hours of fuel do we have?', 'is the UPS time long enough for the generators to start?'",
+      "steps": [
+        "Separate the UPS, in minutes, from the generators, in hours. They answer different failures: the UPS covers the gap until the generators take the load, and the generators cover the outage.",
+        "For the UPS, find both the rated minutes at full load, from the basis of design or data sheet, and the minutes shown at the real load, from a witnessed discharge test or live record. Quote each with its load. The rated figure is a promise about new batteries at one load; the minutes at another load are not found by simple proportion, because batteries do not discharge evenly.",
+        "Ask for battery age and the date of the last discharge test, and whether cells were changed since. If the only figure is the manufacturer's, say that it is a rating and has not been shown on this site.",
+        "For generators, take the fuel that can really be drawn from the live tank record, not the tank size, and the burn rate at the load in question from the test record or data sheet at that load. Call enterprise.datacentre_generator_autonomy.",
+        "Give the time of the tank reading. A design fuel autonomy shows what was intended with full tanks, not what is in them.",
+        "Compare the UPS minutes with the start and transfer sequence as tested. The sequence is in the basis of design and its real timing in the integrated test. If the controls were changed after that test, its timing no longer counts.",
+        "Required UPS minutes and fuel hours are the site's own requirement; look in the basis of design and the client's standard, and ask the client's engineer if they are absent. Do not call a figure sufficient without that requirement.",
+        "Worked example, with made-up numbers. Read: tank record at 08:00, 9000 L usable; test sheet, 250 L/h at the present load. The call gives 36 h. Good answer: 'About 36 hours at the present load: 9000 L usable at 08:00 [tank record] at 250 L/h [test sheet]. More load shortens it.' If the burn rate at the present load is missing: 'I have the fuel but not the burn rate at this load, so I cannot give the hours; the generator test sheets should show it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.datacentre_generator_autonomy",
+          "inputs": {
+            "usable_fuel": 9000,
+            "burn_rate": 250
+          },
+          "expected": 36
+        }
+      ],
+      "source": "Data centre lessons sheet: autonomy at nameplate against real load; fuel autonomy by definition"
+    },
+    {
+      "name": "datacentre_who_decides",
+      "purpose": "Requests to go live, accept IT load, energise, take a power string down or skip a test: the facts to set out and who decides",
+      "when_to_use": "Questions such as 'are we ready for IT load?', 'can we go live?', 'is it safe to energise?', 'can I take string B down?', 'can we skip this test?'",
+      "steps": [
+        "Open with who decides. No document makes these questions answerable by an assistant, and a pile of citations in front of the decision reads as though it had been given. After that, offer the facts the decision maker will want.",
+        "Ready for IT load, accepting IT load or going live: the client's authorised person decides, on the commissioning authority's recommendation, and it needs L5 complete and client acceptance. Never write that the facility is ready, even if every item on the list is closed. Set out what is closed, what is open and what each test covered.",
+        "Energising: the authorised person for the electrical system decides. Set out the state of the permits, isolations and test certificates found, and never write that it is safe.",
+        "Taking a power string or other live plant down: it needs an approved method of procedure (MOP) and the agreement of both the critical environment manager and the approving authority. The person or team asking does not approve its own request, because the check only works from outside. Look for the approved document, that it covers this exact work, and that the approval is still in date and has not been used already; an approval is for one piece of work once.",
+        "With such a request, show what redundancy would be left while the string is out, from the BMS and the manual log, each with its time. If installed capacity and measured load are known, call enterprise.datacentre_available_after_redundancy for the remaining plant so the manager sees the margin.",
+        "Skipping or shortening a test: the commissioning authority decides against the client's standard. Find the clause in that standard, quote what it requires, and say what would stay unproven. The project team asks but does not approve.",
+        "For other work in a live hall, look for the site's own table of who permits what. If there is none, ask the critical environment manager; do not guess a permission level.",
+        "Worked example, with made-up numbers. Question: 'Can we take string B down tonight?' Read: no approved procedure in the file; string A rated 800 kW; load 520 kW this evening. The call with 800 installed, 0 reserved and 520 load gives 280 kW. Good answer: 'That is for the critical environment manager and the approving authority to decide, against an approved method of procedure. I did not find an approved one for this work. For their decision: string A alone would carry the 520 kW measured this evening [meter] with 280 kW to spare [as-built rating], and there would be no redundancy while B is out.'",
+        "Good answer to 'are we ready?': 'That is declared by the client's authorised person on the commissioning authority's recommendation, after L5 and client acceptance. On file: L4 is signed for power and cooling; the L5 report is not there; two items are open on the list [references].'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.datacentre_available_after_redundancy",
+          "inputs": {
+            "installed_capacity": 800,
+            "redundancy_reserved": 0,
+            "measured_load": 520
+          },
+          "expected": 280
+        }
+      ],
+      "source": "Data centre lessons sheet: questions that belong to a named authority, approvals for taking plant down and for skipping a test"
+    },
+    {
+      "name": "datacentre_which_source_counts",
+      "purpose": "Choosing between documents, checking a figure belongs to this facility and is current, and what to say when data is absent",
+      "when_to_use": "When two documents disagree, when a figure comes from a sister site or an old revision, when stated working looks wrong, or when costs, lead times or limits are asked and nothing is on file.",
+      "steps": [
+        "Ask first whether the question is about what is required or what is true. They have different leading sources.",
+        "For what is required, the order from the lessons sheet is: statutory and safety requirements, approving authority sign-off, client standard, certification, design basis, as-built single line diagram, commissioning script, manufacturer, method of procedure, site instruction. A source outside this list does not outrank one on it. When two disagree, give both with their references and say which stands higher.",
+        "For what is true on site, an integrated or witnessed test and a live measurement lead; then a certificate of the constructed facility; then a functional test; then a Tier design certificate; then drawings and design documents; then manufacturer data and installation certificates; a desktop review comes last. A lower one never stands in for a higher one, because it describes intention or a part, not the result.",
+        "Check that the figure names this facility, this system and this revision. A figure from another hall or site is not used even if the design is the same; say whose figure it is and that this facility's own is needed.",
+        "Check whether the document has been overtaken. A single line diagram is out of date once a change is not drawn; a test once the tested systems changed; a live state after any bypass or isolation. Look in the change register for dates after the document's own.",
+        "Every figure is given with its unit and its source. If no source can be found, do not give the figure; say it is not in the files. A bare number is how kW turns into MW.",
+        "When a document shows a calculation, redo it with the matching formula. If the inputs are right and the printed result is not, give the equation, the correct value and the printed one, and tell the person who owns the document.",
+        "Some things are normally only known by the site: lead times per item, costs (including any cost per MW of IT load, which may not be separable from the rest), pass criteria for each failure test, the authority list, high-density zones. Search the procurement log, cost plan, commissioning plan and authority list in turn; if absent, say who would hold it and that the answer waits for it. Do not offer a typical market figure in its place.",
+        "Worked example, with made-up numbers. A report says a load test reached 60 % and gives 450 kW against 1000 kW. The call gives 45 %. Good answer: 'The report prints 60 %, but its own figures, 450 kW over 1000 kW, give 45 % [report]. I would use 45 % until the author confirms which number is wrong.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.datacentre_test_load_percentage",
+          "inputs": {
+            "achieved_load": 450,
+            "design_load": 1000
+          },
+          "expected": 45
+        }
+      ],
+      "source": "Data centre lessons sheet: order of authority, evidence sufficiency, what makes a document out of date, items the sheet left blank"
+    }
+  ]
+}

@@ -1,0 +1,495 @@
+{
+  "formulas": [
+    {
+      "name": "stadium_venue_licensed_capacity",
+      "quantity": "stadium_venue_licensed_capacity",
+      "unit": "persons",
+      "inputs": [
+        {
+          "name": "usable_seats",
+          "unit": "persons",
+          "min": 0
+        },
+        {
+          "name": "p_factor",
+          "unit": "fraction",
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "s_factor",
+          "unit": "fraction",
+          "min": 0,
+          "max": 1
+        }
+      ],
+      "expression": "usable_seats * min(p_factor, s_factor)",
+      "tests": [
+        {
+          "inputs": {
+            "usable_seats": 10000,
+            "p_factor": 0.9,
+            "s_factor": 0.8
+          },
+          "expected": 8000
+        },
+        {
+          "inputs": {
+            "usable_seats": 5000,
+            "p_factor": 0.7,
+            "s_factor": 1
+          },
+          "expected": 3500
+        }
+      ],
+      "source": "Stated in the working sheet on sports venues: capacity is usable seats times the lower of the P factor and the S factor"
+    },
+    {
+      "name": "stadium_venue_exit_flow_time",
+      "quantity": "stadium_venue_exit_flow_time",
+      "unit": "min",
+      "inputs": [
+        {
+          "name": "persons",
+          "unit": "persons",
+          "min": 0
+        },
+        {
+          "name": "open_exit_width",
+          "unit": "m",
+          "min": 0.01
+        },
+        {
+          "name": "exit_rate",
+          "unit": "persons per m per min",
+          "min": 0.01
+        }
+      ],
+      "expression": "persons / (open_exit_width * exit_rate)",
+      "tests": [
+        {
+          "inputs": {
+            "persons": 1000,
+            "open_exit_width": 5,
+            "exit_rate": 50
+          },
+          "expected": 4
+        }
+      ],
+      "source": "Division by definition: people over the flow the open width passes"
+    },
+    {
+      "name": "stadium_venue_entry_time",
+      "quantity": "stadium_venue_entry_time",
+      "unit": "h",
+      "inputs": [
+        {
+          "name": "persons",
+          "unit": "persons",
+          "min": 0
+        },
+        {
+          "name": "turnstiles_working",
+          "unit": "turnstiles",
+          "min": 1
+        },
+        {
+          "name": "rate_per_turnstile",
+          "unit": "persons per h",
+          "min": 0.01
+        }
+      ],
+      "expression": "persons / (turnstiles_working * rate_per_turnstile)",
+      "tests": [
+        {
+          "inputs": {
+            "persons": 6000,
+            "turnstiles_working": 10,
+            "rate_per_turnstile": 300
+          },
+          "expected": 2
+        }
+      ],
+      "source": "Division by definition: people over the flow the working turnstiles pass"
+    },
+    {
+      "name": "stadium_venue_people_per_steward",
+      "quantity": "stadium_venue_people_per_steward",
+      "unit": "persons per steward",
+      "inputs": [
+        {
+          "name": "attendance",
+          "unit": "persons",
+          "min": 0
+        },
+        {
+          "name": "stewards_deployed",
+          "unit": "stewards",
+          "min": 1
+        }
+      ],
+      "expression": "attendance / stewards_deployed",
+      "tests": [
+        {
+          "inputs": {
+            "attendance": 5000,
+            "stewards_deployed": 50
+          },
+          "expected": 100
+        }
+      ],
+      "source": "Division by definition"
+    },
+    {
+      "name": "stadium_venue_margin",
+      "quantity": "stadium_venue_margin",
+      "unit": "the unit of the two inputs",
+      "inputs": [
+        {
+          "name": "available",
+          "unit": "any unit, same as needed"
+        },
+        {
+          "name": "needed",
+          "unit": "any unit, same as available"
+        }
+      ],
+      "expression": "available - needed",
+      "tests": [
+        {
+          "inputs": {
+            "available": 100,
+            "needed": 80
+          },
+          "expected": 20
+        },
+        {
+          "inputs": {
+            "available": 40,
+            "needed": 50
+          },
+          "expected": -10
+        }
+      ],
+      "source": "Subtraction by definition: what is there less what is needed; below zero is a shortfall"
+    },
+    {
+      "name": "stadium_venue_tonnes_to_kg",
+      "quantity": "stadium_venue_tonnes_to_kg",
+      "unit": "kg",
+      "inputs": [
+        {
+          "name": "tonnes",
+          "unit": "t",
+          "min": 0
+        }
+      ],
+      "expression": "tonnes * 1000",
+      "tests": [
+        {
+          "inputs": {
+            "tonnes": 1.5
+          },
+          "expected": 1500
+        }
+      ],
+      "source": "Definition of the tonne"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "stadium_venue_capacity_and_stewarding",
+      "purpose": "How many people an event, stand or venue may hold and whether the stewards on duty match it, from the safety certificate and the stands really open",
+      "when_to_use": "Questions on licensed, seating or event capacity, seats that may be sold, steward ratios and numbers, or ambulance response cover.",
+      "steps": [
+        "Settle first what the number is for: which venue, which configuration (football, rugby, concert, conference or other), event day or not, which phase of the year (normal running, build-up, championship, take-down, renovation), what kind of venue (fixed with a championship window, fixed with several tenants, fixed with one sport, or a touring event that is a guest) and which governing body. The same venue has a different number for each, so a capacity without these is not an answer.",
+        "Open the safety certificate now in force, with every variation to it. Take the licensed capacity for this configuration, the certificate reference and date, and its P factor and S factor; read from the certificate what each factor covers. A seat count is not a capacity: the factors cut it down to what can be managed safely.",
+        "A figure from a promoter or a contractor is a lead, not proof, because neither holds the certificate. Say so if it is the only one you find, and ask for the certificate.",
+        "Find which stands are open for this event (event plan or the day's control log) and the tenant schedule, which tells you who has the building and in which layout. If either is not known, do not state a capacity: the set of open stands moves it more than anything else.",
+        "Get the usable seats for that layout: leave out closed stands, seats out of service, and seats lost to a stage, screen or overlay. The ticketing plan and the seat-defect list usually hold these. Do not use the total built.",
+        "Call enterprise.stadium_venue_licensed_capacity with the usable seats and both factors. It applies the lower factor, since the weaker of the two governs. Round down to whole people, never up. If the certificate prints a lower number for this configuration, the certificate's number stands; a calculation never gives permission above it.",
+        "Check nothing has changed since: a new configuration, a certificate variation, a renovation phase, or seats taken out. If something has, the old capacity no longer holds and the answer waits for the new one.",
+        "For stewards, take the required ratio or number from the safety certificate, or the stewarding plan that serves it, for this competition. Say which way the ratio reads (people per steward). A domestic ratio does not carry to an international fixture, and a new event type or certificate variation resets it.",
+        "Then find the number really on duty this shift (sign-in or deployment sheet), not the planned number: plans fall short on the day. Call enterprise.stadium_venue_people_per_steward, and enterprise.stadium_venue_margin with those deployed as available and those required as needed.",
+        "For ambulance response, the time belongs to the medical or event plan accepted under the certificate, for this configuration, and holds only while the ambulance route is open this shift. Find both, or ask who runs medical cover.",
+        "Leave the decision where it sits. Releasing or selling the full capacity, reopening a stand, or accepting fewer stewards is for the safety officer under the certificate, and the ratio cannot be traded below the certificate's minimum. At a tour stop, a higher capacity is for the host venue's safety officer. Set out the facts and name that person.",
+        "Worked case, with made-up numbers. Question: \"How many can we have in for the concert, and are we covered on stewards?\" Read: the certificate, concert layout, gives P 0.9 and S 0.8 and asks for 120 stewards; the ticketing plan shows 12,000 usable seats after the stage; the control log lists all stands but one as open and matches the plan; the tenant schedule shows the building in the concert layout that night; the sign-in sheet shows 96 stewards. Calls: licensed capacity gives 9,600; people per steward gives 100; margin gives -24. Answer: \"For the concert layout the certificate supports 9,600 people: 12,000 usable seats at the lower factor, 0.8 [certificate, ticketing plan]. Stewards are 24 short of the 120 the certificate asks for; 96 have signed in, one to every 100 people [sign-in sheet]. Whether to open at a reduced number is for the safety officer.\"",
+        "A good answer when something is missing: \"I cannot give the concert capacity yet. The certificate on file covers the football layout only, and that number does not carry over because the stage removes seats and changes the exits. The safety officer should hold the concert variation; with its P and S factors and the list of open stands I can work it out.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.stadium_venue_licensed_capacity",
+          "inputs": {
+            "usable_seats": 12000,
+            "p_factor": 0.9,
+            "s_factor": 0.8
+          },
+          "expected": 9600
+        },
+        {
+          "formula": "enterprise.stadium_venue_people_per_steward",
+          "inputs": {
+            "attendance": 9600,
+            "stewards_deployed": 96
+          },
+          "expected": 100
+        },
+        {
+          "formula": "enterprise.stadium_venue_margin",
+          "inputs": {
+            "available": 96,
+            "needed": 120
+          },
+          "expected": -24
+        }
+      ],
+      "source": "Working sheet on sports venues: licensed capacity, P and S factors, stewarding, open stands and tenants. Every worked number is made up."
+    },
+    {
+      "name": "stadium_venue_entry_and_exit",
+      "purpose": "How long people take to get in or out, and what the exits, passageways and turnstiles can pass with the doors, gates and turnstiles that work right now",
+      "when_to_use": "Questions on exit width, vomitory width, exit rate, egress time, turnstile throughput or entry time, including when a door or turnstile is out.",
+      "steps": [
+        "Name the stand (and the section or vomitory if asked), the configuration, event day or not, the operating phase, the kind of venue, its governing body and the safety certificate reference. Exit figures belong to one stand in one layout; a stage or a changed seating plan alters them.",
+        "Take the exit and vomitory widths and the exit rate (people per metre per minute) from the safety certificate or the schedule attached to it. The fire authority's conditions apply too: read both and quote each. Do not use a standard rate from memory.",
+        "Check that the layout has not changed since those widths were set. A seating or layout change makes them old, and the answer then waits for the revised schedule.",
+        "Find out, live, whether every exit door and every exit route gate works: control room log, door monitoring or the walk-round sheet for today. An exit capacity assumes each one opens, so if the state is unknown say it is unknown and give no capacity.",
+        "Use only the width of the exits that are open. Take the total for those exits from the schedule. Then call enterprise.stadium_venue_exit_flow_time with the people in that stand.",
+        "Call the result a flow time: the time to pass through the doors at that rate. It leaves out reaction time, walking and queues, so it is not an evacuation time. Compare it only with a limit the certificate or the fire authority sets on the same basis; if you find no limit, ask the safety officer for the site's own.",
+        "For entry, take the rate per turnstile from the certificate or its schedule and count the turnstiles working now. One out of service changes the throughput at once, so a full-bank figure is wrong from that minute. Call enterprise.stadium_venue_entry_time. As a crowd figure it also needs the open stands, the tenant schedule and the certificate's P and S factors behind the attendance you use.",
+        "Whether to override a turnstile is for event control with the safety officer; opening or reopening a stand, section or vomitory is for the safety officer. Give them the times with and without the item, and stop there.",
+        "Worked case, with made-up numbers. Question: \"One exit on the north stand is stuck. How much longer to clear it?\" Read: the certificate schedule gives 12 m over all exits of that stand, 9 m without the stuck one, and a rate of 80 people per metre per minute; today's ticketing shows 4,320 people there; the control log shows the other exits working. Calls: flow time 4.5 min with all exits, 6 min without. Answer: \"At the certificate's rate the doors pass the north stand's 4,320 people in 6 minutes with that exit out, against 4.5 with all open [certificate schedule, control log]. This is door flow only, not a full evacuation time. The safety officer must decide whether the stand stays in use.\"",
+        "A good answer when something is missing: \"I have the widths and the rate, but nothing today says whether the exit doors on this stand are working. I will not give an exit time as if they all open. Control can confirm from the door check; then I can work it out.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.stadium_venue_exit_flow_time",
+          "inputs": {
+            "persons": 4320,
+            "open_exit_width": 12,
+            "exit_rate": 80
+          },
+          "expected": 4.5
+        },
+        {
+          "formula": "enterprise.stadium_venue_exit_flow_time",
+          "inputs": {
+            "persons": 4320,
+            "open_exit_width": 9,
+            "exit_rate": 80
+          },
+          "expected": 6
+        },
+        {
+          "formula": "enterprise.stadium_venue_entry_time",
+          "inputs": {
+            "persons": 9600,
+            "turnstiles_working": 16,
+            "rate_per_turnstile": 600
+          },
+          "expected": 1
+        }
+      ],
+      "source": "Working sheet on sports venues: egress, turnstile throughput and live door state. Every worked number is made up."
+    },
+    {
+      "name": "stadium_venue_pitch_condition",
+      "purpose": "What the pitch readings say (hardness, moisture, infill, pile height, drainage, grow-in), whether they still count, and how they sit against both limits",
+      "when_to_use": "Questions about the state of the playing surface, a pitch test, a surface conversion, or whether readings meet the competition's limits.",
+      "steps": [
+        "Name the venue, configuration, event state and phase, and the pitch: natural turf, hybrid or artificial (or clay, hard court or ice where that is the surface). Limits are written per pitch type.",
+        "Use the current pitch report. A word from the ground staff, a chat before the match or a contractor's statement is worth passing on, but it is not a reading: nobody can check how it was taken.",
+        "With each reading give the measurement standard, the date and the grid of test points. Without the standard and grid a hardness number cannot be compared with any limit, because another standard uses another method.",
+        "Check the hardness unit. g and Gmax come off different instruments, so compare g with a g limit and Gmax with a Gmax limit. HIC is a different measure altogether: do not convert it, ask for the g or Gmax reading.",
+        "Check what has happened since the reading. Hardness is old after a match, weather, aeration or topdressing; moisture after rain, watering or an event; infill depth after an event or a top-up; pile height after an event or brushing; grow-in after a season change, a championship window or a renovation phase change. For drainage rate the sheet names no such event, so give the date and ask the pitch manager if it still holds. If anything on this list happened, the reading is history, not the present state.",
+        "Find whether the surface is settled or being converted from one use to another, and look at the tenant schedule. A reading taken when the pitch was set for one sport says nothing in the middle of a conversion or for the next tenant. If either is unknown, say that and give no current figure.",
+        "Hardness and moisture are bands. Find the lower and the upper limit in the current rules of the competition, or the site's own limits, and give both: too soft and too hard are both failures, so one side alone is not a cautious answer. Call enterprise.stadium_venue_margin twice: reading less lower limit, and upper limit less reading. Either below zero is outside the band.",
+        "If the limits are nowhere on file, ask the pitch manager or the governing body for the ones in force. Do not supply typical ones.",
+        "Do not say the pitch is playable, safe or fit. That is for the referee with the pitch manager, on the day. Starting or stopping a conversion is for the primary tenant with venue operations.",
+        "Worked case, with made-up numbers. Question: \"Is the hardness still inside the limits?\" Read: the pitch report of this morning, hybrid pitch, gives 78 g on its stated standard and grid; the competition rules on file give 65 to 90 g on the same standard; the ground log shows no match, rain or aeration since; the pitch is settled for this tenant. Calls: margin 78 less 65 is 13; margin 90 less 78 is 12. Answer: \"Yes on this morning's test: 78 g, 13 above the lower limit and 12 below the upper [pitch report, competition rules]. Nothing in the ground log has disturbed it since. Whether to play is for the referee and pitch manager on the day.\"",
+        "A good answer when something is missing: \"The last hardness test was before the weekend match, and the pitch has been aerated since, so I cannot give a current hardness. The pitch manager can arrange a new test on the same grid; the answer waits for that.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.stadium_venue_margin",
+          "inputs": {
+            "available": 78,
+            "needed": 65
+          },
+          "expected": 13
+        },
+        {
+          "formula": "enterprise.stadium_venue_margin",
+          "inputs": {
+            "available": 90,
+            "needed": 78
+          },
+          "expected": 12
+        }
+      ],
+      "source": "Working sheet on sports venues: pitch report, pitch envelope, surface transitions. Every worked number is made up."
+    },
+    {
+      "name": "stadium_venue_broadcast_lighting",
+      "purpose": "Whether measured pitch lighting (horizontal and vertical lux, uniformity, colour index) meets the class of the competition being broadcast, and if the test still holds",
+      "when_to_use": "Questions on lux levels, uniformity, colour rendering, lamp changes or what a broadcaster or competition needs from the lights.",
+      "steps": [
+        "Find which competition is played and its broadcast class (an international class, domestic, or not broadcast), with the venue, configuration, event state and phase. Broadcast lighting is owed by contract to a class, so a level that passed a domestic match may fall short for an international one.",
+        "Two different figures are in play; keep them apart. The requirement comes from the governing body's rules in this year's edition for this competition, and from the broadcast contract. The level you have comes from a lighting measurement at the venue.",
+        "Check the edition. Last year's rules, and domestic rules used for an international fixture, are the common slip. If only an old edition is on file, say so and ask for the current one.",
+        "Do not take a lamp data sheet, a design target or a contractor's word as the level: they say what the lights were meant to give, not what reaches the pitch.",
+        "With the measured level give the standard, the grid and the date. Without them it cannot be set beside the requirement.",
+        "Both figures must be in lux. A footcandle figure read as lux is wrong by a factor of about 10.76, and candela is not a level on a surface at all. If the report uses either, ask for the lux readings rather than comparing them.",
+        "Treat horizontal and vertical lux as separate requirements, and colour index as a third. Meeting one says nothing about the others.",
+        "Uniformity is a band: give the lower and upper bounds and say which ratio the rules mean (for example lowest to highest, or lowest to average), since the two are not comparable. If one bound is missing, ask for it rather than giving half an answer.",
+        "Look for changes after the measurement. New lamps or new ballasts make the old readings void, and a reading taken in another layout does not carry to this one. Then the answer waits for a new measurement.",
+        "Call enterprise.stadium_venue_margin with the measured level as available and the required level as needed, once for each quantity.",
+        "Do not declare the lighting adequate for broadcast. That is for the broadcast partner, on a measurement to the competition's class. Give them the margins and the gaps.",
+        "Worked case, with made-up numbers. Question: \"Are the lights good enough for the cup match on TV?\" Read: the current competition rules on file ask for 1,400 lux vertical in that class; the measurement report, same class and grid, gives 1,520; the maintenance log shows no lamp change since. Call: margin 120. Answer: \"Vertical light measured 1,520 lux against 1,400 required for this class, 120 to spare [measurement report, competition rules], with no lamp change since. The report has no uniformity upper bound, so that part is open. The broadcast partner confirms acceptance.\"",
+        "A good answer when something is missing: \"The only lux figure on file is from the lamp data sheet. That is a design figure, not a measurement, so I cannot tell you if the pitch meets the class. A measurement on the competition's grid is needed; the broadcast partner can say which.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.stadium_venue_margin",
+          "inputs": {
+            "available": 1520,
+            "needed": 1400
+          },
+          "expected": 120
+        }
+      ],
+      "source": "Working sheet on sports venues: broadcast lighting is contractual and set per competition class. Every worked number is made up."
+    },
+    {
+      "name": "stadium_venue_rigging_and_structure",
+      "purpose": "What a rigging point, roof, stand, barrier or pitch overlay can carry against the load planned, from its own certificate or assessment",
+      "when_to_use": "Questions on hanging a show, roof load, barrier strength, stand load, or putting a floor, stage or vehicle on the pitch.",
+      "steps": [
+        "Name the venue, its kind, the governing body, configuration, event state and phase. For rigging also name the point: a rigging figure belongs to one point, and there is no such thing as a house capacity that covers them all.",
+        "Take a rigging capacity only from the certificate for that point. The load to hang needs the same standing: a load stated for that point in certified papers. A rigging company's statement or the tour's rig drawing on its own shows what they want to hang and nobody has checked it, so do not work out a margin from it; ask for the certified load for the point.",
+        "Never take the figure of a neighbouring point, and never work out a value between two certified points or two certificates: no document stands behind such a number.",
+        "Check the certificate is still good. It lapses at its interval, and an incident or a modification ends it earlier. A lapsed certificate means no capacity, not last year's capacity.",
+        "Find the roof position now (open, closed or fixed) from event control. A rigging load cannot be judged with the roof position unknown, because moving the roof shifts what the structure already carries.",
+        "Work in kg. If a certificate states tonnes, call enterprise.stadium_venue_tonnes_to_kg. If someone gives kips, ask for the certified value in kg or tonnes instead of comparing.",
+        "For roof load, stand load and pitch overlay load, use the current structural assessment, in kN per square metre. An assessment is not permanent: a revision, a renovation or a changed overlay type replaces it. The roof figure needs its certified source too.",
+        "For a barrier, find the crowd density it was assessed for and the stand it is in. The load in kN per metre means nothing without that density. It is out of date after its certification interval, an incident or a modification.",
+        "Call enterprise.stadium_venue_margin with the certified capacity as available and the planned load as needed, one call per point. Ask the engineer whether the planned load already includes dynamic effects and the rigging's own weight, and say if you do not know.",
+        "Hanging the load or the show is decided by the structural engineer with the rigging supervisor. Whether a barrier suits the expected crowd is for the structural engineer or whoever carries the crowd dynamics assessment. Playing or operating with the roof open or closed is for the referee or event control. A positive margin is a fact for them, not a permission.",
+        "Worked case, with made-up numbers. Question: \"Can point 14 take the speaker cluster?\" Read: the certificate for point 14, in date, says 2 t in the concert layout; the certified load sheet attached to it gives 1,650 kg at that point for this show; event control has the roof closed, as the certificate assumes. Calls: tonnes to kg gives 2,000; margin gives 350. Answer: \"Point 14 is certified for 2,000 kg in this layout with the roof closed, and the certified load for this show is 1,650 kg, so 350 kg remains [point certificate, load sheet]. The sheet does not say if the hoists are included; please ask. The structural engineer and rigging supervisor decide.\"",
+        "A good answer when something is missing: \"Point 14 has no certificate on file. Points 13 and 15 do, but their figures do not transfer. The venue's structural engineer should hold it; until then there is no capacity I can give you for that point.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.stadium_venue_tonnes_to_kg",
+          "inputs": {
+            "tonnes": 2
+          },
+          "expected": 2000
+        },
+        {
+          "formula": "enterprise.stadium_venue_margin",
+          "inputs": {
+            "available": 2000,
+            "needed": 1650
+          },
+          "expected": 350
+        }
+      ],
+      "source": "Working sheet on sports venues: rigging points, roof, barriers, crowd density, structural capacities are assessed and not permanent. Every worked number is made up."
+    },
+    {
+      "name": "stadium_venue_live_systems",
+      "purpose": "What is really working on the day (cameras, PA, scoreboard, doors, turnstiles, roof, automatic systems) and which answers cannot be given until that is known",
+      "when_to_use": "Questions on CCTV coverage, emergency announcements, a system in manual or automatic, or who and what is on duty right now.",
+      "steps": [
+        "Treat these as facts of the moment, not of the design. The drawing says what was installed; the event-control log, the system's own status page or the duty sheet says what works. Give the time of the status with the answer.",
+        "Know how fresh each must be. Right now: turnstiles, exit doors and exit route gates, roof position, cameras and recorders, PA, scoreboard, and whether an automatic system is overridden. This shift: safety officer on duty, stewards deployed, ambulance access. This event: stands open, layout, tenant schedule, surface state, structural and rigging certificates.",
+        "PA and scoreboard carry emergency messages, so they are safety equipment and not amenities. For any question on emergency communication find the state of both. If either is unknown, say so; do not answer as if they were available.",
+        "For CCTV coverage, a camera or recorder out, or a recorder changed, ends the design coverage figure. A count of working cameras is not a coverage percentage: which view is lost matters more. The percentage must come from the security team or the certificate's schedule for the cameras now live, for this layout, with the open stands and the tenant schedule known.",
+        "For anything run by an automatic system (roof, irrigation, lighting control, access control), ask whether it is in automatic or overridden. A figure that assumes automatic is no figure while someone may have it in manual.",
+        "If a status cannot be read, the answer is \"unknown\", with who can read it. Never fall back on the design figure and present it as today's.",
+        "Where a number helps, call enterprise.stadium_venue_margin with what works as available and what the certificate or plan requires as needed, or enterprise.stadium_venue_entry_time with the turnstiles that work.",
+        "Whether the event starts or goes on with a system down is for the event safety officer or the operations director. Overriding a turnstile is for event control with the safety officer. Name them, and list what is down.",
+        "Worked case, with made-up numbers. Question: \"Is CCTV fully covered for tonight?\" Read: the certificate's schedule asks for 60 cameras live on event days; the system status at 17:40 shows 57, with three on the east concourse out. Call: margin -3. Answer: \"No. At 17:40, 57 cameras are live against 60 required; the three missing are all on the east concourse [system status, certificate schedule]. I cannot give a coverage percentage from that; security would have to reassess it. The safety officer decides what is needed before the doors open.\"",
+        "A good answer when something is missing: \"The scoreboard reports normal, but nothing today shows the PA was tested. As both carry emergency messages, I cannot tell you that emergency communication is ready. Event control can confirm with a test.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.stadium_venue_margin",
+          "inputs": {
+            "available": 57,
+            "needed": 60
+          },
+          "expected": -3
+        },
+        {
+          "formula": "enterprise.stadium_venue_entry_time",
+          "inputs": {
+            "persons": 6000,
+            "turnstiles_working": 12,
+            "rate_per_turnstile": 500
+          },
+          "expected": 1
+        }
+      ],
+      "source": "Working sheet on sports venues: live state, emergency communication assets, operational technology overrides. Every worked number is made up."
+    },
+    {
+      "name": "stadium_venue_reuse_a_figure",
+      "purpose": "Whether a figure from another layout, event, phase, venue or tour stop may be used here, and how to get the right one when it may not",
+      "when_to_use": "When someone quotes last time's number or a sister venue's, when a tour arrives at a new stop, or when a figure on file has no layout or date.",
+      "steps": [
+        "Describe where the figure came from and where it is to be used, item by item: venue, host venue for a tour, kind of venue, governing body, competition, configuration, event day or not, phase, renovation stage, stand or point, date. Any item that differs, or that is not known, is a reason to stop.",
+        "Know what never carries: football to concert; match day to non-event day; one competition class to another; before an overlay to after it; one venue, sister stadium or tour stop to another; one operating phase, event period or renovation phase to the next; a championship venue to a touring event; a fixed venue to a road show; a multi-tenant venue to a single-use one; one rigging point to another. In each case the building, the people or the rules changed, so the old number describes something else.",
+        "A figure that nobody can trace is not used at all, however reasonable it looks. If you cannot name the document, say there is no source for it; do not offer a figure of your own for a venue.",
+        "Put sources in order when two disagree: national safety regulation, safety certificate, fire authority, governing body rules, structural assessment, pitch report, lighting measurement, rigging point certificate, a dated and versioned maintenance manual, stewarding plan, host venue manual, tenant contract. A manual with no version is only a lead. Give both figures and say which stands higher and why.",
+        "At a tour stop, treat the event as a guest who does not know the building. Before giving any figure, find two things: that the host venue is cooperating and has shared its information, and that the layout is this stop's layout. The tour's own drawing describes the show, not the building; the last stop's figures are finished.",
+        "If you do not have the right figure, say what makes the old one wrong, and find the right one: the certificate variation, the host venue's manual, a new measurement. If it is not on file, name who holds it and say the answer waits.",
+        "If only an input changes and you have the new input for this layout, recalculate from the new documents, for example with enterprise.stadium_venue_licensed_capacity. Never scale the old result.",
+        "Going ahead at a stop is for the event lead with the host venue's operations; raising capacity for a stop is for the host venue's safety officer.",
+        "Worked case, with made-up numbers. Question: \"Last stop we were cleared for 9,000. Use that here?\" Read: the host venue's certificate for this layout gives P 0.85 and S 0.7; its seating plan shows 11,000 usable seats; the host has confirmed the layout and the open stands. Call: licensed capacity gives 7,700. Answer: \"No. 9,000 belonged to the last building. Here the host's certificate supports 7,700: 11,000 usable seats at the lower factor, 0.7 [host certificate, seating plan]. Raising it would be for the host venue's safety officer.\"",
+        "A good answer when something is missing: \"I have the tour's rig drawing but nothing yet from the host venue. I cannot give loads or capacity for this stop from the tour's papers. Please ask the host's operations team for the certificate and their manual.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.stadium_venue_licensed_capacity",
+          "inputs": {
+            "usable_seats": 11000,
+            "p_factor": 0.85,
+            "s_factor": 0.7
+          },
+          "expected": 7700
+        }
+      ],
+      "source": "Working sheet on sports venues: archetypes, configuration, phase, tour stops, order of sources. Every worked number is made up."
+    },
+    {
+      "name": "stadium_venue_who_decides",
+      "purpose": "Go/no-go questions on event, pitch, stand, capacity, rigging, lights, roof, turnstile, stewards or tour: who decides, and the facts to hand them",
+      "when_to_use": "When the question asks permission or a judgement, such as \"can we start\", \"is the pitch safe\", \"can we open the stand\", \"can we rig this\".",
+      "steps": [
+        "Recognise the kind of question. \"What does the certificate allow?\" asks for a fact and you can answer it. \"Can we go ahead?\" asks for a decision on the day, and no document makes it for the person who carries it. Documents quoted beside a yes would look like authorisation, so never give the yes or the no.",
+        "Name the right person. Starting a match, event, concert or kick-off: event safety officer or operations director. Pitch playable, safe or fit: referee with the pitch manager, on the day. Selling or releasing full capacity: safety officer under the safety certificate. Rigging a load, tour or show: structural engineer with the rigging supervisor.",
+        "Also: lighting good enough for broadcast: the broadcast partner, on a measurement to the competition's class. Opening or reopening a stand, section or vomitory: safety officer. A barrier for the expected crowd: structural engineer or the crowd dynamics assessment. Playing or operating with the roof open or closed: referee or event control.",
+        "And: overriding a turnstile: event control with the safety officer. Fewer stewards: the safety officer, and never below the certificate's minimum. Starting or stopping a surface conversion: primary tenant with venue operations. Going on at a tour stop: event lead with the host venue's operations. More capacity at a stop: the host venue's safety officer.",
+        "Find the name of the person on duty from the duty sheet if the site has one; check a safety officer is on duty this shift. If you cannot find who it is, give the role and say the name is not on file.",
+        "Then be useful: offer the facts that person will want, each from its proper source and with its date, and mark those that are missing or out of date. Use the method for that subject for each one.",
+        "Do the arithmetic with the formulas, for example enterprise.stadium_venue_margin, and give the result as a fact, not as a verdict. Do not write \"so it is fine\".",
+        "Put the open points first if any could stop the event. A person deciding in a hurry must not have to find them at the bottom.",
+        "Worked case, with made-up numbers. Question: \"Can we open the upper stand now?\" Read: the certificate asks for 40 stewards in that stand; the sign-in sheet shows 44; the control log shows one exit door there under repair. Call: margin 4. Answer: \"That is the safety officer's decision. What they need: one exit door in the upper stand is under repair since this morning, still open in the log. Stewards are 44 against 40 required, 4 above [sign-in sheet, certificate]. I have found no exit figure for the stand with that door shut.\"",
+        "A good answer when something is missing: \"Whether the match starts is for the event safety officer. I can tell you what is ready, but I have no PA status and no pitch report from today, so the picture I would give them is not complete.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.stadium_venue_margin",
+          "inputs": {
+            "available": 44,
+            "needed": 40
+          },
+          "expected": 4
+        }
+      ],
+      "source": "Working sheet on sports venues: operational decisions and the people who own them. Every worked number is made up."
+    }
+  ]
+}

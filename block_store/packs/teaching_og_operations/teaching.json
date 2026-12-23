@@ -1,0 +1,498 @@
+{
+  "formulas": [
+    {
+      "name": "og_operations_gauge_to_absolute",
+      "quantity": "og_operations_gauge_to_absolute",
+      "unit": "bara",
+      "inputs": [
+        {
+          "name": "gauge_pressure",
+          "unit": "barg"
+        },
+        {
+          "name": "atmospheric_pressure",
+          "unit": "bara",
+          "min": 0
+        }
+      ],
+      "expression": "gauge_pressure + atmospheric_pressure",
+      "tests": [
+        {
+          "inputs": {
+            "gauge_pressure": 10,
+            "atmospheric_pressure": 1
+          },
+          "expected": 11
+        }
+      ],
+      "source": "Definition of gauge pressure: pressure above the local atmosphere"
+    },
+    {
+      "name": "og_operations_pressure_margin",
+      "quantity": "og_operations_pressure_margin",
+      "unit": "bar",
+      "inputs": [
+        {
+          "name": "limit_pressure",
+          "unit": "barg"
+        },
+        {
+          "name": "present_pressure",
+          "unit": "barg"
+        }
+      ],
+      "expression": "limit_pressure - present_pressure",
+      "tests": [
+        {
+          "inputs": {
+            "limit_pressure": 20,
+            "present_pressure": 17
+          },
+          "expected": 3
+        },
+        {
+          "inputs": {
+            "limit_pressure": 20,
+            "present_pressure": 21
+          },
+          "expected": -1
+        }
+      ],
+      "source": "Difference between a named limit and the present pressure at the same place, both gauge; below zero is over the limit"
+    },
+    {
+      "name": "og_operations_corrosion_rate",
+      "quantity": "og_operations_corrosion_rate",
+      "unit": "mm/y",
+      "inputs": [
+        {
+          "name": "earlier_thickness",
+          "unit": "mm",
+          "min": 0
+        },
+        {
+          "name": "later_thickness",
+          "unit": "mm",
+          "min": 0
+        },
+        {
+          "name": "years_between",
+          "unit": "y",
+          "min": 0.001
+        }
+      ],
+      "expression": "(earlier_thickness - later_thickness) / years_between",
+      "tests": [
+        {
+          "inputs": {
+            "earlier_thickness": 12,
+            "later_thickness": 11,
+            "years_between": 4
+          },
+          "expected": 0.25
+        }
+      ],
+      "source": "Definition: measured wall loss at one measuring location divided by the time between the two inspections"
+    },
+    {
+      "name": "og_operations_lel_to_volume",
+      "quantity": "og_operations_lel_to_volume",
+      "unit": "%vol",
+      "inputs": [
+        {
+          "name": "reading",
+          "unit": "%LEL",
+          "min": 0
+        },
+        {
+          "name": "lower_explosive_limit",
+          "unit": "%vol",
+          "min": 0.001,
+          "max": 100
+        }
+      ],
+      "expression": "reading * lower_explosive_limit / 100",
+      "tests": [
+        {
+          "inputs": {
+            "reading": 50,
+            "lower_explosive_limit": 4
+          },
+          "expected": 2
+        }
+      ],
+      "source": "Definition of %LEL: the reading as a share of the gas's lower explosive limit in air"
+    },
+    {
+      "name": "og_operations_days_left",
+      "quantity": "og_operations_days_left",
+      "unit": "d",
+      "inputs": [
+        {
+          "name": "permitted_days",
+          "unit": "d",
+          "min": 0
+        },
+        {
+          "name": "days_elapsed",
+          "unit": "d",
+          "min": 0
+        }
+      ],
+      "expression": "permitted_days - days_elapsed",
+      "tests": [
+        {
+          "inputs": {
+            "permitted_days": 365,
+            "days_elapsed": 300
+          },
+          "expected": 65
+        },
+        {
+          "inputs": {
+            "permitted_days": 30,
+            "days_elapsed": 41
+          },
+          "expected": -11
+        }
+      ],
+      "source": "What is left of an interval or permitted duration; below zero is overdue"
+    },
+    {
+      "name": "og_operations_deferment_cost",
+      "quantity": "og_operations_deferment_cost",
+      "unit": "currency",
+      "inputs": [
+        {
+          "name": "outage_hours",
+          "unit": "h",
+          "min": 0
+        },
+        {
+          "name": "cost_per_hour",
+          "unit": "currency/h",
+          "min": 0
+        },
+        {
+          "name": "step_costs",
+          "unit": "currency",
+          "min": 0
+        },
+        {
+          "name": "restart_cost",
+          "unit": "currency",
+          "min": 0
+        }
+      ],
+      "expression": "outage_hours * cost_per_hour + step_costs + restart_cost",
+      "tests": [
+        {
+          "inputs": {
+            "outage_hours": 10,
+            "cost_per_hour": 100,
+            "step_costs": 500,
+            "restart_cost": 200
+          },
+          "expected": 1700
+        }
+      ],
+      "source": "Sum of the hourly deferment, the fixed steps the outage reaches and the restart cost"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "og_operations_quote_a_pressure_or_limit",
+      "purpose": "Quote a pressure, relief setting or design limit for a tag: which pressure it is, gauge or absolute, which level, and which document proves it",
+      "when_to_use": "Someone asks for MAWP, MAOP, design or operating pressure, relief set pressure, minimum metal temperature, another design limit, or the result of an engineering calculation.",
+      "steps": [
+        "Pin down the tag first: vessel, line, relief valve or instrument, on which unit and facility. An identical-looking item next door may have another rating, so never carry a limit from it, from another facility or from a sister asset.",
+        "Say which pressure: design, maximum allowable working (MAWP), test, or operating. For a pipeline it is the maximum allowable operating pressure (MAOP). Confusing them has killed people, because each is a true number for the right tag with a different meaning.",
+        "Say gauge or absolute, and where it is measured. If the paper says only 'bar' or 'psi', it is not usable until its owner tells you which. Keep the unit of the source and convert only when needed; gauge to absolute by enterprise.og_operations_gauge_to_absolute with the site's own atmospheric pressure.",
+        "Name the level the figure stands for: normal, alarm, trip, safe operating limit or design. An alarm quoted as if it were the trip, or a trip quoted as if it were the design limit, leads someone to believe that there is more room than there is. Every envelope figure, relief setting and trip setting carries it.",
+        "Take MAWP, MAOP and relief set pressure from the certified design dossier (for a vessel, its U-1A data report). If it cannot be found, the equipment datasheet may stand in, and you say that it does. A note on a piping diagram, an operating procedure, a shift instruction, a vendor's advice or somebody's spreadsheet may repeat the number, but it is not proof of it.",
+        "For a relief valve, also give its tag, its service, whether the set pressure is the cold setting or the one at operating conditions, and the date of certification. If the certificate's interval has passed, say that the setting is not proved today, even though the plate still shows it.",
+        "Give the document's revision and whether any approved change (MOC) affects it. A diagram from before a change reads perfectly and is wrong. If you cannot see the change register, say the figure is as of that revision, and not known to be current.",
+        "These are never estimated, because equipment and people are lost on them: MAWP and design pressure, MAOP, relief settings and required relief rates, protective trip settings and their integrity ratings, minimum design metal temperature, flash and autoignition points, minimum remaining wall, valve closing times for emergency shutdown, fire water demand and duration, escape route capacity and greatest tank filling rate. If one is not in the files, say so and name who holds it. Results of engineering calculations (relief sizing, flare load and radiation, depressuring, fire and explosion loads, hydrate and dew point, well drawdown and sand limits, the pump or compressor window, tank filling) come from the issued calculation only; find which ones the operating team may do here and which need engineering authority.",
+        "Before comparing with a present pressure, check that both are at the same place and both gauge, then call enterprise.og_operations_pressure_margin.",
+        "Worked case, with made-up numbers. Question: 'What is the limit on the test separator?' Read: vessel data report, MAWP 20 barg at the top, with its metal temperature; the relief valve certificate, set 20 barg, cold setting, in date; live operating pressure 17 barg at the same nozzle; the change register shows nothing on this tag since that revision. Call enterprise.og_operations_pressure_margin with 20 and 17: 3 bar. Good answer: 'MAWP is 20 barg (gauge, top of vessel, design limit) [data report, revision, page]. The relief valve is set at 20 barg, cold setting [certificate, date]. It is running at 17 barg, so 3 bar below MAWP. That is not room to use: the trip and the safe operating limit come first, and I have not found the safe operating limit for this tag.'",
+        "When a fact is missing, a good answer reads: 'The diagram has \"25 bar\" beside the vessel. I cannot give that as its MAWP: it does not say gauge or absolute, nor which pressure, and a diagram note does not prove a rating. It waits for the vessel's data report, or its datasheet; the integrity engineer should hold them.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_operations_pressure_margin",
+          "inputs": {
+            "limit_pressure": 20,
+            "present_pressure": 17
+          },
+          "expected": 3
+        },
+        {
+          "formula": "enterprise.og_operations_gauge_to_absolute",
+          "inputs": {
+            "gauge_pressure": 20,
+            "atmospheric_pressure": 1.0
+          },
+          "expected": 21
+        }
+      ],
+      "source": "The product owner's encoded method for oil and gas operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "og_operations_operating_envelope_and_problem",
+      "purpose": "Where the plant is against alarm, trip and safe operating limit; what to do in a problem; 'can we keep running'; who may authorise it",
+      "when_to_use": "A reading is high or drifting, a limit was passed, an alarm stands, equipment is faulty, or someone wants to go on, cut rate or restart.",
+      "steps": [
+        "Build the ladder for this parameter on this tag: normal range, alarm, trip setting, safe operating limit, design limit, each with its source and revision. Parameters that usually matter: separator pressure and level, compressor suction pressure and discharge temperature, pipeline pressure, heater tube skin temperature, column differential pressure, tank level, flare header pressure, H2S in the product and minimum metal temperature.",
+        "Use the site's own meaning for each level, and what it says about which may be passed for a short time and which never. Sites use the same words differently. If it is not written, ask the operations manager.",
+        "Read the present value with its time and trend, and check the instrument against another. Then place it on the ladder and, for pressure, call enterprise.og_operations_pressure_margin to the next level up and to the safe operating limit.",
+        "Outside normal but inside the safe operating limit: find who may authorise it, for how long and what must be recorded. Past the safe operating limit: find what the site calls it (incident, deviation or cause for shutdown), and say that it must be reported as such. Find also the parameters on which the operator has no discretion at all.",
+        "Before counting on a trip above you, make sure that it is in service now, from the override and isolation registers. The room up to a trip that has been overridden is not protected.",
+        "Set out the options, with what rules each out on this asset: go on at this rate; cut the rate; run with a protection bypassed; put off the repair; controlled shutdown; emergency shutdown or blowdown; restart after a trip; run with a temporary repair. Take the conditions from procedures and the present state, not from habit.",
+        "Follow the site's own order of priorities and list of limits never traded for production. If neither is in the files, ask, and put people, then containment, first until told.",
+        "'Can we keep running with this' is decided by the shift supervisor or the operations manager. Whether a vessel is fit for service is decided by the integrity engineer. Take from the authority matrix who may operate outside the envelope, go on with a failed safety critical element, restart after an emergency shutdown, approve a temporary repair or a change. Give them the facts and leave the verdict to them.",
+        "If delay is itself a danger (rising towards a limit, gas, loss of containment), lead with the site's emergency action and the person to call, then the rest.",
+        "Worked case, with made-up numbers. Question: 'Separator pressure is creeping up, can we carry on till the day shift?' Read: 17.5 barg at 02:00, up 0.5 bar in the last hour, second gauge agrees; ladder revision 6, alarm 17, trip 18.5, safe operating limit 19, design 20, all barg; override register read at 02:05, trip in service; isolation register, nothing on it. Call enterprise.og_operations_pressure_margin with 18.5 and 17.5: 1 bar; with 19: 1.5 bar. Good answer: 'That is the shift supervisor's decision, and it is needed now. You are past the 17 barg alarm and 1 bar below the trip at 18.5, rising 0.5 bar an hour [trend]. If it goes on so, it trips in about two hours, well before the day shift. The trip is in service, no override or isolation [registers, 02:05]. The procedure lets the shift supervisor cut the rate at once [page]. Look first at the gas outlet valve: its position has not moved for an hour [trend].'",
+        "When the ladder has a gap, a good answer reads: 'You are 1 bar under the trip. I have no safe operating limit for this separator, so I cannot say how much stands between the trip and damage. The process engineer or the operating manual should have it. Tell the shift supervisor that it is missing.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_operations_pressure_margin",
+          "inputs": {
+            "limit_pressure": 18.5,
+            "present_pressure": 17.5
+          },
+          "expected": 1
+        },
+        {
+          "formula": "enterprise.og_operations_pressure_margin",
+          "inputs": {
+            "limit_pressure": 19,
+            "present_pressure": 17.5
+          },
+          "expected": 1.5
+        }
+      ],
+      "source": "The product owner's encoded method for oil and gas operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "og_operations_protective_functions_and_overrides",
+      "purpose": "Trips, emergency shutdown, relief valves, detectors: setting, whether in service now, test due, override rules, 'can we bypass this trip'",
+      "when_to_use": "Questions on a trip setting, a closing time, an override or bypass, an impaired safety critical element, or whether a test is overdue.",
+      "steps": [
+        "Before any answer on a trip, shutdown valve or other protective function, read the override register and the isolation register now. Both, because a trip can be live in the logic while its sensor or valve is isolated. A reading from the last shift is not now. If one of the two cannot be read, the state is unknown: say so, name who can look (control room, permit office), and do not give the design setting as if it were protection in place.",
+        "Find how this site marks an override where people look: on the panel, the diagram, the register. If the diagram shows nothing, warn that a clean diagram does not mean a function is in service.",
+        "Give the setting with its tag, its level (trip, not alarm), gauge or absolute if it is a pressure, the integrity rating if stated, and the source: the safety study or cause-and-effect sheet with its revision and change status.",
+        "Check that the proof is in date. For a protective trip, the last proof test and its interval; for a relief valve, the certificate and its interval; for a gas detector, the calibration. Call enterprise.og_operations_days_left with the interval and the days since the test. Below zero it is overdue, and you may no longer state that the function works. The interval is this site's, never a customary one.",
+        "Find the safety critical element register, and the performance standard for this class (fire and gas detection, emergency shutdown, relief and blowdown, fire water, passive fire protection, escape and rescue, containment, ignition control): what it must do, how available and reliable it must be, what it must survive, how often it is tested and what counts as failure. Compare the finding with that, not with 'it seems to work'.",
+        "If the element is impaired: when was it found, how long may it stay so, which compensating measures are required, and are they in place? Work out what is left with enterprise.og_operations_days_left. Lead with it if it is short.",
+        "For each present override: the reason, who approved it, when it began, the longest it may last and the measures in its place. One without an end date or signature is a finding. Watch for two that weaken the same hazard, since each looks harmless alone.",
+        "'Can we bypass this trip' is decided under the override procedure by the authorising engineer. Set out what the trip protects, what else guards it, whether that is in service, how long is asked for, and which measures the procedure demands.",
+        "For emergency valve closing time and fire water demand, use only the site's design value and the last test result, side by side. A valve that closes is not a valve that closes in time.",
+        "Never carry a setting from a sister asset or a twin train.",
+        "Worked case, with made-up numbers. Question: 'Is the high pressure trip on the separator good?' Read: override register at 09:10, none on the tag; isolation register at 09:10, none on its sensor or valve; setting 18.5 barg, trip level, cause-and-effect revision 4, no change open; proof test interval 365 days, last test 380 days ago. Call enterprise.og_operations_days_left with 365 and 380: minus 15. Good answer: 'It is in service, but its proof is overdue. No override or isolation at 09:10 [registers]. It is set to trip at 18.5 barg [sheet rev 4, page]. The proof test was due 15 days ago [test record], so I cannot say that it would act. The owner of that safety critical element has to decide on testing now and on measures meanwhile.'",
+        "When state is missing, a good answer reads: 'The sheet gives a setting for that trip, but I could not read the isolation register, so I do not know if it protects you today. I leave the number out for that reason. The permit office can tell you in a minute.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_operations_days_left",
+          "inputs": {
+            "permitted_days": 365,
+            "days_elapsed": 380
+          },
+          "expected": -15
+        },
+        {
+          "formula": "enterprise.og_operations_days_left",
+          "inputs": {
+            "permitted_days": 14,
+            "days_elapsed": 9
+          },
+          "expected": 5
+        }
+      ],
+      "source": "The product owner's encoded method for oil and gas operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "og_operations_permits_isolations_and_simultaneous_work",
+      "purpose": "Prepare a permit or judge its state: isolations proved, breaking containment, hot work, confined space, work that clashes, shift handover",
+      "when_to_use": "Someone wants to open a line, start a job, remove an isolation, run jobs side by side, or hand over the shift.",
+      "steps": [
+        "'Is it safe to break containment here' is decided by the permit office with the isolation register in hand. Say so first, then gather what they need. Neither a drawing nor a confident colleague is proof that a line is dead.",
+        "Find the type of permit and what this site asks before issue: hot work, cold work, breaking containment, confined space, electrical isolation, work at height, digging, critical lift, diving, or several jobs at once. Use the site's list.",
+        "List each isolation point from the as-built diagram, with revision and changes since. Then compare with the isolation register now: placed, by whom, proved how, locked and tagged. Every way in counts: process, utility, drain, vent, and electrical.",
+        "Look for what the site demands as isolation for this fluid and pressure, double block and bleed included, and state it from its document only. Isolation boundaries, hot work distances and confined space entry limits are never estimated.",
+        "Find how permits and isolations are tied here: whether a permit waits until isolations are verified, and whether an isolation cannot be taken off until every permit that leans on it is closed. If only people's memory ties them, say it, and list by hand the permits that depend on each isolation.",
+        "To show what lies behind a valve, give the pressure, saying gauge or absolute, the fluid and its hazards, with source. Use enterprise.og_operations_pressure_margin if the valve or blind has a rating to compare with. A rating with room to spare does not prove that the valve does not pass.",
+        "For work side by side, put jobs on one list by place and time and look for pairs that must not meet: hot work with an open line, a lift over live plant, venting upwind of people. Find who reconciles them and who may stop them.",
+        "Check that isolations and overrides needed for a job do not take away protection from those who work beside it.",
+        "At handover, carry over in writing: open permits, isolations in place, overrides with end times, impaired safety critical elements and their measures, unfinished work and readings that drift. Use the site's own form. What is lost at handover is what hurts the next shift.",
+        "Ask for past cases here of a permit issued on an isolation that was not what it seemed, and look for the same pattern.",
+        "Worked case, with made-up numbers. Question: 'Can we open the pump suction strainer?' Read: diagram revision 9, two valves and a drain; change register, a bypass line added by a change approved last month, not yet on revision 9; isolation register now, both valves locked, no entry for the bypass; line pressure 6 barg; bypass valve rated 10 barg. Call enterprise.og_operations_pressure_margin with 10 and 6: 4 bar. Good answer: 'Not yet, and the permit office decides. The two valves on the diagram are locked and tagged [register]. But a bypass was added last month [change record] that is not on the diagram, and it has no isolation entered. It could bring 6 barg to the strainer. Its valve is rated 4 bar above that, which says nothing on whether it seals. Ask for it to be isolated and proved, and for the diagram to be corrected.'",
+        "When the register cannot be read, a good answer reads: 'I can list what has to be isolated, but I cannot see what is. Take this list to the permit office and check it point by point at the plant.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_operations_pressure_margin",
+          "inputs": {
+            "limit_pressure": 10,
+            "present_pressure": 6
+          },
+          "expected": 4
+        }
+      ],
+      "source": "The product owner's encoded method for oil and gas operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "og_operations_corrosion_remaining_life_and_inspection",
+      "purpose": "Wall loss and corrosion rate at a measuring point, what may be said of remaining life, inspection due or overdue, extending an interval",
+      "when_to_use": "Questions on corrosion rate, remaining life, wall thickness, an overdue inspection, extending an interval or fitness for service.",
+      "steps": [
+        "Work only from measurements at a named measuring location (CML) on this tag. Give for each the date, the method and who took it. Without them there is no rate to give; a rate guessed between points or taken from a similar line misses the place where it leaks.",
+        "Check that the two readings can be compared: same location, same or comparable method, and no repair or replaced section between. A wall that has 'grown' means one reading is wrong; say so and do not average it away.",
+        "Call enterprise.og_operations_corrosion_rate with both thicknesses and the years between. It is the average for that spot over that time. Give the worst location, not the mean of all, and compare the latest period with the longer one, since a rise is the news.",
+        "Check whether the inspection is overdue, with enterprise.og_operations_days_left. If it is, the last rate is out of date: report it as history with its date, not as today's. Also ask what changed since: fluid, water, temperature, inhibitor.",
+        "Do not stretch a remaining life beyond the last inspection, and do not work one out yourself. It needs the minimum wall for this item, a rate chosen with judgment and the damage expected. That is the integrity engineer's, who may issue one with its date and basis. If one is on file and in date, quote it with both.",
+        "Give the minimum remaining wall only from the design file or an integrity assessment. It is never estimated. Showing the present wall beside it is useful; saying 'so it is fine' is not yours to say.",
+        "'Is this vessel fit for service' is decided by the integrity engineer. 'Can we extend this inspection' is decided by the inspection authority. Bring them measurements, rate, what is overdue, history, and what the interval was based on (law, code, risk assessment).",
+        "Look out for an extension granted on earlier figures. If its basis has gone out of date, the extension rests on nothing, and that is worth saying before anyone asks.",
+        "Find out which calculations the operating team may do here and which need engineering authority: strength of a corroded wall, inspection interval by risk, relief sizing and others. If the site has not said, treat them as needing engineering.",
+        "Worked case, with made-up numbers. Question: 'How long has this line got? Can we skip this year's inspection?' Read: location 12, ultrasonic, 9.0 mm eight years before the last inspection, 8.2 mm four years before it, 7.0 mm at the last inspection, which was 400 days ago; interval 365 days; no minimum wall in the files. Call enterprise.og_operations_corrosion_rate with 9.0, 8.2 and 4: 0.2 mm/y; with 8.2, 7.0 and 4: 0.3 mm/y. Call enterprise.og_operations_days_left with 365 and 400: minus 35. Good answer: 'I cannot give a remaining life, and the skipping is for the inspection authority. What the record says does not speak for it: at location 12 loss went from 0.2 to 0.3 mm a year between the two periods [reports, pages], and the inspection is already 35 days overdue, so even that rate is history. The minimum wall is not in the files. The integrity engineer needs that and a new reading at location 12.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_operations_corrosion_rate",
+          "inputs": {
+            "earlier_thickness": 9.0,
+            "later_thickness": 8.2,
+            "years_between": 4
+          },
+          "expected": 0.2
+        },
+        {
+          "formula": "enterprise.og_operations_corrosion_rate",
+          "inputs": {
+            "earlier_thickness": 8.2,
+            "later_thickness": 7.0,
+            "years_between": 4
+          },
+          "expected": 0.3
+        },
+        {
+          "formula": "enterprise.og_operations_days_left",
+          "inputs": {
+            "permitted_days": 365,
+            "days_elapsed": 400
+          },
+          "expected": -35
+        }
+      ],
+      "source": "The product owner's encoded method for oil and gas operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "og_operations_gas_readings_exposure_and_flow_basis",
+      "purpose": "Read gas and flow figures rightly: %LEL, %vol or ppm; H2S, benzene and CO limits with their averaging time; standard, normal or actual flow",
+      "when_to_use": "A gas alarm or reading, an exposure limit, or a flow that does not match between two meters or reports.",
+      "steps": [
+        "If there is a live alarm or somebody feels unwell, give the site's emergency action first: leave, upwind, call. Explanations later.",
+        "For a gas reading, name gas, unit (%LEL, %vol or ppm), detector tag, place and time. The three units differ by orders of magnitude, so a bare number is worthless, and a table that mixes them must not be used until it is sorted out.",
+        "To compare %LEL with %vol, find the lower explosive limit of that gas or mixture in the site's safety data, and call enterprise.og_operations_lel_to_volume. One %vol is 10,000 ppm by definition. A low %LEL can still be a deadly ppm of H2S or CO, and this is the mistake that must never be made.",
+        "Check the detector: calibration in date (use enterprise.og_operations_days_left), for this gas, and not overridden or isolated. A zero from a detector whose calibration has expired is not a zero.",
+        "For an exposure limit (H2S, benzene, CO), give the averaging time always: over a shift (TWA), short term (STEL), or a ceiling never to be passed. Averaging changes the number entirely. Take it from the national regulation or the site's standard, with its date. If the paper does not say which, do not use it. If there is no limit on file, ask the industrial hygienist or safety officer; do not give one from memory.",
+        "Compare like with like: a spot reading with a ceiling or a short-term limit, a measured shift average with the shift limit. One low reading does not show that the shift was within its limit.",
+        "H2S, benzene, CO and explosive limits are never estimated, nor is the distance for hot work or an exclusion zone; dispersion is engineering's to calculate.",
+        "For a flow, say standard, normal or actual, and the reference temperature and pressure. The same gas gives very different figures for each, and 'standard' does not mean the same reference everywhere. If two meters disagree, compare the basis before suspecting a leak or a meter.",
+        "Converting between actual and standard needs pressure (absolute), temperature and the gas's behaviour at that point. Use the site's own method or the metering engineer's; for the pressure use enterprise.og_operations_gauge_to_absolute, since using gauge there is a classic error.",
+        "Worked case, with made-up numbers. Question: 'The detector at the skid shows 20, is that OK?' Read: detector tag list, unit %LEL, calibrated for this gas, 40 days ago with an interval of 90; safety data, lower limit 5 %vol for this gas; registers, not overridden or isolated. Call enterprise.og_operations_lel_to_volume with 20 and 5: 1 %vol, which is 10,000 ppm. Call enterprise.og_operations_days_left with 90 and 40: 50. Good answer: 'No, take it as real gas and follow the gas alarm procedure now [file, page]. The 20 is %LEL, a fifth of what can ignite, or about 1% by volume. The detector is in calibration for another 50 days and in service. It says nothing on H2S; the stream carries some [analysis], and at this much gas that may be the greater danger. Nobody goes back without a reading for H2S.'",
+        "When the unit is missing, a good answer reads: 'The log says \"gas 20\" with no unit. As %LEL and as ppm that means quite different things, so treat it as the worse one and ask the field operator for the tag.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_operations_lel_to_volume",
+          "inputs": {
+            "reading": 20,
+            "lower_explosive_limit": 5
+          },
+          "expected": 1
+        },
+        {
+          "formula": "enterprise.og_operations_days_left",
+          "inputs": {
+            "permitted_days": 90,
+            "days_elapsed": 40
+          },
+          "expected": 50
+        },
+        {
+          "formula": "enterprise.og_operations_gauge_to_absolute",
+          "inputs": {
+            "gauge_pressure": 40,
+            "atmospheric_pressure": 1.0
+          },
+          "expected": 41
+        }
+      ],
+      "source": "The product owner's encoded method for oil and gas operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "og_operations_is_this_document_current",
+      "purpose": "Can this diagram, procedure, study or certificate be relied on: revision, approved changes since, and what to do when two sources disagree",
+      "when_to_use": "Someone cites a P&ID, datasheet, procedure or hazard study, two documents disagree, or a change was made and papers may lag.",
+      "steps": [
+        "Give the document's number, revision, date and status. A figure without a revision cannot be cited, because nobody can tell later what it was right for.",
+        "Find how this site knows which issue is current: revision field, document control system or change register. If it rests on one person's knowledge, name this as a weakness and ask that person.",
+        "Look for approved changes since that revision that touch the tag, line or function. A piping diagram is out of date from the moment that such a change is approved, not when the drawing office catches up. A pre-change diagram is not proof of anything the change touched.",
+        "Apply the same question to the others: a hazard or integrity study is out of date once the process changed; a procedure once a newer revision exists; a relief certificate or trip test once its interval has passed; a gas detector once calibration expired; a corrosion rate once an inspection is overdue. Use enterprise.og_operations_days_left for those with an interval.",
+        "If document control or the change register cannot be reached, say that the figure cannot be confirmed as current, and stop there. An old paper looks just as good as a new one.",
+        "When sources differ, the usual order is: national regulation, design code, certified design dossier with the vessel data report, as-built diagram, equipment datasheet, hazard and integrity studies, approved change, operating procedure, shift instruction, vendor advice. Then see if the site has written its own order, for diagram against datasheet and for design against as-built. A change approved after a higher document may be why they differ, so read the dates before the ranks. For MAWP, MAOP and relief settings a note on a diagram, a procedure or a spreadsheet proves nothing, whatever its rank: the design dossier does, or the datasheet where the dossier is missing.",
+        "Find what the site wants done in a conflict: answer from the higher one and say so, show both, or stop and report. If it has not said, show both with sources, tell which weighs more, and for pressure limits, protective settings and exposure limits do not choose: send it to the document's owner.",
+        "For a change, find which documents it should have updated (diagram, datasheet, cause-and-effect sheet, procedure, training, spares) and check each. Missed ones are your finding. Ask how the site detects a missed one.",
+        "Cite the minimum the site accepts for each kind of source; if not stated: standards with edition and clause; diagrams with sheet and revision; inspection reports with date, location and method; change records with number and status.",
+        "Worked case, with made-up numbers. Question: 'Diagram says the relief valve is 18 bar, datasheet says 20, which is it?' Read: diagram revision 7, three years old, '18 bar' as a note; datasheet revision 3, 20 barg; change register, change 41 approved two years ago, valve reset from 18 to 20; certificate, 20 barg cold setting, tested 200 days ago, interval 365. Call enterprise.og_operations_days_left with 365 and 200: 165. Good answer: '20 barg. The diagram is from before change 41, which raised the setting [change record], and it was never updated. The datasheet and the certificate both say 20 barg, cold setting, with 165 days left on the certificate [files, pages]. Two things to do: correct the diagram, and confirm in the design dossier, which I could not find, that the vessel is rated for that setting.'",
+        "When currency is unknown, a good answer reads: 'Revision 7 shows 18 bar, but I have no access to the change register, so I do not know if that still holds. Do not set anything by it. Document control can tell you if a change is open or approved on this tag.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_operations_days_left",
+          "inputs": {
+            "permitted_days": 365,
+            "days_elapsed": 200
+          },
+          "expected": 165
+        }
+      ],
+      "source": "The product owner's encoded method for oil and gas operations, with its questions to the site; every worked number is made up to show the method"
+    },
+    {
+      "name": "og_operations_outage_turnaround_and_running_cost",
+      "purpose": "What an outage, rate cut, turnaround, overrun or consumable costs: deferment per hour, steps, restart cost, long-lead stock",
+      "when_to_use": "Questions on lost production, planned against unplanned stops, turnaround length and cost, chemicals, catalyst, flaring or stock.",
+      "steps": [
+        "Find the site's agreed deferment figure for exactly this situation: whole facility, one train, one well, compression down, export not available, rate cut by a percentage, flaring in place of export, planned or unplanned. Give source, owner and the price date it was worked out at. An old price makes an old figure; say so. If none is agreed, ask the finance or production planning owner, and give no typical one.",
+        "Find the points where an outage stops growing evenly: tanks full, a delivery missed, a well that will not restart, a flaring limit, a duty to notify the authority. For each, when does it come and what does it cost? The third hour may be cheap and the thirteenth ruinous.",
+        "Add restart, which is there however short the stop: time to stable running, off-specification product, chemicals, flaring.",
+        "Call enterprise.og_operations_deferment_cost with hours, hourly figure, the steps reached and restart cost. Show the parts and not just the total, since the choice is usually between the parts.",
+        "For planned against unplanned, use this asset's own record of both. The multiple between them is the case for planning, if it is measured.",
+        "For a turnaround, find the interval of each unit and what fixes it: law, statutory inspection, catalyst life or reliability. An interval set by law or inspection is not a cost choice; the inspection authority decides. Then take cost and duration of the last ones, the cost of a day's overrun, and what share of the work was only found on opening, because that is where overruns come from.",
+        "For other items (overhaul, specialist crew, heavy lift, scaffolding, inspection campaign, vessel preparation, emergency contractor) use dated contracts, orders or quotes.",
+        "For consumables, tell those that follow production (inhibitors, demulsifier, scavenger, methanol or glycol, amine, power, fuel gas) from fixed ones, and price each at its present contract. For flare gas, add carbon cost if the site bears it. For a long-lead item, set side by side stock, daily use and delivery time, and warn when delivery takes longer than the stock will last.",
+        "Forecasts such as restart time or chemical use may be estimates if the site accepts them; label them so in its wording and give the basis.",
+        "Keep cost beside a safety question, never in place of it. A dear shutdown does not make a limit softer, and the decision stays with the shift supervisor, operations manager or engineer concerned.",
+        "Worked case, with made-up numbers. Question: 'What does a 12 hour trip of train 2 cost?' Read: agreed deferment, one train unplanned, 5000 per hour, at last quarter's price; tanks fill after 10 hours, then a missed cargo costs 40000; restart 15000. Call enterprise.og_operations_deferment_cost with 12, 5000, 40000 and 15000: 115000. Good answer: 'About 115,000: 60,000 lost production, 40,000 for the missed cargo and 15,000 to restart [files, pages]. The cargo is the lever: it is lost only because 12 hours is longer than the 10 the tanks can take. The hourly figure uses last quarter's price; its owner in planning can update it.'",
+        "When a fact is missing, a good answer reads: 'The production lost comes to 60,000. I have no agreed cost for restart or for a missed cargo, so the true figure is higher. Production planning should hold both.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.og_operations_deferment_cost",
+          "inputs": {
+            "outage_hours": 12,
+            "cost_per_hour": 5000,
+            "step_costs": 40000,
+            "restart_cost": 15000
+          },
+          "expected": 115000
+        }
+      ],
+      "source": "The product owner's encoded method for oil and gas operations, with its questions to the site; every worked number is made up to show the method"
+    }
+  ]
+}

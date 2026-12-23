@@ -1,0 +1,18 @@
+{
+  "schema": "store_pack.v1",
+  "id": "teaching_rail",
+  "type": "pack",
+  "name": "Teaching: railway and metro construction",
+  "version": "1.0.0",
+  "description": "What an AI assistant for railway and metro construction has to know, as teaching: track geometry, rail stress, handback speed, clearances, possessions, tunnelling. 8 methods in plain steps and 6 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no site's figures: each one is read from the customer's own files, or asked for.",
+  "author": "Cerebrum Team",
+  "tags": [
+    "teaching",
+    "assistant",
+    "knowledge",
+    "rail"
+  ],
+  "teaching": "teaching.json",
+  "for_block": "kernel_harness",
+  "publisher_id": "cerebrum_platform"
+}
