@@ -684,6 +684,16 @@ class ValidationPipelineForkBlock(UniversalBlock):
             if k not in ctx and k in params:
                 ctx[k] = params[k]
 
+        # A claim that is only whitespace carries nothing to validate, and
+        # with no numeric value there is nothing to check. Refuse rather than
+        # run the prose branch and pass every stage vacuously — a prompt of
+        # spaces is not a validated pass.
+        if value is None and not (claim and str(claim).strip()):
+            return {
+                "status": "error",
+                "error": "Provide {value, unit?, context?} or a non-empty claim",
+            }
+
         # Prose claim with no numeric payload: still run Physical on the
         # extracted lengths. Do NOT skip remaining stages (leftover-hat L4).
         if value is None and claim:
