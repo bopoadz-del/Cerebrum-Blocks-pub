@@ -88,6 +88,8 @@ class ChatBlock(TypedBlock):
     def _prompt(self, input_data: Any):
         """(prompt, problem). A prompt field that is present must be text."""
         if isinstance(input_data, str):
+            if not input_data.strip():
+                return None, "chat requires a non-empty prompt (got blank text)"
             return input_data, None
         if not isinstance(input_data, dict):
             return None, (
@@ -99,6 +101,8 @@ class ChatBlock(TypedBlock):
                 value = input_data[field]
                 if not isinstance(value, str):
                     return None, f"'{field}' must be a string (got {type(value).__name__})"
+                if not value.strip():
+                    return None, f"'{field}' must be a non-empty prompt (got blank text)"
                 return value, None
         # A chained block's structured output with no prompt field is passed
         # on as its JSON text; an object with nothing in it is no prompt.
