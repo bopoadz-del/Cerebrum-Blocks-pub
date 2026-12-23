@@ -29,8 +29,15 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = "store_certificate.v1"
 VERDICTS = ("pass", "pass_with_limits", "fail", "not_run")
 LEVELS = ("prototype", "pilot")
+#: What a certificate is, in every one of them, for whoever meets it in a product.
+ABOUT = ("An internal check of this Store, run and judged by an AI grading lane. It is not a certification by "
+         "an outside body, and it does not cover what 'not_covered' and 'limits' name.")
+#: Two real inputs and the four kinds of bad input: missing, wrong type, out of range, empty.
+FEWEST_TESTS = 6
+#: The list of every block's class: it changes whenever any block is added, so it is no part of one block's code.
+REGISTRY = "app/blocks/__init__.py"
 CHECKS = ("does_its_job", "refuses_bad_input", "is_real", "runs_outside_the_store", "of_its_kind")
-KEYS = {"schema", "id", "kind", "verdict", "level", "testing", "grading", "limits", "reason", "files", "packages",
+KEYS = {"schema", "about", "id", "kind", "verdict", "level", "testing", "grading", "limits", "reason", "files", "packages",
         "needs_account", "content_hash", "tested_by", "graded_by", "graded_at"}
 #: kind -> where an item of that name may stand; a folder, or a container's one file.
 PLACES = {
@@ -72,24 +79,34 @@ def shape_faults(record: Any) -> list[str]:
     testing, grading, verdict = record["testing"], record["grading"], record["verdict"]
     if record["schema"] != SCHEMA:
         faults.append(f"is not schema {SCHEMA}")
+    if record["about"] != ABOUT:
+        faults.append("does not say what a certificate is, in the Store's own words")
     if verdict not in VERDICTS:
         faults.append(f"has verdict {verdict!r}, not one of {', '.join(VERDICTS)}")
     counts = [testing.get(k) for k in ("ran", "passed")] if isinstance(testing, dict) else []
     if len(counts) != 2 or not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in counts):
         faults.append("says no count of tests ran and passed in 'testing'")
         counts = [0, 0]
+    if not (isinstance(testing, dict) and isinstance(testing.get("not_covered"), list)):
+        faults.append("does not say in 'testing' what was not covered (an empty list when all of it was)")
     if not isinstance(grading, dict) or set(grading) != set(CHECKS) or not set(grading.values()) <= {"pass", "fail", "not_run"}:
         faults.append(f"does not grade each of {', '.join(CHECKS)} pass, fail or not_run")
         grading = {}
     if not (isinstance(record["files"], list) and record["files"] and all(isinstance(f, str) for f in record["files"])):
         faults.append("lists no files")
+    elif REGISTRY in record["files"]:
+        faults.append(f"lists {REGISTRY}, which changes with every other block")
+    elif record["kind"] == "block" and f"block_registry/{record['id']}/block.py" not in record["files"]:
+        faults.append("does not list the block's own block.py")
     passed = verdict in ("pass", "pass_with_limits")
-    if passed and (counts[0] < 2 or counts[0] != counts[1]):
-        faults.append("passes with fewer than two tests run, or with one that did not pass")
+    if passed and (counts[0] < FEWEST_TESTS or counts[0] != counts[1]):
+        faults.append(f"passes with fewer than {FEWEST_TESTS} tests run, or with one that did not pass")
     if passed and record["level"] not in LEVELS:
         faults.append(f"passes for level {record['level']!r}, not one of {', '.join(LEVELS)}")
     if not passed and record["level"] is not None:
         faults.append("names a level and does not pass")
+    if verdict == "pass" and isinstance(testing, dict) and testing.get("not_covered"):
+        faults.append("passes in full and names something that was not covered: it passes with limits, or not yet")
     if verdict == "pass" and set(grading.values()) != {"pass"}:
         faults.append("passes with a check that did not")
     if verdict == "pass_with_limits" and (not record["limits"] or "fail" in grading.values()):
@@ -136,7 +153,7 @@ def _ended(root: Path, record: dict) -> list[str]:
 def write(root: Path, records: list[dict]) -> list[str]:
     """Put each record with its item. All of them are good, or none is written."""
     faults, ready = [], []
-    for record in records:
+    for record in [{**r, "about": ABOUT} if isinstance(r, dict) else r for r in records]:
         name = record.get("id") if isinstance(record, dict) else None
         wrong = shape_faults(record)
         target = None if wrong else place(root, record["kind"], record["id"])

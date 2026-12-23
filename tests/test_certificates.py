@@ -36,8 +36,8 @@ def store(tmp_path):
 def _record(root, kind, **changes):
     name, code, _ = ITEMS[kind]
     record = {
-        "schema": cert.SCHEMA, "id": name, "kind": kind, "verdict": "pass", "level": "pilot",
-        "testing": {"ran": 4, "passed": 4}, "grading": dict.fromkeys(cert.CHECKS, "pass"), "limits": [], "reason": "",
+        "schema": cert.SCHEMA, "about": cert.ABOUT, "id": name, "kind": kind, "verdict": "pass", "level": "pilot",
+        "testing": {"ran": 6, "passed": 6, "not_covered": []}, "grading": dict.fromkeys(cert.CHECKS, "pass"), "limits": [], "reason": "",
         "files": [code], "packages": [], "needs_account": [], "content_hash": cert.content_hash(root, [code]),
         "tested_by": "one", "graded_by": "one", "graded_at": "2026-12-23",
     }
@@ -63,8 +63,12 @@ def test_a_certificate_stands_with_its_item_and_ends_when_its_code_changes(store
     ({"schema": "v0"}, "is not schema"),
     ({"level": "production"}, "passes for level 'production'"),
     ({"level": None}, "passes for level None"),
-    ({"testing": {"ran": 1, "passed": 1}}, "fewer than two tests run"),
-    ({"testing": {"ran": 5, "passed": 4}}, "one that did not pass"),
+    ({"testing": {"ran": 5, "passed": 5, "not_covered": []}}, "fewer than 6 tests run"),
+    ({"testing": {"ran": 9, "passed": 8, "not_covered": []}}, "one that did not pass"),
+    ({"testing": {"ran": 9, "passed": 9}}, "does not say in 'testing' what was not covered"),
+    ({"testing": {"ran": 9, "passed": 9, "not_covered": ["the export"]}}, "passes in full and names something"),
+    ({"files": ["block_registry/alpha/block.json"]}, "does not list the block's own block.py"),
+    ({"files": ["block_registry/alpha/block.py", "app/blocks/__init__.py"]}, "which changes with every other block"),
     ({"testing": {"ran": 5}}, "says no count of tests"),
     ({"testing": {"ran": True, "passed": True}}, "says no count of tests"),
     ({"grading": {}}, "does not grade each of"),
@@ -84,8 +88,8 @@ def test_a_record_that_is_no_certificate_is_refused_and_nothing_is_written(store
 @pytest.mark.parametrize("change", [
     {"verdict": "pass_with_limits", "limits": ["reads the first 50 pages"],
      "grading": {**dict.fromkeys(cert.CHECKS, "pass"), "of_its_kind": "not_run"}},
-    {"verdict": "not_run", "level": None, "reason": "needs account", "testing": {"ran": 0, "passed": 0}},
-    {"verdict": "fail", "level": None, "reason": "accepts an empty file", "testing": {"ran": 6, "passed": 5}},
+    {"verdict": "not_run", "level": None, "reason": "needs account", "testing": {"ran": 0, "passed": 0, "not_covered": ["all of it"]}},
+    {"verdict": "fail", "level": None, "reason": "accepts an empty file", "testing": {"ran": 6, "passed": 5, "not_covered": []}},
 ])
 def test_what_is_not_a_plain_pass_is_held_too(store, change):
     assert cert.write(store, [_record(store, "block", **change)]) == []
@@ -97,7 +101,15 @@ def test_a_certificate_put_with_another_item_is_named(store, kind, other):
     cert.write(store, [_record(store, kind)])
     (store / ITEMS[other][2]).write_text((store / ITEMS[kind][2]).read_text(encoding="utf-8"), encoding="utf-8")
     assert [f for f in cert.certificate_faults(store) if "does not stand with it" in f]
-    assert cert.write(store, [_record(store, kind, id="nowhere")]) == [f"nowhere: the Store holds no {kind} of that name"]
+    lost = _record(store, kind, id="nowhere")
+    if kind == "block":
+        (store / "block_registry/nowhere").mkdir()
+        (store / "block_registry/nowhere/block.py").write_text("", encoding="utf-8")
+        lost["files"] = ["block_registry/nowhere/block.py"]
+        lost["content_hash"] = cert.content_hash(store, lost["files"])
+        (store / "block_registry/nowhere/block.py").unlink()
+        (store / "block_registry/nowhere").rmdir()
+    assert f"nowhere: the Store holds no {kind} of that name" in cert.write(store, [lost])
 
 
 @pytest.mark.parametrize("ending", ["\n", "\r\n"])
@@ -119,6 +131,18 @@ def test_a_blocks_certificate_is_under_its_signature(tmp_path, before, after):
     assert "certificate.json" not in bare and "certificate.json" in held
     (tmp_path / "certificate.json").write_text(after, encoding="utf-8")
     assert BlockSigner._compute_digests(tmp_path) != held
+
+
+@pytest.mark.parametrize("kind,said", [("block", "Certified by an outside body"), ("kit", "")])
+def test_every_certificate_says_what_it_is_in_the_stores_words(store, kind, said):
+    """Whoever writes the record, the certificate says it is an internal check by
+    an AI lane; one that says anything else is refused where it stands."""
+    assert cert.write(store, [_record(store, kind, about=said)]) == []
+    path = store / ITEMS[kind][2]
+    held = json.loads(path.read_text(encoding="utf-8"))
+    assert held["about"] == cert.ABOUT and "not a certification by an outside body" in held["about"]
+    path.write_text(json.dumps({**held, "about": said}), encoding="utf-8")
+    assert "does not say what a certificate is" in cert.certificate_faults(store)[0]
 
 
 def test_every_certificate_the_store_holds_is_good():
