@@ -43,7 +43,7 @@ jobs:
 
       - name: Every card is whole and signed
         run: |
-          grep -E '^(cryptography|httpx|aiohttp|pytest|pytest-asyncio)==' requirements.txt | xargs pip install -q
+          grep -E '^(cryptography|httpx|aiohttp|pydantic|pytest|pytest-asyncio)==' requirements.txt | xargs pip install -q
           python scripts/shelf_check.py cards
 
       - name: Every block is closed over files the Store ships
