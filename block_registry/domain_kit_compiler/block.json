@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "33d60c3e86448321be3c228a979125b3e42aff9efee03b3981a8c0a22edc2a88",
-    "block.py": "5e35c2dcecff0ef9c32e384bdeb55008d80ae829fdbeaf763c14565cfd02641e"
+    "block.py": "5e35c2dcecff0ef9c32e384bdeb55008d80ae829fdbeaf763c14565cfd02641e",
+    "certificate.json": "b698e7ca5b3d7561cb338361535e763451e8b2ceee211667798bc604a601a02b"
   },
   "id": "domain_kit_compiler",
   "inputs": [
@@ -50,7 +51,7 @@
     }
   ],
   "requires": [],
-  "signature": "vkpTloKC23a52OFpk5vBRHPcCv9xYtJ4Q0naWgYf7HKQLCOo34xtALGuhJQCNOCYtvhlRfEdSirYjNr2NOB6AA==",
+  "signature": "KZx07Mtn20DVns4hzGS2klkD/oYb5xtlDvGIz1f/OZ2syKLVIOvj4kXdFXKNRZ29+X6UCTRAfaF8oDSvGhG7Cw==",
   "tags": [
     "domain-kit",
     "compiler",

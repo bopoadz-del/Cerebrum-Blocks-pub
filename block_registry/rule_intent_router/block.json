@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "593e246b559d990d81026d8368a6b90e6d079c384862b41fa919bfd544ce0ed1",
-    "block.py": "245066871e98062cbcd13812c2394eec6b85ee9e746c0edf95e9076dbeb246f6"
+    "block.py": "245066871e98062cbcd13812c2394eec6b85ee9e746c0edf95e9076dbeb246f6",
+    "certificate.json": "2e32c4c0ff3a3deb6b1da99b26dc95d4d721d6f98740245549530f8653e0e3bf"
   },
   "id": "rule_intent_router",
   "inputs": [
@@ -59,7 +60,7 @@
     }
   ],
   "requires": [],
-  "signature": "U8eXVn2QbEmmJ2Rn7aG12E+mNJv1ZdGkbiN+iyhjPniwn9cAQsbmSjkLu+HcrzneQjdLy0MI6TZeIYA2RylIBA==",
+  "signature": "TB8qrNkmvzVNM326wuNgC1VvzLSlSdIjcrLOva4l6ueL8uTx+r1aRwVq+YK3Ro6f6TLg71kRNEQRQU3GasSeAg==",
   "tags": [
     "nlp",
     "intent",
