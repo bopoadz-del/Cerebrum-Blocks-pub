@@ -215,3 +215,35 @@ class TestPortfolioRollup:
         assert out["result"]["count"] == 0
         assert out["result"]["total_value"] == 0
         assert out["result"]["by_status"] == {}
+
+
+class TestEstateRegistryBadInput:
+    """A bare value (number, string, list) is not a record and must be
+    refused, not coerced into a stored record keyed on its string form."""
+
+    def test_bare_number_is_refused(self, tmp_path):
+        out = run(EstateRegistryBlock, 12345, store_dir=str(tmp_path))
+        assert out["status"] == "error"
+
+    def test_bare_string_is_refused(self, tmp_path):
+        out = run(EstateRegistryBlock, "est-99", store_dir=str(tmp_path))
+        assert out["status"] == "error"
+
+    def test_list_input_is_refused(self, tmp_path):
+        out = run(EstateRegistryBlock, [1, 2, 3], store_dir=str(tmp_path))
+        assert out["status"] == "error"
+
+    def test_bare_number_stores_nothing(self, tmp_path):
+        run(EstateRegistryBlock, 12345, store_dir=str(tmp_path))
+        listed = run(EstateRegistryBlock, {"action": "list"}, store_dir=str(tmp_path))
+        assert listed["status"] == "ok"
+        assert listed["result"]["records"] == []
+
+    def test_create_with_id_still_works(self, tmp_path):
+        out = run(
+            EstateRegistryBlock,
+            {"action": "create", "id": "est-ok", "data": {"name": "Estate"}},
+            store_dir=str(tmp_path),
+        )
+        assert out["status"] == "ok"
+        assert out["result"]["record"]["id"] == "est-ok"
