@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "ff868b654ff1559c8f9db73fc875f76c7316752930b487cd423a8abfe60a49a6",
-    "block.py": "e463ebe95a70a0b4be1681d5ae1cb376cfbba6a89371e9c878eda476f3941a69"
+    "block.py": "e463ebe95a70a0b4be1681d5ae1cb376cfbba6a89371e9c878eda476f3941a69",
+    "certificate.json": "931027b0552584d68f7bad638938ed3586d907c01e69c62345ce3f565838cea7"
   },
   "id": "manufacturing_v2",
   "inputs": [
@@ -51,7 +52,7 @@
     }
   ],
   "requires": [],
-  "signature": "BTc8W5D9LkeqR+jJcObkBIEWmu+TEVef/dBhfKvRg52+0ku5SIlCxKjQ60W+oZyp8y+ixXP8bgdz+A3X+LW3CA==",
+  "signature": "/kUBEZoyJt9j/fLQk4b/E2xqmZIMw1RnTVdt/az9gqeqmRAwz9xoJaM+YRIWFvc2hRJCFRkJe0Ucj8s6T2/fCQ==",
   "tags": [
     "domain",
     "vertical",

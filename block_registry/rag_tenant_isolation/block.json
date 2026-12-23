@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "f22439b06d9cf7dad5de5dcdc3b255e133e5c41807892d32c07c6fe2390fbb29",
-    "block.py": "b299288a30d883205453641f5d2598b1a1cc52dee5ee5d305b741306b7828d82"
+    "block.py": "b299288a30d883205453641f5d2598b1a1cc52dee5ee5d305b741306b7828d82",
+    "certificate.json": "336087742f124f7a6658a25cd7a3b794a6ad309b049fcbbe85d000e2078b0042"
   },
   "id": "rag_tenant_isolation",
   "inputs": [
@@ -56,7 +57,7 @@
     }
   ],
   "requires": [],
-  "signature": "7MIZNGFUPgrRyPMDilx9jR6oxPfrniEOggBcI/rI5kO4eqkMV9Jd3ap0R+unGTY9ood+PuRNsR3nSEIUQ045Cg==",
+  "signature": "qTfMPLTXzdhKytGmMQE4BP5dxTsewanyuW4UQlfc08fgBxmLPqpmEyMlMBWVrazbx4buHTL5RVMfMuyoWMjfBA==",
   "tags": [
     "rag",
     "tenant-isolation",

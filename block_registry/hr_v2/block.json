@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "8e10693387e1da2c9450a68fc959829727e71cb53b01d4775c3a848349d9adf5",
-    "block.py": "00b2be44d3e3bc71a6a83b6cb354ebc67969c61fd131cb4d525d673084b8d9d8"
+    "block.py": "00b2be44d3e3bc71a6a83b6cb354ebc67969c61fd131cb4d525d673084b8d9d8",
+    "certificate.json": "c5ef522cdd6dbadd46981674bd27ad23cf198158e084d2a148a0e9b975820f5a"
   },
   "id": "hr_v2",
   "inputs": [
@@ -51,7 +52,7 @@
     }
   ],
   "requires": [],
-  "signature": "jlSE+Psdjm0UOflO3js5H7DFWYSEabyhHX5YsHdO8TpjH1sD3FwLpCJoMES6Dmk1X6aeWotVUrVW1gJAK75zAw==",
+  "signature": "W8lCWYx2BwsIUZupxvLaD+yNkt4hMnvXg7bxbQ0JIvITje5cezTNCNAA3QzFJzY8/dEmLNcHO7xJtmoW1JzsCA==",
   "tags": [
     "domain",
     "vertical",

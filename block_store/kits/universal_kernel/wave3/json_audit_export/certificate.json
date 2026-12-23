@@ -1,0 +1,32 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "3a0130395a98279dd88f0ad0afe4888b07c8d19eb20ceda8909c1992e045b5c5",
+  "files": [
+    "block_store/kits/universal_kernel/wave3/json_audit_export/__init__.py",
+    "block_store/kits/universal_kernel/wave3/json_audit_export/code.py"
+  ],
+  "graded_at": "2026-12-23",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "json_audit_export",
+  "kind": "kernel",
+  "level": "pilot",
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [],
+    "passed": 8,
+    "ran": 8
+  },
+  "verdict": "pass"
+}

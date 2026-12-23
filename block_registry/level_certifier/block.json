@@ -31,7 +31,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "73d7bfd13e977fe95ccf10e64e0e12f075d5589ec1ade3010f5c70c99c725dd0",
-    "block.py": "cb3d4da2b40ed855402e679daed1a738d93e8e7e09963f2dca4c72db4415345c"
+    "block.py": "cb3d4da2b40ed855402e679daed1a738d93e8e7e09963f2dca4c72db4415345c",
+    "certificate.json": "a7053977b645c19273ba54e23c8fdb4b97b49dbee71df9eb38653620921e0653"
   },
   "id": "level_certifier",
   "inputs": [
@@ -73,7 +74,7 @@
     }
   ],
   "requires": [],
-  "signature": "GDl2RSKd/x/1zHvnr8gk9V4vky7mz+QRqBqjfM2s7Zf30LB3OAejBh0B47V9f82+xCiCznLpGXGEzTiDbJlyCQ==",
+  "signature": "8HwYFKlp5NU545Zqnid7sOK6h2UG8vOIW4jbgma2zoV/CNms4cScueYL0dKdW+ry2jG/lYL7zvTIQhKG/fp4DQ==",
   "tags": [
     "evaluation",
     "certification",

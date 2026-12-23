@@ -1,0 +1,37 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "67a3d42a27bf0aa11e8ba362616c5d340d9d10aac1e1f3b0985a9c633b64a166",
+  "files": [
+    "app/blocks/medical_v2.py",
+    "app/core/__init__.py",
+    "app/core/domain_block_v2.py",
+    "app/core/http_errors.py",
+    "app/core/medical_knowledge.py",
+    "app/core/schema_registry.py",
+    "block_registry/medical_v2/block.py"
+  ],
+  "graded_at": "2026-12-23T10:58:36Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "medical_v2",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [],
+    "passed": 7,
+    "ran": 7
+  },
+  "verdict": "pass"
+}

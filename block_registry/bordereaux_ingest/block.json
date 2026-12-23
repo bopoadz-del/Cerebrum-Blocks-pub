@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "2c6eaf9411fc9ba0766889c67f22e9ba2ce85b90bb592cf795b461886548a238",
-    "block.py": "aa78a7be9aad887fec07d7653a23babf418596e2581df123e90be01532d58107"
+    "block.py": "aa78a7be9aad887fec07d7653a23babf418596e2581df123e90be01532d58107",
+    "certificate.json": "3889e61ede1477b7ddfda3e10d9c826807240986b613cbe61129e4b40798523d"
   },
   "id": "bordereaux_ingest",
   "inputs": [
@@ -73,7 +74,7 @@
     }
   ],
   "requires": [],
-  "signature": "4kpkKoN49ZGnJub0pt/a6vQTwqYoJ0R8apfCmX658S9WEi1oGXHCnsBzcsiEqkhzV8puawqi/9Nln99RYZMsAg==",
+  "signature": "e4xdSZ0VpeNIp6u2wAAelAI6FAJxNwW6b2Ivu2MVaQHMU/bPU0CilJk8uXxU3VUfYEo+uXJxrAwOH8XfTG7cBQ==",
   "tags": [
     "insurance",
     "bordereaux",

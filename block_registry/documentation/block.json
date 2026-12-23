@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "f28c2e7e650da1242376d5b99a43de972a4527428b8fb954956dc9a996bb4b83",
-    "block.py": "13689dc3df6b651e00731bb5cec32c574aa4032a6c7c54a365a2b0dcf9719a87"
+    "block.py": "13689dc3df6b651e00731bb5cec32c574aa4032a6c7c54a365a2b0dcf9719a87",
+    "certificate.json": "67ad4e57e3b23aca4bbddf92f05f2e9852c6c33d0e2bcd60e0475811999f3dca"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/documentation:latest",
@@ -109,7 +110,7 @@
     "code",
     "vector"
   ],
-  "signature": "y/15cX0N3mnUXWeEbSzr0KR3CupPT88Ouueo/H8zR2RybOQXJUp1MqjcN3OTDNbu4zK/WXqGwOpL5Q2+15iwCQ==",
+  "signature": "s6Zr+0AF+StE1Mj2Nf/emeb0Mc7ixk9+jWIYa7BT0xlDCWMOh5yz9Jx9hq6xRFNdvMT61sABp/MfUvmLhDkbDw==",
   "tags": [
     "platform",
     "docs",

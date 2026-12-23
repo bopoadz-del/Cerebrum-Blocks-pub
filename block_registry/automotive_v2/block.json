@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "c8f7a662c4b7c99079d77090b342a367d7122667258126a181b396483a43e44c",
-    "block.py": "eb3a05efc4de39351ec2020d360f9e29200ffb480fad7561d4dffece9f208bff"
+    "block.py": "eb3a05efc4de39351ec2020d360f9e29200ffb480fad7561d4dffece9f208bff",
+    "certificate.json": "e517fb64bc5db0cf6fe3863394a8362d0cb66e64933453c9fd9025f9c1fa5c3e"
   },
   "id": "automotive_v2",
   "inputs": [
@@ -51,7 +52,7 @@
     }
   ],
   "requires": [],
-  "signature": "TQCZljj29FFbXnK3xi77QDxqAxdkoptTFAUYcpYDfWvyHOdY2UlHuj2klka/BZeK8/uUcueAlRac+7E0VdPpBw==",
+  "signature": "NC+2qh0gz3K+CyIywf6kOr3crh328CINulMG/DWVM6VmbuOx35L5OCnKhrZK4D9LMgyGic5aoKNrcayKQ8B6AA==",
   "tags": [
     "domain",
     "vertical",

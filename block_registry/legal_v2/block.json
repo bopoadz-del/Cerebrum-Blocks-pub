@@ -5,7 +5,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "5eaab39da6ba5de0e733360b5d7fcc40d8af163b624bae761bebadb3ae6ac9f2",
-    "block.py": "500050a84db8562e16f3736631be8902e6daef93211d51ac93c0a94833b11293"
+    "block.py": "500050a84db8562e16f3736631be8902e6daef93211d51ac93c0a94833b11293",
+    "certificate.json": "8f9475d13a967b6020e062be6b8b6781a0081afc5ef8c48982ebbdd28e12c702"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/legal_v2:latest",
@@ -158,7 +159,7 @@
     }
   ],
   "requires": [],
-  "signature": "Y/qf6712dgdvyWOOzADwvn1yb3EpaQ9Dz1WyPJHWCMrKWhyQEBL6Z/4VXv4gR/FgZNqLFyaHW71ojgJomFsJAA==",
+  "signature": "F2NE6no2ghJYYoKU9SRekziS6ZX57ogG50eML+VcO99x/ZlDrf00tzg5yJx0CW4jsQTLIMW6N3VsuAm05jnzBg==",
   "tags": [
     "domain",
     "legal",
