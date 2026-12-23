@@ -13,6 +13,13 @@ from block_store.containers.reasoning_engine import ReasoningEngineContainer
 BILL = [{"item_key": "c30", "quantity": 100, "unit": "m3", "rate": 300}, {"item_key": "rebar", "quantity": 40, "unit": "t", "rate": 3000}]
 
 
+@pytest.fixture(autouse=True)
+def _blocks_of_this_test(monkeypatch):
+    """Inside a server all containers share its one learning engine; each test here starts with a new one."""
+    if server := sys.modules.get("app.dependencies"):
+        monkeypatch.setattr(server, "block_instances", {})
+
+
 def _ask(container, given, params=None):
     return asyncio.run(container().process(given, params))
 

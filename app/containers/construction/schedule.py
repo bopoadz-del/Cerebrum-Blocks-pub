@@ -2,13 +2,64 @@
 
 import logging
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
-from .helpers import _safe_float, _safe_iso_date
+from . import sheet_schedule
+from .helpers import one_call
 
 logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def _open_workbook(file_path: str) -> Iterator[Any]:
+    from openpyxl import load_workbook
+
+    from app.core.file_crypto import open_plaintext
+
+    # an upload that was stored encrypted is read as it was; a plain file is read where it stands
+    with open_plaintext(file_path) as plain_path:
+        wb = load_workbook(plain_path, read_only=True, data_only=True)
+        try:
+            yield wb
+        finally:
+            wb.close()
+
+
+def _programme_sheets(wb: Any) -> List[Tuple[str, int, Dict[str, int], Tuple[Any, ...]]]:
+    """Each sheet with a programme's header: its name, the header's row, the columns and the headings."""
+    found = []
+    for title in wb.sheetnames:
+        if not hasattr(wb[title], "iter_rows"):  # a sheet that is a chart
+            continue
+        for number, row in enumerate(wb[title].iter_rows(min_row=1, max_row=sheet_schedule.HEADER_ROWS, values_only=True), start=1):
+            columns = sheet_schedule.header(row or ())
+            if columns is not None:
+                found.append((title, number, columns, row))
+                break
+    return found
+
+
+def _hours(value: Any) -> Optional[float]:
+    if value is None or value == "":
+        return None
+    try:
+        hours = float(value)
+    except (TypeError, ValueError):
+        hours = 0
+    if isinstance(value, bool) or not 0 < hours <= 24:
+        raise ValueError(f"hours_per_day is {value!r}; give the working hours of a day")
+    return hours
+
+
+def _weekdays(value: Any) -> Optional[int]:
+    if value is None:
+        return None
+    if not isinstance(value, (list, tuple)) or not value or any(isinstance(d, bool) or d not in range(7) for d in value):
+        raise ValueError(f"work_weekdays is {value!r}; give the days that are worked, Monday 0 to Sunday 6")
+    return len(set(value))
 
 
 class ConstructionScheduleMixin:
@@ -29,298 +80,77 @@ class ConstructionScheduleMixin:
     # "Construction kit not installed".
     # ------------------------------------------------------------------
 
-    # Header alias tables — case-insensitive substring match on cell text.
-    _XLSX_NAME_ALIASES = (
-        "task name", "activity name", "description",
-        "activity", "task", "name", "wbs name",
-    )
-    _XLSX_DURATION_ALIASES = (
-        "duration (days)", "total duration", "target duration",
-        "duration", "dur",
-    )
-    _XLSX_START_ALIASES = (
-        "early start", "target start", "planned start", "actual start",
-        "start date", "start",
-    )
-    _XLSX_FINISH_ALIASES = (
-        "early finish", "target finish", "planned finish", "actual finish",
-        "target end", "end date", "finish", "end",
-    )
-    _XLSX_WBS_ALIASES = (
-        "activity id", "task id", "wbs code", "wbs", "code", "id",
-    )
-    _XLSX_PRED_ALIASES = ("predecessors", "pred", "dependencies")
-    _XLSX_PROGRESS_ALIASES = (
-        "% complete", "pct complete", "percent complete", "progress", "status",
-    )
-
-    @staticmethod
-    def _xlsx_match_alias(cell_text: str, aliases: tuple) -> bool:
-        if not cell_text:
-            return False
-        ct = str(cell_text).strip().lower()
-        if not ct:
-            return False
-        return any(alias in ct for alias in aliases)
-
-    @classmethod
-    def _xlsx_classify_header_row(cls, row_values: List[Any]) -> Optional[Dict[str, int]]:
-        """Return {field: column_index} mapping if this row looks like a
-        schedule header, else None. Requires activity-name + at least one of
-        (duration, start, finish).
-
-        Order matters: WBS-id aliases (`activity id`, `task id`) are checked
-        before name aliases (`activity`, `task`) because the former is a
-        strict superset of the latter and we want "Activity ID" to bind to
-        wbs, not name.
-        """
-        mapping: Dict[str, int] = {}
-        for idx, val in enumerate(row_values):
-            text = str(val).strip().lower() if val is not None else ""
-            if not text:
-                continue
-            # First-match-wins per field — header columns are unique.
-            # Check WBS aliases BEFORE name aliases — see docstring.
-            if "wbs" not in mapping and cls._xlsx_match_alias(text, cls._XLSX_WBS_ALIASES):
-                mapping["wbs"] = idx
-                continue
-            if "name" not in mapping and cls._xlsx_match_alias(text, cls._XLSX_NAME_ALIASES):
-                mapping["name"] = idx
-                continue
-            if "duration" not in mapping and cls._xlsx_match_alias(text, cls._XLSX_DURATION_ALIASES):
-                mapping["duration"] = idx
-                continue
-            # Finish before start — "early finish" / "target finish" contain
-            # the word "start" nowhere, but plain "start" is a substring of
-            # "start date" only, so this is mostly defensive ordering.
-            if "finish" not in mapping and cls._xlsx_match_alias(text, cls._XLSX_FINISH_ALIASES):
-                mapping["finish"] = idx
-                continue
-            if "start" not in mapping and cls._xlsx_match_alias(text, cls._XLSX_START_ALIASES):
-                mapping["start"] = idx
-                continue
-            if "predecessors" not in mapping and cls._xlsx_match_alias(text, cls._XLSX_PRED_ALIASES):
-                mapping["predecessors"] = idx
-                continue
-            if "progress" not in mapping and cls._xlsx_match_alias(text, cls._XLSX_PROGRESS_ALIASES):
-                mapping["progress"] = idx
-                continue
-        if "name" not in mapping:
-            return None
-        if not any(k in mapping for k in ("duration", "start", "finish")):
-            return None
-        return mapping
+    def _xlsx_classify_header_row(self, row_values: List[Any]) -> Optional[Dict[str, int]]:
+        """{field: column index} when this row is a programme's header, else None."""
+        return sheet_schedule.header(row_values)
 
     def _xlsx_has_schedule_sheet(self, file_path: str) -> bool:
-        """Lightweight pre-classify: any sheet header row 1..10 matches?"""
+        """Whether a sheet of the file has a programme's header in its first rows."""
         try:
-            from openpyxl import load_workbook
+            with _open_workbook(file_path) as wb:
+                return bool(_programme_sheets(wb))
         except Exception:
             return False
-        try:
-            wb = load_workbook(file_path, read_only=True, data_only=True)
-        except Exception:
-            return False
-        try:
-            for sheet_name in wb.sheetnames:
-                ws = wb[sheet_name]
-                row_iter = ws.iter_rows(min_row=1, max_row=10, values_only=True)
-                for row in row_iter:
-                    if row and self._xlsx_classify_header_row(list(row)) is not None:
-                        return True
-            return False
-        finally:
-            try:
-                wb.close()
-            except Exception:
-                pass
 
-    @staticmethod
-    def _normalise_date(value: Any) -> Optional[str]:
-        """Coerce datetime/date/string → ISO-8601 string. None on failure."""
-        if value is None:
-            return None
-        # datetime / date types from openpyxl come through directly when
-        # data_only=True is set on load_workbook.
-        try:
-            from datetime import date as _date
-        except Exception:
-            _date = None  # type: ignore
-        if isinstance(value, datetime):
-            return value.isoformat()
-        if _date is not None and isinstance(value, _date):
-            return value.isoformat()
-        if isinstance(value, str):
-            parsed = _safe_iso_date(value)
-            if parsed is not None:
-                return parsed.isoformat()
-            return None
-        # Numeric / bool / other → not a date.
-        return None
+    def _parse_xlsx_schedule(self, file_path: str, hours_per_day: Any = None, work_weekdays: Any = None) -> Dict:
+        """An Excel programme in the shape of `_parse_xer_file`, except that ``duration`` is in working days.
 
-    def _parse_xlsx_schedule(self, file_path: str) -> Dict:
-        """Parse an Excel schedule into the same shape as `_parse_xer_file`.
-
-        Heuristic: walk every sheet, scan rows 1..10 for a schedule-shaped
-        header (activity-name + duration/start/finish), pick the first match,
-        then read every row below it.
+        The first sheet with a programme's header in its first ten rows is read. What it does not say is None, and
+        ``notes`` names it. ``hours_per_day`` and ``work_weekdays`` turn durations in hours and in weeks into days; a
+        sheet holds neither.
         """
         try:
-            from openpyxl import load_workbook
+            hours, days = _hours(hours_per_day), _weekdays(work_weekdays)
+        except ValueError as e:
+            return {"status": "error", "error": str(e)}
+        try:
+            import openpyxl  # noqa: F401
         except Exception as e:
             return {"status": "error", "error": f"openpyxl unavailable: {e}"}
-
         try:
-            wb = load_workbook(file_path, read_only=True, data_only=True)
+            with _open_workbook(file_path) as wb:
+                found = _programme_sheets(wb)
+                if not found:
+                    return {"status": "error", "error": "no schedule-shaped sheet found", "sheets_inspected": list(wb.sheetnames)}
+                title, row, columns, headings = found[0]
+                activities, notes = sheet_schedule.read_rows(wb[title], row + 1, columns, headings, hours, days)
         except Exception as e:
             return {"status": "error", "error": f"XLSX open failed: {e}"}
+        if len(found) > 1:
+            notes.insert(0, f"the sheet {title!r} was read; {', '.join(repr(f[0]) for f in found[1:])} also looks like a programme and was not")
 
-        sheets_inspected: List[str] = []
-        chosen_sheet: Optional[str] = None
-        chosen_header_row: Optional[int] = None
-        chosen_mapping: Optional[Dict[str, int]] = None
-
-        try:
-            for sheet_name in wb.sheetnames:
-                sheets_inspected.append(sheet_name)
-                ws = wb[sheet_name]
-                for row_idx, row in enumerate(
-                    ws.iter_rows(min_row=1, max_row=10, values_only=True), start=1
-                ):
-                    if not row:
-                        continue
-                    mapping = self._xlsx_classify_header_row(list(row))
-                    if mapping is not None:
-                        chosen_sheet = sheet_name
-                        chosen_header_row = row_idx
-                        chosen_mapping = mapping
-                        break
-                if chosen_sheet is not None:
-                    break
-
-            if chosen_sheet is None or chosen_mapping is None or chosen_header_row is None:
-                return {
-                    "status": "error",
-                    "error": "no schedule-shaped sheet found",
-                    "sheets_inspected": sheets_inspected,
-                }
-
-            ws = wb[chosen_sheet]
-            activities: List[Dict[str, Any]] = []
-            for i, row in enumerate(
-                ws.iter_rows(min_row=chosen_header_row + 1, values_only=True), start=1
-            ):
-                if not row:
-                    continue
-                # Skip fully empty rows.
-                if not any(cell not in (None, "") for cell in row):
-                    continue
-
-                def _cell(field: str) -> Any:
-                    idx = chosen_mapping.get(field)
-                    if idx is None or idx >= len(row):
-                        return None
-                    return row[idx]
-
-                name_val = _cell("name")
-                if name_val is None or str(name_val).strip() == "":
-                    # Skip rows that have no activity name — likely group/blank.
-                    continue
-
-                wbs_val = _cell("wbs")
-                wbs_str = "" if wbs_val is None else str(wbs_val).strip()
-
-                pred_val = _cell("predecessors")
-                if pred_val in (None, ""):
-                    predecessors: List[str] = []
-                else:
-                    predecessors = [t.strip() for t in str(pred_val).split(",") if t.strip()]
-
-                start_iso = self._normalise_date(_cell("start"))
-                finish_iso = self._normalise_date(_cell("finish"))
-                duration_val = _safe_float(_cell("duration"), 0)
-                progress_val = _safe_float(_cell("progress"), 0)
-
-                activity = {
-                    "id": wbs_str or str(i),
-                    "task_id": wbs_str or str(i),
-                    "task_code": wbs_str,
-                    "task_name": str(name_val).strip(),
-                    "name": str(name_val).strip(),
-                    "duration": duration_val,
-                    "target_start_date": start_iso,
-                    "target_end_date": finish_iso,
-                    "start": start_iso or "",
-                    "finish": finish_iso or "",
-                    "percent_complete": progress_val,
-                    # A sheet of rows states no float; 0 would call every row critical.
-                    "total_float": None,
-                    "free_float": None,
-                    "wbs": wbs_str,
-                    "predecessors": predecessors,
-                    "successors": [],
-                }
-                activities.append(activity)
-        finally:
-            try:
-                wb.close()
-            except Exception:
-                pass
-
-        # Near-critical-path approximation: longest-duration items, sorted by
-        # start date when available. Real CPM stays XER-only.
-        with_dates = sum(
-            1 for a in activities
-            if a.get("target_start_date") and a.get("target_end_date")
-        )
-        with_duration = sum(1 for a in activities if a.get("duration", 0) > 0)
-        avg_duration = (
-            round(sum(a.get("duration", 0) for a in activities) / len(activities), 2)
-            if activities else 0
-        )
-
-        # Sort activities by start date, then mark the longest-duration
-        # quartile as near-critical-path candidates.
-        if activities:
-            def _sort_key(a):
-                d = _safe_iso_date(a.get("target_start_date"))
-                return (d is None, d or datetime.max)
-            activities.sort(key=_sort_key)
-
+        activities.sort(key=lambda a: a["start"] or "9999")
+        known = [a["duration"] for a in activities if a["duration"] is not None]
         return {
             "status": "success",
             "file_type": "xlsx",
             "engine": "xlsx-heuristic",
-            "sheet": chosen_sheet,
+            "sheet": title,
             "activities": activities,
             "data_date": None,  # a plain sheet holds none, and today is not one
+            "notes": notes,
             "summary": {
                 "total_activities": len(activities),
-                "with_dates": with_dates,
-                "with_duration": with_duration,
-                "average_duration_days": avg_duration,
+                "with_dates": sum(1 for a in activities if a["start"] and a["finish"]),
+                "with_duration": len(known),
+                "average_duration_days": round(sum(known) / len(known), 2) if known else None,
             },
         }
 
     async def parse_primavera_schedule(self, input_data: Any, params: Dict) -> Dict:
-        data = input_data if isinstance(input_data, dict) else {}
-        p = params or {}
-        file_path = data.get("file_path") or p.get("file_path")
-        baseline_file = data.get("baseline_file") or p.get("baseline_file")
+        p, refusal = one_call(input_data, params)
+        if refusal:
+            return {"status": "error", "error": refusal}
+        file_path, baseline_file = p.get("file_path"), p.get("baseline_file")
         analysis_date = p.get("analysis_date", datetime.now(timezone.utc).isoformat())
     
         if not file_path:
             return {"status": "error", "error": "No schedule file provided"}
-    
-        ext = Path(file_path).suffix.lower()
-        if ext == '.xer':
-            schedule_data = await self._parse_xer_file(file_path)
-        elif ext == '.xml':
-            schedule_data = self._parse_xml_schedule(file_path, p.get("project"), p.get("hours_per_day"))
-        elif ext in ('.xlsx', '.xls'):
-            schedule_data = self._parse_xlsx_schedule(file_path)
-        else:
-            return {"status": "error", "error": f"Unsupported format: {ext}"}
+        for name, path in (("file_path", file_path), ("baseline_file", baseline_file)):
+            if path and not isinstance(path, (str, Path)):
+                return {"status": "error", "error": f"{name} must be the path of a file, not {type(path).__name__}"}
+
+        schedule_data = await self._read_schedule(str(file_path), p.get("project"), p)
     
         if schedule_data.get("status") == "error":
             return schedule_data
@@ -329,19 +159,27 @@ class ConstructionScheduleMixin:
     
         delay_analysis = None
         if baseline_file:
-            base_ext = Path(baseline_file).suffix.lower()
-            if base_ext == '.xer':
-                baseline_data = await self._parse_xer_file(baseline_file)
-            elif base_ext in ('.xlsx', '.xls'):
-                baseline_data = self._parse_xlsx_schedule(baseline_file)
-            else:
-                baseline_data = self._parse_xml_schedule(baseline_file, p.get("baseline_project") or p.get("project"), p.get("hours_per_day"))
+            baseline_data = await self._read_schedule(str(baseline_file), p.get("baseline_project") or p.get("project"), p)
             if baseline_data.get("status") == "error":  # without it there is no comparison, and leaving that out unsaid reads as no delay
                 return {**baseline_data, "error": f"baseline_file: {baseline_data.get('error')}"}
             delay_analysis = self._analyze_delays(schedule_data, baseline_data)
     
         schedule_risks = self._analyze_schedule_risks(cpm_results)
         recovery_options = self._generate_recovery_options(delay_analysis, cpm_results) if delay_analysis else []
+        notes = [*schedule_data.get("notes", []), *cpm_results.get("notes", [])]
+        if baseline_file:
+            notes += [f"baseline: {n}" for n in baseline_data.get("notes", [])] + delay_analysis["notes"]
+        activities = schedule_data.get("activities", [])
+        details = None
+        if p.get("include_details"):
+            try:
+                first, most = max(0, int(p.get("details_offset") or 0)), int(p.get("details_limit", 50))
+            except (TypeError, ValueError):
+                return {"status": "error", "error": "details_offset and details_limit are whole numbers; a details_limit of 0 is all of them"}
+            details = activities[first:first + most] if most > 0 else activities[first:]
+            if len(details) < len(activities):
+                notes.append(f"detailed_activities holds {len(details)} of {len(activities)} activities from number {first + 1}; ask for the others with "
+                             "details_offset, or for all with details_limit 0")
     
         return {
             "status": "success",
@@ -356,19 +194,31 @@ class ConstructionScheduleMixin:
                 "data_date": schedule_data.get("data_date")
             },
             "critical_path": {
-                "activities": cpm_results.get("critical_path", [])[:20],
+                "activities": cpm_results.get("critical_path", []),
                 "path_duration": cpm_results.get("critical_path_duration"),
                 "driving_paths": cpm_results.get("driving_paths", [])
             },
-            "notes": [*schedule_data.get("notes", []), *cpm_results.get("notes", [])],
+            "notes": notes,
             "milestones": self._extract_milestones(schedule_data),
             "delay_analysis": delay_analysis,
             "schedule_risks": schedule_risks,
             "recovery_options": recovery_options,
             "recommendations": self._generate_schedule_recommendations(cpm_results, delay_analysis),
-            "detailed_activities": schedule_data.get("activities", [])[:50] if p.get("include_details") else None
+            "detailed_activities": details,
         }
-    async def _parse_xer_file(self, file_path: str) -> Dict:
+
+    async def _read_schedule(self, file_path: str, project: Any, p: Dict) -> Dict:
+        """A programme by the ending of its file. ``project`` names one where the file holds several."""
+        ext = Path(file_path).suffix.lower()
+        if ext == '.xer':
+            return await self._parse_xer_file(file_path, project, p.get("hours_per_day"))
+        if ext == '.xml':
+            return self._parse_xml_schedule(file_path, project, p.get("hours_per_day"))
+        if ext in ('.xlsx', '.xls'):
+            return self._parse_xlsx_schedule(file_path, p.get("hours_per_day"), p.get("work_weekdays"))
+        return {"status": "error", "error": f"Unsupported format: {ext}"}
+
+    async def _parse_xer_file(self, file_path: str, project: Any = None, hours_per_day: Any = None) -> Dict:
         """Parse a Primavera P6 .xer schedule by delegating to the primavera_parser block.
 
         The block returns a nested shape ({schedule_data, critical_path, milestones,
@@ -388,7 +238,8 @@ class ConstructionScheduleMixin:
             }
 
         try:
-            result = await block.process({"file_path": file_path, "max_activities": 0})  # all of them: a cut list compares wrongly
+            result = await block.process({"file_path": file_path, "project": project, "hours_per_day": hours_per_day,
+                                          "max_activities": 0})  # all of them: a cut list compares wrongly
         except Exception as e:
             return {"status": "error", "error": f"XER parse failed: {str(e)}"}
 
@@ -433,64 +284,53 @@ class ConstructionScheduleMixin:
             "project_name": project_meta.get("name", ""),
             "data_date": project_meta.get("data_date"),
             "activities": flat_activities,
+            "notes": [n for n in result.get("notes", []) if "near_critical_band_days" not in n],
         }
     def _analyze_delays(self, current: Dict, baseline: Dict) -> Dict:
-        current_acts = {a["id"]: a for a in current.get("activities", [])}
-        baseline_acts = {a["id"]: a for a in baseline.get("activities", [])}
-    
-        delays = []
-        new_activities = []
-        deleted_activities = []
-    
-        for act_id, current_act in current_acts.items():
-            baseline_act = baseline_acts.get(act_id)
-            if not baseline_act:
-                new_activities.append(current_act)
-                continue
-        
-            curr_start = current_act.get("start", '')
-            base_start = baseline_act.get("start", '')
-            if curr_start != base_start:
-                delay_days = self._calculate_date_diff(base_start, curr_start)
-                if delay_days > 0:
+        """How late the activities of ``current`` are against ``baseline``: only those both files date are compared.
+
+        ``total_delay_days`` is None, never 0, when no activity could be compared."""
+        paired = sheet_schedule.pair(current.get("activities", []), baseline.get("activities", []))
+        delays, undated, compared = [], [], 0
+        for now, before in paired.same:
+            dated = [f for f in ("start", "finish") if now.get(f) and before.get(f)]
+            compared += bool(dated)
+            if len(dated) < 2:
+                undated.append(now)
+            for field in dated:
+                days = self._calculate_date_diff(before[field], now[field])
+                if days > 0:
                     delays.append({
-                        "activity_id": act_id,
-                        "activity_name": current_act.get("name"),
-                        "type": "start_delay",
-                        "baseline_date": base_start,
-                        "current_date": curr_start,
-                        "delay_days": delay_days,
-                        "percent_complete": current_act.get("percent_complete")
+                        "activity_id": now["id"],
+                        "activity_name": now.get("name"),
+                        "type": f"{field}_delay",
+                        "baseline_date": before[field],
+                        "current_date": now[field],
+                        "delay_days": days,
+                        "percent_complete": now.get("percent_complete"),
                     })
-        
-            if current_act.get("percent_complete") is None or current_act["percent_complete"] < 100:
-                curr_finish = current_act.get("finish", '')
-                base_finish = baseline_act.get("finish", '')
-                if curr_finish and base_finish and curr_finish != base_finish:
-                    finish_delay = self._calculate_date_diff(base_finish, curr_finish)
-                    if finish_delay > 0:
-                        delays.append({
-                            "activity_id": act_id,
-                            "activity_name": current_act.get("name"),
-                            "type": "finish_delay",
-                            "baseline_date": base_finish,
-                            "current_date": curr_finish,
-                            "delay_days": finish_delay
-                        })
-    
-        for base_id in baseline_acts:
-            if base_id not in current_acts:
-                deleted_activities.append(baseline_acts[base_id])
-    
-        total_delay = max([d["delay_days"] for d in delays]) if delays else 0
-    
+
+        notes = list(paired.notes)
+        if undated:
+            notes.append(f"{len(undated)} of {len(paired.same)} activities have no start or no finish in one of the two files, and it is not compared, such as {undated[0]['id']}")
+        if paired.unclear:
+            notes.append(f"rows that could not be told apart and are not compared: {'; '.join(paired.unclear[:5])}" + (f"; and {len(paired.unclear) - 5} more" if len(paired.unclear) > 5 else ""))
+        if not compared:
+            notes.append("no activity has a date in both files, so the delay is not known")
+        total_delay = max((d["delay_days"] for d in delays), default=0) if compared else None
+
         return {
             "total_delay_days": total_delay,
+            "activities_compared": compared,
             "delayed_activities": delays,
             "delay_count": len(delays),
-            "new_activities": new_activities[:10],
-            "deleted_activities": deleted_activities[:10],
-            "impact_assessment": self._assess_delay_impact(delays, total_delay)
+            "new_activity_count": len(paired.new),
+            "new_activities": paired.new[:10],
+            "deleted_activity_count": len(paired.gone),
+            "deleted_activities": paired.gone[:10],
+            "not_told_apart": paired.unclear,
+            "impact_assessment": self._assess_delay_impact(delays, total_delay) if compared else "not known",
+            "notes": notes,
         }
     def _analyze_schedule_risks(self, cpm_results: Dict) -> List[Dict]:
         risks = []
@@ -501,8 +341,8 @@ class ConstructionScheduleMixin:
         if not delay_analysis:
             return []
     
-        total_delay = delay_analysis.get("total_delay_days", 0)
-        if total_delay <= 0:
+        total_delay = delay_analysis.get("total_delay_days")
+        if not total_delay:
             return []
     
         options = []
@@ -908,8 +748,15 @@ class ConstructionScheduleMixin:
             ]
     
         if schedule_file and baseline_file:
-            delay_analysis = await self.parse_primavera_schedule({"file_path": schedule_file}, {"baseline_file": baseline_file})
-            delay_details = delay_analysis.get("delay_analysis", {})
+            delay_analysis = await self.parse_primavera_schedule(
+                {"file_path": schedule_file},
+                {"baseline_file": baseline_file, **{k: v for k in ("project", "baseline_project", "hours_per_day", "work_weekdays")
+                                                    if (v := data.get(k, p.get(k))) is not None}})
+            if delay_analysis.get("status") == "error":
+                return delay_analysis
+            delay_details = delay_analysis["delay_analysis"]
+            if delay_details["total_delay_days"] is None:  # a claim of 0 days would be made up
+                return {"status": "error", "error": "the two schedules could not be compared: " + "; ".join(delay_details["notes"])}
         else:
             delay_details = {"total_delay_days": sum(e.get("delay_days", 0) for e in delay_events)}
     

@@ -2,7 +2,21 @@
 
 import re
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Dict, Optional, Tuple
+
+
+def one_call(inside: Any, beside: Any) -> Tuple[Dict[str, Any], Optional[str]]:
+    """Every field of a call once, from the input and from what the program says beside it, and why it is refused.
+
+    The input may be what a request sent. So a field that both places give has to be the same in both; an empty one
+    (None) is not given.
+    """
+    inside = {k: v for k, v in inside.items() if v is not None} if isinstance(inside, dict) else {}
+    beside = {k: v for k, v in beside.items() if v is not None} if isinstance(beside, dict) else {}
+    for name in inside:
+        if name in beside and (type(inside[name]) is not type(beside[name]) or inside[name] != beside[name]):
+            return {**inside, **beside}, f"{name} is given twice, in the input and beside it, and they differ"
+    return {**inside, **beside}, None
 
 
 def _safe_float(value: Any, default: float = 0.0) -> float:
