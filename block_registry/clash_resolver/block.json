@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "4d7e74a53d7d8a5115ba91929bc12d726442402e084916228c1baa1783b1a441",
-    "block.py": "c1db4b39cb5549c88d195baa42d26a686b3416202c238cab09e6119154a629dd"
+    "block.py": "c1db4b39cb5549c88d195baa42d26a686b3416202c238cab09e6119154a629dd",
+    "certificate.json": "13f52c1fbb4d38447c025aeeeeb346cc793f8a93b15051f1dfb33aad71d28daf"
   },
   "id": "clash_resolver",
   "inputs": [
@@ -60,7 +61,7 @@
     }
   ],
   "requires": [],
-  "signature": "9Ihp2Plc9MQrYYmqeP4Y05W3prsEqd016H5FGSkpsfXjg0sHcrMwkvfc0TBcnu7KFJKGSBWAMDJAhitDAMIyCA==",
+  "signature": "t7fhKB56rhsOJcnfCL/xu+DHmgQYfe/QRzNu7Xp1PKi/ZS4Pf6+qusJ4mhzdGATUF3MM3kYgGDyW3ZlUFZeCDw==",
   "tags": [
     "mep",
     "construction",
