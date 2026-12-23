@@ -1,14 +1,64 @@
 {
   "acceptance": [],
-  "description": "Axis-aligned overlap clash detection (Cerebrum VDC port): overlap volume, center, and penetration depth. No IFC/spatial tree \u2014 AABB boxes only.",
+  "description": "Clash and clearance check of boxes along the axes, given in metres: each clash with the volume the boxes share, its centre, how deep it is (the least overlap of the three axes) and, for a clearance, the distance. Two rules: a structural column or beam in an architectural wall, door or window, and a distribution element nearer than 0.05 m to a wall or slab. An overlap that no rule covers is listed apart. Boxes only: it reads no model file.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3e46fd58b590dba854a3a188ee6d508cb7442f95076c41e5c58b1da29a0c5755",
     "block.py": "f902e0cb3b4ea25ad7c27641e7066820e5a375d801be6510f2151353c450e530"
   },
   "id": "vdc_clash_detection",
+  "inputs": [
+    {
+      "description": "The boxes: each with id, element_type (an IFC type), discipline, min and max, three numbers in metres",
+      "name": "elements",
+      "required": true,
+      "type": "array"
+    },
+    {
+      "default": "detect",
+      "description": "detect",
+      "name": "action",
+      "options": [
+        "detect"
+      ],
+      "required": false,
+      "type": "string"
+    }
+  ],
   "name": "VDC Clash Detection",
   "never": [],
+  "outputs": [
+    {
+      "description": "ok or error",
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "description": "Each clash with its rule, severity, volume in m3, centre, depth and distance in m",
+      "name": "clashes",
+      "type": "list"
+    },
+    {
+      "description": "Pairs that overlap and that no rule covers",
+      "name": "overlaps_without_a_rule",
+      "type": "list"
+    },
+    {
+      "description": "Ids that could not be compared; skipped_reasons says why",
+      "name": "skipped",
+      "type": "list"
+    },
+    {
+      "description": "How many boxes were compared",
+      "name": "total_elements_checked",
+      "type": "number"
+    },
+    {
+      "description": "Why there is no answer",
+      "name": "error",
+      "type": "string"
+    }
+  ],
   "permissions": {
     "blocks": [],
     "filesystem": false,
@@ -19,6 +69,6 @@
   "reads": [],
   "signature": "nViWXAMwu7hN8NLEZJRK4FyMVqBflCX6SZG+r6aOGRBbTlifXrxom/f1dn8Szjl+h88okkRGxCCxzkLDMIRACQ==",
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "writes": []
 }

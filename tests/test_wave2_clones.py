@@ -59,8 +59,10 @@ def test_bcf_zip_contains_markup_and_no_fake_snapshot(tmp_path: Path):
     assert result["topics"] == 1
     with zipfile.ZipFile(dest) as zf:
         names = set(zf.namelist())
-        assert "c1/snapshot.png" not in names
-        markup = zf.read("c1/markup.bcf").decode("utf-8")
+        # BCF names a topic's folder by a GUID, so the clash's own id "c1" is answered with the one it was given
+        guid = result["topic_guids"]["c1"]
+        assert f"{guid}/snapshot.png" not in names
+        markup = zf.read(f"{guid}/markup.bcf").decode("utf-8")
     assert "volume=1.0" in markup
     assert "col vs wall" in markup
 
