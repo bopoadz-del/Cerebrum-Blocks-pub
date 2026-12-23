@@ -1,10 +1,8 @@
 name: CI
 
+# Started by hand: the Store is a shelf, and shelf.yml is its pull-request check.
 on:
-  push:
-    branches: [main, "claude/**"]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

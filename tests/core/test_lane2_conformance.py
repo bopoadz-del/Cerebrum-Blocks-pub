@@ -70,16 +70,12 @@ def test_the_workflow_does_not_gate_anything():
     assert "grep -q fail" not in commands
 
 
-def test_the_workflow_runs_on_stacked_pull_requests():
-    """ci.yml only triggers on PRs based on main, which leaves a stacked
-    Lane 2 PR with no table at all."""
+def test_the_workflow_is_started_by_hand():
+    """The table is a report on the platform; no pull request waits for it."""
     document = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     # PyYAML reads the bare key `on:` as the boolean True.
     triggers = document.get("on", document.get(True))
-    assert "pull_request" in triggers
-    assert not (triggers.get("pull_request") or {}).get("branches"), (
-        "a base-branch filter would silence the report on stacked PRs"
-    )
+    assert set(triggers) == {"workflow_dispatch"}
 
 
 # -- (a) Liskov constructor conformance -----------------------------------
