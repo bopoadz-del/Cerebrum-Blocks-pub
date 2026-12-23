@@ -1,0 +1,199 @@
+{
+  "id": "workflow_scheduler",
+  "name": "Workflow Scheduler",
+  "version": "1.0.0",
+  "author": "Cerebrum Team",
+  "description": "Durable per-record scheduler. Stores trigger time, payload reference and idempotency key; code fires the trigger with no model in the path; bounded retries on notify only; duplicate suppression by idempotency key; one trace event per execution.",
+  "layer": 2,
+  "capability_class": "jobs",
+  "publisher_id": "cerebrum_platform",
+  "trust_tier": "platform",
+  "requires": [],
+  "tags": [
+    "scheduler",
+    "jobs",
+    "workflow"
+  ],
+  "execution": {
+    "type": "docker",
+    "image": "ghcr.io/cerebrum-blocks/workflow_scheduler:latest"
+  },
+  "permissions": {
+    "blocks": [],
+    "filesystem": false,
+    "imports": [],
+    "network": false
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "type": "json",
+      "required": false,
+      "description": "{'action': 'schedule', 'trigger_at': ISO, 'payload_ref': '...', 'idempotency_key': '...'} | {'action': 'fire', 'idempotency_key': '...'}"
+    },
+    {
+      "name": "action",
+      "type": "string",
+      "required": false,
+      "default": "schedule",
+      "options": [
+        "schedule",
+        "due",
+        "fire",
+        "cancel",
+        "health"
+      ],
+      "description": "Action"
+    },
+    {
+      "name": "max_notify_retries",
+      "type": "number",
+      "required": false,
+      "default": 2,
+      "description": "Configuration parameter: bounded retries for the notify/execute step only"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "schedule",
+      "type": "object",
+      "description": "The durable schedule record and its state"
+    },
+    {
+      "name": "due",
+      "type": "array",
+      "description": "Schedules whose trigger_at is at or before now and not yet fired"
+    },
+    {
+      "name": "result",
+      "type": "any",
+      "description": "What the wired executor returned when a trigger fired"
+    },
+    {
+      "name": "spans",
+      "type": "array",
+      "description": "Schedule locators the result touched, or no_span reason"
+    }
+  ],
+  "requires_inputs": [
+    {
+      "name": "action",
+      "type": "string",
+      "required": true,
+      "why": "selects schedule, due, fire, cancel or health; an unknown action is refused"
+    },
+    {
+      "name": "idempotency_key",
+      "type": "string",
+      "required": false,
+      "why": "dedups schedules and makes fire idempotent; a repeat is suppressed"
+    }
+  ],
+  "produces": [
+    {
+      "name": "schedule",
+      "type": "object"
+    },
+    {
+      "name": "due",
+      "type": "array"
+    }
+  ],
+  "provenance_policy": "Fires only durably-stored schedules whose trigger_at has passed; a result is what the wired code executor returned, never fabricated. The execution path invokes no model.",
+  "factory_attach": {
+    "cleared": true
+  },
+  "failure_modes": [
+    {
+      "mode": "unknown_action",
+      "status": "failed"
+    },
+    {
+      "mode": "malformed_schedule",
+      "status": "failed"
+    },
+    {
+      "mode": "executor_not_wired",
+      "status": "failed"
+    },
+    {
+      "mode": "executor_failed",
+      "status": "failed"
+    },
+    {
+      "mode": "not_due",
+      "status": "refused"
+    },
+    {
+      "mode": "cancelled",
+      "status": "refused"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "fire_requires_executor",
+      "check": "a fire with no executor wired fails rather than reporting a trigger that did not run",
+      "status": "failed"
+    },
+    {
+      "id": "fire_not_due",
+      "check": "a fire before the trigger time is refused",
+      "status": "refused"
+    },
+    {
+      "id": "cancelled_not_fired",
+      "check": "a cancelled schedule cannot be fired",
+      "status": "refused"
+    }
+  ],
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "config",
+      "scope": "runtime"
+    }
+  ],
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "queue",
+      "scope": "schedule.store"
+    }
+  ],
+  "never": [
+    {
+      "kind": "llm",
+      "scope": "execution_path"
+    }
+  ],
+  "ui_schema": [
+    {
+      "name": "input",
+      "widget": "json",
+      "label": "Schedule or fire request"
+    },
+    {
+      "name": "action",
+      "widget": "select",
+      "options": [
+        "schedule",
+        "due",
+        "fire",
+        "cancel",
+        "health"
+      ],
+      "label": "Action"
+    },
+    {
+      "name": "max_notify_retries",
+      "widget": "number",
+      "label": "Max Notify Retries"
+    }
+  ]
+}

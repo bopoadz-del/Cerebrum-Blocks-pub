@@ -1,0 +1,222 @@
+{
+  "id": "connector_messaging",
+  "name": "Connector Messaging",
+  "version": "1.0.0",
+  "author": "Cerebrum Team",
+  "description": "Provider-agnostic messaging connector: inbound provider payloads to structured turns, and egress-classed outbound send gated by a destination allowlist and a consent hook.",
+  "layer": 3,
+  "capability_class": "messaging",
+  "publisher_id": "cerebrum_platform",
+  "trust_tier": "platform",
+  "requires": [],
+  "tags": [
+    "connector",
+    "messaging",
+    "egress"
+  ],
+  "execution": {
+    "type": "docker",
+    "image": "ghcr.io/cerebrum-blocks/connector_messaging:latest"
+  },
+  "permissions": {
+    "blocks": [],
+    "filesystem": false,
+    "imports": [],
+    "network": true
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "type": "json",
+      "required": false,
+      "description": "{'action': 'receive', 'payload': {...}} or {'action': 'send', 'to': '...', 'body': '...'}"
+    },
+    {
+      "name": "action",
+      "type": "string",
+      "required": false,
+      "default": "receive",
+      "options": [
+        "receive",
+        "send",
+        "health"
+      ],
+      "description": "Action"
+    },
+    {
+      "name": "provider",
+      "type": "string",
+      "required": false,
+      "default": "whatsapp",
+      "description": "Configuration parameter: provider"
+    },
+    {
+      "name": "destination_allowlist",
+      "type": "array",
+      "required": false,
+      "default": [],
+      "description": "Configuration parameter: destination_allowlist (empty denies all egress)"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "turn",
+      "type": "object",
+      "description": "Structured inbound turn: message_id, sender, timestamp, body, attachments[]"
+    },
+    {
+      "name": "message_id",
+      "type": "text",
+      "description": "Provider-assigned id of a sent message (never invented)"
+    },
+    {
+      "name": "spans",
+      "type": "array",
+      "description": "Addressable locators the result touched, or no_span reason"
+    },
+    {
+      "name": "decision",
+      "type": "text",
+      "description": "DENIED on a blocked egress; the audit record is attached"
+    }
+  ],
+  "requires_inputs": [
+    {
+      "name": "action",
+      "type": "string",
+      "required": true,
+      "why": "selects receive, send, or health; an unknown action is refused"
+    }
+  ],
+  "produces": [
+    {
+      "name": "turn",
+      "type": "object"
+    },
+    {
+      "name": "message_id",
+      "type": "string"
+    },
+    {
+      "name": "spans",
+      "type": "array"
+    }
+  ],
+  "provenance_policy": "Inbound turns are sourced only from the provider payload; attachments are emitted as document-ingest references and never parsed here. Outbound results carry the provider's own message id and this block never invents one.",
+  "factory_attach": {
+    "cleared": true
+  },
+  "failure_modes": [
+    {
+      "mode": "unknown_action",
+      "status": "failed"
+    },
+    {
+      "mode": "unsupported_provider",
+      "status": "failed"
+    },
+    {
+      "mode": "destination_not_allowlisted",
+      "status": "refused"
+    },
+    {
+      "mode": "consent_not_granted",
+      "status": "refused"
+    },
+    {
+      "mode": "transport_not_wired",
+      "status": "failed"
+    },
+    {
+      "mode": "no_provider_message_id",
+      "status": "failed"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "unknown_action",
+      "check": "errors on an unknown or missing action",
+      "status": "failed"
+    },
+    {
+      "id": "egress_allowlist",
+      "check": "a destination not on the allowlist is refused and writes an audit record",
+      "status": "refused"
+    },
+    {
+      "id": "egress_consent",
+      "check": "a send with no granted consent is refused and does not leave",
+      "status": "refused"
+    },
+    {
+      "id": "no_invented_id",
+      "check": "a send whose transport returns no provider id fails rather than inventing one",
+      "status": "failed"
+    }
+  ],
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "config",
+      "scope": "runtime"
+    },
+    {
+      "kind": "network",
+      "scope": "messaging.inbound"
+    }
+  ],
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "network",
+      "scope": "messaging.outbound"
+    },
+    {
+      "kind": "notification",
+      "scope": "outbound"
+    },
+    {
+      "kind": "audit",
+      "scope": "egress.deny"
+    }
+  ],
+  "never": [
+    {
+      "kind": "network",
+      "scope": "attachment.fetch"
+    }
+  ],
+  "ui_schema": [
+    {
+      "name": "input",
+      "widget": "json",
+      "label": "Message payload or send request"
+    },
+    {
+      "name": "action",
+      "widget": "select",
+      "options": [
+        "receive",
+        "send",
+        "health"
+      ],
+      "label": "Action"
+    },
+    {
+      "name": "provider",
+      "widget": "text",
+      "label": "Provider"
+    },
+    {
+      "name": "destination_allowlist",
+      "widget": "json",
+      "label": "Destination Allowlist"
+    }
+  ]
+}

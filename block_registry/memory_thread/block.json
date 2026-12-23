@@ -1,0 +1,173 @@
+{
+  "id": "memory_thread",
+  "name": "Memory Thread",
+  "version": "1.0.0",
+  "author": "Cerebrum Team",
+  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation.",
+  "layer": 2,
+  "capability_class": "records",
+  "publisher_id": "cerebrum_platform",
+  "trust_tier": "platform",
+  "requires": [],
+  "tags": [
+    "memory",
+    "thread",
+    "provenance",
+    "taint"
+  ],
+  "execution": {
+    "type": "docker",
+    "image": "ghcr.io/cerebrum-blocks/memory_thread:latest"
+  },
+  "permissions": {
+    "blocks": [],
+    "filesystem": false,
+    "imports": [],
+    "network": false
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "type": "json",
+      "required": false,
+      "description": "{'action': 'write', 'thread_id': '...', 'content': ..., 'provenance_category': '...', 'retention_rule': '...'}"
+    },
+    {
+      "name": "action",
+      "type": "string",
+      "required": false,
+      "default": "write",
+      "options": [
+        "write",
+        "read",
+        "list",
+        "health"
+      ],
+      "description": "Action"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "item",
+      "type": "object",
+      "description": "The stored memory item with its provenance, retention, taint and citability labels"
+    },
+    {
+      "name": "items",
+      "type": "array",
+      "description": "Items in a thread (read) with taint and citability preserved"
+    },
+    {
+      "name": "spans",
+      "type": "array",
+      "description": "Memory-item locators the result touched, or no_span reason"
+    }
+  ],
+  "requires_inputs": [
+    {
+      "name": "action",
+      "type": "string",
+      "required": true,
+      "why": "selects write, read, list or health; an unknown action is refused"
+    },
+    {
+      "name": "thread_id",
+      "type": "string",
+      "required": true,
+      "why": "memory is thread-scoped; every write, read and list names its thread"
+    }
+  ],
+  "produces": [
+    {
+      "name": "item",
+      "type": "object"
+    },
+    {
+      "name": "items",
+      "type": "array"
+    }
+  ],
+  "provenance_policy": "Every item records a provenance category and retention rule. Taint propagates: an item derived from a protected or tainted item is tainted, and reading never clears that label. A figure-bearing item is uncitable unless it carries a span-reference citation, so memory is never a source of figures without a valid citation.",
+  "factory_attach": {
+    "cleared": true
+  },
+  "failure_modes": [
+    {
+      "mode": "unknown_action",
+      "status": "failed"
+    },
+    {
+      "mode": "missing_thread_or_content",
+      "status": "failed"
+    },
+    {
+      "mode": "unknown_provenance_or_retention",
+      "status": "failed"
+    },
+    {
+      "mode": "cross_thread_or_unknown_source",
+      "status": "failed"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "unknown_action",
+      "check": "errors on an unknown action",
+      "status": "failed"
+    },
+    {
+      "id": "known_provenance_and_retention",
+      "check": "errors on an unknown provenance category or retention rule",
+      "status": "failed"
+    },
+    {
+      "id": "no_cross_thread_derivation",
+      "check": "refuses to derive an item from another thread's item",
+      "status": "failed"
+    }
+  ],
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "memory",
+      "scope": "thread"
+    }
+  ],
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "memory",
+      "scope": "thread"
+    }
+  ],
+  "never": [
+    {
+      "kind": "memory",
+      "scope": "cross_thread"
+    }
+  ],
+  "ui_schema": [
+    {
+      "name": "input",
+      "widget": "json",
+      "label": "Memory write/read/list request"
+    },
+    {
+      "name": "action",
+      "widget": "select",
+      "options": [
+        "write",
+        "read",
+        "list",
+        "health"
+      ],
+      "label": "Action"
+    }
+  ]
+}
