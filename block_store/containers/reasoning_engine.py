@@ -16,9 +16,12 @@ Actions:
   health_check    → container health
 """
 
+import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 from app.core.universal_base import UniversalContainer
+
+logger = logging.getLogger(__name__)
 
 
 class ReasoningEngineContainer(UniversalContainer):
@@ -120,6 +123,9 @@ class ReasoningEngineContainer(UniversalContainer):
         Stage D → Predictive Layer (cost forecast)
         Stage E → Evidence Vault (store results)
         """
+        items = data.get("boq_data")
+        if not isinstance(items, list) or not items or not all(isinstance(i, dict) for i in items):
+            return {"status": "error", "error": "nothing to reason about: give boq_data, a list of items, with historical_benchmarks or drawing_data"}
         start = time.time()
         pipeline_log: List[str] = []
         fail_fast = params.get("fail_fast", self.config.get("pipeline_fail_fast", False))
@@ -142,18 +148,18 @@ class ReasoningEngineContainer(UniversalContainer):
         # D: Predictive Layer
         prediction = {}
         total_cost = self._compute_total_cost(data.get("boq_data", []))
-        if total_cost > 0:
+        if total_cost > 0 and data.get("escalation_rate") is not None:  # a rate nobody gave is not assumed
             pred_input = {
                 "operation": "cost_forecast",
                 "base_cost": total_cost,
                 "years": data.get("forecast_years", 1),
-                "escalation_rate": data.get("escalation_rate", 0.04),
+                "escalation_rate": data["escalation_rate"],
             }
             prediction = await self._predict(pred_input, params)
             pipeline_log.append(f"D-Predict: base={total_cost:,.0f}, forecast={prediction.get('prediction',0):,.0f}")
 
         # E: Evidence Vault
-        evidence_id = None
+        evidence_id, vault_result = None, {}
         if self.config.get("auto_vault", True):
             vault_payload = {
                 "operation": "store",
@@ -181,22 +187,31 @@ class ReasoningEngineContainer(UniversalContainer):
             }
             vault_result = await self._vault_store(vault_payload, params)
             evidence_id = vault_result.get("evidence_id")
-            pipeline_log.append(f"E-Vault: stored as {evidence_id}")
+            pipeline_log.append(f"E-Vault: stored as {evidence_id}" if evidence_id else f"E-Vault: not stored ({vault_result.get('error')})")
 
-        return self._pipeline_result(data, validation, credibility, reasoning, prediction, evidence_id, pipeline_log, start)
+        return self._pipeline_result(data, validation, credibility, reasoning, prediction, evidence_id, pipeline_log, start, vault_result)
 
     def _pipeline_result(
         self, data, validation, credibility, reasoning, prediction,
-        evidence_id, pipeline_log, start
+        evidence_id, pipeline_log, start, vault_result=None
     ) -> Dict:
-        # Overall confidence = weighted average
-        v_score  = validation.get("credibility_score", 0)
-        c_score  = credibility.get("score", 0) if credibility else 0
-        r_conf   = reasoning.get("confidence", 0.8) * 100 if reasoning else 80
-        overall  = round((v_score * 0.4 + c_score * 0.3 + r_conf * 0.3), 1)
+        # What did not work is named, and never counted as if it had.
+        stages = {"validation": validation, "credibility": credibility, "reasoning": reasoning, "prediction": prediction}
+        not_worked = {name: str(answer["error"]) for name, answer in stages.items() if answer and answer.get("error")}
+        if not any(answer and not answer.get("error") for answer in stages.values()):
+            return {"status": "error", "error": "no stage could be worked: " + "; ".join(f"{k}: {v}" for k, v in not_worked.items()),
+                    "stages_not_worked": not_worked, "pipeline_log": pipeline_log}
+
+        if vault_result and vault_result.get("error"):
+            not_worked["evidence"] = str(vault_result["error"])
+
+        # Overall confidence = weighted average of the two stages that score, when both did
+        v_score, c_score = validation.get("credibility_score"), (credibility or {}).get("score")
+        overall = None if v_score is None or c_score is None else round((v_score * 0.4 + c_score * 0.3) / 0.7, 1)
 
         return {
-            "status": "success",
+            "status": "partial" if not_worked else "success",
+            "stages_not_worked": not_worked,
             "overall_confidence": overall,
             "validation_result": validation,
             "credibility": credibility,
@@ -247,8 +262,8 @@ class ReasoningEngineContainer(UniversalContainer):
     # ── Health ─────────────────────────────────────────────────────────────────
 
     async def _health_check(self, data: Dict, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        sub = {b: ("registered" if b in BLOCK_REGISTRY else "missing") for b in self.requires}
+        from app.blocks import get_block
+        sub = {b: ("registered" if get_block(b) else "missing") for b in self.requires}
         return {
             "status": "success",
             "container": self.name,
@@ -274,10 +289,10 @@ class ReasoningEngineContainer(UniversalContainer):
     # ── Helpers ────────────────────────────────────────────────────────────────
 
     async def _call(self, block_name: str, data: Dict, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        cls = BLOCK_REGISTRY.get(block_name)
+        from app.blocks import get_block
+        cls = get_block(block_name)
         if not cls:
-            return {"status": "error", "error": f"Block '{block_name}' not registered"}
+            return {"status": "error", "error": f"the Store holds no block '{block_name}'"}
         return await cls().process(data, params)
 
     def _build_credibility_input(self, data: Dict, validation: Dict) -> Dict:
@@ -307,4 +322,5 @@ def _to_float(val) -> float:
     try:
         return float(str(val).replace(",","").strip())
     except (ValueError, TypeError):
+        logger.warning("reasoning_engine: %.40r is no figure and is left out of the total", val)
         return 0.0

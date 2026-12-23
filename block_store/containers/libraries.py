@@ -6,11 +6,14 @@ Supports 100+ domain libraries (CoolProp, QuantLib, scipy, pandas, etc.)
 via a plugin-style dynamic loader.
 """
 
-import os
 import importlib
-from typing import Any, Dict, List, Optional
+import inspect
+import logging
+from typing import Any, Dict, List
 
 from app.core.universal_base import UniversalContainer
+
+logger = logging.getLogger(__name__)
 
 
 # ── Domain library registry ────────────────────────────────────────────────────
@@ -201,53 +204,37 @@ class LibrariesContainer(UniversalContainer):
     def _delegate(self, block_name: str):
         """Return an async handler that delegates to a registered block."""
         async def _handler(input_data: Any, params: Dict) -> Dict:
-            from app.blocks import BLOCK_REGISTRY
-            block_cls = BLOCK_REGISTRY.get(block_name)
-            if not block_cls:
-                return {"status": "error", "error": f"Block '{block_name}' not registered"}
-            instance = block_cls()
-            return await instance.process(input_data, params)
+            return await self._ask(block_name, input_data, params)
         return _handler
+
+    async def _ask(self, block_name: str, input_data: Any, params: Dict) -> Dict:
+        """The block's own answer, a refusal included. Every block the Store
+        holds can be asked, not only those a kit has registered."""
+        from app.blocks import get_block
+        block_cls = get_block(block_name)
+        if not block_cls:
+            return {"status": "error", "error": f"the Store holds no block '{block_name}'"}
+        return await block_cls().process(input_data, params)
 
     # ── Formula helpers ────────────────────────────────────────────────────────
 
     async def _formula_list(self, input_data: Any, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        cls = BLOCK_REGISTRY.get("formula_executor")
-        if not cls:
-            return {"status": "error", "error": "formula_executor not registered"}
-        instance = cls()
-        return await instance.process({"operation": "list"}, params)
+        return await self._ask("formula_executor", {"operation": "list"}, params)
 
     # ── Benchmark helpers ──────────────────────────────────────────────────────
 
     async def _benchmark_list(self, input_data: Any, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        cls = BLOCK_REGISTRY.get("historical_benchmark")
-        if not cls:
-            return {"status": "error", "error": "historical_benchmark not registered"}
-        instance = cls()
-        return await instance.process({"operation": "list_all"}, params)
+        return await self._ask("historical_benchmark", {"operation": "list_all"}, params)
 
     # ── Rule helpers ───────────────────────────────────────────────────────────
 
     async def _rule_list(self, input_data: Any, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        cls = BLOCK_REGISTRY.get("recommendation_template")
-        if not cls:
-            return {"status": "error", "error": "recommendation_template not registered"}
-        instance = cls()
-        return await instance.process({"operation": "list_rules"}, params)
+        return await self._ask("recommendation_template", {"operation": "list_rules"}, params)
 
     # ── Learning helpers ───────────────────────────────────────────────────────
 
     async def _tier_status(self, input_data: Any, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        cls = BLOCK_REGISTRY.get("learning_engine")
-        if not cls:
-            return {"status": "error", "error": "learning_engine not registered"}
-        instance = cls()
-        return await instance.process({"operation": "status"}, params)
+        return await self._ask("learning_engine", {"operation": "status"}, params)
 
     # ── Domain library actions ─────────────────────────────────────────────────
 
@@ -296,7 +283,7 @@ class LibrariesContainer(UniversalContainer):
                 mod = importlib.import_module(module_name)
                 version = getattr(mod, "__version__", "")
             except Exception:
-                pass
+                logger.exception("libraries: %s is there and its version cannot be read", module_name)
 
         return {
             "status": "success",
@@ -321,8 +308,14 @@ class LibrariesContainer(UniversalContainer):
         args = data.get("args", [])
         kwargs = data.get("kwargs", {})
 
-        if not library or not function:
+        if not isinstance(library, str) or not library.strip() or not isinstance(function, str) or not function.strip():
             return {"status": "error", "error": "library and function are required"}
+        # Only the libraries this container lists: any module of Python would
+        # hand the machine to whoever writes the request.
+        if library not in DOMAIN_LIBRARY_REGISTRY:
+            return {"status": "error", "error": f"'{library}' is not one of the listed libraries; library_info lists them"}
+        if not isinstance(args, list) or not isinstance(kwargs, dict):
+            return {"status": "error", "error": "args must be a list and kwargs an object"}
 
         if not self._is_available(library):
             pip_name = DOMAIN_LIBRARY_REGISTRY.get(library, (library,))[0]
@@ -336,6 +329,8 @@ class LibrariesContainer(UniversalContainer):
             # Allow dot-notation: "CoolProp.CoolProp"
             for part in function.split("."):
                 mod = getattr(mod, part)
+                if part.startswith("_") or (inspect.ismodule(mod) and mod.__name__.split(".")[0] != library.split(".")[0]):
+                    return {"status": "error", "error": f"Function '{function}' leads out of '{library}'"}
             result = mod(*args, **kwargs)
             return {
                 "status": "success",
@@ -352,10 +347,8 @@ class LibrariesContainer(UniversalContainer):
     # ── Health & meta ──────────────────────────────────────────────────────────
 
     async def _health_check(self, input_data: Any, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        sub_status = {}
-        for block_name in self.requires:
-            sub_status[block_name] = "registered" if block_name in BLOCK_REGISTRY else "missing"
+        from app.blocks import get_block
+        sub_status = {b: ("registered" if get_block(b) else "missing") for b in self.requires}
 
         available_libs = sum(1 for mod in DOMAIN_LIBRARY_REGISTRY if self._is_available(mod))
         return {
@@ -386,6 +379,7 @@ class LibrariesContainer(UniversalContainer):
             importlib.import_module(module_name)
             return True
         except ImportError:
+            logger.debug("libraries: %s is not installed", module_name)
             return False
 
 
