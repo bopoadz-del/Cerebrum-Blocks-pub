@@ -207,3 +207,44 @@ def test_execute_wraps_success_as_ok_envelope(block):
     assert r["status"] == "ok"
     assert r["result"]["overall"] == "pass"
     assert r["result"]["stages"]["dimensional"]["pass"] is True
+
+
+# -- found by a second pair of eyes -------------------------------------
+
+
+@pytest.mark.parametrize("unit", ["9**9**9**9 m", "m**2**2**2", "(9)**9**9 m", "m^999999999", "m" * 200])
+def test_a_unit_that_is_a_sum_to_work_out_is_refused(block, unit):
+    """ "9**9**9**9 m" held the whole program and never came back."""
+    out = _run(block.process({"value": 5, "unit": unit}))
+    assert out["status"] == "error" and "unit" in out["error"]
+
+
+@pytest.mark.parametrize("context", [
+    {"empirical_min": "a", "empirical_max": 10}, {"empirical_min": 10, "empirical_max": 1}, {"metric": 5},
+    {"material_type": ["x"]}, {"currency": 5}, {"duration_weeks": "nan", "available_weeks": 1}, {"slack_factor": "inf"},
+])
+def test_a_context_that_cannot_be_used_is_refused_in_words(block, context):
+    out = _run(block.process({"value": 5, "unit": "m", "context": context}))
+    assert out["status"] == "error" and "context." in out["error"]
+
+
+def test_bounds_written_as_text_are_figures(block):
+    inside = _run(block.process({"value": 5, "context": {"empirical_min": "1", "empirical_max": "10"}}))
+    outside = _run(block.process({"value": 50, "context": {"empirical_min": "1", "empirical_max": "10"}}))
+    assert (inside["overall"], outside["overall"], outside["first_failure"]) == ("pass", "fail", "empirical")
+
+
+def test_a_decimal_comma_in_a_claim(block):
+    """0,05 m was read as 5 m, and a 40 m span on it passed."""
+    assert _run(block.process({"claim": "a 40 m span on a 0,05 m deep beam"}))["overall"] == "fail"
+    assert _run(block.process({"claim": "a 7,5 m span on a 0,45 m deep beam"}))["overall"] == "pass"
+    assert _run(block.process({"claim": "a 6,000 mm span on a 400 mm deep beam"}))["overall"] == "pass"
+
+
+@pytest.mark.parametrize("unit", ["KZT/m3", "MYR/kg", "NGN"])
+def test_every_currency_in_use_is_a_currency(block, unit):
+    assert _run(block.process({"value": 300, "unit": unit}))["stages"]["dimensional"]["pass"] is True
+
+
+def test_a_word_that_is_no_currency_is_no_unit(block):
+    assert _run(block.process({"value": 300, "unit": "QQQ/m3"}))["first_failure"] == "dimensional"

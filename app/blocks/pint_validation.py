@@ -141,6 +141,19 @@ def _load_ranges() -> Dict[str, Tuple[float, float]]:
 # physical and uses the "__none__" currency slot.
 _COST_METRICS = {"rate_usd_per_m3", "rate_usd_per_kg", "rate_usd_per_m2", "cost_usd"}
 
+#: The ISO 4217 codes in use. Pint knows no currency, so one is taken off before the rest of a unit is checked.
+_CURRENCIES = """
+AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD
+CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD
+GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT
+LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR
+NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP
+STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VED VES VND VUV WST XAF XCD
+XCG XOF XPF YER ZAR ZMW ZWG
+""".split()
+_CURRENCY_RE = re.compile(
+    r"\b(?:" + "|".join(_CURRENCIES) + r"|(?i:USD|SAR|AED|EUR|GBP|JPY|CNY|AUD|CAD|KWD|QAR|BHD|OMR|INR|PKR))\b")
+
 # Lazy singleton so the (expensive) Pint UnitRegistry is created once. If the
 # environment cannot build it, we degrade gracefully instead of crashing.
 _UREG: Optional[Any] = None
@@ -326,17 +339,43 @@ def _digitize_english_quantities(claim: str) -> str:
     return " ".join(out)
 
 
+#: A unit is short, and a power in it is a small one: pint would work "9**9**9 m" out, and that does not end.
+_LONGEST_UNIT = 60
+_WORKED_POWER_RE = re.compile(r"[\d)]\s*(?:\*\*|\^)|(?:\*\*|\^)\s*(?![-+]?\d{1,2}(?!\d))")
+
+
+def _bad_context(ctx: Dict[str, Any]) -> Optional[str]:
+    """Why the context cannot be used, or None. Its figures become numbers here."""
+    for key in ("material_type", "metric", "currency"):
+        if ctx.get(key) is not None and not isinstance(ctx[key], str):
+            return f"context.{key} must be text (got {type(ctx[key]).__name__})"
+    for key in ("physical_min", "physical_max", "empirical_min", "empirical_max", "duration_weeks", "available_weeks", "slack_factor"):
+        if ctx.get(key) is None:
+            continue
+        if not _check_syntactic(ctx[key])["pass"]:
+            return f"context.{key} must be a number"
+        try:
+            ctx[key] = float(ctx[key])
+        except OverflowError:
+            return f"context.{key} is too large"
+    for kind in ("physical", "empirical"):
+        low, high = ctx.get(f"{kind}_min"), ctx.get(f"{kind}_max")
+        if low is not None and high is not None and low > high:
+            return f"context.{kind}_min {low:g} is more than context.{kind}_max {high:g}"
+    return None
+
+
 def _lengths_m_from_claim(claim: str) -> list[float]:
     """Lengths in metres extracted from a prose claim."""
     out: list[float] = []
     for m in re.finditer(
-        r"(\d[\d,]*(?:\.\d+)?)\s*-?\s*"
+        r"(\d+(?:,\d+)*(?:\.\d+)?)\s*-?\s*"
         r"(millimetres?|millimeters?|mm|centimetres?|centimeters?|cm|"
         r"metres?|meters?|m)\b",
         claim,
         re.IGNORECASE,
     ):
-        v = float(m.group(1).replace(",", ""))
+        v = _claimed(m.group(1))
         u = m.group(2).lower()
         if u.startswith("mm") or "milli" in u:
             out.append(v / 1000.0)
@@ -345,6 +384,14 @@ def _lengths_m_from_claim(claim: str) -> list[float]:
         else:
             out.append(v)
     return out
+
+
+def _claimed(figure: str) -> float:
+    """A figure as a claim writes it: a comma before three digits groups thousands, another one is a decimal comma."""
+    if re.fullmatch(r"[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?", figure):
+        return float(figure.replace(",", ""))
+    whole, comma, part = figure.partition(",")
+    return float(f"{whole}.{part}") if comma and "," not in part and "." not in part else float(figure.replace(",", ""))
 
 
 def _check_physical_claim(claim: str) -> Dict[str, Any]:
@@ -423,16 +470,10 @@ def _check_dimensional(value: Any, unit: Optional[str]) -> Dict[str, Any]:
     if not unit:
         return {"pass": True, "reason": "no unit declared — dimensional check skipped"}
 
-    import re
-
     unit = _normalise_unit(unit)
 
     # Currency-only units are outside Pint's scope; treat them as valid.
-    currency_re = re.compile(
-        r"\b(USD|SAR|AED|EUR|GBP|JPY|CNY|AUD|CAD|KWD|QAR|BHD|OMR|INR|PKR)\b",
-        re.IGNORECASE,
-    )
-    stripped = currency_re.sub("", unit)
+    stripped = _CURRENCY_RE.sub("", unit)
     stripped = re.sub(r"^[/\s*·]+|[/\s*·]+$", "", stripped).strip("/ ")
     if stripped != unit and not stripped:
         return {
@@ -655,11 +696,8 @@ class PintValidationBlock(UniversalBlock):
         ctx = dict(ctx)
         if unit is not None and not isinstance(unit, str):
             return {"status": "error", "error": f"unit must be text such as \"m3\" (got {type(unit).__name__})"}
-        for bound in ("physical_min", "physical_max"):
-            if ctx.get(bound) is not None and not _check_syntactic(ctx[bound])["pass"]:
-                return {"status": "error", "error": f"context.{bound} must be a number"}
-            if isinstance(ctx.get(bound), str):
-                ctx[bound] = float(ctx[bound])
+        if unit and (len(unit) > _LONGEST_UNIT or _WORKED_POWER_RE.search(_normalise_unit(unit))):
+            return {"status": "error", "error": f"unit {unit[:40]!r} is not a unit: write it as m3, kN/m2 or m**3"}
         claim = data.get("claim") or data.get("text") or data.get("description") or params.get("claim")
         if isinstance(input_data, str) and not claim:
             claim = input_data
@@ -669,6 +707,8 @@ class PintValidationBlock(UniversalBlock):
         for k in ("slack_factor", "strict", "currency", "metric", "material_type"):
             if k not in ctx and k in params:
                 ctx[k] = params[k]
+        if why := _bad_context(ctx):
+            return {"status": "error", "error": why}
 
         # A claim that is only whitespace carries nothing to validate, and
         # with no numeric value there is nothing to check. Refuse rather than
@@ -724,6 +764,9 @@ class PintValidationBlock(UniversalBlock):
                 "tier": tier,
                 "claim": str(claim)[:500],
             }
+
+        if isinstance(value, int) and not isinstance(value, bool) and abs(value) >= 10 ** 308:
+            return {"status": "error", "error": "value is too large to check"}
 
         # Stage 1 — syntactic gates the rest when there is no claim text.
         syntactic = _check_syntactic(value)
