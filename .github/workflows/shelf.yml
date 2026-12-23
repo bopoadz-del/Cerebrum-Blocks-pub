@@ -46,6 +46,9 @@ jobs:
           grep -E '^(cryptography|httpx|aiohttp|pydantic|pytest|pytest-asyncio)==' requirements.txt | xargs pip install -q
           python scripts/shelf_check.py cards
 
+      - name: Every certificate stands with its item and still holds
+        run: python scripts/certificates.py check
+
       - name: Every block is closed over files the Store ships
         run: python -m pytest -q --noconftest tests/test_block_import_closure.py
 
