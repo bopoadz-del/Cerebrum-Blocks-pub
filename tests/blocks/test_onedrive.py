@@ -13,7 +13,8 @@ def onedrive_block():
 @pytest.mark.asyncio
 async def test_onedrive_block_execute_structure(onedrive_block):
     """Test that OneDrive block returns standardized JSON structure."""
-    with patch.dict("os.environ", {"ONEDRIVE_ACCESS_TOKEN": "mock_token"}):
+    # No sign-in: the answer keeps its shape and no request is made.
+    with patch("app.blocks.onedrive.os.getenv", side_effect=lambda _name, default=None: default):
         result = await onedrive_block.execute(
             None,
             {"operation": "list"}
@@ -42,13 +43,14 @@ async def test_onedrive_block_metadata(onedrive_block):
 
 
 @pytest.mark.asyncio
-async def test_onedrive_block_mock_response(onedrive_block):
-    """Test OneDrive block returns mock when not configured."""
-    result = await onedrive_block.execute(
-        None,
-        {"operation": "list"}
-    )
+async def test_onedrive_block_without_sign_in(onedrive_block):
+    """Not signed in is an error with the way to sign in, never an empty list of files answered as success."""
+    with patch("app.blocks.onedrive.os.getenv", side_effect=lambda _name, default=None: default):
+        result = await onedrive_block.execute(
+            None,
+            {"operation": "list"}
+        )
     
     assert result["block"] == "onedrive"
-    # Should return mock response when token not available
-    assert "result" in result
+    assert result["status"] == "error"
+    assert "No OneDrive credentials configured" in result["result"]["error"]

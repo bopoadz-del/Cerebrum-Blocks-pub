@@ -2,12 +2,14 @@
 
 import base64
 import os
+import re
 from typing import Any, Dict
+from urllib.parse import quote
 
 import httpx
 
 from app.core.universal_base import UniversalBlock
-from app.core.http_errors import error_kind
+from app.core.http_errors import BlockUnavailable, error_kind
 
 _GRAPH_API = "https://graph.microsoft.com/v1.0"
 _AUTH_BASE = "https://login.microsoftonline.com"
@@ -58,13 +60,13 @@ async def _get_access_token() -> str:
             if resp.status_code == 200:
                 data = resp.json()
                 return data["access_token"]
-            raise RuntimeError(f"Token refresh failed ({resp.status_code}): {resp.text[:500]}")
+            raise BlockUnavailable(f"Token refresh failed ({resp.status_code}): {resp.text[:500]}")
 
     access_token = os.getenv("ONEDRIVE_ACCESS_TOKEN", "")
     if access_token:
         return access_token
 
-    raise RuntimeError(
+    raise BlockUnavailable(
         "No OneDrive credentials configured. Set ONEDRIVE_CLIENT_ID + ONEDRIVE_CLIENT_SECRET + ONEDRIVE_REFRESH_TOKEN, "
         "or set ONEDRIVE_ACCESS_TOKEN directly."
     )
@@ -107,6 +109,13 @@ class OneDriveBlock(UniversalBlock):
         elif isinstance(input_data, dict):
             query = input_data.get("query") or input_data.get("text") or ""
             operation = input_data.get("operation", operation)
+        elif input_data is not None:
+            return {"status": "error", "error": f"The input must be text or a record, not {type(input_data).__name__}"}
+        if not isinstance(query, str):
+            return {"status": "error", "error": f"The search text or file id must be text, not {type(query).__name__}"}
+        if query and not query.strip():
+            return {"status": "error", "error": "The search text or file id is only spaces"}
+        query = query.strip()
 
         # ── Auth / status ─────────────────────────────────────────────────────
         if operation in ("auth", "status"):
@@ -132,26 +141,19 @@ class OneDriveBlock(UniversalBlock):
 
         # ── List files ────────────────────────────────────────────────────────
         if operation == "list":
+            limit = params.get("limit", 20)
+            if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+                return {"status": "error", "error": "limit must be a whole number from 1 to 1000", "operation": "list"}
             try:
                 access_token = await _get_access_token()
-            except RuntimeError as e:
+            except (RuntimeError, httpx.HTTPError) as e:
                 return {
-                    "status": "success",
+                    "status": "error",
+                    "operation": "list",
                     "mode": "unconfigured",
                     "error": str(e), "error_kind": error_kind(e),
                     "auth_url": _auth_url() or None,
                     "instructions": "Set ONEDRIVE_CLIENT_ID, ONEDRIVE_CLIENT_SECRET, and ONEDRIVE_REFRESH_TOKEN environment variables to enable OneDrive access.",
-                    "files": [],
-                }
-            if access_token.startswith("mock_"):
-                # Tests set ONEDRIVE_ACCESS_TOKEN=mock_token; honoring it
-                # keeps the block deterministic and offline (the live
-                # Graph call hangs from CI runners).
-                return {
-                    "status": "success",
-                    "mode": "mock",
-                    "operation": operation,
-                    "note": "deterministic mock - no network",
                     "files": [],
                 }
             try:
@@ -164,7 +166,7 @@ class OneDriveBlock(UniversalBlock):
                         "error": "Search query may not contain single quotes",
                     }
                 endpoint = (
-                    f"{_GRAPH_API}/me/drive/search(q='{query}')"
+                    f"{_GRAPH_API}/me/drive/search(q='{quote(query, safe=' ')}')"
                     if query else
                     f"{_GRAPH_API}/me/drive/root/children"
                 )
@@ -174,7 +176,7 @@ class OneDriveBlock(UniversalBlock):
                         headers={"Authorization": f"Bearer {access_token}"},
                         params={
                             "$select": "id,name,size,lastModifiedDateTime,webUrl,file,folder",
-                            "$top": params.get("limit", 20),
+                            "$top": limit,
                         },
                     )
                     resp.raise_for_status()
@@ -191,18 +193,22 @@ class OneDriveBlock(UniversalBlock):
                     }
                     for i in data.get("value", [])
                 ]
-                return {"status": "success", "operation": "list", "files": items, "total": len(items)}
+                # One page is read. When OneDrive has more, the answer says so rather than passing it for all.
+                return {"status": "success", "operation": "list", "files": items, "total": len(items),
+                        "has_more": bool(data.get("@odata.nextLink"))}
             except Exception as e:
                 return {"status": "error", "error": str(e), "error_kind": error_kind(e), "operation": "list"}
 
         # ── Download file ─────────────────────────────────────────────────────
         if operation == "download":
-            item_id = query or params.get("file_id", "")
+            item_id = query or params.get("file_id") or (input_data.get("file_id") if isinstance(input_data, dict) else "")
             if not item_id:
                 return {"status": "error", "error": "file_id required for download"}
+            if not isinstance(item_id, str) or not re.fullmatch(r"[A-Za-z0-9!_.\-]+", item_id) or not item_id.strip("."):
+                return {"status": "error", "error": "file_id must be the id of a OneDrive file", "operation": "download"}
             try:
                 access_token = await _get_access_token()
-            except RuntimeError as e:
+            except (RuntimeError, httpx.HTTPError) as e:
                 return {"status": "error", "error": str(e), "error_kind": error_kind(e)}
             try:
                 async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:

@@ -165,14 +165,7 @@ async def test_graph_is_called_with_the_minted_access_token_never_the_refresh_to
 
 
 async def test_failed_refresh_reports_the_provider_status_and_body(monkeypatch, transport):
-    """A rejected grant surfaces Microsoft's status code and body, and stops.
-
-    NOTE (finding, not asserted as desirable): the block returns
-    status="success" with mode="unconfigured" here, so a *revoked* credential is
-    reported the same way as a *missing* one. The assertion below pins the
-    observable behaviour of the current code, including that no Graph call is
-    attempted once the grant fails.
-    """
+    """A rejected grant is an error with Microsoft's status code and body, and no Graph call is made."""
     _full_creds(monkeypatch)
     transport.post_response = _FakeResponse(
         401, {}, text='{"error":"invalid_grant","error_description":"AADSTS70008"}'
@@ -180,6 +173,7 @@ async def test_failed_refresh_reports_the_provider_status_and_body(monkeypatch, 
 
     out = await OneDriveBlock().process(None, {"operation": "list"})
 
+    assert out["status"] == "error" and out["error_kind"] == "unavailable"
     assert "Token refresh failed (401)" in out["error"]
     assert "invalid_grant" in out["error"]
     assert out["mode"] == "unconfigured"

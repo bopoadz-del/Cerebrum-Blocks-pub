@@ -110,7 +110,6 @@ async def test_standardized_response_format():
     with patch.dict("os.environ", {
         "GROQ_API_KEY": "mock_key",
         "OPENAI_API_KEY": "mock_key",
-        "ONEDRIVE_ACCESS_TOKEN": "mock_token"
     }):
         for block, input_data, params in blocks:
             result = await block.execute(input_data, params)
