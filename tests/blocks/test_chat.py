@@ -83,3 +83,46 @@ async def test_chat_block_chaining(chat_block):
     
     assert result["block"] == "chat"
     assert "result" in result
+
+
+# ---------------------------------------------------------------------------
+# Bad-input guard: a prompt of spaces (or empty) is "success on nothing" and
+# must be refused, not answered. Reproduces the fault the owner found
+# (chat accepts a prompt of spaces as a success).
+# ---------------------------------------------------------------------------
+
+def test_prompt_refuses_blank_string(chat_block):
+    prompt, problem = chat_block._prompt("   ")
+    assert prompt is None and problem
+
+
+def test_prompt_refuses_empty_string(chat_block):
+    prompt, problem = chat_block._prompt("")
+    assert prompt is None and problem
+
+
+def test_prompt_refuses_blank_field(chat_block):
+    prompt, problem = chat_block._prompt({"text": "   "})
+    assert prompt is None and problem
+
+
+def test_prompt_refuses_blank_message_field(chat_block):
+    prompt, problem = chat_block._prompt({"message": "   "})
+    assert prompt is None and problem
+
+
+def test_prompt_accepts_real_prompt(chat_block):
+    prompt, problem = chat_block._prompt("What is 2+2?")
+    assert prompt == "What is 2+2?" and problem is None
+
+
+@pytest.mark.asyncio
+async def test_process_refuses_whitespace_prompt(chat_block):
+    result = await chat_block.process("   ")
+    assert result.get("status") == "error"
+
+
+@pytest.mark.asyncio
+async def test_process_refuses_blank_text_field(chat_block):
+    result = await chat_block.process({"text": "   "})
+    assert result.get("status") == "error"

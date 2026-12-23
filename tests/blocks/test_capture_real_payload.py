@@ -127,23 +127,20 @@ async def test_ocr_action_without_a_resolvable_image_is_refused(block):
     assert result["error"] == "No valid image provided"
 
 
-async def test_capture_without_an_image_returns_a_fabricated_demo_record(block):
-    """FINDING, pinned: a missing image is reported as status=success.
+async def test_capture_without_an_image_is_refused(block):
+    """A missing image is refused, not answered with fabricated demo content.
 
-    The block answers with hard-coded demo content rather than an error, so a
-    caller that only checks ``status`` cannot tell a real capture from this.
+    (Previously the block returned status=success with hard-coded demo content
+    — "concrete pour" — so a caller checking only ``status`` could not tell a
+    real capture from the demo. That demo branch was removed.)
     """
     result = await block.process({"note": "no image here"}, {"action": "capture"})
 
-    assert result["status"] == "success"
-    assert result["mode"] == "demo"
-    assert result["ocr_text"] == (
-        "Demo: Site inspection photo showing concrete pour in progress."
-    )
-    assert result["structured"]["activity"] == "Concrete Pour"
-    assert result["structured"]["location"] == "Level 3, Grid B-C/4-5"
-    assert result["structured"]["items"] == ["Concrete C30", "Rebar mesh", "Formwork"]
-    assert result["confidence"] == 0.85
+    assert result["status"] == "error"
+    assert result["error"].startswith("No valid image provided")
+    assert result.get("mode") != "demo"
+    assert "demo" not in str(result).lower()
+    assert "Concrete Pour" not in str(result)
 
 
 # ── the vision pipeline ────────────────────────────────────────────────────

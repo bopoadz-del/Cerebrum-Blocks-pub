@@ -223,7 +223,9 @@ class EmailBlock(UniversalBlock):
         """Validate email address format"""
         import re
         email = data.get("email")
-        
+        if not isinstance(email, str) or not email.strip():
+            return {"error": "a non-empty 'email' string is required", "valid": False, "email": email}
+
         pattern = r'^[\w\.-]+@[\w\.-]+\.\w+$'
         is_valid = re.match(pattern, email) is not None
         

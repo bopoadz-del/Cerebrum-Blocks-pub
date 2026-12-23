@@ -250,8 +250,13 @@ async def test_offline_template_truncates_the_echoed_message_at_240_chars(offlin
     assert "A" * 238 not in result["text"], "message echoed past the 240-char cap"
 
 
-async def test_empty_message_is_echoed_as_the_literal_empty_marker(offline_env):
+async def test_blank_message_is_refused_not_echoed(offline_env):
+    """A whitespace-only prompt is refused, not echoed back as a "(empty)"
+    offline-template answer. (Previously it returned provider=offline_template
+    with a "> (empty)" body; blank prompts are now rejected.)
+    """
     result = await ChatBlock().process({"text": "   "}, {})
 
-    assert result["provider"] == "offline_template"
-    assert "> (empty)" in result["text"]
+    assert result["status"] == "error"
+    assert "provider" not in result
+    assert "(empty)" not in str(result)

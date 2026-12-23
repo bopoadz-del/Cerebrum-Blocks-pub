@@ -168,16 +168,41 @@ class CpmEngineBlock(UniversalBlock):
         return _envelope("ok", {"days_saved": delta, **self._output_dict(revised)})
 
     def _parse_xer(self, data: Dict, params: Dict, full: bool = False) -> Dict:
-        from app.lib.pm_computations import parse_xer, parse_xer_full
+        from app.lib.pm_computations import (
+            _tokenize_xer_tables,
+            parse_xer,
+            parse_xer_full,
+        )
 
         text = data.get("text") or params.get("text") or ""
         if not text or not str(text).strip():
             return _envelope("refused", error="parse_xer needs the .xer text blob")
+        text = str(text)
+        # A Primavera P6 export opens with an ERMHDR header and marks every
+        # table with a %T line. Plain prose, a bare number or unrelated JSON
+        # has neither, so the tokenizer finds no tables. Refuse it rather than
+        # hand back an empty 'ok' — parsing a non-.xer blob is not a success.
+        if not _tokenize_xer_tables(text):
+            return _envelope(
+                "refused",
+                error="not a Primavera .xer export: no %T table sections found",
+            )
         if full:
-            bundle = parse_xer_full(str(text))
-            bundle["activities"] = [a.model_dump(mode="json") for a in bundle["activities"]]
+            bundle = parse_xer_full(text)
+            activities = bundle.get("activities") or []
+            if not activities:
+                return _envelope(
+                    "refused",
+                    error="no schedule activities (TASK rows) found in the .xer",
+                )
+            bundle["activities"] = [a.model_dump(mode="json") for a in activities]
             return _envelope("ok", bundle)
-        activities = parse_xer(str(text))
+        activities = parse_xer(text)
+        if not activities:
+            return _envelope(
+                "refused",
+                error="no schedule activities (TASK rows) found in the .xer",
+            )
         return _envelope("ok", {"activities": [a.model_dump(mode="json") for a in activities]})
 
     def _lookahead(self, data: Dict, params: Dict) -> Dict:
