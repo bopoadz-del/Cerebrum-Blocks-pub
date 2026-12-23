@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "7a485c2fc7b6f1ed6be18c6d7a4827c24599937e6adf4ba8a1565e46c3c9c145",
+  "files": [
+    "block_registry/validation_pipeline_fork/block.py",
+    "app/blocks/validation_pipeline_fork.py",
+    "config/empirical_ranges.json",
+    "app/core/universal_base.py",
+    "app/core/block_result.py"
+  ],
+  "graded_at": "2026-12-23T08:08:20Z",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "validation_pipeline_fork",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "psutil optional: memory probe assumes 8GB when psutil absent",
+    "learning_engine override of empirical ranges not exercised (file-backed ranges used)"
+  ],
+  "needs_account": [],
+  "packages": [
+    "Pint==0.25.3"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [
+      "learning_engine empirical-ranges override path (needs learning_engine state; file-backed ranges exercised)"
+    ],
+    "passed": 15,
+    "ran": 15
+  },
+  "verdict": "pass_with_limits"
+}
