@@ -1,0 +1,36 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "13fd53bd41ed69a11d2508e4a9b55f3d3eb8c329faff0aa096ff9806b6020d6b",
+  "files": [
+    "block_store/kits/pharma/manifest.json",
+    "app/containers/pharma.py"
+  ],
+  "graded_at": "2026-12-23T13:11:18Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "not_run",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "pharma",
+  "kind": "kit",
+  "level": "prototype",
+  "limits": [
+    "composes the pharma container + shared doc/image blocks; inherits the pharma container's off-domain numeric-extraction limit."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "see the pharma container certificate"
+    ],
+    "passed": 6,
+    "ran": 6
+  },
+  "verdict": "pass_with_limits"
+}
