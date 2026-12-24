@@ -194,6 +194,31 @@ async def test_webhook_does_not_retry_a_client_error(clean_env, http_sink):
     assert len(sink.requests) == 1
 
 
+@pytest.mark.parametrize("status", [300, 301, 302, 303, 304, 307, 308])
+async def test_webhook_a_redirect_is_not_a_delivery(clean_env, http_sink, status):
+    sink = http_sink([status, 200, 200])
+    clean_env.setenv("NOTIFY_WEBHOOK_URL", sink.url)
+    clean_env.setenv("NOTIFY_WEBHOOK_ALLOW_PRIVATE", "1")
+
+    result = await _send(_block())
+
+    assert result["status"] == "error" and result["sent"] is False
+    assert result["http_status"] == status and f"HTTP {status}: the address sends its callers elsewhere" in result["error"]
+    assert result["delivery"]["delivered"] is False and result["delivery"]["attempts"] == 1
+    assert len(sink.requests) == 1  # asking the same address again changes nothing
+
+
+@pytest.mark.parametrize("status", [201, 202, 204])
+async def test_webhook_every_2xx_is_a_delivery(clean_env, http_sink, status):
+    sink = http_sink([status])
+    clean_env.setenv("NOTIFY_WEBHOOK_URL", sink.url)
+    clean_env.setenv("NOTIFY_WEBHOOK_ALLOW_PRIVATE", "1")
+
+    result = await _send(_block())
+
+    assert result["sent"] is True and result["delivery"]["delivered"] is True and result["http_status"] == status
+
+
 async def test_webhook_unsigned_when_no_secret_is_declared(clean_env, http_sink):
     sink = http_sink([200])
     clean_env.setenv("NOTIFY_WEBHOOK_URL", sink.url)

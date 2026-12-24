@@ -33,13 +33,15 @@ def place(tmp_path, monkeypatch):
 def receiver(monkeypatch):
     """The product's own address. ``answers`` is what it gives back; ``got`` what came."""
     class Receiver:
-        got, answer, waits = [], 200, 0.0
+        got, answer, waits, moved_to = [], 200, 0.0, None
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             Receiver.got.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
             time.sleep(Receiver.waits)
             self.send_response(Receiver.answer)
+            if Receiver.moved_to:
+                self.send_header("Location", Receiver.moved_to)
             self.send_header("Content-Length", "0")
             self.end_headers()
 
@@ -146,6 +148,22 @@ def test_closed_only_when_it_was_really_sent(receiver):
     only(check(reading(9)), "told")
     first, second = receiver.got
     assert first["payload"]["alarm_id"] == second["payload"]["alarm_id"]
+
+
+@pytest.mark.parametrize("code", [301, 302, 303, 307, 308])
+def test_an_address_that_has_moved_told_nobody(receiver, code):
+    """The old address answers with a redirect: the message reached nobody, so the limit waits until it does."""
+    limit = add()
+    receiver.answer, receiver.moved_to = code, "/moved"
+    for tries in (1, 2):
+        assert f"HTTP {code}" in only(check(reading(9)), "not_sent")["why"]
+        assert len(receiver.got) == tries
+    waits = run(action="list", person_id="p1")["limits"][0]
+    assert waits["limit_id"] == limit and waits["state"] == "waiting" and "told_at" not in waits
+    assert f"HTTP {code}" in waits["last_failure"]["why"]
+    receiver.answer, receiver.moved_to = 200, None
+    only(check(reading(9)), "told")
+    assert len({got["payload"]["alarm_id"] for got in receiver.got}) == 1
 
 
 def test_with_nowhere_to_send_it_waits_and_the_outbox_stays_empty():
