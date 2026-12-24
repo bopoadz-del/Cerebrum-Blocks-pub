@@ -21,7 +21,9 @@ def leftovers(root: Path) -> list[str]:
     found = []
     for pack in sorted((root / "block_store" / "packs").glob("teaching_*")):
         field = pack.name[len("teaching_"):]
-        for rel in (f"app/blocks/{field}/manifest.yaml", f"app/blocks/{field}_kit.py", f"app/blocks/{field}_reasoning.py",
+        if any(p.is_file() and "__pycache__" not in p.parts for p in (root / "app" / "blocks" / field).rglob("*")):
+            found.append(f"app/blocks/{field}")  # a folder with only compiled files is git's leftover, not a kit
+        for rel in (f"app/blocks/{field}_kit.py", f"app/blocks/{field}_reasoning.py",
                     f"block_registry/{field}_kit", f"block_registry/{field}_reasoning"):
             if (root / rel).exists():
                 found.append(rel)
@@ -68,7 +70,9 @@ def _pack(root: Path, field: str) -> None:
     ([], None, []),
     ([], ["kb_kit", "other"], ["control_delete_gate.json:kb_kit"]),
     (["app/blocks/ka_kit.py"], [], ["app/blocks/ka_kit.py"]),
-    (["app/blocks/ka/manifest.yaml", "block_registry/kb_kit/block.json"], [], ["app/blocks/ka/manifest.yaml", "block_registry/kb_kit"]),
+    (["app/blocks/ka/manifest.yaml", "block_registry/kb_kit/block.json"], [], ["app/blocks/ka", "block_registry/kb_kit"]),
+    (["app/blocks/ka/reasoning.py"], [], ["app/blocks/ka"]),
+    (["app/blocks/ka/__pycache__/reasoning.cpython-311.pyc"], [], []),
     (["app/blocks/kc_kit.py"], ["kc_kit"], []),  # no teaching of that name: a block of its own
 ])
 def test_leftovers_sees_what_is_there_and_only_that(tmp_path, there, gated, expect):
