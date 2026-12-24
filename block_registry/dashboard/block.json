@@ -8,7 +8,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "layout",
-  "description": "",
+  "description": "Widgets and a layout for each user, kept in one file under DATA_DIR, and their data on demand. Data comes from the monitoring block; a widget with another source gets the answer no_data. There is no live stream: the page asks again. The user (user_id) said beside the input is the product's and a request cannot take another's place.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "84eb2d3edbd92c8ada753fa7721056ae23343c7133b8c9d18c58b2d6e4b49335",
@@ -72,6 +72,30 @@
       "name": "theme",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "whose layout; said beside the input it is the product's",
+      "name": "user_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "add_widget (made where not said), remove_widget, update_widget",
+      "name": "widget_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "save_layout: {widgets: [ids], columns, ...}",
+      "name": "layout",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "update_widget: what changes",
+      "name": "updates",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -85,8 +109,11 @@
     }
   ],
   "permissions": {
-    "blocks": [],
-    "filesystem": false,
+    "blocks": [
+      "auth",
+      "monitoring"
+    ],
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -155,6 +182,26 @@
       "label": "Theme",
       "name": "theme",
       "widget": "text"
+    },
+    {
+      "label": "User Id",
+      "name": "user_id",
+      "widget": "text"
+    },
+    {
+      "label": "Widget Id",
+      "name": "widget_id",
+      "widget": "text"
+    },
+    {
+      "label": "Layout",
+      "name": "layout",
+      "widget": "json"
+    },
+    {
+      "label": "Updates",
+      "name": "updates",
+      "widget": "json"
     }
   ],
   "version": "1.0.0",

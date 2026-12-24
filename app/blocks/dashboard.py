@@ -1,8 +1,8 @@
 """Dashboard Block - Real-time UI dashboard with widgets"""
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List
-import asyncio
-import json
+import uuid
 from datetime import datetime
 from app.core.http_errors import error_kind
 
@@ -14,14 +14,19 @@ class DashboardBlock(UniversalBlock):
     Features:
     - Widget registry (charts, tables, metrics)
     - User-specific layouts
-    - Real-time data streams via WebSocket simulation
-    - Aggregates from monitoring, auth, billing blocks
+    - Data from the monitoring block; other sources say no_data
     """
     name = "dashboard"
     version = "1.0.0"
     requires = ["auth", "monitoring"]
     layer = 3  # Domain layer
     tags = ["ui", "platform", "dashboard", "domain"]
+    description = (
+        "Widgets and a layout for each user, kept in one file under DATA_DIR, and their data on demand. Data comes from the monitoring block; "
+        "a widget with another source gets the answer no_data. There is no live stream: the page asks again. "
+        "The user (user_id) said beside the input is the product's and a request cannot take another's place."
+    )
+    keeps = ("widgets", "layouts")
     default_config = {
         "default_layout": "grid",
         "refresh_interval": 30,  # seconds
@@ -40,8 +45,6 @@ class DashboardBlock(UniversalBlock):
         super().__init__(hal_block, config)
         self.widgets: Dict[str, Dict] = {}  # widget_id -> widget_config
         self.layouts: Dict[str, Dict] = {}  # user_id -> layout
-        self.data_streams: Dict[str, asyncio.Task] = {}
-        self.subscribers: List[callable] = []
         
     async def _legacy_initialize(self) -> bool:
         """Initialize dashboard with widget registry"""
@@ -59,9 +62,6 @@ class DashboardBlock(UniversalBlock):
             if layouts_data.get("hit"):
                 self.layouts = layouts_data.get("value", {})
                 print(f"   Loaded {len(self.layouts)} user layouts")
-        
-        # Start background data refresh
-        asyncio.create_task(self._background_refresh())
         
         self.initialized = True
         return True
@@ -123,7 +123,8 @@ class DashboardBlock(UniversalBlock):
     
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Handle dashboard actions"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        input_data = one_call(input_data, params)
+        action = input_data.get("action")
         
         if action == "render":
             return await self._render_dashboard(input_data)
@@ -136,7 +137,7 @@ class DashboardBlock(UniversalBlock):
         elif action == "get_metrics":
             return await self._get_metrics(input_data)
         elif action == "list_widgets":
-            return {"widgets": list(self.widgets.values())}
+            return {"widgets": list(self.widgets.values()), "count": len(self.widgets)}
         elif action == "save_layout":
             return await self._save_layout(input_data)
         elif action == "get_layout":
@@ -155,8 +156,11 @@ class DashboardBlock(UniversalBlock):
         
         # Fetch live data for each widget
         widgets_with_data = []
+        absent = []
         for widget_id in layout.get("widgets", list(self.widgets.keys())):
-            if widget_id in self.widgets:
+            if widget_id not in self.widgets:
+                absent.append(widget_id)
+            else:
                 widget = self.widgets[widget_id].copy()
                 widget["data"] = await self._fetch_widget_data(widget)
                 widgets_with_data.append(widget)
@@ -164,6 +168,7 @@ class DashboardBlock(UniversalBlock):
         return {
             "layout": layout,
             "widgets": widgets_with_data,
+            "widgets_not_there": absent,
             "theme": self.config.get("theme", "light"),
             "refresh_interval": self.config.get("refresh_interval", 30),
             "generated_at": datetime.utcnow().isoformat()
@@ -174,12 +179,11 @@ class DashboardBlock(UniversalBlock):
         source = widget.get("data_source")
         
         try:
-            if source == "monitoring" and hasattr(self, 'monitoring_block'):
-                if widget["type"] == "chart" and "leaderboard" in widget["title"].lower():
-                    return await self.monitoring_block.execute({"action": "leaderboard"})
-                else:
-                    return await self.monitoring_block.execute({"action": "health_report"})
-                    
+            monitoring = self._monitoring() if source == "monitoring" else None
+            if monitoring is not None:
+                report = "leaderboard" if widget["type"] == "chart" else "health_report"
+                return await monitoring.execute({"action": report})
+
             elif source == "auth" and hasattr(self, 'auth_block'):
                 return await self.auth_block.execute({
                     "action": "get_usage",
@@ -195,10 +199,15 @@ class DashboardBlock(UniversalBlock):
         
         return {"status": "no_data", "source": source}
     
+    def _monitoring(self):
+        return getattr(self, "monitoring_block", None) or self.resolve_block("monitoring")
+
     async def _add_widget(self, data: Dict) -> Dict:
         """Add custom widget to dashboard"""
-        widget_id = data.get("widget_id", f"custom_{len(self.widgets)}")
-        
+        widget_id = data.get("widget_id") or f"custom_{uuid.uuid4().hex[:8]}"
+        if widget_id in self.widgets:
+            return {"error": f"widget {widget_id} is there already; use update_widget"}
+
         if len(self.widgets) >= self.config.get("max_widgets", 20):
             return {"error": "Maximum widgets reached"}
         
@@ -229,7 +238,9 @@ class DashboardBlock(UniversalBlock):
         if widget_id not in self.widgets:
             return {"error": "Widget not found"}
         
-        updates = data.get("updates", {})
+        updates = data.get("updates")
+        if not isinstance(updates, dict) or not updates or updates.get("id", widget_id) != widget_id:
+            return {"error": "updates must be an object with what changes; the id does not"}
         self.widgets[widget_id].update(updates)
         
         return {"updated": True, "widget_id": widget_id}
@@ -238,11 +249,12 @@ class DashboardBlock(UniversalBlock):
         """Get aggregated metrics from monitoring"""
         metrics = {}
         
-        if hasattr(self, 'monitoring_block'):
-            metrics["providers"] = await self.monitoring_block.execute({
+        monitoring = self._monitoring()
+        if monitoring is not None:
+            metrics["providers"] = await monitoring.execute({
                 "action": "leaderboard"
             })
-            metrics["health"] = await self.monitoring_block.execute({
+            metrics["health"] = await monitoring.execute({
                 "action": "health_report"
             })
         
@@ -260,8 +272,10 @@ class DashboardBlock(UniversalBlock):
     async def _save_layout(self, data: Dict) -> Dict:
         """Save user-specific layout"""
         user_id = data.get("user_id", "default")
-        layout = data.get("layout", {})
-        
+        layout = data.get("layout")
+        if not isinstance(layout, dict) or not layout:
+            return {"error": "layout must be an object; nothing was saved"}
+
         self.layouts[user_id] = {
             **layout,
             "saved_at": datetime.utcnow().isoformat()
@@ -291,51 +305,29 @@ class DashboardBlock(UniversalBlock):
         return {
             "name": "default",
             "type": self.config.get("default_layout", "grid"),
-            "widgets": list(self.widgets.keys())[:6],  # First 6 widgets
+            "widgets": list(self.widgets.keys()),
             "columns": 4,
             "row_height": 100
         }
     
     async def _subscribe_stream(self, data: Dict) -> Dict:
-        """Subscribe to real-time dashboard updates"""
-        callback = data.get("callback")
-        if callback:
-            self.subscribers.append(callback)
-        return {"subscribed": True, "subscribers": len(self.subscribers)}
-    
+        """There is no stream, and the answer says so."""
+        return {"error": f"there is no live stream; ask render again, every {self.config.get('refresh_interval', 30)} seconds for example"}
+
     async def _get_snapshot(self, data: Dict) -> Dict:
         """Get full dashboard snapshot for export"""
+        user_id = data.get("user_id")
         return {
             "widgets": self.widgets,
-            "layouts": self.layouts,
-            "config": self.config,
+            "layouts": self.layouts if user_id is None else {k: v for k, v in self.layouts.items() if k == user_id},
+            "config": {name: self.config.get(name) for name in self.default_config},
             "generated_at": datetime.utcnow().isoformat()
         }
-    
-    async def _background_refresh(self):
-        """Background task to refresh data periodically"""
-        while True:
-            try:
-                await asyncio.sleep(self.config.get("refresh_interval", 30))
-                
-                # Notify subscribers of refresh
-                for subscriber in self.subscribers[:]:
-                    try:
-                        if asyncio.iscoroutinefunction(subscriber):
-                            asyncio.create_task(subscriber({"type": "refresh"}))
-                    except Exception:
-                        self.subscribers.remove(subscriber)
-                        
-            except asyncio.CancelledError:
-                break
-            except Exception as e:
-                print(f"Dashboard refresh error: {e}")
     
     def health(self) -> Dict:
         """Dashboard health status"""
         h = {"name": self.name, "version": self.version}
         h["widgets"] = len(self.widgets)
         h["layouts"] = len(self.layouts)
-        h["subscribers"] = len(self.subscribers)
         h["theme"] = self.config.get("theme", "light")
         return h
