@@ -162,3 +162,16 @@ def test_callers_in_many_threads_lose_nothing(tmp_path, monkeypatch, threads, ca
 @pytest.mark.parametrize("name", ["api_key", "client_secret", "access_token"])
 def test_an_answer_does_not_repeat_a_secret(name):
     assert "s3cret-value" not in str(say(Jobs(), {}, action="list", **{name: "s3cret-value"})["metadata"])
+
+
+@pytest.mark.parametrize("inside,beside,name", [
+    ({"figures": {"quantity": 10}}, {"figures": {"rate": 100}}, None),
+    ({"figures": {"quantity": 10, "rate": 1}}, {"figures": {"rate": 100}}, "figures.rate"),
+    ({"limits": {"high": {"max": 9}}}, {"limits": {"high": {"max": 4}}}, "limits.high.max"),
+])
+def test_in_a_group_each_field_is_looked_at_by_itself(inside, beside, name):
+    answer = say(Jobs(), inside, action="list", **beside)
+    if name is None:
+        assert answer["result"]["saw"]["figures"] == {"quantity": 10, "rate": 100}
+    else:
+        assert answer["status"] == "error" and name in answer["result"]["error"]

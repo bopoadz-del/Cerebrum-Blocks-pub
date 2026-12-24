@@ -54,10 +54,10 @@ def _use(tmp_path, name, *calls):
 
 
 @pytest.mark.parametrize("name,calls,right", [
-    ("bim_extractor", [{"input": str(OFFICE)}, {"input": {"file_path": str(OFFICE), "run_clash_detection": False}}, {}], lambda o: [x.get("element_count") for x in o] == [27, 27, None] and "No file_path" in o[2]["error"]),
-    ("bim", [{"action": "parse_ifc", "file_path": str(OFFICE)}, {"input": str(OFFICE), "action": "get_elements", "element_type": "IfcDoor"}, {"input": 7, "action": "parse_ifc"}], lambda o: (o[0]["count"], o[1]["count"], o[2]["status"]) == (27, 2, "error")),
+    ("bim_extractor", [{"file_path": str(OFFICE)}, {"input": {"run_clash_detection": False}, "file_path": str(OFFICE)}, {}], lambda o: [x.get("element_count") for x in o] == [27, 27, None] and "No file_path" in o[2]["error"]),
+    ("bim", [{"action": "parse_ifc", "file_path": str(OFFICE)}, {"file_path": str(OFFICE), "action": "get_elements", "element_type": "IfcDoor"}, {"input": 7, "action": "parse_ifc"}], lambda o: (o[0]["count"], o[1]["count"], o[2]["status"]) == (27, 2, "error")),
     ("vdc_clash_detection", [{"elements": [WALL, DUCT]}, {"input": json.dumps({"elements": [WALL, DUCT]})}, {"input": 5}], lambda o: [len(x.get("clashes", [])) for x in o] == [1, 1, 0] and o[2]["status"] == "error"),
-    ("vdc_bcf_export", [{"clashes": [CLASH], "output_path": "a.bcfzip"}, {"input": {"clashes": [CLASH], "output_path": "b.bcfzip"}}, {}], lambda o: [x["status"] for x in o] == ["ok", "ok", "error"]),
+    ("vdc_bcf_export", [{"clashes": [CLASH], "output_path": "a.bcfzip", "overwrite": True}, {"input": {"clashes": [CLASH]}, "output_path": "b.bcfzip", "overwrite": True}, {}], lambda o: [x["status"] for x in o] == ["ok", "ok", "error"]),
 ])
 def test_a_block_runs_from_the_files_its_card_names(tmp_path, name, calls, right):
     if name.startswith("bim"):
