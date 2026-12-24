@@ -209,25 +209,27 @@ def test_load_order_falls_back_when_order_yaml_is_unreadable(tmp_path):
 def test_severity_mm_for_a_clash_with_measured_penetration():
     """A hard clash WITH a measured penetration volume must scale to a
     millimetre-comparable severity so it can be ranked against a clearance
-    shortfall on the same axis -- the module's own formula is
-    ``volume_m3 * 1e9 ** (1/3)``, i.e. a flat x1000 scaling of the volume."""
+    shortfall on the same axis: the edge of the cube of that volume."""
     finding = F("A", "B", kind="clash", penetration_volume_m3=1.0)
     assert _severity_mm(finding) == pytest.approx(1000.0, abs=1e-6)
 
     smaller = F("A", "B", kind="clash", penetration_volume_m3=1e-3)
-    assert _severity_mm(smaller) == pytest.approx(1.0, abs=1e-9)
+    assert _severity_mm(smaller) == pytest.approx(100.0, abs=1e-6)
 
 
 def test_severity_mm_for_a_clash_without_a_measured_penetration():
     """Contact proven by surface intersection alone (no volume, e.g.
-    non-watertight source geometry) must still get a real, comparable
-    severity number -- not zero, which would rank it below a trivial
-    clearance nick."""
+    non-watertight source geometry) has no depth to state: no number is made
+    up for it, and it still ranks before a trivial clearance nick."""
     finding = F("A", "B", kind="clash", penetration_volume_m3=None)
-    assert _severity_mm(finding) == 1000.0
+    assert _severity_mm(finding) is None
 
     finding_zero_pen = F("A", "B", kind="clash", penetration_volume_m3=0.0)
-    assert _severity_mm(finding_zero_pen) == 1000.0
+    assert _severity_mm(finding_zero_pen) is None
+
+    els = {k: E(k, "ventilation" if k in "AC" else "electrical") for k in "ABCD"}
+    nick = F("C", "D", kind="clearance", distance_m=0.095, required_clearance_m=0.1, penetration_volume_m3=None)
+    assert [q.element_a for q in triage([nick, finding], els).queue] == ["A", "C"]
 
 
 def test_severity_mm_for_a_clearance_shortfall():
@@ -325,3 +327,4 @@ def test_triage_skips_clear_and_unjudged_findings():
     assert r.queue == []
     assert r.dropped_workflow == 0
     assert r.deduped == 0
+    assert (r.clear, r.unjudged) == (1, ["A::B"]), "left out of the queue, and told"

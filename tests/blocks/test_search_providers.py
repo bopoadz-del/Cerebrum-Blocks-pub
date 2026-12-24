@@ -164,13 +164,14 @@ async def test_serper_rows_are_normalised_with_a_derived_display_url(monkeypatch
     assert second["display_url"] == "ice.org.uk"
 
 
-async def test_num_results_is_capped_at_twenty(monkeypatch):
+async def test_more_results_than_the_most_are_refused_not_cut(monkeypatch):
     transport = _SerperTransport().install(monkeypatch)
     monkeypatch.setenv("SERPER_API_KEY", "serper-key-42")
 
-    await SearchBlock().process("anything", {"num_results": 500})
+    out = await SearchBlock().process("anything", {"num_results": 500})
 
-    assert transport.calls[0]["json"]["num"] == 20
+    assert out["status"] == "error" and "from 1 to 20" in out["error"]
+    assert not transport.calls
 
 
 async def test_serper_rows_are_truncated_to_the_requested_count(monkeypatch):

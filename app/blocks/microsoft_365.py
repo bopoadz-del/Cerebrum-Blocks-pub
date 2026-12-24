@@ -2,31 +2,45 @@
 Microsoft 365 Integration Module
 Handles Teams, Outlook, SharePoint, and OneDrive integration.
 """
+import json
 import os
 import requests
+from urllib.parse import quote
 
 # Ported (real) from Cerebrum backend/app/integrations/microsoft_365.py.
-# The SQLAlchemy Microsoft365Connection is not ported: connections are held
-# in-process as pydantic records with the same field names. The service's
-# Graph request-building, token refresh, and typed request/response models
-# are carried verbatim. Unconfigured calls fail closed (structured refusal)
-# before any network request.
-from datetime import datetime
+# The SQLAlchemy Microsoft365Connection is not ported: connections are kept
+# as records with the same field names in this block's own file. Their tokens
+# are written there only encrypted, with DATA_ENCRYPTION_KEY; without that key
+# they stay in this object's memory, the answer says so, and the product gives
+# the token again beside a later call. Unconfigured calls fail closed
+# (structured refusal) before any network request.
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Dict, Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 from pydantic import BaseModel, Field
 
+from app.core.file_crypto import decrypt_bytes, encrypt_bytes, encryption_enabled
+from app.core.kept import place
 from app.core.universal_base import UniversalBlock
 
 
 MICROSOFT_GRAPH_BASE_URL = "https://graph.microsoft.com/v1.0"
+TIMEOUT_SECONDS = 20
+
+
+def _part(value: Any, name: str) -> str:
+    """One part of an address. An id or a file name of a request never leads to another place of the account."""
+    text = str(value or "").strip()
+    if not text or text in (".", ".."):
+        raise ValueError(f"{name} is required")
+    return quote(text, safe="")
 
 
 class Microsoft365Connection(BaseModel):
-    """Microsoft 365 connection record (in-process pydantic record).
+    """Microsoft 365 connection record.
 
     Field names and semantics match the donor's SQLAlchemy model; the
-    database session is replaced by an in-process store (see the block
+    database session is replaced by the block's own file (see the block
     facade below). A missing/invalid credential degrades to a structured
     refusal, never to fabricated Graph data.
     """
@@ -95,8 +109,7 @@ class Microsoft365Service:
         "https://graph.microsoft.com/User.Read"
     ]
     
-    def __init__(self, db_session, client_id: str, client_secret: str):
-        self.db = db_session
+    def __init__(self, client_id: str, client_secret: str):
         self.client_id = client_id
         self.client_secret = client_secret
     
@@ -118,18 +131,16 @@ class Microsoft365Service:
             "grant_type": "refresh_token"
         }
         
-        response = requests.post(url, data=data)
+        response = requests.post(url, data=data, timeout=TIMEOUT_SECONDS)
         response.raise_for_status()
         
         token_data = response.json()
         
         connection.access_token = token_data["access_token"]
-        connection.token_expires_at = datetime.utcnow().timestamp() + token_data["expires_in"]
+        connection.token_expires_at = datetime.utcnow() + timedelta(seconds=int(token_data["expires_in"]))
         
         if "refresh_token" in token_data:
             connection.refresh_token = token_data["refresh_token"]
-        
-        self.db.commit()
         
         return connection.access_token
     
@@ -142,7 +153,7 @@ class Microsoft365Service:
     ) -> Dict[str, Any]:
         """Make authenticated request to Microsoft Graph API."""
         # Check token expiration
-        if datetime.utcnow() >= connection.token_expires_at:
+        if not _token_usable(connection, datetime.utcnow()):
             access_token = self._refresh_token(connection)
         else:
             access_token = connection.access_token
@@ -151,13 +162,13 @@ class Microsoft365Service:
         headers = self._get_headers(access_token)
         
         if method == "GET":
-            response = requests.get(url, headers=headers)
+            response = requests.get(url, headers=headers, timeout=TIMEOUT_SECONDS)
         elif method == "POST":
-            response = requests.post(url, headers=headers, json=data)
+            response = requests.post(url, headers=headers, json=data, timeout=TIMEOUT_SECONDS)
         elif method == "PATCH":
-            response = requests.patch(url, headers=headers, json=data)
+            response = requests.patch(url, headers=headers, json=data, timeout=TIMEOUT_SECONDS)
         elif method == "DELETE":
-            response = requests.delete(url, headers=headers)
+            response = requests.delete(url, headers=headers, timeout=TIMEOUT_SECONDS)
         else:
             raise ValueError(f"Unsupported HTTP method: {method}")
         
@@ -202,7 +213,7 @@ class Microsoft365Service:
         message: str
     ) -> Dict[str, Any]:
         """Send a message to a Teams channel."""
-        endpoint = f"/teams/{connection.settings.get('team_id')}/channels/{channel_id}/messages"
+        endpoint = f"/teams/{connection.settings.get('team_id')}/channels/{_part(channel_id, 'channel_id')}/messages"
         
         data = {
             "body": {
@@ -223,7 +234,7 @@ class Microsoft365Service:
         drive_id = connection.settings.get("drive_id")
         
         if request.parent_folder_id:
-            endpoint = f"/sites/{site_id}/drives/{drive_id}/items/{request.parent_folder_id}/children"
+            endpoint = f"/sites/{site_id}/drives/{drive_id}/items/{_part(request.parent_folder_id, 'parent_folder_id')}/children"
         else:
             endpoint = f"/sites/{site_id}/drives/{drive_id}/root/children"
         
@@ -246,10 +257,10 @@ class Microsoft365Service:
         site_id = connection.settings.get("site_id")
         drive_id = connection.settings.get("drive_id")
         
-        endpoint = f"/sites/{site_id}/drives/{drive_id}/items/{folder_id}:/{file_name}:/content"
+        endpoint = f"/sites/{site_id}/drives/{drive_id}/items/{_part(folder_id, 'folder_id')}:/{_part(file_name, 'file_name')}:/content"
         
         access_token = connection.access_token
-        if datetime.utcnow() >= connection.token_expires_at:
+        if not _token_usable(connection, datetime.utcnow()):
             access_token = self._refresh_token(connection)
         
         url = f"{MICROSOFT_GRAPH_BASE_URL}{endpoint}"
@@ -258,7 +269,7 @@ class Microsoft365Service:
             "Content-Type": "application/octet-stream"
         }
         
-        response = requests.put(url, headers=headers, data=file_content)
+        response = requests.put(url, headers=headers, data=file_content, timeout=TIMEOUT_SECONDS)
         response.raise_for_status()
         return response.json()
     
@@ -318,11 +329,13 @@ class Microsoft365Service:
         project_name: str
     ) -> Dict[str, Any]:
         """Create Teams channel for a project."""
+        if not project_name.strip() or len(project_name) > 50:
+            raise ValueError(f"a Teams channel name has 1 to 50 characters; this one has {len(project_name)}")
         team_id = connection.settings.get("team_id")
         endpoint = f"/teams/{team_id}/channels"
         
         data = {
-            "displayName": project_name[:50],  # Teams limit
+            "displayName": project_name,
             "description": f"Project channel for {project_name}",
             "membershipType": "standard"
         }
@@ -361,22 +374,6 @@ class Microsoft365Service:
 # ---------------------------------------------------------------------------
 
 
-class _ConnStore:
-    """Minimal in-process stand-in for the donor's SQLAlchemy session."""
-
-    def __init__(self):
-        self.connections: Dict[str, Microsoft365Connection] = {}
-
-    def add(self, obj):
-        self.connections[str(obj.id)] = obj
-
-    def commit(self):
-        return {"persisted": False, "note": "in-process store — nothing to commit"}
-
-    def refresh(self, obj):
-        return obj
-
-
 def _envelope(status, result=None, error=None, detail=None):
     return {"block_id": "microsoft_365", "status": status, "result": result, "error": error, "detail": detail}
 
@@ -384,9 +381,12 @@ def _envelope(status, result=None, error=None, detail=None):
 def _token_usable(connection: Microsoft365Connection, now: datetime) -> bool:
     if connection.access_token is None:
         return False
-    if connection.token_expires_at is None:
+    ends = connection.token_expires_at
+    if ends is None:
         return True
-    return now < connection.token_expires_at
+    if ends.tzinfo is not None:
+        ends = ends.astimezone(timezone.utc).replace(tzinfo=None)
+    return now < ends
 
 
 class Microsoft365Block(UniversalBlock):
@@ -397,9 +397,10 @@ class Microsoft365Block(UniversalBlock):
     description = (
         "real: Microsoft 365 Graph integration (Teams meetings/messages, "
         "SharePoint folders/files, Outlook calendar events) ported from "
-        "Cerebrum backend/app/integrations/microsoft_365.py. The donor's "
-        "SQLAlchemy connection model is held in-process instead; requests go "
-        "to graph.microsoft.com only when a connection carries a usable token. "
+        "Cerebrum backend/app/integrations/microsoft_365.py. Connections are "
+        "kept from call to call; their tokens only encrypted, with "
+        "DATA_ENCRYPTION_KEY, and otherwise given again beside each call. "
+        "Requests go to graph.microsoft.com only with a usable token. "
         "Unconfigured calls fail closed with a structured refusal."
     )
     layer = 3
@@ -407,6 +408,10 @@ class Microsoft365Block(UniversalBlock):
     requires = []
 
     default_config = {}
+    keeps = ("_connections",)
+    CALLS = ("create_teams_meeting", "send_teams_message", "create_sharepoint_folder", "upload_sharepoint_file", "create_outlook_event",
+             "get_user_profile", "get_teams_channels", "sync_project_to_teams", "send_project_notification")
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "create_connection", "organization_id": "tenant-guid", "access_token": "...", "token_expires_at": "2026-12-31T00:00:00", "settings": {"team_id": "t", "site_id": "s", "drive_id": "d"}}', "multiline": True},
@@ -415,9 +420,9 @@ class Microsoft365Block(UniversalBlock):
 
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block=hal_block, config=config)
-        self._store = _ConnStore()
+        self._connections: Dict[str, Dict[str, Any]] = {}
+        self._tokens: Dict[str, Dict[str, Any]] = {}  # of this object alone: never written
         self._service = Microsoft365Service(
-            self._store,
             os.getenv("MICROSOFT365_CLIENT_ID", ""),
             os.getenv("MICROSOFT365_CLIENT_SECRET", ""),
         )
@@ -427,46 +432,55 @@ class Microsoft365Block(UniversalBlock):
         action = str(payload.get("action", "status")).lower()
         try:
             if action == "status":
-                return _envelope("ok", {"service": "microsoft_365", "scopes": Microsoft365Service.SCOPES, "connections": len(self._store.connections)})
+                return _envelope("ok", {"service": "microsoft_365", "scopes": Microsoft365Service.SCOPES, "connections": len(self._connections)})
             if action == "create_connection":
                 return self._create_connection(payload)
             if action == "get_connection":
                 return self._get_connection(payload)
             conn = self._resolve(payload)
+            before = conn.access_token if conn else None
             if conn is None:
                 return _envelope("error", error="connection not found", detail={"action": action})
             if not conn.is_active:
                 return _envelope("refused", error="connection is inactive", detail={"connection_id": conn.id})
-            if action == "create_teams_meeting":
-                return self._call(action, conn, payload)
-            if action == "send_teams_message":
-                return self._call(action, conn, payload)
-            if action == "create_sharepoint_folder":
-                return self._call(action, conn, payload)
-            if action == "upload_sharepoint_file":
-                return self._call(action, conn, payload)
-            if action == "create_outlook_event":
-                return self._call(action, conn, payload)
-            if action == "get_user_profile":
-                return self._call(action, conn, payload)
-            if action == "get_teams_channels":
-                return self._call(action, conn, payload)
-            if action == "sync_project_to_teams":
-                return self._call(action, conn, payload)
-            if action == "send_project_notification":
-                return self._call(action, conn, payload)
+            if action in self.CALLS:
+                answer = self._call(action, conn, payload)
+                if conn.access_token != before:  # refreshed on the way
+                    self._save(conn)
+                return answer
             return _envelope("error", error=f"unknown action: {action}", detail={"known": ["status", "create_connection", "get_connection", "create_teams_meeting", "send_teams_message", "create_sharepoint_folder", "upload_sharepoint_file", "create_outlook_event", "get_user_profile", "get_teams_channels", "sync_project_to_teams", "send_project_notification"]})
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        # the shared base reads and writes what is kept; this block's consumers read its own envelope
+        answer = (await super().execute(input_data, params))["result"]
+        if "block_id" not in answer:
+            return _envelope("error", error=answer["error"])
+        if "kept" in answer and isinstance(answer["result"], dict):
+            answer["result"] = {**answer["result"], "kept": answer["kept"]}
+        return answer
 
     # -- internals ---------------------------------------------------------
 
+    def _save(self, conn: Microsoft365Connection) -> None:
+        said = conn.model_dump(mode="json")
+        tokens = {name: said.pop(name) for name in ("access_token", "refresh_token")}
+        self._tokens[conn.id] = tokens
+        sealed = encryption_enabled() and any(tokens.values())
+        self._connections[conn.id] = {**said, "sealed": encrypt_bytes(json.dumps(tokens).encode()).decode() if sealed else None}
+
+    def _shown(self, conn: Microsoft365Connection) -> Dict[str, Any]:
+        """The connection without its tokens: whether they are there, and whether a later call will find them."""
+        said = conn.model_dump(mode="json", exclude={"access_token", "refresh_token"})
+        said.update(has_access_token=bool(conn.access_token), has_refresh_token=bool(conn.refresh_token))
+        if (conn.access_token or conn.refresh_token) and place(self) and not self._connections[conn.id].get("sealed"):
+            said["tokens_kept"] = "no: DATA_ENCRYPTION_KEY is not set; give access_token beside each later call"
+        return said
+
     def _create_connection(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        conn_id = str(payload.get("connection_id") or payload.get("id") or f"conn-{len(self._store.connections) + 1}")
-        if conn_id in self._store.connections:
+        conn_id = str(payload.get("connection_id") or payload.get("id") or f"conn-{uuid4().hex[:12]}")
+        if conn_id in self._connections:
             return _envelope("error", error="connection id already exists", detail={"connection_id": conn_id})
         try:
             conn = Microsoft365Connection(
@@ -485,18 +499,27 @@ class Microsoft365Block(UniversalBlock):
             )
         except Exception as exc:
             return _envelope("error", error=f"invalid connection payload: {exc}", detail={"type": type(exc).__name__})
-        self._store.add(conn)
-        return _envelope("ok", {"connection": conn.model_dump(mode="json")})
+        self._save(conn)
+        return _envelope("ok", {"connection": self._shown(conn)})
 
     def _get_connection(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        conn = self._store.connections.get(str(payload.get("connection_id", "")))
+        conn = self._resolve(payload)
         if conn is None:
             return _envelope("error", error="connection not found", detail={"connection_id": payload.get("connection_id")})
-        return _envelope("ok", {"connection": conn.model_dump(mode="json")})
+        return _envelope("ok", {"connection": self._shown(conn)})
 
     def _resolve(self, payload: Dict[str, Any]) -> Optional[Microsoft365Connection]:
-        conn_id = str(payload.get("connection_id", ""))
-        return self._store.connections.get(conn_id)
+        """The connection, unless the call says a tenant, organization or project that is not its own."""
+        said = self._connections.get(str(payload.get("connection_id", "")))
+        if said is None or any(payload.get(name) and str(payload[name]) != str(said.get(name)) for name in ("tenant_id", "organization_id", "project_id")
+                               if not (name == "project_id" and payload.get("action") == "sync_project_to_teams")):
+            return None
+        sealed = said.get("sealed")
+        tokens = json.loads(decrypt_bytes(sealed.encode())) if sealed else self._tokens.get(said["id"], {})
+        given = {name: payload[name] for name in ("access_token", "token_expires_at") if payload.get(name)}
+        if "access_token" in given and "token_expires_at" not in given:
+            given["token_expires_at"] = None
+        return Microsoft365Connection(**{**{k: v for k, v in said.items() if k != "sealed"}, **tokens, **given})
 
     def _call(self, action: str, conn: Microsoft365Connection, payload: Dict[str, Any]) -> Dict[str, Any]:
         # Fail-closed credential gate: refuse before any network request when
