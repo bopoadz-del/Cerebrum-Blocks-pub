@@ -7,13 +7,14 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Reads IFC models. parse_ifc: every element with its properties and counts by category. get_elements: the elements of one type, by property. spatial_query: the elements whose box meets a box given in metres. compare_versions: every element type of two versions, and the elements added, removed and renamed, by their IFC id. index_folder: the BIM files of a folder and what each model holds. process_pdf hands a PDF drawing to the drawing_qto block. It runs on the code of the bim_extractor block, and of drawing_qto for process_pdf: take their folders and keep them beside this one. A DWG is refused: export IFC. Not looked for: changes of shape or quantity between versions. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Reads IFC models. parse_ifc: every element with its properties and counts by category. get_elements: the elements of one type, by property. spatial_query: the elements whose box meets a box given in metres. compare_versions: every element type of two versions, and the elements added, removed and renamed, by their IFC id. index_folder: the BIM files of a folder and what each model holds. process_pdf hands a PDF drawing to the drawing_qto block. It runs on the code of the bim_extractor block, and of drawing_qto for process_pdf: take their folders and keep them beside this one. A model that is cut short or damaged is refused before anything is counted: each entity is written as the format has it, there once, names only entities that are there and of a type its schema allows, and stands on none but others. An entity that is lost whole and that no other names leaves no more trace than a number that is not there, which many programs leave too: file_numbering says how many. A DWG is refused: export IFC. Not looked for: changes of shape or quantity between versions. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "f7c9dbc0352e50fc2979791ede4660dae54c3490f1710a346ae077b410282ed4",
-    "block.json": "39520f81764f0fd952f1ef577f61d4b3734cff59aefc36fee1b01abfc599bd8e",
+    "block.json": "4cbc530ccf6ec3237cb2ff63d25540dc5d93bca0930cdd5ca486a7ded445cd4f",
     "block.py": "8f65e764f6e1aaf9144200aeebece448ad7739e6e80c1c2d7c75b7ff75e42fbc",
+    "certificate.json": "18bec07834180da6017997e967eb64e16f8e0c04077e0c58ebc4c84456c1161f",
     "ifcmodels/__init__.py": "79a1cc230602079926db55afe0df50b0c72bab4d9f6f9d24ee282401fabf37e6",
-    "ifcmodels/models.py": "daf8f07b7efcfef6123054fbd204e3de53f9ad9d6735de36aff7382e47f86517",
+    "ifcmodels/models.py": "3bad81dd34fbfeac80540f060b3d825e721704cd3d87f6a5f7db03ca4283d2ee",
     "ifcmodels/needs.py": "63e28b4abbc382b16be09f35c301a54407592cd6313e8ebade87804f4063dae7",
     "requirements.txt": "f3268ad7e9e07a1fee41ab8004c9c46d131697f0b8d2ee6f6905f3b248dc11fc"
   },
@@ -144,7 +145,7 @@
     "bim_extractor",
     "drawing_qto"
   ],
-  "signature": "yE6t9PP3oMawkUHg5OWb2iExcgZAlqmmJWo00CfFN49pEQe1tycFUSxxhq0aKr5RULg8W3FaeJ94LfUSWouLAQ==",
+  "signature": "3chnBo/+VqKrEf3VvXd0yxnNmegxjnUMpX4dAGjmkP4nOI0TRgvBiYnHue9wrhgJpSxPvyDMddX1jXwarp/ZCA==",
   "tags": [
     "construction",
     "bim",

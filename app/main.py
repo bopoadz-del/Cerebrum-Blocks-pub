@@ -56,7 +56,6 @@ from app.routers import (
     metrics as metrics_router,
     monitoring,
     registry,
-    skills,
     static,
     store,
     upload,
@@ -237,7 +236,6 @@ app.include_router(capture.router)
 app.include_router(agent_swarm.router)
 app.include_router(workflow.router)
 app.include_router(knowledge.router)
-app.include_router(skills.router)
 app.include_router(notification.router)
 app.include_router(store.router)
 app.include_router(registry.router)

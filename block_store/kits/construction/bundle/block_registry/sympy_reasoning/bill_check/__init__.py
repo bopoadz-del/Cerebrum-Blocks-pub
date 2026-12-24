@@ -52,6 +52,40 @@ def _rounded(value: Fraction, places: int) -> float:
     return float(Fraction(-whole if value < 0 else whole, 10 ** places))
 
 
+#: ISO 4217: the currencies whose amounts have not two decimals. The Store's app/core/money_steps.py holds the same table.
+_DECIMALS = {code: places for places, codes in {
+    0: "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF",
+    3: "BHD IQD JOD KWD LYD OMR TND",
+    4: "CLF UYW",
+}.items() for code in codes.split()}
+
+
+def _decimals(currency: Any) -> int:
+    """How many decimals an amount has; two in a currency that is not named, or not in the table."""
+    return _DECIMALS.get(str(currency or "").strip().upper(), 2)
+
+
+def _state_impacts(variances: List[Dict]) -> Tuple[List[Dict], List[str], str]:
+    """Each exact cost impact rounded where it stands, to the decimals of its own currency. Gives the impacts, the largest
+    first, a note for each that is less than its money goes, and how they were rounded."""
+    worth = [(v, v["cost_impact"]) for v in variances if v["cost_impact"] is not None]
+    rounded: Dict[str, int] = {}
+    notes: List[str] = []
+    for v, exact in worth:
+        name, places = str(v["currency"]).strip().upper(), _decimals(v["currency"])
+        v["cost_impact"] = _rounded(exact, places)
+        rounded[name or "no currency named"] = places
+        if exact and not v["cost_impact"]:
+            notes.append(f"{v['item_key']} (item {', '.join(map(str, v['item_numbers']))}): its cost impact of {float(exact):.6g} is less than "
+                         f"{name or 'an amount without a currency'} is stated in ({places} decimals), so it is given as 0")
+    impacts = [
+        {"item_key": v["item_key"], "source": v["source"], "cost_impact": v["cost_impact"], "currency": v["currency"],
+         "direction": "over" if exact > 0 else "under", "severity": v["severity"]}
+        for v, exact in sorted(worth, key=lambda pair: abs(pair[1]), reverse=True) if exact
+    ]
+    return impacts, notes, "; ".join(f"{name}: {places} decimals" for name, places in sorted(rounded.items()))
+
+
 def _shown(value: float) -> str:
     """A figure in a sentence, with every digit it has: 1,234,567.5."""
     whole, point, part = f"{value:,.6f}".rstrip("0").partition(".")
@@ -239,26 +273,24 @@ def _compare(data: Dict, params: Dict) -> Dict:
     costs.sort(key=lambda v: abs(v["variance_pct"]), reverse=True)
     quantities.sort(key=lambda v: abs(v["variance_pct"]), reverse=True)
     variances = costs + quantities
-    impacts = [
-        {"item_key": v["item_key"], "source": v["source"], "cost_impact": v["cost_impact"], "currency": v["currency"],
-         "direction": "over" if v["cost_impact"] > 0 else "under", "severity": v["severity"]}
-        for v in variances if v["cost_impact"]
-    ]
+    impacts, too_small, rounding = _state_impacts(variances)
+    notes = two_prices + too_small
     return {
         "status": "success",
         "recommendations": _recommend_on_cost(costs, data.get("spec_data"), drawings) + _recommend_on_quantity(quantities),
         "variances": variances,
-        "cost_impacts": sorted(impacts, key=lambda i: abs(i["cost_impact"]), reverse=True),
+        "cost_impacts": impacts,
         "items_analyzed": len(items),
         "items_compared": len({n for v in variances for n in v["item_numbers"]}),
         "not_compared": not_compared,
         **({"not_used": {where: sorted(names) for where, names in unread.items() if names}} if any(unread.values()) else {}),
-        **({"notes": two_prices} if two_prices else {}),
+        **({"notes": notes} if notes else {}),
         "high_variance_count": sum(1 for v in variances if v["severity"] in ("high", "critical")),
         "formulas": {
             **{name: str(expr) for name, expr in _symbolic().items()},
             "quantity_variance_pct": "(drawing - bill)/bill*100",
             "quantity_cost_impact": "(drawing - bill)*rate",
+            **({"cost_impact_rounding": f"half up on the exact figure, to the decimals of the currency ({rounding})"} if rounding else {}),
             "severity": (f"medium over {float(threshold):g}%, high over {float(threshold * 2):g}%; "
                          "one step up when the z-score is past 2"),
         },
@@ -316,7 +348,7 @@ def _cost_variance(item: Dict, place: int, key: str, benchmark: Any, threshold: 
         "item_number": place, "item_numbers": [place], "actual_cost": float(actual), "benchmark_avg": float(average),
         "variance_pct": _rounded(pct, 2), "z_score": None if z is None else _rounded(z, 3),
         "severity": _severity(pct, threshold, z), "quantity": None if quantity is None else float(quantity),
-        "cost_impact": None if impact is None else _rounded(impact, 2),
+        "cost_impact": impact,
         "unit": item.get("unit") or benchmark.get("unit") or "", "currency": item.get("currency") or benchmark.get("currency") or "",
     }, "" if quantity is not None else "no quantity is given, so the cost variance has no cost impact"
 
@@ -353,7 +385,7 @@ def _quantity_variance(lines: List[Tuple[int, str, Dict]], drawing: Any, thresho
         "boq_quantity": float(total), "drawing_quantity": float(shown), "qty_diff": float(shown - total),
         "variance_pct": _rounded(pct, 2), "severity": _severity(pct, threshold), "quantity": float(total),
         "rate": None if rate is None else float(rate),
-        "cost_impact": None if rate is None else _rounded((shown - total) * rate, 2),
+        "cost_impact": None if rate is None else (shown - total) * rate,
         "unit": next((str(d["unit"]) for d in [*(i for *_, i in lines), drawing] if isinstance(d, dict) and d.get("unit")), ""),
         "currency": next((str(i["currency"]) for *_, i in lines if i.get("currency")), "") if one_price else "",
     }, reason

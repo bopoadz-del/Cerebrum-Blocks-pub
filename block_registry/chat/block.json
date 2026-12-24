@@ -8,12 +8,12 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "conversation",
-  "description": "AI chat completions with Kimi (Moonshot). With no key or no reachable model there is no answer and the block says so. The program's system prompt, given beside the input, holds: a request that gives another is refused. An answer cut at the length limit carries truncated: true, the model's finish_reason and a warning.",
+  "description": "AI chat completions \u2014 Kimi (Moonshot) primary, template fallback. With use_rag and a project_id the model reads the project's passages found by meaning and by words, and the answer says which of the two were searched",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "d80e57db544d7a262449a620df63d6607802a5f66993d5f8f771a7800e57a0a5",
+    "block.json": "0f77478bf1378c8e9c55dd32cca5dd629718f50f7b1d7ec9b45d89e9be9264b4",
     "block.py": "4ad716ecf46565771a0554fdbb1ea9e1c90af31b591762f66fcdcfdf0e57b38c",
-    "certificate.json": "b0b06d55d829bd8777c7cdfcd00bd2cf480a7b549d9dfc7a3dc18b7fb12ffa96"
+    "certificate.json": "dbb3049f5799425901a3b0c4722b273995c09e2f9d0c3b2a52e12918c1f42306"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/chat:latest",
@@ -44,6 +44,30 @@
       "type": "string"
     },
     {
+      "description": "Per-call option read by the block: use_rag",
+      "name": "use_rag",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Per-call option read by the block: project_id",
+      "name": "project_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The customer the project must belong to; the program says it beside the input",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Per-call option read by the block: rag_k",
+      "name": "rag_k",
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": 2048,
       "description": "Configuration parameter: max_tokens",
       "name": "max_tokens",
@@ -55,18 +79,6 @@
       "name": "model",
       "required": false,
       "type": "string"
-    },
-    {
-      "description": "Per-call option read by the block: project_id",
-      "name": "project_id",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "description": "Per-call option read by the block: rag_k",
-      "name": "rag_k",
-      "required": false,
-      "type": "number"
     },
     {
       "description": "Per-call option read by the block: stream",
@@ -92,12 +104,6 @@
       "name": "temperature",
       "required": false,
       "type": "number"
-    },
-    {
-      "description": "Per-call option read by the block: use_rag",
-      "name": "use_rag",
-      "required": false,
-      "type": "boolean"
     }
   ],
   "layer": 2,
@@ -133,6 +139,36 @@
       "name": "status",
       "required": false,
       "type": "json"
+    },
+    {
+      "description": "How many passages the model read",
+      "name": "context_passages",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "What was searched: meaning, words, or both",
+      "name": "searched_by",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "What was not searched, or that nothing was found",
+      "name": "search_note",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Words of the question that stand in no passage",
+      "name": "words_in_no_passage",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Why the project's documents were not read",
+      "name": "warning_context",
+      "required": false,
+      "type": "string"
     }
   ],
   "permissions": {
@@ -177,7 +213,7 @@
     }
   ],
   "requires": [],
-  "signature": "xoljTpAiwDe8E+ycmlUEcRBDMMOeVg67+P2RZD9UzlJxOUcmbCun2ZZ5lyWiDJew6edRBIY2jPwPbcjsYQHRBw==",
+  "signature": "rgcU1iffwibgSXFJxDQb5nJ1lmoNsplxm3E4F8Gxz1J1RQRqYz1XEgLNf94y/StaTgeZV4kKIR3L33D8ADJvDg==",
   "tags": [
     "ai",
     "core",
@@ -203,6 +239,26 @@
       "widget": "text"
     },
     {
+      "label": "Use Rag",
+      "name": "use_rag",
+      "widget": "toggle"
+    },
+    {
+      "label": "Project Id",
+      "name": "project_id",
+      "widget": "text"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Rag K",
+      "name": "rag_k",
+      "widget": "number"
+    },
+    {
       "label": "Max Tokens",
       "name": "max_tokens",
       "widget": "number"
@@ -211,16 +267,6 @@
       "label": "Model",
       "name": "model",
       "widget": "text"
-    },
-    {
-      "label": "Project Id",
-      "name": "project_id",
-      "widget": "text"
-    },
-    {
-      "label": "Rag K",
-      "name": "rag_k",
-      "widget": "number"
     },
     {
       "label": "Stream",
@@ -241,11 +287,6 @@
       "label": "Temperature",
       "name": "temperature",
       "widget": "number"
-    },
-    {
-      "label": "Use Rag",
-      "name": "use_rag",
-      "widget": "toggle"
     }
   ],
   "version": "3.0.0",

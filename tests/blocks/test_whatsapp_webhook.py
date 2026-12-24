@@ -566,3 +566,21 @@ def test_a_token_at_the_cut_of_a_long_refusal_is_not_shown(block, number, before
         with pytest.raises(block.NotSent) as why:
             w.send_text("+61400000001", "Hi")
         assert "EAA" not in str(why.value)
+
+
+@pytest.mark.parametrize("name", ["w", "self", "x", "more", "whatsapp", 5])
+def test_a_field_an_action_does_not_have_is_refused_whatever_its_name(block, environment, number, name):
+    """A request that sent "w", or "self" to media, ended the call with a TypeError."""
+    environment()
+    w, service = number()
+    for action in block.ACTIONS:
+        for out in (block.run(input={"action": action, name: "1"}), block.act(w, action, {name: "1"})):
+            assert out["status"] == "refused" and out["reason"] == f"{action} does not take {str(name)!r}" and out["sent"] is False
+    assert not service.asked
+    assert block.run(action="window", to="+61400000001")["status"] == "ok"
+
+
+def test_the_limit_of_an_attachment_is_the_callers(block, number):
+    w, _service = number(httpx.Response(200, json={"url": "https://lookaside.test/1", "file_size": 11, "mime_type": "image/png"}))
+    out = block.act(w, "media", {"ref": "55", "limit": 10})
+    assert out["status"] == "refused" and "11 bytes, more than 10" in out["reason"]

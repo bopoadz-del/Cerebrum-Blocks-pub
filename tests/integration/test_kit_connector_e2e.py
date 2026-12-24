@@ -5,10 +5,9 @@ from __future__ import annotations
 import importlib
 import json
 import os
-import shutil
 import sys
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -81,9 +80,8 @@ class TestVirginBoot:
         """Virgin boot must not ship construction blocks in app/blocks."""
         construction_blocks = [
             "construction_v2",
-            "boq_processor",
+            "spec_analyzer",
             "bim",
-            "smart_orchestrator",
         ]
         for name in construction_blocks:
             path = ROOT / "app" / "blocks" / f"{name}.py"
@@ -137,42 +135,6 @@ class TestKitInstall:
             "enabling the insurance kit did not make its blocks resolvable: "
             f"{sorted(registry)[:20]}"
         )
-
-
-class TestMedicalEHRConnector:
-    @pytest.mark.asyncio
-    async def test_mock_fhir_connector_event(self):
-        from app.blocks.medical_ehr_connector import MedicalEHRConnectorBlock
-
-        block = MedicalEHRConnectorBlock(config={
-            "fhir_base_url": "https://fhir.test/r4",
-            "fhir_access_token": "test-token",
-        })
-
-        mock_response = MagicMock()
-        mock_response.raise_for_status = MagicMock()
-        mock_response.json.return_value = {
-            "resourceType": "Patient",
-            "id": "pat-1",
-            "name": [{"family": "Doe", "given": ["Jane"]}],
-        }
-
-        mock_client = AsyncMock()
-        mock_client.get = AsyncMock(return_value=mock_response)
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=None)
-
-        with patch("httpx.AsyncClient", return_value=mock_client):
-            result = await block.process(
-                {"resource": "Patient", "resource_id": "pat-1"},
-                {"action": "fetch", "resource": "Patient"},
-            )
-
-        assert result["status"] == "success"
-        event = result["event"]
-        assert event["event_type"] == "fhir.patient.fetched"
-        assert event["source"] == "medical_ehr"
-        assert event["normalized_data"]["count"] == 1
 
 
 class TestReactiveVideoWorkflow:
@@ -352,9 +314,9 @@ class TestWorkflowTriggersAPI:
                 "description": "test trigger",
                 "steps": [
                     {
-                        "block_id": "video_anomaly_trigger",
-                        "params": {"action": "evaluate"},
-                        "input_mapping": {"metadata": "metadata"},
+                        "block_id": "notification",
+                        "params": {"action": "send"},
+                        "input_mapping": {"message": "message", "to": "notify_to"},
                     }
                 ],
             },

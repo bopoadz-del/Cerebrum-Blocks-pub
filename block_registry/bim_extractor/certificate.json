@@ -1,0 +1,52 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "4b639c0d295241d83e2db8566d198c654c5aa7c610810f26d949822fcd31ff42",
+  "files": [
+    "app/blocks/bim_extractor.py",
+    "app/core/file_crypto.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/bim_extractor/block.py",
+    "block_registry/bim_extractor/ifcread/__init__.py",
+    "block_registry/bim_extractor/ifcread/extract.py",
+    "block_registry/bim_extractor/ifcread/model.py",
+    "block_registry/bim_extractor/ifcread/onecall.py",
+    "block_registry/bim_extractor/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T10:34:08Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "bim_extractor",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "An entity line that is lost whole and that nothing else names cannot be found out. The answer shows how many entity numbers are missing, and each total says how many elements it is made of.",
+    "A single changed digit or letter inside a value cannot be seen.",
+    "A model that breaks its own schema in one place is refused whole, with the entity named. Of 122 public sample models two that were answered before are now refused for this: a deliberately wrong one and one with a value too many.",
+    "A text that ends in a paragraph sign written as \\S\\' is refused as damaged, though some programs write it so; the library reads it.",
+    "The check costs time: 6.9 seconds for an 11 MB model on this laptop, against 2.6 before."
+  ],
+  "needs_account": [],
+  "packages": [
+    "ifcopenshell>=0.9.0,<0.10"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "Models over 11 MB were not tried by me.",
+      "The schemas IFC4X1, IFC4X3_RC4, IFC4X3_ADD1 and plain IFC4X3: the installed ifcopenshell does not read them, and the block says so."
+    ],
+    "passed": 82,
+    "ran": 82
+  },
+  "verdict": "pass_with_limits"
+}

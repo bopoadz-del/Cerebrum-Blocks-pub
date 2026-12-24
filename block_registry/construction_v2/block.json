@@ -6,17 +6,16 @@
     "Dockerfile": "45f76a6698fe101e9556c4623539e9b32a7b9e90eb3388b0ad264ab75a43feb6",
     "block.json": "397c7d13a604e06ac0197b1eb0c71836c1961ba2a5ae2b123b5c6c6ea54bcdae",
     "block.py": "d0b3b2768501c2e7f366a4b39b2cdf7f979c077537b338c7c2497cad6a859dce",
-    "certificate.json": "6c9f7fca84211be3a20bb522e46d22b8e6c693a1665f95b6e7f00980869259b0",
     "ksitetext/__init__.py": "79d8c741c6129beaeb3eb6f3f963ae492c108a9170d1c15fa2c63198bf4b6589",
     "ksitetext/codes.py": "68fa37ee55d2731867c0f88e83bfc08173b5efe0d1fcb8b6e3d1a5d3df8a3ac8",
     "ksitetext/deciding.py": "545f505ca10bfed0f7495a1a69d26613e9e7927603bd521ce44a9f8e7109afe4",
     "ksitetext/document.py": "8219296cf77433561c5451eb6f6a6df2eeb8bd5d07eaeee1e20651c36c751e80",
     "ksitetext/facts.py": "197417e9f8380ec59dbefe5d96e0c7b8a9348faa66e23260112fb7b5336c0caa",
-    "ksitetext/figures.py": "3e0ee3383ecbf9e46ac66d2a6def81a4c7719072fcf75f4986a5f1e89bdc3292",
-    "ksitetext/numbers.py": "9348232b826e6c5458679219d5d8a4c752592a0af0c3b81c69212f973f99eebc",
+    "ksitetext/figures.py": "911b0396d6b318d34de5035bfcc9168823d00f18bcb72a713fe338c2555914f4",
+    "ksitetext/numbers.py": "6ebd15b5e3c08d75797fc07d3b259decc2cac8b592d95e112d40f2e21924f86d",
     "ksitetext/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "ksitetext/sentences.py": "18710f090d75e7f49f431519f8c4b4c4d44d853912f6e96bc1be9cbf34841d72",
-    "ksitetext/units.py": "600b495559fb5d494b6d0686dde0cdce047c6dba9577906f364b2948669567dd",
+    "ksitetext/units.py": "74e54b79f4fac6046e11017aa5d72f7ee1380cf6f6e5dbd36ed48b26789ae06d",
     "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "execution": {
@@ -133,7 +132,7 @@
     }
   ],
   "requires": [],
-  "signature": "5ufu1Gqs/QYHdnu1Ww+zLZNH7gItARU86BOR5gfdLySMiMgtAGsLJAudNNCueDhiRNYsA0wgR4dURscAK4DjAw==",
+  "signature": "JcSXDVApFQxd6bSs0uX8ihttjGkkWPOQ1/SY+cbNIF1EYwAB5JCn6zIcHcDWGh6MFbO7ktGjLWBIgtaLuF+VBQ==",
   "tags": [
     "domain",
     "construction",

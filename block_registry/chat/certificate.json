@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "46bdcfa606a6334ccc2bc6c5cb37d31ca4e7a1008dc49baa09b809795762ab79",
+  "content_hash": "b99ea30e639e516ac374397ce0ec4e952940dde155654dbd5dc6469a5530c947",
   "files": [
     "app/blocks/chat.py",
     "app/core/__init__.py",
@@ -13,6 +13,8 @@
     "app/core/llm_config.py",
     "app/core/metric_utils.py",
     "app/core/one_call.py",
+    "app/core/passage_file.py",
+    "app/core/passage_words.py",
     "app/core/rag/retriever.py",
     "app/core/response.py",
     "app/core/schema_registry.py",
@@ -21,8 +23,8 @@
     "app/core/vector_store.py",
     "block_registry/chat/block.py"
   ],
-  "graded_at": "2026-12-24T09:06:57Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2026-12-24T10:34:06Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -34,7 +36,11 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
-    "Without a key it gives no answer and says so."
+    "Through run() with DATABASE_URL set, the project's documents are never read, because only the server opens the database pool. The answer then says it was given without the documents. With VECTOR_STORE_FILE run() reads them.",
+    "rag_k of 0 or below is taken: no passage is given and the model is told 'no passage holds a word of the question', which is not so. A rag_k that is no number is answered without the documents, with a warning.",
+    "The project is held to its customer only where the product gives tenant_id beside the input.",
+    "Whether the model's answer is right is not checked by the block.",
+    "A certificate must also list app/core/rag/retriever.py, vector_store.py, passage_words.py, passage_file.py and function_words.json: a copy made from the imports alone misses the last one."
   ],
   "needs_account": [
     "Kimi (Moonshot) API key"
@@ -42,14 +48,15 @@
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
   "testing": {
     "not_covered": [
-      "The real Kimi (Moonshot) service: a local stand-in answered.",
-      "Answering from the Store's document reader."
+      "A real Kimi account: a local stand-in server answered",
+      "The real embedding model: passages were found by words only in these runs",
+      "The streamed answer"
     ],
-    "passed": 40,
-    "ran": 40
+    "passed": 36,
+    "ran": 36
   },
   "verdict": "pass_with_limits"
 }

@@ -59,13 +59,8 @@ def _analyze(code: str) -> Dict:
     except _NOT_PYTHON as e:
         return {"valid": False, "error": str(e) or type(e).__name__, "error_kind": error_kind(e), "issues": issues}
 
-    imports = [
-        node.names[0].name if hasattr(node, "names") and node.names else ""
-        for node in ast.walk(tree)
-        if isinstance(node, (ast.Import, ast.ImportFrom))
-    ]
     funcs = [
-        node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+        node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     ]
     classes = [
         node.name for node in ast.walk(tree) if isinstance(node, ast.ClassDef)
@@ -75,11 +70,24 @@ def _analyze(code: str) -> Dict:
     return {
         "valid": True,
         "lines": len(lines),
-        "imports": list(set(filter(None, imports))),
+        "imports": _modules(tree),
         "functions": funcs,
         "classes": classes,
         "issues": issues,
     }
+
+
+def _modules(tree: ast.AST) -> list[str]:
+    """Every module an import line takes something from, once each: json and socket of ``import json, socket``, socket of
+    ``from socket import create_connection``, .a and .b of ``from . import a, b``."""
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found += [name.name for name in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            dots = "." * node.level
+            found += [dots + node.module] if node.module else [dots + name.name for name in node.names]
+    return list(dict.fromkeys(found))
 
 
 def _run_python(code: str, timeout: int) -> Dict:
@@ -270,13 +278,17 @@ class CodeBlock(UniversalBlock):
 
         # Translate runner shape -> code-block shape
         runner_status = data.get("status")
+        left_out = data.get("result_left_out")
         return {
             "status": "success" if runner_status == "ok" else "error",
             "output": data.get("stdout", ""),
+            "output_cut_short": data.get("stdout_cut_short"),  # None: a runner of before, which does not say
             "stderr": data.get("stderr") or None,
+            "stderr_cut_short": data.get("stderr_cut_short"),
             "exit_code": data.get("exit_code"),
             "execution_time_ms": data.get("elapsed_ms", 0),
             "result": data.get("result"),
+            **({"result_left_out": left_out} if left_out else {}),
             "error": (
                 f"Execution timed out after {timeout_s}s"
                 if data.get("timed_out") else

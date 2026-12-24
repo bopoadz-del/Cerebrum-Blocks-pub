@@ -62,8 +62,7 @@ def _calls(at):
         "cpm writes": ("cpm_engine", {"action": "write_excel", "activities": WORK, "path": xlsx, "overwrite": True}), "drawing": ("drawing_qto", {"action": "read", "file_path": pdf}),
         "model": ("bim_extractor", {"file_path": pdf}), "folder": ("bim", {"action": "index_folder", "folder_path": str(at)}), "versions": ("bim", {"action": "compare_versions", "old_version": pdf, "new_version": pdf}),
         "clashes": ("vdc_bcf_export", {"clashes": CLASH, "output_path": xlsx, "overwrite": True}), "specification": ("spec_analyzer", {"file_path": pdf}),
-        "container schedule": ("construction", {"action": "parse_primavera_schedule", "file_path": xer}), "container contract": ("construction", {"action": "claims_builder", "contract_file": pdf}),
-        "container photos": ("construction", {"action": "safety_compliance_audit", "photos": [pdf]}), "older pdf block": ("pdf", {"file_path": pdf}), "older bill block": ("boq_processor", {"file_path": xlsx}),
+        "older pdf block": ("pdf", {"file_path": pdf}),
         "in a workflow's step": ("workflow", {"action": "run", "steps": [{"block": "primavera", "params": {"action": "read", "file_path": xer}}]}),
         "spaced": ("primavera", {"action": "read", " File_Path\u00a0": xer}),
     }
@@ -109,7 +108,7 @@ def test_a_key_names_the_file_it_has_uploaded_and_no_other_key_does(ask, tmp_pat
 
 
 @pytest.mark.parametrize("block,given", [("google_drive", {"operation": "list"}), ("onedrive", {"operation": "download", "file_id": "01A"}), ("notification", {"action": "send", "channel": "email", "to": "a@b.test"}),
-                                         ("notification", {"action": "outbox"}), ("medical_ehr_connector", {"action": "fetch", "resource": "Patient"}), ("sap_odata_connector", {"action": "status"}),
+                                         ("notification", {"action": "outbox"}), ("sap_odata_connector", {"action": "status"}),
                                          ("procore_cde_client", {"action": "list_documents", "project_id": "1"}), ("whatsapp_webhook", {"action": "status"})])
 def test_the_operators_sign_in_is_not_for_an_ordinary_key(ask, monkeypatch, block, given):
     monkeypatch.setenv("GOOGLE_ACCESS_TOKEN", "the-operators")
@@ -143,7 +142,7 @@ def _said(block, **call):
         return str(exc)
 
 
-@pytest.mark.parametrize("name", [n for n in NAMES if n.split()[0] not in ("container", "older", "in")])
+@pytest.mark.parametrize("name", [n for n in NAMES if n.split()[0] not in ("older", "in")])
 def test_a_products_request_names_no_file_and_the_product_does(theirs, name):
     block, given = _calls(theirs)[name]
     said = _said(block, input=given)

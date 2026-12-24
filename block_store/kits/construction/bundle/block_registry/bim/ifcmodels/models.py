@@ -98,7 +98,7 @@ def _parse(data: dict[str, Any], plain: Any, most_rows: int = MOST_ROWS) -> dict
         "status": "success", "file": data["file_path"], "schema": read["ifc_schema"], "units": read["units"], "project": read["project_info"],
         "count": read["element_count"], "count_by_category": {c: q["count"] for c, q in read["quantities"].items()},
         "elements": read["building_elements"], "elements_cut_short": read["building_elements_truncated"], "other_elements": read["other_elements"],
-        "building_element_count": read["building_element_count"], "notes": read["notes"],
+        "building_element_count": read["building_element_count"], "notes": read["notes"], "file_numbering": read["file_numbering"],
         "element_types_filter": sorted(types) if types is not None else None,
     }
 
@@ -127,7 +127,8 @@ def _spatial_query(data: dict[str, Any], plain: Any) -> dict[str, Any]:
     if any(box[i] > box[i + 3] for i in range(3)):
         raise ModelError("bbox has a minimum that is more than its maximum.")
     seconds = number(data.get("timeout_s", 60.0), "timeout_s", least=0.001)
-    with opened_model(_read_file(data), plain) as model:
+    numbering: dict[str, int] = {}
+    with opened_model(_read_file(data), plain, numbering) as model:
         asked = of_types(model, data["element_types"] if data.get("element_types") is not None else ["IfcElement"])
         asked = [e for e in asked if not e.is_a("IfcFeatureElement")]
         stood, shapeless, timed_out = boxes(model, asked, seconds)
@@ -141,19 +142,19 @@ def _spatial_query(data: dict[str, Any], plain: Any) -> dict[str, Any]:
             if entry["count"] <= MOST_ROWS:
                 entry["ids"].append(global_id(element))
         return {"status": "success", "bbox": box, "unit": "metre", "elements_considered": len(asked), "elements_without_geometry": shapeless,
-                "match_count": len(hits), "matches_by_type": by_type}
+                "match_count": len(hits), "matches_by_type": by_type, "file_numbering": numbering}
 
 
 # ---------- two versions ----------
 def _compare(data: dict[str, Any], plain: Any) -> dict[str, Any]:
     """Every element of two versions, by its own id: how many of each type, which were added, which were taken away."""
-    sides = {}
+    sides, numberings = {}, {"old_version": {}, "new_version": {}}
     for side in ("old_version", "new_version"):
         path = data.get(side)
         if path is None or (isinstance(path, str) and not path.strip()):
             raise ModelError("Both old_version and new_version are needed: the paths of two IFC models.")
         try:
-            with opened_model(_read_file({"file_path": path}), plain) as model:
+            with opened_model(_read_file({"file_path": path}), plain, numberings[side]) as model:
                 found = [e for e in of_types(model, ["IfcElement", "IfcSpace", "IfcBuildingStorey"]) if not e.is_a("IfcFeatureElement")]
                 sides[side] = {global_id(e): _say(e) for e in found}
         except ModelError as exc:
@@ -175,7 +176,7 @@ def _compare(data: dict[str, Any], plain: Any) -> dict[str, Any]:
         "by_type": {t: {"old": before[t], "new": after[t], "difference": after[t] - before[t]} for t in sorted(before | after)},
         "added_count": len(added), "removed_count": len(removed), "changed_count": len(changed), "unchanged_count": len(old) - len(removed) - len(changed),
         "added": added[:MOST_ROWS], "removed": removed[:MOST_ROWS], "renamed_or_retyped": changed[:MOST_ROWS],
-        "rows_cut_short": max(len(added), len(removed), len(changed)) > MOST_ROWS, "notes": notes,
+        "rows_cut_short": max(len(added), len(removed), len(changed)) > MOST_ROWS, "notes": notes, "file_numbering": numberings,
     }
 
 

@@ -1,17 +1,18 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "afba3cc33adad7ed97fe2a4b76a58533041ce932657bedbd09941dd97c0236e6",
+  "content_hash": "86437dc2596e9cea990e27a9b4e4a051906a89d862fbdb3213d88ac5babb26ca",
   "files": [
     "app/blocks/verified_outcome_learning.py",
     "app/core/kept.py",
     "app/core/one_call.py",
     "app/core/own_envelope.py",
+    "app/core/product_says.py",
     "app/core/said.py",
     "app/core/universal_base.py",
     "block_registry/verified_outcome_learning/block.py"
   ],
-  "graded_at": "2026-12-24T09:06:59Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2026-12-24T10:34:06Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -23,18 +24,26 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
-    "It keeps which verified outcomes belong to a tenant; it works out no new figure from them.",
-    "It takes the verifier's name as given and does not check who that is."
+    "A verified outcome cannot be corrected or withdrawn. Another one under the same key is refused, and a wrong one counts on.",
+    "The fill rate of one order can be above 1 (120 of 100 is 1.2), so an over-delivery can hide a short one in the mean. fill_rate_of_totals has the same effect.",
+    "A source document is not required: a verified outcome without one is taken, with source_document_id empty.",
+    "Only the exact word 'verified' counts. 'Verified' is stored and not applied; the answer shows applied false.",
+    "Unless the product says verification_status and verified_by itself, the request can declare an outcome verified.",
+    "A profile asked for with a module name that does not exist comes back empty, not refused.",
+    "On time in full counts what was delivered, also where part of it was rejected.",
+    "Without DATA_DIR it keeps things in memory only, and says so."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
   "testing": {
-    "not_covered": [],
-    "passed": 47,
-    "ran": 47
+    "not_covered": [
+      "PostgreSQL: the block keeps its records in one file under DATA_DIR and cannot use one"
+    ],
+    "passed": 35,
+    "ran": 35
   },
   "verdict": "pass_with_limits"
 }

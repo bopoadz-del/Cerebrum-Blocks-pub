@@ -1,16 +1,17 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "2e853c9bdd85321703e5ad216fefb5115bdfb790028667acf252967bd482bff4",
+  "content_hash": "4a3617c215efaf33bcecfa1c00791df552387aa6d88f52ef69efd4b4e861c785",
   "files": [
     "app/blocks/memory_thread.py",
     "app/core/block_result.py",
     "app/core/kept.py",
     "app/core/one_call.py",
+    "app/core/product_says.py",
     "app/core/universal_base.py",
     "block_registry/memory_thread/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:06Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2026-12-24T10:34:03Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -22,21 +23,24 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
-    "A figure in words ('four hundred tonnes') is not seen as a figure unless is_figure says so.",
-    "A drawing number or a date counts as a figure until is_figure says false.",
+    "The wait for the person holds only where the program says action 'propose' beside the input. If the model may choose the action in the input, it can 'write', and that is remembered at once.",
+    "Whose proposals 'pending' shows is taken from the input if the program does not say person_id beside it.",
+    "Secrets are left out only in fields with certain names: 'passwords', 'pwd' and 'pin' stayed in, and so did a secret as plain text under the key 'password', inside a JSON text or in a sentence. The person sees it before confirming.",
+    "A misspelled field is not refused: 'expires_in_second' made a proposal without an end.",
+    "A figure in words is not seen as a figure unless is_figure says so; a date or a drawing number counts as one until is_figure says false.",
     "It checks that a citation is there, not that it is right."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
   "testing": {
     "not_covered": [
-      "PostgreSQL was not tried."
+      "PostgreSQL: the block has no path to it and keeps its records in an SQLite file."
     ],
-    "passed": 36,
-    "ran": 36
+    "passed": 47,
+    "ran": 47
   },
   "verdict": "pass_with_limits"
 }

@@ -19,7 +19,7 @@ def _exec(input_data=None, block=None, **params):
 
 
 def test_runs_a_chain_of_sibling_blocks_standalone():
-    env = _exec({"steps": [{"block": "skills", "params": {"action": "list"}}]})
+    env = _exec({"steps": [{"block": "queue", "params": {"action": "list"}}]})
     assert env["status"] == "success", env
     res = env["result"]
     assert res["steps_executed"] == 1
@@ -29,7 +29,7 @@ def test_runs_a_chain_of_sibling_blocks_standalone():
 
 def test_step_input_overrides_the_previous_output():
     env = _exec({"steps": [
-        {"block": "skills", "params": {"action": "list"}},
+        {"block": "queue", "params": {"action": "list"}},
         {"block": "config", "input": {"action": "get", "block": "chat"}},
     ]}, fail_fast=False)
     assert env["status"] == "success", env
@@ -39,7 +39,7 @@ def test_step_input_overrides_the_previous_output():
 def test_failed_step_fails_the_chain():
     env = _exec({"steps": [
         {"block": "config", "params": {"action": "explode"}},
-        {"block": "skills", "params": {"action": "list"}},
+        {"block": "queue", "params": {"action": "list"}},
     ]}, fail_fast=False)
     assert env["status"] == "error"
     assert env["result"]["failed_steps"] == [0]
@@ -49,7 +49,7 @@ def test_failed_step_fails_the_chain():
 def test_continue_on_error_reports_partial():
     env = _exec({"steps": [
         {"block": "config", "params": {"action": "explode"}},
-        {"block": "skills", "input": {"action": "list"}},
+        {"block": "queue", "input": {"action": "list"}},
     ]}, fail_fast=False, continue_on_error=True)
     assert env["status"] == "success"
     assert env["result"]["status"] == "partial"
@@ -64,16 +64,16 @@ def test_unknown_block_fails_validation():
 
 
 def test_max_steps_can_be_lowered_not_raised():
-    steps = [{"block": "skills", "params": {"action": "list"}}] * 3
+    steps = [{"block": "queue", "params": {"action": "list"}}] * 3
     assert _exec({"steps": steps}, max_steps=2)["status"] == "error"
     block = OrchestratorBlock(None, {"max_steps": 2})
     assert _exec({"steps": steps}, block=block, max_steps=100)["status"] == "error"
 
 
 @pytest.mark.parametrize("payload", [
-    5, [1, 2], {}, {"steps": "skills"}, {"steps": []}, {"steps": ["skills"]},
+    5, [1, 2], {}, {"steps": "queue"}, {"steps": []}, {"steps": ["queue"]},
     {"steps": [{"params": {}}]}, {"steps": [{"block": 3}]},
-    {"steps": [{"block": "skills", "params": "x"}]},
+    {"steps": [{"block": "queue", "params": "x"}]},
     {"steps": [{"block": "orchestrator"}]},
 ])
 def test_malformed_chains_are_refused(payload):
@@ -180,30 +180,6 @@ def test_untyped_text_block_gets_the_text_itself_not_a_wrapper():
     assert seen[-1][1] == {"action": "x"}
 
 
-def test_skills_step_with_action_in_params_and_text_input():
-    """params={"action": "hints"} + the deliverable as text: answered, not
-    'No deliverable or workflow specified'."""
-    listed = _exec({"steps": [{"block": "skills", "params": {"action": "list"}}]})
-    name = listed["result"]["final_output"]["deliverables"][0]["type"]
-    env = _exec({"steps": [{"block": "skills", "params": {"action": "hints"}}],
-                 "initial_input": name})
-    assert env["status"] == "success", env
-    assert env["result"]["final_output"]["deliverable"] == name
-    env = _exec({"steps": [{"block": "skills", "params": {"action": "hints"}, "input": name}]})
-    assert env["result"]["final_output"]["deliverable"] == name
-
-
-def test_skills_step_params_override_what_flowed_from_the_previous_step():
-    listed = _exec({"steps": [{"block": "skills", "params": {"action": "list"}}]})
-    workflows = [w["type"] for w in listed["result"]["final_output"]["workflows"]]
-    first, second = workflows[0], workflows[1]
-    env = _exec({"steps": [
-        {"block": "skills", "params": {"action": "workflow", "workflow": first}},
-        {"block": "skills", "params": {"action": "workflow", "workflow": second}},
-    ]}, fail_fast=False)
-    assert env["result"]["final_output"]["workflow"] == second
-
-
 def test_step_with_its_own_input_is_not_type_checked_against_the_previous_output():
     # emit_probe produces JSON and text_probe takes text, but the second step
     # names its own input: nothing flows, so the chain is valid.
@@ -235,7 +211,7 @@ def test_flowing_data_of_the_wrong_type_is_still_refused():
 
 def test_explicit_input_chain_passes_validation_with_fail_fast_on():
     env = _exec({"steps": [
-        {"block": "skills", "params": {"action": "list"}},
+        {"block": "queue", "params": {"action": "list"}},
         {"block": "config", "input": {"action": "get", "block": "chat"}},
     ]})
     assert env["status"] == "success", env
@@ -248,8 +224,6 @@ _SITE_DOC = "Pour 30 m3 of concrete within 5 days and 12 m of kerb."
 
 
 @pytest.mark.parametrize("second", [
-    {"block": "vector", "params": {"action": "count"}},
-    {"block": "skills", "params": {"action": "list"}},
     {"block": "queue", "params": {"action": "list"}},
     {"block": "config", "params": {"action": "get_all"}},
     {"block": "storage", "params": {"action": "list"}},
@@ -282,7 +256,6 @@ def test_step_whose_params_give_every_required_field_takes_none_of_the_flow():
 
 
 @pytest.mark.parametrize("second", [
-    {"block": "skills", "params": {"action": "hints"}},
     {"block": "image"},  # reads a picture, not an analysis
 ])
 def test_a_step_that_takes_the_previous_output_is_still_type_checked(second):
@@ -300,9 +273,9 @@ def test_input_free_actions_are_declared_in_the_manifest():
     root = Path(__file__).resolve().parents[2]
     from app.blocks import get_block
 
-    for block_id in ("vector", "skills", "queue", "config", "storage", "vector_search",
+    for block_id in ("queue", "config", "storage", "vector_search",
                      "workflow", "notification", "monitoring", "auth", "event_bus",
-                     "traffic_manager", "medical_ehr_connector"):
+                     "traffic_manager"):
         manifest = json.loads((root / "block_registry" / block_id / "block.json").read_text())
         dispatch = next(i for i in manifest["inputs"] if i["name"] in ("action", "operation"))
         assert dispatch["input_free"] == list(get_block(block_id).INPUT_FREE_ACTIONS)

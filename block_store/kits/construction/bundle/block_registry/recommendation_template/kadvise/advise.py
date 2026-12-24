@@ -51,24 +51,28 @@ _KILOGRAMS = ("kg", "kgs", "kgco2", "kgco2e", "kgco2eq")
 
 
 def _fields_of(rules: dict[str, dict[str, Any]]) -> tuple[str, ...]:
-    """The fields that are read: the built-in ones, and those that a rule compares or prints."""
+    """The fields that are read, each once: the built-in ones, and those that a rule compares or prints. A rule may write a
+    name in its own way, "Risk_Level" for risk_level: that is the same field, and no second one."""
     named = [rule["condition"]["field"] for rule in rules.values() if isinstance(rule.get("condition"), dict)]
     for rule in rules.values():
         try:
             named += [re.split(r"[.\[]", name)[0] for _, name, _, _ in Formatter().parse(rule.get("template") or "") if name]
         except ValueError:  # words with a loose brace are given as they stand, and name no field
             continue
-    return tuple(dict.fromkeys((*_OF_A_ROW, *named)))
+    once: dict[str, str] = {}
+    for name in (*_OF_A_ROW, *named):
+        once.setdefault(plain_name(name), name)
+    return tuple(once.values())
 
 
 def _read(row: dict, fields: tuple[str, ...] = _OF_A_ROW) -> tuple[dict, list[str]]:
     """(the row under the names that are read, the names in it that nobody reads). A name is taken however it is written,
     "Risk_Level" as "risk_level"; a field that is given twice and not alike is refused, for only one could count."""
-    plain = {plain_name(name): name for name in reversed(fields)}
+    plain = {plain_name(name): name for name in fields}
     out: dict[str, Any] = {}
     unread: list[str] = []
     for raw, value in row.items():
-        field = raw if raw in fields else plain.get(plain_name(raw), raw)
+        field = plain.get(plain_name(raw), raw)
         if value is not None and out.get(field) is not None and not alike(out[field], value):
             raise _Unusable(f"{field} is given twice and not alike: only one can count, so give one")
         if value is not None or field not in out:
@@ -76,6 +80,13 @@ def _read(row: dict, fields: tuple[str, ...] = _OF_A_ROW) -> tuple[dict, list[st
         if field not in fields and value is not None:
             unread.append(str(raw)[:60])
     return out, unread
+
+
+def _in_row_words(rules: dict[str, dict[str, Any]], fields: tuple[str, ...]) -> dict[str, dict[str, Any]]:
+    """The rules with the field of each condition under the name that a row is read by."""
+    plain = {plain_name(name): name for name in fields}
+    return {key: {**rule, "condition": {**rule["condition"], "field": plain[plain_name(rule["condition"]["field"])]}}
+            if isinstance(rule.get("condition"), dict) else rule for key, rule in rules.items()}
 
 
 def _given(item: dict, *names: str) -> tuple[str | None, Any]:
@@ -203,6 +214,7 @@ def recommend(rows: Any, rules: dict[str, dict[str, Any]] | None = None, currenc
     not_judged: list[dict[str, Any]] = []
     judged = 0
     fields, unread = _fields_of(rules), {}
+    rules = _in_row_words(rules, fields)
     in_kilograms = False
     for number, item in enumerate(rows, start=1):
         if not isinstance(item, dict):
@@ -455,7 +467,8 @@ def _other_currency(inside: Any, beside: Any) -> str:
 
 
 class _Filled(dict):
-    """A template asks for a field that the row does not carry: said in its place, not left empty."""
+    """What a template asks for, however it writes the name. A field that the row does not carry is said in its place, not
+    left empty."""
 
-    def __missing__(self, key: str) -> str:
-        return f"({key} not given)"
+    def __missing__(self, key: str) -> Any:
+        return next((value for name, value in self.items() if plain_name(name) == plain_name(key)), f"({key} not given)")

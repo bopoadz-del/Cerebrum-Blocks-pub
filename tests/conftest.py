@@ -27,28 +27,15 @@ os.environ.setdefault("CEREBRUM_VIRGIN", "false")
 def _module_path(*parts: str) -> Path:
     """Where a module lives, whether it is a file or a package.
 
-    app.containers.construction was refactored from construction.py into a
-    construction/ package. This constant kept pointing at the .py file, so
-    `.exists()` went False and two whole test files skipped themselves at
-    module level -- tests/test_regression_construction.py and
-    tests/test_xlsx_schedule.py, guarding the C1..C6 audit fixes. The kit was
-    installed the entire time; only the probe was stale.
+    A module that became a package once left a probe on the old .py file, and
+    two whole test files skipped themselves though the code was there.
     """
     base = ROOT.joinpath(*parts)
     package_init = base / "__init__.py"
     return package_init if package_init.is_file() else base.with_suffix(".py")
 
 
-CONSTRUCTION_CONTAINER_PATH = _module_path("app", "containers", "construction")
 CONSTRUCTION_V2_PATH = _module_path("app", "blocks", "construction_v2")
-
-requires_construction_kit = pytest.mark.skipif(
-    not CONSTRUCTION_CONTAINER_PATH.exists(),
-    reason=(
-        "Construction kit not installed — run POST /store/containers/construction/install "
-        "or copy from block_store/kits/construction/bundle/"
-    ),
-)
 
 requires_construction_v2 = pytest.mark.skipif(
     not CONSTRUCTION_V2_PATH.exists(),

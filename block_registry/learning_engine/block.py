@@ -9,6 +9,9 @@ The whole code is in ``learning_core/`` beside this file and needs nothing but P
     out["tier_level"], out["tier_gated_by"]                           # bronze to platinum, and what holds it back
     await engine.process({"operation": "status"})                     # every formula, its tier and its error
 
+A product with several customers names one in each call, ``process(request, {"customer": "Alpha"})`` or ``run(..., customer=
+"Alpha")``: that call then records, fits, shows and resets Alpha's corrections and no others.
+
 Any number of engines, in any number of processes, may share one file: each reads, changes and writes it in its turn.
 Without a store the engine keeps to memory, and each answer says ``saved: false``.
 """

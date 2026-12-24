@@ -1,4 +1,4 @@
-"""bim_extractor, bim and the container's clash check, on models made here (each figure worked out beside it) and the two samples."""
+"""bim_extractor and bim, on models made here (each figure worked out beside it) and the two samples."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from tests.blocks.as_the_program import by_the_program
 from app.blocks.bim import BIMBlock
 from app.blocks.bim_extractor import BIMExtractorBlock
 from app.blocks.drawing_qto import DrawingQTOBlock
-from app.containers.construction import ConstructionContainer
 
 ifcopenshell = pytest.importorskip("ifcopenshell")
 pytest.importorskip("ifcopenshell.geom")
@@ -38,12 +37,6 @@ def bim(action, **data):
     out = asyncio.run(block.process(by_the_program(data), {"action": action}))
     json.dumps(out)
     return out
-
-
-def container():
-    made = ConstructionContainer()
-    made.wire("bim_extractor", BIMExtractorBlock())
-    return made
 
 
 class Model:
@@ -186,26 +179,12 @@ def test_two_elements_of_one_name_are_no_clash(tmp_path):
     assert report["clash_count"] == 0 and report["detection_method"] == "aabb_intersection"
 
 
-def test_a_model_that_could_not_be_compared_is_not_called_free_of_clashes(tmp_path, monkeypatch):
+def test_a_model_that_could_not_be_compared_is_not_called_free_of_clashes(tmp_path):
     m = Model()
     for name in ("A", "B"):
         api.run("root.create_entity", m.file, ifc_class="IfcWall", name=name)
-    path = m.save(tmp_path / "shapeless.ifc")
-    report = extract(path)["clash_report"]
+    report = extract(m.save(tmp_path / "shapeless.ifc"))["clash_report"]
     assert report["status"] == "not checked" and "nothing could be compared" in report["reason"] and "clash_count" not in report
-    out = asyncio.run(container().bim_clash_detection({"file_path": str(path)}, {}))
-    assert out["status"] == "error" and "not checked for clashes" in out["error"]
-
-
-def test_the_container_reports_the_clash_with_both_sides(crossing):
-    out = asyncio.run(container().bim_clash_detection({"file_path": str(crossing)}, {}))
-    assert out["clash_summary"]["total_clashes"] == 1 and out["clash_summary"]["detection_method"] == "aabb_intersection"
-    clash = out["clashes"][0]
-    assert clash["involved_disciplines"] == ["beams", "columns"] and "BEAM" in clash["description"] and "300.0 mm" in clash["description"]
-    again = asyncio.run(container().bim_clash_detection({"file_path": str(crossing)}, {}))
-    assert again["clashes"][0]["clash_id"] == clash["clash_id"]
-    rows = asyncio.run(container()._query_bim_location(str(crossing), "L1"))
-    assert {r["name"] for r in rows} == {"COL", "BEAM"}
 
 
 # ---------- the bim block ----------
@@ -372,3 +351,141 @@ def test_a_file_that_is_no_whole_model_is_refused_before_the_library_opens_it(tm
     path = tmp_path / "x.ifc"
     path.write_bytes(content)
     assert said in extract(str(path))["error"]
+
+
+def _changed(tmp_path, change):
+    """A copy of the sample office with one change in its text, and the model as the library reads it, to find numbers in."""
+    path = tmp_path / "changed.ifc"
+    whole = OFFICE.read_bytes().replace(b"\r\n", b"\n")
+    damaged = change(whole, ifcopenshell.open(str(OFFICE)))
+    assert damaged != whole
+    path.write_bytes(damaged)
+    return path
+
+
+def _one(model, kind, at=0):
+    return model.by_type(kind)[at]
+
+
+def _instead(whole, entity, old, new):
+    """The line of one entity with ``old`` changed to ``new``, once."""
+    begin = whole.index(b"\n#%d=" % entity.id()) + 1
+    end = whole.index(b"\n", begin)
+    line = whole[begin:end]
+    assert old in line, line
+    return whole[:begin] + line.replace(old, new, 1) + whole[end:]
+
+
+def _ref(entity):
+    return b"#%d" % entity.id()
+
+
+def _placement_on_itself(whole, model):
+    place = _one(model, "IfcWall").ObjectPlacement
+    return _instead(whole, place, b"PLACEMENT($", b"PLACEMENT(" + _ref(place))
+
+
+def _two_placements_in_a_circle(whole, model):
+    one, other = (_one(model, "IfcWall", n).ObjectPlacement for n in (0, 1))
+    return _instead(_instead(whole, one, b"PLACEMENT($", b"PLACEMENT(" + _ref(other)), other, b"PLACEMENT($", b"PLACEMENT(" + _ref(one))
+
+
+def _a_wall_in_the_wall_it_holds(whole, model):
+    a, b = (_ref(_one(model, "IfcWall", n)) for n in (0, 1))
+    more = b"#9001=IFCRELAGGREGATES('0000000000000000000001',$,$,$,%s,(%s));\n#9002=IFCRELAGGREGATES('0000000000000000000002',$,$,$,%s,(%s));\n"
+    return whole.replace(b"ENDSEC;\nEND-ISO", more % (a, b, b, a) + b"ENDSEC;\nEND-ISO")
+
+
+def _a_wall_in_itself(whole, model):
+    wall = _ref(_one(model, "IfcWall"))
+    return whole.replace(b"ENDSEC;\nEND-ISO", b"#9001=IFCRELAGGREGATES('0000000000000000000001',$,$,$,%s,(%s));\nENDSEC;\nEND-ISO" % (wall, wall))
+
+
+def _ten_thousand_placements(whole, model):
+    at = _ref(_one(model, "IfcAxis2Placement3D"))
+    more = b"".join(b"#%d=IFCLOCALPLACEMENT(%s,%s);\n" % (9001 + n, b"#%d" % (9000 + n) if n else b"$", at) for n in range(10_000))
+    place = _one(model, "IfcWall").ObjectPlacement
+    return _instead(whole, place, b"PLACEMENT($", b"PLACEMENT(#19000").replace(b"ENDSEC;\nEND-ISO", more + b"ENDSEC;\nEND-ISO")
+
+
+@pytest.mark.parametrize("change,said", [
+    (_placement_on_itself, "stands on itself"), (_two_placements_in_a_circle, "stands on itself"), (_a_wall_in_the_wall_it_holds, "a part of itself"),
+    (_a_wall_in_itself, "a part of itself"), (_ten_thousand_placements, "stand one on another"),
+])
+def test_what_stands_on_itself_is_refused_and_ends_no_process(tmp_path, change, said):
+    """The library follows such a circle until the process ends, or for ever: so each is asked in a process of its own."""
+    path = _changed(tmp_path, change)
+    ask = ("import sys\nfrom block_registry.bim.ifcmodels import answer\nfrom block_registry.bim_extractor.ifcread import extract\n"
+           "one = extract(sys.argv[1])\ntwo = answer('spatial_query', {'file_path': sys.argv[1], 'bbox': [0, 0, 0, 5, 5, 3]})\n"
+           "print(one['status'], two['status'], one['error'] == two['error'], one['error'])")
+    done = subprocess.run([sys.executable, "-c", ask, str(path)], cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    assert done.returncode == 0 and done.stdout.startswith("error error True The model is damaged") and said in done.stdout, (done.returncode, done.stdout, done.stderr[-500:])
+
+
+def _without_a_line(whole, model):
+    wall = _one(model, "IfcWall")
+    begin = whole.index(b"\n#%d=" % wall.id())
+    return whole[:begin] + whole[whole.index(b"\n", begin + 1):]
+
+
+def _twice(whole, model):
+    wall = _one(model, "IfcWall")
+    begin = whole.index(b"\n#%d=" % wall.id())
+    line = whole[begin:whole.index(b"\n", begin + 1)]
+    return whole.replace(line, line + line)
+
+
+@pytest.mark.parametrize("change,said", [
+    (lambda whole, _: whole[:9000] + b"\0" * 200 + whole[9200:], "byte 9001"),  # a failed copy; the end is there
+    (lambda whole, _: whole[:9000] + bytes(range(128, 188)) + whole[9060:], "damaged"),
+    (lambda whole, _: whole[:9000] + whole[9200:], "damaged"),
+    (lambda whole, _: whole[: len(whole) // 2] + b"\nEND-ISO-10303-21;\n", "cut short"),
+    (lambda whole, _: whole + whole, "a second file"),
+    (_without_a_line, "which is not there"), (_twice, "is there twice"),
+    (lambda whole, model: _instead(whole, _one(model, "IfcWall"), b"=IFCWALL", b"=IFCWALK"), "IFCWALK, which its schema does not have"),
+    (lambda whole, model: _instead(whole, _one(model, "IfcRelContainedInSpatialStructure"), _ref(_one(model, "IfcRelContainedInSpatialStructure").RelatingStructure), b"#8"), "IFCSIUNIT as its RelatingStructure"),
+    (lambda whole, model: _instead(whole, _one(model, "IfcWall"), b",$", b""), "values where its schema has"),
+    (lambda whole, _: whole.replace(b".LENGTHUNIT.", b".LENGTHUNIX."), ".LENGTHUNIX. as its UnitType"),
+    (lambda whole, _: whole.replace(b"IFCDIRECTION((0.,0.,1.))", b"IFCDIRECTION((0.,'x',1.))"), "a text as its DirectionRatios"),
+    (lambda whole, _: whole.replace(b"IFCDIRECTION((0.,0.,1.))", b"IFCDIRECTION(0.)"), "a figure as its DirectionRatios"),
+])
+def test_a_damaged_model_with_its_end_is_refused_not_counted_in_part(tmp_path, change, said):
+    """200 bytes that a copy left empty took a wall and its volume out of the figures, and nothing said so."""
+    path = _changed(tmp_path, change)
+    out = extract(path, run_clash_detection=False)
+    assert out["status"] == "error" and said in out["error"], out.get("error", out)
+    for asked in (bim("parse_ifc", file_path=str(path)), bim("compare_versions", old_version=str(OFFICE), new_version=str(path)),
+                  bim("spatial_query", file_path=str(path), bbox=[0, 0, 0, 1, 1, 1])):
+        assert asked["status"] == "error" and said in asked["error"]
+
+
+def test_what_many_programs_write_is_no_damage(tmp_path):
+    """A comment, a text with a quote in it or over two lines, letters of another alphabet, another order, and lines of any width."""
+    whole = OFFICE.read_bytes().replace(b"\r\n", b"\n")
+    head, rest = whole.split(b"DATA;\n", 1)
+    lines, end = rest.split(b"ENDSEC;", 1)
+    turned = b"\n".join(reversed(lines.strip().split(b"\n")))
+    said = "'It''s /* no comment */ #1 = ('';''),\nSchlüssel 門'''".encode()
+    turned = turned.replace(b"'Sample Building'", said).replace(b",", b" ,\r\n ", 40).replace(b"=IFC", b"= IFC")
+    path = tmp_path / "other.ifc"
+    path.write_bytes(head.replace(b"FILE_NAME(", b"FILE_NAME( /* the file's name; */ ") + b"DATA;\n/* it's all; */\n" + turned + b"\nENDSEC;" + end + b"\n\n")
+    want, got = extract(OFFICE), extract(path)
+    assert got["status"] == "success", got
+    assert got["project_info"]["name"].startswith("It's /* no comment */ #1 = (';'),")
+    for name in ("element_count", "other_elements", "units"):
+        assert got[name] == want[name]
+    assert {c: q["totals"] for c, q in got["quantities"].items()} == {c: q["totals"] for c, q in want["quantities"].items()}
+
+
+def test_an_entity_lost_whole_that_no_other_names_leaves_its_number(tmp_path):
+    def without_a_relation(whole, model):
+        begin = whole.index(b"\n#%d=" % _one(model, "IfcRelContainedInSpatialStructure").id())
+        return whole[:begin] + whole[whole.index(b"\n", begin + 1):]
+
+    count = len(list(ifcopenshell.open(str(OFFICE))))
+    path = _changed(tmp_path, without_a_relation)
+    assert extract(OFFICE)["file_numbering"] == {"entities": count, "first_number": 1, "last_number": count, "numbers_not_there": 0}
+    for out in (extract(path), bim("parse_ifc", file_path=str(path)), bim("spatial_query", file_path=str(path), bbox=[0, 0, 0, 1, 1, 1])):
+        assert (out["status"], out["file_numbering"]["entities"], out["file_numbering"]["numbers_not_there"]) == ("success", count - 1, 1)
+    both = bim("compare_versions", old_version=str(OFFICE), new_version=str(path))["file_numbering"]
+    assert [both[side]["numbers_not_there"] for side in ("old_version", "new_version")] == [0, 1]

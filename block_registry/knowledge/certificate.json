@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "9a3cd4fd7a3836891eed6191fd9debae8e22661531d9d6a9c981e9ca4b3b3694",
+  "content_hash": "a3fc9da71a4809abd912c1c5fd8a1b0f7745a22e784cbc405ca7fd21df393073",
   "files": [
     "app/blocks/knowledge.py",
     "app/blocks/vector_search.py",
@@ -15,6 +15,8 @@
     "app/core/llm_config.py",
     "app/core/metric_utils.py",
     "app/core/one_call.py",
+    "app/core/passage_file.py",
+    "app/core/passage_words.py",
     "app/core/response.py",
     "app/core/schema_registry.py",
     "app/core/typed_block.py",
@@ -23,8 +25,8 @@
     "block_registry/knowledge/block.py",
     "block_registry/vector_search/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:01Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2026-12-24T10:34:05Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -36,24 +38,30 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
-    "Project questions need PostgreSQL; without it they are refused in words",
-    "Where the model answer is cut, the whole answer is refused; the part that came is not given"
+    "Only the field named tenant_id counts as the customer. If a program writes Tenant_ID, tenant or customer_id, the block ignores it without a word and reads the shared collections as if no customer had been named. This was so before the repair.",
+    "summarize with project_id 0 and no customer still reads the shared collection cerebrum_captures (line 153 tests the number for truth). Any other project number is refused there. ask and search do take 0 as a project. Real project ids are long UUIDs.",
+    "With a customer named, ask and search need a project_id, and summarize is always refused. A product that keeps one collection per customer must leave tenant_id out and hold the collection itself.",
+    "With no customer named, the shared collections are read for whoever asks. Keeping customers apart is then up to the program.",
+    "A collection is searched by words and parts of words only. The answer says so.",
+    "On PostgreSQL the program must run the migration and open the connection pool itself. Called through run() without that, a project search is refused and says so.",
+    "Without a language model it gives no answer, only the first passage found, marked as such.",
+    "The card's digests and certificate are still those of the old code. The Store's own server leaves the block out of its registry until they are written and signed again."
   ],
   "needs_account": [
-    "Kimi / Moonshot API key",
-    "PostgreSQL database for project knowledge"
+    "A Kimi (Moonshot) API key for ask and summarize; search needs none."
   ],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
   "testing": {
     "not_covered": [
-      "The real model: a stand-in answered",
-      "The project store on PostgreSQL, so the cut-answer check on a project question was read in the shared code but not run"
+      "No real language model: a stand-in on a local address answered for ask and summarize.",
+      "No real embedding model: written-out toy vectors stood in for it, or words alone were searched.",
+      "The outside vector database (VECTOR_DB_URL) was not tried."
     ],
-    "passed": 18,
-    "ran": 18
+    "passed": 338,
+    "ran": 338
   },
   "verdict": "pass_with_limits"
 }

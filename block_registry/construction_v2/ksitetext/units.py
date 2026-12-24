@@ -163,8 +163,10 @@ PLAIN = [w for w in _INDEX if "/" not in w and _INDEX[w][0] != "count"]
 COUNT = [w for w in _INDEX if _INDEX[w][0] == "count"]
 GAP = r"[ \t\u00a0\u202f]"
 _PER = rf"(?:{GAP}*/{GAP}*|{GAP}+per{GAP}+)"
-#: What must not follow a unit: "50 mm2x" and "5 m/s2a" are none.
-END = r"(?![A-Za-z0-9²³^]|/[A-Za-z0-9])"
+#: What must not follow a unit: "50 mm2x" is none. A stroke and a figure may: "40 mm/50 mm".
+END = r"(?![A-Za-z0-9²³^]|/[A-Za-z])"
+#: The same where the word behind a stroke is looked at after it: "25 kg/bag", "100 mm/SAR 5", "5 m/s2a".
+END_OR_STROKE = r"(?![A-Za-z0-9²³^])"
 _RATE = rf"(?:{_ways(PLAIN + list(_RATE_TOP))})(?:{_PER}(?:{_ways(PLAIN + list(_UNDER))}))+"
 UNIT = rf"(?=[A-Za-z°%µμ])(?:{_RATE}|{_ways(w for w in _INDEX if w not in COUNT)}|{_ways(COUNT)}|(?-i:[hlLWVgs]))"
 ONE_UNIT = _ways(PLAIN)

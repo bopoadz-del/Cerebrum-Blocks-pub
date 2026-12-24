@@ -24,9 +24,9 @@ def client():
 @pytest.mark.parametrize(
     "path",
     [
-        "/v1/registry/blocks/document_engine",
-        "/v1/registry/reuse/document_engine",
-        "/registry/blocks/document_engine",
+        "/v1/registry/blocks/spec_analyzer",
+        "/v1/registry/reuse/spec_analyzer",
+        "/registry/blocks/spec_analyzer",
     ],
 )
 def test_present_id_returns_manifest_and_brief_scope(client, path):
@@ -35,8 +35,8 @@ def test_present_id_returns_manifest_and_brief_scope(client, path):
     data = response.json()
     assert data["present"] is True
     assert data["reuse"] is True
-    assert data["id"] == "document_engine"
-    assert data["manifest"]["id"] == "document_engine"
+    assert data["id"] == "spec_analyzer"
+    assert data["manifest"]["id"] == "spec_analyzer"
     for field in ("reads", "writes", "never", "acceptance"):
         assert isinstance(data[field], list)
         assert field in data["manifest"]
@@ -59,9 +59,9 @@ def test_absent_id_is_200_with_present_false(client):
 @pytest.mark.parametrize(
     "path",
     [
-        "/v1/registry/blocks/document_engine",
-        "/v1/registry/reuse/document_engine",
-        "/registry/blocks/document_engine",
+        "/v1/registry/blocks/spec_analyzer",
+        "/v1/registry/reuse/spec_analyzer",
+        "/registry/blocks/spec_analyzer",
     ],
 )
 def test_registry_lookup_is_auth_gated(client, path):

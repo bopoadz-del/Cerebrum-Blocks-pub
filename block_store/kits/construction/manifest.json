@@ -2,12 +2,11 @@
   "learning_engine_enabled": false,
   "id": "construction",
   "name": "Construction AEC Suite",
-  "version": "3.1",
-  "description": "Complete AEC suite: BIM, QA/QC, scheduling, contracts, specs, safety, carbon, procurement, risk.",
+  "version": "4.0",
+  "description": "Blocks for a construction project: the text of papers, facts of a specification with their sentences, quantities from drawings and models, schedules, formulas and benchmarks. What the papers mean is the model's to read.",
   "author": "bopoadz-del",
   "tags": [
     "domain",
-    "container",
     "aec",
     "construction",
     "bim"
@@ -17,21 +16,15 @@
     "ref": "main",
     "publish_script": "scripts/publish_kit.py"
   },
-  "container": {
-    "class": "app.containers.construction.ConstructionContainer",
-    "default_chat_prompt": "construction_evm.md"
-  },
   "blocks": [
     "pdf",
     "ocr",
     "image",
     "construction_v2",
-    "boq_processor",
     "spec_analyzer",
     "sympy_reasoning",
     "drawing_qto",
     "primavera_parser",
-    "smart_orchestrator",
     "jetson_gateway",
     "formula_executor",
     "formula_executor_v2",
@@ -55,8 +48,6 @@
   ],
   "core_modules": [
     "app/core/construction_knowledge.py",
-    "app/core/construction_types.py",
-    "app/core/construction_constants.py",
     "app/core/plan_executor.py",
     "app/core/sandbox.py",
     "app/core/universal_base.py",
@@ -64,48 +55,8 @@
   ],
   "artifacts": [
     {
-      "src": "app/containers/construction/__init__.py",
-      "dest": "app/containers/construction/__init__.py"
-    },
-    {
-      "src": "app/containers/construction/boq.py",
-      "dest": "app/containers/construction/boq.py"
-    },
-    {
-      "src": "app/containers/construction/chat.py",
-      "dest": "app/containers/construction/chat.py"
-    },
-    {
-      "src": "app/containers/construction/documents.py",
-      "dest": "app/containers/construction/documents.py"
-    },
-    {
-      "src": "app/containers/construction/helpers.py",
-      "dest": "app/containers/construction/helpers.py"
-    },
-    {
-      "src": "app/containers/construction/qto.py",
-      "dest": "app/containers/construction/qto.py"
-    },
-    {
-      "src": "app/containers/construction/schedule.py",
-      "dest": "app/containers/construction/schedule.py"
-    },
-    {
-      "src": "app/containers/construction/sheet_schedule.py",
-      "dest": "app/containers/construction/sheet_schedule.py"
-    },
-    {
       "src": "app/core/construction_knowledge.py",
       "dest": "app/core/construction_knowledge.py"
-    },
-    {
-      "src": "app/core/construction_types.py",
-      "dest": "app/core/construction_types.py"
-    },
-    {
-      "src": "app/core/construction_constants.py",
-      "dest": "app/core/construction_constants.py"
     },
     {
       "src": "app/core/plan_executor.py",
@@ -252,10 +203,6 @@
       "dest": "block_registry/construction_v2/ksitetext/units.py"
     },
     {
-      "src": "app/blocks/boq_processor.py",
-      "dest": "app/blocks/boq_processor.py"
-    },
-    {
       "src": "app/blocks/spec_analyzer.py",
       "dest": "app/blocks/spec_analyzer.py"
     },
@@ -378,14 +325,6 @@
     {
       "src": "app/blocks/primavera_parser.py",
       "dest": "app/blocks/primavera_parser.py"
-    },
-    {
-      "src": "app/blocks/smart_orchestrator.py",
-      "dest": "app/blocks/smart_orchestrator.py"
-    },
-    {
-      "src": "app/blocks/_procedure_routing.py",
-      "dest": "app/blocks/_procedure_routing.py"
     },
     {
       "src": "app/blocks/jetson_gateway.py",

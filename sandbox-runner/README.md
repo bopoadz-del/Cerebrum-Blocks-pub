@@ -34,7 +34,11 @@ private-network boundary; `--network=none` is for self-hosted operators.
 
 - `GET /health` — liveness probe (`{"status":"ok"}`).
 - `POST /exec` — body `{language: "python"|"bash", code, input_values, timeout_s}`,
-  returns `{status, result, stdout, stderr, elapsed_ms, exit_code, timed_out}`.
+  returns `{status, result, result_left_out, stdout, stdout_cut_short, stderr,
+  stderr_cut_short, elapsed_ms, exit_code, timed_out}`. stdout and stderr are
+  given up to 262,144 characters each, and the two `_cut_short` say when there
+  was more; the result is given all the same. A result longer than that as JSON
+  is null, and `result_left_out` says so.
 
 ## Env
 

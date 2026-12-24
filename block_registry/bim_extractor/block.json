@@ -1,14 +1,15 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. The whole code is in the block's folder; it needs the ifcopenshell package. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. A model that is cut short or damaged is refused before anything is counted: each entity is written as the format has it, there once, names only entities that are there and of a type its schema allows, and stands on none but others. An entity that is lost whole and that no other names leaves no more trace than a number that is not there, which many programs leave too: file_numbering says how many. The whole code is in the block's folder; it needs the ifcopenshell package. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "8ea6d4aa1cd82f65391f25033152e247b1a2e54c92d5642d81a04036529f9395",
-    "block.json": "f10a2beeffbfe89d976bf4bbdba11804d8546fbcd45576a7e0108b90554f834f",
+    "block.json": "4f18691b68f7493da1a7c67f08a3422540ae4290c13ff6c344df034bdf953338",
     "block.py": "49a2862956f2e4966da667cfbdd3a6c55ff7265839599a4916b86dc3c8f797ff",
+    "certificate.json": "f36fd2db88d507e90de22c8cf766ed5050c876edd6c9077215ddc8f84580a803",
     "ifcread/__init__.py": "10ba0bff3be0e14b219f1b3a01b9a2435c4a38c0fe79be2de02c2c12b9f4877b",
-    "ifcread/extract.py": "61bc09b94784441ddc69ef538e87425fa27d2f9dc2cf7db9290092f08e174838",
-    "ifcread/model.py": "77daf76c76c1f80d342793b66fe8888ae4227f1521e46f076edb75a653a10264",
+    "ifcread/extract.py": "1698a1643d6ee85a991d71e4f55042a49ec96e8802df0e5bf4a2b38ef579bf97",
+    "ifcread/model.py": "d4ac0294508948653e88e94b9c7ae0c90818f66e80017f0392dd32fc2d1b12a2",
     "ifcread/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "requirements.txt": "c567cc516cd7ba698637497afe858a293c90419a69f45b7d4777c6fd5ed7c8ae"
   },
@@ -124,6 +125,12 @@
       "type": "number"
     },
     {
+      "description": "How the file numbers its entities: how many there are, the first and the last number, and how many numbers between them are not there",
+      "name": "file_numbering",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "What the counts do not say: that the model holds no building element, or none of the type or place asked for",
       "name": "notes",
       "type": "list"
@@ -165,7 +172,7 @@
     }
   ],
   "requires": [],
-  "signature": "61sUd6q8HR5PiQgzZ92dGVNO25bOHa2aLoPoWxbqjDiUzPnu06gtVGmKwhl8MNxDtF4JPtsyPfYwRrh3SMPQBg==",
+  "signature": "N22isuB/HqbrGn3t+Q/Cz0x8vb1dwFkMahmfI64ngAOkxmbHbzuS/HxSPRZgKIPb93VetHf1Bx0ltvKygFuuBA==",
   "tags": [
     "domain",
     "construction",

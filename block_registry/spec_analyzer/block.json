@@ -4,19 +4,20 @@
   "description": "Gives the facts of a specification, a text or a PDF with a text layer: every figure, grade, standard, date and duration with its unit and the whole sentence it stands in, none left out. How a product uses it: the list is given to the product's own language model with the sentences; the model says what each means and quotes the sentence. Without a model a person reads the list. The block never says that a thing is required, forbidden, a maximum, a minimum, the contract value or an obligation. The fields of the first version that said what is asked for (grade_requirements, material_specs, compliance_flags) are null. What a grade or a standard is by its own standard is added for the common ones only. A file is named by the product's own code only, beside the input; a path in the input, which a request can send, is refused. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1ecba21547d6cf03a2c3f346923c24e7edb65f1476d08c16eeab138e563110be",
-    "block.json": "23069447e1e316fe7d9152eb68be65ad0d074843a0bd5929f0e8830685b741c0",
+    "block.json": "68ee5c4e9df25ba36bf74e70cdf8c024a5f5453c5fa59f1f82073fd54ddf577c",
     "block.py": "2f8c394ffe8716d488cdf91f99287044dc71bcb480807005e39bda013a36007d",
+    "certificate.json": "8af1e45dff6014d1c4e98b4d5a5d1288165f7aa5bed390ba090c3de1e580d14f",
     "kspecread/__init__.py": "0cafa4280003c946d7edf7e2f3f8f5bc8c4891bea73b80d579251cb8683820ae",
     "kspecread/codes.py": "68fa37ee55d2731867c0f88e83bfc08173b5efe0d1fcb8b6e3d1a5d3df8a3ac8",
     "kspecread/deciding.py": "545f505ca10bfed0f7495a1a69d26613e9e7927603bd521ce44a9f8e7109afe4",
     "kspecread/facts.py": "197417e9f8380ec59dbefe5d96e0c7b8a9348faa66e23260112fb7b5336c0caa",
-    "kspecread/figures.py": "3e0ee3383ecbf9e46ac66d2a6def81a4c7719072fcf75f4986a5f1e89bdc3292",
+    "kspecread/figures.py": "911b0396d6b318d34de5035bfcc9168823d00f18bcb72a713fe338c2555914f4",
     "kspecread/grades.py": "4684c840a9878dad00ebe9ca43113f8cd7505014dcf2a8444bf5516a1edd5f10",
-    "kspecread/numbers.py": "9348232b826e6c5458679219d5d8a4c752592a0af0c3b81c69212f973f99eebc",
+    "kspecread/numbers.py": "6ebd15b5e3c08d75797fc07d3b259decc2cac8b592d95e112d40f2e21924f86d",
     "kspecread/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "kspecread/sentences.py": "18710f090d75e7f49f431519f8c4b4c4d44d853912f6e96bc1be9cbf34841d72",
     "kspecread/spec.py": "d6d41b377a82c92bcb249b1ba8f470c86dac1449487835082e52a6a140742e8b",
-    "kspecread/units.py": "600b495559fb5d494b6d0686dde0cdce047c6dba9577906f364b2948669567dd",
+    "kspecread/units.py": "74e54b79f4fac6046e11017aa5d72f7ee1380cf6f6e5dbd36ed48b26789ae06d",
     "requirements.txt": "f30b9336f12918a1b23124f6d7adbdff4ffe0595be679af93e245c81cc6d817f"
   },
   "execution": {
@@ -50,7 +51,7 @@
   "never": [],
   "outputs": [
     {
-      "description": "Every figure, grade, standard, date and duration in the order written: kind, value, unit, currency, raw, the whole sentence it stands in (also over a line or a page break), page, start and end in that page, words_that_decide (\"not\", \"more than\", \"prohibited\", \"maximum\", \"per m3\") and meaning, which is always \"for the reader of the sentence\". Figures of a range, a tolerance or sides are each a fact and say what they are written together with",
+      "description": "Every figure, grade, standard, date and duration in the order written: kind, value, unit, currency, raw, the whole sentence it stands in (also over a line or a page break), page, start and end in that page, words_that_decide (\"not\", \"more than\", \"prohibited\", \"maximum\", \"per m3\") and meaning, which is always \"for the reader of the sentence\". Figures of a range, a tolerance or sides are each a fact and say what they are written together with. Two sums or sizes with a stroke between them (\"USD 1,000,000 / SAR 3,750,000\", \"40 mm/50 mm\") are two facts, each with its own currency or unit; a unit or a word under a stroke (\"SAR 500 / day\") is the per of the one before it",
       "name": "facts",
       "type": "list"
     },
@@ -112,7 +113,7 @@
     }
   ],
   "requires": [],
-  "signature": "H6uTl5NsEHd3ekjQg22fI2eGf4wxcIeqHBjhx+qhCAlr6SKdYhT79SqhB8m9YiyLmEDROpIFlXDSTB2Y2ZUpBQ==",
+  "signature": "kF8QHkwgZlezW4267NV3wpVtJbfwa9V2BugjDdDbaGiDE0BwNKb5KxH6mqpnRO9ngbFzAPspryQpRF7HF2kEBw==",
   "tags": [
     "domain",
     "construction",

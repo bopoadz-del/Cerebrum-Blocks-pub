@@ -225,11 +225,6 @@ def test_geolocation_short_steps_add_up():
     refused("geolocation_tracking", {"operation": "eta", "distance_km": 5, "speed_kmh": float("nan")})
 
 
-def test_video_trigger_takes_a_list_of_types():
-    event = {"source_id": "s", "camera_id": "c", "anomalies": [{"anomaly_type": "fire", "severity": "high"}]}
-    assert "list" in refused("video_anomaly_trigger", {"metadata": event}, notify_on_types="fireworks", send_notification="false")
-
-
 def test_chunker_keeps_a_list_in_its_section():
     law = ("Section 5 Duties\nAn insurer shall:\n1. Keep accounts.\n2. File them.\nSection 5A Exemptions\nNone.\nAppendix 1\nForms\n1. Form A\nUse it.\n2. Form B\nUse it too.")
     told = run("regulatory_chunker", {"text": law, "doc": "act"})

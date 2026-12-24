@@ -42,8 +42,8 @@ Cerebrum-Blocks (store)
 
 | Env | Behavior |
 |-----|----------|
-| *(default)* `CEREBRUM_VIRGIN=true` | Generic 17 blocks only; no construction container |
-| `CEREBRUM_DOMAIN_KITS=construction` | Enable construction kit blocks + container |
+| *(default)* `CEREBRUM_VIRGIN=true` | Generic 17 blocks only; no construction kit |
+| `CEREBRUM_DOMAIN_KITS=construction` | Enable the construction kit's blocks |
 | `CEREBRUM_VIRGIN=false` | Legacy full platform (drives, MCP, sandbox, …) — production Fork |
 | Store install | Writes artifacts + `domain_kit_registry.json` on target |
 
@@ -56,7 +56,6 @@ Cerebrum-Blocks (store)
 | Rule | Rationale |
 |------|-----------|
 | **Keep Fork `chat.py` v3** | RAG, local LLM, TypedBlock, secure prompt loading — CB chat is not a merge target |
-| **Do not split the monolith** | `ConstructionContainer` stays one file until a failing test forces a split |
 | **Do not swap CB chat into Fork** | Massive regression |
 | **Fork = runtime, CB = store** | No wholesale Fork → CB migration |
 
@@ -75,12 +74,12 @@ First published kit. Source of truth: Fork `main`.
 | Item | Path |
 |------|------|
 | Bundle (source of truth) | `block_store/kits/construction/bundle/` |
-| Container (after install) | `app/containers/construction.py` (v3.1, monolith) |
+| Container | none since 24 Dec 2026: the kit stands on its blocks |
 | Manifest | `block_store/kits/construction/manifest.json` |
 | Publish | `python scripts/publish_construction_kit.py --fork-root <Fork>` |
 | Install | `POST /store/containers/construction/install` |
 
-Virgin CB ships **no** construction code under `app/` — only the kit bundle in `block_store/kits/construction/`. Install copies thirty-two artifacts into the consumer `app/` tree (container monolith, 15 domain blocks, reasoning/formula support modules, prompts, and data) and registers the container plus 18 kit blocks in `data/domain_kit_registry.json`; generic `pdf`/`ocr`/`image` remain platform blocks.
+Install copies the artifacts that the manifest lists (blocks and their folders, core modules, prompts, data, CLI) into the consumer's tree and registers the kit's blocks in `data/domain_kit_registry.json`; generic `pdf`/`ocr`/`image` remain platform blocks.
 
 ---
 

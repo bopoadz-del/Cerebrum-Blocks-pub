@@ -1,17 +1,18 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "58086ff02c731e54a6cdad8ac62132250347595eba8cec046ba2be03ef117a46",
+  "content_hash": "ae10fb3f81f1c7c86b4657583bafae3bd490271073ac7a6fe8ed45e6f0ee9c8d",
   "files": [
     "app/blocks/governance_gate.py",
     "app/core/kept.py",
     "app/core/one_call.py",
     "app/core/own_envelope.py",
+    "app/core/product_says.py",
     "app/core/said.py",
     "app/core/universal_base.py",
     "block_registry/governance_gate/block.py"
   ],
-  "graded_at": "2026-12-24T09:06:56Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2026-12-24T10:34:03Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -23,18 +24,24 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
-    "Names are compared letter for letter: 'omar ' with a space counts as another person than 'omar' and approved his own request. The product must send its own clean user ids.",
-    "It does not know who may approve; any other name can."
+    "It does not know who may approve: anybody but the requester can. The program must name the requester and the approver beside the input, from its own sign-in; named only in the input, they are taken as said.",
+    "A hidden sign in a name still makes a second person: 'ann' asked and 'ann' followed by a zero-width space approved. A space, a capital or a wide letter no longer does.",
+    "A field with a spelling mistake is not refused: 'required_approver: 2' made a request that needs one approver. The answer shows required_approvers 1.",
+    "At the gate, single_use, expires_in_seconds and request_id are passed over without a word: they count only when the request is made (request_id also when it is decided). Only required_approvers is checked at the gate.",
+    "A single-use approval is used up when the gate opens, even if the action then fails.",
+    "Without a time given, an approval has no end."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
   "testing": {
-    "not_covered": [],
-    "passed": 44,
-    "ran": 44
+    "not_covered": [
+      "PostgreSQL: the block has no path to it and keeps its records in an SQLite file."
+    ],
+    "passed": 45,
+    "ran": 45
   },
   "verdict": "pass_with_limits"
 }

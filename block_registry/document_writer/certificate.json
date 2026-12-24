@@ -1,0 +1,51 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "493adf5ce352e81eda986f814c0cf9520a274df89ac2807d38957f4b8f52d743",
+  "files": [
+    "app/blocks/document_writer.py",
+    "app/core/document_files.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/document_writer/block.py"
+  ],
+  "graded_at": "2026-12-24T10:34:06Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "document_writer",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "In the PDF a text that itself holds an HTML entity is changed without a word: 'R&amp;D' is printed 'R&D', '&copy; 2026' as the copyright sign (app/core/document_files.py line 438: the PDF library reads the escaped text twice). A plain & or < is right.",
+    "Money given as a number loses its closing noughts (1234.500 is shown 1234.5) and gets no number format in Excel. Given as text it stays exact but is no number in Excel. A Python Decimal is refused.",
+    "Text copied or searched in the PDF is not always what is seen: Arabic comes out as joined shapes, Hindi and emoji as other signs. On the page Arabic, Hebrew, Hindi, Chinese, Japanese, Korean, Thai, Greek and Russian were right.",
+    "An unknown field beside the input is ignored in silence; in the input it is refused by name.",
+    "Several spaces in a row become one in the PDF.",
+    "A table of more than 24 columns goes to Excel only; it is refused for Word and PDF by name.",
+    "The file is given back in the answer and not kept. The Word file carries a creation date of 2013 and Excel names openpyxl as its author.",
+    "PyMuPDF is under the AGPL: a product that is sold needs its licence.",
+    "The card has no signature or digests yet, so the Store leaves the block out until it is signed."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "The Word and Excel files were read back by library, not looked at in Word or Excel",
+      "The block's container image"
+    ],
+    "passed": 49,
+    "ran": 49
+  },
+  "verdict": "pass_with_limits"
+}

@@ -39,25 +39,7 @@ def refused(block, *given, **said):
 def test_a_file_only_the_input_names_is_opened_only_in_the_product_s_folder(tmp_path, folder):
     outside = tmp_path / "secret.csv"
     outside.write_text("Description,Qty,Rate\nSalary,1,999\n")
-    assert "outside the folder" in refused("boq_processor", {"file_path": str(outside)})
-    assert run("boq_processor", {}, file_path=str(outside))["item_count"] == 1
     assert "outside the folder" in refused("safety_world_detector", {"file_path": str(outside)})
-
-
-def test_a_bill_whose_items_stand_under_their_category_is_read(folder):
-    from openpyxl import Workbook
-    book = Workbook()
-    book.active.title = "Summary"
-    for row in (["No.", "Description", "Amount"], [1, "Bill 1", 0]):
-        book["Summary"].append(row)
-    bill = book.create_sheet("Bill")
-    for row in (["No.\nStt", "Category\nNhom", "Unit\nDon vi", "Quantity/unit\nSL", "Total quantity\nTong", "Unit Price\nGia", "Amount\nTien"],
-                [1, "Sofa", "pcs", 1, 7, 100, 700]):
-        bill.append(row)
-    book.save(folder / "b.xlsx")
-    told = run("boq_processor", {"file_path": "b.xlsx"})
-    assert told["sheet"] == "Bill" and told["sheets_not_read"] == ["Summary"] and told["status"] == "partial"
-    assert (told["line_items"][0]["description"], told["line_items"][0]["quantity"], told["total_cost"]) == ("Sofa", 7.0, 700.0)
 
 
 def test_a_request_does_not_change_what_the_product_said_by_the_field_s_other_name():
@@ -91,11 +73,6 @@ def test_every_call_is_counted_and_how_many_are_scored():
         run("monitoring", {"provider": "n", "latency_ms": 10, "success": n > 4}, action="record_call")
     row = run("monitoring", action="leaderboard", window_size=5)["leaderboard"][0]
     assert (row["total_calls"], row["calls_scored"], row["error_rate_percent"]) == (12, 5, 0.0)
-
-
-def test_a_vector_of_unknown_origin_is_not_compared_with_an_embedded_text():
-    run("vector", {"action": "add", "id": "own", "embedding": [1.0] * 384}, collection="mix")
-    assert "mean nothing together" in refused("vector", {"action": "search", "query": "raft slab", "threshold": -1}, collection="mix")
 
 
 def test_what_is_kept_is_there_at_the_next_call_and_is_each_user_s_own():
@@ -179,8 +156,3 @@ def test_what_does_not_fit_is_kept_named_or_refused():
     assert "empty" in refused("mep_zoning", {"elements": []})
     told = run("mep_zoning", {"action": "buffer_gids", "plan": {"element_gids": ["a"]}, "elements_by_id": {"a": {"id": "a", "bbox": [0, 0, 0, 1, 1, 1]}, "g": {"id": "g"}}})
     assert told["without_box"] == ["g"]
-
-
-@pytest.mark.parametrize("action", ["tender_bid_analysis", "esg_sustainability_report", "as_built_deviation_report", "progress_tracker", "cost_estimate"])
-def test_construction_makes_no_figures_up(action):
-    refused("construction", {}, action=action)

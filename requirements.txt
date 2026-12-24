@@ -34,6 +34,9 @@ pillow==13.0.0
 # chromadb>=0.4.18
 sentence-transformers==5.6.1
 numpy==2.4.6
+# Forms of one word (curing, cured) in the text's own language, for the search by
+# words of app/core/passage_words.py. Pure Python, no dependencies.
+snowballstemmer==3.2.1
 
 # OCR
 # easyocr>=1.7.0
@@ -48,7 +51,7 @@ pypdf==6.21.4
 sympy==1.14.0
 pandas==2.3.3
 openpyxl==3.1.5
-# Imported by app/blocks/document_engine/{main,mapper}.py and by
+# Imported by app/routers/upload.py and by
 # scripts/intake_kit.py, but never declared -- it has been arriving
 # transitively, which is luck rather than a dependency.
 PyYAML==6.0.3
@@ -195,4 +198,4 @@ sentry-sdk[fastapi]==2.66.1
 # expose /metrics in the Prometheus text format and to record per-request
 # counters/histograms via the metrics middleware.
 prometheus_client==0.26.0
-xlrd>=2.0.1  # legacy BIFF .xls BOQs (boq_processor engine by format)
+xlrd>=2.0.1  # legacy .xls; block_store/containers/libraries.py offers it

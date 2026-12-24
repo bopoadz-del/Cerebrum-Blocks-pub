@@ -26,12 +26,6 @@ photo showing concrete pour in progress.", `structured.activity` = "Concrete
 Pour", `location` = "Level 3, Grid B-C/4-5", `confidence` = 0.85. Pinned by
 `tests/blocks/test_capture_real_payload.py::test_capture_without_an_image_returns_a_fabricated_demo_record`.
 
-**`app/blocks/boq_processor.py`** (`_to_float`) — swallows `ValueError` and
-returns `0.0`, so a BOQ line reading `"Provisional Sum"` or `"Lot"` becomes zero
-with no signal and the bill total under-counts. The_Fork raises, so a caller can
-distinguish a true zero from an unparseable cell, and carries a `_to_float_safe`
-wrapper for the cases that genuinely want a default.
-
 ## 2. A safety guard that is inert over the block's own advertised input
 
 **`app/blocks/clash_resolver.py:79` and `:102`** — both fall guards read
@@ -121,7 +115,6 @@ budget — The_Fork hit this in CI and fixed it with a spawn grace.
 
 ## 6. Where `block.json` contradicts the code
 
-- `block_registry/document_engine_block/block.json` — **missing entirely** (bar 2 fails).
 - `block_registry/learning_engine/block.json` — advertises an input
   `storage_path` defaulting to `/tmp/cerebrum_learning_engine.json`, which the
   block deliberately removed and which

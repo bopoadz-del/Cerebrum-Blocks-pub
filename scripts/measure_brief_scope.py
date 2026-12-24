@@ -90,12 +90,6 @@ _NEVER_PATTERNS: List[Tuple[str, str, str]] = [
 # Registry ids whose implementing source is not app/blocks/{id}.py.
 _SOURCE_OVERRIDES: Dict[str, List[Path]] = {
     "action_contract": [APP_BLOCKS / "core" / "action_contract"],
-    "construction": [ROOT / "app" / "containers" / "construction"],
-    "document_engine": [
-        APP_BLOCKS / "document_engine_block.py",
-        APP_BLOCKS / "document_engine.py",
-        APP_BLOCKS / "document_engine",
-    ],
 }
 
 _ACCEPT_PATTERNS: List[Tuple[str, str, str, str]] = [

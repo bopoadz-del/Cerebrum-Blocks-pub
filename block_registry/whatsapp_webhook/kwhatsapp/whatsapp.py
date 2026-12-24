@@ -24,6 +24,7 @@ from .seen import Seen
 WINDOW_S = 24 * 3600  # how long after a person's last message a free text may be sent to them
 MAX_TEXT = 4096  # characters of one text message
 WINDOW_CLOSED = 131047  # the service's own code for it
+LARGEST_ATTACHMENT = 100 * 1024 * 1024  # bytes, when a call names no limit
 NAME = re.compile(r"[a-z0-9_]{1,512}")
 LANGUAGE = re.compile(r"[a-z]{2,3}(_[A-Za-z]{2,4})?")
 #: What an HTTP client calls the failures in which nothing left this machine.
@@ -171,7 +172,7 @@ class WhatsApp:
             raise Refused("the id of a sent message is needed")
         return [{"status": s, "at": at} for s, at in self._seen.statuses(self.settings.phone_number_id, message_id)]
 
-    def media(self, ref: str, limit: int = 100 * 1024 * 1024) -> tuple[bytes, str]:
+    def media(self, ref: str, limit: int = LARGEST_ATTACHMENT) -> tuple[bytes, str]:
         """The content of an attachment and its type. The service keeps it for a few weeks only."""
         self._need("access_token", "api_version", "base_url")
         if not isinstance(ref, str) or not ref.isascii() or not ref.isalnum():

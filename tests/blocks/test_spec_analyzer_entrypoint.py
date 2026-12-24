@@ -216,3 +216,71 @@ async def test_a_sentence_over_a_page_break_keeps_its_not(tmp_path):
     facts = {f["raw"]: f for f in (await SpecAnalyzerBlock().process({"file_path": pdf}))["facts"]}
     assert facts["Grade 40"]["sentence"] == "Reinforcing bars shall not be Grade 40." and facts["Grade 40"]["page"] == 2
     assert facts["30 MPa"]["sentence"] == "Concrete strength is not less than 30 MPa." and facts["30 MPa"]["words_that_decide"] == ["not less than"]
+
+
+@pytest.mark.parametrize("block", ["spec_analyzer", "construction_v2"])
+@pytest.mark.parametrize("text", ["Advance 5,000 USD /18,750 SAR.", "Advance 5,000 USD / 18,750 SAR.", "Advance 5,000 USD/18,750 SAR.", "Advance USD 5,000 /SAR 18,750."])
+def test_a_sum_in_two_currencies_with_a_stroke_keeps_both(block, text):
+    import asyncio
+
+    from app.blocks import get_block
+
+    facts = asyncio.run(get_block(block)().process({"text": text}, {}))["facts"]
+    assert [(f["value"], f["currency"]) for f in facts] == [(5000, "USD"), (18750, "SAR")]
+
+
+@pytest.mark.parametrize("block", ["spec_analyzer", "construction_v2"])
+@pytest.mark.parametrize(("text", "figures", "codes"), [
+    ("The bond is 1.5 million USD net/5.625 million SAR net.", [(1500000, "USD"), (5625000, "SAR")], []),
+    ("Fee 5,000 USD (net) /18,750 SAR.", [(5000, "USD"), (18750, "SAR")], []),
+    ("Clear cover 50 mm max/25 mm min.", [(50, "mm"), (25, "mm")], []),
+    ("Range +50 \u00b0C /-10 \u00b0C.", [(50, "\u00b0C"), (-10, "\u00b0C")], []),
+    ("Range 50 \u00b0C max/-10 \u00b0C min.", [(50, "\u00b0C"), (-10, "\u00b0C")], []),
+    ("See A/101 and INV/2024 USD 500.", [(500, "USD")], ["A/101", "INV/2024"]),
+    ("Drawing A/101 no changes.", [], ["A/101"]),
+    ("Supply 400 V 3 ph/50 Hz.", [(400, "V"), (3, None), (50, "Hz")], []),
+    ("Width 1800 mm max/2000 mm min.", [(1800, "mm"), (2000, "mm")], []),
+])
+def test_a_figure_behind_a_stroke_is_read_by_its_own_unit_and_a_code_stays_a_code(block, text, figures, codes):
+    import asyncio
+
+    from app.blocks import get_block
+
+    facts = asyncio.run(get_block(block)().process({"text": text}, {}))["facts"]
+    assert [(f["value"], f["currency"] or f["unit"]) for f in facts if f["kind"] != "code"] == figures
+    assert [f["raw"] for f in facts if f["kind"] == "code"] == codes
+
+
+@pytest.mark.parametrize("block", ["spec_analyzer", "construction_v2"])
+@pytest.mark.parametrize(("text", "sure", "told"), [
+    ("Clear cover 50 mm max./25 mm min.", [50], ["25"]),
+    ("Supply 400 V, 3 ph/50 Hz.", [400, 3], ["50"]),
+    ("Fee 900 USD (excl. VAT)/3375 SAR (excl. VAT).", [900], ["3375"]),
+    ("Budget/2024 SAR and Actual/2025 SAR are shown.", [], ["2024", "2025"]),
+    ("Work of 40 hours in Mar/2027 days lost.", [40], ["2027"]),
+    ("Letter Eng/552 days are counted from receipt.", [], ["552"]),
+])
+def test_a_measured_figure_behind_a_stroke_that_can_be_a_code_is_told_and_not_given(block, text, sure, told):
+    import asyncio
+
+    from app.blocks import get_block
+
+    r = asyncio.run(get_block(block)().process({"text": text}, {}))
+    assert [f["value"] for f in r["facts"] if f["kind"] != "code"] == sure
+    assert len(r["not_read"]) == len(told)
+    assert all(n in row["raw"] for n, row in zip(told, r["not_read"]))
+
+
+def test_no_number_behind_a_stroke_is_lost_or_made_up():
+    import itertools
+
+    from block_registry.spec_analyzer.block import run
+
+    second = [("7", [7]), ("-7", [-7]), ("25-30", [25, 30]), ("10 to 15", [10, 15]), ("-10 to -5", [-10, -5]), ("300x300", [300, 300]), ("3 375", [3375]), ("3,375.50", [3375.5])]
+    between = ["", " ", " max", " max.", " (net)", " (excl. VAT)", " net of tax", " to the outer face of the wall"]
+    for word, stroke, (written, values), unit in itertools.product(between, ("/", "/ "), second, ("mm", "\u00b0C", "SAR")):
+        text = f"Value 50 mm{word}{stroke}{written} {unit} min."
+        r = run(input=text)
+        sure = [f["value"] for f in r["facts"] if f["kind"] != "code" and f["value"] is not None]
+        told = [n for row in r["not_read"] for n in row.get("may_be") or []]
+        assert sorted(sure + told) == sorted([50, *values]), text

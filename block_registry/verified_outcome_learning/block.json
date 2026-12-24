@@ -9,20 +9,35 @@
       "check": "a payload missing required fields is refused, never recorded",
       "id": "payload_invalid",
       "status": "refused"
+    },
+    {
+      "check": "a date or a quantity that cannot be read is refused, never recorded",
+      "id": "unreadable_figure",
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Verified outcome learning ported from <client> retailops/learning/engine.py: per-module payload validation, verified-only profile updates (unverified events are stored but never applied), deterministic deduplication keys, tenant scoping. Kept in a file under DATA_DIR. A profile is the list of a tenant's verified events by module: nothing is computed from them, and no model is trained.",
+  "description": "Keeps outcomes with who verified them and from which document, and works out a profile for each project and item again from all verified ones: delay, on time, fill rate, on time in full, rejected, damaged, forecast difference, change against a baseline, each with the number of cases it comes from and what was not counted. An outcome nobody verified is stored and counts nowhere. No grades, no advice, no model is trained. Kept in a file under DATA_DIR, for each customer apart.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "a4d33db84c1ff2e339b41c6e6e49285cbe3a1c2fc8f10df853d179b52dfc812b",
+    "block.json": "f527ffbaa65549f65b42e493d08d39e0c383a99c04a067113da0b00c92ddfe88",
     "block.py": "ba41c1e5153b955167755f0a4f1d25be04a6f403e4bc92a9facaacf64175f07e",
-    "certificate.json": "6b4cb36249a1ffab5ba9b7988c68f921a8d1d5b997fa5170fb3df3da786825fe"
+    "certificate.json": "0b30d88624283b9bbbbaf24a1ca3caa9abaaa4a4509a5187ead1daec378838f5"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/verified_outcome_learning:latest",
+    "type": "docker"
   },
   "id": "verified_outcome_learning",
   "inputs": [
     {
-      "description": "validate | record | profile | modules",
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "What the block does; one of: validate, record, profile, modules",
       "name": "action",
       "options": [
         "validate",
@@ -38,6 +53,60 @@
       "name": "tenant_id",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "The project the outcome belongs to; needed to record, and names one project in profile",
+      "name": "project_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What kind of outcome: demand_reorder, supplier_fulfilment, promotion_effectiveness, or one of the product's modules",
+      "name": "module",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What happened: the fields that name the item, and any of promised_date, delivered_date, ordered_quantity, delivered_quantity, rejected_quantity, damaged_quantity, forecast_quantity, actual_quantity, baseline_units, promoted_units, unit",
+      "name": "payload",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "verified counts in the figures; anything else is stored and counts nowhere",
+      "name": "verification_status",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Who verified it; needed where it is verified",
+      "name": "verified_by",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The document it was verified from",
+      "name": "source_document_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "One outcome has one key; the same one sent again counts once",
+      "name": "deduplication_key",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "In profile: the fields that name one item, like {\"supplier_id\": \"s1\"}",
+      "name": "item",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The product's own modules, each with item (the fields that make one item) and required",
+      "name": "modules",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -45,8 +114,9 @@
   "never": [],
   "outputs": [
     {
-      "description": "Capability result",
+      "description": "record: the outcome and its item's figures. profile: items, each with its figures (value and cases), what was not counted and the outcomes it comes from",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -68,15 +138,84 @@
     }
   ],
   "requires": [],
-  "signature": "jczqYvgpkAbE6ZX6rmRR3exvkSonM/GG0IEueeqN+sOdIddHSEB5mNunmNbUxUdnSEUomAJ27cyFWqtDBZQGDg==",
+  "signature": "FmSjAjXLqC2WGdi9fjCTVbd8xey3uwv8H/Q8ubPp6k4GSE9cVTytjFAQLyznoTvpiXUYeZf7dqcK2zDcCP+kCQ==",
   "tags": [
     "learning",
     "verified-outcome",
-    "retail",
-    "<client>"
+    "supplier",
+    "forecast",
+    "retail"
   ],
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "validate",
+        "record",
+        "profile",
+        "modules"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Project Id",
+      "name": "project_id",
+      "widget": "text"
+    },
+    {
+      "label": "Module",
+      "name": "module",
+      "widget": "text"
+    },
+    {
+      "label": "Payload",
+      "name": "payload",
+      "widget": "json"
+    },
+    {
+      "label": "Verification Status",
+      "name": "verification_status",
+      "widget": "text"
+    },
+    {
+      "label": "Verified By",
+      "name": "verified_by",
+      "widget": "text"
+    },
+    {
+      "label": "Source Document Id",
+      "name": "source_document_id",
+      "widget": "text"
+    },
+    {
+      "label": "Deduplication Key",
+      "name": "deduplication_key",
+      "widget": "text"
+    },
+    {
+      "label": "Item",
+      "name": "item",
+      "widget": "json"
+    },
+    {
+      "label": "Modules",
+      "name": "modules",
+      "widget": "json"
+    }
+  ],
+  "version": "1.1.0",
   "writes": [
     {
       "kind": "caller",

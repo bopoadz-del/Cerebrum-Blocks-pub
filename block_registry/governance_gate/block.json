@@ -4,15 +4,25 @@
       "check": "an unapproved or missing request is refused, never passed",
       "id": "fail_closed_refusal",
       "status": "refused"
+    },
+    {
+      "check": "nobody approves or rejects a request of their own",
+      "id": "never_ones_own",
+      "status": "refused"
+    },
+    {
+      "check": "a request that is approved, rejected, used or expired does not change; the newest request decides",
+      "id": "only_pending_changes",
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Fail-closed governance gate ported from <private-repo>: an action executes only when an approved request exists for (tenant, action_type, target_id). Requests and approvals are kept in a file under DATA_DIR. Who asks and who approves is as the call says it: the program names both beside the input, from its own sign-in.",
+  "description": "Fail-closed approval gate: an action passes only when the newest request for (tenant, action_type, target_id) is approved by somebody other than who asked for it, and is still in time. A request can need several approvers, end after a time, count for one use, and be rejected with a reason; only a pending one can change, a new one may follow it, and all of them stay listed. Kept in a file under DATA_DIR. Who asks and who decides is as the call says it: the program names both beside the input, from its own sign-in. It does not know who may approve what: anybody but the requester can.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "879eb21e35f8c96ca99d50f55ab1b16819a4ad505488d069fb87f8a9e1249da7",
+    "block.json": "a67d2a635cdb988d26833874ab6ec0153522622ebe3dddc0216ff92164499483",
     "block.py": "666cb97ee331bcec1f1a25d4eb0cd80c1443803544165e8e5566df969fc49285",
-    "certificate.json": "802ea2d0ed27a97e9893b8e4d2bcaeb75842c04d778ac2f2d6c4df9dc922405f"
+    "certificate.json": "ce2cb7ffff3dd5b1f3cc36fa7a9393ba3e1191703a563e48c37fba604a8d5f58"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/governance_gate:latest",
@@ -27,11 +37,127 @@
       "type": "json"
     },
     {
-      "description": "What the block does; one of: create_request, approve, require_approved, list_requests",
+      "description": "What is to be done, in the product's own word (budget_lock, file_release)",
+      "name": "action_type",
+      "required": false,
+      "required_for": [
+        "create_request",
+        "approve",
+        "reject",
+        "require_approved"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "What it is to be done to",
+      "name": "target_id",
+      "required": false,
+      "required_for": [
+        "create_request",
+        "approve",
+        "reject",
+        "require_approved"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Who asks; the program says it from its sign-in",
+      "name": "requester_id",
+      "required": false,
+      "required_for": [
+        "create_request"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Who approves or rejects; the program says it from its sign-in, and it is never the requester",
+      "name": "approver_id",
+      "required": false,
+      "required_for": [
+        "approve",
+        "reject"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Why it is rejected; kept with the request",
+      "name": "reason",
+      "required": false,
+      "required_for": [
+        "reject"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "approve",
+        "reject"
+      ],
+      "description": "The request that was looked at; when a newer one stands in its place the call is refused",
+      "name": "request_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "create_request"
+      ],
+      "description": "What the approver is to see, kept with the request",
+      "name": "details",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "actions": [
+        "create_request",
+        "require_approved"
+      ],
+      "description": "How many different people must approve; one when nothing is said. At the gate: how many the approval must hold",
+      "name": "required_approvers",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "actions": [
+        "create_request"
+      ],
+      "description": "How long after the request it, and its approval, holds; without it, no end",
+      "name": "expires_in_seconds",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "actions": [
+        "create_request"
+      ],
+      "description": "True: the approval is used up by the first call that passes the gate",
+      "name": "single_use",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "actions": [
+        "list_requests"
+      ],
+      "description": "Only requests in this state",
+      "name": "status",
+      "options": [
+        "pending",
+        "approved",
+        "rejected",
+        "expired",
+        "used"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What the block does; one of: create_request, approve, reject, require_approved, list_requests",
       "name": "action",
       "options": [
         "create_request",
         "approve",
+        "reject",
         "require_approved",
         "list_requests"
       ],
@@ -74,7 +200,7 @@
     }
   ],
   "requires": [],
-  "signature": "VBi7dbCT7AtKRX3hcsXxVFp+n/EiiiFoKBNQY8ey8xWMUpCq6DfQtR1DP8EvVuWm88ltImgiRb02qIrzNBZUAg==",
+  "signature": "p4loayj1/gTEse22lTko3fHQN3dxfl64a/z+zqB/IOGVGcbapuH3E1u2u7OSmDMsSGY2G8flTRzDfor+fzZECA==",
   "tags": [
     "governance",
     "approval",
@@ -89,11 +215,74 @@
       "widget": "json"
     },
     {
+      "label": "Action Type",
+      "name": "action_type",
+      "widget": "text"
+    },
+    {
+      "label": "Target Id",
+      "name": "target_id",
+      "widget": "text"
+    },
+    {
+      "label": "Requester Id",
+      "name": "requester_id",
+      "widget": "text"
+    },
+    {
+      "label": "Approver Id",
+      "name": "approver_id",
+      "widget": "text"
+    },
+    {
+      "label": "Reason",
+      "name": "reason",
+      "widget": "text"
+    },
+    {
+      "label": "Request Id",
+      "name": "request_id",
+      "widget": "text"
+    },
+    {
+      "label": "Details",
+      "name": "details",
+      "widget": "json"
+    },
+    {
+      "label": "Required Approvers",
+      "name": "required_approvers",
+      "widget": "number"
+    },
+    {
+      "label": "Expires In Seconds",
+      "name": "expires_in_seconds",
+      "widget": "number"
+    },
+    {
+      "label": "Single Use",
+      "name": "single_use",
+      "widget": "toggle"
+    },
+    {
+      "label": "Status",
+      "name": "status",
+      "options": [
+        "pending",
+        "approved",
+        "rejected",
+        "expired",
+        "used"
+      ],
+      "widget": "select"
+    },
+    {
       "label": "Action",
       "name": "action",
       "options": [
         "create_request",
         "approve",
+        "reject",
         "require_approved",
         "list_requests"
       ],

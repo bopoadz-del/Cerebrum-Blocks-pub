@@ -719,3 +719,17 @@ def test_verify_reads_every_page_of_the_file(block, made, tmp_path, page):
     (tmp_path / "app.db").write_bytes(data)
     out = block.act(lambda: made({}), "verify", {})
     assert out["status"] == "error" or (out["valid"] is False and out["problems"]), out
+
+
+@pytest.mark.parametrize("name", ["m", "x", "self", "action_", "given", "opens", "migrations", 5])
+def test_a_field_an_action_does_not_have_is_refused_whatever_its_name(block, made, tmp_path, name):
+    """A request that sent a field "m" ended the call with a TypeError: that was the name of what every action works on."""
+    made(SHOP).migrate(to=1)
+    where = {"database": str(tmp_path / "app.db"), "steps": str(tmp_path / "steps")}
+    before = _whole(tmp_path / "app.db")
+    for action in block.ACTIONS:
+        for out in (block.run(**where, input={"action": action, name: 1}), block.act(lambda: made({}), action, {name: 1})):
+            assert out["status"] == "refused" and out["error"] == f"{action} does not take {str(name)!r}"
+    out = block.run(**where, input={"action": "status", "m": 1, "x": 2})
+    assert out["error"] == "status does not take 'm', 'x'"
+    assert _whole(tmp_path / "app.db") == before and block.run(**where, action="status")["current"] == 1

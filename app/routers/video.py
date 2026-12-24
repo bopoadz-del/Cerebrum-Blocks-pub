@@ -66,7 +66,6 @@ async def video_ingest(
         raise HTTPException(status_code=classify_block_error(result), detail=err)
 
     # Reactive engine runs inside video_metadata_ingest when auto_trigger=true.
-    # Legacy manual chaining via video_anomaly_trigger remains available via /execute.
     if not result.get("workflow") and result.get("trigger_recommended") and request.auto_trigger:
         from app.core.reactive_workflow import get_reactive_engine
 

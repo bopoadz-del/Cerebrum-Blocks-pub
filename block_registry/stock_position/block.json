@@ -1,0 +1,127 @@
+{
+  "acceptance": [],
+  "author": "Cerebrum Team",
+  "description": "From a stock list, for every item in every place: days of cover, whether stock is at or below its reorder point or safety stock, stock below zero, the difference between two counts, and stock with no sales. The reorder point and safety stock are the list's own; how few or many days of cover or how large a count difference to mark is the user's to say and has no default. Rows it cannot use, figures it cannot work out, columns it did not read and items listed twice are all named. It computes; it does not say what to order.",
+  "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "6a59a4f7f3c3ff15f3bebd03031050b66cb5ca4180e7f32cb0a68e22330657a4",
+    "block.py": "3d1b4062e076ce5cc737e34ff7ed7035a2d712177a953aea19c477feb433be2d",
+    "certificate.json": "54c07b76c721737077af4c15503d40828e7520b51199e5498ac6fe96e9a3024d"
+  },
+  "execution": {
+    "entrypoint": "block.py",
+    "image": "ghcr.io/cerebrum-blocks/stock_position:latest",
+    "type": "python"
+  },
+  "id": "stock_position",
+  "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The stock list, a record for each row: item (the item's code); place (the shop, store or bin); name (what the item is called); unit (pieces, kg); on_hand (the quantity there now); daily_sales (how many go out a day, on average); reorder_point (the stock at which to order); safety_stock (the stock kept in reserve); last_count (the count before); current_count (the count now)",
+      "name": "rows",
+      "required": true,
+      "type": "array"
+    },
+    {
+      "description": "Where the list has other headings, which one holds what: {\"item\": \"SKU\", \"daily_sales\": \"Avg per day\"}",
+      "name": "columns",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The user's limit: mark days of cover at or below it. Without it none is marked",
+      "name": "cover_low_days",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The user's limit: mark days of cover at or above it. Without it none is marked",
+      "name": "cover_high_days",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The user's limit: mark a difference between two counts of so many percent or more. Without it none is marked",
+      "name": "count_difference_percent",
+      "required": false,
+      "type": "number"
+    }
+  ],
+  "layer": 3,
+  "name": "Stock Position",
+  "never": [],
+  "outputs": [
+    {
+      "description": "Each row's figures and marks, the marked items by kind, the rows left out, what was listed twice, limits not given and columns not read",
+      "name": "result",
+      "required": true,
+      "type": "json"
+    }
+  ],
+  "permissions": {
+    "blocks": [],
+    "filesystem": false,
+    "imports": [],
+    "network": false
+  },
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    }
+  ],
+  "requires": [],
+  "signature": "FUUKYunj5qnlsE3g1cIrg6DD60t3Zgx7qL4zgUf61Atn3tUYDElIhE6q+o1BvjIW+jXKrzgn0X8RwwMzR0jNCg==",
+  "tags": [
+    "inventory",
+    "stock",
+    "retail",
+    "deterministic"
+  ],
+  "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Rows",
+      "name": "rows",
+      "widget": "json"
+    },
+    {
+      "label": "Columns",
+      "name": "columns",
+      "widget": "json"
+    },
+    {
+      "label": "Cover Low Days",
+      "name": "cover_low_days",
+      "widget": "number"
+    },
+    {
+      "label": "Cover High Days",
+      "name": "cover_high_days",
+      "widget": "number"
+    },
+    {
+      "label": "Count Difference Percent",
+      "name": "count_difference_percent",
+      "widget": "number"
+    }
+  ],
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    }
+  ]
+}

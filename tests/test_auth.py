@@ -75,7 +75,7 @@ async def test_auth_block():
 
     # Test 4: Check permissions
     print("\n5. Checking permissions...")
-    for block_name in ["chat", "vector", "storage"]:
+    for block_name in ["chat", "storage"]:
         result = await auth.process({
             "action": "check_permission",
             "api_key": user_key,
