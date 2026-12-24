@@ -98,7 +98,7 @@
       "type": "json"
     }
   ],
-  "package": "kconstruction",
+  "package": "shovel",
   "permissions": {
     "blocks": [],
     "filesystem": true,

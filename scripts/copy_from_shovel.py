@@ -28,6 +28,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1] / "block_registry" / "construction_v2" / "shovel"
 START = ("app.containers.construction", "app.blocks.primavera_parser", "app.blocks.historical_benchmark")
+#: The block's own door to the copy. It stands in the same folder, because a card names one folder as its code; it is not the Shovel's.
+DOOR = "kconstruction"
 #: Every module of these packages: the registry looks them up in the folder, no import names them.
 FORMULAS = ("app/agents/base/formulas", "app/agents/hats/*/formulas")
 #: The project store, the chat, the document index, a model, a drive, a picture reader and the web server.
@@ -117,12 +119,13 @@ def main() -> int:
         if replaced:
             print(f"replaced {replaced} in {file}")
     if args.check:
-        there = {p.relative_to(HERE).as_posix(): p.read_text(encoding="utf-8") for p in HERE.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
+        there = {p.relative_to(HERE).as_posix(): p.read_text(encoding="utf-8") for p in HERE.rglob("*") if p.is_file() and not {"__pycache__", DOOR} & set(p.parts)}
         differs = sorted(f for f in {*out, *there} if out.get(f) != there.get(f))
         print("\n".join(differs) or f"{len(out)} files are as in the Shovel")
         return bool(differs)
-    if HERE.exists():
-        shutil.rmtree(HERE)
+    for old in HERE.iterdir() if HERE.exists() else ():
+        if old.name != DOOR:
+            shutil.rmtree(old) if old.is_dir() else old.unlink()
     for file, text in out.items():
         (HERE / file).parent.mkdir(parents=True, exist_ok=True)
         (HERE / file).write_text(text, encoding="utf-8", newline="\n")

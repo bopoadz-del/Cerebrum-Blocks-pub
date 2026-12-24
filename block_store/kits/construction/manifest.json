@@ -166,16 +166,16 @@
       "dest": "block_registry/construction_v2/block.py"
     },
     {
-      "src": "block_registry/construction_v2/kconstruction/__init__.py",
-      "dest": "block_registry/construction_v2/kconstruction/__init__.py"
+      "src": "block_registry/construction_v2/shovel/kconstruction/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/kconstruction/__init__.py"
     },
     {
-      "src": "block_registry/construction_v2/kconstruction/door.py",
-      "dest": "block_registry/construction_v2/kconstruction/door.py"
+      "src": "block_registry/construction_v2/shovel/kconstruction/door.py",
+      "dest": "block_registry/construction_v2/shovel/kconstruction/door.py"
     },
     {
-      "src": "block_registry/construction_v2/kconstruction/onecall.py",
-      "dest": "block_registry/construction_v2/kconstruction/onecall.py"
+      "src": "block_registry/construction_v2/shovel/kconstruction/onecall.py",
+      "dest": "block_registry/construction_v2/shovel/kconstruction/onecall.py"
     },
     {
       "src": "block_registry/construction_v2/shovel/__init__.py",
