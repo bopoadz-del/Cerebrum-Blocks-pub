@@ -1,9 +1,18 @@
-"""PDF Block - Extract text from PDF files with Typed Schema"""
+"""PDF Block - Extract text from PDF files with Typed Schema
+
+The whole text is answered, or the answer says what is missing: a cut file is refused, a page without text is named, a text
+shortened to the ``max_chars`` the call asks for says how long it was. A file is opened where the product names it, or in the
+product's folder when only the request names it.
+"""
 
 import logging
 import os
+import re
 import tempfile
+from decimal import Decimal
 from typing import Any, Dict, Optional
+from app.core.one_call import NotOneCall
+from app.core.product_says import NotOpened, in_folder, product_source
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 logger = logging.getLogger(__name__)
@@ -134,12 +143,70 @@ def _sniff_document(path: str):
     return None, "Not a PDF: content does not start with %PDF-"
 
 
+def _is_cut(path: str) -> bool:
+    """A whole PDF ends with its end-of-file mark (ISO 32000 7.5.5); a little may follow it."""
+    from app.core.file_crypto import open_plaintext
+
+    with open_plaintext(path) as plain_path:
+        with open(plain_path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(0, fh.tell() - 4096))
+            return b"%%EOF" not in fh.read()
+
+
+_FORMAT_MARK = re.compile(r'\[\$([^\]\-]*)(?:-[^\]]*)?\]|"([^"]*)"|([$€£¥])')
+
+
+def _as_shown(cell: Any) -> str:
+    """A cell with what its format says of the number: 100 in the format "AED" #,##0 is AED 100, and 0.155 as 0.0% is 15.5%."""
+    value = cell.value
+    if value is None:
+        return ""
+    shown = getattr(cell, "number_format", None)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isinstance(shown, str):
+        return str(value)
+    shown = shown.split(";")[0]
+    if "%" in _FORMAT_MARK.sub("", shown):
+        return f"{(Decimal(str(value)) * 100).normalize():f}%"
+    digits = re.search(r"[0#?]", _FORMAT_MARK.sub(lambda m: " " * len(m.group(0)), shown))
+    before = after = ""
+    for mark in _FORMAT_MARK.finditer(shown):
+        said = next((g for g in mark.groups() if g and g.strip(" -()")), "").strip()
+        if said and digits and mark.start() > digits.start():
+            after += f" {said}"
+        elif said:
+            before += f"{said} "
+    return f"{before}{value}{after}"
+
+
+def _word_text(doc: Any) -> str:
+    """Paragraphs and tables in their order; a table row is its cells with tabs between."""
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
+    parts = []
+    for child in doc.element.body.iterchildren():
+        if child.tag.endswith("}p"):
+            parts.append(Paragraph(child, doc).text)
+        elif child.tag.endswith("}tbl"):
+            for row in Table(child, doc).rows:
+                cells = []
+                for cell in row.cells:
+                    if not cells or cell._tc is not cells[-1]._tc:  # a merged cell is one
+                        cells.append(cell)
+                parts.append("\t".join(" ".join(cell.text.split()) for cell in cells))
+    return "\n".join(part for part in parts if part.strip())
+
+
 class PDFBlock(TypedBlock):
     """Extract text from PDF files with typed output"""
     
     name = "pdf"
     version = "2.0.0"
-    description = "Extract text from PDF files"
+    description = (
+        "Extract the whole text of a PDF, Word or Excel file, tables included; a cut file is refused, and pages without "
+        "text are named"
+    )
     layer = 3
     tags = ["domain", "documents", "pdf", "typed"]
     requires = []
@@ -157,8 +224,8 @@ class PDFBlock(TypedBlock):
     output_schema = Schema(
         content_type=ContentType.PDF,
         required_fields=["text"],
-        optional_fields=["pages", "filename", "status"],
-        format_hints={"max_chars": 20000}
+        optional_fields=["pages", "filename", "status", "total_chars", "incomplete", "pages_without_text"],
+        format_hints={}
     )
     
     ui_schema = {
@@ -185,7 +252,27 @@ class PDFBlock(TypedBlock):
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Extract text from PDF"""
         params = params or {}
-        
+        try:
+            mine = product_source(input_data, params, ("url", "file_path", "path", "content", "file", "pdf_bytes", "bytes", "text", "input"))
+        except NotOneCall as exc:
+            return {"status": "error", "text": "", "pages": 0, "error": str(exc)}
+        if mine:
+            input_data = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in params.items() if k == "filename"}, **mine}
+        max_chars = params.get("max_chars")
+        if max_chars is None and isinstance(input_data, dict):
+            max_chars = input_data.get("max_chars")
+        if max_chars is not None and (isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 1):
+            return {"status": "error", "text": "", "pages": 0, "error": "max_chars must be a positive whole number"}
+
+        def whole(answer: Dict, *missing: str) -> Dict:
+            """The answer, with what it leaves out told in it."""
+            missing = [m for m in missing if m]
+            total = len(answer["text"])
+            if max_chars is not None and total > max_chars:
+                answer["text"] = answer["text"][:max_chars]
+                missing.append(f"the first {max_chars} of {total} characters (max_chars)")
+            return {**answer, "total_chars": total, **({"incomplete": "; ".join(missing)} if missing else {})}
+
         # If input is a URL, download it first
         url = None
         if isinstance(input_data, dict):
@@ -221,6 +308,12 @@ class PDFBlock(TypedBlock):
         
         # Get PDF path (handles bytes, strings, dicts)
         pdf_path = self._get_pdf_path(input_data)
+        named = input_data if isinstance(input_data, str) else (input_data.get("file_path") or input_data.get("path")) if isinstance(input_data, dict) else None
+        if isinstance(pdf_path, str) and pdf_path == named and not mine and not url:
+            try:
+                pdf_path = in_folder(pdf_path, params, self.config)
+            except NotOpened as exc:
+                return {"status": "error", "text": "", "pages": 0, "error": str(exc)}
         if not pdf_path:
             return {"status": "error", "text": "", "pages": 0, "error": "No PDF provided"}
         if not isinstance(pdf_path, str):
@@ -238,19 +331,26 @@ class PDFBlock(TypedBlock):
             return {"status": "error", "text": "", "pages": 0, "error": problem,
                     "filename": os.path.basename(pdf_path)}
 
+        cut = ""
+        if kind == "pdf" and _is_cut(pdf_path):
+            cut = "the file is cut: it has no end-of-file mark, and what is missing, or how many pages, cannot be told"
+            if params.get("allow_partial") is not True:
+                return {"status": "error", "text": "", "pages": 0, "filename": os.path.basename(pdf_path),
+                        "error": f"{cut}. To read what is there, say allow_partial: true beside the input"}
+
         # Optional Marker pass: the PDF text layer. A page without one
         # (scanned) falls through to this block's own chain, which OCRs.
         if params.get("use_marker") and kind == "pdf":
             marker_result = _try_marker(pdf_path)
             if marker_result is not None and not marker_result.get("pages_without_text"):
-                return {
+                return whole({
                     "status": "success",
-                    "text": marker_result["text"][:200000],
+                    "text": marker_result["text"],
                     "pages": marker_result["pages"],
                     "filename": os.path.basename(pdf_path),
                     "file_path": pdf_path,
                     "engine": marker_result.get("engine", "marker"),
-                }
+                }, cut)
 
         # Excel workbooks (XLSX)
         if kind == "xlsx":
@@ -263,20 +363,20 @@ class PDFBlock(TypedBlock):
                 for sheet_name in wb.sheetnames:
                     ws = wb[sheet_name]
                     parts.append(f"=== Sheet: {sheet_name} ===")
-                    for row in ws.iter_rows(values_only=True):
-                        row_text = '\t'.join(str(c) if c is not None else '' for c in row)
+                    for row in ws.iter_rows():
+                        row_text = '\t'.join(_as_shown(c) for c in row)
                         if row_text.strip():
                             parts.append(row_text)
                 wb.close()
                 text = '\n'.join(parts)
-                return {
+                return whole({
                     "status": "success",
-                    "text": text[:200000],
+                    "text": text,
                     "pages": len(wb.sheetnames) if hasattr(wb, 'sheetnames') else 1,
                     "filename": os.path.basename(pdf_path),
                     "file_path": pdf_path,
                     "engine": "openpyxl",
-                }
+                })
             except Exception as e:
                 return {"status": "error", "text": "", "pages": 0, "error": f"Excel read failed: {str(e)}"}
 
@@ -287,15 +387,14 @@ class PDFBlock(TypedBlock):
                 from app.core.file_crypto import open_plaintext
                 with open_plaintext(pdf_path) as plain_path:
                     doc = python_docx.Document(plain_path)
-                text = '\n'.join(p.text for p in doc.paragraphs if p.text.strip())
-                return {
+                return whole({
                     "status": "success",
-                    "text": text[:200000],
+                    "text": _word_text(doc),
                     "pages": 1,
                     "filename": os.path.basename(pdf_path),
                     "file_path": pdf_path,
                     "engine": "python-docx",
-                }
+                })
             except ImportError:
                 return {"status": "error", "text": "", "pages": 0,
                         "error": "python-docx is not installed; cannot read .docx"}
@@ -311,6 +410,7 @@ class PDFBlock(TypedBlock):
         text = None
         pages = 0
         engine = None
+        empty = []  # the pages, counted from 1, that gave no text
 
         # 1. Try pdfplumber
         try:
@@ -319,8 +419,10 @@ class PDFBlock(TypedBlock):
             with open_plaintext(pdf_path) as plain_path:
                 with pdfplumber.open(plain_path) as pdf:
                     buf = ""
-                    for page in pdf.pages:
+                    for number, page in enumerate(pdf.pages, start=1):
                         page_text = page.extract_text() or ""
+                        if not page_text.strip():
+                            empty.append(number)
                         buf += page_text + "\n"
                     text = buf
                     pages = len(pdf.pages)
@@ -337,9 +439,11 @@ class PDFBlock(TypedBlock):
                 from app.core.file_crypto import open_plaintext
                 with open_plaintext(pdf_path) as plain_path:
                     reader = PdfReader(plain_path)
-                    buf = ""
-                    for page in reader.pages:
+                    buf, empty = "", []
+                    for number, page in enumerate(reader.pages, start=1):
                         page_text = page.extract_text() or ""
+                        if not page_text.strip():
+                            empty.append(number)
                         buf += page_text + "\n"
                     text = buf
                     pages = len(reader.pages)
@@ -356,9 +460,12 @@ class PDFBlock(TypedBlock):
                 from app.core.file_crypto import open_plaintext
                 with open_plaintext(pdf_path) as plain_path:
                     doc = fitz.open(plain_path)
-                    buf = ""
-                    for page in doc:
-                        buf += page.get_text()
+                    buf, empty = "", []
+                    for number, page in enumerate(doc, start=1):
+                        page_text = page.get_text()
+                        if not page_text.strip():
+                            empty.append(number)
+                        buf += page_text
                     text = buf
                     pages = len(doc)
                     doc.close()
@@ -390,15 +497,19 @@ class PDFBlock(TypedBlock):
                     else:
                         engine = f"{engine} + OCR"
                     text = ocr_text
+                    read = {int(n) for n in re.findall(r"^--- page (\d+) ---$", ocr_text, re.MULTILINE)}
+                    if read:
+                        empty = [n for n in range(1, pages + 1) if n not in read]
 
-        return {
+        return whole({
             "status": "success",
-            "text": text[:200000],
+            "text": text,
             "pages": pages,
             "filename": os.path.basename(pdf_path),
             "file_path": pdf_path,
             "engine": engine,
-        }
+            **({"pages_without_text": empty} if empty else {}),
+        }, cut, f"{len(empty)} of {pages} pages gave no text (see pages_without_text)" if empty else "")
     
     def _get_pdf_path(self, input_data: Any) -> str:
         """Extract PDF path from input, writing bytes to a temp file if needed."""

@@ -9,6 +9,7 @@ from app.core.finance_ops import (
     normalize_common_values, normalize_record_keys, stable_digest,
     validate_canonical_record,
 )
+from app.core.one_call import one_call
 from app.core.typed_block import TypedBlock
 from app.core.http_errors import error_kind
 
@@ -45,8 +46,8 @@ class FinanceCanonicalModelBlock(TypedBlock):
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        data = {**(params or {}), **(input_data if isinstance(input_data, dict) else {})}
-        operation = data.get("operation") or data.get("action") or "schema"
+        data = one_call(input_data, params, same=(("operation", "action"),))
+        operation = data.get("operation") or "schema"
         try:
             if operation == "schema":
                 return self._schema()
@@ -57,9 +58,9 @@ class FinanceCanonicalModelBlock(TypedBlock):
             if operation == "validate_dataset":
                 return self._validate_dataset(data)
         except (TypeError, ValueError) as exc:
-            return {"status": "validation_error", "operation": operation, "error": str(exc), "error_kind": error_kind(exc)}
+            return {"status": "validation_error", "success": False, "operation": operation, "error": str(exc), "error_kind": error_kind(exc)}
         return {
-            "status": "unsupported", "operation": operation,
+            "status": "unsupported", "success": False, "operation": operation,
             "error": f"Unknown operation: {operation}",
             "available_operations": ["schema", "normalize_record", "validate_record", "validate_dataset"],
         }
@@ -111,6 +112,8 @@ class FinanceCanonicalModelBlock(TypedBlock):
         records = data.get("records")
         if not isinstance(records, list):
             raise ValueError("records must be an array")
+        if not records:
+            raise ValueError("records is empty: nothing was validated")
         default_type = str(data.get("record_type") or "").strip()
         results, valid_count = [], 0
         for index, record in enumerate(records, start=1):

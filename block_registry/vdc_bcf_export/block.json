@@ -5,7 +5,7 @@
     "Dockerfile": "6ded24d87bb11fbb5fc7401a26e300b5ea955635959a436c18f9ef30cac1dacd",
     "bcfwrite/__init__.py": "610a6b80ac8c8573586890ec832a28602410a1078adcc5022d7f464e8e9c8ff5",
     "bcfwrite/bcf.py": "c8f9a836e2adef1337a4524b254f531d7f40e31dc07ca13c176448b167680814",
-    "bcfwrite/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "bcfwrite/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "block.json": "38aced8c99e421292b438b64eff9afd22424cc810ffa5311e2b7d32d22537323",
     "block.py": "a0f05a6e6b4cf5ea750c0466c41681a4afdfe0d8577f742ac32a5b6039864a81"
   },
@@ -103,7 +103,7 @@
     }
   ],
   "requires": [],
-  "signature": "uQ/hsINoiJ3yQU2kbMcEsJnrNn81PeszLAvoDZqx6IrcVLCH3zFjSnwnXkCqqejV7C8ogd81e5S0liPKzEcdDg==",
+  "signature": "MsAJgVcDCaS7CzX+wglqkZRHsxisnEqp1mCuvfvSg2kaOVeJXURR602qsL9QVOp4n4jTXglFw0QZx0Kpj5kICw==",
   "trust_tier": "platform",
   "version": "1.2.0",
   "writes": [

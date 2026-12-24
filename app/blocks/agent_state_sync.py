@@ -11,6 +11,7 @@ from __future__ import annotations
 import time
 from typing import Any, Dict, List
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 
 
@@ -39,13 +40,15 @@ class AgentStateSyncBlock(UniversalBlock):
         "Agent state sync ported from <private-repo> agent/memory.py: deltas carry "
         "(key, origin, vector_clock, operation); a delta applies when its clock "
         "dominates the stored one; incomparable clocks on the same key are "
-        "archived as conflicts, never silently dropped. Store is in-process."
+        "archived as conflicts, never silently dropped; an older one is counted as "
+        "stale. The state is kept in one file under DATA_DIR."
     )
     layer = 3
     tags = ["agent", "state-sync", "vector-clock", "<private-repo>"]
     requires = []
 
     default_config = {}
+    keeps = ("_state", "_conflicts")
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "apply", "deltas": [{"key": "k", "value": "v", "origin": "a1", "vector_clock": {"a1": 1}, "operation": "put"}]}', "multiline": True},
@@ -58,12 +61,12 @@ class AgentStateSyncBlock(UniversalBlock):
         self._conflicts: List[Dict[str, Any]] = []
 
     async def process(self, input_data, params=None):
-        if not isinstance(input_data, dict):
+        if input_data is not None and not isinstance(input_data, dict) or input_data is None and not params:
             return _envelope(
                 "error",
                 error=f"input must be an object (got {type(input_data).__name__})",
             )
-        payload = input_data
+        payload = one_call(input_data, params)
         action = str(payload.get("action", "apply")).lower()
         try:
             if action == "apply":
@@ -83,15 +86,25 @@ class AgentStateSyncBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        """This block's own envelope, with the shared base, and what it keeps, around the call."""
+        answer = (await super().execute(input_data, params))["result"]
+        if isinstance(answer, dict) and "block_id" in answer:
+            note = answer.pop("kept", None)
+            if note and isinstance(answer.get("result"), dict):
+                answer["result"] = {**answer["result"], "kept": note}
+            return answer
+        why = answer if isinstance(answer, dict) else {}
+        return _envelope("error", error=str(why.get("error") or "the call failed"), detail={"kind": why.get("error_kind")})
 
     def _apply(self, deltas: List[Dict[str, Any]]) -> Dict[str, Any]:
-        applied, conflicted = 0, 0
-        for delta in deltas:
-            key = str(delta.get("key", ""))
-            clock = {str(k): int(v) for k, v in (delta.get("vector_clock") or {}).items()}
-            if not key or not clock:
-                return _envelope("error", error="each delta requires key and vector_clock")
+        # All of them are looked at first: a call that is refused has changed nothing.
+        read = []
+        for n, delta in enumerate(deltas, 1):
+            if not isinstance(delta, dict) or not str(delta.get("key") or "") or not isinstance(delta.get("vector_clock"), dict) or not delta["vector_clock"]:
+                return _envelope("error", error=f"each delta requires key and vector_clock; delta {n} does not have them")
+            read.append((delta, str(delta["key"]), {str(k): int(v) for k, v in delta["vector_clock"].items()}))
+        applied, conflicted, stale, known = 0, 0, 0, 0
+        for delta, key, clock in read:
             current = self._state.get(key)
             if current is None:
                 self._state[key] = {"key": key, "value": delta.get("value"), "origin": delta.get("origin"), "vector_clock": clock, "operation": delta.get("operation", "put"), "timestamp": time.time()}
@@ -101,7 +114,9 @@ class AgentStateSyncBlock(UniversalBlock):
                 self._state[key] = {"key": key, "value": delta.get("value"), "origin": delta.get("origin"), "vector_clock": clock, "operation": delta.get("operation", "put"), "timestamp": time.time()}
                 applied += 1
             elif _dominates(current["vector_clock"], clock):
-                continue  # stale write, dropped deterministically
+                stale += 1  # an older write; the newer value stays
+            elif clock == current["vector_clock"] and delta.get("value") == current.get("value"):
+                known += 1  # the same delta sent again
             else:
                 # Incomparable clocks: archive, never silently drop.
                 self._conflicts.append({
@@ -111,4 +126,4 @@ class AgentStateSyncBlock(UniversalBlock):
                     "archived_at": time.time(),
                 })
                 conflicted += 1
-        return _envelope("ok", {"applied": applied, "conflicted": conflicted})
+        return _envelope("ok", {"applied": applied, "conflicted": conflicted, "stale": stale, "already_there": known})

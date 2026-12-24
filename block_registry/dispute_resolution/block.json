@@ -17,10 +17,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic marketplace dispute lifecycle: party-gated opening and evidence submission by digest, platform-only resolution with recorded reasoning, sequence-based auto-escalation deadlines, and an auditable history.",
+  "description": "Deterministic marketplace dispute lifecycle: party-gated opening and evidence submission by digest, platform-only resolution with recorded reasoning, escalation after a window of steps when the program asks for it (no timer runs), and an auditable history. Kept in a file under DATA_DIR. Who a party or the platform is, the program says beside the input.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "01735937c7bd796d4844e970e19c04461196a1f7804fe53e6375ffcd03b9b00a",
+    "block.json": "7096eb60f3837ccfde0d7367fed5af73da462d46ad3434304c29d2eb04d8f6bf",
     "block.py": "a53328a1044d70eca1476cd5bd4e8ff2cccc847c69036189b7ba9910cea278b2"
   },
   "execution": {
@@ -49,6 +49,13 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "default": 100,
+      "description": "The window before an escalation, said by the program beside the input",
+      "name": "escalate_after_steps",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -63,7 +70,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "typing"
     ],
@@ -78,12 +85,16 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
     "evidence_or_refuse"
   ],
-  "signature": "Oe0VTlqP0nbT25oPeCLmd2kiVUmFdI9fmao9+RVOSNCLND3zgmZGTuJxsj45oMUhSyNmiXhl0/bUCIBFpVMsBQ==",
+  "signature": "lGPuF+etGnyaCoKnYQHIDKIqZP0ujewRW1VRGJrrxbwOYeJJotRFSPJ/ZSQ1JDRZmmBGTHeg3IZXcWqWY3AaAQ==",
   "tags": [
     "domain",
     "marketplace",
@@ -109,6 +120,11 @@
         "status"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Escalate After Steps",
+      "name": "escalate_after_steps",
+      "widget": "number"
     }
   ],
   "version": "1.0.0",
@@ -116,6 +132,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

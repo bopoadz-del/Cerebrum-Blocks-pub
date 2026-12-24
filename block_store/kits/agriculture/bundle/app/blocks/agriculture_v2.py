@@ -16,10 +16,13 @@ from app.core.domain_block_v2 import DomainBlockV2
 from app.core.schema_registry import TextContent, AgricultureAnalysis
 from app.core.agriculture_types import RiskScore
 
-from app.core.agriculture_knowledge import AgricultureKnowledge, COMPLIANCE_KEYWORDS
+from app.core.agriculture_knowledge import COMPLIANCE_KEYWORDS, AgricultureKnowledge, check_custom_rules
 from app.core.http_errors import error_kind
 
 _rk = AgricultureKnowledge()
+
+#: A whole number as documents write it: "12,000" is twelve thousand, never its last three digits.
+_NUMBER = r"(?<![\w.,])(?P<value>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
 
 
 class AgricultureBlockV2(DomainBlockV2):
@@ -40,6 +43,7 @@ class AgricultureBlockV2(DomainBlockV2):
     default_config = {
         "confidence_threshold": 0.85,
     }
+    one_call = True
 
     input_schema = TextContent
     output_schema = AgricultureAnalysis
@@ -85,10 +89,6 @@ class AgricultureBlockV2(DomainBlockV2):
         text = self._extract_text(input_data)
         if not text:
             return self._empty_analysis("No text provided")
-
-        custom_rules = params.get("custom_rules") or params.get("rules")
-        if custom_rules:
-            _rk.set_custom_rules(custom_rules)
 
         document_type = params.get("document_type") or params.get("analysis_type") or self._detect_document_type(text)
 
@@ -241,7 +241,8 @@ class AgricultureBlockV2(DomainBlockV2):
             "sustainability_risk": self._score_sustainability_risk(text),
             "overall_risk": self._compute_overall_risk(text),
         }
-        custom_rule_hits = _rk.check_custom_rules(text)
+        # The rules of this call only: another customer's are never kept.
+        custom_rule_hits = check_custom_rules(text, params.get("custom_rules") or params.get("rules"))
 
         return {
             "document_type": "unknown",
@@ -272,117 +273,60 @@ class AgricultureBlockV2(DomainBlockV2):
     # ENTITY EXTRACTION (private)
     # ------------------------------------------------------------------
 
-    def _extract_crop_types(self, text: str) -> List[Dict]:
-        """Extract crop types from text."""
+    def _found(self, kind: str, pattern: str, text: str) -> List[Dict]:
+        """Every match of a pattern with a ``value`` and, where it has one, its ``unit``: a figure never stands without it."""
         found = []
-        for match in re.finditer(r"\b(wheat|corn|soybeans|soybean|rice|cotton|sugarcane|barley|canola|oats|sorghum|alfalfa|potato|tomato)\b", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
+        for match in re.finditer(pattern, text, re.IGNORECASE):
+            groups = match.groupdict()
+            if groups["value"]:
                 found.append({
-                    "type": "crop_types",
-                    "value": value.strip(),
+                    "type": kind,
+                    "value": groups["value"].strip(),
+                    **({"unit": " ".join(groups["unit"].split())} if groups.get("unit") else {}),
                     "confidence": 0.85,
                     "context": text[max(0, match.start() - 20):match.end() + 20],
                 })
         return self._deduplicate_entities(found)
+
+    def _deduplicate_entities(self, items: List[Dict]) -> List[Dict]:
+        """One entry for one thing: 120 acres and 120 hectares are two. All of them; none is left out."""
+        unique: Dict[Any, Dict] = {}
+        for item in items:
+            unit = str(item.get("unit", "")).lower()
+            unique.setdefault((str(item["value"]).lower(), unit[:-1] if unit.endswith("s") else unit), item)
+        return list(unique.values())
+
+    def _extract_crop_types(self, text: str) -> List[Dict]:
+        """Extract crop types from text."""
+        return self._found("crop_types", r"\b(?P<value>wheat|corn|soybeans|soybean|rice|cotton|sugarcane|barley|canola|oats|sorghum|alfalfa|potato|tomato)\b", text)
 
     def _extract_varieties(self, text: str) -> List[Dict]:
         """Extract varieties from text."""
-        found = []
-        for match in re.finditer(r"(?:variety|cultivar|hybrid|gmo|seed brand|trait)\s*[\-:]?\s*([A-Z][A-Za-z0-9\s\-]+)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "varieties",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        return self._found("varieties", r"(?:variety|cultivar|hybrid|gmo|seed brand|trait)\s*[\-:]?\s*(?P<value>[A-Z][A-Za-z0-9\s\-]+)", text)
 
     def _extract_field_ids(self, text: str) -> List[Dict]:
         """Extract field ids from text."""
-        found = []
-        for match in re.finditer(r"(?:field|block|section|tract|fsa farm)\s*#?\s*(\d{1,4})", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "field_ids",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        return self._found("field_ids", r"(?:field|block|section|tract|fsa farm)\s*#?\s*(?P<value>\d+)\b", text)
 
     def _extract_acreage(self, text: str) -> List[Dict]:
-        """Extract acreage from text."""
-        found = []
-        for match in re.finditer(r"(\d{1,4}(?:\.\d+)?)\s*(acres|acre|ha|hectares|hectare)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "acreage",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Extract areas with their unit from text."""
+        return self._found("acreage", _NUMBER + r"\s*(?P<unit>acres|acre|hectares|hectare|ha)\b", text)
 
     def _extract_yield_per_acre(self, text: str) -> List[Dict]:
-        """Extract yield per acre from text."""
-        found = []
-        for match in re.finditer(r"(\d{1,4})\s*(?:bushels|tons|kg|lbs)?\s*per\s*(acre|ha)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "yield_per_acre",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Extract yields with their unit from text."""
+        return self._found("yield_per_acre", _NUMBER + r"\s*(?P<unit>(?:bushels?|bu|tonnes?|tons?|t|kg|lbs?)?\s*(?:per\s*|/\s*)(?:acre|hectare|ha))\b", text)
 
     def _extract_fertilizer_rates(self, text: str) -> List[Dict]:
-        """Extract fertilizer rates from text."""
-        found = []
-        for match in re.finditer(r"(\d{1,3})\s*(?:lbs|kg|tons)?\s*(N|P|K|NPK)\s*per\s*(acre|ha)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "fertilizer_rates",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Extract fertilizer rates with their unit from text."""
+        return self._found("fertilizer_rates", _NUMBER + r"\s*(?P<unit>(?:lbs?|kg|tonnes?|tons?)?\s*(?:of\s+)?(?:NPK|N|P|K)\s*(?:per\s*|/\s*)(?:acre|hectare|ha))\b", text)
 
     def _extract_pesticide_names(self, text: str) -> List[Dict]:
         """Extract pesticide names from text."""
-        found = []
-        for match in re.finditer(r"\b(Roundup|atrazine|glyphosate|2,4-D|dicamba|chlorpyrifos|neonicotinoid|paraguat)\b", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "pesticide_names",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        return self._found("pesticide_names", r"\b(?P<value>Roundup|atrazine|glyphosate|2,4-D|dicamba|chlorpyrifos|neonicotinoid|paraguat|paraquat)\b", text)
 
     def _extract_livestock_counts(self, text: str) -> List[Dict]:
-        """Extract livestock counts from text."""
-        found = []
-        for match in re.finditer(r"(\d{1,5})\s*(head|cattle|pigs|sheep|chickens|birds|hogs|cows)\b", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "livestock_counts",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Extract livestock counts with what is counted from text."""
+        return self._found("livestock_counts", _NUMBER + r"\s*(?P<unit>head|cattle|pigs|sheep|chickens|birds|hogs|cows)\b", text)
 
     # ------------------------------------------------------------------
     # METRICS & FORMULA EXTRACTION (private)
@@ -398,10 +342,15 @@ class AgricultureBlockV2(DomainBlockV2):
         except Exception as e:
             return {"name": "yield_per_acre", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
 
-    def _extract_moisture_adjusted_yield(self, yield_at_moisture=None, moisture_percent=None) -> Dict[str, Any]:
+    def _extract_moisture_adjusted_yield(self, yield_at_moisture=None, moisture_percent=None, standard_moisture_percent=None) -> Dict[str, Any]:
         """Calculate moisture adjusted yield."""
         try:
-            value = self._safe_divide(yield_at_moisture * (1 - moisture_percent / 100), (1 - 0.155)) if (yield_at_moisture is not None and moisture_percent is not None) else None
+            if yield_at_moisture is None or moisture_percent is None:
+                return {"name": "moisture_adjusted_yield", "value": None, "inputs": {}, "error": "Insufficient inputs"}
+            if standard_moisture_percent is None:
+                return {"name": "moisture_adjusted_yield", "value": None, "inputs": {},
+                        "error": "standard_moisture_percent is needed: it differs by crop and contract and is not assumed"}
+            value = self._safe_divide(yield_at_moisture * (1 - moisture_percent / 100), 1 - standard_moisture_percent / 100)
             if value is None:
                 return {"name": "moisture_adjusted_yield", "value": None, "inputs": {}, "error": "Insufficient inputs"}
             return {"name": "moisture_adjusted_yield", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
@@ -428,10 +377,12 @@ class AgricultureBlockV2(DomainBlockV2):
         except Exception as e:
             return {"name": "feed_conversion_ratio", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
 
-    def _extract_weaning_weight(self, piglet_weight=None, age_days=None) -> Dict[str, Any]:
+    def _extract_weaning_weight(self, piglet_weight=None, age_days=None, adjusted_to_days=None) -> Dict[str, Any]:
         """Calculate weaning weight."""
         try:
-            value = self._safe_divide(piglet_weight, age_days, scale=21) if (piglet_weight is not None and age_days is not None) else None
+            if piglet_weight is not None and age_days is not None and adjusted_to_days is None:
+                return {"name": "weaning_weight", "value": None, "inputs": {}, "error": "adjusted_to_days is needed: the age the weight is adjusted to is not assumed"}
+            value = self._safe_divide(piglet_weight, age_days, scale=adjusted_to_days) if (piglet_weight is not None and age_days is not None) else None
             if value is None:
                 return {"name": "weaning_weight", "value": None, "inputs": {}, "error": "Insufficient inputs"}
             return {"name": "weaning_weight", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}

@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Ranks clash findings into a build order: resolution rank, zone congestion, workflow-noise filtering, programme CSV loading.",
+  "description": "Ranks clash findings into a build order: duplicates and assembly noise are counted and left out, severity in millimetres (an overlap by the edge of the cube of its volume), zone congestion, programme dates. What could not be judged is named.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "73b9c5af58e7e65e7982df0d5aa340dafc67a0eeed11550a70333afa9cabd190",
+    "block.json": "c83489156bbf946c0031e2049bc8229c774775c0d0d8501481a85063b81ee15e",
     "block.py": "d2365d4f34fd501a7abe5a7ecedc85879aae145b9ac42ef734ec6534ac8e0c1d"
   },
   "id": "clash_triage",
@@ -31,6 +31,60 @@
         "programme",
         "clash_id"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Findings of geometry_engine, or their JSON records: kind, element_a, element_b, ...",
+      "name": "findings",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Elements by id: system, name, level, zone_key, bbox",
+      "name": "elements_by_id",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "zone -> planned install date",
+      "name": "programme",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The product's own resolution order",
+      "name": "order",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Side of a zone cell in metres (6)",
+      "name": "cell_m",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Height of the void in metres (3)",
+      "name": "void_m",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "For order: an order file",
+      "name": "path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For programme: a CSV of zone, planned_install_date",
+      "name": "csv_path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Said beside the input: the folder a request may name files in; without it DATA_DIR. A file the product itself names beside the input opens wherever it is",
+      "name": "files_dir",
       "required": false,
       "type": "string"
     }
@@ -63,7 +117,7 @@
     }
   ],
   "requires": [],
-  "signature": "e3jhZxDJn+AD6jwI+YRpQV2DZVG0vD/3o8GiDV8Z02HfHXke6dbLeSLDcyy0zUjK5lPT/tk2YlcNJjU/LO/7DA==",
+  "signature": "c4geaKedFiyGVr6umdKCzJ7JOfTcKryou7ZckhYJKuZZlShuSAdbHGHJAcaLLwp6GKuoLn0Rd2GEQf/PsffwBA==",
   "tags": [
     "mep",
     "construction",

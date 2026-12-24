@@ -42,7 +42,20 @@ def test_verify_chain_succeeds_for_intact_records():
     log = AuditLog()
     log.record("login", PRINCIPAL, SCOPE, "authenticate", "success")
     log.record("read", PRINCIPAL, SCOPE, "read_resource", "success")
-    assert verify_chain(log.records()) is True
+    assert verify_chain(log.records(), **log.head()) is True
+
+
+def test_a_part_of_a_chain_is_not_the_chain():
+    log = AuditLog()
+    for step in ("a", "b", "c", "d"):
+        log.record(step, PRINCIPAL, SCOPE, step, "success")
+    part = log.records()[:2]
+    with pytest.raises(AuditIntegrityError, match="2 records given of 4"):
+        verify_chain(part, **log.head())
+    with pytest.raises(AuditIntegrityError, match="last_hash"):
+        verify_chain(part, last_hash=log.head()["last_hash"])
+    with pytest.raises(AuditIntegrityError, match="cannot be told"):
+        verify_chain(part)
 
 
 def test_tampered_record_detected():

@@ -12,16 +12,17 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Clearance rule table loader and evaluator: category pairs + axes with precedent resolution; rules must carry a citation.",
+  "description": "Clearance rule table loader and evaluator: category pairs + axes with precedent resolution; rules must carry a citation. Findings and rules are given as records; 'evaluate' says how many findings were judged and why the others were not. 'load' reads a file only under the folder the product opens to requests (LOCAL_DRIVE_ROOT, else DATA_DIR). Rules said beside the input are the ones that hold.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3ebddc006f57877676f541c8b83d6dd67f3150add1a392fbd1f1b1cbf807c3a2",
-    "block.py": "ad7cba1ae54fc6fe45f1bf6ea4d23ad5c39cca443b71606cd1dc5e76ffccb003"
+    "block.json": "938fd6ff8e160dade854e8cb019b336eef3fa0ae02dada45538ea2942f87b7e9",
+    "block.py": "16f682594b502858842f71b7ae9fa6cc3968f1395280d0f057ed8f5d728c0055"
   },
   "id": "clearance_rules",
   "inputs": [
     {
-      "description": "evaluate | find | load | resolve",
+      "default": "evaluate",
+      "description": "What the block does; one of: evaluate, find, load, resolve",
       "name": "action",
       "options": [
         "evaluate",
@@ -31,6 +32,12 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "The rules that hold, each with its clause; said beside the input they are not the request's to change",
+      "name": "rules",
+      "required": false,
+      "type": "array"
     }
   ],
   "layer": 3,
@@ -61,13 +68,31 @@
     }
   ],
   "requires": [],
-  "signature": "d9dvJgRS6UvdlLNjcy+i0fsE2GohQHWBFJZf8O1HTYDjm8iwNA2xzLn5NijECbY5MnJRgNzK43sOWndMFK/SAw==",
+  "signature": "q7fU0Hwd6Dia9ZesVvNdEwxPdtVLITKyoXqkSdf5YYPUTQV3kWXOFDSfGwnfu8HY/rRX4OzVTle7qUtUFptwDQ==",
   "tags": [
     "mep",
     "construction",
     "coordination"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "evaluate",
+        "find",
+        "load",
+        "resolve"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Rules",
+      "name": "rules",
+      "widget": "json"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

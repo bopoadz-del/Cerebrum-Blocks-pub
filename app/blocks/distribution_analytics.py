@@ -3,6 +3,7 @@
 Aggregations are deterministic and run entirely in-process over the supplied
 dataset. The block expects normalized bordereaux-style rows but also accepts
 common raw aliases for GWP, channel, producer, commission, and period fields.
+Amounts of two currencies are never added: each currency has its own figures.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from decimal import Decimal, InvalidOperation
 from io import StringIO
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.core.document_facts import CURRENCY_CODES, CURRENCY_SYMBOLS
 from app.core.universal_base import UniversalBlock
 
 
@@ -27,6 +29,7 @@ _ALIASES = {
     "policy_no": ("policy_no", "policy_number", "policy number", "policy", "policyno"),
     "expiring_premium": ("expiring_premium", "expiring premium", "prior_premium"),
     "renewal_premium": ("renewal_premium", "renewal premium", "renewed_premium"),
+    "currency": ("currency", "currency_code", "ccy"),
     "renewed": ("renewed", "is_renewed", "retained", "renewal_bound"),
 }
 _ALIAS_TO_FIELD = {
@@ -34,11 +37,9 @@ _ALIAS_TO_FIELD = {
     for field, aliases in _ALIASES.items()
     for alias in aliases
 }
-_DEFAULT_BENCHMARKS = {
-    "commission_ratio": 0.12,
-    "retention_proxy": 0.85,
-    "average_gwp_per_producer": 100000.0,
-}
+_BENCHMARKED = ("commission_ratio", "retention_proxy", "average_gwp_per_producer")
+_NOT_STATED = "not stated"
+_AMOUNT = re.compile(r"(?P<before>[^\d\s.,()-]{1,3})?\s*(?P<minus>-)?(?P<open>\()?\s*(?P<number>\d[\d,]*(?:\.\d+)?|\.\d+)\s*(?P<close>\))?\s*(?P<after>[^\d\s.,()-]{1,3})?")
 
 
 class DistributionAnalyticsBlock(UniversalBlock):
@@ -46,11 +47,12 @@ class DistributionAnalyticsBlock(UniversalBlock):
 
     name = "distribution_analytics"
     version = "1.0.0"
-    description = "Deterministic insurance distribution analytics from input datasets"
+    description = ("Deterministic insurance distribution analytics from input datasets. Each currency by itself, nothing converted; "
+                   "a benchmark is compared only with the targets the program gives")
     layer = 3
     tags = ["insurance", "distribution", "analytics", "bordereaux"]
     requires: List[str] = []
-    default_config = {"benchmarks": _DEFAULT_BENCHMARKS}
+    default_config = {"benchmarks": {}}
 
     ui_schema = {
         "input": {
@@ -82,7 +84,36 @@ class DistributionAnalyticsBlock(UniversalBlock):
             action = input_data.get("action")
         action = action or "summary"
 
-        records, errors = self._prepare_records(input_data)
+        records, errors = self._prepare_records(input_data, params.get("currency") or self._payload_value(input_data, "currency"))
+        if action == "benchmark" and not self._targets(input_data, params):
+            return {"status": "error", "action": "benchmark",
+                    "error": f"benchmark needs its targets: benchmarks with one or more of {', '.join(_BENCHMARKED)}"}
+        currencies = sorted({record["currency"] for record in records})
+        if len(currencies) > 1 and action in ("summary", "benchmark", "trend"):
+            return {
+                "status": "success", "action": action, "record_count": len(records), "skipped_count": self._skipped(errors),
+                "validation_errors": errors, "currencies": currencies,
+                "note": "no total over all: amounts of two currencies, or of one that is not stated, are not added",
+                "by_currency": {c: self._act(action, [r for r in records if r["currency"] == c], [], input_data, params) for c in currencies},
+            }
+        return self._act(action, records, errors, input_data, params)
+
+    @staticmethod
+    def _skipped(errors: List[Dict[str, Any]]) -> int:
+        """Rows left out. One row may have two errors."""
+        return len({error["row"] for error in errors})
+
+    def _targets(self, input_data: Any, params: Dict) -> Dict[str, Any]:
+        said = params.get("benchmarks") or self._payload_value(input_data, "benchmarks") or {}
+        return {**(self.config.get("benchmarks") or {}), **(said if isinstance(said, dict) else {})}
+
+    def _act(self, action: str, records: List[Dict[str, Any]], errors: List[Dict[str, Any]], input_data: Any, params: Dict) -> Dict:
+        answer = self._figures(action, records, errors, input_data, params)
+        if answer["status"] == "error" and not answer.get("error"):
+            answer["error"] = "no usable row in the dataset"
+        return answer
+
+    def _figures(self, action: str, records: List[Dict[str, Any]], errors: List[Dict[str, Any]], input_data: Any, params: Dict) -> Dict:
         if action == "summary":
             return self._summary(records, errors)
         if action == "benchmark":
@@ -101,17 +132,14 @@ class DistributionAnalyticsBlock(UniversalBlock):
             "status": "success" if records else "error",
             "action": "summary",
             "record_count": len(records),
-            "skipped_count": len(errors),
+            "skipped_count": self._skipped(errors),
             "validation_errors": errors,
             "metrics": metrics,
         }
 
     def _benchmark(self, records: List[Dict[str, Any]], errors: List[Dict[str, Any]], input_data: Any, params: Dict) -> Dict:
         metrics = self._summary_metrics(records)
-        benchmarks = dict(self.default_config["benchmarks"])
-        supplied = params.get("benchmarks") or self._payload_value(input_data, "benchmarks") or {}
-        if isinstance(supplied, dict):
-            benchmarks.update(supplied)
+        benchmarks = self._targets(input_data, params)
 
         productivity = metrics["producer_productivity"]
         actuals = {
@@ -133,7 +161,7 @@ class DistributionAnalyticsBlock(UniversalBlock):
             "status": "success" if records else "error",
             "action": "benchmark",
             "record_count": len(records),
-            "skipped_count": len(errors),
+            "skipped_count": self._skipped(errors),
             "validation_errors": errors,
             "metrics": metrics,
             "benchmarks": benchmarks,
@@ -169,8 +197,9 @@ class DistributionAnalyticsBlock(UniversalBlock):
         return {
             "status": "success" if records else "error",
             "action": "trend",
+            "currency": records[0]["currency"] if records else None,
             "record_count": len(records),
-            "skipped_count": len(errors),
+            "skipped_count": self._skipped(errors),
             "validation_errors": errors,
             "series": series,
             "trend": {
@@ -184,7 +213,9 @@ class DistributionAnalyticsBlock(UniversalBlock):
 
     def _summary_metrics(self, records: List[Dict[str, Any]]) -> Dict[str, Any]:
         total_gwp = self._round(sum(record["premium"] for record in records))
-        total_commission = self._round(sum(record.get("commission", 0.0) for record in records))
+        with_commission = [record for record in records if record.get("commission") is not None]
+        total_commission = self._round(sum(record["commission"] for record in with_commission))
+        gwp_with_commission = sum(record["premium"] for record in with_commission)
 
         gwp_by_channel: Dict[str, float] = defaultdict(float)
         by_producer: Dict[str, Dict[str, Any]] = {}
@@ -210,11 +241,13 @@ class DistributionAnalyticsBlock(UniversalBlock):
         producer_count = len(by_producer)
         retention = self._retention_proxy(records)
         return {
+            "currency": records[0]["currency"] if records else None,
             "total_gwp": total_gwp,
             "policy_count": len([policy for policy in policies if policy]),
             "gwp_by_channel": {key: self._round(gwp_by_channel[key]) for key in sorted(gwp_by_channel)},
             "commission_total": total_commission,
-            "commission_ratio": self._round(total_commission / total_gwp) if total_gwp else None,
+            "commission_stated_for": len(with_commission),  # of record_count; the ratio is over these rows alone
+            "commission_ratio": self._round(total_commission / gwp_with_commission) if gwp_with_commission else None,
             "producer_productivity": {
                 "producer_count": producer_count,
                 "average_gwp_per_producer": self._round(total_gwp / producer_count) if producer_count else 0.0,
@@ -247,12 +280,12 @@ class DistributionAnalyticsBlock(UniversalBlock):
 
         return {"value": None, "basis": "insufficient_retention_fields"}
 
-    def _prepare_records(self, input_data: Any) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    def _prepare_records(self, input_data: Any, currency: Any = None) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         rows, parse_errors = self._extract_rows(input_data)
         records: List[Dict[str, Any]] = []
         errors: List[Dict[str, Any]] = list(parse_errors)
         for index, row in enumerate(rows, start=1):
-            record, row_errors = self._normalize_row(row, index)
+            record, row_errors = self._normalize_row(row, index, currency)
             if row_errors:
                 errors.extend(row_errors)
             elif record is not None:
@@ -303,14 +336,25 @@ class DistributionAnalyticsBlock(UniversalBlock):
         except csv.Error as exc:
             return [], [self._error(0, "input", f"Invalid CSV payload: {exc}", None)]
 
-    def _normalize_row(self, row: Dict[str, Any], index: int) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
+    def _normalize_row(self, row: Dict[str, Any], index: int, currency: Any = None) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
         canonical = self._canonicalize(row)
         errors = []
         for field in ("premium", "producer_code", "channel", "period"):
             if self._is_blank(canonical.get(field)):
                 errors.append(self._error(index, field, "Required analytics field is missing", canonical.get(field)))
 
-        premium = self._money(canonical.get("premium"))
+        stated = {}
+        for field in ("premium", "commission", "expiring_premium", "renewal_premium"):
+            amount, cell_currency = self._amount(canonical.get(field))
+            if cell_currency:
+                stated[field] = cell_currency
+            if field != "premium" and amount is None and not self._is_blank(canonical.get(field)):
+                errors.append(self._error(index, field, "Amount must be numeric", canonical.get(field)))
+        if not self._is_blank(canonical.get("currency")):
+            stated["currency"] = str(canonical["currency"]).strip().upper()
+        if len(set(stated.values())) > 1:
+            errors.append(self._error(index, "currency", "One row states two currencies", stated))
+        premium = self._amount(canonical.get("premium"))[0]
         if premium is None and not self._is_blank(canonical.get("premium")):
             errors.append(self._error(index, "premium", "Premium/GWP must be numeric", canonical.get("premium")))
         period = self._normalize_period(canonical.get("period"))
@@ -322,6 +366,7 @@ class DistributionAnalyticsBlock(UniversalBlock):
 
         record = {
             "premium": premium or 0.0,
+            "currency": next(iter(stated.values()), None) or (str(currency).strip().upper() if currency else _NOT_STATED),
             "producer_code": str(canonical.get("producer_code")).strip().upper(),
             "channel": str(canonical.get("channel") or "unknown").strip().lower(),
             "period": period,
@@ -329,7 +374,7 @@ class DistributionAnalyticsBlock(UniversalBlock):
         }
         for field in ("commission", "expiring_premium", "renewal_premium"):
             if not self._is_blank(canonical.get(field)):
-                value = self._money(canonical.get(field))
+                value = self._amount(canonical.get(field))[0]
                 if value is not None:
                     record[field] = value
         if not self._is_blank(canonical.get("renewed")):
@@ -354,14 +399,23 @@ class DistributionAnalyticsBlock(UniversalBlock):
             return input_data.get(key)
         return None
 
-    def _money(self, value: Any) -> Optional[float]:
+    def _amount(self, value: Any) -> Tuple[Optional[float], Optional[str]]:
+        """The figure of a cell and the currency written with it. None where the cell is no plain amount."""
         if self._is_blank(value) or isinstance(value, bool):
-            return None
-        text = str(value).strip().replace("$", "").replace(",", "")
+            return None, None
+        if isinstance(value, (int, float)):
+            return (round(float(value), 2), None) if abs(value) < float("inf") else (None, None)
+        found = _AMOUNT.fullmatch(str(value).strip())
+        if not found or bool(found["open"]) != bool(found["close"]):
+            return None, None
+        words = {CURRENCY_SYMBOLS.get(w.upper(), w.upper()) for w in (found["before"], found["after"]) if w}
+        if len(words) > 1 or not words <= CURRENCY_CODES | set(CURRENCY_SYMBOLS.values()):
+            return None, None  # "1.2m", "12 %": not an amount this reads
         try:
-            return round(float(Decimal(text)), 2)
-        except (InvalidOperation, ValueError):
-            return None
+            amount = float(Decimal(found["number"].replace(",", "")))
+        except InvalidOperation:
+            return None, None
+        return round(-amount if found["minus"] or found["open"] else amount, 2), next(iter(words), None)
 
     def _normalize_period(self, value: Any) -> Optional[str]:
         if self._is_blank(value):

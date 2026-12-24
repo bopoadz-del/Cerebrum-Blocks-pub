@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Governed FinanceOps dimensions, fact types, normalization, and validation.",
+  "description": "Canonical FinanceOps dimensions, fact types, normalization, and deterministic record validation for ERP, CRM, HCM, planning, and project-cost data.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3c9d660385fd9f536e395d22dc886921506497562a8a5596211ceef9aeeee1f1",
+    "block.json": "792b749e8d528a02c3589156d9f915bbf04dd227bc3f2692de99cb522012d805",
     "block.py": "272679b8570f56d467b1cc27b440aa3b2c5c4e632400bc7be488737cc56ffd66"
   },
   "id": "finance_canonical_model",
@@ -56,7 +56,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "+A8Z1fAqYnR3my3XI/YDhoCodr5pQZ4KNJpWy6kqu+e70eLFQoxjEQLtqpSgslpomrqqVGajnSp38hME6ebACA==",
+  "signature": "Fc1JpMFw3Ydf+vVY5eK943oAKHP+RJ61ztnSztx15g/5ie0RVZU05XM6/RWo+N7VQgPA74Ki8Yuk6lSYp/lUAg==",
   "tags": [
     "domain",
     "finance_ops",

@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Counts each customer's requests and tokens by day and knows which blocks she bought, in a file under DATA_DIR. Prices, plan and limits are the program's, beside the input or in the config: without a rate it names no price. Stripe customers, subscriptions and invoices need STRIPE_SECRET_KEY. It changes no plan and acts on no webhook event.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3a9cd870dae839cf3c3d2f569a179e710eabbc1a98ae5c58b2b8a972ac4835a1",
+    "block.json": "81067afa460c1d90280f7f05cc74258c6e426ee8997d6a40c5309413366ef91e",
     "block.py": "494c6cc16f0556ecc83f802aae7629248efab0b631f15001c0c73f6b1a84df6b"
   },
   "execution": {
@@ -49,13 +49,6 @@
       "type": "string"
     },
     {
-      "default": null,
-      "description": "Configuration parameter: stripe_key",
-      "name": "stripe_key",
-      "required": false,
-      "type": "string"
-    },
-    {
       "default": 1000,
       "description": "Configuration parameter: free_tier_requests",
       "name": "free_tier_requests",
@@ -68,6 +61,18 @@
       "name": "pro_tier_requests",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "The program's prices by block, beside the input: {\"chat\": {\"price\": \"0.002\", \"currency\": \"USD\", \"per_tokens\": 1000}}; without one no price is named",
+      "name": "rates",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The customer's plan, said by the program beside the input: free, pro or enterprise",
+      "name": "plan",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 5,
@@ -82,9 +87,9 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -95,14 +100,25 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:STRIPE_SECRET_KEY"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:STRIPE_WEBHOOK_SECRET"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
     "config",
-    "auth",
-    "memory"
+    "auth"
   ],
-  "signature": "kyDx1odom9N0g1u0ZnKPqjmr6fXMybQn4nFp3BVRBxIklv8mb/sTjGdRUeMvTHEr/ROZiMAdeLNeBzbYNN+8Cg==",
+  "signature": "3lwh46q5MijyraMFlDuMeXjVJ5upA0fMOlIovCA4XYow/t30FX8OsFfbgTYwZw7bVoSKbXlzar4RHHvSPQVqAA==",
   "tags": [
     "billing",
     "usage",
@@ -132,11 +148,6 @@
       "widget": "select"
     },
     {
-      "label": "Stripe Key",
-      "name": "stripe_key",
-      "widget": "text"
-    },
-    {
       "label": "Free Tier Requests",
       "name": "free_tier_requests",
       "widget": "number"
@@ -145,13 +156,27 @@
       "label": "Pro Tier Requests",
       "name": "pro_tier_requests",
       "widget": "number"
+    },
+    {
+      "label": "Rates",
+      "name": "rates",
+      "widget": "json"
+    },
+    {
+      "label": "Plan",
+      "name": "plan",
+      "widget": "text"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "writes": [
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

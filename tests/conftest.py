@@ -77,3 +77,16 @@ class MyClass:
 @pytest.fixture
 def data_dir():
     return "/app/data"
+
+
+@pytest.fixture(autouse=True)
+def _one_server():
+    """A test that sets the server's module aside and imports it again leaves the second
+    copy on the package and the first in ``sys.modules``; the next test would then patch
+    one server and ask the other."""
+    import app
+
+    server = sys.modules.get("app.dependencies")
+    if server is not None:
+        app.dependencies = server
+    yield

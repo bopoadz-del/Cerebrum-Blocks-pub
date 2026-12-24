@@ -1,10 +1,10 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Memory coordinator for cross-block session state",
+  "description": "Session state shared across blocks: get, set, merge and clear the context of a session. It is kept by the memory block, for default_ttl seconds: in one file with DATA_DIR, so the next call and another process know it; without it in memory only, and the answer says so.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "023208ee53a1b18c59be6d46598db089453547c3c41349a1808b197d85956343",
+    "block.json": "2991429f153f64247829bce471c359da2949da474d9b34e800a06cbfa057b07e",
     "block.py": "449a29cd8fdf3a2463e091f795f1d1ac9259ff6c4bb6dfa01e51def3c934530b"
   },
   "execution": {
@@ -39,6 +39,36 @@
       "default": 3600,
       "description": "Per-call override of the block setting 'default_ttl'",
       "name": "default_ttl",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Whose context it is",
+      "name": "session_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "set: the field",
+      "name": "key",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "set: its value",
+      "name": "value",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "merge: an object of fields",
+      "name": "updates",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Seconds it is kept",
+      "name": "ttl",
       "required": false,
       "type": "number"
     }
@@ -94,7 +124,7 @@
     "blocks": [
       "memory"
     ],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -107,12 +137,16 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
     "memory"
   ],
-  "signature": "YOqSgOhD1C9CTvE5h4w/ePXcqEOWn5yFq4GHGJYP94rcyEwU/TB0I9Zvnjat+SJSer5w2OiIG7s5pJZBk/E+Dw==",
+  "signature": "3T5wk8lhtKAbBzFNXRmScorUgUe0XZqC3Zt+uDHbgvCQ3jmzQ6DCBZ1Bah5CjEETQGSq/2fhKPoMKJSZuw9TDQ==",
   "tags": [
     "infrastructure",
     "memory",
@@ -145,6 +179,31 @@
       "label": "Default Ttl",
       "name": "default_ttl",
       "widget": "number"
+    },
+    {
+      "label": "Session Id",
+      "name": "session_id",
+      "widget": "text"
+    },
+    {
+      "label": "Key",
+      "name": "key",
+      "widget": "text"
+    },
+    {
+      "label": "Value",
+      "name": "value",
+      "widget": "json"
+    },
+    {
+      "label": "Updates",
+      "name": "updates",
+      "widget": "json"
+    },
+    {
+      "label": "Ttl",
+      "name": "ttl",
+      "widget": "number"
     }
   ],
   "version": "1.0.0",
@@ -156,6 +215,10 @@
     {
       "kind": "memory",
       "scope": "cache"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

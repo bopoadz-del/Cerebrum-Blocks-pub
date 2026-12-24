@@ -18,11 +18,11 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "records",
-  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation. Kept in a SQLite file, so it survives a restart; forget deletes a thread.",
+  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "e03b94407c2a7fbdf6fae5b622c904bdd210f50376d3ab04047724189cd77851",
-    "block.py": "1a74532cb49c098b871bbd2b30418ad9639de54c336034fcd65cff4121ae8e6a"
+    "block.json": "9267a8b675176a5cb285d3367b8a2930c88997f419ef91d8f03c86ce36798233",
+    "block.py": "463edbadc0958dc99ad5ab7fd33ed5db947d4178254fcf78d9a32b3ff1a22303"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/memory_thread:latest",
@@ -148,7 +148,7 @@
       "why": "memory is thread-scoped; every write, read and list names its thread"
     }
   ],
-  "signature": "4f8WTcqalPuViIvJQ+HbeylJVKa4uT4IvjRetmorJYgJhs89qZh/APxyWzNZAwW3MvCrpvQdofriamigJesGCw==",
+  "signature": "HOxQBrAsQnHv2pFBpN2w0KLMZ1uX8F80+xAKvs9WVDhDqlwgZ3ntw+vt5x3lXeEcoqxZ1Yhf4j+MPVOQy2WYCA==",
   "tags": [
     "memory",
     "thread",

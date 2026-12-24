@@ -7,10 +7,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Counts requests by key and resource and says whether one more is allowed; check_limit counts the ones it allows. Counts and limits are kept in one file under DATA_DIR, for every program that names the same folder. A limit is set or reset only where the product says that action, beside the input. It answers; the product turns the request away.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "a97a05f0f3df6bdf8406466700a06aea2dfb6cfde8348055069793148b18a147",
+    "block.json": "33f9ca3bc4453031967de36869f144637121f57993d4b5cad0a8acb718d3f9f2",
     "block.py": "942a4fb48dcd538c813dd405a8b58ff50d83bfe1616144c303689ae5a1ee6782"
   },
   "execution": {
@@ -69,9 +69,40 @@
       "type": "number"
     },
     {
-      "default": 300,
-      "description": "Configuration parameter: cleanup_interval",
-      "name": "cleanup_interval",
+      "description": "whose requests are counted: a user, an address, a team",
+      "name": "key",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "default",
+      "description": "what is asked for; each has its own count",
+      "name": "resource",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 1,
+      "description": "check_limit: how much this request counts",
+      "name": "cost",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "set_custom_limit: requests in a window",
+      "name": "limit",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "set_custom_limit: seconds",
+      "name": "window",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "set_custom_limit: how many above the limit",
+      "name": "burst",
       "required": false,
       "type": "number"
     }
@@ -88,7 +119,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -107,7 +138,7 @@
     "memory",
     "database"
   ],
-  "signature": "+i2c8n4/+p47wj2AqJ13sdmcLrsRIF2PWhTF4Qrz2A7/6Zs+aEOYk+2sfe6l+Mh3JTQw6flIA/49pJZjTSj7DQ==",
+  "signature": "qh1tvZ4sfQgSwlaqHDl0HrGAodtD4eSXCVFb906CW3aIHZKqV2yh446eN7l5lbbSwfNUH3n+NbOIUA2cTZzXCA==",
   "tags": [
     "security",
     "protection",
@@ -155,8 +186,33 @@
       "widget": "number"
     },
     {
-      "label": "Cleanup Interval",
-      "name": "cleanup_interval",
+      "label": "Key",
+      "name": "key",
+      "widget": "text"
+    },
+    {
+      "label": "Resource",
+      "name": "resource",
+      "widget": "text"
+    },
+    {
+      "label": "Cost",
+      "name": "cost",
+      "widget": "number"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "number"
+    },
+    {
+      "label": "Window",
+      "name": "window",
+      "widget": "number"
+    },
+    {
+      "label": "Burst",
+      "name": "burst",
       "widget": "number"
     }
   ],

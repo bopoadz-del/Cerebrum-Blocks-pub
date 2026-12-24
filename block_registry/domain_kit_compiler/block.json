@@ -7,10 +7,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Domain kit compiler ported from <private-repo> domain-kits/compiler/engine.py: sheet validation (domain required), slugging, table-to-lookup-block conversion, and a failure-mode test per generated block.",
+  "description": "Domain kit compiler ported from <private-repo> domain-kits/compiler/engine.py: sheet validation (domain required), slugging, table-to-lookup-block conversion, and the name and wording of a failure-mode test per generated block. It gives definitions, not files; a sheet without tables or a table without a name is refused.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "33d60c3e86448321be3c228a979125b3e42aff9efee03b3981a8c0a22edc2a88",
+    "block.json": "fe3cb05723c37989dfd340d58c722deb85c83a7baf0b51fbbfb9c23bcc6ed2d7",
     "block.py": "5e35c2dcecff0ef9c32e384bdeb55008d80ae829fdbeaf763c14565cfd02641e"
   },
   "id": "domain_kit_compiler",
@@ -22,6 +22,18 @@
         "compile",
         "slug"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "compile: {domain, tables: [{name, columns, rows, lookup_key}]}",
+      "name": "sheet",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "slug: the text to make a name of",
+      "name": "value",
       "required": false,
       "type": "string"
     }
@@ -50,7 +62,7 @@
     }
   ],
   "requires": [],
-  "signature": "vkpTloKC23a52OFpk5vBRHPcCv9xYtJ4Q0naWgYf7HKQLCOo34xtALGuhJQCNOCYtvhlRfEdSirYjNr2NOB6AA==",
+  "signature": "YT4Jy49R5oMSTJTb3kUYLQBQye7eVngjgTmkFeyH048ow9AEY0/RZ5DfJWrlODK/1vsBpfDBatOS0ieZU7tMDQ==",
   "tags": [
     "domain-kit",
     "compiler",

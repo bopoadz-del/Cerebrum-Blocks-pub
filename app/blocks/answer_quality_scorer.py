@@ -80,6 +80,8 @@ class AnswerQualityScorerBlock(UniversalBlock):
     requires = []
 
     default_config = {"minimum_answer_chars": MINIMUM_ANSWER_CHARS}
+    call_config_keys = ("minimum_answer_chars",)
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "score", "answered": true, "response": "Processing your request…"}', "multiline": True},
@@ -87,7 +89,9 @@ class AnswerQualityScorerBlock(UniversalBlock):
     }
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        if input_data is not None and not isinstance(input_data, dict):
+            return _envelope("error", error=f"input must be an object with a 'response' (got {type(input_data).__name__})")
+        payload = input_data or {}
         action = str(payload.get("action", "score")).lower()
         try:
             if action == "score":
@@ -101,11 +105,20 @@ class AnswerQualityScorerBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        told = (await super().execute(input_data, params))["result"]
+        return told if "block_id" in told else _envelope("error", error=told.get("error"))
 
     def _score(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        answered = bool(payload.get("answered", True))
-        response = str(payload.get("response") or "")
+        answered = payload.get("answered", True)
+        if not isinstance(answered, bool):
+            return _envelope("error", error="answered must be true or false")
+        response = payload.get("response", "" if not answered else None)
+        if not isinstance(response, str):
+            return _envelope("error", error="response is required: the text of the answer to be scored")
+        shortest = self.config.get("minimum_answer_chars")
+        if isinstance(shortest, bool) or not isinstance(shortest, int) or shortest < 1:
+            return _envelope("error", error="minimum_answer_chars must be a whole number from 1")
+        facts: list = []
         stripped = response.strip()
         verdict = "pass"
         reasons: list = []
@@ -116,7 +129,7 @@ class AnswerQualityScorerBlock(UniversalBlock):
             verdict = "fail"
             failure_class = "silent_failure"
             reasons.append("the target returned an empty response and reported success")
-        elif len(stripped) < MINIMUM_ANSWER_CHARS:
+        elif len(stripped) < shortest:
             verdict = "fail"
             failure_class = "silent_failure"
             reasons.append(f"the response is {len(stripped)} characters, which is not an answer to anything")
@@ -124,12 +137,18 @@ class AnswerQualityScorerBlock(UniversalBlock):
             verdict = "fail"
             failure_class = "silent_failure"
             reasons.append("the response is a status line, not an answer; the pipeline ran, something came back, and the reader has nothing")
+            facts.append({"seen": "worded like a status line", "text": stripped})
         if _SCAFFOLDING.search(stripped):
             verdict = "fail"
             failure_class = "format_leak"
             reasons.append("scaffolding leaked into the answer (tool-call markup reached the reader)")
+            facts.append({"seen": "tool-call markup", "text": _SCAFFOLDING.search(stripped).group(0)})
         if looks_truncated(stripped):
             verdict = "fail"
             failure_class = "truncated"
-            reasons.append("the answer stops mid-thought and nothing says so")
-        return _envelope("ok", {"verdict": verdict, "reasons": reasons, "failure_class": failure_class})
+            reasons.append("the answer stops without an end mark and nothing says so")
+            facts.append({"seen": "no end mark", "text": stripped[-120:]})
+        return _envelope("ok", {
+            "verdict": verdict, "reasons": reasons, "failure_class": failure_class, "facts": facts,
+            "judged_by": "the shape of the text only: whether the answer is right, or an unfinished line is meant, is for the product's model",
+        })

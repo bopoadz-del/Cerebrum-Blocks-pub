@@ -46,9 +46,12 @@ NEVER   invents a clearance value or a citation. Every rule in
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Iterable, Sequence
+
+from app.core.files_root import in_the_folder
 
 # Kinds of geometry_engine.Finding this block will actually judge. A hard
 # clash already has a verdict (block 1 decided it, and cites no rule); this
@@ -371,12 +374,47 @@ def _envelope(status, result=None, error=None, detail=None):
     }
 
 
+def _as_rules(given: Any) -> list[Rule]:
+    if not isinstance(given, (list, tuple)):
+        raise InvalidRule("rules are a list of rule records")
+    return [r if isinstance(r, Rule) else load_rules([r])[0] for r in given]
+
+
+def _judged(findings: Any, rules: list[Rule]) -> dict[str, Any]:
+    """The violations, with what was not judged: silence about a finding would read as a pass."""
+    if not isinstance(findings, (list, tuple)):
+        raise InvalidRule("findings are a list of records")
+    records = []
+    unjudged: list[dict[str, Any]] = []
+    for number, finding in enumerate(findings):
+        f = SimpleNamespace(**finding) if isinstance(finding, dict) else finding
+        kind, distance = getattr(f, "kind", None), getattr(f, "distance_m", None)
+        axis = getattr(f, "axis", None) or "any"
+        if kind not in JUDGEABLE_KINDS:
+            why = f"kind {kind!r} is not one of {', '.join(JUDGEABLE_KINDS)}"
+        elif isinstance(distance, bool) or not isinstance(distance, (int, float)):
+            why = "distance_m, a number in metres, is missing"
+        elif find_applicable_rule(rules, getattr(f, "category_a", None), getattr(f, "category_b", None), axis) is None:
+            why = "no rule given covers this pair and axis"
+        else:
+            records.append(f)
+            continue
+        unjudged.append({"finding": number, "why": why})
+    return {"violations": [asdict(v) for v in evaluate(records, rules)], "findings": len(findings), "judged": len(records), "not_judged": unjudged}
+
+
 class ClearanceRulesBlock(UniversalBlock):
     """Clearance rule table loader and evaluator: category pairs + axes with precedent resolution; rules must carry a citation."""
 
     name = "clearance_rules"
     version = "1.0.0"
-    description = "Clearance rule table loader and evaluator: category pairs + axes with precedent resolution; rules must carry a citation."
+    description = (
+        "Clearance rule table loader and evaluator: category pairs + axes with precedent resolution; rules must carry a "
+        "citation. Findings and rules are given as records; 'evaluate' says how many findings were judged and why the "
+        "others were not. 'load' reads a file only under the folder the product opens to requests (LOCAL_DRIVE_ROOT, "
+        "else DATA_DIR). Rules said beside the input are the ones that hold."
+    )
+    one_call = True
     layer = 3
     tags = ['mep', 'construction', 'coordination', 'rules']
     requires = []
@@ -419,7 +457,17 @@ class ClearanceRulesBlock(UniversalBlock):
         fn = globals()[fn_name]
         try:
             kwargs = {k: payload[k] for k in arg_names if k in payload}
+            for name in ("rules", "candidates"):
+                if name in kwargs:
+                    kwargs[name] = _as_rules(kwargs[name])
+            if isinstance(kwargs.get("path_or_list"), (str, Path)):
+                kwargs["path_or_list"] = in_the_folder(kwargs["path_or_list"])
+            if action == "evaluate":
+                return _envelope("ok", _judged(kwargs["findings"], kwargs["rules"]))
             result = fn(**kwargs)
+            result = [asdict(r) for r in result] if isinstance(result, list) else asdict(result) if result is not None else None
+        except KeyError as exc:
+            return _envelope("error", error=f"{exc.args[0]} is missing", detail={"required": list(arg_names)})
         except TypeError as exc:
             return _envelope(
                 "error",
@@ -433,5 +481,6 @@ class ClearanceRulesBlock(UniversalBlock):
         return _envelope("ok", result)
 
     async def execute(self, input_data, params=None):
-        """Return the standardized ok/error envelope unchanged."""
-        return await self.process(input_data, params)
+        """The block's own ok/error envelope."""
+        answer = (await super().execute(input_data, params))["result"]
+        return answer if "block_id" in answer else _envelope("error", error=answer["error"])

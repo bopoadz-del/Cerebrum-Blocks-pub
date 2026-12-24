@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -128,7 +129,11 @@ class AgencyCommissionEngineBlock(UniversalBlock):
     version = "1.0.0"
     description = (
         "Deterministic agency commission engine for life FYC, P&C new business, "
-        "renewals, hierarchy overrides, chargebacks, and effective dating."
+        "renewals, hierarchy overrides, chargebacks, and effective dating. A rate said "
+        "beside the input is the product's and a request cannot change it. Without one "
+        "the schedule's rate for the named agent level is used and the answer says where "
+        "it comes from; an unknown level, an upline level without a rate, or a schedule "
+        "file that cannot be read is an error. The currency is the one given, or null."
     )
     layer = 3
     tags = ["domain", "insurance", "commission", "agency", "deterministic"]
@@ -167,13 +172,18 @@ class AgencyCommissionEngineBlock(UniversalBlock):
 
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
+        self.formula_error = ""
         self.formulas, self.formula_source = self._load_formulas()
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        merged = {**params, **data}
-        operation = merged.get("operation") or merged.get("action") or "calculate"
+        # Two names of one field are one field: a rate the product gave under one is not changed under the other.
+        merged = one_call(input_data, params, same=(
+            ("operation", "action"), ("commission_rate", "base_rate"), ("policy_year", "renewal_year"), ("hierarchy", "upline"),
+        ))
+        merged["_said_by_the_product"] = {name for name, value in (params or {}).items() if value is not None}
+        operation = merged.get("operation") or "calculate"
+        if self.formula_error:
+            return {"status": "error", "error": self.formula_error, "operation": operation}
 
         try:
             if operation == "calculate":
@@ -199,31 +209,33 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         }
 
     def _load_formulas(self) -> Tuple[Dict[str, Any], str]:
-        for path in self._formula_path_candidates():
-            if path and path.exists():
+        """The product's schedule where it names one. One that cannot be read is an error, never replaced by the built-in one."""
+        for path, named in self._formula_path_candidates():
+            if named or path.exists():
                 try:
-                    return json.loads(path.read_text(encoding="utf-8")), str(path)
-                except (OSError, json.JSONDecodeError):
-                    break
+                    return json.loads(path.read_text(encoding="utf-8")), "the product's schedule" if named else path.name
+                except (OSError, ValueError) as exc:
+                    self.formula_error = f"the commission schedule {path.name} cannot be read ({type(exc).__name__}); nothing is computed with other rates"
+                    return {}, "none"
         return deepcopy(EMBEDDED_FORMULAS), "embedded"
 
-    def _formula_path_candidates(self) -> List[Path]:
-        candidates: List[Path] = []
+    def _formula_path_candidates(self) -> List[Tuple[Path, bool]]:
+        candidates: List[Tuple[Path, bool]] = []  # the path, and whether the product named it
         configured = self.config.get("formula_path") or ""
         if configured:
-            candidates.append(Path(configured))
+            candidates.append((Path(configured), True))
 
         env_key = self.config.get("formula_path_env", "AGENCY_COMMISSION_FORMULAS_PATH")
         env_path = os.environ.get(env_key, "") if env_key else ""
         if env_path:
-            candidates.append(Path(env_path))
+            candidates.append((Path(env_path), True))
 
         here = Path(__file__).resolve()
         # Installed kit layout: app/blocks/<block>.py with app/data next to app/blocks.
-        candidates.append(here.parents[1] / "data" / "commission_formulas.json")
+        candidates.append((here.parents[1] / "data" / "commission_formulas.json", False))
         # Repository development layout: root/block_store/kits/insurance/bundle/app/data.
         if len(here.parents) > 2:
-            candidates.append(
+            candidates.append((
                 here.parents[2]
                 / "block_store"
                 / "kits"
@@ -231,7 +243,7 @@ class AgencyCommissionEngineBlock(UniversalBlock):
                 / "bundle"
                 / "app"
                 / "data"
-                / "commission_formulas.json"
+                / "commission_formulas.json", False)
             )
         return candidates
 
@@ -262,6 +274,7 @@ class AgencyCommissionEngineBlock(UniversalBlock):
                 "rate_pct": self._rate_pct(rate),
                 "amount": self._money(base_amount),
                 "agent_level": rate_source,
+                "rate_from": self._rate_origin(data, rate_source),
             },
             "overrides": public_overrides,
             "override_total": self._money(override_total),
@@ -300,6 +313,18 @@ class AgencyCommissionEngineBlock(UniversalBlock):
             "override_total": self._money(total),
             "currency": self._currency(data),
         }
+
+    def _rate_origin(self, data: Dict[str, Any], source: str) -> str:
+        """Where the rate comes from, in words a reader can check."""
+        if source == "explicit":
+            return "the product" if self._product_said(data, "commission_rate", "base_rate") else "the request"
+        if self.formula_source == "embedded":
+            return "the block's built-in schedule, not a contract: give commission_rate, or your own schedule in AGENCY_COMMISSION_FORMULAS_PATH"
+        return self.formula_source
+
+    @staticmethod
+    def _product_said(data: Dict[str, Any], *names: str) -> bool:
+        return bool(data.get("_said_by_the_product", set()) & set(names))
 
     def _apply_chargeback(self, data: Dict[str, Any]) -> Dict[str, Any]:
         schedule_key, line = self._normalize_product(data)
@@ -421,21 +446,24 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         line: str,
         period: Dict[str, Any],
     ) -> Tuple[Decimal, str]:
-        explicit_rate = data.get("base_rate", data.get("commission_rate"))
+        explicit_rate = data.get("commission_rate", data.get("base_rate"))
+        # The range is the schedule's. The product's own rate is not refused for lying outside the built-in one.
+        free = self._product_said(data, "commission_rate", "base_rate") and self.formula_source == "embedded"
         if schedule_key in ("life_fyc", "pc_new"):
             min_rate = self._rate_decimal(period.get("min_rate"), "min_rate")
             max_rate = self._rate_decimal(period.get("max_rate"), "max_rate")
             if explicit_rate is not None:
-                rate = self._rate_decimal(explicit_rate, "commission_rate")
-                self._validate_rate(rate, min_rate, max_rate, schedule_key)
+                rate = self._given_rate(explicit_rate, "commission_rate")
+                if not free:
+                    self._validate_rate(rate, min_rate, max_rate, schedule_key)
                 return rate, "explicit"
 
             rates = period.get("rates", {})
-            level = self._agent_level(data, period.get("default_level", "standard"))
+            level = self._agent_level(data)
             raw_rate = rates.get(level)
             if raw_rate is None:
-                level = period.get("default_level", "standard")
-                raw_rate = rates.get(level)
+                raise ValueError((f"there is no agent level {level!r}" if level else "agent_level or commission_rate is required")
+                                 + f"; the levels of {schedule_key} are {', '.join(rates)}")
             rate = self._rate_decimal(raw_rate, f"{schedule_key}.{level}")
             self._validate_rate(rate, min_rate, max_rate, schedule_key)
             return rate, level
@@ -444,11 +472,14 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         min_rate = self._rate_decimal(renewal_rules.get("min_rate", 0), "min_rate")
         max_rate = self._rate_decimal(renewal_rules.get("max_rate", 1), "max_rate")
         if explicit_rate is not None:
-            rate = self._rate_decimal(explicit_rate, "commission_rate")
-            self._validate_rate(rate, min_rate, max_rate, schedule_key)
+            rate = self._given_rate(explicit_rate, "commission_rate")
+            if not free:
+                self._validate_rate(rate, min_rate, max_rate, schedule_key)
             return rate, "explicit"
 
-        policy_year = int(data.get("policy_year") or data.get("renewal_year") or 2)
+        if data.get("policy_year") is None:
+            raise ValueError("policy_year is required for a renewal: the rate changes with it")
+        policy_year = int(data["policy_year"])
         rate, source = self._renewal_year_rate(renewal_rules.get("year_rates", {}), policy_year)
         if rate is None:
             rate = self._rate_decimal(renewal_rules.get("default_rate", 0), "default_rate")
@@ -480,7 +511,7 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         schedule_key: str,
         premium: Decimal,
     ) -> List[Dict[str, Any]]:
-        hierarchy = data.get("hierarchy") or data.get("upline") or []
+        hierarchy = data.get("hierarchy") or []
         if isinstance(hierarchy, dict):
             hierarchy = [hierarchy]
         if not isinstance(hierarchy, list):
@@ -492,20 +523,24 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         explicit_rates = data.get("override_rates") or {}
         rows: List[Dict[str, Any]] = []
 
-        for index, entry in enumerate(hierarchy[:max_levels], start=1):
-            if not isinstance(entry, dict):
-                continue
-            level = str(entry.get("level") or entry.get("role") or entry.get("override_level") or "").strip()
+        if explicit_rates and not isinstance(explicit_rates, dict):
+            raise ValueError("override_rates must be an object of level and rate")
+        if len(hierarchy) > max_levels:
+            raise ValueError(f"{len(hierarchy)} upline entries, and the schedule pays {max_levels}; nothing is left out in silence")
+        for index, entry in enumerate(hierarchy, start=1):
+            level = str(entry.get("level") or entry.get("role") or entry.get("override_level") or "").strip() if isinstance(entry, dict) else ""
             if not level:
-                continue
+                raise ValueError(f"upline entry {index} names no level")
             raw_rate = None
             if isinstance(explicit_rates, dict):
                 raw_rate = explicit_rates.get(level)
             if raw_rate is None:
                 raw_rate = (rates_by_level.get(level) or {}).get(schedule_key)
             if raw_rate is None:
-                continue
-            rate = self._rate_decimal(raw_rate, f"override.{level}")
+                raise ValueError(f"there is no override rate for level {level!r} on {schedule_key}; give it in override_rates")
+            rate = self._given_rate(raw_rate, f"override.{level}")
+            if rate > 1:
+                raise ValueError(f"override rate {level} is more than 100%")
             amount = self._money_decimal(premium * rate)
             rows.append(
                 {
@@ -530,22 +565,24 @@ class AgencyCommissionEngineBlock(UniversalBlock):
 
     def _premium_for_schedule(self, data: Dict[str, Any], schedule: Dict[str, Any]) -> Decimal:
         basis = schedule.get("basis", "premium")
-        keys = [basis, "premium", "annualized_premium", "written_premium", "renewal_premium"]
-        for key in keys:
+        for key in (basis, "premium"):
             if key in data and data[key] is not None:
                 premium = self._money_decimal(self._decimal(data[key], key))
                 if premium < 0:
                     raise ValueError("premium cannot be negative")
                 return premium
-        raise ValueError(f"{basis} or premium is required")
+        other = [k for k in ("annualized_premium", "written_premium", "renewal_premium") if data.get(k) is not None]
+        raise ValueError(f"{basis} or premium is required" + (f"; {', '.join(other)} is another basis" if other else ""))
 
     def _normalize_product(self, data: Dict[str, Any]) -> Tuple[str, str]:
         raw = str(
             data.get("schedule_key")
             or data.get("product_type")
             or data.get("line_of_business")
-            or "life_fyc"
+            or ""
         ).strip().lower()
+        if not raw:
+            raise ValueError("product_type is required: life_fyc, pc_new or renewals")
         raw = raw.replace("&", "").replace("-", "_").replace(" ", "_")
         transaction_type = str(data.get("transaction_type", "")).strip().lower()
         line = str(data.get("line_of_business", "")).strip().lower().replace("&", "")
@@ -564,9 +601,9 @@ class AgencyCommissionEngineBlock(UniversalBlock):
             return "life_fyc", "life"
         raise ValueError(f"Unsupported product_type or schedule_key: {raw}")
 
-    def _agent_level(self, data: Dict[str, Any], default: str) -> str:
+    def _agent_level(self, data: Dict[str, Any]) -> str:
         agent = data.get("agent") if isinstance(data.get("agent"), dict) else {}
-        return str(data.get("agent_level") or agent.get("level") or default).strip()
+        return str(data.get("agent_level") or agent.get("level") or "").strip()
 
     def _resolve_effective_date(self, data: Dict[str, Any]) -> date:
         rules = self.formulas.get("effective_dating", {})
@@ -591,14 +628,26 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         if isinstance(value, Decimal):
             return value
         try:
-            return Decimal(str(value).strip().rstrip("%"))
+            number = Decimal(str(value).strip())
         except (InvalidOperation, AttributeError) as exc:
             raise ValueError(f"{field} must be numeric") from exc
+        if not number.is_finite():
+            raise ValueError(f"{field} must be numeric")
+        return number
+
+    def _given_rate(self, value: Any, field: str) -> Decimal:
+        """A rate somebody gave for this call. 0.1, "10%" and 10 are plain; a bare 2 may be 2% or 200%."""
+        rate = self._rate_decimal(value, field)
+        if rate < 0:
+            raise ValueError(f"{field} cannot be negative")
+        if rate > 1 and not str(value).strip().endswith("%"):
+            raise ValueError(f"{field} {value} may be read two ways: write it with a % sign, or as a fraction of 1")
+        return rate
 
     def _rate_decimal(self, value: Any, field: str) -> Decimal:
-        rate = self._decimal(value, field)
         if isinstance(value, str) and value.strip().endswith("%"):
-            return rate / Decimal("100")
+            return self._decimal(value.strip()[:-1], field) / Decimal("100")
+        rate = self._decimal(value, field)
         if abs(rate) > Decimal("3"):
             return rate / Decimal("100")
         return rate
@@ -622,15 +671,17 @@ class AgencyCommissionEngineBlock(UniversalBlock):
     def _money(self, value: Decimal) -> float:
         return float(self._money_decimal(value))
 
-    def _currency(self, data: Dict[str, Any]) -> str:
-        """Prefer an explicit policy/request currency, else the schedule default."""
+    def _currency(self, data: Dict[str, Any]) -> Optional[str]:
+        """The currency said with the call or in the product's own schedule; None when nobody said it, never assumed."""
 
         policy = data.get("policy") if isinstance(data.get("policy"), dict) else {}
         for source in (data, policy):
             value = source.get("currency")
             if value:
                 return str(value).upper()
-        return str(self.formulas.get("currency", "USD")).upper()
+        if self.formula_source == "embedded":
+            return None
+        return str(self.formulas["currency"]).upper() if self.formulas.get("currency") else None
 
     def _rate(self, value: Decimal) -> float:
         return float(value.quantize(RATE, rounding=ROUND_HALF_UP))

@@ -2,6 +2,9 @@
 
 Pipeline:
   Image → OCR (Tesseract ara+eng) → Raw Text → LLM Structuring → Vector DB
+
+Only a whole image leaves this block, and only one the product names or one in the product's folder. A reading that was cut
+is no reading: it is refused, or the answer says how much was read.
 """
 
 import os
@@ -10,13 +13,43 @@ import uuid
 import json
 import tempfile
 import base64
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from datetime import datetime, timezone
 
 from app.core.universal_base import UniversalBlock
 from app.core.typed_block import TypedBlock, Schema, ContentType
 from app.core.http_errors import error_kind
 from app.core.http_errors import UNAVAILABLE
+from app.core.one_call import NotOneCall
+from app.core.product_says import NotOpened, in_folder, product_source
+
+
+def _looks_like_path(text: str) -> bool:
+    """A path, not base64 content: a data address or a long run of base64 names no file."""
+    if text.startswith("data:") or len(text) > 4096:
+        return False
+    return text.startswith(("/", "\\", "~", ".")) or "." in os.path.basename(text) or ":" in text[:3] or os.path.exists(text)
+
+
+def _image_problem(path: str) -> Tuple[Optional[str], Optional[str]]:
+    """(why this file is no whole image, what of it stays unread). The bytes decide, not the name."""
+    from PIL import Image
+
+    try:
+        with Image.open(path) as img:
+            frames = getattr(img, "n_frames", 1)
+            img.load()
+    except OSError as exc:
+        cut = "truncated" in str(exc).lower()
+        return ("the image file is cut: a part of the picture is missing" if cut else "the file is not an image; nothing of it was read or sent"), None
+    except Exception:  # noqa: BLE001 - a decoder's own errors: the bytes are no image it can read
+        return "the file is not an image that can be read; nothing of it was read or sent", None
+    return None, f"page 1 of {frames} was read" if frames > 1 else None
+
+
+def _cut_reading(text: str) -> Dict[str, Any]:
+    return {"status": "error", "partial_text": text,
+            "error": f"the model's reading was cut at its length limit after {len(text)} characters; it is not the whole image"}
 
 
 class CaptureBlock(TypedBlock):
@@ -38,8 +71,9 @@ class CaptureBlock(TypedBlock):
 
     output_schema = Schema(
         content_type=ContentType.JSON,
-        required_fields=["capture_id", "status", "raw_text", "clean_text", "summary"],
-        optional_fields=["entities", "tags", "language_detected", "ocr_confidence", "ocr_engine", "memory_id"],
+        # ocr, structure and search answer with fields of their own
+        required_fields=["status"],
+        optional_fields=["capture_id", "raw_text", "clean_text", "summary", "text", "results", "incomplete", "stored", "entities", "tags", "language_detected", "ocr_confidence", "ocr_engine", "memory_id"],
         format_hints={}
     )
 
@@ -95,12 +129,14 @@ class CaptureBlock(TypedBlock):
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Main entry: accepts image path, bytes, or dict with file info."""
         params = params or {}
-        action = params.get("action", "capture")
+        fields = input_data if isinstance(input_data, dict) else {}
+        action = params.get("action") or fields.get("action") or "capture"
+        beside, params = params, {**fields, **params}
 
         if action == "capture":
-            return await self._capture(input_data, params)
+            return await self._capture(input_data, params, beside)
         elif action == "ocr":
-            return await self._ocr_only(input_data, params)
+            return await self._ocr_only(input_data, params, beside)
         elif action == "structure":
             return await self._structure_text(input_data, params)
         elif action == "search":
@@ -108,11 +144,13 @@ class CaptureBlock(TypedBlock):
         else:
             return {"status": "error", "error": f"Unknown action: {action}"}
 
-    async def _capture(self, input_data: Any, params: Dict) -> Dict:
+    async def _capture(self, input_data: Any, params: Dict, beside: Dict) -> Dict:
         """Full pipeline: image → vision/OCR → structure → store."""
         # 1. Resolve image
         try:
-            image_path = await self._resolve_image(input_data)
+            image_path = await self._resolve_image(input_data, beside)
+        except (NotOpened, NotOneCall) as exc:
+            return {"status": "error", "error": str(exc)}
         except ValueError:
             image_path = None
         if not image_path or not os.path.exists(image_path):
@@ -123,6 +161,9 @@ class CaptureBlock(TypedBlock):
                     "'bytes', or 'base64'."
                 ),
             }
+        problem, unread = _image_problem(image_path)
+        if problem:
+            return {"status": "error", "error": problem}
 
         capture_id = params.get("capture_id") or self._generate_id()
         source = params.get("source", "unknown")
@@ -147,7 +188,7 @@ class CaptureBlock(TypedBlock):
                 "summary": vision_result.get("summary", ""),
                 "language_detected": vision_result.get("language", "unknown"),
                 "ocr_engine": "kimi-vision",
-                "ocr_confidence": vision_result.get("confidence", 0.95),
+                "ocr_confidence": vision_result.get("confidence"),
                 "image_path": image_path,
             }
         else:
@@ -178,53 +219,70 @@ class CaptureBlock(TypedBlock):
                 "ocr_engine": ocr_result.get("engine", "unknown"),
                 "ocr_confidence": ocr_result.get("confidence", 0),
                 "image_path": image_path,
+                **({"incomplete": structured["incomplete"]} if structured.get("incomplete") else {}),
             }
+        if unread:
+            result["incomplete"] = "; ".join(filter(None, (unread, result.get("incomplete"))))
 
         # 5. Vector store
         if self.config.get("store_captures", True):
             stored_id = await self._store_in_vector_db(capture_id, result)
             result["memory_id"] = stored_id
+            result["stored"] = stored_id is not None
 
         return result
 
-    async def _ocr_only(self, input_data: Any, params: Dict) -> Dict:
-        image_path = await self._resolve_image(input_data)
+    async def _ocr_only(self, input_data: Any, params: Dict, beside: Dict) -> Dict:
+        try:
+            image_path = await self._resolve_image(input_data, beside)
+        except ValueError as exc:
+            return {"status": "error", "error": str(exc)}
         if not image_path or not os.path.exists(image_path):
             return {"status": "error", "error": "No valid image provided"}
-        return await self._run_ocr(image_path, params)
+        problem, unread = _image_problem(image_path)
+        if problem:
+            return {"status": "error", "error": problem}
+        answer = await self._run_ocr(image_path, params)
+        return {**answer, "incomplete": unread} if unread and answer.get("status") == "success" else answer
 
     async def _structure_text(self, input_data: Any, params: Dict) -> Dict:
-        text = input_data if isinstance(input_data, str) else str(input_data)
+        text = input_data if isinstance(input_data, str) else params.get("text") or params.get("input")
+        if not isinstance(text, str) or not text.strip():
+            return {"status": "error", "error": "text is required"}
         structured = await self._structure_with_llm(text, params)
         if structured.get("status") == "error":
             return structured
         return {"status": "success", **structured}
 
     async def _search_captures(self, input_data: Any, params: Dict) -> Dict:
-        query = input_data if isinstance(input_data, str) else str(input_data)
+        query = input_data if isinstance(input_data, str) else params.get("query") or params.get("text")
+        if not isinstance(query, str) or not query.strip():
+            return {"status": "error", "error": "query is required"}
         return await self._search_vectors(query, params)
 
     # ── Image resolution ───────────────────────────────────────────────────────
 
-    async def _resolve_image(self, input_data: Any) -> Optional[str]:
-        """Turn input into a local file path."""
+    async def _resolve_image(self, input_data: Any, beside: Optional[Dict] = None) -> Optional[str]:
+        """Turn input into a local file path. A path the product says beside the input is opened where it is; one that only
+        the input names is opened in the product's folder alone."""
+        beside = beside or {}
+        mine = product_source(input_data, beside, ("file_path", "bytes", "base64", "image"))
+
+        def named(path: str) -> str:
+            if not mine:
+                return in_folder(path, beside, self.config)
+            if os.path.exists(path):
+                return path
+            raise NotOpened(f"File not found: {path}")
+
+        input_data = mine or input_data
         if isinstance(input_data, str):
-            if os.path.exists(input_data):
-                return input_data
-            # Check if it looks like a file path (has extension or starts with /)
-            looks_like_path = input_data.startswith("/") or "." in os.path.basename(input_data)
-            if looks_like_path:
-                raise ValueError(f"File not found: {input_data}")
-            # Assume base64
-            return self._save_base64(input_data)
+            return named(input_data) if _looks_like_path(input_data) else self._save_base64(input_data)
         elif isinstance(input_data, bytes):
             return self._save_bytes(input_data)
         elif isinstance(input_data, dict):
             if input_data.get("file_path"):
-                path = input_data["file_path"]
-                if os.path.exists(path):
-                    return path
-                raise ValueError(f"File not found: {path}")
+                return named(input_data["file_path"])
             if input_data.get("bytes"):
                 return self._save_bytes(input_data["bytes"])
             if input_data.get("base64"):
@@ -232,13 +290,7 @@ class CaptureBlock(TypedBlock):
             if input_data.get("image"):
                 img = input_data["image"]
                 if isinstance(img, str):
-                    if os.path.exists(img):
-                        return img
-                    # Check if it looks like a file path
-                    looks_like_path = img.startswith("/") or "." in os.path.basename(img)
-                    if looks_like_path:
-                        raise ValueError(f"File not found: {img}")
-                    return self._save_base64(img)
+                    return named(img) if _looks_like_path(img) else self._save_base64(img)
                 elif isinstance(img, bytes):
                     return self._save_bytes(img)
         return None
@@ -254,7 +306,7 @@ class CaptureBlock(TypedBlock):
         # Strip data URI prefix if present
         if "," in b64data:
             b64data = b64data.split(",", 1)[1]
-        raw = base64.b64decode(b64data)
+        raw = base64.b64decode(b64data, validate=True)
         return self._save_bytes(raw, ext)
 
     def _generate_id(self) -> str:
@@ -409,16 +461,20 @@ class CaptureBlock(TypedBlock):
                 resp.raise_for_status()
                 data = resp.json()
                 text_content = data["choices"][0]["message"].get("content", "") or ""
+                if data["choices"][0].get("finish_reason") == "length":
+                    return _cut_reading(text_content)
                 parsed = self._safe_parse_json(text_content)
+                if not isinstance(parsed, dict) or not parsed:
+                    return {"status": "error", "error": "the model's reply holds no JSON object; nothing was read from this image"}
                 return {
                     "status": "success",
-                    "raw_text": parsed.get("raw_text", text_content),
-                    "clean_text": parsed.get("clean_text", text_content),
+                    "raw_text": parsed.get("raw_text", ""),
+                    "clean_text": parsed.get("clean_text", ""),
                     "summary": parsed.get("summary", ""),
                     "entities": parsed.get("entities", []),
                     "tags": parsed.get("tags", []),
                     "language": parsed.get("language", "unknown"),
-                    "confidence": parsed.get("confidence", 0.95),
+                    "confidence": parsed.get("confidence"),
                 }
         except httpx.HTTPStatusError as e:
             return {"status": "error", "error": f"Kimi Vision API error: {e.response.status_code} {e.response.text}"}
@@ -431,6 +487,8 @@ class CaptureBlock(TypedBlock):
         """Send raw OCR text to LLM for entity extraction, tagging, summarization."""
         provider = params.get("llm_provider", self.config.get("llm_provider", "kimi"))
         max_chars = params.get("max_chars", 4000)
+        if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 1:
+            return {"status": "error", "error": "max_chars must be a positive whole number"}
         truncated = raw_text[:max_chars]
 
         system_prompt = (
@@ -459,8 +517,11 @@ Return JSON with exactly these keys:
         response = await self._llm_chat(messages, provider)
         if response.get("status") == "error":
             return response
-        content = response.get("content", "{}")
-        parsed = self._safe_parse_json(content)
+        parsed = self._safe_parse_json(response.get("content") or "")
+        if not isinstance(parsed, dict) or not parsed:
+            return {"status": "error", "error": "the model's reply holds no JSON object; nothing was structured"}
+        if len(raw_text) > max_chars:
+            parsed["incomplete"] = f"only the first {max_chars} of {len(raw_text)} characters were read (max_chars)"
         return parsed
 
     async def _llm_chat(self, messages: List[Dict], provider: str = "kimi") -> Dict:
@@ -484,6 +545,8 @@ Return JSON with exactly these keys:
             resp = await client.post(cfg["url"], headers=headers, json=payload)
             resp.raise_for_status()
             data = resp.json()
+            if data["choices"][0].get("finish_reason") == "length":
+                return _cut_reading(data["choices"][0]["message"].get("content") or "")
             return {
                 "content": data["choices"][0]["message"]["content"],
                 "model": cfg["default_model"],

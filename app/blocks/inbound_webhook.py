@@ -7,9 +7,11 @@ same signature base ``f"{timestamp}.{canonical_json(payload)}"``, same
 5-minute replay window, same constant-time comparison.
 
 The block verifies and names refusals — it never stores payloads or secrets
-on its own. Per-source secrets live in the block config
-(``config["sources"] = {"procore": "whsec_..."}``) so a caller that cannot
-name its source is refused.
+on its own. The secret of each source is the product's: in the block config
+(``config["sources"] = {"procore": "whsec_..."}``) or as ``sources`` beside
+the input, never in the input, which is what the sender wrote. A caller that
+cannot name its source is refused. Only the product signs: ``sign`` is an
+action it says beside the input.
 """
 
 from __future__ import annotations
@@ -90,6 +92,10 @@ class InboundWebhookBlock(UniversalBlock):
 
     name = "inbound_webhook"
     version = "1.0.0"
+    description = (
+        "Verifies the HMAC-SHA256 signature of an inbound webhook against the secret of its source, which the product "
+        "gives in the config or as sources beside the input; signs and makes secrets for the product"
+    )
     requires: list = []
     layer = 1
     tags = ["integration", "webhook", "security", "connector-infra"]
@@ -107,30 +113,39 @@ class InboundWebhookBlock(UniversalBlock):
         action = action or "verify"
         if not isinstance(input_data, dict):
             return {"error": "input must be a dict"}
+        beside = params.get("sources")
+        if beside is None and isinstance(params.get("config"), dict):
+            beside = params["config"].get("sources")
+        sources = {**(self.config.get("sources") or {}), **(beside if isinstance(beside, dict) else {})}
+        data = {**params, **input_data}
 
         if action == "sign":
-            return self._sign(input_data)
+            if params.get("action") != "sign":
+                return {"error": "sign is the product's own action: say it beside the input"}
+            return self._sign(data, sources)
         if action == "verify":
-            return self._verify(input_data)
+            return self._verify(data, sources)
         if action == "generate_secret":
             return {"secret": "whsec_" + secrets.token_urlsafe(32)}
         return {"error": f"Unknown action: {action}", "available": ["verify", "sign", "generate_secret"]}
 
-    def _source_secret(self, source: str) -> Optional[str]:
-        sources = self.config.get("sources") or {}
-        return sources.get(source)
+    async def execute(self, input_data: Any, params: Dict = None) -> Dict:
+        answer = await super().execute(input_data, params)
+        # the shared base repeats what was said beside the input; a secret is not repeated
+        answer["metadata"] = {k: v for k, v in answer["metadata"].items() if k not in ("sources", "config", "input")}
+        return answer
 
-    def _sign(self, data: Dict) -> Dict:
+    def _sign(self, data: Dict, sources: Dict[str, str]) -> Dict:
         source = str(data.get("source") or "")
         payload = data.get("payload")
         if not isinstance(payload, dict):
             return {"error": "payload must be a dict"}
-        secret = self._source_secret(source)
+        secret = sources.get(source)
         if not secret:
             return {"error": f"unknown source: {source!r}"}
         return {"signature": sign_payload(payload, secret)}
 
-    def _verify(self, data: Dict) -> Dict:
+    def _verify(self, data: Dict, sources: Dict[str, str]) -> Dict:
         source = str(data.get("source") or "")
         payload = data.get("payload")
         header = data.get("signature") or data.get("signature_header")
@@ -138,7 +153,7 @@ class InboundWebhookBlock(UniversalBlock):
             return {"error": "payload must be a dict"}
         if not header:
             return {"verified": False, "error": "signature header missing"}
-        secret = self._source_secret(source)
+        secret = sources.get(source)
         if not secret:
             return {"verified": False, "error": f"unknown source: {source!r}"}
         ok, reason = verify_signature(payload, str(header), secret)

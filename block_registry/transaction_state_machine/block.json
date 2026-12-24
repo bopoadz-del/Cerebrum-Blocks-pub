@@ -17,10 +17,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic fail-closed lifecycle state machine for marketplace entities (task, order, trip, transaction verticals) with actor guards, idempotent replay and a per-entity audit trail.",
+  "description": "Deterministic fail-closed lifecycle state machine for marketplace entities (task, order, trip, transaction verticals) with actor guards, idempotent replay and a per-entity audit trail, kept in a file under DATA_DIR. Who acts is always said, never assumed.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "b927c81bf47cb6cafb5b8df830ab0455d6f55e7c4a49ae8748e10f6ebf82fcc5",
+    "block.json": "f978446343b1b95a8ea5fd401746204230d1f08606b615b91ccd52050caceb22",
     "block.py": "84dc9260dc333b1a4e55ba38a33fbfbd45573778a55bb772537fa476ace5ab32"
   },
   "execution": {
@@ -31,14 +31,8 @@
   "id": "transaction_state_machine",
   "inputs": [
     {
-      "description": "JSON payload for the selected operation",
-      "name": "input",
-      "required": false,
-      "type": "json"
-    },
-    {
       "default": "transition",
-      "description": "State machine operation",
+      "description": "What the block does; one of: transition, allowed, machine, replay",
       "name": "operation",
       "options": [
         "transition",
@@ -48,6 +42,60 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Which",
+      "name": "entity_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Its kind",
+      "name": "vertical",
+      "options": [
+        "task",
+        "order",
+        "trip",
+        "transaction"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "transition",
+      "name": "event",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "transition: who acts; not assumed",
+      "name": "actor",
+      "options": [
+        "customer",
+        "provider",
+        "system",
+        "platform"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "transition: the same id again gives the recorded outcome",
+      "name": "transition_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "transition",
+      "name": "timestamp",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "replay: [{event, actor}]",
+      "name": "sequence",
+      "required": false,
+      "type": "array"
     }
   ],
   "layer": 3,
@@ -62,7 +110,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "typing"
     ],
@@ -76,7 +124,7 @@
     }
   ],
   "requires": [],
-  "signature": "7fbgpe9dl55mw1cd/ksJ6ubTMGyL0gmdq3fCVQaCXF3V74ePlHnbDc/gmpqUywrjgaMIqawJFKG400exPuLMBQ==",
+  "signature": "Txs73kWrTFGGhWOFAFYx9mlQMek6df3bPsdOIAqFISvHKFoRTjofyykFnZ4S76RWY48hAlqcgO7nWbh146uxCQ==",
   "tags": [
     "domain",
     "marketplace",
@@ -87,11 +135,6 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "JSON payload for the selected operation",
-      "name": "input",
-      "widget": "json"
-    },
-    {
       "label": "Operation",
       "name": "operation",
       "options": [
@@ -101,6 +144,53 @@
         "replay"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Entity Id",
+      "name": "entity_id",
+      "widget": "text"
+    },
+    {
+      "label": "Vertical",
+      "name": "vertical",
+      "options": [
+        "task",
+        "order",
+        "trip",
+        "transaction"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Event",
+      "name": "event",
+      "widget": "text"
+    },
+    {
+      "label": "Actor",
+      "name": "actor",
+      "options": [
+        "customer",
+        "provider",
+        "system",
+        "platform"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Transition Id",
+      "name": "transition_id",
+      "widget": "text"
+    },
+    {
+      "label": "Timestamp",
+      "name": "timestamp",
+      "widget": "text"
+    },
+    {
+      "label": "Sequence",
+      "name": "sequence",
+      "widget": "json"
     }
   ],
   "version": "1.0.0",

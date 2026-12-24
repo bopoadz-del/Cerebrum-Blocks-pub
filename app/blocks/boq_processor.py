@@ -1,8 +1,19 @@
-"""BOQ Processor Block - Parse Excel/CSV/PDF Bills of Quantities into structured line items"""
+"""BOQ Processor Block - Parse Excel/CSV/PDF Bills of Quantities into structured line items
 
+What the bill says governs: the currency and the multiplier of a figure are read from its cell, its column's header, the
+cell's own format or the lines above the table. Where the bill states no currency none is made up. Amounts of two currencies
+are never added. What could not be read, or was not read, is named, and the answer is then "partial".
+"""
+
+import csv
+import io
 import logging
+import math
 import os
-from typing import Any, Dict, List, Tuple
+import re
+from decimal import Decimal
+from typing import Any, Dict, List, Optional, Tuple
+from app.core.one_source import one_source
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -18,7 +29,8 @@ class BOQProcessorBlock(UniversalBlock):
     requires = []
 
     default_config = {
-        "currency": "USD",
+        # The currency of figures that state none. The product's to say; without it such a figure has no currency.
+        "currency": None,
         "include_zero_qty": False,
     }
 
@@ -32,7 +44,9 @@ class BOQProcessorBlock(UniversalBlock):
             "type": "table",
             "fields": [
                 {"name": "item_count", "type": "number", "label": "Line Items"},
-                {"name": "total_cost", "type": "number", "unit": "USD", "label": "Total Cost"},
+                {"name": "total_cost", "type": "number", "label": "Total Cost"},
+                {"name": "currency", "type": "text", "label": "Currency"},
+                {"name": "totals_by_currency", "type": "json", "label": "Totals by currency"},
                 {"name": "line_items", "type": "list", "label": "Line Items"},
                 {"name": "cost_breakdown", "type": "json", "label": "Cost Breakdown"},
             ],
@@ -57,10 +71,14 @@ class BOQProcessorBlock(UniversalBlock):
         params = params or {}
         if params.get("action") in ("status", "health"):
             return {"status": "success", "ready": True}
-        params = params or {}
+        inside = input_data if isinstance(input_data, dict) else {}
+        # Said inside the input it counts too; where the two differ the base has refused the call.
+        settings = {k: inside[k] for k in ("sheet_name", "currency", "include_zero_qty") if inside.get(k) is not None}
+        input_data = one_source(input_data, params, ("file_path",))
+        params = {**settings, **params}
         data = input_data if isinstance(input_data, dict) else {}
 
-        file_path = data.get("file_path") or params.get("file_path") or data.get("text") or data.get("input") or (input_data if isinstance(input_data, str) else "")
+        file_path = data.get("file_path") or data.get("text") or data.get("input") or (input_data if isinstance(input_data, str) else "")
         if not file_path or not os.path.exists(str(file_path)):
             return {
                 "status": "error",
@@ -94,26 +112,84 @@ class BOQProcessorBlock(UniversalBlock):
             return {"status": "error", "error": f"Parse error: {e}"}
 
     async def _parse_csv(self, file_path: str, params: Dict) -> Dict:
-        import pandas as pd
-        df = pd.read_csv(file_path)
-        return self._process_dataframe(df, params)
+        with open(file_path, "r", encoding="utf-8-sig", newline="") as fh:
+            text = fh.read()
+        first = text.split("\n", 1)[0]
+        delimiter = max(",;\t", key=first.count) if any(d in first for d in ",;\t") else ","
+        problems: List[str] = []
+        rows: List[List[Any]] = []
+        try:
+            for row in csv.reader(io.StringIO(text), delimiter=delimiter, strict=True):
+                rows.append(row)
+        except csv.Error as exc:
+            problems.append(f"the file breaks off or is damaged after row {len(rows)}: {exc}")
+        while rows and not any(c.strip() for c in rows[-1]):
+            rows.pop()
+        hdr = self._detect_header_row(rows)
+        if len(rows) > hdr + 1 and len(rows[-1]) < len(rows[hdr]):
+            problems.append(f"the last row has {len(rows[-1])} of {len(rows[hdr])} columns: the file seems to be cut there")
+        return self._bill(rows, params, problems=problems)
 
     async def _parse_excel(self, file_path: str, params: Dict) -> Dict:
+        # Engine by format: openpyxl reads only zip-based .xlsx; a legacy
+        # BIFF .xls dies there with "File is not a zip file".
+        sheets, problems = (self._xls_sheets if str(file_path).lower().endswith(".xls") else self._xlsx_sheets)(file_path)
+        wanted = params.get("sheet_name")
+        if isinstance(wanted, int) and not isinstance(wanted, bool) and 0 <= wanted < len(sheets):
+            wanted = list(sheets)[wanted]
+        if wanted is not None and wanted not in sheets:
+            return {"status": "error", "error": f"there is no sheet {str(wanted)[:60]!r} in this file", "sheets": list(sheets)}
+        # A bill opens with cover sheets and banner rows: the first sheet that has a table of items is read.
+        bills = [name for name, rows in sheets.items() if self._has_items(rows)]
+        name = wanted if wanted is not None else (bills or list(sheets))[0]
+        others = [n for n in bills if n != name]
+        told = self._bill(sheets[name], params, problems=[p for n, p in problems if n == name],
+                          left=[f"sheet {n!r} also has items and was not read: name it with sheet_name" for n in others])
+        return {**told, "sheet": name, "sheets": list(sheets), "sheets_not_read": others}
+
+    @staticmethod
+    def _xlsx_sheets(file_path: str) -> Tuple[Dict[str, List[List[Any]]], List[Tuple[str, str]]]:
+        """Every sheet's rows. A currency that stands only in a cell's format is put with its figure."""
+        from openpyxl import load_workbook
+
+        book = load_workbook(file_path, data_only=True)
+        formulas = load_workbook(file_path, read_only=True)
+        sheets: Dict[str, List[List[Any]]] = {}
+        problems: List[Tuple[str, str]] = []
+        for ws in book.worksheets:
+            rows = []
+            for row in ws.iter_rows():
+                cells = []
+                for cell in row:
+                    value = cell.value
+                    if isinstance(value, (int, float)) and not isinstance(value, bool):
+                        currency = _currency_in(cell.number_format or "")
+                        if currency:
+                            value = f"{currency} {Decimal(repr(value)):f}"
+                    cells.append(value)
+                rows.append(cells)
+            sheets[ws.title] = rows
+            empty = 0
+            for r, row in enumerate(formulas[ws.title].iter_rows(values_only=True)):
+                for c, value in enumerate(row):
+                    if isinstance(value, str) and value.startswith("=") and r < len(rows) and c < len(rows[r]) and rows[r][c] is None:
+                        empty += 1
+            if empty:
+                problems.append((ws.title, f"{empty} formula cells hold no stored result: open the file in a spreadsheet program and save it"))
+        formulas.close()
+        return sheets, problems
+
+    @staticmethod
+    def _xls_sheets(file_path: str) -> Tuple[Dict[str, List[List[Any]]], List[Tuple[str, str]]]:
         import pandas as pd
-        sheet = params.get("sheet_name", 0)
-        # Engine by format, not one-size: openpyxl reads only zip-based .xlsx,
-        # so a hardcoded engine="openpyxl" made every legacy BIFF .xls die
-        # with "File is not a zip file" while the block advertises ".xls".
-        engine = "xlrd" if str(file_path).lower().endswith(".xls") else "openpyxl"
-        # Real bills open with banner rows (project, employer, bill number),
-        # so the column header is rarely row 0. Read headerless, find the
-        # header by alias match, then promote it (a 12,971-row bill parsed
-        # to ZERO items because row 0 was a title fragment).
-        raw = pd.read_excel(file_path, sheet_name=sheet, engine=engine, header=None)
-        hdr = self._detect_header_row(raw)
-        df = raw.iloc[hdr + 1:].reset_index(drop=True)
-        df.columns = [str(c).strip() for c in raw.iloc[hdr].tolist()]
-        return self._process_dataframe(df, params)
+
+        books = pd.read_excel(file_path, sheet_name=None, engine="xlrd", header=None)
+        return {str(name): df.values.tolist() for name, df in books.items()}, []
+
+    def _has_items(self, rows: List[List[Any]]) -> bool:
+        hdr = self._detect_header_row(rows)
+        resolved = self._resolve_columns([_text(c) for c in rows[hdr]]) if rows else {}
+        return "description" in resolved and len(resolved) >= 2 and len(rows) > hdr + 1
 
     # How many leading rows to scan for the real column header. Contract
     # volumes open with project/employer/bill-number banner rows; 60 covers
@@ -127,9 +203,9 @@ class BOQProcessorBlock(UniversalBlock):
         DISTINCT canonical columns, one of which is `description`. Matching
         through _resolve_columns keeps this in lockstep with the alias map.
         """
-        limit = min(self._HEADER_SCAN_ROWS, len(df_raw))
-        for i in range(limit):
-            cells = [str(c).strip() for c in df_raw.iloc[i].tolist()]
+        rows = df_raw.values.tolist() if hasattr(df_raw, "values") else df_raw
+        for i in range(min(self._HEADER_SCAN_ROWS, len(rows))):
+            cells = [str(c).strip() for c in rows[i]]
             resolved = self._resolve_columns(cells)
             if "description" in resolved and len(resolved) >= 2:
                 return i
@@ -170,7 +246,6 @@ class BOQProcessorBlock(UniversalBlock):
             }
 
         import pdfplumber
-        import pandas as pd
 
         groups: Dict[Tuple[str, ...], List[List[str]]] = {}
         primary_headers_for: Dict[Tuple[str, ...], List[str]] = {}
@@ -272,13 +347,17 @@ class BOQProcessorBlock(UniversalBlock):
             }
 
         best_key = max(groups.keys(), key=lambda k: len(groups[k]))
-        df = pd.DataFrame(groups[best_key], columns=primary_headers_for[best_key])
-
-        result = self._process_dataframe(df, params)
+        others = [k for k in groups if k != best_key]
+        left = [f"a table with the columns {primary_headers_for[k]} and {len(groups[k])} rows was not read" for k in others
+                if "description" in (r := self._resolve_columns(primary_headers_for[k])) and len(r) >= 2]
+        if pages_skipped:
+            left.append(f"{pages_skipped} pages could not be read")
+        result = self._bill([primary_headers_for[best_key], *groups[best_key]], params, problems=left)
         if isinstance(result, dict):
             result.setdefault("source_format", "pdf")
             result["pdf_tables_total"] = page_table_count
-            result["pdf_tables_used"] = len(groups[best_key])
+            result["pdf_rows_used"] = len(groups[best_key])
+            result["pdf_tables_not_read"] = [{"columns": primary_headers_for[k], "rows": len(groups[k])} for k in others]
             result["pages_skipped"] = pages_skipped
             result["pages_skipped_reasons"] = pages_skipped_reasons
         return result
@@ -310,6 +389,10 @@ class BOQProcessorBlock(UniversalBlock):
                         break
             if chosen_idx is not None:
                 resolved[field] = columns[chosen_idx]
+        # One column is one thing. "Amount" is a number of units only where no rate, no currency and a unit say so.
+        if "quantity" in resolved and resolved["quantity"] == resolved.get("total"):
+            money = "rate" in resolved or "unit" not in resolved or _currency_in(resolved["total"])
+            resolved.pop("quantity" if money else "total")
         return resolved
 
     @staticmethod
@@ -336,74 +419,219 @@ class BOQProcessorBlock(UniversalBlock):
         return n
 
     def _process_dataframe(self, df, params: Dict) -> Dict:
-        df.columns = [str(c).strip() for c in df.columns]
-        resolved = self._resolve_columns(list(df.columns))
+        return self._bill([[str(c) for c in df.columns], *df.values.tolist()], params, header=0)
 
+    #: How many rows that were not read are shown; their whole number is always given.
+    _SHOWN = 50
+
+    def _bill(self, rows: List[List[Any]], params: Dict, problems: Optional[List[str]] = None,
+              left: Optional[List[str]] = None, header: Optional[int] = None) -> Dict:
+        """The items of one table, and everything that kept it from being the whole of it."""
+        if not rows:
+            return {"status": "error", "error": "the file is empty"}
+        hdr = self._detect_header_row(rows) if header is None else header
+        head = [_text(c) for c in rows[hdr]]
+        resolved = self._resolve_columns(head)
+        where = {field: head.index(column) for field, column in resolved.items()}
         include_zero = params.get("include_zero_qty", self.config.get("include_zero_qty", False))
-        currency = params.get("currency", self.config.get("currency", "USD"))
+        given = params.get("currency") or self.config.get("currency")
 
-        line_items: List[Dict] = []
-        section_totals: Dict[str, float] = {}
+        # The lines above the table may say what all of it is in.
+        above = {c for row in rows[:hdr] for cell in row if (c := _currency_in(_text(cell)))}
+        stated = above.pop() if len(above) == 1 else None
+        columns = {f: _currency_in(resolved[f]) for f in ("rate", "total") if f in resolved}
+        times = {f: _multiplier_in(resolved[f]) for f in ("rate", "total") if f in resolved}
 
-        for _, row in df.iterrows():
-            description = str(row.get(resolved.get("description", ""), "")).strip()
-            if not description or description.lower() == "nan":
+        def money(row: List[Any], field: str) -> Tuple[Optional[float], Optional[str], Optional[str]]:
+            number, currency, rest, problem = _figure(row[where[field]] if field in where and where[field] < len(row) else None, money=True)
+            currency = currency or columns.get(field) or stated or None
+            if given and currency in (None, "$"):
+                currency = given
+            if number is not None:
+                number *= times.get(field, 1)
+            return number, currency, problem
+
+        items: List[Dict] = []
+        unread: List[Dict[str, Any]] = []
+        amounts_only: List[Dict[str, Any]] = []
+        no_quantity = headings = 0
+        for at, row in enumerate(rows[hdr + 1:], hdr + 2):
+            row = [None if isinstance(c, float) and math.isnan(c) else c for c in row]
+            cells = [_text(c) for c in row]
+            if not any(cells) or cells == head:
                 continue
-
-            qty = _to_float(row.get(resolved.get("quantity", ""), 0))
-            if not include_zero and qty == 0:
+            get = lambda field: cells[where[field]] if field in where and where[field] < len(cells) else ""  # noqa: E731
+            description = get("description")
+            if description.lower() == "nan":
+                description = ""
+            qty, _, qty_unit, qty_problem = _figure(row[where["quantity"]] if "quantity" in where and where["quantity"] < len(row) else None)
+            rate, rate_currency, rate_problem = money(row, "rate")
+            total, total_currency, total_problem = money(row, "total")
+            wrong = [f"{name} {get(name)!r}: {p}" for name, p in (("quantity", qty_problem), ("rate", rate_problem), ("total", total_problem)) if p]
+            if not description:
+                if wrong or qty or rate or total:
+                    unread.append({"row": at, "why": "no description", "cells": cells})
                 continue
+            if qty is None and rate is None and total is None and not wrong:
+                headings += 1
+                continue
+            if not wrong and not qty:
+                if total and rate is None:
+                    # A lump sum or a subtotal: the words tell which, and adding a subtotal counts twice. Shown, not added.
+                    amounts_only.append({"row": at, "description": description, "amount": round(total, 2), "currency": total_currency})
+                    continue
+                if not include_zero and not total:
+                    no_quantity += 1
+                    continue
+            source = "the bill" if total is not None else None
+            currency = total_currency if total is not None else rate_currency
+            if not total and qty and rate and not total_problem:
+                total, source, currency = qty * rate, "quantity x rate", rate_currency
+            if wrong:
+                unread.append({"row": at, "why": "; ".join(wrong), "cells": cells})
+            unit = get("unit")
+            items.append({
+                "item_key": description.lower().replace(" ", "_")[:50],
+                "description": description,
+                "quantity": qty if qty is not None or qty_problem else 0.0,
+                "unit": (unit if unit.lower() != "nan" else "") or qty_unit or "",
+                "unit_cost": rate if rate is not None or rate_problem else 0.0,
+                "total_cost": round(total, 2) if total is not None else None if wrong else 0.0,
+                "total_from": source,
+                "section": (s if (s := get("section")) and s.lower() != "nan" else "General"),
+                "currency": currency,
+                **({"unit_cost_currency": rate_currency} if rate is not None and rate_currency != currency else {}),
+                "row": at,
+            })
 
-            rate = _to_float(row.get(resolved.get("rate", ""), 0))
-            total = _to_float(row.get(resolved.get("total", ""), 0))
-            if total == 0 and qty > 0 and rate > 0:
-                total = qty * rate
-
-            unit = str(row.get(resolved.get("unit", ""), "")).strip()
-            section = str(row.get(resolved.get("section", ""), "General")).strip()
-            if section.lower() == "nan":
-                section = "General"
-
-            item_key = description.lower().replace(" ", "_")[:50]
-
-            line_items.append(
-                {
-                    "item_key": item_key,
-                    "description": description,
-                    "quantity": qty,
-                    "unit": unit if unit != "nan" else "",
-                    "unit_cost": rate,
-                    "total_cost": round(total, 2),
-                    "section": section,
-                    "currency": currency,
-                }
-            )
-            section_totals[section] = section_totals.get(section, 0.0) + total
-
-        total_cost = sum(i["total_cost"] for i in line_items)
-        cost_breakdown = {
-            section: {
-                "total": round(v, 2),
-                "percentage": round(v / total_cost * 100, 1) if total_cost > 0 else 0,
-            }
-            for section, v in sorted(section_totals.items(), key=lambda x: x[1], reverse=True)
+        totals: Dict[Optional[str], float] = {}
+        sections: Dict[str, Dict[Optional[str], float]] = {}
+        for item in items:
+            if item["total_cost"]:
+                totals[item["currency"]] = totals.get(item["currency"], 0.0) + item["total_cost"]
+            of = sections.setdefault(item["section"], {})
+            of[item["currency"]] = of.get(item["currency"], 0.0) + (item["total_cost"] or 0.0)
+        one = len(totals) <= 1
+        currency = next(iter(totals)) if len(totals) == 1 else given if not totals else None
+        total_cost = round(sum(totals.values()), 2) if one else None
+        name = lambda c: c or "not stated"  # noqa: E731
+        breakdown = {
+            section: {"total": round(sum(of.values()), 2), "percentage": round(sum(of.values()) / total_cost * 100, 1) if total_cost else 0} if one
+            else {"total": None, "by_currency": {name(c): round(v, 2) for c, v in of.items() if v}, "percentage": None}
+            for section, of in sorted(sections.items(), key=lambda x: sum(x[1].values()), reverse=True)
         }
 
-        return {
-            "status": "success",
-            "item_count": len(line_items),
-            "total_cost": round(total_cost, 2),
+        warnings = [*(problems or []), *(left or [])]
+        if unread:
+            warnings.append(f"{len(unread)} rows have a figure that could not be read or no description; their amounts are not in the total")
+        partial = bool(warnings)
+        if not one:
+            warnings.append("the bill is in more than one currency: the amounts are not added")
+        if None in totals:
+            warnings.append("the bill states no currency for these amounts: name it with currency")
+        if given and any(c not in (None, given) for c in totals):
+            warnings.append(f"the bill states its own currency; {given}, said as the currency of figures without one, is not used for those")
+        if amounts_only:
+            warnings.append(f"{len(amounts_only)} rows have an amount without quantity and rate, lump sums or subtotals: listed in amounts_only, not in the total")
+        told = {
+            "status": "partial" if partial else "success",
+            "complete": not partial,
+            "item_count": len(items),
+            "total_cost": total_cost,
             "currency": currency,
-            "line_items": line_items,
-            "cost_breakdown": cost_breakdown,
-            "sections": list(section_totals.keys()),
+            "totals_by_currency": {name(c): round(v, 2) for c, v in totals.items()},
+            "line_items": items,
+            "cost_breakdown": breakdown,
+            "sections": list(sections),
             "columns_detected": resolved,
+            "multipliers": {resolved[f]: t for f, t in times.items() if t != 1},
+            "amounts_only": amounts_only,
+            "rows_not_read": unread[:self._SHOWN],
+            "rows_not_read_count": len(unread),
+            "rows_without_quantity": no_quantity,
+            "heading_rows": headings,
+            "warnings": warnings,
         }
+        if not items:
+            told.update(status="error", complete=False, error="no line items were found" + ("" if "description" in resolved else ": no header row with a description column"))
+        return told
 
 
-def _to_float(val) -> float:
-    try:
-        return float(str(val).replace(",", "").strip())
-    except (ValueError, TypeError) as exc:
-        logger.debug("_to_float: unparseable value %r: %s", val, exc)
-        return 0.0
+#: Active ISO 4217 codes, less ALL and TOP, which are words in a heading.
+_CODES = frozenset((
+    "AED AFN AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK "
+    "DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR "
+    "KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB "
+    "PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TRY TTD TWD TZS "
+    "UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWG").split())
+#: Other ways these are written. A bare dollar or yen sign is several countries' and stays the sign.
+_SIGNS = (("US$", "USD"), ("A$", "AUD"), ("C$", "CAD"), ("HK$", "HKD"), ("S$", "SGD"), ("R$", "BRL"), ("€", "EUR"), ("£", "GBP"), ("₹", "INR"),
+          ("₺", "TRY"), ("₩", "KRW"), ("₽", "RUB"), ("¥", "¥"), ("$", "$"))
+_LOCAL = {"SR": "SAR", "S.R.": "SAR", "SRS": "SAR", "DHS": "AED", "DH": "AED", "RS": "Rs", "RS.": "Rs"}
+_MANY = r"(thousands?|k|millions?|mn|mln|billions?|bn)"
+_TIMES = {"t": 1e3, "k": 1e3, "m": 1e6, "b": 1e9}
+_NUMBER = re.compile(r"(?<![\w.,])[-+−]?\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,3}(?:[  ]\d{3})+(?:\.\d+)?|\d{1,3}(?:\.\d{3})+,\d+|\d+(?:\.\d+)?|\.\d+)(?![\d.,]*\d)")
+
+
+def _text(cell: Any) -> str:
+    return "" if cell is None or (isinstance(cell, float) and math.isnan(cell)) else str(cell).strip()
+
+
+def _currency_in(text: str) -> Optional[str]:
+    """The one currency a text names, or None; two are none."""
+    found = {c for c in re.findall(r"(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])", text) if c in _CODES}
+    found |= {_LOCAL[w.upper()] for w in re.findall(r"(?<![A-Za-z.])(?:S\.R\.|[A-Za-z]{2,3}\.?)(?![A-Za-z])", text) if w.upper() in _LOCAL}
+    rest = text
+    for sign, code in _SIGNS:
+        if sign in rest:
+            found.add(code)
+            rest = rest.replace(sign, " ")
+    if len(found) == 2 and "$" in found:  # "USD ($)": the sign adds nothing to a code
+        found.discard("$")
+    return found.pop() if len(found) == 1 else None
+
+
+def _multiplier_in(header: str) -> float:
+    if re.search(r"(?:['’`‘]|\(|\b[x×]\s*1[, ]?)000s?\b", header):
+        return 1e3
+    word = re.search(r"\b" + _MANY + r"\b", header, re.IGNORECASE)
+    return _TIMES[word.group(1)[0].lower()] if word else 1
+
+
+def _figure(cell: Any, money: bool = False) -> Tuple[Optional[float], Optional[str], Optional[str], Optional[str]]:
+    """(number, currency, what else stands there, why it could not be read). An empty cell is no number and no problem."""
+    if isinstance(cell, (int, float, Decimal)) and not isinstance(cell, bool):
+        return (float(cell), None, None, None) if math.isfinite(cell) else (None, None, None, None)
+    text = _text(cell)
+    if not text or text.lower() == "nan" or not text.strip("-–— ."):
+        return None, None, None, None
+    found = list(_NUMBER.finditer(text))
+    if not found:
+        return None, None, None, "it holds no number that can be read for certain"
+    first = found[0]
+    digits = first.group(1)
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+,\d+", digits):
+        digits = digits.replace(".", "").replace(",", ".")
+    number = float(re.sub(r"[,  ]", "", digits))
+    before, after = text[:first.start()], text[first.end():]
+    if first.group(0)[0] in "-−" or (before.strip().endswith("(") and after.strip().startswith(")")):
+        number = -number
+    currency = _currency_in(before + " " + after)
+    if not money:
+        # "100 m3": the rest is the unit. A second number that is no part of a unit is another figure.
+        if len(found) > 1 or before.strip(" (~+-−"):
+            return None, None, None, "it holds more than one number and a unit"
+        return number, currency, after.strip(" )") or None, None
+    many = re.match(r"\s*" + _MANY + r"\b", after, re.IGNORECASE)
+    if many:
+        number, after = number * _TIMES[many.group(1)[0].lower()], after[many.end():]
+    rest = (before + " " + after)
+    for word in [*_CODES, *(s for s, _ in _SIGNS)]:
+        if word in rest:
+            rest = rest.replace(word, " ")
+    rest = re.sub(r"(?<![A-Za-z.])(?:S\.R\.|SRS?|Dhs?|Rs)\.?(?![A-Za-z])", " ", rest, flags=re.IGNORECASE).strip(" ()-−+.")
+    if rest.startswith("/") or re.match(r"per\b", rest, re.IGNORECASE):  # "30 / m3": what it is the price of
+        rest = ""
+    if rest or len(found) > 1:  # "25 per 100 m2" is no price of one
+        return None, currency, None, "it holds more than a sum of money"
+    return number, currency, None, None

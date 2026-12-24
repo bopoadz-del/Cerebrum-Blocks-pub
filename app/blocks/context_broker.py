@@ -1,6 +1,8 @@
 """Context Broker Block - Shared session state across blocks"""
 
-from typing import Any, Dict, Optional
+from contextlib import nullcontext
+from typing import Any, Dict
+from app.core.kept import kept
 from app.core.universal_base import UniversalBlock
 
 import logging
@@ -13,7 +15,7 @@ class ContextBrokerBlock(UniversalBlock):
 
     name = "context_broker"
     version = "1.0.0"
-    description = "Memory coordinator for cross-block session state"
+    description = "Session state shared across blocks, kept by the memory block"
     layer = 0
     tags = ["infrastructure", "memory", "session", "core"]
     requires = ["memory"]
@@ -21,6 +23,7 @@ class ContextBrokerBlock(UniversalBlock):
     default_config = {
         "default_ttl": 3600
     }
+    one_call = True
     call_config_keys = ("default_ttl",)
 
     ui_schema = {
@@ -92,22 +95,30 @@ class ContextBrokerBlock(UniversalBlock):
         memory = await self._get_memory_block()
         if memory is None:
             return self._refuse("Memory block not available")
+        # A session is read, changed and written back: held as one, so that two callers at once both keep what they said.
+        holder = getattr(memory, "_backing", memory)
         try:
-            if action == "get":
-                return await self._get_context(memory, session_id)
-            if action == "set":
-                return await self._set_context(memory, session_id, fields)
-            if action == "merge":
-                return await self._merge_context(memory, session_id, fields)
-            return await self._clear_context(memory, session_id)
+            async with kept(holder) if isinstance(holder, UniversalBlock) else nullcontext(None) as in_a_file:
+                if action == "get":
+                    told = await self._get_context(memory, session_id)
+                elif action == "set":
+                    told = await self._set_context(memory, session_id, fields)
+                elif action == "merge":
+                    told = await self._merge_context(memory, session_id, fields)
+                else:
+                    told = await self._clear_context(memory, session_id)
         except RuntimeError as exc:
             return self._refuse(str(exc))
+        if in_a_file is False:
+            told = {**told, "kept": "in memory only: gone when this program ends or the block is made anew; name a file with DATA_DIR"}
+        return told
 
     @staticmethod
     async def _mem(memory, payload: Dict[str, Any]) -> Dict[str, Any]:
         envelope = await memory.execute(payload)
         if not isinstance(envelope, dict) or envelope.get("status") == "error":
-            raise RuntimeError(f"memory block error: {envelope}")
+            said = envelope.get("result") if isinstance(envelope, dict) else None
+            raise RuntimeError(f"the memory block did not take it: {said.get('error') if isinstance(said, dict) else said}")
         result = envelope.get("result", envelope)
         return result if isinstance(result, dict) else {}
 

@@ -4,13 +4,15 @@ ported from Cerebrum ``enterprise/sso_saml.py``.
 The python3-saml assertion-validation layer is NOT ported (stated in the
 description): the store block ports the provider model and its
 configuration contract — entity ids, SSO/SLO URLs, X.509 cert required,
-HTTPS-only endpoints, attribute/role mapping. In-process store.
+HTTPS-only endpoints, attribute/role mapping. Providers are kept in a file
+under DATA_DIR (or ``store_path``).
 """
 from __future__ import annotations
 
 import time
 from typing import Any, Dict
 
+from app.core.own_answer import own_answer
 from app.core.universal_base import UniversalBlock
 
 
@@ -38,13 +40,14 @@ class SsoSamlBlock(UniversalBlock):
         "SSO SAML provider registry ported from Cerebrum enterprise/sso_saml.py: "
         "provider configuration contract (entity ids, SSO/SLO URLs, X.509 cert "
         "required, HTTPS-only endpoints, attribute/role mapping). The python3-saml "
-        "assertion-validation layer is NOT ported. Store is in-process."
+        "assertion-validation layer is NOT ported: it signs nobody in. Kept in a file under DATA_DIR."
     )
     layer = 3
     tags = ["sso", "saml", "enterprise", "auth", "cerebrum"]
     requires = []
 
     default_config = {}
+    keeps = ("_providers",)
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "register", "provider": {"name": "okta", "idp_entity_id": "...", "idp_sso_url": "https://...", "idp_x509_cert": "-----BEGIN...", "sp_entity_id": "...", "sp_acs_url": "https://..."}}', "multiline": True},
@@ -56,19 +59,23 @@ class SsoSamlBlock(UniversalBlock):
         self._providers: Dict[str, Dict[str, Any]] = {}
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
         action = str(payload.get("action", "register")).lower()
         try:
             if action == "register":
                 provider = payload.get("provider") or {}
+                if not isinstance(provider, dict):
+                    return _envelope("refused", error="provider must be an object", detail={"reason": "invalid_provider_config"})
                 problem = _validate_provider(provider)
                 if problem:
                     return _envelope("refused", error=problem, detail={"reason": "invalid_provider_config"})
                 provider = dict(provider)
-                provider["is_active"] = bool(provider.get("is_active", True))
+                if not isinstance(provider.setdefault("is_active", True), bool):
+                    return _envelope("refused", error="is_active must be true or false", detail={"reason": "invalid_provider_config"})
                 provider["created_at"] = time.time()
+                replaced = str(provider["name"]) in self._providers
                 self._providers[str(provider["name"])] = provider
-                return _envelope("ok", {"provider": provider})
+                return _envelope("ok", {"provider": provider, "replaced": replaced})
             if action == "deactivate":
                 name = str(payload.get("name", ""))
                 rec = self._providers.get(name)
@@ -83,4 +90,4 @@ class SsoSamlBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return await own_answer(self, input_data, params)

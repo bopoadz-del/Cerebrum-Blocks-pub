@@ -17,10 +17,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic escrow lifecycle for marketplace payments: hold, fee quote, release, partial release, refund, and dispute freeze, with exact Decimal fee math frozen at hold time. Delegates capture and settlement to billing/payment_split (declared requires).",
+  "description": "Deterministic escrow lifecycle for marketplace payments: hold, fee quote, release, partial release, refund, and dispute freeze, with exact Decimal fee math frozen at hold time. The fee rate and the currency are the product's, never assumed. Keeps the escrows from call to call. It moves no money: capture and settlement are billing's and payment_split's.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "1d9255dfe4cccd2632957a9ea4ba381f84281f219cbb9381e95240a1b3912e7a",
+    "block.json": "6f1e74cc8b15dd105ec15e21c315e5b0446542333acf974028cdb027a800f32f",
     "block.py": "71d9eccfda8a9c6b7e29cb4230a99650d93fd8ac4edb23027e07af013a9cd1d5"
   },
   "execution": {
@@ -52,6 +52,30 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "The product's fee as a fraction: 0.125 is 12.5%. None is assumed",
+      "name": "platform_fee_rate",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The product's fixed fee, in the currency",
+      "name": "platform_fee_fixed",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Three-letter code. None is assumed",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Makes a release once, however often it is sent",
+      "name": "release_id",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -66,7 +90,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "decimal",
       "typing"
@@ -88,7 +112,7 @@
     "billing",
     "payment_split"
   ],
-  "signature": "TE0ajOwJMd9U7QE4FXJolEhD4B6YhL+Cz5IJbGT1NLFfJW4PMvTqoCdUXoB4HogwDJgeV/Z/hapH6dUvPn3vBw==",
+  "signature": "7mkmsjvdtoAkgz8uUDMdMyUFG+rn6M0cTgl/ByDaKYG6tshTs8bgeNAC1gACjVh9PZs1ENFseDtxxCCG8Hr5AQ==",
   "tags": [
     "domain",
     "marketplace",
@@ -118,6 +142,26 @@
         "status"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Platform fee rate",
+      "name": "platform_fee_rate",
+      "widget": "number"
+    },
+    {
+      "label": "Platform fee fixed",
+      "name": "platform_fee_fixed",
+      "widget": "number"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
+    },
+    {
+      "label": "Release id",
+      "name": "release_id",
+      "widget": "text"
     }
   ],
   "version": "1.0.0",

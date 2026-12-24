@@ -12,11 +12,11 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Education domain analysis: deterministic document-type detection and entity extraction for the education vertical.",
+  "description": "Reads students, courses, credits, grades and stated figures from education documents; its risk and compliance entries count words and give the sentence, they are no judgement",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "569dfcdeb5b5e412aed5d825ca09a97b8e3ec22520aff690fc66a74067c3b2b6",
-    "block.py": "0ed0a88f184cc0cfd56ff02338a77c8302caffb4300e75019a157db01b28f228"
+    "block.json": "3a67e79fe8170f910f0e1f6db0d1b687e3c4ce09151862d165db8da7b9cf6cbd",
+    "block.py": "b6d6b347ea1e8e74f3c9f888e2bd9c8535645561a0ee311ea50b392e13c8ab81"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/education_v2:latest",
@@ -218,7 +218,7 @@
     }
   ],
   "requires": [],
-  "signature": "t96Gw3RvIg0f2vQCyh58oCKKOg7Pzd9YOeUuQchdV96c9XO2PNpkmn1OI6COB/Nge4kKRP/gxBrY31KndddsDw==",
+  "signature": "meulZeCfluOz2DuXDfkJRwBy3GCa/Bb/rT3tftCcRDzD0++BgfUqFTvZc33oe3Kb2ehNlcyLbNPXJm6cBRr0Cw==",
   "tags": [
     "domain",
     "vertical",

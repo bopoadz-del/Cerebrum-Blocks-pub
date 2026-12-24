@@ -36,7 +36,7 @@
     "kwhatsapp/__init__.py": "5ab4a4015d0ba356a642da256a0ab9019de605d9f4dcec22d90ec57c0c005daf",
     "kwhatsapp/actions.py": "e0ed7765e871dab2ff70fb36c257fc4c0a226ff96bb922dd4766e7ea7815de89",
     "kwhatsapp/errors.py": "ddb94cc3a8f652eb87dd1e5a8d378ea19f18e8736c76e1628f1124f9f9022515",
-    "kwhatsapp/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "kwhatsapp/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "kwhatsapp/records.py": "712f811fba1955e11894cf44c8f2047514863bd629526ed08d320432f3fa4781",
     "kwhatsapp/seen.py": "41d57cb7ded6b66d14079a861d47ae8602173838b05e2d7c26603c7f0117c36e",
     "kwhatsapp/whatsapp.py": "068ef399539247c5c8faf94538a6cfbfaa1867e0473ca453cf51271bf26432af",
@@ -307,7 +307,7 @@
     }
   ],
   "requires": [],
-  "signature": "TEWQ8lNsjsb5HR6g3KxdVpxxTDCYrPP1KAqju4pC0lqmhiAe5kDnl8cRX35yuSj4IDmrjXG0Yo5T/TQ2AhZ5Ag==",
+  "signature": "7Wc1mrLFhSNxsa9SSJWZrEI38zys/4o7HWQVX5rrOLlX3Hzr7cY++61Bban86K97LirYfWSDtf+TJjjy+x7gBg==",
   "tags": [
     "whatsapp",
     "webhook",

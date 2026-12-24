@@ -8,10 +8,10 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "document_extraction",
-  "description": "Parse \u2192 Reason \u2192 Map pipeline for technical document intelligence",
+  "description": "Reads PDF, DOCX and XLSX and gives the text, tables, requirements, constraints and dates in them; a cell comes with the currency or unit of its format. It says what is missing (a damaged file, a page that is a picture, a formula without a result) and refuses a file that is none. With documents_dir in the config, or DOCUMENTS_DIR, it opens only files in that folder",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3906c31ba80aa8707b020788f909589588007cc853e92574d2e3b85126e2ac0f",
+    "block.json": "e5a06c3ea648ab687270e085974138595a141e857ab5c64fcc8ff874ecbdd8e2",
     "block.py": "cd38b29fc7f53f8eac94f33d9367098ccadb15a3dc93a3bd9a2ed6884ea91b91"
   },
   "execution": {
@@ -23,27 +23,6 @@
     {
       "description": "Upload BOD, RFP, or spec documents...",
       "name": "input",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: extract_tables",
-      "name": "extract_tables",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: extract_glossary",
-      "name": "extract_glossary",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": "yaml",
-      "description": "Configuration parameter: output_format",
-      "name": "output_format",
       "required": false,
       "type": "string"
     },
@@ -104,7 +83,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -149,7 +128,7 @@
       "why": "document_engine parses a document. With no path or text field it answers 'No input files provided (pdf/docx/xlsx). Pass file_path as pdf_path, docx_path, or xlsx_path.'"
     }
   ],
-  "signature": "2Pi9hVFjjOHHUfX072wA6zHVWcEjZfv7YWEk3ju0uf4yPz4qVgrlje67mo6ij1SSd9slAG/aC9bmQULBnb5RDg==",
+  "signature": "89R7AgUxbjlwbZKoW67sc+1T6P1w+t8fdKREQxN8MjExcIldZJKYnwSFjXX7rT7uMg5LMzmbkzoXupNnsmr1BQ==",
   "tags": [
     "domain",
     "construction",
@@ -165,21 +144,6 @@
       "widget": "text"
     },
     {
-      "label": "Extract Tables",
-      "name": "extract_tables",
-      "widget": "toggle"
-    },
-    {
-      "label": "Extract Glossary",
-      "name": "extract_glossary",
-      "widget": "toggle"
-    },
-    {
-      "label": "Output Format",
-      "name": "output_format",
-      "widget": "text"
-    },
-    {
       "label": "Use Platform Pdf",
       "name": "use_platform_pdf",
       "widget": "toggle"
@@ -190,7 +154,7 @@
       "widget": "toggle"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "writes": [
     {
       "kind": "caller",

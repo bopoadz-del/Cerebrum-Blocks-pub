@@ -2,6 +2,9 @@
 
 import time
 from typing import Any, Dict, Optional
+from app.core import runs_code
+from app.core.circuits import Circuits
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 from app.core.http_errors import UNAVAILABLE
@@ -12,7 +15,13 @@ class TrafficManagerBlock(UniversalBlock):
 
     name = "traffic_manager"
     version = "1.0.0"
-    description = "Governance layer between block-to-block calls"
+    description = (
+        "Calls one block for another under a rate limit and a circuit breaker. What the product says beside the input "
+        "(target, source, fallbacks) holds: a request does not change it and adds no target. Failures in a row are "
+        "counted for later calls and other processes under DATA_DIR. The rate is counted per source and target, so the "
+        "product should name the source. Blocks that run code or call other blocks are never reached from here. A heavy "
+        "block is queued only where a worker runs; otherwise it is called at once and the answer says so."
+    )
     layer = 1
     tags = ["security", "governance", "traffic", "core"]
     requires = ["rate_limiter", "failover", "queue"]
@@ -52,7 +61,7 @@ class TrafficManagerBlock(UniversalBlock):
 
     def __init__(self, hal_block=None, config=None):
         super().__init__(hal_block, config)
-        self._circuit_states = {}  # block_name -> {"failures": 0, "open_until": 0}
+        self.circuits = Circuits(self.name, self.config)  # block_name -> {"failures": 0, "open_until": 0}
         self._registry = {}
         self._instance_cache = {}
         self._create_block_fn = None
@@ -80,24 +89,29 @@ class TrafficManagerBlock(UniversalBlock):
                 '{"source": ..., "target": ..., "payload": {...}} '
                 f"(got {type(input_data).__name__})"
             )
-        operation = params.get("operation") or input_data.get("operation") or "route"
+        named = [n for n in (params.get("target"), params.get("target_block")) if n]
+        fallbacks = input_data.get("fallbacks")
+        if named and fallbacks and not params.get("fallbacks"):
+            return self._refuse("the target is named beside the input; the request cannot add fallbacks to it")
+        input_data = one_call(input_data, {k: v for k, v in params.items() if k != "input"}, same=[("target", "target_block")])
+        operation = input_data.get("operation") or "route"
         if operation not in self.OPERATIONS:
             return self._refuse(
                 f"Unknown operation: {operation}", valid_operations=list(self.OPERATIONS)
             )
-        target = input_data.get("target") or params.get("target_block") or input_data.get("target_block")
+        target = input_data.get("target")
         if target is not None and (not isinstance(target, str) or not target.strip()):
             return self._refuse("target must be a block name (a non-empty string)")
 
         if operation == "route":
             return await self._route(input_data, target)
         if operation == "get_stats":
-            return self._get_stats()
+            return await self._get_stats()
         if operation == "check_limit":
-            key = input_data.get("key") or params.get("key")
+            key = input_data.get("key")
             if not isinstance(key, str) or not key:
                 return self._refuse("check_limit requires 'key'")
-            resource = input_data.get("resource") or params.get("resource") or "default"
+            resource = input_data.get("resource") or "default"
             return await self._check_limit(key, resource)
         if not target:
             return self._refuse(f"{operation} requires 'target'")
@@ -122,6 +136,8 @@ class TrafficManagerBlock(UniversalBlock):
         target_block = target_block.strip()
         if target_block == self.name:
             return self._refuse("traffic_manager cannot route to itself")
+        if problem := runs_code.refused([target_block, *fallbacks]):
+            return self._refuse(problem)
         governance: Dict[str, Any] = {}
 
         # 1. Rate limiting
@@ -167,17 +183,17 @@ class TrafficManagerBlock(UniversalBlock):
         try:
             envelope = await block.execute(payload, dict(target_params))
         except Exception as e:
-            self._record_failure(target_block)
+            await self._record_failure(target_block)
             return self._refuse(str(e), error_kind=error_kind(e), target=target_block)
         inner = envelope.get("result") if isinstance(envelope, dict) else envelope
         if not isinstance(envelope, dict) or envelope.get("status") == "error":
-            self._record_failure(target_block)
+            await self._record_failure(target_block)
             message = inner.get("error") if isinstance(inner, dict) else None
             return self._refuse(
                 f"target block '{target_block}' failed: {message or 'error'}",
                 target=target_block, source=source_block, target_result=inner,
             )
-        self._record_success(target_block)
+        await self._record_success(target_block)
         return {
             "status": "success",
             "source": source_block,
@@ -253,10 +269,10 @@ class TrafficManagerBlock(UniversalBlock):
             envelope = await block.execute(job_payload.get("payload"),
                                            dict(job_payload.get("params") or {}))
             if envelope.get("status") == "error":
-                self._record_failure(target)
+                await self._record_failure(target)
                 inner = envelope.get("result") or {}
                 raise RuntimeError(inner.get("error") if isinstance(inner, dict) else str(inner))
-            self._record_success(target)
+            await self._record_success(target)
             return envelope.get("result")
         return run
 
@@ -276,7 +292,7 @@ class TrafficManagerBlock(UniversalBlock):
         return result
 
     async def _check_circuit_state(self, target_block: Optional[str]) -> Dict:
-        state = self._circuit_states.get(target_block, {"failures": 0, "open_until": 0})
+        state = await self.circuits.of(target_block)
         now = time.time()
         is_open = state["open_until"] > now
         return {
@@ -287,24 +303,20 @@ class TrafficManagerBlock(UniversalBlock):
         }
 
     async def _reset_circuit(self, target_block: Optional[str]) -> Dict:
-        self._circuit_states[target_block] = {"failures": 0, "open_until": 0}
+        await self.circuits.closed(target_block)
         return {"reset": True, "target_block": target_block}
 
-    def _record_success(self, target_block: str):
-        if target_block in self._circuit_states:
-            self._circuit_states[target_block]["failures"] = 0
+    async def _record_success(self, target_block: str):
+        await self.circuits.closed(target_block)
 
-    def _record_failure(self, target_block: str):
-        threshold = self.config.get("circuit_threshold", 5)
-        timeout = self.config.get("circuit_timeout", 60)
-        state = self._circuit_states.setdefault(target_block, {"failures": 0, "open_until": 0})
-        state["failures"] += 1
-        if state["failures"] >= threshold:
-            state["open_until"] = time.time() + timeout
+    async def _record_failure(self, target_block: str):
+        await self.circuits.failed(target_block, self.config.get("circuit_threshold", 5), self.config.get("circuit_timeout", 60))
 
-    def _get_stats(self) -> Dict:
+    async def _get_stats(self) -> Dict:
+        circuits = await self.circuits.all()
         return {
-            "circuits": self._circuit_states,
+            "circuits": circuits,
+            "circuits_kept": "in a file" if self.circuits.in_a_file else "in memory only: gone when this block is made anew",
             "heavy_blocks": self.config.get("heavy_blocks", []),
             "rate_limit_enabled": self.config.get("rate_limit_enabled"),
             "circuit_breaker_enabled": self.config.get("circuit_breaker_enabled"),

@@ -1,10 +1,8 @@
-"""Hat Framework — base agents + discipline hats with composition, ported
-from <client> ``retailops/agents/catalog.py`` + ``models.py``.
+"""Hat framework: base agents and the discipline hats put on them.
 
-Ported: the manifest contract (kind base|hat, policies, formulas) and
-the catalog (register/get/bases/hats/compose). ``compose`` overlays a
-hat onto its base agent and refuses when the hat is unknown or the base
-is missing. In-process catalog.
+A manifest (kind base or hat, policies, formulas) is registered in a catalog
+kept under DATA_DIR; ``compose`` lays a hat over its base agent and refuses
+when the hat is unknown or the base is missing.
 """
 from __future__ import annotations
 
@@ -36,13 +34,15 @@ class HatFrameworkBlock(UniversalBlock):
     name = "hat_framework"
     version = "1.0.0"
     description = (
-        "Hat framework ported from <client> retailops/agents/catalog.py: a "
-        "manifest contract (kind base|hat, policies, formulas) and a catalog with "
-        "register/get/bases/hats/compose. Compose overlays a hat onto its base "
-        "agent and refuses on a missing base or unknown hat. In-process catalog."
+        "Hat framework: a manifest contract (kind base|hat, policies, formulas) and "
+        "a catalog with register/get/bases/hats/compose, kept under DATA_DIR. Compose "
+        "overlays a hat onto its base agent and refuses on a missing base or unknown "
+        "hat. Registering an id again replaces it, and the answer says so."
     )
+    keeps = ("_manifests",)
+    one_call = True
     layer = 3
-    tags = ["agent", "hat", "composition", "<client>"]
+    tags = ["agent", "hat", "composition"]
     requires = []
 
     default_config = {}
@@ -61,12 +61,15 @@ class HatFrameworkBlock(UniversalBlock):
         action = str(payload.get("action", "register")).lower()
         try:
             if action == "register":
-                manifest = payload.get("manifest") or {}
+                manifest = payload.get("manifest")
+                if not isinstance(manifest, dict):
+                    return _envelope("refused", error="manifest must be an object")
                 problem = _validate_manifest(manifest)
                 if problem:
                     return _envelope("refused", error=problem)
+                before = self._manifests.get(str(manifest["id"]))
                 self._manifests[str(manifest["id"])] = dict(manifest)
-                return _envelope("ok", {"manifest": self._manifests[str(manifest["id"])]})
+                return _envelope("ok", {"manifest": dict(manifest), "replaced": before is not None and before != manifest})
             if action == "get":
                 mid = str(payload.get("id", ""))
                 rec = self._manifests.get(mid)
@@ -84,7 +87,9 @@ class HatFrameworkBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        """The block's own envelope."""
+        answer = (await super().execute(input_data, params))["result"]
+        return answer if "block_id" in answer else _envelope("error", error=answer["error"])
 
     def _compose(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         hat_id = str(payload.get("hat_id", ""))

@@ -1,24 +1,28 @@
-"""Analytics Block - Metrics aggregation, reporting, and predictive analysis"""
+"""Analytics Block - Metrics aggregation, reporting, and trend of a metric
+
+Events are kept by the shared base in one file (``store_path`` or DATA_DIR);
+without either in memory only. Prices are the product's: a provider whose price
+it did not give has an unknown cost, never a cost of nothing. No timer runs.
+"""
 from app.core.universal_base import UniversalBlock
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from collections import defaultdict, deque
 import time
+import math
 import statistics
-import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime
 
 
 class AnalyticsBlock(UniversalBlock):
     """
-    Analytics Block - Time-series metrics and predictive analysis
+    Analytics Block - Time-series metrics and their trend
     
     Features:
     - Time-series data collection
     - Provider performance tracking
     - Usage analytics
-    - Predictive failure detection
-    - Custom dashboards/reporting
-    - Cost analysis
+    - Trend of a provider's latency against a limit
+    - Cost analysis with the product's prices
     """
     name = "analytics"
     version = "1.0.0"
@@ -27,42 +31,42 @@ class AnalyticsBlock(UniversalBlock):
     tags = ["metrics", "reporting", "analytics", "platform"]
     default_config = {
         "retention_hours": 168,  # 7 days
-        "aggregation_interval": 300,  # 5 minutes
         "prediction_window": 10,  # samples for prediction
-        "cost_per_1k_requests": {
-            "kimi": 0.14,
-        }
+        # USD for 1,000 requests of each provider. The product's to give: none is known here.
+        "cost_per_1k_requests": {},
     }
+    # Said beside the input only.
+    call_config_keys = ("retention_hours", "prediction_window", "cost_per_1k_requests")
+    keeps = ("time_series", "dropped", "predictions")
+    one_call = True
+    MOST_EVENTS = 10000  # of one metric
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'JSON payload for the selected action', 'multiline': True},
         'output': {'type': 'json', 'fields': [{'name': 'result', 'type': 'json', 'label': 'Result'}]},
-        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['track_event', 'leaderboard', 'usage_report', 'predict_failure', 'cost_analysis', 'get_metrics', 'compare_providers'], 'default': 'track_event'}, {'name': 'window_size', 'type': 'number', 'label': 'Window Size', 'default': 100}, {'name': 'prediction_threshold', 'type': 'number', 'label': 'Prediction Threshold', 'default': 0.3}],
+        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['track_event', 'leaderboard', 'usage_report', 'predict_failure', 'cost_analysis', 'get_metrics', 'compare_providers'], 'default': 'track_event'}],
         'quick_actions': [],
     }
     
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
-        self.time_series = defaultdict(lambda: deque(maxlen=10000))
-        self.aggregations = defaultdict(dict)
-        self.predictions = {}
+        self.time_series: Dict[str, deque] = {}
+        self.dropped: Dict[str, int] = {}  # events of a metric that are no longer here
+        self.predictions: Dict[str, Dict] = {}
         
     async def _legacy_initialize(self) -> bool:
         """Initialize analytics with time-series storage"""
         print("📈 Analytics Block initialized")
         print(f"   Retention: {self.config.get('retention_hours', 168)} hours")
-        print(f"   Aggregation: {self.config.get('aggregation_interval', 300)} seconds")
-        
-        # Start background aggregation
-        asyncio.create_task(self._background_aggregation())
-        
+
         self.initialized = True
         return True
     
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Handle analytics actions"""
         action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
-        
+        input_data = input_data if isinstance(input_data, dict) else {}
+
         if action == "track_event":
             return await self._track_event(input_data)
         elif action == "leaderboard":
@@ -89,6 +93,9 @@ class AnalyticsBlock(UniversalBlock):
         
         if not metric_name or value is None:
             return {"error": "metric and value required"}
+        for name, number in (("value", value), ("timestamp", timestamp)):
+            if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number):
+                return {"error": f"{name} must be a number"}
         
         event = {
             "timestamp": timestamp,
@@ -96,28 +103,20 @@ class AnalyticsBlock(UniversalBlock):
             "tags": tags
         }
         
-        self.time_series[metric_name].append(event)
-        
-        # Also store in memory if available
-        if hasattr(self, 'memory_block') and self.memory_block:
-            await self.memory_block.execute({
-                "action": "set",
-                "key": f"analytics:{metric_name}:{int(timestamp)}",
-                "value": event,
-                "ttl": self.config.get("retention_hours", 168) * 3600
-            })
-        
+        series = self.time_series.setdefault(metric_name, deque())
+        series.append(event)
+        oldest = time.time() - self.config.get("retention_hours", 168) * 3600
+        while len(series) > 1 and (len(series) > self.MOST_EVENTS or series[0]["timestamp"] < oldest):
+            series.popleft()
+            self.dropped[metric_name] = self.dropped.get(metric_name, 0) + 1
+
         return {"tracked": True, "metric": metric_name, "timestamp": timestamp}
     
     async def _provider_leaderboard(self, data: Dict) -> Dict:
         """Generate provider performance leaderboard"""
-        # Get data from monitoring block
-        monitoring_data = {}
-        if hasattr(self, 'monitoring_block') and self.monitoring_block:
-            monitoring_data = await self.monitoring_block.execute({
-                "action": "leaderboard"
-            })
-        
+        monitoring_data = await self._monitoring("leaderboard")
+        if monitoring_data is None:
+            return {"error": "the leaderboard is made of the monitoring block's records, and none is wired here"}
         providers = monitoring_data.get("leaderboard", [])
         
         # Enrich with cost data
@@ -126,30 +125,41 @@ class AnalyticsBlock(UniversalBlock):
         enriched = []
         for provider in providers:
             name = provider.get("name", "unknown").lower()
-            cost = cost_map.get(name, 0)
-            
+            cost = cost_map.get(name)
+
             # Calculate value score (reliability / cost)
             reliability = provider.get("reliability_score", 0)
-            value_score = reliability / (cost + 0.01)  # Avoid div by zero
-            
+            value_score = None if cost is None else reliability / (cost + 0.01)  # Avoid div by zero
+
             enriched.append({
                 **provider,
                 "cost_per_1k": cost,
-                "value_score": round(value_score, 2),
+                "value_score": None if value_score is None else round(value_score, 2),
                 "recommendation": self._get_recommendation(reliability, cost)
             })
         
         # Sort by value score
-        enriched.sort(key=lambda x: x["value_score"], reverse=True)
-        
+        enriched.sort(key=lambda x: (x["value_score"] is not None, x["value_score"] or 0), reverse=True)
+
         return {
+            "cost_unknown_for": [p.get("name") for p in enriched if p["cost_per_1k"] is None],
             "leaderboard": enriched,
             "generated_at": datetime.utcnow().isoformat(),
             "criteria": "value_score (reliability / cost)"
         }
     
-    def _get_recommendation(self, reliability: float, cost: float) -> str:
+    async def _monitoring(self, action: str) -> Optional[Dict]:
+        """What the wired monitoring block answers, or None when there is none."""
+        block = getattr(self, "monitoring_block", None) or self.get_dep("monitoring")
+        if not block:
+            return None
+        told = await block.execute({"action": action})
+        return told["result"] if isinstance(told.get("result"), dict) else told
+
+    def _get_recommendation(self, reliability: float, cost: Optional[float]) -> str:
         """Get recommendation based on reliability and cost"""
+        if cost is None:
+            return "Cost unknown - give its price in cost_per_1k_requests"
         if reliability > 95 and cost < 0.50:
             return "🏆 Best Value - Use as default"
         elif reliability > 90:
@@ -179,15 +189,13 @@ class AnalyticsBlock(UniversalBlock):
                     "avg": round(statistics.mean(values), 2),
                     "min": min(values),
                     "max": max(values),
-                    "p95": round(self._percentile(values, 95), 2) if len(values) > 1 else values[0]
+                    "p95": round(self._percentile(values, 95), 2) if len(values) > 1 else values[0],
+                    "earliest": recent[0]["timestamp"],
+                    **({"events_no_longer_kept": self.dropped[metric_name]} if self.dropped.get(metric_name) else {}),
                 }
-        
+
         # Get from monitoring
-        health_data = {}
-        if hasattr(self, 'monitoring_block') and self.monitoring_block:
-            health_data = await self.monitoring_block.execute({
-                "action": "health_report"
-            })
+        health_data = await self._monitoring("health_report")
         
         return {
             "period": period,
@@ -198,7 +206,9 @@ class AnalyticsBlock(UniversalBlock):
     
     async def _predictive_analysis(self, data: Dict) -> Dict:
         """Predict failures based on trend analysis"""
-        provider = data.get("provider", "kimi")
+        provider = data.get("provider")
+        if not isinstance(provider, str) or not provider:
+            return {"error": "provider required: whose latency is asked about"}
         window = data.get("window", self.config.get("prediction_window", 10))
         
         # Get recent latency/error data
@@ -223,7 +233,9 @@ class AnalyticsBlock(UniversalBlock):
         confidence = max(0, 1 - (volatility / (statistics.mean(values) + 0.001)))
         
         # Determine risk level
-        threshold = data.get("threshold", 1000)  # ms
+        threshold = data.get("threshold")
+        if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or threshold <= 0:
+            return {"error": "threshold required: the latency, in the unit it was recorded in, that is too high for the product"}
         risk = "low"
         if next_value > threshold * 1.5:
             risk = "critical"
@@ -238,6 +250,8 @@ class AnalyticsBlock(UniversalBlock):
             "predicted_next": round(next_value, 2),
             "trend": "increasing" if trend > 0 else "decreasing",
             "risk_level": risk,
+            "threshold": threshold,
+            "from_events": len(recent),
             "confidence": round(confidence, 2),
             "recommendation": self._get_prediction_recommendation(risk, provider)
         }
@@ -284,27 +298,34 @@ class AnalyticsBlock(UniversalBlock):
         cost_map = self.config.get("cost_per_1k_requests", {})
         breakdown = []
         total_cost = 0
-        
+        unknown = []
+
         for provider, count in provider_usage.items():
-            cost_per_1k = cost_map.get(provider, 0)
-            cost = (count / 1000) * cost_per_1k
-            total_cost += cost
-            
+            cost_per_1k = cost_map.get(provider)
+            cost = None if cost_per_1k is None else (count / 1000) * cost_per_1k
+            if cost is None:
+                unknown.append(provider)
+            else:
+                total_cost += cost
+
             breakdown.append({
                 "provider": provider,
                 "requests": count,
                 "cost_per_1k": cost_per_1k,
-                "total_cost": round(cost, 4)
+                "total_cost": None if cost is None else round(cost, 4)
             })
         
         # Sort by cost
-        breakdown.sort(key=lambda x: x["total_cost"], reverse=True)
-        
+        breakdown.sort(key=lambda x: x["total_cost"] or 0, reverse=True)
+
+        # A sum without one of its parts is no total.
         return {
             "period": period,
-            "total_cost_usd": round(total_cost, 4),
+            "total_cost_usd": None if unknown else round(total_cost, 4),
+            "known_cost_usd": round(total_cost, 4),
+            "cost_unknown_for": unknown,
             "breakdown": breakdown,
-            "projected_monthly": round(total_cost * (720 / hours), 2),  # 720 hours in 30 days
+            "projected_monthly": None if unknown else round(total_cost * (720 / hours), 2),  # 720 hours in 30 days
             "generated_at": datetime.utcnow().isoformat()
         }
     
@@ -318,7 +339,9 @@ class AnalyticsBlock(UniversalBlock):
                      if e["timestamp"] > since]
             return {
                 "metric": metric_name,
+                "since": since,
                 "count": len(events),
+                "count_of_all_kept": len(self.time_series.get(metric_name, [])),
                 "data": events
             }
         
@@ -329,56 +352,48 @@ class AnalyticsBlock(UniversalBlock):
         }
     
     async def _compare_providers(self, data: Dict) -> Dict:
-        """Compare providers across multiple dimensions"""
-        providers = data.get("providers", ["kimi"])
-        metrics = ["latency", "reliability", "cost"]
-        
+        """Compare providers by the prices the product gave"""
+        providers = data.get("providers")
+        if not isinstance(providers, list) or not providers or not all(isinstance(p, str) for p in providers):
+            return {"error": "providers required: a list of the names to compare"}
+
         comparison = {}
         for provider in providers:
             provider_data = {}
             
             # Get data from monitoring
-            if hasattr(self, 'monitoring_block') and self.monitoring_block:
-                health = await self.monitoring_block.execute({
-                    "action": "health_report"
-                })
+            health = await self._monitoring("health_report")
+            if health is not None:
                 provider_data["health"] = health
             
             # Get cost
             cost_map = self.config.get("cost_per_1k_requests", {})
-            provider_data["cost_per_1k"] = cost_map.get(provider.lower(), 0)
+            provider_data["cost_per_1k"] = cost_map.get(provider, cost_map.get(provider.lower()))
             
             comparison[provider] = provider_data
         
+        unknown = [p for p, d in comparison.items() if d["cost_per_1k"] is None]
         return {
             "comparison": comparison,
-            "metrics_considered": metrics,
-            "winner": self._determine_winner(comparison)
+            "metrics_considered": ["cost"],
+            "cost_unknown_for": unknown,
+            "winner": None if unknown else self._determine_winner(comparison),
+            **({"why_no_winner": "a price is not known: give it in cost_per_1k_requests"} if unknown else {}),
         }
     
     def _determine_winner(self, comparison: Dict) -> str:
-        """Determine best provider based on comparison"""
-        scores = {}
-        for provider, data in comparison.items():
-            score = 0
-            # Lower cost is better
-            cost = data.get("cost_per_1k", 10)
-            score += (10 - cost) * 10  # Cost score
-            scores[provider] = score
-        
-        if scores:
-            return max(scores, key=scores.get)
-        return "unknown"
+        """The cheapest; its price is all that is compared"""
+        return min(comparison, key=lambda p: comparison[p]["cost_per_1k"])
     
     def _parse_period(self, period: str) -> int:
         """Parse period string to hours"""
+        if not isinstance(period, str) or not period[:-1].isdecimal() or period[-1] not in "hdm" or int(period[:-1]) < 1:
+            raise ValueError(f"period {str(period)[:20]!r} is not one: 24h, 7d or 3m (months of 30 days)")
         if period.endswith("h"):
             return int(period[:-1])
         elif period.endswith("d"):
             return int(period[:-1]) * 24
-        elif period.endswith("m"):
-            return int(period[:-1]) * 24 * 30
-        return 24  # default 24h
+        return int(period[:-1]) * 24 * 30
     
     def _percentile(self, values: List[float], p: float) -> float:
         """Calculate percentile"""
@@ -388,37 +403,9 @@ class AnalyticsBlock(UniversalBlock):
         c = f + 1 if f + 1 < len(sorted_vals) else f
         return sorted_vals[f] + (k - f) * (sorted_vals[c] - sorted_vals[f])
     
-    async def _background_aggregation(self):
-        """Background task to aggregate metrics"""
-        while True:
-            try:
-                await asyncio.sleep(self.config.get("aggregation_interval", 300))
-                
-                # Aggregate old data
-                cutoff = time.time() - (self.config.get("retention_hours", 168) * 3600)
-                
-                for metric_name in list(self.time_series.keys()):
-                    queue = self.time_series[metric_name]
-                    # Remove old events (deque handles this automatically with maxlen)
-                    
-                    # Calculate aggregates
-                    if queue:
-                        values = [e["value"] for e in queue]
-                        self.aggregations[metric_name] = {
-                            "count": len(values),
-                            "avg": statistics.mean(values),
-                            "last_updated": time.time()
-                        }
-                        
-            except asyncio.CancelledError:
-                break
-            except Exception as e:
-                print(f"Analytics aggregation error: {e}")
-    
     def health(self) -> Dict:
         """Analytics health"""
         h = {"name": self.name, "version": self.version}
         h["metrics_tracked"] = len(self.time_series)
         h["total_events"] = sum(len(v) for v in self.time_series.values())
-        h["aggregations"] = len(self.aggregations)
         return h

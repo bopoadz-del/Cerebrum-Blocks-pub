@@ -65,7 +65,7 @@
     "kprimavera/excel.py": "7ed8bd1d691a90812ff1090899b07f52335cd97d96d171741f931d2a7828780e",
     "kprimavera/models.py": "5e92fee4dd0613f9f3fed71e9cf094b16b305c502d09b6ba75279b7b73e30bd9",
     "kprimavera/network.py": "b27230d7c4a7e0cf02b08d0b01ae46586478af72580530de5df502cf7b4f860e",
-    "kprimavera/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "kprimavera/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "kprimavera/p6xml.py": "c8dbcd3b914c97eeb4492b82fce88c13aaca49bc806e7cfcdae91e94672acc46",
     "kprimavera/parser.py": "50a0bcc5bea1470bdd9ae7a6310cf05e9d4460786c5d19962416425ee27c15a7",
     "kprimavera/passes.py": "a524534a059f56017b0ef6b02eebedb58a79ecb81d7b229bff77d803416445e6",
@@ -375,7 +375,7 @@
     }
   ],
   "requires": [],
-  "signature": "sTDXVo6xqLyUQr+oQOXPMbLmDCvZBtjpxZ4P2oYzIRLGvaExGBJYRxC1EuBb+94c/8nFmJLGiXx+5+dQbp0dAg==",
+  "signature": "O7kMlqhR+nvrCgx6RSjmUOWgbEMBPDwxiXY1+ndioWf1xeEgmZ7UsnL/FoJ/ESGMOw7h7ShErs9ts+S6cwPUAw==",
   "tags": [
     "construction",
     "schedule",

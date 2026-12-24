@@ -12,7 +12,6 @@ import asyncio
 from typing import Any, Dict
 
 from app.blocks import evidence_verifier as ev_mod
-from app.blocks import estate_maintenance as em_mod
 from app.blocks.evidence_verifier import EvidenceVerifierBlock
 from app.blocks.estate_maintenance import EstateMaintenanceBlock
 from app.blocks.estate_registry import EstateRegistryBlock
@@ -133,24 +132,23 @@ class TestReadinessEngine:
         )
         assert out["status"] == "ok"
         assert out["result"]["ready"] is True
-        assert out["result"]["satisfied"] == ["plumbing", "heating"]
+        assert out["result"]["satisfied"] == ["plumbing"]
+        assert out["result"]["optional_not_met"] == ["heating"]  # nobody said it is met
 
 
 class TestEstateMaintenance:
     def test_unknown_work_order_id_is_an_error(self):
-        em_mod.reset_state()
         out = run(EstateMaintenanceBlock, {"action": "complete", "id": "wo-nope"})
         assert out["status"] == "error"
         assert "unknown work order id" in out["error"]
 
     def test_create_requires_title(self):
-        em_mod.reset_state()
         out = run(EstateMaintenanceBlock, {"action": "create", "due": "2026-10-01"})
         assert out["status"] == "error"
         assert "title is required" in out["error"]
 
-    def test_create_list_complete_round_trip(self):
-        em_mod.reset_state()
+    def test_create_list_complete_round_trip(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("DATA_DIR", str(tmp_path))  # where the orders are kept
         created = run(
             EstateMaintenanceBlock,
             {"action": "create", "title": "Roof", "due": "2026-10-01"},

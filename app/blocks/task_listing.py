@@ -2,13 +2,12 @@
 
 The Airtasker/GESMA core primitive: create and validate a task listing,
 geo-qualify it against workers by haversine distance, filter listings by
-category/budget/keyword, and suggest a price band per category. Pure Python,
-no network, no filesystem. All validation fails closed with an explicit
+category/budget/keyword, and scale the product's own price band. Pure Python,
+no network; the listings are kept under DATA_DIR. All validation fails closed with an explicit
 errors list; no partial listings are ever emitted.
 
-Price bands are embedded defaults (a real kit may load a data file later,
-following the agency_commission_engine formula-path pattern); the block
-always reports the source of the band it used.
+The block knows no prices: a price band is given by the product with its
+currency, unit and source, or none is suggested.
 """
 
 from __future__ import annotations
@@ -25,19 +24,6 @@ CATEGORIES = [
     "cleaning", "delivery", "handyman", "admin", "gardening",
     "moving", "tutoring", "errands", "tech", "other",
 ]
-
-PRICE_BANDS: Dict[str, Dict[str, Any]] = {
-    "cleaning": {"min": 40, "max": 200, "currency": "USD", "unit": "visit", "source": "embedded"},
-    "delivery": {"min": 5, "max": 60, "currency": "USD", "unit": "job", "source": "embedded"},
-    "handyman": {"min": 50, "max": 400, "currency": "USD", "unit": "job", "source": "embedded"},
-    "admin": {"min": 20, "max": 150, "currency": "USD", "unit": "hour", "source": "embedded"},
-    "gardening": {"min": 45, "max": 250, "currency": "USD", "unit": "visit", "source": "embedded"},
-    "moving": {"min": 80, "max": 600, "currency": "USD", "unit": "job", "source": "embedded"},
-    "tutoring": {"min": 25, "max": 120, "currency": "USD", "unit": "hour", "source": "embedded"},
-    "errands": {"min": 15, "max": 80, "currency": "USD", "unit": "job", "source": "embedded"},
-    "tech": {"min": 30, "max": 250, "currency": "USD", "unit": "hour", "source": "embedded"},
-    "other": {"min": 10, "max": 500, "currency": "USD", "unit": "job", "source": "embedded"},
-}
 
 MAX_TITLE = 140
 MAX_DESCRIPTION = 5000
@@ -61,6 +47,14 @@ def valid_lng(lng: float) -> bool:
     return isinstance(lng, (int, float)) and -180.0 <= lng <= 180.0
 
 
+def _figure(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value < math.inf
+
+
+def _currency(value: Any) -> Optional[str]:
+    return value.strip().upper() if isinstance(value, str) and value.strip() else None
+
+
 class TaskListingBlock(UniversalBlock):
     """Deterministic task listing creation, geo-qualification and search."""
 
@@ -69,8 +63,12 @@ class TaskListingBlock(UniversalBlock):
     description = (
         "Deterministic task-marketplace listing logic: fail-closed creation "
         "and validation, haversine geo-qualification, category/budget/keyword "
-        "filtering, and embedded per-category price bands."
+        "filtering. Listings are kept under DATA_DIR. A budget is compared only "
+        "with a budget_max in its own currency; the others are named. A price band "
+        "is the product's (price_bands): the block has none of its own."
     )
+    keeps = ("listings",)
+    one_call = True
     layer = 3
     tags = ["domain", "marketplace", "task", "listing", "geo", "deterministic"]
     requires: List[str] = []
@@ -146,10 +144,12 @@ class TaskListingBlock(UniversalBlock):
                 errors.append("budget: must be an object")
             else:
                 bmin, bmax = budget.get("min"), budget.get("max")
-                if not isinstance(bmin, (int, float)) or bmin < 0:
+                if not _figure(bmin):
                     errors.append("budget.min: number >= 0")
-                if not isinstance(bmax, (int, float)) or bmax < bmin:
+                if not _figure(bmax) or (_figure(bmin) and bmax < bmin):
                     errors.append("budget.max: number >= budget.min")
+                if budget.get("currency") is not None and not _currency(budget["currency"]):
+                    errors.append("budget.currency: a currency code")
         return errors
 
     def _listing_id(self, payload: Dict[str, Any]) -> str:
@@ -184,6 +184,9 @@ class TaskListingBlock(UniversalBlock):
             "budget": payload.get("budget"),
             "status": "open",
         }
+        there = self.listings.get(listing_id)
+        if there is not None and there != record:
+            return {"status": "error", "error": "listing_exists", "listing_id": listing_id}
         self.listings[listing_id] = record
         return {
             "status": "success",
@@ -215,10 +218,12 @@ class TaskListingBlock(UniversalBlock):
             return {"status": "error", "error": "radius_km: must be positive"}
 
         matched: List[Dict[str, Any]] = []
+        nowhere = 0
         for listing in self.listings.values():
             loc = listing.get("location") or {}
             lat, lng = loc.get("lat"), loc.get("lng")
             if not valid_lat(lat) or not valid_lng(lng):
+                nowhere += 1
                 continue
             dist = haversine_km(wlat, wlng, float(lat), float(lng))
             if dist <= radius_km:
@@ -229,12 +234,18 @@ class TaskListingBlock(UniversalBlock):
             "operation": "distance_match",
             "matched": matched,
             "count": len(matched),
+            "radius_km": radius_km,
+            "without_coordinates": nowhere,
         }
 
     def _filter_search(self, data: Dict[str, Any]) -> Dict[str, Any]:
         category = data.get("category")
         keyword = (data.get("keyword") or "").strip().lower()
         budget_max = data.get("budget_max")
+        if budget_max is not None and not _figure(budget_max):
+            return {"status": "error", "error": "budget_max: number >= 0"}
+        currency = _currency(data.get("budget_currency"))
+        not_compared: List[Dict[str, Any]] = []
         status = data.get("status") or "open"
         results: List[Dict[str, Any]] = []
         for listing in self.listings.values():
@@ -246,6 +257,9 @@ class TaskListingBlock(UniversalBlock):
                 continue
             if budget_max is not None:
                 budget = listing.get("budget")
+                if budget and _currency(budget.get("currency")) != currency:
+                    not_compared.append({"listing_id": listing["listing_id"], "currency": budget.get("currency")})
+                    continue
                 if not budget or budget.get("min", float("inf")) > budget_max:
                     continue
             results.append(listing)
@@ -254,6 +268,8 @@ class TaskListingBlock(UniversalBlock):
             "operation": "filter_search",
             "results": results,
             "count": len(results),
+            # Budgets in another currency than budget_currency, or in none.
+            **({"not_compared": not_compared} if not_compared else {}),
         }
 
     def _suggest_price_band(self, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -263,9 +279,15 @@ class TaskListingBlock(UniversalBlock):
                 "status": "error",
                 "error": f"category: must be one of {CATEGORIES}",
             }
-        band = dict(PRICE_BANDS[category])
+        bands = data.get("price_bands")
+        band = dict(bands[category]) if isinstance(bands, dict) and isinstance(bands.get(category), dict) else {}
+        if not (_figure(band.get("min")) and _figure(band.get("max")) and all(isinstance(band.get(k), str) and band[k].strip() for k in ("currency", "unit", "source"))):
+            return {
+                "status": "error",
+                "error": f"no price band for {category}: the product gives price_bands[{category!r}] with min, max, currency, unit and source",
+            }
         duration = data.get("duration_hours")
-        if duration is not None and band.get("unit") in ("hour", "visit"):
+        if duration is not None and band["unit"].strip().lower() == "hour":
             try:
                 hours = float(duration)
             except (TypeError, ValueError):
@@ -273,6 +295,7 @@ class TaskListingBlock(UniversalBlock):
             if hours > 0:
                 band["min"] = round(band["min"] * hours, 2)
                 band["max"] = round(band["max"] * hours, 2)
+                band["unit"] = f"{hours:g} hours"
         return {
             "status": "success",
             "operation": "suggest_price_band",

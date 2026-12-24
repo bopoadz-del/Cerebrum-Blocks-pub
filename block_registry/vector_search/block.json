@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Semantic search over in-memory document collections \u2014 no external DB needed",
+  "description": "Similarity search (TF-IDF over word parts) over document collections it keeps in its own file; no external DB needed",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3214ae6a0f4e3126cdb17a64f6568367b5f3b6633923d56eab0ad6908fbfc3ae",
+    "block.json": "f083d0eae51a077f21e5714458adcaf1eda2f826c43fd767869acd7acecb74d6",
     "block.py": "4ff603ae8a4943e86896ec3005f6a14257eecbdb1ae77750e0a545a74a1f9ea7"
   },
   "execution": {
@@ -65,7 +65,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -81,7 +81,7 @@
     }
   ],
   "requires": [],
-  "signature": "AMHqrCmKx7YJz4dq0gcp51GE2RWtuhZhFFky9E0+WieBqAZleX/KgBGxZJXlOlIvq4fzlRK1s5OYmX7lQHmXBw==",
+  "signature": "s3G86WY/O2NisdbIJ0n3U9ptnnwetp83prQNharhC2xq0xNmTwlgAnobPXkjMU8J3SVG7Pt1NPvGnWwMvu+qDQ==",
   "tags": [
     "ai",
     "core",

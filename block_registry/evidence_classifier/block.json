@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "80a9ba3e51ca1cc0d3fe5125f6777f649f3d68b65944f3f31b0121230b2d435b",
-    "block.py": "89f4fc619ec7da31e58da5e363c1c0ff09499780ff9fe5c5a3ba0ec5ee28fb7c",
-    "certificate.json": "763ccecf1e4042fcf6d0816e53061382f82545d6248dcc50aa31a01082b2cc1b"
+    "block.py": "89f4fc619ec7da31e58da5e363c1c0ff09499780ff9fe5c5a3ba0ec5ee28fb7c"
   },
   "id": "evidence_classifier",
   "inputs": [
@@ -55,7 +54,7 @@
     }
   ],
   "requires": [],
-  "signature": "W/v+7Rb9UBuswdfWjToIBtIROZMMD/i+RFOiSpF4V7+hHoPoXORu9V0VXZMNrOaBIF4tbnPlg2FqJRVpKo/OBw==",
+  "signature": "HmqfPDePrPlEh8qfmlfNyChBQPWyWWOpNSQEbm0iIQNWeqd8A3qMti0CTV3Jw5hRo7LtfjvNM7ck0wagnC6/Cg==",
   "tags": [
     "evidence",
     "commissioning",

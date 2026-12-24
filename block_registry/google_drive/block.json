@@ -15,7 +15,7 @@
     "kgdrive/__init__.py": "fcd864d8669389aa1afaafbf8d979cd878c38b39c9d6b3fd5d50e09534b6fb38",
     "kgdrive/drive.py": "258d0f80370162971c4d37c466d77cd9ffce1ee510975ceb7f3b3fcbac0c57a3",
     "kgdrive/files.py": "856bf4ffac8959e563cccdcd4ef142f9d2d9f73f402dba441522168e9bad0c68",
-    "kgdrive/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "kgdrive/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "kgdrive/signin.py": "5151fc4cdb055181f62630ce5923364e0ac339f1591ddafbd038745bb58a7407",
     "requirements.txt": "f8fcf5b1b434e464c245e6d4d2c4062f12b13ead96c1836a1ed31428a015ce66"
   },
@@ -129,7 +129,7 @@
     }
   ],
   "requires": [],
-  "signature": "gyZ8dy2+GIKAnhjwBqfTapAMJBWvAJHW6S58LyhTwjniCTQcy2rBZiThqu6ACoP1lWSvZfS+K0wzEb4sZdKbBA==",
+  "signature": "xc0cB+QJPzT73ousF4xPc/B88kj1HBVhTvVciZQIJBXFX72CPe1PExZ9qRJxboGuOgfq2H30iu8dqBoEMyECDw==",
   "tags": [
     "integration",
     "storage",

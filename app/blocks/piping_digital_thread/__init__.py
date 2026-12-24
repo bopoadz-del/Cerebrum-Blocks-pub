@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
+from app.core.own_answer import own_answer
 from app.core.universal_base import UniversalBlock
 
 from .models import (
@@ -49,11 +50,14 @@ from .models import (
 )
 from .graph import TopologyGraph
 from .tables import (
+    FLANGE_BOLTS,
+    WALL_THICKNESS_MM,
     flange_bolts,
     hydrotest_pressure_barg,
     mass_per_m,
     od_mm,
     support_span_m,
+    table_nps,
     wall_thickness_mm,
 )
 from .routing import generate_routes_astar
@@ -76,9 +80,9 @@ def build_graph(spec: Dict[str, Any]) -> TopologyGraph:
     """Build a TopologyGraph from a JSON dict (the donor's model constructors)."""
     graph = TopologyGraph()
     for kind, model in _ENTITY_KINDS.items():
-        for raw in spec.get(kind) or []:
+        for i, raw in enumerate(spec.get(kind) or []):
             if not isinstance(raw, dict):
-                continue
+                raise ValueError(f"{kind}[{i}] is no object")
             entity = model.model_validate(raw)
             if kind == "tags":
                 graph.add_tag(entity)
@@ -148,6 +152,7 @@ class PipingDigitalThreadBlock(UniversalBlock):
     requires = []
 
     default_config = {}
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "summary", "graph": {"pipelines": [], "equipment": []}}', "multiline": True},
@@ -159,7 +164,7 @@ class PipingDigitalThreadBlock(UniversalBlock):
         self._graphs: Dict[str, TopologyGraph] = {}
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
         action = str(payload.get("action", "summary")).lower()
         try:
             if action in ("build_graph", "summary", "route_astar", "clash_check", "tables", "pcf_text", "schedule4d", "maturity", "cascade", "clash_report"):
@@ -169,14 +174,16 @@ class PipingDigitalThreadBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return await own_answer(self, input_data, params)
 
     # -- internals ---------------------------------------------------------
 
-    def _graph(self, payload: Dict[str, Any]) -> TopologyGraph:
+    def _graph(self, payload: Dict[str, Any], may_be_empty: bool = False) -> TopologyGraph:
         spec = payload.get("graph")
         if not isinstance(spec, dict):
             raise ValueError("action requires a 'graph' spec object")
+        if not may_be_empty and not any(spec.get(kind) for kind in _ENTITY_KINDS):
+            raise ValueError(f"the graph is empty; it takes {', '.join(_ENTITY_KINDS)}")
         return build_graph(spec)
 
     def _dispatch(self, action: str, payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -223,31 +230,45 @@ class PipingDigitalThreadBlock(UniversalBlock):
 
     def _tables(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         fn = str(payload.get("fn", ""))
-        bore = payload.get("nominal_bore")
-        out: Dict[str, Any] = {"fn": fn, "nominal_bore": bore}
+        schedule = str(payload.get("schedule", "40")).upper().replace("SCH", "").replace("S", "").strip()
+        out: Dict[str, Any] = {"fn": fn, "nominal_bore": payload.get("nominal_bore")}
+        if fn == "hydrotest_pressure_barg":
+            if not isinstance(payload.get("design_pressure_barg"), (int, float)):
+                return _envelope("error", error="hydrotest_pressure_barg requires design_pressure_barg, in barg")
+        elif fn in ("od_mm", "wall_thickness_mm", "mass_per_m", "support_span_m", "flange_bolts", "all"):
+            out["nps_inch"] = table_nps(payload.get("nominal_bore"))
+        bore = str(out.get("nps_inch"))
+        if fn in ("wall_thickness_mm", "mass_per_m", "all"):
+            out["schedule"] = schedule  # the one that was used, said or not
+            if (out["nps_inch"], schedule) not in WALL_THICKNESS_MM:
+                held = ", ".join(sorted({f"{n:g}/{s}" for n, s in WALL_THICKNESS_MM}))
+                return _envelope("error", error=f"the tables hold no wall for NPS {out['nps_inch']:g} schedule {schedule}; they hold {held}")
         if fn == "od_mm":
             out["od_mm"] = od_mm(bore)
         elif fn == "wall_thickness_mm":
-            out["wall_thickness_mm"] = wall_thickness_mm(bore, str(payload.get("schedule", "40")))
+            out["wall_thickness_mm"] = wall_thickness_mm(bore, schedule)
         elif fn == "mass_per_m":
-            out["mass_per_m"] = mass_per_m(bore, str(payload.get("schedule", "40")))
+            out["mass_per_m"] = mass_per_m(bore, schedule)
         elif fn == "support_span_m":
             out["support_span_m"] = support_span_m(bore)
         elif fn == "hydrotest_pressure_barg":
             out["hydrotest_pressure_barg"] = hydrotest_pressure_barg(payload.get("design_pressure_barg"))
         elif fn == "flange_bolts":
-            out["flange_bolts"] = flange_bolts(bore, int(payload.get("flange_class", 150)))
+            out["flange_class"] = int(payload.get("flange_class", 150))
+            if (out["nps_inch"], out["flange_class"]) not in FLANGE_BOLTS:
+                return _envelope("error", error=f"the tables hold no bolts for NPS {out['nps_inch']:g} class {out['flange_class']}")
+            out["flange_bolts"] = flange_bolts(bore, out["flange_class"])
         elif fn == "all":
             out["od_mm"] = od_mm(bore)
-            out["wall_thickness_mm"] = wall_thickness_mm(bore, str(payload.get("schedule", "40")))
-            out["mass_per_m"] = mass_per_m(bore, str(payload.get("schedule", "40")))
+            out["wall_thickness_mm"] = wall_thickness_mm(bore, schedule)
+            out["mass_per_m"] = mass_per_m(bore, schedule)
             out["support_span_m"] = support_span_m(bore)
         else:
             return _envelope("error", error=f"unknown tables fn: {fn}", detail={"known": ["od_mm", "wall_thickness_mm", "mass_per_m", "support_span_m", "hydrotest_pressure_barg", "flange_bolts", "all"]})
         return _envelope("ok", {"tables": out})
 
     def _schedule4d(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        graph = self._graph(payload)
+        graph = self._graph(payload, may_be_empty=True)  # the activities carry the schedule
         s4d = Schedule4D(graph)
         activities = payload.get("activities")
         if not isinstance(activities, list) or not activities:

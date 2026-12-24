@@ -8,10 +8,10 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "metrics",
-  "description": "",
+  "description": "Records figures of the product over time (track_event) and reports on them: usage per metric, raw figures, cost per provider, the trend of a provider's latency against a threshold the caller gives. Prices (cost_per_1k_requests, USD for 1,000 requests) are the product's, beside the input; a provider without one has an unknown cost and there is then no total and no winner. Events are kept in one file (store_path or DATA_DIR) for retention_hours, at most 10,000 of a metric; what was dropped is counted. The leaderboard needs a wired monitoring block.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "6ca0b4c30d92353abbeadd2728b1892a8aa9b3b701138f6a33c51edf5ff43fad",
+    "block.json": "7ffc6c85559949a240e355420a1b1887a926d43bad367b8953539e83063092cf",
     "block.py": "a1fd5700d68af75cf5c938f071a0daa5e772259a8f28199652ab2d50be4dca46"
   },
   "execution": {
@@ -43,30 +43,9 @@
       "type": "string"
     },
     {
-      "default": 100,
-      "description": "Window Size",
-      "name": "window_size",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 0.3,
-      "description": "Prediction Threshold",
-      "name": "prediction_threshold",
-      "required": false,
-      "type": "number"
-    },
-    {
       "default": 168,
       "description": "Configuration parameter: retention_hours",
       "name": "retention_hours",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 300,
-      "description": "Configuration parameter: aggregation_interval",
-      "name": "aggregation_interval",
       "required": false,
       "type": "number"
     },
@@ -78,10 +57,8 @@
       "type": "number"
     },
     {
-      "default": {
-        "deepseek": 0.14
-      },
-      "description": "Configuration parameter: cost_per_1k_requests",
+      "default": {},
+      "description": "The product's prices: provider to USD for 1,000 requests. Read beside the input only.",
       "name": "cost_per_1k_requests",
       "required": false,
       "type": "json"
@@ -99,7 +76,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -116,13 +93,17 @@
     {
       "kind": "llm",
       "scope": "provider"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
     "database",
     "monitoring"
   ],
-  "signature": "6z46h66bQZh4kb1Jhv2I7VJ9kz+xbbR+hUDy5Lx47arPvuTyz15jITp8nicud0HdfoiJWzrOtilQUobwgCa8DQ==",
+  "signature": "56NJ3jcaITkaSHvZjjSB/39mMuXGtyyTp8Hm3dqLAdkmXWTNJpV/shz6jYoDbFZVOPmWKGx92+J1knnGk6iJAA==",
   "tags": [
     "metrics",
     "reporting",
@@ -151,23 +132,8 @@
       "widget": "select"
     },
     {
-      "label": "Window Size",
-      "name": "window_size",
-      "widget": "number"
-    },
-    {
-      "label": "Prediction Threshold",
-      "name": "prediction_threshold",
-      "widget": "number"
-    },
-    {
       "label": "Retention Hours",
       "name": "retention_hours",
-      "widget": "number"
-    },
-    {
-      "label": "Aggregation Interval",
-      "name": "aggregation_interval",
       "widget": "number"
     },
     {
@@ -186,6 +152,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

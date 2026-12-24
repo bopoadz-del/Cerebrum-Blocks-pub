@@ -9,8 +9,9 @@ DATABASE_URL (with the DB password), the LLM/provider API keys,
 DATA_ENCRYPTION_KEY, cloud tokens, and the master key. The bash sandbox
 could therefore ``echo $SECRET_KEY`` and exfiltrate it to output.
 
-This block exposes the donor's denylist verbatim: exact secret names plus
-substring patterns (case-insensitive). Denylist, not allowlist - deliberate:
+This block exposes the donor's denylist: exact secret names plus substring
+patterns (case-insensitive), and beyond it whole words of a name (PASS, KEY,
+PWD ...), connection strings, and any value that is an address with a password. Denylist, not allowlist - deliberate:
 a denylist can only ever REMOVE a variable that a working subprocess never
 needed, so it cannot break a subprocess that was already working.
 
@@ -22,8 +23,10 @@ whole point of the fix is that a secret never reaches a subprocess.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any, Dict, Optional
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 
 # Exact secret names (belt). Connection strings that can carry credentials
@@ -68,12 +71,27 @@ _FORBIDDEN_SUBSTRINGS = (
 )
 
 
+# Whole words of a name (DB_PASS, STRIPE_KEY, MYSQL_PWD), so that PATH, PWD or KEYBOARD_LAYOUT are not taken for one.
+_FORBIDDEN_WORDS = frozenset({"PASS", "PASSPHRASE", "PASSWD", "PW", "PWD", "KEY", "KEYS", "TOKEN", "TOKENS", "CREDS", "COOKIE", "PAT"})
+#: An address that carries a password: scheme://user:password@host.
+_CREDENTIAL_IN_VALUE = re.compile(r"://[^/\s:@]*:[^/\s@]+@")
+
+
 def is_secret_env_name(name: str) -> bool:
     """True if an env var NAME denotes a secret that must not reach a subprocess."""
-    up = name.upper()
+    up = name.strip().upper()
     if up in _FORBIDDEN_EXACT:
         return True
+    if up in ("PWD", "OLDPWD"):  # the shell's working folder
+        return False
+    words = set(re.split(r"[^A-Z0-9]+", up))
+    if words & _FORBIDDEN_WORDS or {"CONNECTION", "STRING"} <= words or {"CONN", "STR"} <= words or "CONNECTIONSTRING" in up:
+        return True
     return any(sub in up for sub in _FORBIDDEN_SUBSTRINGS)
+
+
+def _carries_a_secret(name: str, value: str) -> bool:
+    return is_secret_env_name(name) or _CREDENTIAL_IN_VALUE.search(value) is not None
 
 
 def scrubbed_env(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
@@ -83,7 +101,7 @@ def scrubbed_env(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     ``PYTHONDONTWRITEBYTECODE`` always wins). Pass this as ``env=`` to every
     ``subprocess.run`` / ``asyncio.create_subprocess_*`` call.
     """
-    env = {k: v for k, v in os.environ.items() if not is_secret_env_name(k)}
+    env = {k: v for k, v in os.environ.items() if not _carries_a_secret(k, v)}
     if extra:
         env.update(extra)
     return env
@@ -111,7 +129,9 @@ class SubprocessEnvGuardBlock(UniversalBlock):
         "environment handed to subprocesses, keeping functional system env "
         "(PATH, HOME, LANG, LC_*, TMPDIR, TESSDATA_PREFIX, PYTHON*, NODE_*). "
         "Fail-closed hardening: an extra that re-injects a secret-bearing "
-        "name is refused rather than applied."
+        "name is refused rather than applied, and a value that is an address with a "
+        "password in it is removed whatever its name. It is a list of what is left out: "
+        "a secret under a name that says nothing passes, and classify and audit see names only."
     )
     layer = 2
     tags = ["security", "process-isolation", "subprocess", "environment", "the-fork"]
@@ -129,7 +149,7 @@ class SubprocessEnvGuardBlock(UniversalBlock):
     }
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = one_call(input_data, params)
         action = str(payload.get("action", "")).lower()
         try:
             if action == "scrub":
@@ -166,7 +186,7 @@ class SubprocessEnvGuardBlock(UniversalBlock):
         extra = payload.get("extra") or {}
         if not isinstance(extra, dict):
             return _envelope("refused", error="extra must be a {name: value} mapping")
-        injected = [k for k in extra if is_secret_env_name(str(k))]
+        injected = [str(k) for k, v in extra.items() if _carries_a_secret(str(k), str(v))]
         if injected:
             return _envelope(
                 "refused",

@@ -1,9 +1,13 @@
-"""Neutral notification dispatch primitives."""
+"""Neutral notification dispatch primitives.
+
+This kernel hands a message to the transport the product gives it and passes on what the transport answers. It keeps no
+queue: a message that could not be handed over is not sent later.
+"""
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Any, Dict, Optional
 
@@ -41,7 +45,7 @@ class Message:
 
 
 class NotificationMailer:
-    """Neutral mailer with SMTP and webhook stubs; no real network calls unless configured."""
+    """Neutral mailer. ``transport.deliver(message)`` does the sending; without it nothing leaves."""
 
     def __init__(
         self,
@@ -79,16 +83,23 @@ class NotificationMailer:
         return {
             "sent": False,
             "honesty": "no_transport_fallback",
-            "queued": True,
+            "queued": False,
             "channel": channel,
+            "reason": f"no transport for {channel} is configured; the message was not sent and is not kept to be sent later",
         }
+
+    def _deliver(self, message: Message) -> Dict[str, Any]:
+        answer = self._transport.deliver(message)
+        if not isinstance(answer, dict) or "sent" not in answer:
+            raise NotificationError("the transport did not say whether the message was sent")
+        return answer
 
     def _send_email(self, message: Message) -> Dict[str, Any]:
         if not self.smtp_host:
             return self._fallback("email")
         if self._transport is None:
             raise MissingTransportError("SMTP transport not configured")
-        return self._transport.deliver(message)
+        return self._deliver(message)
 
     def _send_webhook(self, message: Message, slack_mode: bool = False) -> Dict[str, Any]:
         if not self.webhook_url:
@@ -96,8 +107,10 @@ class NotificationMailer:
             return self._fallback(channel)
         if self._transport is None:
             raise MissingTransportError("webhook transport not configured")
-        return self._transport.deliver(message)
+        # Where a webhook goes is the product's to say; a Slack message may name a channel there, not another address.
+        if (not slack_mode and message.recipient or "://" in message.recipient) and message.recipient != self.webhook_url:
+            raise NotificationError("the message names another address than the webhook_url the product set")
+        return self._deliver(message if message.recipient else replace(message, recipient=self.webhook_url))
 
     def _send_sms(self, message: Message) -> Dict[str, Any]:
-        # The base kit does not ship an SMS transport; fail-closed fallback.
-        return self._fallback("sms")
+        return self._fallback("sms") if self._transport is None else self._deliver(message)

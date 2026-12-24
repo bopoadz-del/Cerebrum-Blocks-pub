@@ -1,14 +1,13 @@
-"""Power BI connector — export, publish/refresh stubs, embed placeholder.
+"""Power BI connector — export of the caller's rows, publish/refresh stubs, embed placeholder.
 
 Ported from C:\\Users\\<owner>\\<private-product>\\backend\\app\\retailops\\
 integrations\\connectors\\power_bi.py (PowerBiConnector) and
 integrations\\mock_data.py (power_bi_kpi_rows + STORE_IDS) /
 integrations\\base.py (deterministic_rng).
 
-Mock-functional (per the donor's own labeling): the KPI dataset pull and
-CSV/XLSX export are real, working code paths — no fabricated files, just
-genuinely generated CSV/XLSX bytes from deterministic fictional KPI rows
-(or caller-supplied rows). "Publish dataset" and "refresh semantic model"
+The CSV/XLSX export writes the rows the caller gives and refuses without any:
+it never fills a file with made-up figures. The KPI dataset pull gives sample
+rows for trying a screen, and says so (``fictional: true``). "Publish dataset" and "refresh semantic model"
 stay honest stubs (refused, per the donor's not_implemented responses); the
 embed dashboard URL is an explicit placeholder, never a fabricated real
 link. When all four RETAILOPS_POWERBI_* values are configured,
@@ -83,6 +82,25 @@ def power_bi_kpi_rows(seed_key: str, count: int = 14) -> List[Dict[str, Any]]:
     return rows
 
 
+class NothingToExport(ValueError):
+    """An export was asked for and no rows were given."""
+
+
+def _columns(rows: List[Dict[str, Any]]) -> List[str]:
+    """Every field of every row, in the order they come."""
+    return list(dict.fromkeys(name for row in rows for name in row))
+
+
+def _fill(ws, rows: List[Dict[str, Any]]) -> None:
+    """The rows as they are: text stays text, also where it begins like a formula."""
+    headers = _columns(rows)
+    for r, values in enumerate([headers, *([row.get(h) for h in headers] for row in rows)], 1):
+        for c, value in enumerate(values, 1):
+            cell = ws.cell(row=r, column=c, value=value)
+            if isinstance(value, str):
+                cell.data_type = "s"
+
+
 class PowerBiConnectorBlock(UniversalBlock):
     """Power BI KPI export connector — mock-functional port from <client>."""
 
@@ -91,9 +109,9 @@ class PowerBiConnectorBlock(UniversalBlock):
     description = (
         "mock-functional — Power BI connector ported from "
         "C:\\Users\\<owner>\\<private-product>\\backend\\app\\retailops\\"
-        "integrations\\connectors\\power_bi.py (+ mock_data.py, base.py). KPI "
-        "dataset pull and CSV/XLSX export are real working paths on "
-        "deterministic fictional rows (never live data); publish_dataset and "
+        "integrations\\connectors\\power_bi.py (+ mock_data.py, base.py). CSV/XLSX "
+        "export of the rows given, refused without any; pull gives sample rows "
+        "marked fictional (never live data); publish_dataset and "
         "refresh_semantic_model are honest not-implemented stubs (refused); "
         "embed URL is an explicit placeholder. With all RETAILOPS_POWERBI_* "
         "configured, test_connection performs a real Azure AD token request "
@@ -104,6 +122,7 @@ class PowerBiConnectorBlock(UniversalBlock):
     requires = []
 
     default_config = {}
+    one_call = True
 
     ui_schema = {
         "input": {
@@ -187,11 +206,14 @@ class PowerBiConnectorBlock(UniversalBlock):
                     "publish_dataset", "refresh_semantic_model", "get_embed_url",
                 ]},
             )
+        except NothingToExport as exc:
+            return _envelope("refused", error=str(exc))
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        told = (await super().execute(input_data, params))["result"]
+        return told if "block_id" in told else _envelope("error", error=told.get("error"))
 
     async def _acquire_token(self) -> str:
         # Ported from power_bi.py PowerBiConnector._acquire_token.
@@ -221,11 +243,11 @@ class PowerBiConnectorBlock(UniversalBlock):
         # Ported from power_bi.py PowerBiConnector.test_connection.
         if not self.available():
             return _envelope("ok", {
-                "ok": True,
-                "status": "mock",
+                "ok": False,
+                "status": "not_configured",
                 "message": (
-                    "No Power BI workspace configured — CSV/XLSX export works in "
-                    "mock mode. Set RETAILOPS_POWERBI_TENANT_ID/_CLIENT_ID/"
+                    "No Power BI workspace configured, so nothing was tried — CSV/XLSX "
+                    "export of given rows works without one. Set RETAILOPS_POWERBI_TENANT_ID/_CLIENT_ID/"
                     "_CLIENT_SECRET/_WORKSPACE_ID for a real connectivity test."
                 ),
             })
@@ -259,13 +281,15 @@ class PowerBiConnectorBlock(UniversalBlock):
             "records": rows,
             "next_cursor": f"powerbi-{seed_key}-next",
             "source": "mock",
+            "fictional": True,
+            "note": "Made-up sample figures for trying a screen. No shop's data; not for a report.",
         })
 
     async def _normalize(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         # Ported from power_bi.py PowerBiConnector.normalize.
-        records = payload.get("records") or []
-        if not isinstance(records, list):
-            return _envelope("error", error="records must be a list")
+        records = payload.get("records")
+        if not isinstance(records, list) or not records or not all(isinstance(r, dict) for r in records):
+            return _envelope("error", error="records must be a list of objects, with at least one")
         return _envelope("ok", {
             "records": [
                 {
@@ -296,21 +320,20 @@ class PowerBiConnectorBlock(UniversalBlock):
             "ok": False,
             "status": "not_implemented",
             "message": message,
-        })
+        }, error=message)
 
     def _rows_for_export(self, payload: Dict[str, Any]) -> List[Dict[str, Any]]:
-        # Ported from power_bi.py PowerBiConnector._rows_for_export.
         rows = payload.get("rows")
-        if isinstance(rows, list) and rows:
-            return rows
-        return power_bi_kpi_rows(str(payload.get("cursor") or "export"))
+        if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) and r for r in rows):
+            raise NothingToExport("there are no rows to export: give them in 'rows', a list of objects. None are made up")
+        return rows
 
     def _export_csv(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         # Ported from power_bi.py PowerBiConnector._export_csv.
         rows = self._rows_for_export(payload)
         buf = io.StringIO()
         if rows:
-            writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
+            writer = csv.DictWriter(buf, fieldnames=_columns(rows))
             writer.writeheader()
             writer.writerows(rows)
         return _envelope("ok", {
@@ -331,10 +354,7 @@ class PowerBiConnectorBlock(UniversalBlock):
         ws = wb.active
         ws.title = "RetailOps KPI"
         if rows:
-            headers = list(rows[0].keys())
-            ws.append(headers)
-            for row in rows:
-                ws.append([row.get(h) for h in headers])
+            _fill(ws, rows)
         buf = io.BytesIO()
         wb.save(buf)
         return _envelope("ok", {

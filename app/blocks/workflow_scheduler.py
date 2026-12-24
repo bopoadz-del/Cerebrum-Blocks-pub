@@ -30,6 +30,9 @@ WHAT IT DOES
 
 ``cancel``    Mark a scheduled trigger cancelled so it will not fire.
 
+The block has no clock of its own: nothing fires until the product asks for
+``due`` and calls ``fire``.
+
 ``health``    Report store size and wiring without firing anything.
 
 WHERE IT IS KEPT
@@ -190,7 +193,7 @@ class WorkflowSchedulerBlock(UniversalBlock):
     name = "workflow_scheduler"
     version = "1.0.0"
     description = (
-        "Durable per-record scheduler. Stores trigger time, payload reference "
+        "Durable per-record scheduler, fired when the product calls it. Stores trigger time, payload reference "
         "and idempotency key; code fires the trigger with no model in the path; "
         "bounded retries on notify only; duplicate suppression by idempotency "
         "key; one trace event per execution."
@@ -198,6 +201,7 @@ class WorkflowSchedulerBlock(UniversalBlock):
     layer = 2
     tags = ["scheduler", "jobs", "workflow"]
     requires: List[str] = []
+    one_call = True
 
     default_config: Dict[str, Any] = {
         # Bounded retries for the notify/execute step only. The durable state
@@ -484,14 +488,17 @@ class WorkflowSchedulerBlock(UniversalBlock):
     # -- helpers ------------------------------------------------------------
 
     def _locate(self, payload: Dict[str, Any]) -> Optional[Schedule]:
-        sid = payload.get("schedule_id")
-        if isinstance(sid, str) and sid.startswith("sch-") and sid[4:].isdecimal():
-            found = self._read("number=?", int(sid[4:]) if len(sid) < 20 else -1)
-            if found:
-                return found[0]
-        idem = payload.get("idempotency_key")
-        found = self._read("idempotency_key=?", idem.strip()) if isinstance(idem, str) else []
-        return found[0] if found else None
+        """The one schedule that every name given for it names: an id and a key of two different ones name none."""
+        sid, idem = payload.get("schedule_id"), payload.get("idempotency_key")
+        named = []
+        if sid is not None:
+            number = int(sid[4:]) if isinstance(sid, str) and sid.startswith("sch-") and sid[4:].isdecimal() and len(sid) < 20 else -1
+            named.append(self._read("number=?", number))
+        if idem is not None:
+            named.append(self._read("idempotency_key=?", idem.strip()) if isinstance(idem, str) else [])
+        if not named or not all(named) or len({found[0].schedule_id for found in named}) != 1:
+            return None
+        return named[0][0]
 
     @staticmethod
     def _now(payload: Dict[str, Any]) -> Optional[datetime]:

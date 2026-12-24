@@ -9,8 +9,8 @@
 #     unprovable checks remain; reject reopens eligible clashes; edit maps a
 #     re-monitored verdict to verified / verified_conditional / escalated).
 #
-# The SQLAlchemy zone/clash ledger is not ported: the review ledger is
-# in-process and the monitor implementations remain the caller's (the same
+# The SQLAlchemy zone/clash ledger is not ported: the review ledger is kept
+# in a file under DATA_DIR and the monitor implementations remain the caller's (the same
 # scope zone_arbitration documents). The verdict math and the deliverable
 # enrichment are carried verbatim.
 
@@ -235,6 +235,7 @@ from pathlib import Path
 
 FULL = "full"
 CONDITIONAL = "conditional"
+NOT_STATED = "not_stated"
 
 #: What a reader is being told, in the deliverable itself.
 VERIFICATION_NOTE = {
@@ -244,6 +245,7 @@ VERIFICATION_NOTE = {
         "unprovable_checks. Those are not passes. An engineer accepting this entry "
         "is accepting them."
     ),
+    NOT_STATED: "Nobody stated how this entry was verified. Take it as not verified.",
 }
 
 
@@ -260,21 +262,23 @@ def enrich_change_set(path: str | Path, by_clash: dict[str, dict[str, Any]]) -> 
     p = Path(path)
     payload = json.loads(p.read_text(encoding="utf-8"))
 
-    conditional = 0
+    conditional = full = 0
     for entry in payload.get("entries", []):
         info = by_clash.get(entry.get("clash_id"), {})
-        verification = info.get("verification", FULL)
+        verification = info.get("verification", NOT_STATED)
         entry["verification"] = verification
         entry["unprovable_checks"] = info.get("unprovable_checks", [])
         entry["verification_note"] = VERIFICATION_NOTE[verification]
         if verification == CONDITIONAL:
             conditional += 1
+        full += verification == FULL
 
     total = len(payload.get("entries", []))
     payload["verification_summary"] = {
         "entries": total,
-        "fully_verified": total - conditional,
+        "fully_verified": full,
         "conditionally_verified": conditional,
+        "not_stated": total - full - conditional,
         "note": (
             "A conditionally verified entry is one no monitor objected to and that "
             "this model could not fully check. Read unprovable_checks on each before "
@@ -285,8 +289,8 @@ def enrich_change_set(path: str | Path, by_clash: dict[str, dict[str, Any]]) -> 
     return p
 
 
-def annotate_bcf(path: str | Path, by_pair: dict[frozenset, dict[str, Any]]) -> Path:
-    """Add a verification comment to every BCF topic.
+def annotate_bcf(path: str | Path, by_pair: dict[frozenset, dict[str, Any]]) -> dict[str, int]:
+    """Add a verification comment to every BCF topic. Gives how many there are, and how many got one.
 
     A ``Comment`` is standard BCF 2.1, so this survives into any viewer that
     reads the format rather than being an out-of-band note only this service
@@ -296,8 +300,7 @@ def annotate_bcf(path: str | Path, by_pair: dict[frozenset, dict[str, Any]]) -> 
     ``enrich_change_set`` takes.
     """
     p = Path(path)
-    if not p.exists():
-        return p
+    topics = annotated = 0
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -305,6 +308,7 @@ def annotate_bcf(path: str | Path, by_pair: dict[frozenset, dict[str, Any]]) -> 
             zf.extractall(work)
 
         for markup in sorted(work.rglob("markup.bcf")):
+            topics += 1
             try:
                 tree = ET.parse(markup)
             except ET.ParseError:
@@ -321,7 +325,7 @@ def annotate_bcf(path: str | Path, by_pair: dict[frozenset, dict[str, Any]]) -> 
             if info is None:
                 continue
 
-            verification = info.get("verification", FULL)
+            verification = info.get("verification", NOT_STATED)
             text = VERIFICATION_NOTE[verification]
             unprovable = info.get("unprovable_checks") or []
             if unprovable:
@@ -334,6 +338,7 @@ def annotate_bcf(path: str | Path, by_pair: dict[frozenset, dict[str, Any]]) -> 
             ET.SubElement(comment, "Author").text = "mep-judge"
             ET.SubElement(comment, "Comment").text = f"Verification: {verification}. {text}"
             tree.write(markup, encoding="UTF-8", xml_declaration=True)
+            annotated += 1
 
         rebuilt = work.parent / "rebuilt.bcfzip"
         with zipfile.ZipFile(rebuilt, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -341,16 +346,18 @@ def annotate_bcf(path: str | Path, by_pair: dict[frozenset, dict[str, Any]]) -> 
                 if item.is_file():
                     zf.write(item, item.relative_to(work).as_posix())
         shutil.move(str(rebuilt), str(p))
-    return p
+    return {"topics": topics, "annotated": annotated}
 
 # ---------------------------------------------------------------------------
 # Store block facade (the review decision discipline from app/review.py)
 # ---------------------------------------------------------------------------
 
 import json as _json
+import os
 from pathlib import Path as _Path
 from typing import Dict
 
+from app.core.own_envelope import own_envelope
 from app.core.universal_base import UniversalBlock
 
 # The clash states the reviewer may act on (from the donor's CLASH_STATES use).
@@ -376,14 +383,19 @@ class MepReviewLedgerBlock(UniversalBlock):
         "\"everything passed\"). Approve refuses while unacknowledged "
         "unprovable checks remain; reject reopens eligible clashes; edit maps "
         "a re-monitored verdict to verified / verified_conditional / "
-        "escalated. In-process ledger; monitor implementations are the "
-        "caller's (same scope as zone_arbitration)."
+        "escalated. The ledger is kept in a file under DATA_DIR, each review "
+        "(`ledger`: the project and zone it is about) apart. Monitor "
+        "implementations are the caller's. A BCF package is annotated in "
+        "place, and only in the folder the program named (bcf_dir in the "
+        "config, else DATA_DIR)."
     )
     layer = 3
     tags = ["bim", "mep", "review", "verification", "three-valued", "ledger", "bim-manager"]
     requires = []
 
-    default_config = {}
+    default_config = {"bcf_dir": None}
+    keeps = ("_ledgers",)
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "approve", "clashes": [{"id": "c1", "state": "verified_conditional", "unprovable_checks": ["boundary.ports"]}], "acknowledge_unprovable": []}', "multiline": True},
@@ -392,8 +404,11 @@ class MepReviewLedgerBlock(UniversalBlock):
 
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block=hal_block, config=config)
-        self._clashes: Dict[str, Dict[str, Any]] = {}
-        self._reviews: list = []
+        #: ledger name -> {"clashes": {id: clash}, "reviews": [...]}
+        self._ledgers: Dict[str, Dict[str, Any]] = {}
+
+    def _ledger(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._ledgers.setdefault(str(payload.get("ledger") or ""), {"clashes": {}, "reviews": []})
 
     async def process(self, input_data, params=None):
         payload = input_data if isinstance(input_data, dict) else {}
@@ -418,13 +433,14 @@ class MepReviewLedgerBlock(UniversalBlock):
             if action == "verification_of":
                 return self._verification_of(payload)
             if action == "list_reviews":
-                return _envelope("ok", {"reviews": list(self._reviews), "count": len(self._reviews)})
+                reviews = list(self._ledger(payload)["reviews"])
+                return _envelope("ok", {"reviews": reviews, "count": len(reviews)})
             return _envelope("error", error=f"unknown action: {action}", detail={"known": ["aggregate", "unprovable_across", "load_clashes", "approve", "reject", "edit", "enrich_change_set", "annotate_bcf", "verification_of", "list_reviews"]})
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return own_envelope(await super().execute(input_data, params), "mep_review_ledger")
 
     # -- monitor contract --------------------------------------------------
 
@@ -454,22 +470,24 @@ class MepReviewLedgerBlock(UniversalBlock):
         clashes = payload.get("clashes")
         if not isinstance(clashes, list):
             return _envelope("error", error="load_clashes requires a 'clashes' list")
+        if any(not isinstance(c, dict) or not c.get("id") for c in clashes):
+            return _envelope("error", error="every clash is an object with an id; nothing was loaded")
+        ledger = self._ledger(payload)
         for c in clashes:
-            if not isinstance(c, dict):
-                continue
-            cid = str(c.get("id", ""))
-            self._clashes[cid] = {
+            cid = str(c["id"])
+            ledger["clashes"][cid] = {
                 "id": cid,
                 "state": str(c.get("state", "proposed")),
                 "unprovable_checks": [str(u) for u in (c.get("unprovable_checks") or [])],
             }
-        return _envelope("ok", {"loaded": len(self._clashes)})
+        return _envelope("ok", {"loaded": len(clashes), "in_ledger": len(ledger["clashes"])})
 
-    def _unacknowledged(self, acknowledge: list) -> list:
+    @staticmethod
+    def _unacknowledged(clashes: Dict[str, Dict[str, Any]], acknowledge: list) -> list:
         """Unanswered checks on approvable conditional proposals that were not named."""
         named = {str(a) for a in acknowledge}
         outstanding: list = []
-        for clash in self._clashes.values():
+        for clash in clashes.values():
             if clash["state"] != "verified_conditional":
                 continue
             outstanding.extend(c for c in clash["unprovable_checks"] if c not in named)
@@ -477,7 +495,10 @@ class MepReviewLedgerBlock(UniversalBlock):
 
     def _approve(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         acknowledge = [str(a) for a in (payload.get("acknowledge_unprovable") or [])]
-        missing = self._unacknowledged(acknowledge)
+        ledger = self._ledger(payload)
+        if not any(c["state"] in _APPROVABLE_STATES for c in ledger["clashes"].values()):
+            return _envelope("refused", error="nothing to approve: this ledger holds no verified clash", detail={"in_ledger": len(ledger["clashes"])})
+        missing = self._unacknowledged(ledger["clashes"], acknowledge)
         if missing:
             return _envelope(
                 "refused",
@@ -486,7 +507,7 @@ class MepReviewLedgerBlock(UniversalBlock):
             )
         approved_fully = approved_conditionally = 0
         merged: list = []
-        for clash in self._clashes.values():
+        for clash in ledger["clashes"].values():
             if clash["state"] not in _APPROVABLE_STATES:
                 continue
             conditional = clash["state"] == "verified_conditional"
@@ -503,30 +524,33 @@ class MepReviewLedgerBlock(UniversalBlock):
             "approved_conditionally": approved_conditionally,
             "acknowledged": acknowledge,
         }
-        self._reviews.append(review)
+        ledger["reviews"].append(review)
         return _envelope("ok", {"review": review})
 
     def _reject(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         reopened: list = []
         notes = str(payload.get("notes", ""))
-        for clash in self._clashes.values():
+        ledger = self._ledger(payload)
+        if not any(c["state"] in _REJECTABLE_STATES for c in ledger["clashes"].values()):
+            return _envelope("refused", error="nothing to reject: this ledger holds no clash under review", detail={"in_ledger": len(ledger["clashes"])})
+        for clash in ledger["clashes"].values():
             if clash["state"] not in _REJECTABLE_STATES:
                 continue
             clash["state"] = "open"
             reopened.append(clash["id"])
         review = {"decision": "reject", "clashes_reopened": len(reopened), "notes": notes}
-        self._reviews.append(review)
+        ledger["reviews"].append(review)
         return _envelope("ok", {"review": review})
 
     def _edit(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         edits = payload.get("edits")
         if not isinstance(edits, list) or not edits:
             return _envelope("refused", error="an edit decision must carry at least one edit")
+        if any(not isinstance(e, dict) or e.get("verdict") not in (VERDICT_PASS, VERDICT_CONDITIONAL, VERDICT_FAIL) for e in edits):
+            return _envelope("refused", error="every edit carries the verdict of the monitors run again: pass, conditional or fail")
         out: list = []
         for edit in edits:
-            if not isinstance(edit, dict):
-                continue
-            edit_verdict = str(edit.get("verdict", ""))
+            edit_verdict = edit["verdict"]
             unprovable = [str(u) for u in (edit.get("unprovable_checks") or [])]
             objections = [str(o) for o in (edit.get("objections") or [])]
             # The donor re-runs the reviewer's vector through all monitors and
@@ -534,19 +558,26 @@ class MepReviewLedgerBlock(UniversalBlock):
             mapped = (
                 "verified"
                 if edit_verdict == VERDICT_PASS
-                else "rejected"
+                else "escalated"
                 if edit_verdict == VERDICT_FAIL
                 else "verified_conditional"
             )
             out.append({
                 "clash_id": str(edit.get("clash_id", "")),
-                "verdict": edit_verdict if edit_verdict else mapped,
+                "verdict": edit_verdict,
+                "state": mapped,
                 "passed": edit_verdict == VERDICT_PASS,
                 "unprovable_checks": unprovable,
                 "objections": objections,
             })
+        ledger = self._ledger(payload)
+        for edit in out:
+            clash = ledger["clashes"].get(edit["clash_id"])
+            edit["in_ledger"] = clash is not None
+            if clash is not None:
+                clash.update(state=edit["state"], unprovable_checks=edit["unprovable_checks"])
         review = {"decision": "edit", "edits": len(out)}
-        self._reviews.append(review)
+        ledger["reviews"].append(review)
         return _envelope("ok", {"review": review, "edits": out})
 
     # -- deliverable enrichment --------------------------------------------
@@ -568,8 +599,14 @@ class MepReviewLedgerBlock(UniversalBlock):
         return _envelope("ok", {"change_set": enriched})
 
     def _annotate_bcf(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        path = payload.get("path")
-        if not path or not _Path(path).exists():
+        folder = self.config.get("bcf_dir") or os.environ.get("DATA_DIR")
+        if not folder:
+            return _envelope("refused", error="no folder is named for BCF packages: set bcf_dir in the config, or DATA_DIR")
+        folder = _Path(str(folder)).resolve()
+        path = (folder / str(payload.get("path") or "")).resolve()
+        if folder not in path.parents:
+            return _envelope("refused", error="the BCF package must be in the folder the program named")
+        if not path.is_file():
             return _envelope("error", error="annotate_bcf requires an existing 'path' to a BCF zip")
         by_pair: dict = {}
         raw_pairs = payload.get("by_pair")
@@ -580,7 +617,7 @@ class MepReviewLedgerBlock(UniversalBlock):
         elif isinstance(raw_pairs, dict):
             by_pair = {frozenset(k if isinstance(k, list) else [k]): v for k, v in raw_pairs.items()}
         result = annotate_bcf(path, by_pair)
-        return _envelope("ok", {"path": str(result)})
+        return _envelope("ok", {"path": str(path), **result, "without_a_match": result["topics"] - result["annotated"]})
 
     def _verification_of(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         class _Probe:
@@ -588,4 +625,6 @@ class MepReviewLedgerBlock(UniversalBlock):
                 self.verdict = verdict
 
         verdict = str(payload.get("verdict", ""))
+        if verdict not in _APPROVABLE_STATES:
+            return _envelope("refused", error=f"{verdict or 'no verdict'} is no verification; known: {sorted(_APPROVABLE_STATES)}")
         return _envelope("ok", {"verification": verification_of(_Probe(verdict))})

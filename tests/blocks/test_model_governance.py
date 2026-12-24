@@ -12,7 +12,7 @@ def _run(coro):
 
 
 def _p(b, payload):
-    return _run(b.process(payload))
+    return _run(b.process({"tenant_id": "t1", **payload}))
 
 
 def _mk(b, tenant="t1", risk="medium", status="draft"):
@@ -90,8 +90,8 @@ def test_tenant_scoped_listing():
     assert r["status"] == "ok"
     assert r["result"]["count"] == 1
     assert r["result"]["use_cases"][0]["tenant_id"] == "t1"
-    all_r = _p(b, {"action": "list_ai_use_cases"})
-    assert all_r["result"]["count"] == 2
+    nobody = _run(b.process({"action": "list_ai_use_cases"}))
+    assert nobody["status"] == "error" and "tenant_id" in nobody["error"]  # no tenant said is not every tenant
 
 
 def test_unknown_action_is_error():

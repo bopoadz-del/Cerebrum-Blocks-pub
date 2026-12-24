@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Multi-agent task orchestration with dependency resolution and LLM routing",
+  "description": "Runs tasks on several agents of one LLM, in the order of their dependencies. A task that failed, was skipped or was cut is named. execute_async runs in a thread of the program that took the call and keeps the job in a file under DATA_DIR; it does not finish if that program is stopped. Which blocks agents may call is the product's to say.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "e5af603c24c8227222c223653af53bbacaff4d59794df00720e2fdf91af5f447",
+    "block.json": "f6bfec5132efe3566d491276afd274c4a9ffe490758495dd08064003789c1371",
     "block.py": "1f624da9a908b9ea9ee718b808bcd9aa5ed9dd7cc1145353b00dfb2b745c1489"
   },
   "execution": {
@@ -25,14 +25,8 @@
   "id": "agent_swarm",
   "inputs": [
     {
-      "description": "{\"objective\": \"Write a FastAPI endpoint\", \"agents\": [...], \"tasks\": [...]}",
-      "name": "input",
-      "required": false,
-      "type": "json"
-    },
-    {
       "default": "execute",
-      "description": "Action",
+      "description": "What the block does; one of: execute, execute_async, status, health",
       "name": "action",
       "options": [
         "execute",
@@ -44,92 +38,43 @@
       "type": "string"
     },
     {
-      "default": 5,
-      "description": "Max Concurrent Agents",
+      "description": "What the swarm is for",
+      "name": "objective",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "[{name, role, goal, tools?}]; tools are block names, and count only when the agents are said beside the input or AGENT_SWARM_TOOL_BLOCKS lists them",
+      "name": "agents",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "[{id, description, agent, dependencies?}]",
+      "name": "tasks",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "status: which job",
+      "name": "job_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Up to the product's own limit",
       "name": "max_concurrent_agents",
       "required": false,
       "type": "number"
     },
     {
-      "default": 120,
-      "description": "Default Timeout",
+      "description": "Seconds for one task, up to the product's own limit",
       "name": "default_timeout",
       "required": false,
       "type": "number"
     },
     {
-      "default": "ollama",
-      "description": "Configuration parameter: llm_provider",
-      "name": "llm_provider",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "http://localhost:11434",
-      "description": "Configuration parameter: ollama_base_url",
-      "name": "ollama_base_url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "llama3.2:3b",
-      "description": "Configuration parameter: ollama_model",
-      "name": "ollama_model",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: deepseek_api_key",
-      "name": "deepseek_api_key",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "deepseek-chat",
-      "description": "Configuration parameter: deepseek_model",
-      "name": "deepseek_model",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: openrouter_api_key",
-      "name": "openrouter_api_key",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "anthropic/claude-3.5-sonnet",
-      "description": "Configuration parameter: openrouter_model",
-      "name": "openrouter_model",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: anthropic_api_key",
-      "name": "anthropic_api_key",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "claude-sonnet-4-6",
-      "description": "Configuration parameter: anthropic_model",
-      "name": "anthropic_model",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "http://localhost:8001",
-      "description": "Configuration parameter: vector_db_url",
-      "name": "vector_db_url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: store_memory",
+      "description": "Store the outcome through vector_search or VECTOR_DB_URL",
       "name": "store_memory",
       "required": false,
       "type": "boolean"
@@ -172,9 +117,9 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -210,7 +155,7 @@
   "requires": [
     "vector_search"
   ],
-  "signature": "dGtHHlTndvTiJM9XCeKbri2t+ipqwFDlLdrvLS7OP7XVipZESc5e2LA9E0efWwQ1lEwYvDn2+Wr4PsnKmIBWCA==",
+  "signature": "oWaT+urJe/1LFskrty0GC/hBpBDJ/iqH9KUfeP6iHkhHkhPGsAdMXnLNNGmgdyxfIXbGkNGREEWq3sOcNXVGDA==",
   "tags": [
     "agents",
     "swarm",
@@ -220,11 +165,6 @@
   ],
   "trust_tier": "platform",
   "ui_schema": [
-    {
-      "label": "{\"objective\": \"Write a FastAPI endpoint\", \"agents\": [...], \"tasks\": [...]}",
-      "name": "input",
-      "widget": "json"
-    },
     {
       "label": "Action",
       "name": "action",
@@ -237,6 +177,26 @@
       "widget": "select"
     },
     {
+      "label": "Objective",
+      "name": "objective",
+      "widget": "text"
+    },
+    {
+      "label": "Agents",
+      "name": "agents",
+      "widget": "json"
+    },
+    {
+      "label": "Tasks",
+      "name": "tasks",
+      "widget": "json"
+    },
+    {
+      "label": "Job Id",
+      "name": "job_id",
+      "widget": "text"
+    },
+    {
       "label": "Max Concurrent Agents",
       "name": "max_concurrent_agents",
       "widget": "number"
@@ -245,56 +205,6 @@
       "label": "Default Timeout",
       "name": "default_timeout",
       "widget": "number"
-    },
-    {
-      "label": "Llm Provider",
-      "name": "llm_provider",
-      "widget": "text"
-    },
-    {
-      "label": "Ollama Base Url",
-      "name": "ollama_base_url",
-      "widget": "text"
-    },
-    {
-      "label": "Ollama Model",
-      "name": "ollama_model",
-      "widget": "text"
-    },
-    {
-      "label": "Deepseek Api Key",
-      "name": "deepseek_api_key",
-      "widget": "text"
-    },
-    {
-      "label": "Deepseek Model",
-      "name": "deepseek_model",
-      "widget": "text"
-    },
-    {
-      "label": "Openrouter Api Key",
-      "name": "openrouter_api_key",
-      "widget": "text"
-    },
-    {
-      "label": "Openrouter Model",
-      "name": "openrouter_model",
-      "widget": "text"
-    },
-    {
-      "label": "Anthropic Api Key",
-      "name": "anthropic_api_key",
-      "widget": "text"
-    },
-    {
-      "label": "Anthropic Model",
-      "name": "anthropic_model",
-      "widget": "text"
-    },
-    {
-      "label": "Vector Db Url",
-      "name": "vector_db_url",
-      "widget": "text"
     },
     {
       "label": "Store Memory",

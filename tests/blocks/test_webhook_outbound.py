@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import json
 import socket
 
 import pytest
@@ -82,9 +83,9 @@ class _Recorder:
             async def __aexit__(self, *exc):
                 return False
 
-            def post(self, url, *, json=None, headers=None, **kwargs):
+            def post(self, url, *, data=None, headers=None, **kwargs):
                 recorder.posts.append(
-                    {"url": url, "json": json, "headers": headers, "kwargs": kwargs}
+                    {"url": url, "json": json.loads(data), "headers": headers, "kwargs": kwargs}
                 )
                 index = min(len(recorder.posts) - 1, len(recorder.script) - 1)
                 status, body = recorder.script[index]
@@ -115,7 +116,7 @@ def _block(**config):
 
 
 def _expected_signature(secret: str, payload: dict) -> str:
-    return hmac.new(secret.encode(), str(payload).encode(), hashlib.sha256).hexdigest()
+    return hmac.new(secret.encode(), json.dumps(payload).encode(), hashlib.sha256).hexdigest()
 
 
 # -- Dispatch ------------------------------------------------------------------
@@ -479,7 +480,7 @@ async def test_trigger_with_no_registered_endpoints_delivers_nothing(monkeypatch
         {"event": "user.created", "payload": {}}, {"action": "trigger"}
     )
 
-    assert out == {"event": "user.created", "triggered": 0, "results": []}
+    assert out == {"event": "user.created", "triggered": 0, "delivered": 0, "results": []}
     assert recorder.sessions == 0
 
 

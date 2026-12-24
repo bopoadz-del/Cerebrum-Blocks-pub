@@ -1,10 +1,10 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Watch video metadata for anomalies and chain to notification or workflow triggers",
+  "description": "Looks through video metadata, one event or the video store, for anomalies at or above a severity, and hands them to the notification block. A recipient (to, url), channel or limit said beside the input is the product's: a request that names another is refused. The answer says whether the message went out (notified) and how many anomalies are not listed (left_out). The video store lives in the memory of one program unless DATABASE_URL names a database.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "30dc8dc1a07f1bc67aff3e75b9a58e662a0bf3f28cc4f689da3bf04d9a36f9d8",
+    "block.json": "5d1b47f8a4563c707c22b6cdd545742ed3c6dcbbb59fc1bc4ed8ba79aaed1bf1",
     "block.py": "1f1cfebdf24a5a0e9c61845323f37a3d147c33be81ec7a3e97912e03db78846d"
   },
   "execution": {
@@ -14,7 +14,7 @@
   "id": "video_anomaly_trigger",
   "inputs": [
     {
-      "description": "{\"metadata\": {...}} or {\"event_id\": \"...\"}",
+      "description": "{\"metadata\": {...}} for evaluate; the fields below may stand here or beside it",
       "name": "input",
       "required": false,
       "type": "json"
@@ -55,16 +55,15 @@
       "type": "string"
     },
     {
-      "default": "webhook",
-      "description": "Configuration parameter: default_channel",
-      "name": "default_channel",
-      "required": false,
-      "type": "string"
-    },
-    {
       "default": "medium",
-      "description": "Configuration parameter: min_severity",
+      "description": "lowest severity that triggers",
       "name": "min_severity",
+      "options": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
       "required": false,
       "type": "string"
     },
@@ -74,6 +73,31 @@
       "name": "notify_on_types",
       "required": false,
       "type": "array"
+    },
+    {
+      "description": "who is told; said beside the input it is the product's and a request cannot change it or add a url",
+      "name": "to",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "address of the webhook; the same rule as to",
+      "name": "url",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 50,
+      "description": "scan_store: how many anomalies are listed; the rest are counted in left_out",
+      "name": "limit",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "scan_store: date and time from which to look",
+      "name": "since",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 2,
@@ -97,10 +121,12 @@
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "notification"
+    ],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -120,7 +146,7 @@
   "requires": [
     "notification"
   ],
-  "signature": "Nwz0jxAzHqJg9cyVkBQ4dT5zhEKarDtor72101CUd9ufmD9ZHwMcyLZrICPztBwR3lDb6SrVZCgciDPQ3NQqCQ==",
+  "signature": "dSMmpZcM35DQaJMulVSYNTxKZaXp3WbB1aE3UwfJA2PPmWeYaf+taz56nIeYlZQLuNxgHZBnRgmt/M52Jxc6DQ==",
   "tags": [
     "connector",
     "video",
@@ -131,7 +157,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"metadata\": {...}} or {\"event_id\": \"...\"}",
+      "label": "Input",
       "name": "input",
       "widget": "json"
     },
@@ -165,19 +191,40 @@
       "widget": "select"
     },
     {
-      "label": "Default Channel",
-      "name": "default_channel",
-      "widget": "text"
-    },
-    {
       "label": "Min Severity",
       "name": "min_severity",
-      "widget": "text"
+      "options": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "widget": "select"
     },
     {
       "label": "Notify On Types",
       "name": "notify_on_types",
       "widget": "json"
+    },
+    {
+      "label": "To",
+      "name": "to",
+      "widget": "text"
+    },
+    {
+      "label": "Url",
+      "name": "url",
+      "widget": "text"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "number"
+    },
+    {
+      "label": "Since",
+      "name": "since",
+      "widget": "text"
     }
   ],
   "version": "1.0.0",

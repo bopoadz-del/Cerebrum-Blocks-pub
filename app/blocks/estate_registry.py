@@ -8,10 +8,11 @@ JSON-file-backed registry for private-estate property/asset records.
 - ``read`` (alias ``get``): read back the stored record for an id.
 - ``list`` (alias ``all``): every stored record, sorted by id.
 
-``store_dir`` is caller-provided (``input.store_dir`` or a top-level
-``store_dir`` kwarg/param). Default: ``$CEREBRUM_ESTATE_REGISTRY_DIR``, else
-``<system temp dir>/cerebrum_estate_registry``. Writes are atomic
-(temp file + replace). Stdlib-only and self-contained.
+``store_dir`` is the program's to say, beside the input; a request that names one
+is refused. Default: ``$CEREBRUM_ESTATE_REGISTRY_DIR``, else
+``$DATA_DIR/estate_registry``, else ``<system temp dir>/cerebrum_estate_registry``,
+and then the answer says that this folder does not last. One caller at a time
+reads or writes a registry, also across processes, so nothing saved is lost.
 
 The result envelope keeps the consumer contract:
 ``{"block_id": "estate_registry", "status": "ok"|"error", "result": ...}``
@@ -22,22 +23,29 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import tempfile
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict
 
+from app.core.own_envelope import own_envelope
 from app.core.universal_base import UniversalBlock
 
 BLOCK_ID = "estate_registry"
 REGISTRY_FILENAME = "estate_registry.json"
 ENV_STORE_DIR = "CEREBRUM_ESTATE_REGISTRY_DIR"
+WAIT_SECONDS = 30.0
+NOT_LASTING = "in the system's temporary folder, which is not kept: set DATA_DIR, or store_dir beside the input"
 
 
 def _default_store_dir() -> Path:
     env = os.environ.get(ENV_STORE_DIR)
     if env:
         return Path(env)
+    if os.environ.get("DATA_DIR"):
+        return Path(os.environ["DATA_DIR"]) / BLOCK_ID
     return Path(tempfile.gettempdir()) / "cerebrum_estate_registry"
 
 
@@ -122,7 +130,7 @@ def _create(payload: Dict[str, Any]) -> Dict[str, Any]:
     data["records"][record["id"]] = record
     _save(store_dir, data)
     return _envelope(
-        "ok", {"record": record, "store_dir": str(store_dir)},
+        "ok", {"record": record, "store_dir": str(store_dir), **_lasts(payload)},
     )
 
 
@@ -148,7 +156,24 @@ def _list(payload: Dict[str, Any]) -> Dict[str, Any]:
     store_dir = _store_dir_of(payload)
     data = _load(store_dir)
     records = [data["records"][rid] for rid in sorted(data["records"])]
-    return _envelope("ok", {"records": records})
+    return _envelope("ok", {"records": records, "count": len(records), **_lasts(payload)})
+
+
+def _lasts(payload: Dict[str, Any]) -> Dict[str, str]:
+    named = payload.get("store_dir") or os.environ.get(ENV_STORE_DIR) or os.environ.get("DATA_DIR")
+    return {} if named else {"kept": NOT_LASTING}
+
+
+def _alone(store_dir: Path) -> sqlite3.Connection:
+    """The right to use this registry, until the connection is closed; the system gives it back when a program ends."""
+    store_dir.mkdir(parents=True, exist_ok=True)
+    lock = sqlite3.connect(str(store_dir / "estate_registry.lock"), timeout=WAIT_SECONDS, isolation_level=None)
+    try:
+        lock.execute("BEGIN IMMEDIATE")
+    except sqlite3.OperationalError as busy:
+        lock.close()
+        raise TimeoutError(f"the registry is in use, nothing was saved: try again ({busy})") from busy
+    return lock
 
 
 class EstateRegistryBlock(UniversalBlock):
@@ -192,7 +217,7 @@ class EstateRegistryBlock(UniversalBlock):
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Execute the estate_registry block."""
         params = params or {}
-        payload = input_data if input_data is not None else params
+        payload = input_data if input_data is not None else {k: v for k, v in params.items() if k != "input"}
         if not isinstance(payload, dict):
             # A bare value (number, string, list) is not a record. Refuse it
             # rather than coercing it into a record keyed on its string form.
@@ -201,27 +226,31 @@ class EstateRegistryBlock(UniversalBlock):
                 error=f"input must be an object with a record (got {type(payload).__name__})",
                 detail={"type": type(payload).__name__},
             )
-        # The documented contract honours a top-level ``store_dir`` kwarg as
-        # well as ``input.store_dir``; fold it in so callers using either
-        # spelling get the same registry file.
-        if isinstance(payload, dict) and isinstance(
-            params.get("store_dir"), (str, Path)
-        ):
-            payload = {**payload, "store_dir": str(params["store_dir"])}
+        # What the program says beside the input holds; the shared base has
+        # refused a call whose input says one of these differently.
+        beside = {k: params[k] for k in ("action", "id", "record", "data", "store_dir") if params.get(k) is not None}
+        if payload.get("store_dir") and "store_dir" not in beside:
+            return _envelope("error", error="store_dir is the program's to say, beside the input, not the request's", detail={"field": "store_dir"})
+        payload = {**payload, **beside}
         action = str(payload.get("action", "create")).lower()
         try:
-            if action in ("create", "register", "put"):
-                return _create(payload)
-            if action in ("read", "get"):
-                return _read(payload)
-            if action in ("list", "all"):
-                return _list(payload)
-            return _envelope(
-                "error", error=f"unknown action: {action}",
-                detail={"action": action, "known": ["create", "read", "list"]},
-            )
+            with closing(_alone(_store_dir_of(payload).expanduser())):
+                return self._act(action, payload)
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
+
+    @staticmethod
+    def _act(action: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        if action in ("create", "register", "put"):
+            return _create(payload)
+        if action in ("read", "get"):
+            return _read(payload)
+        if action in ("list", "all"):
+            return _list(payload)
+        return _envelope(
+            "error", error=f"unknown action: {action}",
+            detail={"action": action, "known": ["create", "read", "list"]},
+        )
 
     async def execute(self, input_data: Any, params: Dict = None) -> Dict:
         """Return the standardized ``ok``/``error`` envelope unchanged.
@@ -230,4 +259,4 @@ class EstateRegistryBlock(UniversalBlock):
         (``{"block_id", "status": "ok"|"error", "result", "error", "detail"}``),
         so the base-class ``success``/``error`` remapping must not apply.
         """
-        return await self.process(input_data, params)
+        return own_envelope(await super().execute(input_data, params), BLOCK_ID)

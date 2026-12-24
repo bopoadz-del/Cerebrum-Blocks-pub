@@ -7,10 +7,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Sends webhooks at once, with retries, to public addresses only. Registered endpoints are kept under DATA_DIR, their signing secrets with them. The signature is the HMAC-SHA256 of the body as sent, by the secret of the endpoint, of the call, or of the product (config, or WEBHOOK_SECRET); without one nothing is signed. An event answers for each endpoint whether it was delivered",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "c792f2f340c9ee52f048b1983e5bc4274d9d1c0b1d5f0c86c8e324b9cf8c23ab",
+    "block.json": "4fe9ad1beb957bf5f4fc5f8e1240393fb5e24bdf88c841ddb107aa73baf7416c",
     "block.py": "d44e65ff847d77df69a80979fa9ee4beef3640fcf24628a893f12b9325e24b25"
   },
   "execution": {
@@ -26,25 +26,30 @@
       "type": "string"
     },
     {
+      "description": "What the block does; one of: register, send, trigger, list",
+      "name": "action",
+      "options": [
+        "register",
+        "send",
+        "trigger",
+        "list"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": 30,
-      "description": "Configuration parameter: timeout",
+      "description": "Seconds one attempt may take",
       "name": "timeout",
       "required": false,
       "type": "number"
     },
     {
       "default": 3,
-      "description": "Configuration parameter: retries",
+      "description": "Attempts at most",
       "name": "retries",
       "required": false,
       "type": "number"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: verify_ssl",
-      "name": "verify_ssl",
-      "required": false,
-      "type": "boolean"
     }
   ],
   "layer": 5,
@@ -58,9 +63,9 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -79,10 +84,14 @@
     {
       "kind": "queue",
       "scope": "jobs"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
-  "signature": "nFuaB//6onK+JwEKxYRJTedXZIggaUEFN8eBSdLnZUiQm1OTYfg9Szq5dl3TrKsFiedLI2qU6159DmkluyTpCw==",
+  "signature": "x63cjO++QrDZVkrXwBmlLaml/3wO+Sxr6I5r9PhG8dgaLKT5weo5PbL4HGu6FFqw3HjlV4WvM3zTVK2x1iBHCQ==",
   "tags": [
     "webhook",
     "http",
@@ -91,9 +100,20 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Enter your request...",
+      "label": "Input",
       "name": "input",
       "widget": "text"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "register",
+        "send",
+        "trigger",
+        "list"
+      ],
+      "widget": "select"
     },
     {
       "label": "Timeout",
@@ -104,11 +124,6 @@
       "label": "Retries",
       "name": "retries",
       "widget": "number"
-    },
-    {
-      "label": "Verify Ssl",
-      "name": "verify_ssl",
-      "widget": "toggle"
     }
   ],
   "version": "1.0.0",
@@ -120,6 +135,10 @@
     {
       "kind": "network",
       "scope": "http.outbound"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

@@ -16,6 +16,11 @@ end changes the slope of the whole run, and a reversed fall is a hydraulic
 failure that looks fine in a clash report. Vertical moves on gravity elements
 are rejected outright; only lateral moves are offered.
 
+WHAT A PROPOSAL SAYS OF ITSELF. The required gap and the margin it was sized
+with; how many neighbours it was checked against; the neighbours that stay
+closer than the required gap. A move that could not be checked, for want of a
+mesh, is ``not_checked``, never ``proposed``.
+
 READS   the triage queue; elements with meshes; the rule table.
 WRITES  proposals: {clash_id, move_vector_mm, element, rule_ids, clause_text,
         status, attempts}.
@@ -27,6 +32,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any, Iterable, Sequence
 
 logger = logging.getLogger(__name__)
@@ -34,13 +40,14 @@ logger = logging.getLogger(__name__)
 STATUS_PROPOSED = "proposed"
 STATUS_FLAGGED = "flagged_unsourced"
 STATUS_ESCALATED = "escalated"
+STATUS_NOT_CHECKED = "not_checked"
 
 # The search is allowed many candidates; what is capped is how many are
 # reported as ATTEMPTED before escalating, so an escalation still carries a
 # readable list of what was tried rather than 96 near-identical rejections.
 MAX_ATTEMPTS = 48
 REPORTED_REJECTIONS = 6
-DEFAULT_MARGIN_MM = 25.0  # installation tolerance on top of the required gap
+DEFAULT_MARGIN_MM = 0.0  # an installation tolerance is the caller's to say; none is added by itself
 
 MOVE_OFFSET = "offset"
 MOVE_ELEVATION = "elevation_change"
@@ -61,6 +68,11 @@ class Proposal:
     clause_text: str | None = None
     rejected: list[str] = field(default_factory=list)
     note: str | None = None
+    required_gap_mm: float | None = None
+    margin_mm: float | None = None
+    checked_against: int = 0
+    not_checkable: list[str] = field(default_factory=list)
+    closer_than_required: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         d = self.__dict__.copy()
@@ -135,6 +147,8 @@ def candidate_moves(
         return [(MOVE_SLEEVE, (0.0, 0.0, 0.0))]
 
     need = float(required_gap_mm) + float(margin_mm)
+    if not 0 < need < float("inf") or float(margin_mm) < 0:
+        raise ValueError("a move needs a distance: required_gap_mm above zero, and a margin_mm of zero or more")
     axes = _free_axes(element)
 
     directions: list[tuple[float, float, float]] = []
@@ -213,6 +227,30 @@ def _would_create_new_clash(
     return None
 
 
+def _usable(element: Any) -> bool:
+    """The element has a mesh that can be moved and measured."""
+    try:
+        return bool(element.mesh.copy().bounds is not None)
+    except Exception:  # noqa: BLE001 - no mesh, or none that can be used
+        return False
+
+
+def _short_of(element: Any, neighbours: Iterable[Any], gap_m: float, vector_mm: Sequence[float] = (0.0, 0.0, 0.0)) -> dict[str, float]:
+    """Neighbour -> mm, for those nearer than the gap once the element stands there. 0 is touching."""
+    from app.blocks.geometry_engine import judge_pair
+
+    mesh = element.mesh.copy()
+    mesh.apply_translation([v / 1000.0 for v in vector_mm])
+    out = {}
+    for other in neighbours:
+        if not _near(mesh, other.mesh, gap_m):
+            continue
+        found = judge_pair("moved", "other", mesh, other.mesh, required_clearance_m=gap_m)
+        if found.kind in ("clash", "clearance"):
+            out[getattr(other, "global_id", "unknown")] = round((found.distance_m or 0.0) * 1000.0, 1)
+    return out
+
+
 def _near(mesh_a, mesh_b, buffer_m: float) -> bool:
     from app.blocks.geometry_engine import aabb_overlaps
 
@@ -237,8 +275,15 @@ def resolve(
     """
     clash_id = getattr(item, "clash_id", "unknown")
     rule_ids = list(rule_ids or [])
-    neighbours = list(neighbours)
+    neighbours = [n for n in neighbours if getattr(n, "global_id", None) != getattr(element, "global_id", None)]
     gap = float(required_gap_mm) if required_gap_mm is not None else 0.0
+    usable = [n for n in neighbours if _usable(n)]
+    not_checkable = [str(getattr(e, "global_id", "unknown")) for e in (element, *neighbours) if not _usable(e)]
+    facts: dict[str, Any] = {"required_gap_mm": gap, "margin_mm": float(margin_mm), "checked_against": len(usable) if _usable(element) else 0,
+                             "not_checkable": not_checkable}
+    structural = getattr(element, "discipline", "") == "structural"
+    # The pairs the move is for: those that are too near now.
+    before = _short_of(element, usable, gap / 1000.0) if _usable(element) and gap > 0 and not structural else {}
 
     rejected: list[str] = []
     attempts = 0
@@ -267,6 +312,31 @@ def resolve(
                 )
             continue
 
+        if _usable(element) and gap > 0 and not structural:
+            after = _short_of(element, usable, gap / 1000.0, vector)
+            still = {k: mm for k, mm in after.items() if k in before}
+            if still:
+                if len(rejected) < REPORTED_REJECTIONS:
+                    rejected.append(f"{move_type} {tuple(round(v) for v in vector)}: leaves less than {gap:g} mm to {', '.join(f'{k} ({mm:g} mm)' for k, mm in still.items())}")
+                continue
+            facts["closer_than_required"] = [{"element": k, "distance_mm": mm} for k, mm in after.items()]
+
+        if not_checkable:
+            return Proposal(
+                clash_id=clash_id,
+                element=getattr(element, "global_id", "unknown"),
+                move_type=move_type,
+                move_vector_mm=vector,
+                status=STATUS_NOT_CHECKED,
+                attempts=attempts,
+                rule_ids=rule_ids,
+                clause_text=clause_text,
+                rejected=rejected,
+                note=f"not checked against {', '.join(not_checkable)}: no usable geometry; this is a distance, not a proposal"
+                     + ("" if rule_ids and clause_text else "; and no clause authorises the clearance: it requires an engineer's decision"),
+                **facts,
+            )
+
         if not rule_ids or not clause_text:
             # Geometrically sound, but nothing authorises the distance.
             return Proposal(
@@ -283,6 +353,7 @@ def resolve(
                     "move is geometrically valid but no clause authorises the "
                     "clearance; requires an engineer's decision before it is a proposal"
                 ),
+                **facts,
             )
 
         return Proposal(
@@ -295,8 +366,10 @@ def resolve(
             rule_ids=rule_ids,
             clause_text=clause_text,
             rejected=rejected,
+            **facts,
         )
 
+    facts.pop("closer_than_required", None)
     return Proposal(
         clash_id=clash_id,
         element=getattr(element, "global_id", "unknown"),
@@ -311,6 +384,7 @@ def resolve(
             "no candidate move survived checking; this belongs on a coordination "
             "meeting agenda with the alternatives already tried"
         ),
+        **facts,
     )
 
 
@@ -335,7 +409,9 @@ class BatchResult:
     new_hard_clashes: int = 0
     new_violations: int = 0
     replanned: int = 0
-    status: str = "accepted"          # accepted | rejected | replanned
+    status: str = "accepted"          # accepted | rejected | replanned | nothing_applied
+    not_applied: list[dict[str, str]] = field(default_factory=list)   # and why
+    not_judged: list[str] = field(default_factory=list)               # elements without a mesh
 
     def as_dict(self) -> dict[str, Any]:
         d = self.__dict__.copy()
@@ -391,11 +467,13 @@ def verify_batch(
     }
 
     applied: list[Proposal] = []
+    facts: dict[str, Any] = {"not_applied": [], "not_judged": [str(getattr(e, "global_id", "unknown")) for e in zone_elements if getattr(e, "mesh", None) is None]}
     for p in proposals:
-        if p.status != STATUS_PROPOSED:
-            continue
         el = elements_by_id.get(p.element)
-        if el is None or getattr(el, "mesh", None) is None:
+        why = (f"its status is {p.status}" if p.status != STATUS_PROPOSED else "no such element" if el is None
+               else "the element has no mesh" if getattr(el, "mesh", None) is None else None)
+        if why:
+            facts["not_applied"].append({"clash_id": p.clash_id, "element": p.element, "why": why})
             continue
         el.mesh.apply_translation([v / 1000.0 for v in p.move_vector_mm])
         applied.append(p)
@@ -421,14 +499,15 @@ def verify_batch(
             )
         return BatchResult(
             zone_key=zone_key, accepted=[], rejected=list(applied),
-            new_hard_clashes=new_hard, new_violations=new_viol, status="rejected",
+            new_hard_clashes=new_hard, new_violations=new_viol, status="rejected", **facts,
         )
 
     for e in zone_elements:
         if getattr(e, "mesh", None) is not None:
             e.bbox = tuple(float(x) for x in e.mesh.bounds.flatten())
-    return BatchResult(zone_key=zone_key, accepted=applied, status="accepted")
+    return BatchResult(zone_key=zone_key, accepted=applied, status="accepted" if applied else "nothing_applied", **facts)
 
+from app.core.own_answer import own_answer
 from app.core.universal_base import UniversalBlock
 
 
@@ -437,6 +516,40 @@ from app.core.universal_base import UniversalBlock
 # --------------------------------------------------------------------------
 
 _BLOCK_ID = "clash_resolver"
+
+
+def _element(given: Any) -> Any:
+    """An element as the engine's object, or as JSON: {global_id, discipline, is_gravity, mesh: {vertices, faces}}, in metres."""
+    if not isinstance(given, dict):
+        return given
+    if not given.get("global_id"):
+        raise ValueError("an element needs its global_id")
+    mesh = given.get("mesh")
+    if mesh is not None:
+        if not isinstance(mesh, dict) or not mesh.get("vertices") or not mesh.get("faces"):
+            raise ValueError(f"the mesh of {given['global_id']} needs vertices, in metres, and faces")
+        import trimesh
+
+        mesh = trimesh.Trimesh(vertices=mesh["vertices"], faces=mesh["faces"])
+    return SimpleNamespace(**{"discipline": "", "is_gravity": False, **given, "mesh": mesh})
+
+
+def _from_json(action: str, kwargs: dict[str, Any]) -> dict[str, Any]:
+    out = dict(kwargs)
+    if isinstance(out.get("item"), dict):
+        out["item"] = SimpleNamespace(**out["item"])
+    if "element" in out:
+        out["element"] = _element(out["element"])
+    if "neighbours" in out:
+        out["neighbours"] = [_element(n) for n in out["neighbours"]]
+    if action == "verify":
+        out["zone_elements"] = [_element(e) for e in out.get("zone_elements") or []]
+        # One object for one element: the move is applied to what is judged.
+        zone = {getattr(e, "global_id", None): e for e in out["zone_elements"]}
+        given = out.get("elements_by_id") or {}
+        out["elements_by_id"] = {k: zone.get(k) or _element(e) for k, e in {**zone, **given}.items()}
+        out["proposals"] = [Proposal(**{**p, "move_vector_mm": tuple(p["move_vector_mm"])}) if isinstance(p, dict) else p for p in out.get("proposals") or []]
+    return out
 
 
 def _envelope(status, result=None, error=None, detail=None):
@@ -454,12 +567,17 @@ class ClashResolverBlock(UniversalBlock):
 
     name = "clash_resolver"
     version = "1.0.0"
-    description = "Proposes collision-free moves for clash items, preserving fall direction; batch verification against zone elements."
+    description = (
+        "Proposes collision-free moves for clash items, preserving fall direction; batch verification against zone elements. "
+        "Elements come as objects or as JSON with a mesh in metres. Each move says its required gap, the margin that was given "
+        "(none is added by itself), what it was checked against, and what stays nearer than the gap; without geometry it is not a proposal."
+    )
     layer = 3
     tags = ['mep', 'construction', 'coordination', 'resolution']
     requires = []
 
     default_config = {}
+    one_call = True
 
     ui_schema = {
         "input": {
@@ -483,8 +601,7 @@ class ClashResolverBlock(UniversalBlock):
 
     async def process(self, input_data, params=None):
         """Dispatch to the module function for the requested action."""
-        params = params or {}
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
         action = str(payload.get("action", "resolve")).lower()
         spec = self._ACTIONS.get(action)
         if spec is None:
@@ -496,8 +613,15 @@ class ClashResolverBlock(UniversalBlock):
         fn_name, arg_names = spec
         fn = globals()[fn_name]
         try:
-            kwargs = {k: payload[k] for k in arg_names if k in payload}
-            result = fn(**kwargs)
+            kwargs = {k: payload[k] for k in arg_names if payload.get(k) is not None}
+            if action == "resolve" and kwargs and "required_gap_mm" not in kwargs:
+                raise TypeError("required_gap_mm not given: how far to move is not assumed")
+            if action == "verify" and not kwargs.get("proposals"):
+                raise TypeError("proposals not given")
+            as_json = any(isinstance(payload.get(k), dict) for k in ("element", "item")) or any(isinstance(e, dict) for k in ("zone_elements", "proposals") for e in kwargs.get(k) or [])
+            result = fn(**_from_json(action, kwargs))
+            if as_json and action != "candidates":
+                result = result.as_dict()
         except TypeError as exc:
             return _envelope(
                 "error",
@@ -512,4 +636,4 @@ class ClashResolverBlock(UniversalBlock):
 
     async def execute(self, input_data, params=None):
         """Return the standardized ok/error envelope unchanged."""
-        return await self.process(input_data, params)
+        return await own_answer(self, input_data, params)

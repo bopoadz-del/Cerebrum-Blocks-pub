@@ -4,10 +4,9 @@ Handles team workspaces, shared resources, role-based access control,
 member invitations, and team-scoped billing.
 """
 
+from app.core.kept import kept
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
-import asyncio
-import hashlib
 import json
 import logging
 import os
@@ -18,27 +17,11 @@ from pathlib import Path
 
 _LOG = logging.getLogger(__name__)
 
-# Actions that change team state and therefore have to survive the call.
-# A dispatcher constructs a fresh block per call, so anything held only in
-# instance attributes is gone before the next action runs.
-_MUTATING_ACTIONS = frozenset({
-    "create_team",
-    "delete_team",
-    "invite_member",
-    "accept_invitation",
-    "remove_member",
-    "set_role",
-    "update_team",
-    "leave_team",
-})
-
 
 def _state_path() -> Path:
-    """Where team state lives. Same STORAGE_PATH convention as the rest of
-    the platform (see app/core/grounding.py)."""
-    root = Path(os.getenv("STORAGE_PATH", "./storage")) / "team"
-    root.mkdir(parents=True, exist_ok=True)
-    return root / "state.json"
+    """Where team state lived before it was kept in ``app.core.kept``'s file. It
+    is read once, when that file is new, and never written again."""
+    return Path(os.getenv("STORAGE_PATH", "./storage")) / "team" / "state.json"
 
 
 class TeamRole(Enum):
@@ -56,7 +39,16 @@ class TeamBlock(UniversalBlock):
     """
     name = "team"
     version = "1.0.0"
-    requires = ["auth", "database", "billing"]
+    description = (
+        "Teams, members, roles and invitations, kept under DATA_DIR (else STORAGE_PATH). Who acts is 'user_id': the "
+        "product says it beside the input after it has checked the person; this block does not. An invitation is not "
+        "sent: its token comes back for the product to deliver. Single sign-on, a second factor and the use of blocks "
+        "are not handled here"
+    )
+    requires = []
+    keeps = ("teams", "memberships", "invitations")
+    one_call = True
+    call_config_keys = ("max_members_per_team", "max_teams_per_org", "default_role", "invitation_expiry_hours")
     layer = 3
     tags = ["platform", "multi-tenant", "enterprise", "collaboration"]
     
@@ -65,8 +57,6 @@ class TeamBlock(UniversalBlock):
         "max_teams_per_org": 10,
         "default_role": "member",
         "invitation_expiry_hours": 48,
-        "enable_sso": False,
-        "require_2fa_for_admins": True
     }
 
     ui_schema = {
@@ -104,6 +94,8 @@ class TeamBlock(UniversalBlock):
     
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
+        if not self.config.get("store_path") and not os.getenv("DATA_DIR"):
+            self.config["store_path"] = str(_state_path().with_name("kept.db"))
         # Loaded from disk, not started empty: a dispatcher builds a fresh
         # TeamBlock for every action, so create_team followed by get_team
         # used to answer "Team not found" even inside one process.
@@ -131,43 +123,17 @@ class TeamBlock(UniversalBlock):
                 empty[key] = value
         return empty
 
-    def _save_state(self) -> None:
-        """Persist after a mutating action. Written whole and swapped in, so a
-        crash mid-write cannot leave a half-written team registry behind."""
-        payload = {
-            "teams": self.teams,
-            "memberships": self.memberships,
-            "invitations": self.invitations,
-        }
-        target = _state_path()
-        tmp = target.with_name(target.name + ".tmp")
-        try:
-            tmp.write_text(json.dumps(payload, default=str), encoding="utf-8")
-            tmp.replace(target)
-        except (OSError, TypeError, ValueError) as exc:
-            # Loud, not silent: losing this write is the exact defect this
-            # method exists to end.
-            _LOG.error("team: could not persist state to %s (%s)", target, exc)
-        
-    async def _legacy_initialize(self) -> bool:
-        """Initialize team management"""
-        print("👥 Team Block initializing...")
-        print(f"   Max members/team: {self.config['max_members_per_team']}")
-        print(f"   Max teams/org: {self.config['max_teams_per_org']}")
-        
-        # State is persisted as JSON under STORAGE_PATH/team/state.json and
-        # reloaded in __init__ (see _load_state / _save_state). That is what
-        # makes create_team -> get_team survive a fresh block instance.
-        # Still TODO, and deliberately not done here: real tables for
-        # team_resources quotas, and indexed lookups for large tenancies.
-        
-        self.initialized = True
-        return True
-        
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute team management actions"""
+        async with kept(self):  # execute() holds it already; a direct call takes it here
+            return await self._act(input_data, params)
+
+    async def _act(self, input_data: Any, params: Optional[Dict]) -> Dict:
         action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
-        
+        input_data, problem = self.input_object(input_data)
+        if problem:
+            return {"error": problem}
+
         actions = {
             "create_team": self._create_team,
             "delete_team": self._delete_team,
@@ -186,24 +152,18 @@ class TeamBlock(UniversalBlock):
         }
         
         if action in actions:
-            result = await actions[action](input_data)
-            if action in _MUTATING_ACTIONS and not (
-                isinstance(result, dict) and result.get("error")
-            ):
-                self._save_state()
-            return result
-            
+            return await actions[action](input_data)
+
         return {"error": f"Unknown action: {action}", "available": list(actions.keys())}
         
     async def _create_team(self, data: Dict) -> Dict:
         """Create a new team"""
         user_id = data.get("user_id")
         team_name = data.get("name")
-        team_slug = data.get("slug", self._slugify(team_name))
-        plan = data.get("plan", "free")
-        
-        if not user_id or not team_name:
+        if not user_id or not isinstance(team_name, str) or not team_name.strip():
             return {"error": "user_id and name required"}
+        team_slug = data.get("slug") or self._slugify(team_name)
+        plan = data.get("plan", "free")
             
         # Check user's team limit
         user_teams = await self._get_user_teams(user_id)
@@ -230,8 +190,6 @@ class TeamBlock(UniversalBlock):
             "quotas": {
                 "members_used": 1,
                 "members_limit": self.config["max_members_per_team"],
-                "blocks_used": 0,
-                "blocks_limit": 100 if plan == "free" else 1000
             }
         }
         
@@ -246,8 +204,6 @@ class TeamBlock(UniversalBlock):
             "invited_by": None
         }
         self.memberships[team_id] = [membership]
-        
-        print(f"   ✓ Created team: {team_name} ({team_slug})")
         
         return {
             "team_id": team_id,
@@ -275,8 +231,6 @@ class TeamBlock(UniversalBlock):
         if team_id in self.memberships:
             del self.memberships[team_id]
             
-        print(f"   ✓ Deleted team: {team_id}")
-        
         return {"deleted": True, "team_id": team_id}
         
     async def _invite_member(self, data: Dict) -> Dict:
@@ -293,6 +247,10 @@ class TeamBlock(UniversalBlock):
         # Check inviter has permission
         if not await self._has_permission(team_id, invited_by, "members.invite"):
             return {"error": "Permission denied: cannot invite members"}
+        if not isinstance(email, str) or not email.strip():
+            return {"error": "email required"}
+        if role not in [r.value for r in TeamRole if r is not TeamRole.OWNER]:
+            return {"error": f"Invalid role for an invitation: {role}"}
             
         # Check team size limit
         members = self.memberships.get(team_id, [])
@@ -315,13 +273,11 @@ class TeamBlock(UniversalBlock):
         
         self.invitations[token] = invitation
         
-        # TODO: Send email with invitation link
-        # TODO: Add to database
-        
-        print(f"   ✓ Invited {email} to {team['name']} as {role}")
-        
         return {
             "invited": True,
+            "sent": False,
+            "note": "no message was sent: the product delivers the token to this address",
+            "token": token,
             "email": email,
             "role": role,
             "expires_in_hours": self.config["invitation_expiry_hours"]
@@ -340,8 +296,16 @@ class TeamBlock(UniversalBlock):
         expires = datetime.fromisoformat(invitation["expires_at"])
         if datetime.utcnow() > expires:
             return {"error": "Invitation expired"}
-            
+
         team_id = invitation["team_id"]
+        if team_id not in self.teams:
+            return {"error": "Team not found"}
+        if not user_id:
+            return {"error": "user_id required"}
+        if self._get_membership(team_id, user_id):
+            return {"error": "Already a member of this team"}
+        if len(self.memberships.get(team_id, [])) >= self.config["max_members_per_team"]:
+            return {"error": "Team member limit reached"}
         
         # Add membership
         membership = {
@@ -362,8 +326,6 @@ class TeamBlock(UniversalBlock):
             
         # Clean up invitation
         del self.invitations[token]
-        
-        print(f"   ✓ {user_id} joined team {team_id}")
         
         return {
             "joined": True,
@@ -411,8 +373,6 @@ class TeamBlock(UniversalBlock):
         # Update quota
         self.teams[team_id]["quotas"]["members_used"] = len(self.memberships[team_id])
         
-        print(f"   ✓ Removed {target_user_id} from team {team_id}")
-        
         return {"removed": True, "user_id": target_user_id}
         
     async def _set_role(self, data: Dict) -> Dict:
@@ -438,11 +398,13 @@ class TeamBlock(UniversalBlock):
         if target_user_id == team["owner_id"] and user_id != team["owner_id"]:
             return {"error": "Cannot change owner's role"}
             
+        if new_role == TeamRole.OWNER.value and user_id != team["owner_id"]:
+            return {"error": "Only the owner can name another owner"}
+
         # Update membership
         for m in self.memberships.get(team_id, []):
             if m["user_id"] == target_user_id:
                 m["role"] = new_role
-                print(f"   ✓ Changed {target_user_id} role to {new_role}")
                 return {"updated": True, "user_id": target_user_id, "new_role": new_role}
                 
         return {"error": "Target user not found in team"}
@@ -475,8 +437,10 @@ class TeamBlock(UniversalBlock):
         """Get team members"""
         team_id = data.get("team_id")
         
-        members = self.memberships.get(team_id, [])
-        team = self.teams.get(team_id, {})
+        team = self.teams.get(team_id)
+        if not team:
+            return {"error": "Team not found"}
+        members = [dict(m) for m in self.memberships.get(team_id, [])]
         
         # Enrich with team name
         for m in members:
@@ -523,10 +487,9 @@ class TeamBlock(UniversalBlock):
             
         team = self.teams.get(team_id)
         
-        # TODO: Update user's active team in session/auth
-        
         return {
             "switched": True,
+            "note": "membership checked; which team is open is for the product to remember",
             "team_id": team_id,
             "team_name": team["name"],
             "role": membership["role"]

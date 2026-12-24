@@ -1,10 +1,26 @@
 """Webhook Block - Outgoing webhooks"""
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import time
+from typing import Any, Dict
+
+from app.core.kept import kept
 from app.core.universal_base import UniversalBlock
 from app.core.url_guard import UnsafeURLError, validate_public_url
-from typing import Dict, Any, List
-import asyncio
-import hmac
-import hashlib
+
+
+class _Endpoints:
+    """The registered endpoints, held only while they are read or changed: a slow receiver holds up no other call."""
+
+    keeps = ("endpoints",)
+
+    def __init__(self, name: str, config: Any):
+        self.name, self.config = name, config
+        self.endpoints: Dict[str, Dict[str, Any]] = {}
+
 
 class WebhookBlock(UniversalBlock):
     """Outgoing webhooks with retries and signatures"""
@@ -17,29 +33,37 @@ class WebhookBlock(UniversalBlock):
     requires = []
     layer = 5  # Integration layer
     tags = ["webhook", "http", "integration"]
+    description = (
+        "Sends webhooks at once, with retries, to public addresses only. Registered endpoints are kept under DATA_DIR, "
+        "their signing secrets with them. The signature is the HMAC-SHA256 of the body as sent, by the secret of the "
+        "endpoint, of the call, or of the product (config, or WEBHOOK_SECRET); without one nothing is signed. An event "
+        "answers for each endpoint whether it was delivered"
+    )
+    one_call = True
+    call_config_keys = ("timeout", "retries")
     default_config = {
         "timeout": 30,
         "retries": 3,
-        "verify_ssl": True
     }
 
-    def __init__(self, hal_block, config: Dict[str, Any]):
+    def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block, config)
-        self.secret = config.get("secret", "")
-        self.timeout = config.get("timeout", 30)
-        self.max_retries = config.get("max_retries", 3)
-        # Registered webhooks
-        self.endpoints = {}  # name -> {url, events, secret}
+        self.secret = self.config.get("secret") or os.getenv("WEBHOOK_SECRET", "")
+        self._kept = _Endpoints(self.name, self.config)
 
     @property
-    def queue_block(self):
-        # The platform's async_processor block is the closest analogue if
-        # we ever want fire-and-forget delivery; today it stays None and
-        # `_trigger_event` falls through to its synchronous-send branch.
-        return self.get_dep("async_processor")
-        
+    def endpoints(self) -> Dict[str, Dict[str, Any]]:
+        return self._kept.endpoints  # name -> {url, events, secret}
+
+    @property
+    def max_retries(self) -> int:
+        return int(self.config.get("max_retries", self.config.get("retries", 3)))
+
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        input_data, problem = self.input_object(input_data)
+        if problem:
+            return {"error": problem}
+        action = (params or {}).get("action") or input_data.get("action")
         if action == "register":
             return await self._register_webhook(input_data)
         elif action == "send":
@@ -55,17 +79,27 @@ class WebhookBlock(UniversalBlock):
         name = data.get("name")
         url = data.get("url")
         events = data.get("events", ["*"])  # ["user.created", "payment.received"]
-        secret = data.get("secret", self.secret)
-        
-        self.endpoints[name] = {
-            "name": name,
-            "url": url,
-            "events": events,
-            "secret": secret,
-            "created": asyncio.get_event_loop().time()
-        }
-        
+        secret = data.get("secret") or self.secret
+        if not isinstance(name, str) or not name.strip():
+            return {"error": "'name' is required"}
+        if not isinstance(events, list) or not events or not all(isinstance(e, str) and e for e in events):
+            return {"error": "'events' must be a list of event names, or ['*']"}
+        # Whether the address is public is checked at each sending: it can change.
+        if not isinstance(url, str) or not url.lower().startswith(("https://", "http://")):
+            return {"error": "'url' must be an http or https address"}
+
+        async with kept(self._kept):
+            replaced = name in self.endpoints
+            self.endpoints[name] = {
+                "name": name,
+                "url": url,
+                "events": events,
+                "secret": secret,
+                "created": time.time()
+            }
+
         return {
+            **({"replaced": True} if replaced else {}),
             "registered": True,
             "name": name,
             "url": url,
@@ -76,8 +110,8 @@ class WebhookBlock(UniversalBlock):
         """Send webhook to specific URL"""
         url = data.get("url")
         payload = data.get("payload", {})
-        secret = data.get("secret", self.secret)
-        headers = data.get("headers", {})
+        secret = data.get("secret") or self.secret
+        headers = dict(data.get("headers") or {})
 
         # SSRF guard — only POST to a public host (not loopback / internal).
         try:
@@ -85,19 +119,20 @@ class WebhookBlock(UniversalBlock):
         except UnsafeURLError as e:
             return {"error": f"Unsafe webhook URL: {e}", "url": url}
 
-        # Add signature
-        payload_str = str(payload)
-        signature = hmac.new(
-            secret.encode(),
-            payload_str.encode(),
-            hashlib.sha256
-        ).hexdigest()
-        
+        # The signature is over the bytes that are sent, so that the receiver
+        # can check it.
+        try:
+            body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        except (TypeError, ValueError) as e:
+            return {"error": f"the payload is no JSON: {e}", "url": url}
+        for name in [n for n in headers if n.lower() in ("content-type", "x-webhook-signature", "x-webhook-timestamp")]:
+            del headers[name]
         headers.update({
             "Content-Type": "application/json",
-            "X-Webhook-Signature": signature,
-            "X-Webhook-Timestamp": str(int(asyncio.get_event_loop().time()))
+            "X-Webhook-Timestamp": str(int(time.time()))
         })
+        if secret:
+            headers["X-Webhook-Signature"] = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
         
         # Send with retries
         for attempt in range(self.max_retries):
@@ -107,9 +142,9 @@ class WebhookBlock(UniversalBlock):
                 async with aiohttp.ClientSession() as session:
                     async with session.post(
                         url,
-                        json=payload,
+                        data=body,
                         headers=headers,
-                        timeout=self.timeout,
+                        timeout=aiohttp.ClientTimeout(total=float(self.config.get("timeout", 30))),
                         allow_redirects=False,
                     ) as resp:
                         if resp.status < 400:
@@ -146,50 +181,47 @@ class WebhookBlock(UniversalBlock):
         """Trigger event to all registered webhooks"""
         event = data.get("event")  # e.g., "user.created"
         payload = data.get("payload", {})
-        
+        if not isinstance(event, str) or not event.strip():
+            return {"error": "'event' is required"}
+        if not isinstance(payload, dict):
+            return {"error": "'payload' must be an object"}
+
+        async with kept(self._kept):
+            endpoints = [dict(e) for e in self.endpoints.values()]
         results = []
-        
-        for name, endpoint in self.endpoints.items():
+        for endpoint in endpoints:
             # Check if webhook subscribed to this event
             if "*" not in endpoint["events"] and event not in endpoint["events"]:
                 continue
-            
-            # Queue or send directly
-            if self.queue_block:
-                await self.queue_block.execute({
-                    "action": "enqueue",
-                    "job_type": "webhook",
-                    "payload": {
-                        "url": endpoint["url"],
-                        "payload": {**payload, "event": event},
-                        "secret": endpoint["secret"]
-                    }
-                })
-                results.append({"name": name, "status": "queued"})
-            else:
-                result = await self._send_webhook({
-                    "url": endpoint["url"],
-                    "payload": {**payload, "event": event},
-                    "secret": endpoint["secret"]
-                })
-                results.append({"name": name, **result})
-        
+            result = await self._send_webhook({
+                "url": endpoint["url"],
+                "payload": {**payload, "event": event},
+                "secret": endpoint["secret"]
+            })
+            results.append({"name": endpoint["name"], **result})
+
+        failed = [r["name"] for r in results if not r.get("sent")]
         return {
             "event": event,
             "triggered": len(results),
-            "results": results
+            "delivered": len(results) - len(failed),
+            "results": results,
+            **({"error": f"not delivered to {', '.join(failed)}"} if failed else {}),
+            **({"status": "partial"} if failed and len(failed) < len(results) else {}),
         }
-    
+
     async def _list_webhooks(self) -> Dict:
         """List registered webhooks"""
+        async with kept(self._kept):
+            endpoints = [dict(e) for e in self.endpoints.values()]
         return {
             "webhooks": [
                 {"name": w["name"], "url": w["url"], "events": w["events"]}
-                for w in self.endpoints.values()
+                for w in endpoints
             ],
-            "count": len(self.endpoints)
+            "count": len(endpoints)
         }
-    
+
     def health(self) -> Dict:
         h = {"name": self.name, "version": self.version}
         h["endpoints"] = len(self.endpoints)

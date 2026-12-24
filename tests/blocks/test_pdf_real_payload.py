@@ -34,6 +34,12 @@ DRAWING = FIXTURES / "synthetic_tm_detail.pdf"
 _PARSED: dict = {}
 
 
+@pytest.fixture(autouse=True)
+def _the_product_names_its_folder(monkeypatch):
+    """A request's file is opened only in the folder the product names; these files lie in the repository and in tmp_path."""
+    monkeypatch.setattr("app.blocks.pdf.PDFBlock.default_config", {"files_dir": Path(__file__).anchor})
+
+
 async def _drawing_result() -> dict:
     if "value" not in _PARSED:
         _PARSED["value"] = await PDFBlock().process({"file_path": str(DRAWING)}, {})

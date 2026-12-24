@@ -22,10 +22,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Maintenance work orders: create(title, due), list sorted by due date, and complete(id); unknown work-order ids fail.",
+  "description": "Maintenance work orders: create(title, due), list sorted by due date, and complete(id); unknown work-order ids fail. The orders are kept in one file under DATA_DIR; without it the answer says that they are in memory only.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "7d2b1f177b508c571b47d299c1281c4cf123b9edd3b680c230fbe698f6365680",
+    "block.json": "373f5baeeb6f051aa4ca7f51057c6be7eeb4a8224b1fae1fadcf71516a514461",
     "block.py": "b08f889a32de07dd1a484427a1f41e3620a6e43b97ae4077bad45377f8f780de"
   },
   "execution": {
@@ -77,7 +77,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -93,7 +93,7 @@
     }
   ],
   "requires": [],
-  "signature": "vJuAjaNCrRc60vtsP9i8rOAt+bHL4N3QRQ7Hns0dsQWO+czl3OQCNGLmpZB5JV9dGwPGuNMvbvWz5RAH5sX9CA==",
+  "signature": "vzZLUduD8o6BZlq6qMDJLhsthsSn5IGNOAEtsgflW9fPYxWnZVvmn+rJi31uzJTia3X680E7E7wd4eHMv2tUAQ==",
   "tags": [
     "estate",
     "private_estate_operations",

@@ -2,14 +2,16 @@
 
 Pure decision/math block: it owns the escrow lifecycle (hold, fee quote,
 release, partial release, refund, dispute freeze) and the platform fee math.
-It deliberately does NOT re-implement payment capture or settlement: those
-belong to the existing `billing` and `payment_split` blocks, declared in
-`requires` and reached through the assembler's capability proxy.
+It moves no money itself: capture and settlement belong to the `billing` and
+`payment_split` blocks, which the product calls.
 
 Money math is exact (Decimal, ROUND_HALF_UP) and fully deterministic: the
 fee configuration is frozen at hold time, so a later release always pays the
-amount quoted at hold time. Every operation is idempotent by payment_id +
-operation; conflicting repeats are refused, not silently re-applied.
+amount quoted at hold time. The fee rate, the fixed fee and the currency are
+the product's: said beside the input or in the config they are not the
+request's to change, and none of them is assumed. Escrows are kept from call
+to call. A hold repeated alike is the same hold; repeated differently it is
+refused. A partial release that carries a `release_id` is made once.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional
 
+from app.core.product_says import number, terms
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -25,12 +28,17 @@ CENT = Decimal("0.01")
 
 def money(value: Any) -> Decimal:
     """Coerce a money value to Decimal cents with half-up rounding."""
-    if isinstance(value, Decimal):
-        return value.quantize(CENT, rounding=ROUND_HALF_UP)
     try:
-        return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
+        return number(value, "amount").quantize(CENT, rounding=ROUND_HALF_UP)
     except (InvalidOperation, ValueError):
         raise ValueError(f"invalid money value: {value!r}")
+
+
+def _currency(value: Any) -> str:
+    code = str(value).strip().upper()
+    if len(code) != 3 or not code.isalpha():
+        raise ValueError(f"currency must be a three-letter code, not {str(value)[:20]!r}")
+    return code
 
 
 class PaymentEscrowBlock(UniversalBlock):
@@ -41,18 +49,19 @@ class PaymentEscrowBlock(UniversalBlock):
     description = (
         "Deterministic escrow lifecycle for marketplace payments: hold, fee "
         "quote, release, partial release, refund, and dispute freeze, with "
-        "exact Decimal fee math frozen at hold time. Delegates capture and "
-        "settlement to billing/payment_split (declared requires)."
+        "exact Decimal fee math frozen at hold time. The fee rate and the "
+        "currency are the product's, never assumed. Keeps the escrows from "
+        "call to call. It moves no money: capture and settlement are "
+        "billing's and payment_split's."
     )
     layer = 3
     tags = ["domain", "marketplace", "payments", "escrow", "deterministic", "core-spine"]
     requires = ["billing", "payment_split"]
     author = "Cerebrum Team"
-    default_config: Dict[str, Any] = {
-        "platform_fee_rate": "0.15",
-        "platform_fee_fixed": "0.00",
-        "currency": "USD",
-    }
+    #: What the product may set for every call: platform_fee_rate (a fraction: 0.125 is 12.5%), platform_fee_fixed, currency.
+    TERMS = ("platform_fee_rate", "platform_fee_fixed")
+    default_config: Dict[str, Any] = {}
+    keeps = ("escrows", "idempotent")
     ui_schema = {
         "input": {"type": "json"},
         "output": {"type": "json"},
@@ -64,7 +73,7 @@ class PaymentEscrowBlock(UniversalBlock):
         super().__init__(hal_block, config)
         # payment_id -> escrow record
         self.escrows: Dict[str, Dict[str, Any]] = {}
-        # (payment_id, operation, fingerprint) -> prior outcome
+        # (payment_id, release_id) -> the release made under it
         self.idempotent: Dict[str, Dict[str, Any]] = {}
 
     # ------------------------------------------------------------------ api
@@ -72,6 +81,7 @@ class PaymentEscrowBlock(UniversalBlock):
         params = params or {}
         data = input_data if isinstance(input_data, dict) else {}
         merged = {**params, **data}
+        merged["_terms"] = (data, params)
         operation = merged.get("operation") or merged.get("action") or "status"
 
         try:
@@ -112,29 +122,29 @@ class PaymentEscrowBlock(UniversalBlock):
         return None
 
     def _fee_config(self, data: Dict[str, Any]) -> Dict[str, Any]:
-        rate = money(data.get("platform_fee_rate", self.config.get("platform_fee_rate", "0.15")))
-        fixed = money(data.get("platform_fee_fixed", self.config.get("platform_fee_fixed", "0.00")))
-        currency = (data.get("currency") or self.config.get("currency") or "USD").upper()
-        return {"rate": rate, "fixed": fixed, "currency": currency}
+        inside, beside = data["_terms"]
+        said = {**terms(inside, beside, self.config, self.TERMS), **terms(inside, beside, self.config, ("currency",))}
+        missing = [name for name in ("platform_fee_rate", "currency") if said.get(name) is None]
+        if missing:
+            raise ValueError(f"missing_required_input: {', '.join(missing)} (the product's to set; none is assumed)")
+        rate = number(said["platform_fee_rate"], "platform_fee_rate")
+        if not 0 <= rate <= 1:
+            raise ValueError("platform_fee_rate is a fraction from 0 to 1 (0.125 is 12.5%)")
+        fixed = money(said.get("platform_fee_fixed", 0))
+        if fixed < 0:
+            raise ValueError("platform_fee_fixed must not be negative")
+        if fixed and inside.get("platform_fee_fixed") is None and not (beside.get("currency") or self.config.get("currency")):
+            raise ValueError("platform_fee_fixed is an amount: say its currency where you say the fee")
+        return {"rate": rate, "fixed": fixed, "currency": _currency(said["currency"])}
 
     def _fee(self, amount: Decimal, cfg: Dict[str, Any]) -> Dict[str, Any]:
         fee = (amount * cfg["rate"] + cfg["fixed"]).quantize(CENT, rounding=ROUND_HALF_UP)
+        if fee > amount:
+            raise ValueError(f"the fee of {fee} is more than the amount of {amount}")
         return {
             "platform_fee": fee,
             "provider_net": (amount - fee).quantize(CENT, rounding=ROUND_HALF_UP),
         }
-
-    def _dedupe(self, key: str, outcome: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        prior = self.idempotent.get(key)
-        if prior is not None:
-            if prior.get("fingerprint") == outcome.get("fingerprint"):
-                return {**prior, "idempotent": True}
-            return {
-                "status": "error",
-                "error": "conflicting_repeat",
-                "detail": "same operation repeated with different parameters",
-            }
-        return None
 
     # ----------------------------------------------------------- operations
     def _hold(self, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -167,6 +177,7 @@ class PaymentEscrowBlock(UniversalBlock):
             "quote": quote,
             "state": "held",
             "released": Decimal("0.00"),
+            "fee_taken": Decimal("0.00"),
         }
         public = {
             "status": "success",
@@ -175,6 +186,8 @@ class PaymentEscrowBlock(UniversalBlock):
             "state": "held",
             "currency": cfg["currency"],
             "amount": str(amount),
+            "fee_rate": str(cfg["rate"]),
+            "fee_fixed": str(cfg["fixed"]),
             "platform_fee": str(quote["platform_fee"]),
             "provider_net": str(quote["provider_net"]),
         }
@@ -219,6 +232,16 @@ class PaymentEscrowBlock(UniversalBlock):
         record = self.escrows.get(payment_id)
         if record is None:
             return {"status": "error", "error": "payment_not_found", "payment_id": payment_id}
+        currency = record["fee"]["currency"]
+        if data.get("currency") and _currency(data["currency"]) != currency:
+            return {"status": "error", "error": f"currency_mismatch: held in {currency}, asked in {data['currency']}"}
+        key = f"{payment_id}|{data['release_id']}" if data.get("release_id") else None
+        prior = self.idempotent.get(key) if key else None
+        if prior is not None:
+            asked = money(data["amount"]) if partial and data.get("amount") is not None else None
+            if prior["operation"] == ("partial_release" if partial else "release") and asked in (None, Decimal(prior["released_amount"])):
+                return {**prior, "idempotent": True}
+            return {"status": "error", "error": "conflicting_repeat", "detail": "this release_id was used for another release"}
         if record["state"] not in ("held", "partial"):
             return {
                 "status": "error",
@@ -226,6 +249,8 @@ class PaymentEscrowBlock(UniversalBlock):
             }
 
         try:
+            if partial and data.get("amount") is None:
+                return {"status": "error", "error": "missing_required_input: amount"}
             amount = money(data["amount"]) if partial else record["amount"]
         except ValueError as exc:
             return {"status": "error", "error": str(exc), "error_kind": error_kind(exc)}
@@ -242,6 +267,9 @@ class PaymentEscrowBlock(UniversalBlock):
 
         ratio = amount / record["amount"]
         fee_due = (record["quote"]["platform_fee"] * ratio).quantize(CENT, rounding=ROUND_HALF_UP)
+        if amount == remaining:  # the last part takes what is left of the fee, so that the parts add up to the quote
+            fee_due = record["quote"]["platform_fee"] - record["fee_taken"]
+        record["fee_taken"] += fee_due
         net = (amount - fee_due).quantize(CENT, rounding=ROUND_HALF_UP)
         record["released"] = (record["released"] + amount).quantize(CENT, rounding=ROUND_HALF_UP)
         new_state = "released" if record["released"] >= record["amount"] else "partial"
@@ -252,13 +280,14 @@ class PaymentEscrowBlock(UniversalBlock):
             "operation": "partial_release" if partial else "release",
             "payment_id": payment_id,
             "state": new_state,
+            "currency": currency,
             "released_amount": str(amount),
             "platform_fee": str(fee_due),
             "provider_net": str(net),
             "remaining": str((record["amount"] - record["released"]).quantize(CENT)),
         }
-        key = f"{payment_id}|{outcome['operation']}|{amount}"
-        self.idempotent.setdefault(key, {"fingerprint": amount, **outcome})
+        if key:
+            self.idempotent[key] = outcome
         return outcome
 
     def _refund(self, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -269,6 +298,8 @@ class PaymentEscrowBlock(UniversalBlock):
         record = self.escrows.get(payment_id)
         if record is None:
             return {"status": "error", "error": "payment_not_found", "payment_id": payment_id}
+        if record["state"] == "refunded":
+            return {"status": "error", "error": "invalid_transition: already refunded"}
         if record["state"] == "released":
             return {
                 "status": "error",
@@ -276,11 +307,13 @@ class PaymentEscrowBlock(UniversalBlock):
             }
         refundable = (record["amount"] - record["released"]).quantize(CENT, rounding=ROUND_HALF_UP)
         record["state"] = "refunded"
+        record["refunded"] = refundable
         return {
             "status": "success",
             "operation": "refund",
             "payment_id": payment_id,
             "state": "refunded",
+            "currency": record["fee"]["currency"],
             "refunded_amount": str(refundable),
         }
 
@@ -329,6 +362,7 @@ class PaymentEscrowBlock(UniversalBlock):
             "currency": record["fee"]["currency"],
             "amount": str(record["amount"]),
             "released": str(record["released"]),
-            "remaining": str((record["amount"] - record["released"]).quantize(CENT)),
+            "refunded": str(record.get("refunded", Decimal("0.00"))),
+            "remaining": str((record["amount"] - record["released"] - record.get("refunded", Decimal("0.00"))).quantize(CENT)),
             "platform_fee_at_hold": str(record["quote"]["platform_fee"]),
         }

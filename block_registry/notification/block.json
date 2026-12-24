@@ -13,10 +13,10 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "messaging",
-  "description": "Send notifications via Email, Webhook, Slack, or MCP",
+  "description": "Sends a message by email, signed webhook, SMTP or Slack, or to another block (mcp). What cannot be sent goes to an outbox kept in a file under DATA_DIR; nothing sends it later. The channel and the recipient said beside the input hold; which block mcp calls is the product's to say, beside the input or in NOTIFY_MCP_BLOCKS.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "d76196da83fe52d2a8d752adf07fbbeb034463c0a785861a073c60d20621fd8a",
+    "block.json": "e3d9e6bd956fa0b86fe14135e50f4ab3ac024ba234dc52a67b9ec99585855c81",
     "block.py": "54b89f6527312074e29a1c5504bd0a6cc437dabd7f78b437c38baf4896c4fd4e"
   },
   "execution": {
@@ -41,6 +41,23 @@
       "description": "Message",
       "name": "message",
       "required": true,
+      "type": "string"
+    },
+    {
+      "default": "send",
+      "description": "What the block does; one of: send, broadcast, health, outbox; take no input payload: health, outbox",
+      "input_free": [
+        "health",
+        "outbox"
+      ],
+      "name": "action",
+      "options": [
+        "send",
+        "broadcast",
+        "health",
+        "outbox"
+      ],
+      "required": false,
       "type": "string"
     },
     {
@@ -94,23 +111,6 @@
     {
       "description": "Source",
       "name": "source",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "send",
-      "description": "What the block does; one of: send, broadcast, health, outbox; take no input payload: health, outbox",
-      "input_free": [
-        "health",
-        "outbox"
-      ],
-      "name": "action",
-      "options": [
-        "send",
-        "broadcast",
-        "health",
-        "outbox"
-      ],
       "required": false,
       "type": "string"
     }
@@ -205,15 +205,27 @@
       "type": "json"
     },
     {
+      "description": "Shown",
+      "name": "shown",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "Entries",
       "name": "entries",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Outbox Kept",
+      "name": "outbox_kept",
       "required": false,
       "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": true
   },
@@ -265,7 +277,7 @@
     }
   ],
   "requires": [],
-  "signature": "NGBQBxBwEkMk3LI/w5J7k+9MqijSbGQUVlKSO2m2+Rh3jMlp0HodD5PxXLh8kw+lXwMYEZETWFnPXn2gH2LUAw==",
+  "signature": "sANKq0IWNlmKYYBoLq9FAG27lGF4eVogD8rNtX9bJLjlUBHaxrW/SomIeceS9iCRW2EtRbIytqA7EpHZgMbrBA==",
   "tags": [
     "notification",
     "messaging",
@@ -288,6 +300,17 @@
       "label": "Message",
       "name": "message",
       "widget": "text"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "send",
+        "broadcast",
+        "health",
+        "outbox"
+      ],
+      "widget": "select"
     },
     {
       "label": "To",
@@ -333,17 +356,6 @@
       "label": "Source",
       "name": "source",
       "widget": "text"
-    },
-    {
-      "label": "Action",
-      "name": "action",
-      "options": [
-        "send",
-        "broadcast",
-        "health",
-        "outbox"
-      ],
-      "widget": "select"
     }
   ],
   "version": "1.1.0",

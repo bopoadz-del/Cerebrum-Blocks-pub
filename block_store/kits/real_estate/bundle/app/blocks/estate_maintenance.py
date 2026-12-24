@@ -1,6 +1,6 @@
 """Estate block: estate_maintenance.
 
-Maintenance work orders kept in a module-level store:
+Maintenance work orders, kept in one file under DATA_DIR:
 
 - ``create`` (default action): create a work order from ``title`` (required)
   and ``due`` (optional; orders without a due date sort last).
@@ -19,18 +19,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 
 BLOCK_ID = "estate_maintenance"
-
-# Module-level work-order store: order id -> order.
-_orders: Dict[str, Dict[str, Any]] = {}
-
-
-def reset_state() -> None:
-    """Clear stored work orders (tests only)."""
-    _orders.clear()
-
 
 def _envelope(
     status: str,
@@ -49,7 +41,7 @@ def _envelope(
     return out
 
 
-def _create(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _create(_orders: Dict[str, Dict[str, Any]], payload: Dict[str, Any]) -> Dict[str, Any]:
     title = payload.get("title")
     if title is None or str(title).strip() == "":
         return _envelope(
@@ -57,6 +49,8 @@ def _create(payload: Dict[str, Any]) -> Dict[str, Any]:
             detail={"missing": "title"},
         )
     due = payload.get("due")
+    if due is not None and not isinstance(due, str):
+        return _envelope("error", error="due must be a date as text, such as 2026-10-01")
     order_id = str(payload.get("id") or uuid.uuid4().hex[:12])
     if order_id in _orders:
         return _envelope(
@@ -74,7 +68,7 @@ def _create(payload: Dict[str, Any]) -> Dict[str, Any]:
     return _envelope("ok", order)
 
 
-def _list() -> Dict[str, Any]:
+def _list(_orders: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     orders = sorted(
         _orders.values(),
         key=lambda o: (
@@ -83,10 +77,10 @@ def _list() -> Dict[str, Any]:
             o.get("created_at") or "",
         ),
     )
-    return _envelope("ok", {"orders": list(orders)})
+    return _envelope("ok", {"orders": list(orders), "count": len(orders)})
 
 
-def _complete(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _complete(_orders: Dict[str, Dict[str, Any]], payload: Dict[str, Any]) -> Dict[str, Any]:
     order_id = str(payload.get("id") or "").strip()
     if not order_id:
         return _envelope(
@@ -112,13 +106,19 @@ class EstateMaintenanceBlock(UniversalBlock):
     version = "1.0.0"
     description = (
         "Maintenance work orders: create(title, due), list sorted by due date, "
-        "and complete(id); unknown work-order ids fail."
+        "and complete(id); unknown work-order ids fail. The orders are kept in one "
+        "file under DATA_DIR; without it the answer says that they are in memory only."
     )
     layer = 3
     tags = ["estate", "private_estate_operations", "steward"]
     requires = []
 
     default_config = {}
+    keeps = ("orders",)
+
+    def __init__(self, hal_block=None, config: Dict = None):
+        super().__init__(hal_block, config)
+        self.orders: Dict[str, Dict[str, Any]] = {}  # order id -> order
 
     ui_schema = {
         "input": {
@@ -145,18 +145,17 @@ class EstateMaintenanceBlock(UniversalBlock):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Execute the estate_maintenance block."""
-        params = params or {}
-        payload = input_data if input_data is not None else params
-        if not isinstance(payload, dict):
-            payload = {"title": str(payload)}
+        if input_data is not None and not isinstance(input_data, dict):
+            input_data = {"title": str(input_data)}
+        payload = one_call(input_data, params)
         action = str(payload.get("action", "create")).lower()
         try:
             if action in ("create", "new"):
-                return _create(payload)
+                return _create(self.orders, payload)
             if action in ("list", "all"):
-                return _list()
+                return _list(self.orders)
             if action in ("complete", "close", "finish"):
-                return _complete(payload)
+                return _complete(self.orders, payload)
             return _envelope(
                 "error", error=f"unknown action: {action}",
                 detail={"action": action, "known": ["create", "list", "complete"]},
@@ -164,11 +163,13 @@ class EstateMaintenanceBlock(UniversalBlock):
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
-    async def execute(self, input_data: Any, params: Dict = None) -> Dict:
-        """Return the standardized ``ok``/``error`` envelope unchanged.
-
-        The estate blocks commit to the consumer contract directly
-        (``{"block_id", "status": "ok"|"error", "result", "error", "detail"}``),
-        so the base-class ``success``/``error`` remapping must not apply.
-        """
-        return await self.process(input_data, params)
+    async def execute(self, input_data, params=None):
+        """This block's own envelope, with the shared base, and what it keeps, around the call."""
+        answer = (await super().execute(input_data, params))["result"]
+        if isinstance(answer, dict) and "block_id" in answer:
+            note = answer.pop("kept", None)
+            if note and isinstance(answer.get("result"), dict):
+                answer["result"] = {**answer["result"], "kept": note}
+            return answer
+        why = answer if isinstance(answer, dict) else {}
+        return _envelope("error", error=str(why.get("error") or "the call failed"), detail={"kind": why.get("error_kind")})

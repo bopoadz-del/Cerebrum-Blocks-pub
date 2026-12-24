@@ -9,6 +9,7 @@ import httpx
 
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
+from app.core.one_call import one_call
 
 _TIMEOUT = 20.0
 _SERPER_URL = "https://google.serper.dev/search"
@@ -84,21 +85,18 @@ class SearchBlock(UniversalBlock):
         "quick_actions": [{"icon": "🔍", "label": "Search", "prompt": "Search for"}],
     }
 
+    MOST = 20
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        query = ""
-        if isinstance(input_data, str):
-            query = input_data
-        elif isinstance(input_data, dict):
-            query = (input_data.get("query") or input_data.get("text") or
-                     input_data.get("input") or params.get("query", ""))
-        else:
-            query = params.get("query", "")
-
-        num = min(int(params.get("num_results", 10)), 20)
-
-        if not query or not query.strip():
+        inside = input_data if isinstance(input_data, dict) else {"query": input_data} if isinstance(input_data, str) and input_data.strip() else {}
+        said = one_call(inside, params, same=(("query", "text", "input"),))
+        query = said.get("query")
+        if not isinstance(query, str) or not query.strip():
             return {"status": "error", "error": "Query is required"}
+        num = said.get("num_results", 10)
+        if isinstance(num, bool) or not isinstance(num, int) or not 1 <= num <= self.MOST:
+            return {"status": "error", "error": f"num_results must be a whole number from 1 to {self.MOST}"}
 
         serper_key = os.getenv("SERPER_API_KEY", "")
 
@@ -136,6 +134,7 @@ class SearchBlock(UniversalBlock):
                 "query": query,
                 "results": results,
                 "total": len(results),
+                "asked": num,
                 "provider": provider,
             }
 

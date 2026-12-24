@@ -1,7 +1,10 @@
-"""Discovery Block - AI-powered block recommendation engine
+"""Discovery Block - suggests blocks out of an index of block profiles
 
-Suggests blocks based on user's current stack and goals.
-Uses vector similarity and usage patterns for recommendations.
+It knows the blocks that were given to it with ``index_block``; the shared base
+keeps them in one file (``store_path`` or DATA_DIR), without either in memory
+only. A block is matched by the words of its profile, or by meaning where a
+vector block is wired; the answer says which. Ratings and installs are the
+product's figures: where it gave none, there are none.
 """
 
 from app.core.universal_base import UniversalBlock
@@ -23,16 +26,18 @@ class BlockProfile:
     requires: List[str]
     complements: List[str]  # Blocks that work well with this
     use_cases: List[str]    # Text descriptions of use cases
-    popularity_score: float
-    avg_rating: float
-    install_count: int
+    popularity_score: Optional[float] = None
+    avg_rating: Optional[float] = None
+    install_count: Optional[int] = None
 
 
 class DiscoveryBlock(UniversalBlock):
     """
-    AI-powered block recommendation engine.
-    Suggests blocks based on user's current stack and goals.
+    Suggests blocks for a stack and a goal, out of the profiles it was given.
     """
+    keeps = ("block_profiles",)
+    one_call = True
+    call_config_keys = ("max_suggestions", "boost_popular", "boost_rated", "include_installed")
     name = "discovery"
     version = "1.0.0"
     requires = ["vector", "analytics"]
@@ -40,9 +45,7 @@ class DiscoveryBlock(UniversalBlock):
     tags = ["store", "ai", "recommendation", "discovery"]
     
     default_config = {
-        "recommendation_model": "embedding_similarity",  # or "collaborative", "hybrid"
         "max_suggestions": 5,
-        "min_similarity_score": 0.6,
         "boost_popular": True,
         "boost_rated": True,
         "include_installed": False
@@ -90,7 +93,6 @@ class DiscoveryBlock(UniversalBlock):
     async def _legacy_initialize(self) -> bool:
         """Initialize discovery engine"""
         print("🔍 Discovery Block initializing...")
-        print(f"   Model: {self.config['recommendation_model']}")
         print(f"   Max suggestions: {self.config['max_suggestions']}")
         
         # Index built-in blocks
@@ -133,7 +135,9 @@ class DiscoveryBlock(UniversalBlock):
         }
         
         if action in actions:
-            return await actions[action](input_data)
+            if action != "index_block" and not self.block_profiles:
+                return {"error": "no block is in the index: give the profiles with index_block first"}
+            return await actions[action](input_data if isinstance(input_data, dict) else {})
             
         return {"error": f"Unknown action: {action}", "available": list(actions.keys())}
         
@@ -149,9 +153,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=[],
                 complements=["memory", "vector", "webhook"],
                 use_cases=["customer support", "content generation", "coding assistant"],
-                popularity_score=0.95,
-                avg_rating=4.5,
-                install_count=10000
             ),
             BlockProfile(
                 block_id="pdf",
@@ -162,9 +163,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=[],
                 complements=["ocr", "chat", "storage"],
                 use_cases=["document analysis", "invoice processing", "form extraction"],
-                popularity_score=0.88,
-                avg_rating=4.3,
-                install_count=7500
             ),
             BlockProfile(
                 block_id="vector",
@@ -175,9 +173,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=[],
                 complements=["chat", "memory", "discovery"],
                 use_cases=["semantic search", "knowledge base", "recommendations"],
-                popularity_score=0.82,
-                avg_rating=4.4,
-                install_count=6000
             ),
             BlockProfile(
                 block_id="storage",
@@ -188,9 +183,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=[],
                 complements=["pdf", "image", "ocr"],
                 use_cases=["file uploads", "document storage", "backups"],
-                popularity_score=0.90,
-                avg_rating=4.2,
-                install_count=8500
             ),
             BlockProfile(
                 block_id="webhook",
@@ -201,9 +193,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=[],
                 complements=["workflow", "chat", "notification"],
                 use_cases=["notifications", "external integrations", "event handling"],
-                popularity_score=0.85,
-                avg_rating=4.1,
-                install_count=7000
             ),
             BlockProfile(
                 block_id="workflow",
@@ -214,9 +203,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=[],
                 complements=["webhook", "chat", "database"],
                 use_cases=["automated pipelines", "business processes", "scheduled tasks"],
-                popularity_score=0.78,
-                avg_rating=4.0,
-                install_count=5500
             ),
             BlockProfile(
                 block_id="database",
@@ -227,9 +213,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=[],
                 complements=["auth", "billing", "analytics"],
                 use_cases=["user data", "transactions", "metadata storage"],
-                popularity_score=0.92,
-                avg_rating=4.3,
-                install_count=9000
             ),
             BlockProfile(
                 block_id="auth",
@@ -240,9 +223,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=[],
                 complements=["database", "team", "billing"],
                 use_cases=["user login", "api keys", "oauth integration"],
-                popularity_score=0.93,
-                avg_rating=4.4,
-                install_count=9500
             ),
             BlockProfile(
                 block_id="analytics",
@@ -253,9 +233,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=["database"],
                 complements=["monitoring", "dashboard", "billing"],
                 use_cases=["usage tracking", "performance metrics", "cost analysis"],
-                popularity_score=0.75,
-                avg_rating=4.2,
-                install_count=5000
             ),
             BlockProfile(
                 block_id="sandbox",
@@ -266,9 +243,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=[],
                 complements=["code", "validation", "secrets"],
                 use_cases=["safe code execution", "testing", "validation"],
-                popularity_score=0.70,
-                avg_rating=4.0,
-                install_count=4000
             ),
             BlockProfile(
                 block_id="dashboard",
@@ -279,9 +253,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=["config", "memory"],
                 complements=["analytics", "monitoring", "container"],
                 use_cases=["admin panels", "metrics display", "status pages"],
-                popularity_score=0.80,
-                avg_rating=4.3,
-                install_count=6200
             ),
             BlockProfile(
                 block_id="secrets",
@@ -292,9 +263,6 @@ class DiscoveryBlock(UniversalBlock):
                 requires=[],
                 complements=["auth", "sandbox", "database"],
                 use_cases=["api keys", "passwords", "certificates"],
-                popularity_score=0.85,
-                avg_rating=4.5,
-                install_count=7000
             )
         ]
         
@@ -339,9 +307,7 @@ class DiscoveryBlock(UniversalBlock):
                 if installed in profile.complements:
                     score += 0.3
                     reasons.append(f"Complements {installed}")
-                if block_id in self.block_profiles.get(installed, BlockProfile(
-                    "", "", "", [], 0, [], [], [], 0, 0, 0
-                )).complements:
+                if installed in self.block_profiles and block_id in self.block_profiles[installed].complements:
                     score += 0.2
                     reasons.append(f"{installed} works well with this")
                     
@@ -363,11 +329,11 @@ class DiscoveryBlock(UniversalBlock):
                             reasons.append(f"Matches goal: {use_case}")
                         
             # 3. Popularity boost
-            if self.config["boost_popular"]:
+            if self.config.get("boost_popular") and profile.popularity_score is not None:
                 score += profile.popularity_score * 0.1
                 
             # 4. Rating boost
-            if self.config["boost_rated"]:
+            if self.config.get("boost_rated") and profile.avg_rating is not None:
                 score += (profile.avg_rating / 5.0) * 0.1
                 
             # 5. Layer preference (prefer same layer blocks)
@@ -379,7 +345,7 @@ class DiscoveryBlock(UniversalBlock):
                 if current_layers and profile.layer in current_layers:
                     score += 0.1
                     
-            if score > 0:
+            if reasons:  # popular alone is no reason: it has nothing to do with this goal or stack
                 scores[block_id] = {
                     "score": min(score, 1.0),
                     "profile": profile,
@@ -412,7 +378,7 @@ class DiscoveryBlock(UniversalBlock):
                 "current_stack": current_stack,
                 "goal": goal
             },
-            "model": self.config["recommendation_model"],
+            "matched": len(sorted_blocks),
             "goal_match": "vector" if goal_vector_scores else "keyword",
         }
         
@@ -547,13 +513,17 @@ class DiscoveryBlock(UniversalBlock):
         }
         
     async def _trending_blocks(self, data: Dict) -> Dict:
-        """Get trending/popular blocks"""
+        """Blocks by the popularity and rating the product gave them"""
         category = data.get("category")  # Optional filter
         limit = data.get("limit", 10)
         
         blocks = []
+        without = []
         for block_id, profile in self.block_profiles.items():
             if category and category not in profile.tags:
+                continue
+            if profile.popularity_score is None or profile.avg_rating is None:
+                without.append(block_id)
                 continue
                 
             # Trending score combines popularity and rating
@@ -576,6 +546,8 @@ class DiscoveryBlock(UniversalBlock):
         
         return {
             "trending": blocks[:limit],
+            "count_of_all": len(blocks),
+            "without_figures": without,
             "category": category or "all"
         }
         
@@ -618,8 +590,10 @@ class DiscoveryBlock(UniversalBlock):
         
     async def _index_block(self, data: Dict) -> Dict:
         """Index a new block for discovery"""
-        profile_data = data.get("profile", {})
-        
+        profile_data = data.get("profile")
+        if not isinstance(profile_data, dict) or not all(isinstance(profile_data.get(k), str) and profile_data[k].strip() for k in ("block_id", "name")):
+            return {"error": "profile required: an object with at least block_id and name"}
+
         profile = BlockProfile(
             block_id=profile_data.get("block_id"),
             name=profile_data.get("name"),
@@ -629,9 +603,9 @@ class DiscoveryBlock(UniversalBlock):
             requires=profile_data.get("requires", []),
             complements=profile_data.get("complements", []),
             use_cases=profile_data.get("use_cases", []),
-            popularity_score=profile_data.get("popularity_score", 0.5),
-            avg_rating=profile_data.get("avg_rating", 4.0),
-            install_count=profile_data.get("install_count", 0)
+            popularity_score=profile_data.get("popularity_score"),
+            avg_rating=profile_data.get("avg_rating"),
+            install_count=profile_data.get("install_count")
         )
         
         self.block_profiles[profile.block_id] = profile
@@ -708,6 +682,8 @@ class DiscoveryBlock(UniversalBlock):
                 "current_stack": [],
                 "goal": use_case
             })
+            if rec_result.get("error"):
+                return rec_result
             selected_stack = [r["block_id"] for r in rec_result.get("recommendations", [])[:5]]
             
         # Filter by budget
@@ -736,6 +712,7 @@ class DiscoveryBlock(UniversalBlock):
             "use_case": use_case,
             "budget": budget,
             "recommended_stack": stack_details,
+            "not_in_the_index": [b for b in selected_stack if b not in self.block_profiles],
             "estimated_complexity": self._estimate_complexity(selected_stack),
             "template_matched": bool(any(t in use_case_lower for t in stack_templates))
         }
@@ -766,5 +743,4 @@ class DiscoveryBlock(UniversalBlock):
             getattr(self, "usage_patterns_source", None)
             or "not loaded: no analytics source is implemented"
         )
-        h["model"] = self.config["recommendation_model"]
         return h

@@ -17,17 +17,116 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real: EPC piping digital-thread core ported from <private-repo> src/<private-repo>/{graph,routing,tables,clash,schedule_4d,generators,cascade,maturity,pcf_reader,pcf_strict,models}.py + exporters/. Topology graph, A* routing with obstacle avoidance, pipe tables (ASME B36.10-style), capsule/AABB/cylinder clash checking (Ericson 5.1.9), 4D co-activity/look-ahead, PCF/GA generation, change cascade (dirty-set) and maturity assessment. DEXPI ingestion stays with the dexpi_ingest block; agent/API layers not ported.",
+  "description": "real: EPC piping digital-thread core ported from <private-repo> src/<private-repo>/{graph,routing,tables,clash,schedule_4d,generators,cascade,maturity,pcf_reader,pcf_strict,models}.py + exporters/. Topology graph, A* routing with obstacle avoidance, pipe tables, capsule/AABB/cylinder clash checking (Ericson \u00a75.1.9), 4D co-activity/look-ahead, PCF/GA generation, change cascade (dirty-set) and maturity assessment. DEXPI ingestion stays with the dexpi_ingest block; agent/API layers (agent_tools/cli/server/mcp_server) are not ported.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "523c319d87fa05f6d2cc35b068cd9d7bf10f78a910770895e8ee885c8affab42",
+    "block.json": "8f48b5617cf500803dbf3b6190db55d8b92d2b4be89b9931acf8b031b651d1b0",
     "block.py": "e87332995cb08b30afcb12666a1509587a1aba4d91ccb3c037844c4056e57961"
   },
   "id": "piping_digital_thread",
   "inputs": [
     {
-      "description": "action + graph spec",
-      "name": "input",
+      "default": "summary",
+      "description": "What the block does; one of: build_graph, summary, route_astar, clash_check, clash_report, tables, pcf_text, schedule4d, maturity, cascade",
+      "name": "action",
+      "options": [
+        "build_graph",
+        "summary",
+        "route_astar",
+        "clash_check",
+        "clash_report",
+        "tables",
+        "pcf_text",
+        "schedule4d",
+        "maturity",
+        "cascade"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The plant: pipelines, equipment, nozzles, from_tos, ...",
+      "name": "graph",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "tables: which",
+      "name": "fn",
+      "options": [
+        "od_mm",
+        "wall_thickness_mm",
+        "mass_per_m",
+        "support_span_m",
+        "hydrotest_pressure_barg",
+        "flange_bolts",
+        "all"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "tables",
+      "name": "nominal_bore",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "tables: pipe schedule, 40 when left out; the answer says which was used",
+      "name": "schedule",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "tables: 150 when left out; the answer says so",
+      "name": "flange_class",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "tables",
+      "name": "design_pressure_barg",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "pcf_text",
+      "name": "line_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "clash_check",
+      "name": "routes",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "clash_check: metres, 0.025 when left out",
+      "name": "clearance",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "schedule4d",
+      "name": "activities",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "schedule4d",
+      "name": "mode",
+      "options": [
+        "co_activity",
+        "look_ahead"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "cascade: {entity_type, entity_id, action?}",
+      "name": "change",
+      "required": false,
       "type": "json"
     }
   ],
@@ -55,7 +154,7 @@
     }
   ],
   "requires": [],
-  "signature": "/CSMT6golc6m61XhYM3FyRwrCRHjllW/+VF7ZGuMKGjDBZC0HcFOFads7dNA4xeaVzVP6/5ogZclZqTxZ9h7Cg==",
+  "signature": "qyR2wCk0fSn4zzVmpRS0XC5uqbLa/1WIb5KIOKbXaoesima9BZvVWhETsscQwnrv6Co2Gr7gOs+F1CMOu/D6BA==",
   "tags": [
     "epc",
     "piping",

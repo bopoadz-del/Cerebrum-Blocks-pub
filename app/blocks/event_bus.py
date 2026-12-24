@@ -1,7 +1,15 @@
-"""Event Bus Block - Request/Response messaging between blocks"""
+"""Event Bus Block - Request/Response messaging between blocks
+
+A subscriber is a Python function, and a function is in no file: a subscription lives in this bus object, in this program.
+The adapter's run() keeps one bus for the program, so what one call subscribes the next one reaches. Another program, or
+this one after a restart, has no subscribers; each publish says how many it reached. An event that reached nobody is not
+delivered later.
+"""
 
 import asyncio
+import inspect
 import logging
+import time
 import uuid
 from typing import Any, Dict, Optional
 from app.core.universal_base import UniversalBlock
@@ -14,7 +22,10 @@ class EventBusBlock(UniversalBlock):
 
     name = "event_bus"
     version = "1.0.0"
-    description = "Event bus for synchronous and asynchronous block communication"
+    description = (
+        "Event bus inside one program: publish to functions that subscribed in it, request and response with a timeout. "
+        "Subscriptions are in memory and end with the program; an event nobody hears is not kept for later."
+    )
     layer = 5
     tags = ["interface", "messaging", "events", "core"]
     requires = []
@@ -133,7 +144,7 @@ class EventBusBlock(UniversalBlock):
             "topic": topic,
             "correlation_id": cid,
             "payload": payload,
-            "timestamp": asyncio.get_event_loop().time()
+            "timestamp": time.time()
         }
         self._event_history.append(event)
         if len(self._event_history) > self.config.get("max_pending", 1000):
@@ -145,18 +156,10 @@ class EventBusBlock(UniversalBlock):
             if sub_topic.endswith("*") and topic.startswith(sub_topic[:-1]):
                 handlers.extend(sub_handlers)
 
-        delivered = 0
-        failed = 0
-        for handler in handlers:
-            try:
-                if asyncio.iscoroutinefunction(handler):
-                    asyncio.create_task(handler(event))
-                else:
-                    handler(event)
-                delivered += 1
-            except Exception:
-                failed += 1
-                logger.exception("event_bus: handler raised on topic=%s", topic)
+        # Delivered: the handler took it and ended without an error, an async one too.
+        taken = await asyncio.gather(*(self._hand(handler, event) for handler in handlers))
+        delivered = sum(taken)
+        failed = len(taken) - delivered
 
         return {
             "status": "success",
@@ -166,6 +169,17 @@ class EventBusBlock(UniversalBlock):
             "delivered": delivered,
             "handler_errors": failed,
         }
+
+    @staticmethod
+    async def _hand(handler: Any, event: Dict) -> bool:
+        try:
+            out = handler(event)
+            if inspect.isawaitable(out):
+                await out
+            return True
+        except Exception:
+            logger.exception("event_bus: handler raised on topic=%s", event["topic"])
+            return False
 
     async def _subscribe(self, input_data: Dict, params: Dict) -> Dict:
         topic = self._field("topic", input_data, params)
@@ -185,7 +199,8 @@ class EventBusBlock(UniversalBlock):
             "status": "success",
             "subscribed": True,
             "topic": topic,
-            "total_subscribers": len(self._subscribers[topic])
+            "total_subscribers": len(self._subscribers[topic]),
+            "lives": "in this bus, in this program: not kept over a restart, not known to another program",
         }
 
     async def _request(self, input_data: Dict, params: Dict) -> Dict:
@@ -204,39 +219,34 @@ class EventBusBlock(UniversalBlock):
         future = asyncio.get_event_loop().create_future()
         self._pending[correlation_id] = future
 
-        published = await self._publish({}, {
-            "topic": f"request.{target_block}",
-            "payload": {
-                "from": self.name,
-                "cid": correlation_id,
-                "payload": payload
-            },
-            "correlation_id": correlation_id
-        })
-        if published.get("delivered", 0) == 0:
-            # Nobody is listening: waiting out the timeout would only delay
-            # the same answer.
-            self._pending.pop(correlation_id, None)
-            return self._refuse(
-                f"no responder subscribed to request.{target_block}",
-                correlation_id=correlation_id,
-            )
+        async def ask() -> Dict:
+            published = await self._publish({}, {
+                "topic": f"request.{target_block}",
+                "payload": {
+                    "from": self.name,
+                    "cid": correlation_id,
+                    "payload": payload
+                },
+                "correlation_id": correlation_id
+            })
+            if published.get("delivered", 0) == 0:
+                # Nobody is listening: waiting out the timeout would only delay
+                # the same answer.
+                why = "every responder failed on" if published.get("handler_errors") else "no responder subscribed to"
+                return self._refuse(f"{why} request.{target_block}", correlation_id=correlation_id)
+            return {"status": "success", "correlation_id": correlation_id, "response": await future}
 
         try:
-            response = await asyncio.wait_for(future, timeout=timeout)
-            return {
-                "status": "success",
-                "correlation_id": correlation_id,
-                "response": response
-            }
+            return await asyncio.wait_for(ask(), timeout=timeout)
         except asyncio.TimeoutError:
-            self._pending.pop(correlation_id, None)
             return {
                 "status": "error",
                 "error": "timeout",
                 "correlation_id": correlation_id,
                 "timeout_after": timeout
             }
+        finally:
+            self._pending.pop(correlation_id, None)
 
     async def _respond(self, input_data: Dict, params: Dict) -> Dict:
         correlation_id = self._field("correlation_id", input_data, params) \

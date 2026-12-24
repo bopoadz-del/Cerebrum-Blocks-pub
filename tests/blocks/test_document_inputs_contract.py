@@ -11,6 +11,8 @@ when no detector was installed.
 import io
 import zipfile
 
+from pathlib import Path
+
 import pytest
 from PIL import Image
 
@@ -18,6 +20,13 @@ from app.blocks.image import ImageBlock
 from app.blocks.ocr import OCRBlock
 from app.blocks.pdf import PDFBlock
 from tests.blocks.test_marker import _pdf
+
+
+@pytest.fixture(autouse=True)
+def _the_product_names_its_folder(monkeypatch):
+    """A request's file is opened only in the folder the product names; these files lie in the repository and in tmp_path."""
+    monkeypatch.setattr("app.blocks.pdf.PDFBlock.default_config", {"files_dir": Path(__file__).anchor})
+    monkeypatch.setattr("app.blocks.image.ImageBlock.default_config", {"files_dir": Path(__file__).anchor})
 
 
 @pytest.fixture

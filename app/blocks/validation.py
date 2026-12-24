@@ -18,13 +18,18 @@ Two responsibilities live here:
    Drive it via `process({"action": "validate_pipeline", "item": ...})`.
 """
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 import ast
+import importlib.util
+import logging
 import math
 import re
 
+
+logger = logging.getLogger(__name__)
 
 # Status ordering — used to bubble up the worst stage status for a pipeline run.
 _STATUS_RANK = {"ok": 0, "skipped": 0, "warn": 1, "fail": 2}
@@ -40,6 +45,11 @@ class ValidationBlock(UniversalBlock):
     Automated testing and security scanning for submitted blocks.
     Gatekeeper for Block Store quality.
     """
+    description = (
+        "Two things. validate_pipeline looks at one data item in five stages and names those that had nothing to compare with. The others look at the source of a block "
+        "as text, never running it: syntax, structure, dangerous patterns, quality, imports. Results and certifications are kept in one file under DATA_DIR. A block is "
+        "certified only when every check passes. No tests are run and no speed is measured here; asked for that, the block refuses."
+    )
     name = "validation"
     version = "1.1.0"
     requires = ["sandbox", "database"]
@@ -47,19 +57,19 @@ class ValidationBlock(UniversalBlock):
     tags = ["store", "security", "quality", "ci", "testing", "pipeline"]
     
     default_config = {
-        "security_checks": ["network", "filesystem", "memory", "imports"],
-        "performance_threshold_ms": 500,
-        "required_tests": ["unit", "integration"],
-        "min_test_coverage": 70,
-        "max_complexity": 15,  # Cyclomatic complexity
         "forbidden_imports": ["os.system", "subprocess", "eval", "exec"],
         "auto_certify_threshold": 0.9  # Score needed for auto-certification
     }
+    #: Settings the product may give for one call, beside the input.
+    call_config_keys = tuple(default_config)
+    keeps = ("validation_results", "certified_blocks")
+    ACTIONS = ("validate_pipeline", "validate_block", "security_scan", "performance_test", "certify", "get_validation", "run_tests",
+               "check_code_quality", "validate_dependencies", "generate_test_template", "revoke_certification")
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'Pipeline definition to validate', 'multiline': True},
         'output': {'type': 'json', 'fields': [{'name': 'result', 'type': 'json', 'label': 'Result'}]},
-        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['validate_pipeline'], 'default': 'validate_pipeline'}],
+        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': list(ACTIONS)}],
         'quick_actions': [],
     }
     
@@ -80,23 +90,19 @@ class ValidationBlock(UniversalBlock):
         self.validation_results: Dict[str, Dict] = {}  # block_id -> latest result
         self.certified_blocks: set = set()
         self.test_templates: Dict[str, str] = {}  # Test code templates
+        self._load_test_templates()
         
     async def _legacy_initialize(self) -> bool:
         """Initialize validation system"""
         print("✅ Validation Block initializing...")
-        print(f"   Security checks: {self.config['security_checks']}")
-        print(f"   Performance threshold: {self.config['performance_threshold_ms']}ms")
-        print(f"   Min coverage: {self.config['min_test_coverage']}%")
-        
-        # Load test templates
-        self._load_test_templates()
-        
         self.initialized = True
         return True
         
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute validation actions"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        beside = params or {}
+        whole = one_call(input_data, beside) if input_data is None or isinstance(input_data, dict) else dict(beside)
+        action = whole.get("action")
         
         actions = {
             "validate_block": self._validate_block,
@@ -115,14 +121,14 @@ class ValidationBlock(UniversalBlock):
             # New action: 5-stage data-validation pipeline. Reads the
             # `item` payload + `context` map from input_data, plus
             # `params.fail_fast` for stop-on-first-failure semantics.
-            data = input_data if isinstance(input_data, dict) else {}
-            item = data.get("item", data)
-            context = data.get("context", {})
-            fail_fast = bool((params or {}).get("fail_fast", True))
-            return self.validate_pipeline(item, context, fail_fast=fail_fast)
+            item = whole.get("item", {k: v for k, v in whole.items() if k not in ("action", "context", "fail_fast")})
+            return self.validate_pipeline(item, whole.get("context", {}), fail_fast=bool(whole.get("fail_fast", True)))
 
         if action in actions:
-            return await actions[action](input_data)
+            for name in self.call_config_keys:
+                if name in whole and beside.get(name) is None:
+                    return {"error": f"{name} is said only in the input; it is the product's to say, beside it"}
+            return await actions[action](whole)
 
         return {"error": f"Unknown action: {action}", "available": list(actions.keys()) + ["validate_pipeline"]}
         
@@ -234,6 +240,8 @@ class ValidationBlock(UniversalBlock):
             "status": aggregate,
             "stages": stages,
             "fail_fast_stage": fail_fast_stage,
+            # An "ok" says nothing about these: they had nothing to compare with, or came after the failure.
+            "not_checked": [s["stage"] for s in stages if s["status"] == "skipped"],
         }
 
     # ── individual stage implementations ──────────────────────────────
@@ -465,7 +473,10 @@ class ValidationBlock(UniversalBlock):
 
         budget = ctx.get("budget")
         cost = item.get("cost")
-        if budget is not None and cost is not None:
+        unlike = item.get("currency"), ctx.get("currency")
+        if budget is not None and cost is not None and None not in unlike and str(unlike[0]).upper() != str(unlike[1]).upper():
+            issues.append(f"cost is in {unlike[0]} and the budget in {unlike[1]}: they are not compared")
+        elif budget is not None and cost is not None:
             try:
                 if float(cost) > float(budget):
                     issues.append(f"cost {cost} exceeds budget envelope {budget}")
@@ -503,12 +514,9 @@ class ValidationBlock(UniversalBlock):
             return attr
         # 2. Wired dep via UniversalBlock.wire()
         if hasattr(self, "get_dep"):
-            try:
-                dep = self.get_dep("historical_benchmark")
-                if dep is not None:
-                    return dep
-            except Exception:
-                pass
+            dep = self.get_dep("historical_benchmark")
+            if dep is not None:
+                return dep
         return None
 
     @staticmethod
@@ -533,8 +541,8 @@ class ValidationBlock(UniversalBlock):
                     out = fn(item_type)
                     if isinstance(out, dict) and "mean" in out:
                         return out
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("validation: the benchmark's %s failed: %s", getter, exc)
 
         stats_attr = getattr(bench, "stats", None)
         if isinstance(stats_attr, dict):
@@ -548,40 +556,27 @@ class ValidationBlock(UniversalBlock):
         """Load boilerplate test templates"""
         self.test_templates = {
             "block_test": '''
-import pytest
-# (legacy import removed)
+import asyncio
 
-@pytest.fixture
-def block():
-    return {BlockClass}(hal_block=None, config={})
+from app.blocks.{block_name} import {BlockClass}
 
-@pytest.mark.asyncio
-async def test_initialize(block):
-    result = await block.initialize()
-    assert result is True
-    assert block.initialized is True
 
-@pytest.mark.asyncio
-async def test_health(block):
-    await block.initialize()
-    health = block.health()
-    assert "healthy" in health
+def test_a_call_that_says_nothing_is_no_success():
+    assert asyncio.run({BlockClass}().execute({}, {}))["status"] == "error"
 ''',
             "integration_test": '''
-import pytest
-# (legacy import removed)
+import asyncio
 
-@pytest.mark.asyncio
-async def test_execute_flow():
-    block = {BlockClass}(hal_block=None, config={})
-    await block.initialize()
-    
-    # Test basic execution
-    result = await block.execute({{"action": "test"}})
-    assert "error" not in result or result.get("status") == "ok"
+from app.blocks import get_block
+
+
+def test_the_block_answers_in_its_envelope():
+    block = get_block("{block_name}")()
+    answer = asyncio.run(block.execute({}, {}))
+    assert {"block", "status", "result"} <= set(answer)
 '''
         }
-        
+
     async def _validate_block(self, data: Dict) -> Dict:
         """Full validation pipeline for a block"""
         block_id = data.get("block_id")
@@ -591,8 +586,6 @@ async def test_execute_flow():
         if not block_id or not block_code:
             return {"error": "block_id and code required"}
             
-        print(f"   🔍 Validating {block_id}...")
-        
         results = {
             "block_id": block_id,
             "started_at": datetime.utcnow().isoformat(),
@@ -621,17 +614,18 @@ async def test_execute_flow():
         overall_score = sum(scores) / len(scores) if scores else 0
         
         results["overall_score"] = round(overall_score, 2)
-        results["passed"] = overall_score >= self.config["auto_certify_threshold"]
+        # A good average does not make up for a check that failed.
+        results["passed"] = overall_score >= self.config["auto_certify_threshold"] and all(c.get("passed") for c in results["checks"].values())
         results["completed_at"] = datetime.utcnow().isoformat()
         
         self.validation_results[block_id] = results
         
         # Auto-certify if threshold met
         if results["passed"]:
-            await self._certify({"block_id": block_id, "auto": True})
-            
-        print(f"   {'✅' if results['passed'] else '❌'} Validation complete: {overall_score:.0%}")
-        
+            await self._certify({"block_id": block_id}, auto=True)
+        else:
+            self.certified_blocks.discard(block_id)  # what was certified was another source
+
         return {
             "block_id": block_id,
             "passed": results["passed"],
@@ -651,33 +645,19 @@ async def test_execute_flow():
         return await self._do_security_scan(block_code)
         
     async def _performance_test(self, data: Dict) -> Dict:
-        """Performance testing"""
-        block_id = data.get("block_id")
-        test_iterations = data.get("iterations", 100)
-        
-        # TODO: Actually instantiate and benchmark
-        
-        return {
-            "block_id": block_id,
-            "iterations": test_iterations,
-            "avg_latency_ms": 0,  # Would be measured
-            "p95_latency_ms": 0,
-            "p99_latency_ms": 0,
-            "passed": True,  # Placeholder
-            "threshold_ms": self.config["performance_threshold_ms"]
-        }
-        
-    async def _certify(self, data: Dict) -> Dict:
+        """This block runs nothing, so it measures nothing."""
+        return {"error": "nothing was measured: this block does not run a block, so it knows no speed"}
+
+    async def _certify(self, data: Dict, auto: bool = False) -> Dict:
         """Certify a block as Store-ready"""
         block_id = data.get("block_id")
-        auto = data.get("auto", False)
         
         # Verify it passed validation
         if block_id not in self.validation_results:
             return {"error": "Block must be validated before certification"}
             
         result = self.validation_results[block_id]
-        if not result.get("passed") and not auto:
+        if not result.get("passed"):
             return {"error": "Block did not pass validation"}
             
         self.certified_blocks.add(block_id)
@@ -706,24 +686,9 @@ async def test_execute_flow():
         }
         
     async def _run_tests(self, data: Dict) -> Dict:
-        """Run test suite against block"""
-        block_id = data.get("block_id")
-        test_code = data.get("test_code")
-        
-        if not test_code:
-            return {"error": "test_code required"}
-            
-        # TODO: Actually run tests in sandbox
-        
-        return {
-            "block_id": block_id,
-            "tests_run": 0,
-            "passed": 0,
-            "failed": 0,
-            "coverage": 0,
-            "output": "Test execution not yet implemented"
-        }
-        
+        """This block runs nothing, tests neither."""
+        return {"error": "no test was run: this block does not run code"}
+
     async def _check_code_quality(self, data: Dict) -> Dict:
         """Check code quality metrics"""
         block_code = data.get("code")
@@ -736,38 +701,39 @@ async def test_execute_flow():
     async def _validate_dependencies(self, data: Dict) -> Dict:
         """Validate block dependencies"""
         block_id = data.get("block_id")
-        dependencies = data.get("dependencies", [])
-        
-        issues = []
-        available = []
-        
-        for dep in dependencies:
-            # TODO: Check if dependency exists in registry
-            available.append(dep)
-            
+        dependencies = data.get("dependencies")
+        if not isinstance(dependencies, list) or not dependencies:
+            return {"error": "dependencies required: a list of block names"}
+        available = [dep for dep in dependencies if self._is_a_block(dep)]
+        missing = [dep for dep in dependencies if dep not in available]
+        issues = [f"there is no block {str(dep)[:60]!r}" for dep in missing]
+
         return {
             "block_id": block_id,
             "dependencies": dependencies,
             "available": available,
-            "missing": [],
+            "missing": missing,
             "issues": issues,
             "valid": len(issues) == 0
         }
         
+    @staticmethod
+    def _is_a_block(name: Any) -> bool:
+        if not isinstance(name, str) or not name.isidentifier():
+            return False
+        return any(importlib.util.find_spec(f"app.{where}.{name}") is not None
+                   for where in ("blocks", "containers") if importlib.util.find_spec(f"app.{where}") is not None)
+
     async def _generate_test_template(self, data: Dict) -> Dict:
         """Generate test template for a block"""
         block_name = data.get("block_name")
-        block_class = data.get("block_class", f"{block_name.title()}Block")
+        if not isinstance(block_name, str) or not block_name.isidentifier():
+            return {"error": "block_name required: the name of the block"}
+        block_class = data.get("block_class") or "".join(part.title() for part in block_name.split("_")) + "Block"
         
-        template = self.test_templates["block_test"].format(
-            block_name=block_name,
-            BlockClass=block_class
-        )
+        template = self.test_templates["block_test"].replace("{BlockClass}", block_class).replace("{block_name}", block_name)
         
-        integration = self.test_templates["integration_test"].format(
-            block_name=block_name,
-            BlockClass=block_class
-        )
+        integration = self.test_templates["integration_test"].replace("{BlockClass}", block_class).replace("{block_name}", block_name)
         
         return {
             "block_name": block_name,
@@ -822,14 +788,12 @@ async def test_execute_flow():
         score = 1.0
         
         required_patterns = {
-            "class_definition": r'class\s+\w+Block\s*\(\s*LegoBlock\s*\)',
+            "class_definition": r'class\s+\w+\s*\(\s*\w*(?:Block|Container)(?:V2)?\s*\)',
             "name_attribute": r'name\s*=\s*["\']\w+["\']',
             "version_attribute": r'version\s*=\s*["\']',
-            "initialize_method": r'async\s+def\s+initialize\s*\(',
-            "execute_method": r'async\s+def\s+execute\s*\(',
-            "health_method": r'def\s+health\s*\('
+            "process_method": r'async\s+def\s+process\s*\('
         }
-        
+
         for check_name, pattern in required_patterns.items():
             if not re.search(pattern, code):
                 errors.append(f"Missing: {check_name}")
@@ -859,7 +823,7 @@ async def test_execute_flow():
                 
         # Check for forbidden imports
         for forbidden in self.config["forbidden_imports"]:
-            if forbidden in code:
+            if re.search(rf"(?<![\w.]){re.escape(forbidden)}(?!\w)", code):
                 findings.append({
                     "type": "forbidden_import",
                     "import": forbidden,
@@ -923,19 +887,15 @@ async def test_execute_flow():
         imports = re.findall(r'(?:from|import)\s+([\w.]+)', code)
         
         # Filter to blocks
-        block_deps = [i for i in imports if i.startswith('blocks.')]
-        
-        # Check for version pinning (optional)
-        pinned = []
-        unpinned = []
-        
+        block_deps = [i for i in imports if i.startswith('app.blocks.')]
+        missing = [i for i in block_deps if not self._is_a_block(i.split('.')[2])]
+
         return {
-            "passed": True,
-            "score": 1.0,
+            "passed": not missing,
+            "score": 0.0 if missing else 1.0,
             "block_dependencies": block_deps,
-            "external_dependencies": [i for i in imports if not i.startswith('blocks.')],
-            "pinned": pinned,
-            "unpinned": unpinned
+            "missing": missing,
+            "external_dependencies": [i for i in imports if i not in block_deps],
         }
         
     def health(self) -> Dict:
