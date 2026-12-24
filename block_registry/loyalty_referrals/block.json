@@ -17,10 +17,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic marketplace loyalty: two-sided referral credits with capped uses per referrer, sequence-based expiry, FIFO redemption against purchases, and a fully auditable ledger in exact Decimal money math.",
+  "description": "Deterministic marketplace loyalty: two-sided referral credits with capped uses per referrer, sequence-based expiry, FIFO redemption against purchases, and a ledger in exact Decimal money math, kept in one file under DATA_DIR. The rewards and the currency are the product's to say, in its config or beside the input: without them nothing is granted, and a reward that stands only in the request is refused. Two currencies are never added.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "059931011503f4331603f29563ddf397e50bea89b8771118205a4293e1ded50d",
+    "block.json": "c19f89b526fc05ce0933bcf4623f8c43d1586eb36dbfc7da8cb0c594a24fdfe0",
     "block.py": "e95a25f3521b54277e0380310ec75a14680ef2ef24246aca80b65cb74c5a51c1"
   },
   "execution": {
@@ -48,6 +48,80 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "credit for the one who refers; only the product says it",
+      "name": "referrer_reward",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "credit for the one who comes; only the product says it",
+      "name": "referee_reward",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "currency of the credits; required to grant or redeem",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "the product's count of time; not said, it is the latest one known",
+      "name": "step",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "issue_credit, redeem, balance",
+      "name": "user_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "issue_credit, redeem",
+      "name": "amount",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "issue_credit",
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "referral: used once",
+      "name": "referral_key",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "referral",
+      "name": "referrer_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "referral",
+      "name": "referee_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 20,
+      "description": "how often one user may refer; only the product says it",
+      "name": "max_referrals_per_user",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": 1000,
+      "description": "how many steps a credit lasts; only the product says it",
+      "name": "default_expiry_steps",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -62,7 +136,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "decimal",
       "typing"
@@ -81,7 +155,7 @@
     }
   ],
   "requires": [],
-  "signature": "XQNWYRjn5fpyXw3PJwijeGchCCorQywNTXFqeKT/VVSXFvm1vIGqwF/PHstxVI4WU8nfZanJ8FwkG2CaVH2XAQ==",
+  "signature": "6zjIzaE4Eb4QxgTgCDTRzJ4P6mctKuJAlPnJN/AIemuo5a1FAb5vOgWoeAPPrzaprq4RCiW8dWa6hzGEgsbjCg==",
   "tags": [
     "domain",
     "marketplace",
@@ -106,6 +180,66 @@
         "balance"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Referrer Reward",
+      "name": "referrer_reward",
+      "widget": "text"
+    },
+    {
+      "label": "Referee Reward",
+      "name": "referee_reward",
+      "widget": "text"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
+    },
+    {
+      "label": "Step",
+      "name": "step",
+      "widget": "number"
+    },
+    {
+      "label": "User Id",
+      "name": "user_id",
+      "widget": "text"
+    },
+    {
+      "label": "Amount",
+      "name": "amount",
+      "widget": "text"
+    },
+    {
+      "label": "Reason",
+      "name": "reason",
+      "widget": "text"
+    },
+    {
+      "label": "Referral Key",
+      "name": "referral_key",
+      "widget": "text"
+    },
+    {
+      "label": "Referrer Id",
+      "name": "referrer_id",
+      "widget": "text"
+    },
+    {
+      "label": "Referee Id",
+      "name": "referee_id",
+      "widget": "text"
+    },
+    {
+      "label": "Max Referrals Per User",
+      "name": "max_referrals_per_user",
+      "widget": "number"
+    },
+    {
+      "label": "Default Expiry Steps",
+      "name": "default_expiry_steps",
+      "widget": "number"
     }
   ],
   "version": "1.0.0",

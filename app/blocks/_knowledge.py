@@ -124,7 +124,7 @@ def credibility_rank(entry: Dict[str, Any]) -> int:
 
 
 def search_knowledge(
-    query: str, top_k: int = 5, domain: Optional[str] = None
+    query: str, top_k: Optional[int] = 5, domain: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """Free-text retrieval over the KB: rank entries by token overlap between
     the query and each entry's id + title + statement, return the top-K.
@@ -193,7 +193,7 @@ def _build_warnings(entry: Dict[str, Any]) -> List[str]:
     return warnings
 
 
-def evaluate(rule_id: str, **values: Any) -> Dict[str, Any]:
+def evaluate(rule_id: str, /, **values: Any) -> Dict[str, Any]:
     """Evaluate a formula entry.
 
     For ``type=formula``: parse the sympy expression, substitute the
@@ -226,6 +226,11 @@ def evaluate(rule_id: str, **values: Any) -> Dict[str, Any]:
     # evaluate=False keeps sympy from collapsing the parsed tree before
     # substitution; we run .evalf() once at the end for the final float.
     expr = sympy.sympify(expr_str, evaluate=False)
+    # A text among the values would be read by sympy as Python and run: the values come with a request, and only
+    # figures go in.
+    for name, value in values.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or abs(value) > 1e300:
+            raise ValueError(f"{str(name)[:40]} must be a number, not {type(value).__name__}")
     subs = {sympy.Symbol(name): value for name, value in values.items()}
     result = expr.subs(subs).evalf()
     try:

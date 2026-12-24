@@ -8,7 +8,9 @@ from pydantic import ValidationError
 
 from app.core.connector_events import ConnectorEvent, VideoMetadata
 from app.core.universal_base import UniversalBlock
-from app.core.video_store import get_video_store
+from app.core.video_store import InMemoryVideoStore, get_video_store
+
+IN_MEMORY = "in memory only: gone when this program ends; set DATA_DIR for a file or DATABASE_URL for a database"
 
 
 class VideoMetadataIngestBlock(UniversalBlock):
@@ -18,6 +20,7 @@ class VideoMetadataIngestBlock(UniversalBlock):
     layer = 2
     tags = ["connector", "video", "ingest", "analytics"]
     requires: List[str] = []
+    one_call = True
 
     ui_schema = {
         "input": {
@@ -65,18 +68,34 @@ class VideoMetadataIngestBlock(UniversalBlock):
             if not camera_id:
                 return {"status": "error", "error": "camera_id required for list"}
             store = get_video_store()
-            events = await store.list_by_camera(camera_id, limit=int(data.get("limit", 50)))
+            limit = data.get("limit", params.get("limit", 50))
+            if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+                return {"status": "error", "error": "limit must be a whole number from 1"}
+            events = await store.list_by_camera(camera_id, limit=limit)
+            total = await store.count_by_camera(camera_id)
             return {
                 "status": "success",
                 "camera_id": camera_id,
                 "events": [e.model_dump(mode="json") for e in events],
                 "count": len(events),
+                "total": total,
+                "complete": None if total is None else total == len(events),
+                **({"kept": IN_MEMORY} if isinstance(store, InMemoryVideoStore) else {}),
             }
 
+        if action != "ingest":
+            return {"status": "error", "error": f"unknown action {str(action)[:40]!r}: ingest, list or health"}
         return await self._ingest(data)
 
     async def _ingest(self, data: Dict) -> Dict:
         payload = data.get("metadata") or data
+        if payload is not data and isinstance(payload, dict):
+            # What stands beside the record, the product's camera above all, holds for it too.
+            beside = {k: data[k] for k in VideoMetadata.model_fields if data.get(k) is not None}
+            for name, value in beside.items():
+                if payload.get(name) is not None and payload[name] != value:
+                    return {"status": "error", "error": f"{name} is said beside the record and differently in it"}
+            payload = {**payload, **beside}
         try:
             metadata = VideoMetadata.model_validate(payload)
         except ValidationError as exc:
@@ -97,6 +116,7 @@ class VideoMetadataIngestBlock(UniversalBlock):
             "status": "success",
             "event_id": event_id,
             "stored": True,
+            **({"kept": IN_MEMORY} if isinstance(store, InMemoryVideoStore) else {}),
             "camera_id": metadata.camera_id,
             "anomaly_count": len(metadata.anomalies),
             "connector_event": connector_event.model_dump(mode="json"),

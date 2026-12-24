@@ -43,7 +43,7 @@
     "kharness/memory.py": "774ae01fcb94fb96d8044e8a9612ce1b7a37492c76b9c43a829bcd025e4fbb02",
     "kharness/messaging.py": "2f303069a56225df587eccc3db498e4f782c7f86d585533c8732a34ce694fc78",
     "kharness/notebook.py": "0bae17d35b49eac4ca4d9bd8fcc7c509457f1658217633636261e18c2e70a72b",
-    "kharness/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "kharness/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "kharness/orchestrator.py": "4d0a2dd0ac2b9e7fabde95e39429cfba56ac8aa12c71c54a2a3506c6c1aa3b06",
     "kharness/people.py": "6818dc2a16d90000aaf3813e32ba565812d4e07de82cc7696850b02375100fa5",
     "kharness/providers/__init__.py": "9aed8871ce7d1b55be894f423559a5c629814e9be5562623263d525fa761f084",
@@ -173,7 +173,7 @@
     }
   ],
   "requires": [],
-  "signature": "kswE5ZvT8DUYzdsCXjxSn5f8BearXlyKYCZiAcXsRscZIk8R95AE99e59KcYeGeEWNGyceWBRPI8ljcQGO19Bw==",
+  "signature": "pje2WAF1oLDcmfvSUcQx3DAXGpbReFfH/apCAbB0znUScZSqBLY1TDXe5BJutFr8u33r+AK7p7+C21e0i5m9AQ==",
   "tags": [
     "ai",
     "assistant",

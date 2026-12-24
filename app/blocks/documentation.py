@@ -2,13 +2,16 @@
 
 Features:
 - Parse docstrings and extract API signatures
-- Generate markdown documentation with examples
-- Interactive code playground
-- Semantic search for docs
+- Generate markdown documentation
+- A code example that runs the block
+- Search of the kept docs by word (class description and method names)
+
+The docs and the examples are kept from call to call.
 """
 
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
+import html
 import ast
 import inspect
 import re
@@ -18,11 +21,17 @@ from datetime import datetime
 class DocumentationBlock(UniversalBlock):
     """
     Auto-generates block documentation from code.
-    API refs, usage examples, interactive playground.
+    API refs, usage examples, a code example to start from.
     """
     name = "documentation"
     version = "1.0.0"
-    requires = ["code", "vector"]
+    description = (
+        "Reads a block's source and writes its documentation in markdown, checks docstrings, keeps docs and usage "
+        "examples, and finds them again by word"
+    )
+    requires = []
+    keeps = ("docs_cache", "examples_db")
+    one_call = True
     layer = 4
     tags = ["platform", "docs", "developer", "developer_tools"]
     
@@ -61,7 +70,10 @@ class DocumentationBlock(UniversalBlock):
         
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute documentation actions"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        params = params or {}
+        action = params.get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        if not isinstance(input_data, dict):
+            input_data = params
         
         actions = {
             "generate_docs": self._generate_docs,
@@ -85,8 +97,9 @@ class DocumentationBlock(UniversalBlock):
         block_source = data.get("source_code")
         block_instance = data.get("instance")  # Optional: live instance
         
-        if not block_source and not block_id:
-            return {"error": "source_code or block_id required"}
+        if not isinstance(block_source, str) or not block_source.strip():
+            return {"error": "source_code required"}
+        block_id = block_id or "unknown"
             
         # Parse the source code
         try:
@@ -96,7 +109,7 @@ class DocumentationBlock(UniversalBlock):
             
         # Extract class documentation
         docs = {
-            "block_id": block_id or "unknown",
+            "block_id": block_id,
             "generated_at": datetime.utcnow().isoformat(),
             "class_docs": {},
             "methods": [],
@@ -143,6 +156,7 @@ class DocumentationBlock(UniversalBlock):
             "generated": True,
             "block_id": block_id,
             "methods_count": len(docs["methods"]),
+            "markdown": markdown,
             "markdown_length": len(markdown),
             "preview": markdown[:500] + "..." if len(markdown) > 500 else markdown
         }
@@ -183,14 +197,11 @@ class DocumentationBlock(UniversalBlock):
         if not self.config["include_playground"]:
             return {"error": "Playground disabled in config"}
             
-        # Generate playground templates
-        templates = {
-            "basic": self._generate_basic_playground(block_id),
-            "advanced": self._generate_advanced_playground(block_id),
-            "full_stack": self._generate_fullstack_playground(block_id)
-        }
-        
-        playground_code = templates.get(template, templates["basic"])
+        if not isinstance(block_id, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", block_id):
+            return {"error": "block_id required: letters, digits and underscores"}
+        if template != "basic":
+            return {"error": f"there is no template {str(template)[:40]!r}; there is: basic"}
+        playground_code = self._generate_basic_playground(block_id)
         
         return {
             "playground_id": f"pg_{block_id}_{datetime.utcnow().strftime('%Y%m%d')}",
@@ -199,7 +210,7 @@ class DocumentationBlock(UniversalBlock):
             "code": playground_code,
             "language": "python",
             "editable": True,
-            "runnable": True
+            "note": "text to run where the Store is installed; nothing was run here"
         }
         
     async def _search_docs(self, data: Dict) -> Dict:
@@ -316,12 +327,14 @@ class DocumentationBlock(UniversalBlock):
         markdown = data.get("markdown", "")
         
         # Simple markdown to HTML conversion
-        html = self._markdown_to_html(markdown)
+        if not isinstance(markdown, str) or not markdown.strip():
+            return {"error": "markdown required"}
+        page = self._markdown_to_html(markdown)
         
         return {
-            "html": html,
+            "html": page,
             "original_length": len(markdown),
-            "html_length": len(html)
+            "html_length": len(page)
         }
         
     async def _validate_docs(self, data: Dict) -> Dict:
@@ -467,52 +480,32 @@ class DocumentationBlock(UniversalBlock):
         
     def _generate_basic_playground(self, block_id: str) -> str:
         """Generate basic playground code"""
-        class_name = block_id.title().replace('_', '') + "Block"
-        return f'''# {class_name} Playground
+        return f'''# {block_id}: a first call
 import asyncio
-# (legacy import removed)
+from app.blocks import get_block
 
-async def main():
-    # Initialize the block
-    block = {class_name}(config=dict())
-    await block.initialize()
-    
-    # Try it out
-    result = await block.execute({{
-        "action": "test",
-        "param": "value"
-    }})
-    
-    print(result)
-
-asyncio.run(main())
+block = get_block("{block_id}")()
+print(block.description)
+print(asyncio.run(block.execute({{}}, {{}})))  # the input, and what the program itself says beside it
 '''
-        
-    def _generate_advanced_playground(self, block_id: str) -> str:
-        """Generate advanced playground code"""
-        return self._generate_basic_playground(block_id)  # Simplified
-        
-    def _generate_fullstack_playground(self, block_id: str) -> str:
-        """Generate full-stack playground code"""
-        return self._generate_basic_playground(block_id)  # Simplified
         
     def _markdown_to_html(self, markdown: str) -> str:
         """Simple markdown to HTML conversion"""
-        html = markdown
+        page = html.escape(markdown, quote=False)
         
         # Headers
-        html = re.sub(r'^# (.+)$', r'<h1>\1</h1>', html, flags=re.MULTILINE)
-        html = re.sub(r'^## (.+)$', r'<h2>\1</h2>', html, flags=re.MULTILINE)
-        html = re.sub(r'^### (.+)$', r'<h3>\1</h3>', html, flags=re.MULTILINE)
+        page = re.sub(r'^# (.+)$', r'<h1>\1</h1>', page, flags=re.MULTILINE)
+        page = re.sub(r'^## (.+)$', r'<h2>\1</h2>', page, flags=re.MULTILINE)
+        page = re.sub(r'^### (.+)$', r'<h3>\1</h3>', page, flags=re.MULTILINE)
         
         # Code blocks
-        html = re.sub(r'```python\n(.+?)\n```', r'<pre><code class="python">\1</code></pre>', html, flags=re.DOTALL)
-        html = re.sub(r'`(.+?)`', r'<code>\1</code>', html)
+        page = re.sub(r'```python\n(.+?)\n```', r'<pre><code class="python">\1</code></pre>', page, flags=re.DOTALL)
+        page = re.sub(r'`(.+?)`', r'<code>\1</code>', page)
         
         # Paragraphs
-        html = re.sub(r'\n\n', '</p><p>', html)
+        page = re.sub(r'\n\n', '</p><p>', page)
         
-        return f"<div class=\"docs\"><p>{html}</p></div>"
+        return f"<div class=\"docs\"><p>{page}</p></div>"
         
     def health(self) -> Dict:
         h = {"name": self.name, "version": self.version}

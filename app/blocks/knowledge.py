@@ -8,6 +8,7 @@ import os
 import json
 from typing import Any, Dict, List, Optional
 
+from app.core.one_call import one_call as agree
 from app.core.universal_base import UniversalBlock, result_is_refusal
 from app.core.typed_block import TypedBlock, Schema, ContentType
 from app.core import vector_store
@@ -32,7 +33,10 @@ class KnowledgeBlock(TypedBlock):
 
     name = "knowledge"
     version = "2.0.0"
-    description = "Ask questions across stored captures and swarm runs using RAG"
+    description = (
+        "Ask questions across stored captures and swarm runs using RAG. The collection or project named beside the "
+        "input is the only one read; without one the block's default collections are read"
+    )
     layer = 3
     tags = ["knowledge", "rag", "retrieval", "qa", "memory", "ai"]
     requires = ["vector_search"]
@@ -77,6 +81,7 @@ class KnowledgeBlock(TypedBlock):
     # Kimi (Moonshot) is the only LLM provider wired (app.core.llm_config).
     PROVIDERS = ("kimi", "moonshot")
     QUERY_FIELDS = ("question", "query", "text")
+    SCOPES = ("collections", "collection", "project_id")
     MAX_TOP_K = 50
 
     ui_schema = {
@@ -118,9 +123,25 @@ class KnowledgeBlock(TypedBlock):
         if input_data is not None and not isinstance(input_data, dict):
             return {"status": "error",
                     "error": f"knowledge input must be a question or an object, got {type(input_data).__name__}"}
+        # Which documents may be read is one decision under three names: where
+        # the product makes it, the request neither adds another nor widens it.
+        beside = {k: v for k, v in params.items() if k != "input"}
+        if any(beside.get(name) for name in self.SCOPES):
+            other = [name for name in self.SCOPES if (input_data or {}).get(name) and not beside.get(name)]
+            if other:
+                return {"status": "error", "error": f"what may be read is said beside the input; the request cannot name {other[0]}"}
         # Options may arrive in params or in the input object; None is absent.
-        opts = {k: v for k, v in {**params, **(input_data or {})}.items() if v is not None}
-        action = params.get("action") or opts.get("action") or "ask"
+        input_data = opts = agree(input_data, beside, same=[self.QUERY_FIELDS])
+        action = opts.get("action") or "ask"
+        if action == "summarize" and opts.get("project_id") and not opts.get("collection"):
+            return {"status": "error", "error": "summarize reads a collection, not a project; name one in 'collection'"}
+        if action == "summarize" and beside.get("collections") and not beside.get("collection"):
+            held = beside["collections"]
+            if not isinstance(held, list) or len(held) != 1:
+                return {"status": "error", "error": "summarize reads one collection: name it in 'collection' beside the input"}
+            opts["collection"] = held[0]
+        elif action != "summarize" and opts.get("collection") and not opts.get("collections"):
+            opts["collections"] = [opts["collection"]]
         if action not in self.ACTIONS:
             return {"status": "error", "error": f"Unknown action: {action}",
                     "valid_actions": list(self.ACTIONS)}
@@ -192,7 +213,7 @@ class KnowledgeBlock(TypedBlock):
 
         # Legacy collection path (vector_search dependency / HTTP vector DB)
         collections = params.get("collections") or self.config.get("default_collections", ["cerebrum_captures"])
-        all_chunks, failure = await self._retrieve(query, collections, top_k)
+        all_chunks, failure, unread = await self._retrieve(query, collections, top_k)
         if failure:
             # Retrieval did not happen: that is not "nothing relevant".
             return {"status": "error", "error": failure, "error_kind": UNAVAILABLE}
@@ -203,6 +224,7 @@ class KnowledgeBlock(TypedBlock):
                 "answer": "I don't have any relevant information in my knowledge base.",
                 "sources": [],
                 "confidence": 0.0,
+                **unread,
             }
 
         # 2. Deduplicate and rank
@@ -281,6 +303,7 @@ Answer the question and cite sources.
             "confidence": self._compute_confidence(top_chunks),
             "query": query,
             "chunks_retrieved": len(top_chunks),
+            **unread,
         }
         payload.update(self._coverage_fields(params, retrieved=len(top_chunks)))
         return payload
@@ -416,7 +439,7 @@ Answer the question and cite sources.
             }
 
         collections = params.get("collections") or self.config.get("default_collections", ["cerebrum_captures"])
-        all_results, failure = await self._retrieve(query_str, collections, top_k)
+        all_results, failure, unread = await self._retrieve(query_str, collections, top_k)
         if failure:
             return {"status": "error", "error": failure, "error_kind": UNAVAILABLE}
         all_results.sort(key=lambda x: x.get("score", 0), reverse=True)
@@ -425,6 +448,7 @@ Answer the question and cite sources.
             "query": query_str,
             "results": all_results[:top_k],
             "total_found": len(all_results),
+            **unread,
         }
 
     # ── Summarize Collection ───────────────────────────────────────────────────
@@ -441,6 +465,7 @@ Answer the question and cite sources.
         if not docs:
             return {"status": "success", "summary": "No documents in collection.", "documents_summarized": 0}
 
+        cut = sum(1 for d in docs if len(d.get("text", "")) > 1000)
         combined = "\n\n---\n\n".join([d.get("text", "")[:1000] for d in docs])
         messages = [
             {"role": "system", "content": "Summarize the following documents into 3-5 bullet points."},
@@ -461,14 +486,17 @@ Answer the question and cite sources.
             "status": "success",
             "summary": summary,
             "documents_summarized": len(docs),
+            "only_first_1000_characters_of": cut,
+            "newest_documents_only": len(docs) >= n_docs,
             "collection": collection,
         }
 
     # ── Vector Search ──────────────────────────────────────────────────────────
 
     async def _retrieve(self, query: str, collections: List[str], top_k: int):
-        """Search every collection. Returns (chunks, failure): failure is set
-        only when no collection could be searched at all."""
+        """Search every collection. Returns (chunks, failure, unread): failure is
+        set only when no collection could be searched at all; unread names those
+        that could not, for the answer."""
         chunks: List[Dict] = []
         failures: List[str] = []
         for collection in collections:
@@ -480,8 +508,8 @@ Answer the question and cite sources.
                 r["collection"] = collection
             chunks.extend(results)
         if failures and len(failures) == len(collections):
-            return [], "retrieval failed: " + "; ".join(failures)
-        return chunks, None
+            return [], "retrieval failed: " + "; ".join(failures), {}
+        return chunks, None, {"not_searched": failures} if failures else {}
 
     def _vector_block(self):
         try:

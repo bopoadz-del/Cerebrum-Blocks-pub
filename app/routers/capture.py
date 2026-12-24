@@ -47,10 +47,11 @@ class CaptureResponse(BaseModel):
     entities: list
     tags: list
     language_detected: str
-    ocr_confidence: float
+    ocr_confidence: Optional[float] = None
     ocr_engine: str
     timestamp: str
     memory_id: Optional[str] = None
+    incomplete: Optional[str] = None
 
 
 @router.post("/capture/upload", response_model=CaptureResponse)
@@ -108,6 +109,7 @@ async def capture_upload(
             {"file_path": file_path},
             {
                 "action": "capture",
+                "file_path": file_path,
                 "source": source,
                 "user_id": user_id,
                 "capture_id": fid,
@@ -132,10 +134,11 @@ async def capture_upload(
         entities=inner.get("entities", []),
         tags=inner.get("tags", []),
         language_detected=inner.get("language_detected", "unknown"),
-        ocr_confidence=inner.get("ocr_confidence", 0.0),
+        ocr_confidence=inner.get("ocr_confidence"),
         ocr_engine=inner.get("ocr_engine", "unknown"),
         timestamp=inner.get("timestamp", ""),
         memory_id=inner.get("memory_id"),
+        incomplete=inner.get("incomplete"),
     )
 
 
@@ -157,7 +160,7 @@ async def capture_ocr_only(
     block = get_block_instance("capture")
     result = await block.process(
         {"file_path": file_path},
-        {"action": "ocr", "languages": languages},
+        {"action": "ocr", "languages": languages, "file_path": file_path},
     )
 
     if result.get("status") == "error":
@@ -171,6 +174,7 @@ async def capture_ocr_only(
         "confidence": inner.get("confidence", 0),
         "engine": inner.get("engine", "unknown"),
         "word_count": inner.get("word_count", 0),
+        "incomplete": inner.get("incomplete"),
     }
 
 
@@ -207,6 +211,7 @@ async def capture_structure_text(
         "entities": inner.get("entities", []),
         "tags": inner.get("tags", []),
         "language": inner.get("language", "unknown"),
+        "incomplete": inner.get("incomplete"),
     }
 
 

@@ -3,11 +3,13 @@
 Handles versioning, dependency management, breaking changes,
 rollbacks, and migration paths for block updates.
 
-Persistence is in-process dicts only. Records are lost on restart.
-database and storage are not used to store versions.
+The shared base keeps the records in one file (``store_path`` or DATA_DIR);
+without either they are in memory only and the answer says so. The block keeps
+a register: it installs nothing, rolls nothing back and tells nobody.
 """
 
 import logging
+from app.core.kept import place
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional, Tuple
 from datetime import datetime, timedelta
@@ -20,9 +22,11 @@ logger = logging.getLogger("cerebrum.blocks.version")
 
 class VersionBlock(UniversalBlock):
     """
-    Semantic versioning held in process memory.
-    Lost on restart. Not written to a database.
+    A register of the versions of blocks: semantic versions, dependencies,
+    changelogs, deprecations.
     """
+    keeps = ("versions", "dependencies", "changelogs", "deprecated")
+    one_call = True
     name = "version"
     version = "1.0.0"
     requires = ["database", "storage"]
@@ -86,7 +90,7 @@ class VersionBlock(UniversalBlock):
         }
         
         if action in actions:
-            return await actions[action](input_data)
+            return await actions[action](input_data if isinstance(input_data, dict) else {})
             
         return {"error": f"Unknown action: {action}", "available": list(actions.keys())}
         
@@ -151,21 +155,20 @@ class VersionBlock(UniversalBlock):
             self.dependencies[version_key] = dependencies
             
         # Clean old versions
-        await self._cleanup_old_versions(block_id)
-        
-        print(f"   ✓ Published {block_id}@{new_version} ({version_type})")
-        
+        dropped = await self._cleanup_old_versions(block_id)
+
         return {
             "published": True,
             "block_id": block_id,
             "version": new_version,
             "type": version_type,
-            "has_breaking_changes": len(breaking_changes) > 0
+            "has_breaking_changes": len(breaking_changes) > 0,
+            **({"no_longer_kept": dropped} if dropped else {}),
         }
         
     async def _check_compatibility(self, data: Dict) -> Dict:
         """Check if new version is compatible with current stack"""
-        block_id = data.get("block_name")
+        block_id = data.get("block_id") or data.get("block_name")
         new_version = data.get("new_version")
         current_stack = data.get("current_stack", [])  # [{"name": "x", "version": "1.0.0"}]
         
@@ -248,10 +251,10 @@ class VersionBlock(UniversalBlock):
             
         current_latest["status"] = "rolled_back"
         
-        # TODO: Trigger rollback in deployment
-        
         return {
             "rolled_back": True,
+            "deployed": False,
+            "note": "The register now marks the newer version as rolled back. Nothing was installed or changed anywhere else.",
             "block_id": block_id,
             "from_version": current_latest["version"],
             "to_version": target_version,
@@ -267,7 +270,10 @@ class VersionBlock(UniversalBlock):
         removal_date = data.get("removal_date")
         
         version_key = f"{block_id}@{version}"
-        
+        v_info = self._get_version_info(block_id, version)
+        if not v_info:
+            return {"error": f"Version {version} not found for {block_id}"}
+
         self.deprecated[version_key] = {
             "block_id": block_id,
             "version": version,
@@ -282,10 +288,8 @@ class VersionBlock(UniversalBlock):
         }
         
         # Mark in versions
-        v_info = self._get_version_info(block_id, version)
-        if v_info:
-            v_info["status"] = "deprecated"
-            
+        v_info["status"] = "deprecated"
+
         return {
             "deprecated": True,
             "block_id": block_id,
@@ -297,6 +301,8 @@ class VersionBlock(UniversalBlock):
         """Get full dependency tree for a block version"""
         block_id = data.get("block_id")
         version = data.get("version")
+        if not self._get_version_info(block_id, version):
+            return {"error": f"Version {version} not found for {block_id}"}
         
         version_key = f"{block_id}@{version}"
         
@@ -400,6 +406,8 @@ class VersionBlock(UniversalBlock):
         """Get changelog for a version"""
         block_id = data.get("block_id")
         version = data.get("version")
+        if not self._get_version_info(block_id, version):
+            return {"error": f"Version {version} not found for {block_id}"}
         
         version_key = f"{block_id}@{version}"
         
@@ -414,7 +422,8 @@ class VersionBlock(UniversalBlock):
         current_stack = data.get("current_stack", [])  # [{"name": "x", "version": "1.0.0"}]
         
         suggestions = []
-        
+        not_known = [item.get("name") for item in current_stack if item.get("name") not in self.versions]
+
         for item in current_stack:
             block_id = item["name"]
             current_version = item["version"]
@@ -443,6 +452,7 @@ class VersionBlock(UniversalBlock):
         
         return {
             "suggestions": suggestions,
+            "not_in_the_register": not_known,
             "safe_updates": [s for s in suggestions if s["safe_auto_update"]],
             "require_attention": [s for s in suggestions if not s["safe_auto_update"]]
         }
@@ -494,6 +504,8 @@ class VersionBlock(UniversalBlock):
     # Helper methods
     def _is_valid_semver(self, version: str) -> bool:
         """Check if version follows semantic versioning"""
+        if not isinstance(version, str):
+            return False
         pattern = r'^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9.-]+)?$'
         return bool(re.match(pattern, version))
         
@@ -597,12 +609,12 @@ class VersionBlock(UniversalBlock):
                 count += self._count_deps(subtree)
         return count
         
-    async def _cleanup_old_versions(self, block_id: str):
-        """Remove old versions beyond max_kept"""
+    async def _cleanup_old_versions(self, block_id: str) -> List[str]:
+        """Remove old versions beyond max_kept, and all that was kept for them; their numbers are given back."""
         versions = self.versions.get(block_id, [])
         if len(versions) <= self.config["max_versions_kept"]:
-            return
-            
+            return []
+
         # Sort and keep newest
         sorted_versions = sorted(
             versions,
@@ -611,10 +623,15 @@ class VersionBlock(UniversalBlock):
         )
         
         self.versions[block_id] = sorted_versions[:self.config["max_versions_kept"]]
-        
+        gone = [v["version"] for v in sorted_versions[self.config["max_versions_kept"]:]]
+        for number in gone:
+            for kept_for in (self.dependencies, self.changelogs, self.deprecated):
+                kept_for.pop(f"{block_id}@{number}", None)
+        return gone
+
     def health(self) -> Dict:
         h = {"name": self.name, "version": self.version}
-        h["persistence"] = "in_process"
+        h["persistence"] = "file" if place(self) else "in_process"
         h["tracked_blocks"] = len(self.versions)
         h["total_versions"] = sum(len(v) for v in self.versions.values())
         h["deprecated_versions"] = len(self.deprecated)

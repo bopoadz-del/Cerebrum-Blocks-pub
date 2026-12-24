@@ -4,8 +4,8 @@ The marketplace growth loop: referred signups grant credits to both
 parties (capped uses per referrer), credits carry a caller-supplied
 expiry step, redemption burns oldest-first against a purchase amount
 with exact Decimal math, and balances are always re-derivable from the
-ledger. Pure decision block: no network, no filesystem, no wall clock -
-expiry compares caller-supplied step numbers.
+ledger. The ledger is kept in one file under DATA_DIR. No network, no wall
+clock - expiry compares caller-supplied step numbers.
 
 Fail-closed: negative amounts refused, self-referral refused, redemption
 beyond balance refused, duplicate referral keys refused.
@@ -16,6 +16,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -39,20 +40,26 @@ class LoyaltyReferralsBlock(UniversalBlock):
     description = (
         "Deterministic marketplace loyalty: two-sided referral credits with "
         "capped uses per referrer, sequence-based expiry, FIFO redemption "
-        "against purchases, and a fully auditable ledger in exact Decimal "
-        "money math."
+        "against purchases, and a ledger in exact Decimal money math, kept in one "
+        "file under DATA_DIR. The rewards and the currency are the product's to say, "
+        "in its config or beside the input: without them nothing is granted, and a "
+        "reward that stands only in the request is refused. Two currencies are never added."
     )
     layer = 3
     tags = ["domain", "marketplace", "loyalty", "referrals", "deterministic"]
     requires: List[str] = []
     author = "Cerebrum Team"
     default_config: Dict[str, Any] = {
-        "referrer_reward": "10.00",
-        "referee_reward": "5.00",
+        # What a referral is worth, and in which currency, only the product can say.
+        "referrer_reward": None,
+        "referee_reward": None,
+        "currency": None,
         "max_referrals_per_user": 20,
         "default_expiry_steps": 1000,
-        "currency": "USD",
     }
+    #: The product may also say them for one call, beside the input.
+    call_config_keys = tuple(default_config)
+    keeps = ("ledger", "referral_keys", "referral_counts", "last_step")
     ui_schema = {
         "input": {"type": "json"},
         "output": {"type": "json"},
@@ -62,19 +69,27 @@ class LoyaltyReferralsBlock(UniversalBlock):
 
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
-        # user_id -> [credit rows: {id, amount, reason, issued_step, expiry_step, remaining}]
+        # user_id -> [credit rows: {id, amount, currency, reason, issued_step, expiry_step, remaining}]
         self.ledger: Dict[str, List[Dict[str, Any]]] = {}
         self.referral_keys: set = set()
         self.referral_counts: Dict[str, int] = {}
+        self.last_step = 0
 
     # ------------------------------------------------------------------ api
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        merged = {**params, **data}
-        operation = merged.get("operation") or merged.get("action") or "referral"
+        beside = params or {}
+        merged = one_call(input_data, beside, same=(("operation", "action"),))
+        operation = merged.get("operation") or "referral"
+        for name in self.call_config_keys:
+            if name != "currency" and name in merged and beside.get(name) is None:
+                return {"status": "error", "error": f"{name} is said only in the input; it is the product's to say, beside it", "operation": operation}
 
         try:
+            if merged.get("step") is None:
+                merged["step"] = self.last_step  # no step said: the latest one known, so that what has expired stays expired
+            merged["step"] = int(merged["step"])
+            if beside.get("step") is not None:  # a request does not move the product's time
+                self.last_step = max(self.last_step, merged["step"])
             if operation == "referral":
                 return self._referral(merged)
             if operation == "issue_credit":
@@ -100,6 +115,21 @@ class LoyaltyReferralsBlock(UniversalBlock):
                 return key
         return None
 
+    def _currency(self, data: Dict[str, Any]) -> str:
+        """The product's currency; a request may name it only where the product did not."""
+        own, said = self.config.get("currency"), data.get("currency")
+        if own and said and str(own).upper() != str(said).upper():
+            raise ValueError(f"currency: the product's credits are in {str(own).upper()}, not {str(said).upper()}")
+        if not (own or said):
+            raise ValueError("missing_required_input: currency")
+        return str(own or said).strip().upper()
+
+    def _setting(self, name: str) -> Any:
+        value = self.config.get(name)
+        if value is None:
+            raise ValueError(f"missing_required_input: {name}, which the product says in its config or beside the input")
+        return value
+
     def _active_rows(self, user_id: str, step: int) -> List[Dict[str, Any]]:
         rows = self.ledger.get(user_id, [])
         return [r for r in rows if r["expiry_step"] > step and r["remaining"] > 0]
@@ -113,32 +143,39 @@ class LoyaltyReferralsBlock(UniversalBlock):
             return {"status": "error", "error": "self_referral_refused"}
         if data["referral_key"] in self.referral_keys:
             return {"status": "error", "error": "referral_key_already_used"}
-        cap = int(self.config.get("max_referrals_per_user") or 20)
+        cap = int(self._setting("max_referrals_per_user"))
         used = self.referral_counts.get(data["referrer_id"], 0)
         if used >= cap:
             return {"status": "error", "error": "referral_cap_reached", "cap": cap}
 
-        step = int(data.get("step", 0))
+        step = data["step"]
+        currency = self._currency(data)
+        mine, theirs = money(self._setting("referrer_reward")), money(self._setting("referee_reward"))
+        if mine < 0 or theirs < 0:
+            raise ValueError("a reward cannot be negative")
         self.referral_keys.add(data["referral_key"])
         self.referral_counts[data["referrer_id"]] = used + 1
-        self._grant(data["referrer_id"], money(self.config.get("referrer_reward") or "10.00"), "referral", step)
-        self._grant(data["referee_id"], money(self.config.get("referee_reward") or "5.00"), "signup_bonus", step)
+        self._grant(data["referrer_id"], mine, "referral", step, currency)
+        self._grant(data["referee_id"], theirs, "signup_bonus", step, currency)
         return {
             "status": "success",
             "operation": "referral",
             "referral_key": data["referral_key"],
             "referrer_id": data["referrer_id"],
             "referee_id": data["referee_id"],
-            "referrer_reward": str(self.config.get("referrer_reward") or "10.00"),
-            "referee_reward": str(self.config.get("referee_reward") or "5.00"),
+            "referrer_reward": str(mine),
+            "referee_reward": str(theirs),
+            "currency": currency,
+            "expires_at_step": step + int(self._setting("default_expiry_steps")),
             "referrer_uses": self.referral_counts[data["referrer_id"]],
         }
 
-    def _grant(self, user_id: str, amount: Decimal, reason: str, step: int) -> None:
-        expiry = step + int(self.config.get("default_expiry_steps") or 1000)
+    def _grant(self, user_id: str, amount: Decimal, reason: str, step: int, currency: str) -> None:
+        expiry = step + int(self._setting("default_expiry_steps"))
         row = {
             "id": f"{user_id}:{step}:{reason}",
             "amount": amount,
+            "currency": currency,
             "remaining": amount,
             "reason": reason,
             "issued_step": step,
@@ -156,13 +193,16 @@ class LoyaltyReferralsBlock(UniversalBlock):
             return {"status": "error", "error": str(exc), "error_kind": error_kind(exc)}
         if amount <= 0:
             return {"status": "error", "error": "amount: must be positive"}
-        step = int(data.get("step", 0))
-        self._grant(data["user_id"], amount, data["reason"], step)
+        step = data["step"]
+        currency = self._currency(data)
+        self._grant(data["user_id"], amount, data["reason"], step, currency)
         return {
             "status": "success",
             "operation": "issue_credit",
             "user_id": data["user_id"],
             "amount": str(amount),
+            "currency": currency,
+            "expires_at_step": step + int(self._setting("default_expiry_steps")),
             "reason": data["reason"],
         }
 
@@ -176,14 +216,16 @@ class LoyaltyReferralsBlock(UniversalBlock):
             return {"status": "error", "error": str(exc), "error_kind": error_kind(exc)}
         if amount <= 0:
             return {"status": "error", "error": "amount: must be positive"}
-        step = int(data.get("step", 0))
-        rows = sorted(self._active_rows(data["user_id"], step), key=lambda r: (r["issued_step"], r["id"]))
+        step = data["step"]
+        currency = self._currency(data)
+        rows = sorted((r for r in self._active_rows(data["user_id"], step) if r["currency"] == currency), key=lambda r: (r["issued_step"], r["id"]))
         available = sum((r["remaining"] for r in rows), Decimal("0.00"))
         if amount > available:
             return {
                 "status": "error",
                 "error": "insufficient_balance",
                 "available": str(available),
+                "currency": currency,
             }
         remaining = amount
         applied: List[Dict[str, str]] = []
@@ -200,20 +242,29 @@ class LoyaltyReferralsBlock(UniversalBlock):
             "user_id": data["user_id"],
             "redeemed": str(amount),
             "applied": applied,
-            "balance_after": str(sum((r["remaining"] for r in self._active_rows(data["user_id"], step)), Decimal("0.00"))),
+            "currency": currency,
+            "balance_after": str(sum((r["remaining"] for r in rows), Decimal("0.00"))),
         }
 
     def _balance(self, data: Dict[str, Any]) -> Dict[str, Any]:
         missing = self._require(data, ["user_id"])
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
-        step = int(data.get("step", 0))
-        rows = self._active_rows(data["user_id"], step)
-        total = sum((r["remaining"] for r in rows), Decimal("0.00"))
+        rows = self._active_rows(data["user_id"], data["step"])
+        balances: Dict[str, Decimal] = {}
+        for row in rows:
+            balances[row["currency"]] = balances.get(row["currency"], Decimal("0.00")) + row["remaining"]
+        if len(balances) > 1:  # two currencies are never added
+            return {
+                "status": "success", "operation": "balance", "user_id": data["user_id"], "balance": None, "currency": None,
+                "balances": {name: str(value) for name, value in sorted(balances.items())}, "credit_count": len(rows),
+            }
+        currency = next(iter(balances), str(self.config.get("currency") or data.get("currency") or "").upper() or None)
         return {
             "status": "success",
             "operation": "balance",
             "user_id": data["user_id"],
-            "balance": str(total),
+            "balance": str(balances.get(currency, Decimal("0.00"))),
+            "currency": currency,
             "credit_count": len(rows),
         }

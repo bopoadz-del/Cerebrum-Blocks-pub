@@ -11,7 +11,8 @@ from app.blocks.payment_escrow import PaymentEscrowBlock
 
 
 def make_block():
-    return PaymentEscrowBlock()
+    """The product's own terms: no rate and no currency is built in."""
+    return PaymentEscrowBlock(config={"platform_fee_rate": "0.15", "currency": "SAR"})
 
 
 async def test_hold_freezes_fee_at_hold_time():
@@ -28,9 +29,9 @@ async def test_hold_freezes_fee_at_hold_time():
 
 
 async def test_fee_quote_matches_decimal_expectations():
-    block = make_block()
+    block = PaymentEscrowBlock()
     result = await block.process(
-        {"amount": "33.33", "platform_fee_rate": "0.10", "platform_fee_fixed": "1.00"},
+        {"amount": "33.33", "platform_fee_rate": "0.10", "platform_fee_fixed": "1.00", "currency": "SAR"},
         params={"operation": "fee_quote"},
     )
     assert result["status"] == "success"

@@ -1,4 +1,4 @@
-"""Vector store sub-kit: in-memory backend and optional pgvector adapter stub."""
+"""Vector store sub-kit: in-memory backend and optional PostgreSQL (pgvector) backend."""
 
 from .code import Chunk, PgvectorStore, SearchResult, VectorStore, VectorStoreError
 

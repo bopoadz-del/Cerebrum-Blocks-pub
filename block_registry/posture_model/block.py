@@ -25,8 +25,10 @@ def run(**kwargs):
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}
     envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
+    inner = envelope.get("result", {})
+    # a refusal with its reason is this block's answer and is handed back; only an error is raised
+    told = isinstance(inner, dict) and inner.get("status") in ("refused", "failed")
+    if envelope.get("status") == "error" and not told:
         message = inner.get("error") if isinstance(inner, dict) else str(inner)
         raise RuntimeError(message or "posture_model block failed")
     return envelope.get("result", envelope)

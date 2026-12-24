@@ -125,7 +125,7 @@ class _FakeResponse:
 def test_create_teams_meeting_builds_graph_payload(block, monkeypatch):
     calls = []
 
-    def fake_post(url, headers=None, json=None, data=None):
+    def fake_post(url, headers=None, json=None, data=None, timeout=None):
         calls.append({"url": url, "headers": headers, "json": json})
         return _FakeResponse()
 
@@ -149,7 +149,7 @@ def test_create_teams_meeting_builds_graph_payload(block, monkeypatch):
 def test_create_outlook_event_builds_graph_payload(block, monkeypatch):
     calls = []
 
-    def fake_post(url, headers=None, json=None, data=None):
+    def fake_post(url, headers=None, json=None, data=None, timeout=None):
         calls.append({"url": url, "json": json})
         return _FakeResponse({"id": "ev-1"})
 
@@ -167,7 +167,7 @@ def test_create_outlook_event_builds_graph_payload(block, monkeypatch):
 
 
 def test_upstream_failure_surfaces_as_error_envelope(block, monkeypatch):
-    def fake_get(url, headers=None):
+    def fake_get(url, headers=None, timeout=None):
         return _FakeResponse(status=401)
 
     monkeypatch.setattr(m365.requests, "get", fake_get)

@@ -27,6 +27,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from app.core.files_root import OutsideTheFolder, in_the_folder
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 logger = logging.getLogger(__name__)
@@ -52,8 +53,11 @@ class WorkbenchBlock(TypedBlock):
     version = "1.0.0"
     description = (
         "Invokes the Kimi CLI with a brief, captures edits inside mutable_paths, "
-        "and returns a diff plus validation gate report."
+        "and returns a diff plus validation gate report. The paths must lie under the folder the product opens to "
+        "requests (LOCAL_DRIVE_ROOT or DATA_DIR), and paths and time limit said beside the input hold over the request. "
+        "The tool gets a folder that holds only those paths, but it runs as this server's user: it is no jail."
     )
+    one_call = True
     layer = 3
     tags = ["workbench", "agent", "kimi", "diff", "gates", "code"]
     requires = []
@@ -132,15 +136,25 @@ class WorkbenchBlock(TypedBlock):
         # Resolve and validate all paths before touching anything.
         resolved = []
         for raw in mutable_paths:
-            path = Path(raw).resolve()
+            try:
+                path = in_the_folder(raw)
+            except OutsideTheFolder as exc:
+                return {"status": "error", "error": f"{raw}: {exc}"}
             if not path.exists():
                 return {"status": "error", "error": f"Mutable path does not exist: {path}"}
             resolved.append(path)
+        if len({p.name for p in resolved}) != len(resolved):
+            return {"status": "error", "error": "two mutable paths have the same last name; give them in separate calls"}
+        longest = float(self.config.get("timeout_seconds") or 300)
+        timeout = data.get("timeout_seconds", longest)
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= longest:
+            return {"status": "error", "error": f"timeout_seconds must be above 0 and at most {longest:g}, the product's limit"}
 
         # Work inside a temp directory that contains the mutable paths as a
         # bounded workspace. We symlink files in rather than copy the whole tree,
         # so the CLI sees a clean, isolated workspace.
         workspace = Path(tempfile.mkdtemp(prefix="kimi-workbench-"))
+        copies: List[str] = []
         try:
             for src in resolved:
                 link_name = workspace / src.name
@@ -150,11 +164,13 @@ class WorkbenchBlock(TypedBlock):
                         os.symlink(src, link_name, target_is_directory=True)
                     except OSError:
                         shutil.copytree(src, link_name)
+                        copies.append(src.name)
                 else:
                     try:
                         os.symlink(src, link_name)
                     except OSError:
                         shutil.copy2(src, link_name)
+                        copies.append(src.name)
 
             before = self._snapshot(workspace, resolved)
 
@@ -170,10 +186,6 @@ class WorkbenchBlock(TypedBlock):
             prompt_file = workspace / "kimi_prompt.md"
             prompt_file.write_text(prompt, encoding="utf-8")
 
-            timeout = float(
-                data.get("timeout_seconds")
-                or self.config.get("timeout_seconds", 300)
-            )
             cli_path = self.config.get("kimi_cli_path", "kimi")
 
             # --prompt already implies auto permission mode; --yolo/--auto are
@@ -227,7 +239,10 @@ class WorkbenchBlock(TypedBlock):
                     "promotable": promotable,
                     "cli_stdout": cli_stdout,
                     "cli_stderr": cli_stderr,
-                    "workspace": str(workspace),
+                    # Where no link could be made the tool worked on a copy:
+                    # the diff holds the change, the file itself does not.
+                    "written_to_files": not copies,
+                    "only_in_the_diff": copies,
                 },
             }
         finally:

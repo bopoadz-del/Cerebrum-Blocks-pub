@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "mock-functional \u2014 Power BI connector ported from C:\\Users\\<owner>\\<private-product>\\backend\\app\\retailops\\integrations\\connectors\\power_bi.py (+ mock_data.py, base.py). KPI dataset pull and CSV/XLSX export are real working paths on deterministic fictional rows (never live data); publish_dataset and refresh_semantic_model are honest not-implemented stubs (refused); embed URL is an explicit placeholder. With all RETAILOPS_POWERBI_* configured, test_connection performs a real Azure AD token request and Power BI workspace check.",
+  "description": "Writes the rows given to it as a CSV or XLSX file for Power BI, and refuses when there are none: it never fills a file with made-up figures. pull gives sample rows for trying a screen and marks them fictional. Publishing a dataset and refreshing a model are not built and are refused; the embed address is a placeholder. With all four RETAILOPS_POWERBI_* settings, test_connection asks Azure for a token and looks up the workspace; without them it says not_configured.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "12e31d3657bec42491336b975fdf33c29202a2391b2a348999d62691ff030173",
+    "block.json": "2c59e740fa4ca3337f0b0de856f2ab172903f4c88f45bb25694c7bc72f8cb037",
     "block.py": "5888e1207336e93dd70178c3d441c00b5c9ff626c4e6675f995481a206ce1bc2"
   },
   "id": "power_bi_connector",
@@ -37,6 +37,18 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "export_csv, export_xlsx: a list of objects",
+      "name": "rows",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "normalize: a list of objects",
+      "name": "records",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 2,
@@ -63,7 +75,7 @@
     }
   ],
   "requires": [],
-  "signature": "hYeK1pkdlckR4pyKkwWAny8Hm5fmOGhpwQYoHo1YKNEFJlv6+T3LaShytbzpIVRMtn1kDxuxZV7l4G/Bh4oPAA==",
+  "signature": "97EfcM3BapkBVP9OklRBbSah+L8fx2qFtkLF2og1TbCZ6YUU3V6DoBSoGv9l1VMW4IcB7VqIKrnVIza24z3jDw==",
   "tags": [
     "connector",
     "power-bi",

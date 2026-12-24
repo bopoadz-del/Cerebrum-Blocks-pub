@@ -31,9 +31,8 @@ def _block(**config):
 async def test_mcp_delivers_to_a_sibling_resolved_standalone(standalone):
     block = _block()
     env = await block.execute(
-        {"channel": "mcp", "message": "store it", "block": "memory",
-         "payload": {"key": "alert", "value": "P-101"}, "params": {"action": "set"}},
-        {"action": "send"},
+        {"channel": "mcp", "message": "store it", "payload": {"key": "alert", "value": "P-101"}},
+        {"action": "send", "block": "memory", "params": {"action": "set"}},
     )
     assert env["status"] == "success", env
     inner = env["result"]
@@ -47,8 +46,8 @@ async def test_mcp_delivers_to_a_sibling_resolved_standalone(standalone):
 @pytest.mark.asyncio
 async def test_mcp_reports_the_called_blocks_refusal(standalone):
     env = await _block().execute(
-        {"channel": "mcp", "message": "x", "block": "memory", "params": {"action": "no_such_action"}},
-        {"action": "send"},
+        {"channel": "mcp", "message": "x"},
+        {"action": "send", "block": "memory", "params": {"action": "no_such_action"}},
     )
     assert env["status"] == "error"
     inner = env["result"]
@@ -64,7 +63,7 @@ async def test_mcp_reports_the_called_blocks_refusal(standalone):
 ])
 @pytest.mark.asyncio
 async def test_mcp_refusals(standalone, data, fragment):
-    env = await _block().execute({"channel": "mcp", "message": "x", **data}, {"action": "send"})
+    env = await _block().execute({"channel": "mcp", "message": "x"}, {"action": "send", **data})
     assert env["status"] == "error"
     assert fragment in env["result"]["error"]
     assert env["result"]["sent"] is False

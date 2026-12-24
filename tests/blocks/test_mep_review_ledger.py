@@ -141,13 +141,13 @@ def test_enrich_change_set_carries_the_verification_distinction():
     assert entries["c1"]["verification"] == "conditional"
     assert entries["c1"]["unprovable_checks"] == ["boundary.ports"]
     assert "accepting" in entries["c1"]["verification_note"].lower()
-    assert entries["c2"]["verification"] == "full"
-    assert out["verification_summary"]["fully_verified"] == 1
+    assert entries["c2"]["verification"] == "not_stated"  # nobody said how c2 was verified
+    assert out["verification_summary"]["fully_verified"] == 0
     assert out["verification_summary"]["conditionally_verified"] == 1
 
 
 def test_annotate_bcf_adds_verification_comments(tmp_path: Path):
-    b = MepReviewLedgerBlock()
+    b = MepReviewLedgerBlock(config={"bcf_dir": str(tmp_path)})
     bcf = tmp_path / "out.bcfzip"
     topic_id = "topic-1"
     with zipfile.ZipFile(bcf, "w") as zf:
@@ -167,9 +167,9 @@ def test_annotate_bcf_adds_verification_comments(tmp_path: Path):
     assert "boundary.ports" in body
 
 
-def test_annotate_bcf_missing_path_is_error():
-    b = MepReviewLedgerBlock()
-    assert _p(b, {"action": "annotate_bcf", "path": "C:/no/such.bcfzip"})["status"] == "error"
+def test_annotate_bcf_missing_path_is_error(tmp_path: Path):
+    b = MepReviewLedgerBlock(config={"bcf_dir": str(tmp_path)})
+    assert _p(b, {"action": "annotate_bcf", "path": "such.bcfzip"})["status"] == "error"
 
 
 def test_verification_of_maps_verdicts():

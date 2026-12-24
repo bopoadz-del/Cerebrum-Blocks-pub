@@ -166,6 +166,8 @@ class MemoryThreadBlock(UniversalBlock):
     layer = 2
     tags = ["memory", "thread", "provenance", "taint"]
     requires: List[str] = []
+    # The thread, and every other field, may be said beside the input, and then holds.
+    one_call = True
 
     default_config: Dict[str, Any] = {
         # The SQLite file the items are kept in. None: in memory only.

@@ -35,6 +35,7 @@ deserves separate visibility rather than being buried in "new".
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 # Kinds that represent an actual, live problem. "unjudged" is excluded on
@@ -43,6 +44,7 @@ from typing import Any
 # would either hide a real problem or manufacture a false regression.
 _ACTIVE_KINDS = ("clash", "clearance")
 _CLEAR_KIND = "clear"
+_KINDS = (*_ACTIVE_KINDS, _CLEAR_KIND, "unjudged")
 
 
 def _pair_key(element_a: str, element_b: str) -> tuple[str, str]:
@@ -75,6 +77,21 @@ def _entry(key: tuple[str, str], f1: Any | None, f2: Any | None) -> dict[str, An
     }
 
 
+def _read(findings: Any, run: str) -> list[Any]:
+    """Findings as objects, or as the records they are when they come through a request."""
+    if not isinstance(findings, (list, tuple)):
+        raise ValueError(f"{run} must be a list of findings")
+    out = []
+    for n, item in enumerate(findings, 1):
+        if isinstance(item, dict):
+            record = dict(item)
+            item = SimpleNamespace(**{"element_a": None, "element_b": None, "kind": None, **record}, as_dict=lambda record=record: record)
+        if not getattr(item, "element_a", None) or not getattr(item, "element_b", None) or getattr(item, "kind", None) not in _KINDS:
+            raise ValueError(f"finding {n} of {run} needs element_a, element_b and a kind out of {', '.join(_KINDS)}")
+        out.append(item)
+    return out
+
+
 def diff_versions(findings_v1: list[Any], findings_v2: list[Any]) -> dict[str, list[dict[str, Any]]]:
     """Bucket every element pair seen in either run into one outcome.
 
@@ -93,8 +110,8 @@ def diff_versions(findings_v1: list[Any], findings_v2: list[Any]) -> dict[str, l
     given pair once; callers passing pre-deduplicated findings get exactly
     that behaviour for free.
     """
-    v1_by_key = {_pair_key(f.element_a, f.element_b): f for f in findings_v1}
-    v2_by_key = {_pair_key(f.element_a, f.element_b): f for f in findings_v2}
+    v1_by_key = {_pair_key(f.element_a, f.element_b): f for f in _read(findings_v1, "findings_v1")}
+    v2_by_key = {_pair_key(f.element_a, f.element_b): f for f in _read(findings_v2, "findings_v2")}
 
     result: dict[str, list[dict[str, Any]]] = {
         "new": [], "resolved": [], "regressed": [], "persisting": [],
@@ -146,6 +163,7 @@ def score_proposals(proposals: list[Any], diff: dict[str, list[dict[str, Any]]])
     rate = (resolved / proposed) if proposed else 0.0
     return {"proposed": proposed, "resolved": resolved, "rate": rate}
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 
 
@@ -200,8 +218,7 @@ class VersionDiffBlock(UniversalBlock):
 
     async def process(self, input_data, params=None):
         """Dispatch to the module function for the requested action."""
-        params = params or {}
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = one_call(input_data, params)
         action = str(payload.get("action", "diff")).lower()
         spec = self._ACTIONS.get(action)
         if spec is None:
@@ -228,5 +245,9 @@ class VersionDiffBlock(UniversalBlock):
         return _envelope("ok", result)
 
     async def execute(self, input_data, params=None):
-        """Return the standardized ok/error envelope unchanged."""
-        return await self.process(input_data, params)
+        """This block's own envelope, with the shared base around the call."""
+        answer = (await super().execute(input_data, params))["result"]
+        if isinstance(answer, dict) and "block_id" in answer:
+            return answer
+        why = answer if isinstance(answer, dict) else {}
+        return _envelope("error", error=str(why.get("error") or "the call failed"), detail={"kind": why.get("error_kind")})

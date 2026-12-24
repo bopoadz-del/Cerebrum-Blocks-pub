@@ -21,6 +21,7 @@ outcome.
 """
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
@@ -76,14 +77,15 @@ class CerebrumSelfHealingBlock(UniversalBlock):
     name = "cerebrum_self_healing"
     version = "1.0.0"
     description = (
-        "real — Cerebrum self-healing + hot-swap state machine ported from "
-        "C:\\Users\\<owner>\\Cerebrum\\backend\\app\\agent\\core_real.py (AgentLayer "
-        "HOTSWAP/HEALING, AgentAction HEAL_ERROR, move_to_layer) and "
-        "backend/app/healing/patch_generation.py (SelfHealingEngine confidence "
-        "gating, auto-heal flag, healing history). LLM calls are not ported: "
-        "handle_error without a caller-supplied deterministic patch fails closed "
-        "with a structured refusal."
+        "Decides what may happen with a patch for an error: refuse it, ask a "
+        "person, or let the product apply it, by its confidence, the threshold "
+        "and the auto-heal switch. Threshold, switch, layer and the history of "
+        "decisions are kept under DATA_DIR. It writes no patch, applies none "
+        "and heals nothing: the product applies what is allowed. A threshold "
+        "said beside the input holds over the request."
     )
+    keeps = ("current_layer", "_auto_heal_enabled", "_confidence_threshold", "_healing_history")
+    one_call = True
     layer = 2
     tags = ["cerebrum", "self-healing", "hotswap", "state-machine", "agent-core"]
     requires = []
@@ -157,7 +159,9 @@ class CerebrumSelfHealingBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        """The block's own envelope."""
+        answer = (await super().execute(input_data, params))["result"]
+        return answer if "block_id" in answer else _envelope("error", error=answer["error"])
 
     def _move_layer(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         target = str(payload.get("to", payload.get("layer", ""))).lower()
@@ -214,7 +218,7 @@ class CerebrumSelfHealingBlock(UniversalBlock):
                 "patch": patch,
             })
         confidence = float(patch.get("confidence", 0.0))
-        if confidence < self._confidence_threshold:
+        if not confidence >= self._confidence_threshold:
             return _envelope("ok", {
                 "error_id": error_id,
                 "healed": False,
@@ -225,31 +229,38 @@ class CerebrumSelfHealingBlock(UniversalBlock):
                 ),
                 "patch": patch,
             })
-        applied = auto_apply and self._auto_heal_enabled
-        message = "Patch auto-applied" if applied else "Patch generated, awaiting approval"
+        # This block holds no code to patch: it says what is allowed, never
+        # that it was done.
+        may_apply = auto_apply and self._auto_heal_enabled
+        message = "The product may apply the patch; nothing was applied here" if may_apply else "Patch awaits approval"
         self._healing_history.append({
             "error_id": error_id,
             "patch_id": patch.get("patch_id"),
-            "applied": applied,
+            "may_apply": may_apply,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         })
         return _envelope("ok", {
             "error_id": error_id,
-            "healed": True,
-            "applied": applied,
+            "healed": False,
+            "applied": False,
+            "may_apply": may_apply,
             "message": message,
             "patch": patch,
         })
 
     def _set_confidence_threshold(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         try:
-            threshold = float(payload.get("threshold", self._confidence_threshold))
-        except (TypeError, ValueError):
+            threshold = float(payload["threshold"])
+            if not math.isfinite(threshold):
+                raise ValueError("not a number")
+        except (KeyError, TypeError, ValueError):
             return _envelope("error", error="threshold must be a number")
         # Ported from patch_generation.py set_confidence_threshold clamp.
         self._confidence_threshold = max(0.0, min(1.0, threshold))
         return _envelope("ok", {"confidence_threshold": self._confidence_threshold})
 
     def _enable_auto_heal(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        self._auto_heal_enabled = bool(payload.get("enabled", True))
+        if not isinstance(payload.get("enabled"), bool):
+            return _envelope("error", error="enabled must be true or false")
+        self._auto_heal_enabled = payload["enabled"]
         return _envelope("ok", {"auto_heal_enabled": self._auto_heal_enabled})

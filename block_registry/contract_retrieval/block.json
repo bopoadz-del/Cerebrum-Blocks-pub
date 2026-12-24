@@ -26,8 +26,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "29bfbc067fdd867901d67cf082430cbf46995ba226e6bc6827864c8749d02db1",
-    "block.py": "e83fc74dc5a9802ad4f336d885503e642b5ad9e416c0602fcd44cff13dde8054",
-    "certificate.json": "933935bde3e43f645f2c395616df620caf103998472a8d39b56ea4370ec5da65"
+    "block.py": "e83fc74dc5a9802ad4f336d885503e642b5ad9e416c0602fcd44cff13dde8054"
   },
   "id": "contract_retrieval",
   "inputs": [
@@ -80,7 +79,7 @@
     }
   ],
   "requires": [],
-  "signature": "cf3cYTe9SizePaqjgbf8UgCHxrBptYT2a0FahfDvAQ2RHrk8aDuKRNKtBkIht5sFvxV34VGIWCb8GTLekeYCDQ==",
+  "signature": "RCJ7UDX6uINS5adXrlf/6nWQPISEOk2UPmDnAL2ASKoRRlaD6JJBjiNqKBJHGDBeHYNHCMWo/tzC2XX4qhfACw==",
   "tags": [
     "rag",
     "retrieval",

@@ -1,13 +1,15 @@
 """Heal Approval — TTL'd one-time approval, ported from <private-repo>
 ``resident_engineer/heal/approval.py``.
 
-SQLAlchemy is not ported; the store block keeps approvals in-process with
-the donor's exact semantics: SHA-256 digest over (tenant, action,
+SQLAlchemy is not ported; the shared base keeps the approvals in one file
+(``store_path`` or DATA_DIR), so an approval is known to the next call and is
+consumed once across processes: SHA-256 digest over (tenant, action,
 principal), one-hour TTL, consume-once (replay refused), expired refused.
 """
 from __future__ import annotations
 
 import hashlib
+import math
 import time
 import uuid
 from typing import Any, Dict
@@ -35,13 +37,18 @@ class HealApprovalBlock(UniversalBlock):
     description = (
         "TTL'd one-time heal approval ported from <private-repo> resident_engineer/"
         "heal/approval.py: SHA-256 digest over (tenant, action, principal), one-hour "
-        "TTL, consume-once with replay refusal. Approval store is in-process."
+        "TTL, consume-once with replay refusal. Approvals are kept in one file "
+        "(store_path or DATA_DIR); without either in memory only, and the answer says so."
     )
     layer = 3
     tags = ["governance", "approval", "steward", "resident-engineer"]
     requires = []
 
+    #: The longest an approval lives. The product may say another beside the input; a request may only ask for less.
     default_config = {"ttl_seconds": _APPROVAL_TTL_S}
+    call_config_keys = ("ttl_seconds",)
+    keeps = ("_approvals",)
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "create", "tenant_id": "t1", "principal_id": "u1", "action_id": "heal-x"}', "multiline": True},
@@ -71,7 +78,12 @@ class HealApprovalBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        told = (await super().execute(input_data, params))["result"]
+        if "block_id" not in told:  # the shared base refused the call
+            return _envelope("error", error=told.get("error"))
+        if "kept" in told:
+            told["result"] = {**(told["result"] or {}), "kept": told.pop("kept")}
+        return told
 
     def _create(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         tenant_id = str(payload.get("tenant_id", ""))
@@ -79,6 +91,12 @@ class HealApprovalBlock(UniversalBlock):
         action_id = str(payload.get("action_id", ""))
         if not (tenant_id and principal_id and action_id):
             return _envelope("error", error="tenant_id, principal_id and action_id are required")
+        longest = self.config.get("ttl_seconds")
+        ttl = payload.get("ttl_seconds", longest)
+        if isinstance(ttl, bool) or not isinstance(ttl, (int, float)) or not math.isfinite(ttl):
+            return _envelope("error", error="ttl_seconds must be a number of seconds")
+        if ttl > longest:
+            return _envelope("refused", error=f"ttl_seconds {ttl} is more than the {longest} seconds the product allows")
         approval_id = str(uuid.uuid4())
         record = {
             "approval_id": approval_id,
@@ -86,7 +104,7 @@ class HealApprovalBlock(UniversalBlock):
             "principal_id": principal_id,
             "action_id": action_id,
             "digest": heal_approval_digest(tenant_id=tenant_id, action_id=action_id, principal_id=principal_id),
-            "expires_at": time.time() + float(payload.get("ttl_seconds", self.default_config["ttl_seconds"])),
+            "expires_at": time.time() + ttl,
             "consumed": False,
         }
         self._approvals[approval_id] = record

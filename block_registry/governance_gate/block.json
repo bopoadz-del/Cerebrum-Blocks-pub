@@ -7,11 +7,11 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Fail-closed governance gate ported from <private-repo>: an action executes only when an approved request exists for (tenant, action_type, target_id); self-approval refused. Approval store is in-process.",
+  "description": "Fail-closed governance gate ported from <private-repo>: an action executes only when an approved request exists for (tenant, action_type, target_id). Requests and approvals are kept in a file under DATA_DIR. Who asks and who approves is as the call says it: the program names both beside the input, from its own sign-in.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "251ce5f7c822ecc02c2f083cee2d4f31c0feb32fb533a4d4cd330486a64b57b7",
-    "block.py": "2b4f4b839737ed43372c02b961c3777082e81b436c620ce1adaa0989bfe1deb0"
+    "block.json": "cca7d3b4a6bbed5b115ac02e83674666afd050fd039b849450cf2e7e7300d2d2",
+    "block.py": "666cb97ee331bcec1f1a25d4eb0cd80c1443803544165e8e5566df969fc49285"
   },
   "id": "governance_gate",
   "inputs": [
@@ -24,6 +24,12 @@
         "require_approved",
         "list_requests"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The customer whose records these are; the program says it beside the input",
+      "name": "tenant_id",
       "required": false,
       "type": "string"
     }
@@ -40,7 +46,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -49,10 +55,14 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
-  "signature": "Xfj5H5/20iGUVExtAXI7NoaprKt7CmxzZQPo3MioD+qeyA8CT8vwZ8RUK5N35745wkvqjqI2nKC3WP181bkmAA==",
+  "signature": "903Ib/ujC+kbZmHxY2K4nW1trQ04mVJOlVrrQSgzzqpXkUiMzUIamvMQL/thqRy7KjjFbxRuzTix5TtcPecwAg==",
   "tags": [
     "governance",
     "approval",
@@ -65,6 +75,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

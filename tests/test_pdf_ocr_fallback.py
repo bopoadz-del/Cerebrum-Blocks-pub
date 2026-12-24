@@ -18,10 +18,18 @@ import sys
 import tempfile
 from typing import List
 
+from pathlib import Path
+
 import pytest
 
 
 # ── helpers ────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture(autouse=True)
+def _the_product_names_its_folder(monkeypatch):
+    """A request's file is opened only in the folder the product names; these files lie in the repository and in tmp_path."""
+    monkeypatch.setattr("app.blocks.pdf.PDFBlock.default_config", {"files_dir": Path(__file__).anchor})
 
 
 def _make_text_pdf(path: str, body: str, pages: int = 1) -> None:

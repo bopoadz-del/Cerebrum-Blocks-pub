@@ -15,9 +15,14 @@ And from C:\\Users\\<owner>\\<private-repo>\\connectors\\base.py:
 
 The hotelops event bus is not present in this store: emitted events are
 returned as plain dicts with the donor's topic/surface/source/payload shape.
+
+The address and the key are the program's: from the block's config, from
+``run(maximo_base_url=..., maximo_api_key=...)`` beside the input, or from
+MAXIMO_BASE_URL and MAXIMO_API_KEY. What a request says of them is not read.
 """
 from __future__ import annotations
 
+import os
 from typing import Any, Dict, List
 
 from app.core.universal_base import UniversalBlock
@@ -60,6 +65,7 @@ class IbmMaximoConnectorBlock(UniversalBlock):
     requires = []
 
     default_config = {}
+    one_call = True
 
     ui_schema = {
         "input": {
@@ -70,16 +76,19 @@ class IbmMaximoConnectorBlock(UniversalBlock):
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}]},
     }
 
+    def _setting(self, name: str) -> str:
+        return str(self.config.get(name) or os.environ.get(name.upper()) or "").strip()
+
     def _live_configured(self) -> bool:
-        return all(str(self.config.get(k, "")).strip() for k in LIVE_ENV_KEYS)
+        return all(self._setting(k) for k in LIVE_ENV_KEYS)
 
     def live_url(self, resource: str) -> str:
         # Ported from maximo.py MaximoConnector.live_url.
-        return f"{str(self.config.get('maximo_base_url', '')).rstrip('/')}/os/{resource}"
+        return f"{self._setting('maximo_base_url').rstrip('/')}/os/{resource}"
 
     def live_headers(self) -> Dict[str, str]:
         # Ported from maximo.py MaximoConnector.live_headers.
-        return {"apikey": str(self.config.get("maximo_api_key", ""))}
+        return {"apikey": self._setting("maximo_api_key")}
 
     async def process(self, input_data, params=None):
         payload = input_data if isinstance(input_data, dict) else {}
@@ -113,7 +122,8 @@ class IbmMaximoConnectorBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        told = (await super().execute(input_data, params))["result"]
+        return told if "block_id" in told else _envelope("error", error=told.get("error"))
 
     def _require_resource(self, resource: str) -> Dict[str, Any]:
         if resource not in KNOWN_RESOURCES:
@@ -161,10 +171,33 @@ class IbmMaximoConnectorBlock(UniversalBlock):
         except Exception as exc:  # noqa: BLE001
             return _envelope(
                 "error",
-                error=f"maximo live fetch failed: {exc}",
+                error=f"maximo live fetch failed: {exc}".replace(self._setting("maximo_api_key"), "***"),
                 detail={"resource": resource, "url": self.live_url(resource)},
             )
-        return _envelope("ok", {"mode": "live", "resource": resource, "data": resp.json()})
+        data = resp.json()
+        return _envelope("ok", {"mode": "live", "resource": resource, "data": data, **self._more(data)})
+
+    @staticmethod
+    def _more(data: Any) -> Dict[str, Any]:
+        """Maximo gives a long list in pages and names the next one: then this is a part."""
+        about = data.get("responseInfo") or data.get("oslc:responseInfo") if isinstance(data, dict) else None
+        following = (about.get("nextPage") or about.get("oslc:nextPage")) if isinstance(about, dict) else None
+        if not following:
+            return {}
+        total = about.get("totalCount", about.get("oslc:totalCount"))
+        return {"complete": False, "next_page": following, **({"total": total} if total is not None else {})}
+
+    @staticmethod
+    def _records(raw: Any, needs: tuple) -> Any:
+        """The rows of what was given or fetched, or the refusal why there are none."""
+        if isinstance(raw, dict):
+            raw = next((raw[k] for k in ("records", "member", "rdfs:member") if k in raw), [raw])
+        if not isinstance(raw, list) or not raw or not all(isinstance(r, dict) for r in raw):
+            return _envelope("error", error="raw data must be a list of objects or {records: [...]}, with at least one")
+        nameless = [i for i, r in enumerate(raw) if not any(r.get(n) for n in needs)]
+        if nameless:
+            return _envelope("error", error=f"{len(nameless)} of {len(raw)} records carry none of {', '.join(needs)}: nothing was emitted", detail={"records": nameless[:20]})
+        return raw
 
     def _guard_source(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         # Ported from hotelops reasoning/guard.py guard_request(source_system=...):
@@ -197,9 +230,9 @@ class IbmMaximoConnectorBlock(UniversalBlock):
                 detail={"resource": resource},
             )
         if resource == "assets":
-            records = raw.get("records", raw if isinstance(raw, list) else [raw])
-            if not isinstance(records, list):
-                return _envelope("error", error="assets raw data must be a list or {records: [...]}")
+            records = self._records(raw, ("asset_id", "id"))
+            if isinstance(records, dict):
+                return records
             for row in records:
                 src = str(row.get("source_system") or "maximo").lower()
                 if src in FORBIDDEN_SOURCES:
@@ -228,9 +261,9 @@ class IbmMaximoConnectorBlock(UniversalBlock):
                 for row in records
             ]
         else:
-            records = raw.get("records", raw if isinstance(raw, list) else [raw])
-            if not isinstance(records, list):
-                return _envelope("error", error="workorders raw data must be a list or {records: [...]}")
+            records = self._records(raw, ("wo", "id"))
+            if isinstance(records, dict):
+                return records
             events = [
                 {
                     "topic": "ops.cmms.workorder",
@@ -259,12 +292,13 @@ class IbmMaximoConnectorBlock(UniversalBlock):
         if guard:
             return guard
         raw = payload.get("raw")
-        if raw is None:
+        live = raw is None
+        if live:
             fetched = self._fetch(payload)
             if fetched["status"] != "ok":
                 return fetched
             raw = fetched["result"]["data"]
-        normalised = self._normalise({"resource": resource, "raw": raw, **payload})
+        normalised = self._normalise({**payload, "resource": resource, "raw": raw})
         if normalised["status"] != "ok":
             return normalised
         events = normalised["result"]["events"]
@@ -272,7 +306,8 @@ class IbmMaximoConnectorBlock(UniversalBlock):
         # hotelops bus is not present in this store; events are returned.
         return _envelope("ok", {
             "connector": "maximo",
-            "mode": "live" if raw is None else "raw",
+            "mode": "live" if live else "raw",
+            **self._more(raw),
             "resource": resource,
             "emitted": len(events),
             "events": events,

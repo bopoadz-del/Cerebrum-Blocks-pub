@@ -1,25 +1,103 @@
 {
   "acceptance": [],
-  "description": "Estate-scoped bearer auth (<private-repo> port): HMAC-SHA256 pepper-hashed tokens with an estate scope check. In-process token store; no DB, no demo bypass.",
+  "description": "Bearer tokens for one estate: issue, resolve, authorize. A token is kept only as an HMAC-SHA256 hash with the program's pepper (run(pepper=...) beside the input, the block's config, or ESTATE_BEARER_PEPPER), lives one hour and opens only the tenant and estate it was issued for. Records are kept in one file (store_path or DATA_DIR); without either in memory only and the answer says so. authorize with a token reads who it is from the token; with a principal object it compares what the program gives it and proves nothing. No demo bypass.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "84caa17f813b6e9c077dca191994898de108541f41fbd7af9eff22b07f6081bc",
-    "block.py": "e377838a1035934977285e1360ae8f054a525df52d81ab0b08fd020f2c9f11eb"
+    "block.json": "7a96438399e7a46a0b832de3e09f7c7ea7632f1807c9e5d68af08b566a5ba595",
+    "block.py": "aaef1a79cf248ccb127873a88872b0b4b717915ba196f2964ae9c1d822faf6c6"
   },
   "id": "estate_bearer_auth",
+  "inputs": [
+    {
+      "description": "issue | resolve | authorize",
+      "name": "action",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The program's secret; beside the input only",
+      "name": "pepper",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Who the token is for",
+      "name": "principal_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Tenant",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Estate",
+      "name": "estate_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Role of the principal; viewer when not given",
+      "name": "role",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Role in the estate; viewer when not given",
+      "name": "estate_role",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Bearer <token>, for resolve and authorize",
+      "name": "authorization",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "authorize: only a curator or an admin",
+      "name": "require_curator",
+      "required": false,
+      "type": "boolean"
+    }
+  ],
   "name": "Estate Bearer Auth",
   "never": [],
   "operator_only": true,
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
-  "reads": [],
-  "signature": "LoB7eT2QpIQSn1ZfFo/ZE9dxKScOUtvKRCJielzbd1ZNwBJ1cjHnA2tLaiupHzVr2J4d7UOJxmdeFm2ZHM7AAg==",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "env",
+      "scope": "process"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
+    }
+  ],
+  "signature": "H0EscUmCLmdtmgQNDHFzufYSDZ2+Bg6ZJUBet9gFasd+Qf5dLMmY4CCUxJgfu0oyPV4z/+ZMDHFrkszV9PuFCQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
-  "writes": []
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
+    }
+  ]
 }

@@ -146,19 +146,19 @@ def test_an_unread_confidence_is_reported_not_swallowed(monkeypatch, tmp_path, e
 # -- review / discovery / error_tracking: state is stated -----------------------------------
 
 
-@pytest.mark.parametrize("persistent, storage_word", [(False, "in-memory"), (True, "database")])
-def test_review_health_reads_the_blocks_persistence(persistent, storage_word):
+@pytest.mark.parametrize("persistent, storage_word", [(False, "in-memory"), (True, "file")])
+def test_review_health_reads_the_blocks_persistence(persistent, storage_word, tmp_path, monkeypatch):
     from app.blocks.review import ReviewBlock
 
-    block = ReviewBlock()
-    block.persistent = persistent
-    h = block.health()
+    monkeypatch.setenv("DATA_DIR", str(tmp_path)) if persistent else monkeypatch.delenv("DATA_DIR", raising=False)
+    h = ReviewBlock().health()
     assert h["persistent"] is persistent and h["storage"].startswith(storage_word)
 
 
-def test_review_health_after_initialize_is_not_persistent():
+def test_review_health_after_initialize_is_not_persistent(monkeypatch):
     from app.blocks.review import ReviewBlock
 
+    monkeypatch.delenv("DATA_DIR", raising=False)
     block = ReviewBlock()
     assert asyncio.run(block._legacy_initialize()) is True
     assert block.health()["persistent"] is False

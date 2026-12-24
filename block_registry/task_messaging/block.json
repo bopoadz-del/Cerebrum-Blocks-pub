@@ -17,10 +17,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic task-scoped message threads: thread creation, participant-gated sends, moderation flags, after-cursor listing, and dispute-ready evidence bundles. Not an LLM block; generative conversation stays with the chat block.",
+  "description": "Deterministic task-scoped message threads: thread creation, participant-gated sends, moderation flags, after-cursor listing, and dispute-ready evidence bundles. Not an LLM block; generative conversation stays with the `chat` block. Threads are kept under DATA_DIR. Who sends or reads is what the product says beside the input: with a 'reader' a thread opens only to its participants, without one to every caller. A flag names the listed word that was found, not a judgement.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "30fe0211ebb9916b570cdd5fead37b28bda0f6e5626f9d403cd2f5f675ed4cc6",
+    "block.json": "951d1cf41fea8965e20bdbc25bf2ca5c640beb15c3130dd61d4a7bd22c023515",
     "block.py": "dc63cb018597bcd08ec92ca415ca486e721978288ef337a0a7d3af115a9f16b0"
   },
   "execution": {
@@ -38,7 +38,7 @@
     },
     {
       "default": "thread",
-      "description": "Messaging operation",
+      "description": "What the block does; one of: thread, send, list, evidence, status",
       "name": "operation",
       "options": [
         "thread",
@@ -49,6 +49,42 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Who sends, as the product has checked it",
+      "name": "sender",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Who reads: with it, only a participant gets the thread",
+      "name": "reader",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": [
+        "fraud",
+        "scam"
+      ],
+      "description": "Per-call override of the block setting 'blocklist'",
+      "name": "blocklist",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "default": false,
+      "description": "Per-call override of the block setting 'strict_moderation'",
+      "name": "strict_moderation",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "default": 4000,
+      "description": "Per-call override of the block setting 'max_message_length'",
+      "name": "max_message_length",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -63,7 +99,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "hashlib",
       "json",
@@ -80,10 +116,14 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
-  "signature": "ioAhDCF5M3XTRpDe9q9zFhl5+j25AvHRww4DL8fl+zfJfYgWryoaq4v88G2Eoy7B7JEA47iidLnsJIKW4z8BCQ==",
+  "signature": "OFKSUWuxuih8eI6ICLq9o/EikG0aWypDP8/yRO/K2uIYrfFDGzPKGiI1+RZkz6VHyxKNvpdb4RYWRiD2jLd0CA==",
   "tags": [
     "domain",
     "marketplace",
@@ -94,7 +134,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "JSON payload for the selected operation",
+      "label": "Input",
       "name": "input",
       "widget": "json"
     },
@@ -109,6 +149,31 @@
         "status"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Sender",
+      "name": "sender",
+      "widget": "text"
+    },
+    {
+      "label": "Reader",
+      "name": "reader",
+      "widget": "text"
+    },
+    {
+      "label": "Blocklist",
+      "name": "blocklist",
+      "widget": "json"
+    },
+    {
+      "label": "Strict Moderation",
+      "name": "strict_moderation",
+      "widget": "toggle"
+    },
+    {
+      "label": "Max Message Length",
+      "name": "max_message_length",
+      "widget": "number"
     }
   ],
   "version": "1.0.0",
@@ -116,6 +181,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

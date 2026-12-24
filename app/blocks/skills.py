@@ -4,6 +4,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 
 
@@ -34,7 +35,8 @@ class SkillsBlock(UniversalBlock):
     INPUT_FREE_ACTIONS = ('list',)
     description = (
         "Skill knowledge block — parses CEREBRUM_SKILL.md and serves "
-        "hints, validation rules, styles, and workflows to the orchestrator"
+        "hints, validation rules, styles, and workflows to the orchestrator, "
+        "all the rules of a section; without the file it refuses"
     )
     layer = 2
     tags = ["ai", "core", "skills", "knowledge", "orchestrator"]
@@ -214,7 +216,9 @@ class SkillsBlock(UniversalBlock):
 
     def _get_hints(self, deliverable: Optional[str], workflow: Optional[str]) -> Dict[str, Any]:
         """Return orchestrator hints for a deliverable or workflow."""
-        if workflow and workflow in self.WORKFLOW_MAP:
+        if workflow and workflow not in self.WORKFLOW_MAP:
+            return {"status": "error", "error": f"Unknown workflow: {workflow}"}
+        if workflow:
             wf = self.WORKFLOW_MAP[workflow]
             return {
                 "type": "workflow",
@@ -345,7 +349,7 @@ class SkillsBlock(UniversalBlock):
             line = line.strip()
             if line.startswith("-") or line.startswith("*"):
                 rules.append(line.lstrip("-* ").strip())
-        return rules[:20]  # Cap to avoid noise
+        return rules
 
     @staticmethod
     def _extract_tech_stack(body: str) -> List[str]:
@@ -394,24 +398,24 @@ class SkillsBlock(UniversalBlock):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params if isinstance(params, dict) else {}
-        if isinstance(input_data, dict):
-            fields = {**input_data, **{k: v for k, v in params.items() if v is not None}}
-            text = None
-        elif input_data is None or isinstance(input_data, str):
-            fields = dict(params)
-            text = input_data.strip() if isinstance(input_data, str) and input_data.strip() else None
+        if input_data is None or isinstance(input_data, dict):
+            fields = one_call(input_data, params)
+        elif isinstance(input_data, str):
+            fields = one_call({"deliverable": input_data.strip() or None}, params)
         else:
             return {"status": "error",
                     "error": "input must be a deliverable/workflow name or an object "
                              f"(got {type(input_data).__name__})"}
         action = fields.get("action") or "hints"
-        deliverable = fields.get("deliverable") or text
+        deliverable = fields.get("deliverable")
         workflow = fields.get("workflow")
         for label, value in (("deliverable", deliverable), ("workflow", workflow),
                              ("action", action)):
             if value is not None and not isinstance(value, str):
                 return {"status": "error", "error": f"{label} must be a string"}
 
+        if not self._raw_content and (action in ("validation", "style", "full") or action == "hints" and not workflow):
+            return {"status": "error", "error": f"the skill file {os.path.basename(self._skill_path())} is not there or empty; there are no rules to give"}
         if action == "hints":
             result = self._get_hints(deliverable, workflow)
         elif action == "validation":

@@ -120,7 +120,8 @@ def test_an_action_of_the_container_is_not_handed_on_as_the_blocks_own():
     assert "item is required" in _ask(LibrariesContainer, {"action": "benchmark_lookup"})["error"]
     assert "item is required" in _ask(LibrariesContainer, {}, {"action": "benchmark_lookup"})["error"]
     assert "item is required" in _ask(LibrariesContainer, {"action": "benchmark_lookup"}, {"action": "benchmark_lookup"})["error"]
-    assert _ask(LibrariesContainer, {"action": "benchmark_lookup"}, {"action": "record"})["action"] == "record"
+    refused = _ask(LibrariesContainer, {"action": "benchmark_lookup"}, {"action": "record"})  # neither is guessed
+    assert refused["status"] == "error" and "action is said" in refused["error"]
     assert "action must be" not in _ask(LibrariesContainer, {"action": "drawing_qto"})["error"]
 
 

@@ -18,6 +18,7 @@ from app.core.oil_gas_types import RiskScore
 
 from app.core.oil_gas_knowledge import OilGasKnowledge, COMPLIANCE_KEYWORDS
 from app.core.http_errors import error_kind
+from app.core.stated_amounts import every_one, measures
 
 _rk = OilGasKnowledge()
 
@@ -32,7 +33,8 @@ class OilGasBlockV2(DomainBlockV2):
 
     name = "oil_gas_v2"
     version = "2.0"
-    description = "OilGas document analysis with typed input/output"
+    description = ("Reads wells, names, depths, pressures and temperatures out of an oil and gas document: each figure whole and with "
+                   "its unit, and none left out. Its flags and scores count fixed words; what a sentence means is for the product's model")
     layer = 3
     tags = ["domain", "oil_gas", "v2"]
     requires = []
@@ -87,8 +89,8 @@ class OilGasBlockV2(DomainBlockV2):
             return self._empty_analysis("No text provided")
 
         custom_rules = params.get("custom_rules") or params.get("rules")
-        if custom_rules:
-            _rk.set_custom_rules(custom_rules)
+        # this call's rules: the next caller has none of them
+        params = {**params, "custom_rules": custom_rules or []}
 
         document_type = params.get("document_type") or params.get("analysis_type") or self._detect_document_type(text)
 
@@ -241,7 +243,7 @@ class OilGasBlockV2(DomainBlockV2):
             "operational_risk": self._score_operational_risk(text),
             "overall_risk": self._compute_overall_risk(text),
         }
-        custom_rule_hits = _rk.check_custom_rules(text)
+        custom_rule_hits = OilGasKnowledge(params["custom_rules"]).check_custom_rules(text)
 
         return {
             "document_type": "unknown",
@@ -271,6 +273,10 @@ class OilGasBlockV2(DomainBlockV2):
     # ------------------------------------------------------------------
     # ENTITY EXTRACTION (private)
     # ------------------------------------------------------------------
+
+    def _deduplicate_entities(self, items: List[Dict]) -> List[Dict]:
+        """Each statement once, and all of them."""
+        return every_one(items)
 
     def _extract_well_names(self, text: str) -> List[Dict]:
         """Extract well names from text."""
@@ -343,46 +349,16 @@ class OilGasBlockV2(DomainBlockV2):
         return self._deduplicate_entities(found)
 
     def _extract_depths(self, text: str) -> List[Dict]:
-        """Extract depths from text."""
-        found = []
-        for match in re.finditer(r"(\d{1,5})\s*(ft|m|MD|TVD|TVDSS|KB|DF)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "depths",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Depths and lengths with their unit, and what they are measured along (MD, TVD) or from."""
+        return measures(text, "depths", r"feet|ft|metres|meters|m", r"TVDSS|TVD|MD|KB|DF")
 
     def _extract_pressures(self, text: str) -> List[Dict]:
-        """Extract pressures from text."""
-        found = []
-        for match in re.finditer(r"(\d{1,5})\s*(psi|bar|MPa|psig|psia)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "pressures",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Pressures with their unit."""
+        return measures(text, "pressures", r"(?i:psig|psia|psi|barg|bara|mbar|bar|kpa|mpa|ksi)")
 
     def _extract_temperatures(self, text: str) -> List[Dict]:
-        """Extract temperatures from text."""
-        found = []
-        for match in re.finditer(r"(\d{1,3})\s*(°F|°C|F|C)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "temperatures",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Temperatures with their unit."""
+        return measures(text, "temperatures", r"°\s?F|°\s?C|deg\.?\s?F|deg\.?\s?C|F|C")
 
     # ------------------------------------------------------------------
     # METRICS & FORMULA EXTRACTION (private)

@@ -12,16 +12,17 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Hat framework ported from <client> retailops/agents/catalog.py: a manifest contract (kind base|hat, policies, formulas) and a catalog with register/get/bases/hats/compose. Compose overlays a hat onto its base agent and refuses on a missing base or unknown hat. In-process catalog.",
+  "description": "Hat framework: a manifest contract (kind base|hat, policies, formulas) and a catalog with register/get/bases/hats/compose, kept under DATA_DIR. Compose overlays a hat onto its base agent and refuses on a missing base or unknown hat. Registering an id again replaces it, and the answer says so.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "4c0fdc6832fb22840ddd889d3ce8f0265e2bcc50aa35868381583cebc155ec61",
-    "block.py": "aaa367c4056eb72afd92b00fb1cc979ed38d24ee3365640472f924ced839a915"
+    "block.json": "1acba4cdd22d7a5bb19882432ba434eb8b865bfa1e3dbe0517ab52d0e5840605",
+    "block.py": "80f6099e68ee0a723e163c33626acb9bd5aa6606062246009178231fe97b6fa6"
   },
   "id": "hat_framework",
   "inputs": [
     {
-      "description": "register | get | bases | hats | compose",
+      "default": "register",
+      "description": "What the block does; one of: register, get, bases, hats, compose",
       "name": "action",
       "options": [
         "register",
@@ -46,7 +47,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -55,10 +56,14 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
-  "signature": "5Qvse/uFoj4bFK6r6xkG7JziWaJpMoONB8vk3g5aSXZytWerIMxc0/hG+lLz2t4Q+IDytpKaHgUxuTWLvf34Bg==",
+  "signature": "noDh7Vy4Uj1UX/uLz8vTxu9RuzYK/aDWHKGhQDY/BaTJKx/wzJZrKzAlzjaKum+Av/bTkKsxQk7kogg5UWDxCQ==",
   "tags": [
     "agent",
     "hat",
@@ -66,11 +71,29 @@
     "<client>"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "register",
+        "get",
+        "bases",
+        "hats",
+        "compose"
+      ],
+      "widget": "select"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

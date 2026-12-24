@@ -1,28 +1,35 @@
-"""Configuration Block - in-process defaults only.
+"""Configuration Block - built-in defaults, and what was set over them.
 
 Does not read config/blocks.json. Does not apply a CEREBRUM_ env prefix.
-storage.data_dir reads DATA_DIR directly. State is lost on restart.
+storage.data_dir reads DATA_DIR directly. What is set is kept under DATA_DIR,
+apart from the defaults, so that a new default is not hidden by an old copy.
 """
 
+from app.core.kept import place
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any
 import os
-import json
 
 
 class ConfigBlock(UniversalBlock):
     """
-    In-process defaults only.
+    Built-in defaults and the values set over them.
     Does not read a config file and does not apply an env prefix.
     """
     
     name = "config"
     version = "1.0.0"
+    description = (
+        "A small store of settings per block: built-in defaults, and what is set over them, kept under DATA_DIR. "
+        "Other blocks do not read it by themselves: the product passes the values on. A value is stored as it is "
+        "given, so it is no place for a secret"
+    )
     requires = ["hal"]
+    keeps = ("_set",)
+    one_call = True
     layer = 0  # Infrastructure - must initialize first
     tags = ["infrastructure", "core"]
     default_config = {
-        "persistence": "in_process",
     }
 
     ui_schema = {
@@ -42,6 +49,7 @@ class ConfigBlock(UniversalBlock):
         super().__init__(hal_block, config)
         self.hal = hal_block
         self.configs = {}
+        self._set: Dict[str, Dict[str, Any]] = {}
         self._load_defaults()
     
     def _load_defaults(self):
@@ -108,36 +116,40 @@ class ConfigBlock(UniversalBlock):
                 f"Unknown action: {action!r}. Valid actions: {', '.join(self.ACTIONS)}"
             )
         if action == "get_all":
-            return self.configs
+            return self._effective()
 
         block = input_data.get("block")
         if not isinstance(block, str) or not block.strip():
             return self._refuse(f"{action} requires 'block' (a block name)")
         if action == "get":
-            if block not in self.configs:
+            known = self._effective()
+            if block not in known:
                 return self._refuse(
                     f"no configuration for block {block!r}; known: "
-                    + ", ".join(sorted(self.configs))
+                    + ", ".join(sorted(known))
                 )
-            return self.configs[block]
+            return known[block]
 
         key = input_data.get("key")
         if not isinstance(key, str) or not key.strip():
             return self._refuse("set requires 'key' (a string)")
         if "value" not in input_data:
             return self._refuse("set requires 'value'")
-        self.configs.setdefault(block, {})[key] = input_data["value"]
+        self._set.setdefault(block, {})[key] = input_data["value"]
         return {"set": True, "block": block, "key": key}
     
     def get_block_config(self, block_name: str) -> Dict[str, Any]:
         """Get configuration for a specific block"""
-        return self.configs.get(block_name, {})
+        return self._effective().get(block_name, {})
+
+    def _effective(self) -> Dict[str, Dict[str, Any]]:
+        return {name: {**self.configs.get(name, {}), **self._set.get(name, {})} for name in {**self.configs, **self._set}}
     
     def health(self) -> Dict[str, Any]:
         """Health check"""
         h = {"name": self.name, "version": self.version}
         h["configs_loaded"] = len(self.configs)
-        h["persistence"] = "in_process"
+        h["persistence"] = "file" if place(self) else "in_process"
         h["config_file_read"] = False
         h["env_prefix_applied"] = False
         h["hardware_profile"] = self.hal.detect().value if self.hal else "unknown"

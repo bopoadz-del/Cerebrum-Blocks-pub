@@ -3,11 +3,17 @@
 This is the v2 implementation using the TypedBlock system with schema validation.
 """
 
+import logging
 import os
 from typing import Any, Dict
 
+from app.core.files_root import OutsideTheFolder, in_the_folder
+from app.core.one_call import one_call
 from app.core.typed_block import TypedBlock
 from app.core.schema_registry import TextContent
+
+
+logger = logging.getLogger(__name__)
 
 
 class PDFBlockV2(TypedBlock):
@@ -15,7 +21,12 @@ class PDFBlockV2(TypedBlock):
     
     name = "pdf_v2"
     version = "2.0"
-    description = "Extract text from PDF files with typed output"
+    description = (
+        "Extract the text of a PDF, from a file under the folder the product opens to requests (LOCAL_DRIVE_ROOT, else "
+        "DATA_DIR) or from a public address. The answer says which pages and how many characters are missing from it, "
+        "which pages hold no text, and that a damaged file was mended. Tables are not read as tables"
+    )
+    call_config_keys = ("max_pages", "text_limit")
     layer = 3
     tags = ["domain", "documents", "pdf", "v2"]
     # OCR is wired so image-only / scanned PDFs (CAD drawings, photocopied
@@ -25,7 +36,6 @@ class PDFBlockV2(TypedBlock):
     requires = ["ocr"]
 
     default_config = {
-        "extract_tables": True,
         "max_pages": 100,
         "text_limit": 20000,
         "ocr_fallback_min_chars": 200,
@@ -72,12 +82,24 @@ class PDFBlockV2(TypedBlock):
     
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Extract text from PDF and return TextContent format"""
-        params = params or {}
-        
+        beside = {k: v for k, v in (params or {}).items() if k != "input"}
+        if isinstance(input_data, dict):
+            input_data = one_call(input_data, beside, same=[("file_path", "path", "url")])
+        elif input_data is None:
+            input_data = beside
+        elif self._get_pdf_path(beside) not in (None, input_data):
+            return self._error_response("a file is said beside the input and differently in it")
+        limits = {}
+        for name in ("max_pages", "text_limit"):
+            limits[name] = (input_data.get(name) if isinstance(input_data, dict) else None) or beside.get(name) or self.config.get(name)
+            if isinstance(limits[name], bool) or not isinstance(limits[name], int) or limits[name] < 1:
+                return self._error_response(f"{name} must be a whole number above 0")
+
         # Download from URL if needed
         pdf_path = self._get_pdf_path(input_data)
-        if not pdf_path:
+        if not pdf_path or not isinstance(pdf_path, str):
             return self._error_response("No PDF provided")
+        name_given, fetched = os.path.basename(pdf_path), None
 
         if pdf_path.startswith("http://") or pdf_path.startswith("https://"):
             import httpx, tempfile
@@ -89,28 +111,30 @@ class PDFBlockV2(TypedBlock):
                     resp.raise_for_status()
                     with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as f:
                         f.write(resp.content)
-                        pdf_path = f.name
+                        pdf_path = fetched = f.name
             except Exception as e:
                 return self._error_response(f"Download failed: {str(e)}")
+        else:
+            try:
+                pdf_path = str(in_the_folder(pdf_path))
+            except OutsideTheFolder as e:
+                return self._error_response(str(e))
 
         if not os.path.exists(pdf_path):
-            return self._error_response(f"File not found: {pdf_path}")
+            return self._error_response(f"File not found: {name_given}")
         
         # Extract using PyMuPDF
         try:
             import fitz  # PyMuPDF
 
-            doc = fitz.open(pdf_path)
-            text = ""
-
-            max_pages = params.get("max_pages", self.config.get("max_pages", 100))
-            for i, page in enumerate(doc):
-                if i >= max_pages:
-                    break
-                text += page.get_text()
-
-            pages = len(doc)
+            doc = fitz.open(pdf_path, filetype="pdf")
+            if doc.needs_pass:
+                return self._error_response("the PDF is locked with a password")
+            pages, damaged = len(doc), bool(doc.is_repaired)
+            texts = [page.get_text() for _, page in zip(range(limits["max_pages"]), doc)]
             doc.close()
+            text = "".join(texts)
+            blank = [i + 1 for i, t in enumerate(texts) if not t.strip()]
 
             # OCR fallback for image-only / scanned PDFs (zero text layer).
             # When the text layer is below threshold, render → OCR → use that
@@ -123,23 +147,38 @@ class PDFBlockV2(TypedBlock):
                 ocr_block = self.get_dep("ocr")
                 if ocr_block is not None:
                     try:
-                        ocr_result = await ocr_block.process({"file_path": pdf_path})
+                        ocr_result = await ocr_block.process({"file_path": pdf_path}) or {}
                         ocr_text = (ocr_result.get("text") or "").strip()
                         if len(ocr_text) > len(text.strip()):
                             text = ocr_text
                             source = "pdf+ocr"
                     except Exception:
                         # OCR is best-effort — if it fails, return whatever
-                        # PyMuPDF gave us (may be empty).
-                        pass
+                        # PyMuPDF gave us; an empty text is refused below.
+                        logger.warning("pdf_v2: the ocr block failed", exc_info=True)
+            if not text.strip():
+                return self._error_response(f"no text on the {len(texts)} pages read: they are pictures, and no OCR read them")
 
+            left_out = []
+            if pages > len(texts):
+                left_out.append(f"pages {len(texts) + 1} to {pages} of {pages}")
+            if len(text) > limits["text_limit"]:
+                left_out.append(f"{len(text) - limits['text_limit']} of the {len(text)} characters read")
+            warnings = ["the file is damaged and was mended while reading: content may be missing"] if damaged else []
+            if blank and source == "pdf":
+                warnings.append(f"no text on page{'s' if len(blank) > 1 else ''} {', '.join(map(str, blank))}: a picture, or empty")
             # Return TextContent format
             return {
-                "text": text[:self.config.get("text_limit", 20000)],
+                "status": "success",
+                "text": text[:limits["text_limit"]],
                 "source": source,
                 "pages": pages,
+                "pages_read": len(texts),
+                "truncated": bool(left_out),
+                "left_out": left_out,
+                "warnings": warnings,
                 "metadata": {
-                    "filename": os.path.basename(pdf_path),
+                    "filename": name_given,
                     "total_pages": pages,
                     "extracted_at": self._timestamp()
                 }
@@ -148,8 +187,12 @@ class PDFBlockV2(TypedBlock):
         except ImportError:
             return self._error_response("PyMuPDF not installed")
         except Exception as e:
-            return self._error_response(f"PDF extraction failed: {str(e)}")
-    
+            said = str(e).replace(repr(pdf_path)[1:-1], name_given).replace(pdf_path, name_given)
+            return self._error_response(f"PDF extraction failed: {said}")
+        finally:
+            if fetched:
+                os.unlink(fetched)
+
     def _get_pdf_path(self, input_data: Any) -> str:
         """Extract PDF path from input"""
         if isinstance(input_data, str):
@@ -161,6 +204,8 @@ class PDFBlockV2(TypedBlock):
     def _error_response(self, message: str) -> Dict:
         """Return standardized error response"""
         return {
+            "status": "error",
+            "error": message,
             "text": "",
             "source": "pdf",
             "pages": 0,

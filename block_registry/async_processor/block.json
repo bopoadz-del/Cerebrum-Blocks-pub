@@ -7,10 +7,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Celery-style task dispatcher with in-process fallback queue",
+  "description": "Jobs with a kept record: a block's action goes to the product's Celery workers, or without Celery runs within the dispatch call; its state and result can be asked for in later calls",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "314f91c24e94dbd8d2ae5c41ed385aad44011316191cc3d89a211cb1cd76aa27",
+    "block.json": "507d4aa41f1b9343f1c80c3a5f3aec7f1cf193371690b8feb7054af2d803a284",
     "block.py": "57ff66ad856187c106f303f02db6ce42a45c691be4125f42bab7c6aa96b79f57"
   },
   "execution": {
@@ -26,13 +26,6 @@
       "type": "json"
     },
     {
-      "default": 4,
-      "description": "Configuration parameter: max_concurrent",
-      "name": "max_concurrent",
-      "required": false,
-      "type": "number"
-    },
-    {
       "default": 300,
       "description": "Configuration parameter: default_timeout",
       "name": "default_timeout",
@@ -45,6 +38,45 @@
       "name": "celery_app",
       "required": false,
       "type": "string"
+    },
+    {
+      "default": "status",
+      "description": "What to do",
+      "name": "action",
+      "options": [
+        "dispatch",
+        "status",
+        "result",
+        "cancel",
+        "list",
+        "health_check"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For dispatch: 'block.action'. In the input only where allowed_tasks names it",
+      "name": "task",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The input of that action",
+      "name": "args",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "For status, result and cancel",
+      "name": "job_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Said beside the input: the tasks a request may ask for",
+      "name": "allowed_tasks",
+      "required": false,
+      "type": "array"
     }
   ],
   "layer": 0,
@@ -59,7 +91,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -75,7 +107,7 @@
     }
   ],
   "requires": [],
-  "signature": "R/as1pi1CLuhjn7+IOLhnmPupftlqVvFK4gD6mldP8RqqoRx0nZhr/4wNWU9AKy7hoCSzUtYA0qTfewvuW/hAA==",
+  "signature": "Gofw1mrdHoI3rqQTaWvdw+i9+t2OacPd0UzTpDPJgn+2qzRXVJ/ayzNEVOtsKdS2L9HlPBoO5YGn74MZNs2PBg==",
   "tags": [
     "infrastructure",
     "async",
@@ -90,11 +122,6 @@
       "widget": "json"
     },
     {
-      "label": "Max Concurrent",
-      "name": "max_concurrent",
-      "widget": "number"
-    },
-    {
       "label": "Default Timeout",
       "name": "default_timeout",
       "widget": "number"
@@ -103,6 +130,39 @@
       "label": "Celery App",
       "name": "celery_app",
       "widget": "text"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "dispatch",
+        "status",
+        "result",
+        "cancel",
+        "list",
+        "health_check"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Task",
+      "name": "task",
+      "widget": "text"
+    },
+    {
+      "label": "Args",
+      "name": "args",
+      "widget": "json"
+    },
+    {
+      "label": "Job id",
+      "name": "job_id",
+      "widget": "text"
+    },
+    {
+      "label": "Allowed tasks",
+      "name": "allowed_tasks",
+      "widget": "json"
     }
   ],
   "version": "1.0.0",

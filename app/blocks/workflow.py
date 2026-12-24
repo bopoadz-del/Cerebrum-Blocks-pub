@@ -1,7 +1,10 @@
 """Workflow / Pipeline Block — Chain Cerebrum blocks declaratively.
 
 YAML/JSON pipeline definitions. Variable interpolation between steps.
-Supports manual, webhook, and cron triggers.
+A pipeline runs when it is asked for, or by a schedule (every so many seconds
+or minutes) that is kept in one file under DATA_DIR. In a program that stays
+alive a due pipeline runs by itself; otherwise it runs when the product calls
+run_due on its own timer.
 """
 
 import os
@@ -14,6 +17,8 @@ import asyncio
 from typing import Any, Dict, List, Optional
 from datetime import datetime, timezone
 
+from app.core.kept import kept
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock, result_is_refusal
 from app.core.typed_block import TypedBlock, Schema, ContentType
 from app.core.http_errors import error_kind
@@ -21,12 +26,30 @@ from app.core.http_errors import error_kind
 logger = logging.getLogger(__name__)
 
 
+class _Book:
+    """What the block keeps. It is opened for a moment only, not around the whole call as other blocks do it: a pipeline
+    may run for minutes, and no other call has to wait for it."""
+
+    name = "workflow"
+    keeps = ("pipelines", "schedules", "history", "runs")
+
+    def __init__(self, config: Dict):
+        self.config = config
+        self.pipelines: Dict[str, Dict] = {}
+        self.schedules: Dict[str, Dict] = {}  # id -> {definition, every, next_at}
+        self.history: List[Dict] = []  # the last 100 runs
+        self.runs = 0  # all of them
+
+
 class WorkflowBlock(TypedBlock):
     """Declarative pipeline orchestrator for Cerebrum Blocks."""
 
     name = "workflow"
     version = "1.0.0"
-    description = "Chain blocks into pipelines with variable interpolation and scheduling"
+    description = (
+        "Chain blocks into pipelines with variable interpolation. Pipelines, schedules and the last 100 runs are kept in one file under DATA_DIR. "
+        "A schedule runs by itself only while the program that made it stays alive; elsewhere the product calls run_due on its own timer."
+    )
     layer = 2
     tags = ["workflow", "pipeline", "orchestration", "automation", "core"]
     requires = []
@@ -46,7 +69,7 @@ class WorkflowBlock(TypedBlock):
         optional_fields=[
             "pipeline_id", "run_id", "step_count", "results",
             "execution_time_ms", "final_output", "pipelines", "runs",
-            "workflows", "steps",
+            "workflows", "steps", "due", "next_run_at", "total", "left_out",
         ],
         format_hints={}
     )
@@ -65,13 +88,13 @@ class WorkflowBlock(TypedBlock):
     # the scheduler switch are deployment policy.
     call_config_keys = ("default_timeout",)
 
-    ACTIONS = ("run", "schedule", "unschedule", "list", "get", "history", "status", "health")
+    ACTIONS = ("run", "schedule", "run_due", "unschedule", "list", "get", "history", "status", "health")
     #: Actions that take no input payload: their work is set by the block's
     #: own state and the call's options (an orchestrated step selecting one
     #: does not consume the previous step's output).
-    INPUT_FREE_ACTIONS = ('list', 'history', 'status', 'health')
+    INPUT_FREE_ACTIONS = ('run_due', 'list', 'history', 'status', 'health')
     # Actions that do not take a pipeline definition (no "steps" required).
-    QUERY_ACTIONS = frozenset({"unschedule", "list", "get", "history", "status", "health"})
+    QUERY_ACTIONS = frozenset({"run_due", "unschedule", "list", "get", "history", "status", "health"})
 
     ui_schema = {
         "input": {
@@ -108,6 +131,7 @@ class WorkflowBlock(TypedBlock):
     _PLACEHOLDER = re.compile(r"\{\{\s*([\w.\[\]-]+)\s*\}\}")
 
     async def execute(self, input_data: Any, params: Dict = None) -> Dict:
+        """The shared base stands around the call; the book is opened inside it (see _Book)."""
         params = params or {}
         action = params.get("action") if isinstance(params, dict) else None
         if action is None and isinstance(input_data, dict):
@@ -131,16 +155,22 @@ class WorkflowBlock(TypedBlock):
 
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
-        self._pipelines: Dict[str, Dict] = {}
-        self._scheduled_tasks: Dict[str, asyncio.Task] = {}
-        self._execution_history: List[Dict] = []
+        self._book = _Book(self.config)
+        self._scheduled_tasks: Dict[str, asyncio.Task] = {}  # the loops of this program, gone with it
+
+    @property
+    def _execution_history(self) -> List[Dict]:
+        return self._book.history
+
+    @staticmethod
+    def _plain(value: Any) -> Any:
+        """As it can be written down."""
+        return json.loads(json.dumps(value, default=str))
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        action = params.get("action")
-        if action is None and isinstance(input_data, dict):
-            action = input_data.get("action")
-        action = action or "run"
+        data = one_call(input_data, params) if input_data is None or isinstance(input_data, dict) else {}
+        action = data.get("action") or params.get("action") or "run"
         if action not in self.ACTIONS:
             return {
                 "status": "error",
@@ -153,27 +183,35 @@ class WorkflowBlock(TypedBlock):
                 "error": "workflow input must be an object (a pipeline definition "
                          f"or a pipeline_id), got {type(input_data).__name__}",
             }
-        data = input_data or {}
 
         if action == "run":
             return await self._run_pipeline(data, params)
         if action == "schedule":
             return await self._schedule_pipeline(data, params)
-        if action == "unschedule":
-            return self._unschedule_pipeline(data)
-        if action == "list":
-            return self._list_pipelines()
-        if action == "get":
-            return self._get_pipeline(data)
-        if action == "history":
-            return self._get_history()
-        return {
-            "status": "success",
-            "pipelines": len(self._pipelines),
-            "scheduled": sorted(self._scheduled_tasks),
-            "scheduler_enabled": bool(self.config.get("enable_scheduler", True)),
-            "runs_recorded": len(self._execution_history),
-        }
+        if action == "run_due":
+            return await self._run_due()
+        async with kept(self._book) as in_a_file:
+            if action == "unschedule":
+                out = self._unschedule_pipeline(data)
+            elif action == "list":
+                out = self._list_pipelines()
+            elif action == "get":
+                out = self._get_pipeline(data)
+            elif action == "history":
+                out = self._get_history()
+            else:
+                out = {
+                    "status": "success",
+                    "pipelines": len(self._book.pipelines),
+                    "scheduled": sorted(self._book.schedules),
+                    "scheduler_enabled": bool(self.config.get("enable_scheduler", True)),
+                    "runs_recorded": self._book.runs,
+                }
+        return self._said(out, in_a_file)
+
+    @staticmethod
+    def _said(out: Dict, in_a_file: Any) -> Dict:
+        return out if in_a_file else {**out, "kept": "in memory only: gone when this program ends or the block is made anew; name a folder with DATA_DIR"}
 
     # ── Definition checks ─────────────────────────────────────────────────────
 
@@ -240,9 +278,7 @@ class WorkflowBlock(TypedBlock):
 
         pipeline_id = definition.get("pipeline_id") or str(uuid.uuid4())[:8]
         steps = definition["steps"]
-        self._pipelines[pipeline_id] = {
-            k: v for k, v in definition.items() if k != "action"
-        } | {"pipeline_id": pipeline_id}
+        known_as = {k: v for k, v in definition.items() if k != "action"} | {"pipeline_id": pipeline_id}
 
         # Pre-flight: every block must resolve before anything runs, so a
         # misspelled block never leaves a half-executed pipeline behind.
@@ -333,8 +369,10 @@ class WorkflowBlock(TypedBlock):
             "execution_time_ms": execution_time_ms,
             "step_results": step_results,
         }
-        self._execution_history.append(run_record)
-        self._execution_history = self._execution_history[-100:]  # Keep last 100
+        async with kept(self._book) as in_a_file:
+            self._book.pipelines[pipeline_id] = self._plain(known_as)
+            self._book.history[:] = [*self._book.history, self._plain(run_record)][-100:]  # Keep last 100
+            self._book.runs += 1
 
         last_ran = [r for r in step_results if r.get("status") != "skipped"]
         out = {
@@ -356,7 +394,7 @@ class WorkflowBlock(TypedBlock):
                 else f"pipeline {overall_status}: {len(failures)} steps failed; first: {failures[0]}"
             )
             out["failed_steps"] = failures
-        return out
+        return self._said(out, in_a_file)
 
     @staticmethod
     def _step_error(result: Any) -> str:
@@ -364,8 +402,8 @@ class WorkflowBlock(TypedBlock):
             return f"block returned {type(result).__name__}, not an envelope"
         inner = result.get("result")
         for source in (inner, result):
-            if isinstance(source, dict) and source.get("error"):
-                return str(source["error"])
+            if isinstance(source, dict) and (source.get("error") or source.get("reason")):
+                return str(source.get("error") or source["reason"])
         return "block reported an error"
 
     # ── Scheduling ─────────────────────────────────────────────────────────────
@@ -401,45 +439,76 @@ class WorkflowBlock(TypedBlock):
         if errors:
             return {"status": "error", "error": "Invalid pipeline definition", "validation_errors": errors}
 
-        self._pipelines[pipeline_id] = {k: v for k, v in definition.items() if k != "action"}
+        every = interval if interval else self._cron_next_wait(cron)
+        known_as = self._plain({k: v for k, v in definition.items() if k != "action"})
+        next_at = time.time()  # the first run is due at once
+        async with kept(self._book) as in_a_file:
+            self._book.pipelines[pipeline_id] = known_as
+            self._book.schedules[pipeline_id] = {"definition": known_as, "every": every, "next_at": next_at}
 
         if pipeline_id in self._scheduled_tasks:
             self._scheduled_tasks[pipeline_id].cancel()
+        self._scheduled_tasks[pipeline_id] = asyncio.create_task(self._scheduler_loop(pipeline_id, every))
 
-        task = asyncio.create_task(self._scheduler_loop(pipeline_id, cron, interval))
-        self._scheduled_tasks[pipeline_id] = task
-
-        return {
+        return self._said({
             "status": "scheduled",
             "pipeline_id": pipeline_id,
             "cron": cron,
             "interval_seconds": interval,
-        }
+            "next_run_at": datetime.fromtimestamp(next_at, timezone.utc).isoformat(),
+            "note": "it runs by itself only while this program stays alive; otherwise when run_due is called",
+        }, in_a_file)
+
+    async def _run_due(self, only: Optional[str] = None) -> Dict:
+        """Run what is due. Each due run is taken from the book first, so that of two programs only one runs it."""
+        if not self.config.get("enable_scheduler", True):
+            return {"status": "error", "error": "Scheduler disabled"}
+        due = []
+        async with kept(self._book) as in_a_file:
+            now = time.time()
+            for pid, schedule in self._book.schedules.items():
+                if schedule["next_at"] <= now and only in (None, pid):
+                    schedule["next_at"] = now + schedule["every"]
+                    due.append((pid, dict(schedule["definition"])))
+        runs = []
+        for n, (_, definition) in enumerate(due):
+            try:
+                out = await self._run_pipeline(definition, {})
+            except asyncio.CancelledError:  # the program ends: what was not finished is due again
+                async with kept(self._book):
+                    for pid, _ in due[n:]:
+                        if pid in self._book.schedules:
+                            self._book.schedules[pid]["next_at"] = now
+                raise
+            runs.append({k: out.get(k) for k in ("pipeline_id", "run_id", "status", "error") if out.get(k) is not None})
+        return self._said({"status": "success", "due": len(due), "runs": runs}, in_a_file)
 
     def _unschedule_pipeline(self, data: Dict) -> Dict:
         pipeline_id = data.get("pipeline_id")
         if not isinstance(pipeline_id, str) or not pipeline_id.strip():
             return {"status": "error", "error": "pipeline_id is required"}
         task = self._scheduled_tasks.pop(pipeline_id, None)
-        if task is None:
+        if task is not None:
+            task.cancel()
+        if self._book.schedules.pop(pipeline_id, None) is None:
             return {"status": "error", "error": f"Pipeline '{pipeline_id}' is not scheduled"}
-        task.cancel()
-        self._pipelines.pop(pipeline_id, None)
+        self._book.pipelines.pop(pipeline_id, None)
         return {"status": "unscheduled", "pipeline_id": pipeline_id}
 
-    async def _scheduler_loop(self, pipeline_id: str, cron: Optional[str], interval: Optional[float]):
-        """Run the stored pipeline, then wait interval_seconds or the cron period."""
+    async def _scheduler_loop(self, pipeline_id: str, every: float):
+        """In a program that stays alive: run the pipeline whenever it is due, until it is unscheduled anywhere."""
         try:
+            await asyncio.sleep(0.1)  # a program that ends with the call that scheduled takes no run with it
             while True:
-                definition = self._pipelines.get(pipeline_id)
-                if definition is None:
+                try:
+                    await self._run_due(pipeline_id)
+                except Exception:
+                    logger.exception("workflow: a scheduled run of %s broke; the next one is tried", pipeline_id)
+                if pipeline_id not in self._book.schedules:
                     break
-                await self._run_pipeline(dict(definition), {})
-                await asyncio.sleep(interval if interval else self._cron_next_wait(cron))
+                await asyncio.sleep(every)
         except asyncio.CancelledError:
             pass
-        except Exception:
-            logger.exception("workflow: scheduler loop crashed")
 
     def _cron_next_wait(self, cron: str) -> int:
         """Seconds between runs for a '*/N * * * *' cron; 300 if unparseable
@@ -462,9 +531,9 @@ class WorkflowBlock(TypedBlock):
                 {
                     "pipeline_id": pid,
                     "step_count": len(p.get("steps", [])),
-                    "scheduled": pid in self._scheduled_tasks,
+                    "scheduled": pid in self._book.schedules,
                 }
-                for pid, p in self._pipelines.items()
+                for pid, p in self._book.pipelines.items()
             ],
         }
 
@@ -472,15 +541,18 @@ class WorkflowBlock(TypedBlock):
         pipeline_id = data.get("pipeline_id")
         if not isinstance(pipeline_id, str) or not pipeline_id.strip():
             return {"status": "error", "error": "pipeline_id is required"}
-        p = self._pipelines.get(pipeline_id)
+        p = self._book.pipelines.get(pipeline_id)
         if not p:
             return {"status": "error", "error": f"Pipeline '{pipeline_id}' not found"}
         return {"status": "success", "pipeline": p}
 
     def _get_history(self) -> Dict:
+        shown = self._book.history[-20:]
         return {
             "status": "success",
-            "runs": self._execution_history[-20:],  # Last 20
+            "runs": shown,  # Last 20
+            "total": self._book.runs,
+            "left_out": self._book.runs - len(shown),
         }
 
     # ── Variable Interpolation ─────────────────────────────────────────────────

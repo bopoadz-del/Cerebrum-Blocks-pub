@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Block store certification and 5-stage item validation pipeline. Virgin boot alias: validation_pipeline (see docs/validation_block_mapping.md).",
+  "description": "Two things. validate_pipeline looks at one data item in five stages and names those that had nothing to compare with. The others look at the source of a block as text, never running it: syntax, structure, dangerous patterns, quality, imports. Results and certifications are kept in one file under DATA_DIR. A block is certified only when every check passes. No tests are run and no speed is measured here; asked for that, the block refuses.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "26c694d948ad7a065d12d6b213165c6e9b9e78fd6d6dc6cbba438e139d177064",
+    "block.json": "d4bd84cc030b6b8948a0a3417c3b708e198f111dccbcf673d37295bba2eb0a5d",
     "block.py": "629d9f19c525017a296e82ed1a891935bdcda9e961450774f26954fd4cce84cb"
   },
   "execution": {
@@ -31,57 +31,23 @@
       "type": "json"
     },
     {
-      "default": "validate_pipeline",
-      "description": "Action",
+      "description": "what to do; performance_test and run_tests are refused: nothing is run here",
       "name": "action",
       "options": [
-        "validate_pipeline"
+        "validate_pipeline",
+        "validate_block",
+        "security_scan",
+        "performance_test",
+        "certify",
+        "get_validation",
+        "run_tests",
+        "check_code_quality",
+        "validate_dependencies",
+        "generate_test_template",
+        "revoke_certification"
       ],
       "required": false,
       "type": "string"
-    },
-    {
-      "default": [
-        "network",
-        "filesystem",
-        "memory",
-        "imports"
-      ],
-      "description": "Configuration parameter: security_checks",
-      "name": "security_checks",
-      "required": false,
-      "type": "array"
-    },
-    {
-      "default": 500,
-      "description": "Configuration parameter: performance_threshold_ms",
-      "name": "performance_threshold_ms",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": [
-        "unit",
-        "integration"
-      ],
-      "description": "Configuration parameter: required_tests",
-      "name": "required_tests",
-      "required": false,
-      "type": "array"
-    },
-    {
-      "default": 70,
-      "description": "Configuration parameter: min_test_coverage",
-      "name": "min_test_coverage",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 15,
-      "description": "Configuration parameter: max_complexity",
-      "name": "max_complexity",
-      "required": false,
-      "type": "number"
     },
     {
       "default": [
@@ -101,6 +67,37 @@
       "name": "auto_certify_threshold",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "validate_pipeline: the data item {id, type, ...}",
+      "name": "item",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "validate_pipeline: {project_total_days, budget, currency}",
+      "name": "context",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "default": true,
+      "description": "validate_pipeline: stop at the first stage that fails",
+      "name": "fail_fast",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "validate_block, certify, get_validation, revoke_certification",
+      "name": "block_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "validate_block, security_scan, check_code_quality: the source, read as text and never run",
+      "name": "code",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -115,7 +112,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -134,7 +131,7 @@
     "sandbox",
     "database"
   ],
-  "signature": "QAmT2PyrOPLoUiJM2T/eXS/MkiOCtvibccbQWs0+DZgK87T5tMmG3n4ucfUzk6Zb5CznlHGJkbJPtlLmlLLyBA==",
+  "signature": "9S4U0rjzTAV+M/3RuRZJNuZp+auF6Ui7qcW8hP/JFJ1YqcyT0CNlOaYEpJ8Eaf9S7/1Mhdw4aJmb/0beGsbVDg==",
   "tags": [
     "store",
     "security",
@@ -154,34 +151,19 @@
       "label": "Action",
       "name": "action",
       "options": [
-        "validate_pipeline"
+        "validate_pipeline",
+        "validate_block",
+        "security_scan",
+        "performance_test",
+        "certify",
+        "get_validation",
+        "run_tests",
+        "check_code_quality",
+        "validate_dependencies",
+        "generate_test_template",
+        "revoke_certification"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Security Checks",
-      "name": "security_checks",
-      "widget": "json"
-    },
-    {
-      "label": "Performance Threshold Ms",
-      "name": "performance_threshold_ms",
-      "widget": "number"
-    },
-    {
-      "label": "Required Tests",
-      "name": "required_tests",
-      "widget": "json"
-    },
-    {
-      "label": "Min Test Coverage",
-      "name": "min_test_coverage",
-      "widget": "number"
-    },
-    {
-      "label": "Max Complexity",
-      "name": "max_complexity",
-      "widget": "number"
     },
     {
       "label": "Forbidden Imports",
@@ -192,6 +174,31 @@
       "label": "Auto Certify Threshold",
       "name": "auto_certify_threshold",
       "widget": "number"
+    },
+    {
+      "label": "Item",
+      "name": "item",
+      "widget": "json"
+    },
+    {
+      "label": "Context",
+      "name": "context",
+      "widget": "json"
+    },
+    {
+      "label": "Fail Fast",
+      "name": "fail_fast",
+      "widget": "toggle"
+    },
+    {
+      "label": "Block Id",
+      "name": "block_id",
+      "widget": "text"
+    },
+    {
+      "label": "Code",
+      "name": "code",
+      "widget": "text"
     }
   ],
   "version": "1.1.0",

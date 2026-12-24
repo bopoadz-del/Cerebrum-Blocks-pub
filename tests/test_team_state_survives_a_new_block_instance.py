@@ -18,8 +18,6 @@ import json
 
 import pytest
 
-from pathlib import Path
-
 from app.blocks.team import TeamBlock, _state_path
 
 
@@ -27,6 +25,7 @@ from app.blocks.team import TeamBlock, _state_path
 def isolated_storage(tmp_path, monkeypatch):
     """Point STORAGE_PATH at a scratch dir so tests never touch real state."""
     monkeypatch.setenv("STORAGE_PATH", str(tmp_path))
+    monkeypatch.delenv("DATA_DIR", raising=False)
     yield tmp_path
 
 
@@ -94,68 +93,33 @@ def test_list_teams_from_a_new_instance_sees_the_created_team():
 # The state file itself
 # --------------------------------------------------------------------------
 
-def test_state_file_is_written_and_is_valid_json():
-    _create(TeamBlock())
-    path = _state_path()
-    assert path.exists(), "no state file was written"
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    assert set(raw) >= {"teams", "memberships", "invitations"}
-    assert raw["teams"], "teams section is empty after create_team"
-
-
-def test_a_read_only_action_does_not_rewrite_the_state_file():
-    _create(TeamBlock())
-    path = _state_path()
-    before = path.read_bytes()
-    _run(TeamBlock().process({}, {"action": "list_teams"}))
-    assert path.read_bytes() == before, "a read action rewrote the state file"
-
-
 def test_a_refused_action_does_not_persist_anything():
-    """create_team without a user_id is refused; nothing should reach disk.
-
-    (The nameless case is deliberately not used here: `_create_team` slugifies
-    `name` before it checks the guard, so a missing name raises rather than
-    refusing. That is a separate pre-existing defect, reported, not fixed in
-    this PR.)
-    """
-    block = TeamBlock()
-    result = _run(block.process({"name": "Ownerless"}, {"action": "create_team"}))
-    assert result.get("error"), "expected a refusal when user_id is absent"
-    assert not _state_path().exists() or not json.loads(
-        _state_path().read_text(encoding="utf-8")
-    )["teams"]
+    for given in ({"name": "Ownerless"}, {"user_id": "u-1"}, {"user_id": "u-1", "name": "  "}):
+        assert _run(TeamBlock().process(given, {"action": "create_team"})).get("error")
+    assert _run(TeamBlock().process({"user_id": "u-1"}, {"action": "list_teams"}))["count"] == 0
 
 
-def test_a_refused_action_does_not_clobber_state_written_by_someone_else():
-    """The real hazard behind the refusal guard.
+def test_two_blocks_made_before_either_wrote_lose_nothing():
+    """Each held its own copy, and the later write put it over the other's."""
+    one, other = TeamBlock(), TeamBlock()
+    _create(one, name="First", slug="first")
+    _create(other, name="Second", slug="second")
+    assert _run(one.process({"user_id": "u-1"}, {"action": "list_teams"}))["count"] == 2
 
-    A block instance loads state, another writer adds a team, and then this
-    instance's action is refused. If a refused action still persists, it writes
-    its own stale snapshot over the other writer's work. The team that arrived
-    in between must survive.
-    """
-    _create(TeamBlock(), name="First", slug="first", user_id="u-1")
 
-    stale = TeamBlock()                       # loads state as it is now
-
-    # Someone else adds a team while `stale` is holding its snapshot.
+def test_the_teams_of_the_old_state_file_are_taken_over():
     path = _state_path()
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    raw["teams"]["team-from-elsewhere"] = {"id": "team-from-elsewhere", "slug": "elsewhere"}
-    path.write_text(json.dumps(raw), encoding="utf-8")
-
-    refused = _run(stale.process({"name": "Ownerless"}, {"action": "create_team"}))
-    assert refused.get("error"), "expected a refusal when user_id is absent"
-
-    after = json.loads(path.read_text(encoding="utf-8"))
-    assert "team-from-elsewhere" in after["teams"], (
-        "a refused action overwrote state written by another instance"
-    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"teams": {"team_old": {"id": "team_old", "slug": "old", "name": "Old", "owner_id": "u-1"}},
+                                "memberships": {}, "invitations": {}}), encoding="utf-8")
+    before = path.read_bytes()
+    _create(TeamBlock())
+    assert _run(TeamBlock().process({"team_id": "team_old"}, {"action": "get_team"}))["team"]["name"] == "Old"
+    assert path.read_bytes() == before, "the old file is read, never written"
 
 
 # --------------------------------------------------------------------------
-# Degradation: a broken or missing state file must not take the block down
+# Degradation: a broken or missing old state file must not take the block down
 # --------------------------------------------------------------------------
 
 def test_missing_state_file_starts_empty_rather_than_raising():
@@ -165,6 +129,7 @@ def test_missing_state_file_starts_empty_rather_than_raising():
 
 def test_corrupt_state_file_starts_empty_rather_than_raising():
     path = _state_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{not json at all", encoding="utf-8")
     block = TeamBlock()          # must not raise
     assert block.teams == {}
@@ -173,43 +138,23 @@ def test_corrupt_state_file_starts_empty_rather_than_raising():
 
 
 def test_state_file_holding_a_json_array_is_ignored_safely():
+    _state_path().parent.mkdir(parents=True, exist_ok=True)
     _state_path().write_text("[1, 2, 3]", encoding="utf-8")
     block = TeamBlock()
     assert block.teams == {}
 
 
-def test_a_write_that_dies_mid_way_does_not_destroy_the_existing_state(monkeypatch):
-    """Why the write goes to a temp file and is swapped in.
-
-    A write that fails part-way must not leave the team registry truncated.
-    Writing straight to the real path truncates it first, so a crash there
-    loses every team. Writing to a sibling and renaming means the real file is
-    either the old one or the new one, never a fragment.
-    """
+def test_an_action_that_dies_mid_way_does_not_destroy_the_existing_state(monkeypatch):
     _create(TeamBlock(), name="Durable", slug="durable", user_id="u-1")
-    path = _state_path()
-    before = json.loads(path.read_text(encoding="utf-8"))
-    assert before["teams"], "precondition: a team should already be stored"
 
-    real_write_text = Path.write_text
-
-    def dying_write_text(self, data, *args, **kwargs):
-        # Simulate a truncating write that dies before it finishes.
-        real_write_text(self, data[: len(data) // 2], *args, **kwargs)
+    async def dies(self, data):
+        self.teams.clear()
         raise OSError("no space left on device")
 
-    monkeypatch.setattr(Path, "write_text", dying_write_text)
-
-    block = TeamBlock()
-    _run(block.process({"user_id": "u-2", "name": "Second", "slug": "second"},
-                       {"action": "create_team"}))
-
-    monkeypatch.undo()
-
-    after = json.loads(path.read_text(encoding="utf-8"))   # must still parse
-    assert after["teams"] == before["teams"], (
-        "a failed write damaged the existing team registry"
-    )
+    monkeypatch.setattr(TeamBlock, "_delete_team", dies)
+    with pytest.raises(OSError):
+        _run(TeamBlock().process({"user_id": "u-1"}, {"action": "delete_team"}))
+    assert _run(TeamBlock().process({"user_id": "u-1"}, {"action": "list_teams"}))["count"] == 1
 
 
 # --------------------------------------------------------------------------

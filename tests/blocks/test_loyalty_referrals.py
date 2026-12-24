@@ -8,8 +8,12 @@ process() turns them red.
 from app.blocks.loyalty_referrals import LoyaltyReferralsBlock
 
 
+#: What the product says: the block grants nothing of its own accord.
+PRODUCT = {"referrer_reward": "10.00", "referee_reward": "5.00", "currency": "USD"}
+
+
 def make_block():
-    return LoyaltyReferralsBlock()
+    return LoyaltyReferralsBlock(config=PRODUCT)
 
 
 async def test_referral_grants_both_sides():
@@ -51,7 +55,7 @@ async def test_duplicate_key_and_self_referral_refused():
 
 
 async def test_referral_cap_is_enforced():
-    block = LoyaltyReferralsBlock(config={"max_referrals_per_user": 2})
+    block = LoyaltyReferralsBlock(config={**PRODUCT, "max_referrals_per_user": 2})
     await block.process(
         {"referral_key": "r4", "referrer_id": "u6", "referee_id": "u7"},
         params={"operation": "referral"},
@@ -101,7 +105,7 @@ async def test_redeem_fifo_and_insufficient_balance():
 
 
 async def test_credits_expire_by_step():
-    block = LoyaltyReferralsBlock(config={"default_expiry_steps": 100})
+    block = LoyaltyReferralsBlock(config={**PRODUCT, "default_expiry_steps": 100})
     await block.process(
         {"referral_key": "r8", "referrer_id": "u12", "referee_id": "u13", "step": 0},
         params={"operation": "referral"},

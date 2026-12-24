@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic insurance agency commission engine for life FYC, P&C new business, renewals, hierarchy overrides, chargebacks, and effective dating.",
+  "description": "Deterministic agency commission engine for life FYC, P&C new business, renewals, hierarchy overrides, chargebacks, and effective dating. A rate said beside the input is the product's and a request cannot change it. Without one the schedule's rate for the named agent level is used and the answer says where it comes from; an unknown level, an upline level without a rate, or a schedule file that cannot be read is an error. The currency is the one given, or null.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "dac4ce417ed45bca4c024ecc5b49efef83913195f0bcd32616747910523717c0",
+    "block.json": "a8a1340afc0b979cf73c6c5efddc42c3bd6b175a24e050be33a8de1d5b846ce0",
     "block.py": "8400f50d0a485b80b3923077324d99ed155876581ecfe492580a79c328afe0e1"
   },
   "id": "agency_commission_engine",
@@ -38,6 +38,54 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "the rate, as 0.1 or \"10%\" (base_rate is the same field); beside the input it is the product's",
+      "name": "commission_rate",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "level in the schedule, where no commission_rate is given",
+      "name": "agent_level",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "life_fyc, pc_new or renewals",
+      "name": "product_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "the premium the commission is taken on",
+      "name": "premium",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "renewals: the year of the policy",
+      "name": "policy_year",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "currency of the premium; null in the answer where it is not said",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "upline entries: {agent_id, level}",
+      "name": "hierarchy",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "rate by upline level, where the schedule has none",
+      "name": "override_rates",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -83,7 +131,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "mtBgcPBPq1WhgT1oXHZMbmVxY3eEL17x8yCr7lgNdI7aZfXaUrjY3bSZ6n4Lb9pRrfVTEO5e7bOKW+mBwkNPDQ==",
+  "signature": "pXm0Npad0c8gh/VFiYLKUXRICaLpRNRxppm01S+V76cT9dJAcrTtZ02D+/olrdigExzlRUwGa8j8+/5um0I1DA==",
   "tags": [
     "domain",
     "insurance",

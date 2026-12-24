@@ -1,37 +1,43 @@
-"""Secrets Block - Secure secret management and encryption"""
-import logging
-from app.core.universal_base import UniversalBlock
-from typing import Dict, Any, Optional
-import os
-import hashlib
-import base64
-from datetime import datetime, timedelta
+"""Secrets Block - a small vault: values encrypted under the product's master key, kept in a file.
 
-logger = logging.getLogger(__name__)
+The key is read from the environment (CEREBRUM_MASTER_KEY) and there is no other: without it nothing is stored, read,
+encrypted or decrypted, and the answer says so. Values are encrypted with Fernet (AES-128-CBC with an HMAC-SHA256 seal)
+before they are kept; the file under DATA_DIR (or ``store_path``) holds names and sealed values only.
+
+It does not rotate keys, keep old values, back up, or log who read what. A value written again replaces the one before.
+"""
+import base64
+import hashlib
+import os
+import secrets as random_source
+import time
+from typing import Any, Dict, Optional
+
+from cryptography.fernet import Fernet, InvalidToken
+
+from app.core.universal_base import UniversalBlock
 
 
 class SecretsBlock(UniversalBlock):
-    """
-    Secrets Block - Vault for API keys, passwords, tokens
-    
-    Features:
-    - AES-256 encryption
-    - Automatic key rotation
-    - Secret versioning
-    - Access audit logging
-    """
+    """Vault for API keys, passwords and tokens."""
+
     name = "secrets"
     version = "1.0.0"
-    requires = ["config", "database"]
+    description = (
+        "Small vault: set, get, delete and list secrets, encrypted with Fernet (AES-128-CBC, HMAC-SHA256) under the master key in "
+        "the environment and kept in a file under DATA_DIR; encrypt, decrypt and a salted one-way hash. Without the master key it "
+        "refuses. It does not rotate keys, keep old values, back up or log access."
+    )
+    requires = []
     layer = 0  # Infrastructure level - must initialize early
     tags = ["security", "vault", "encryption", "infrastructure"]
     default_config = {
         "encryption_key_env": "CEREBRUM_MASTER_KEY",
-        "rotation_days": 90,
-        "backup_enabled": True,
-        "audit_access": True,
-        "key_derivation_iterations": 100000
+        "key_derivation_iterations": 100000,
     }
+    keeps = ("_secrets",)
+    one_call = True
+    ACTIONS = ("set", "get", "delete", "list", "encrypt", "decrypt", "hash")
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'JSON payload for the selected action', 'multiline': True},
@@ -39,231 +45,100 @@ class SecretsBlock(UniversalBlock):
         'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['set', 'get', 'delete', 'list', 'encrypt', 'decrypt', 'hash'], 'default': 'set'}],
         'quick_actions': [],
     }
-    
+
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
-        self.cipher = None
-        self.secrets_cache = {}
-        self.access_log = []
-        
+        self.cipher: Optional[Fernet] = None
+        #: name -> {"sealed", "written_at", "times_written"}
+        self._secrets: Dict[str, Dict[str, Any]] = {}
+
     async def _legacy_initialize(self) -> bool:
-        """Initialize encryption and load master key.
-
-        SECURITY: the master key must come from the environment. There is NO
-        hardcoded fallback — deriving a key from a constant means every
-        deployment that forgot to set the key shares one attacker-known key,
-        making every stored secret trivially decryptable. If
-        ``CEREBRUM_MASTER_KEY`` is absent we fail hard at init.
-        """
-        logger.info("Secrets Block initializing")
-
-        key = await self._load_master_key()
-        if not key:
-            env_var = self.config.get("encryption_key_env", "CEREBRUM_MASTER_KEY")
-            raise RuntimeError(
-                f"{env_var} is not set. The secrets block refuses to boot with a "
-                f"derived-from-constant key — set {env_var} to a strong random value."
-            )
-
-        # Initialize cipher
-        try:
-            from cryptography.fernet import Fernet
-            if len(key) < 32:
-                key = hashlib.sha256(key.encode() if isinstance(key, str) else key).digest()
-                key = base64.urlsafe_b64encode(key)
-            elif isinstance(key, str):
-                key = key.encode()
-
-            self.cipher = Fernet(key)
-            logger.info("Secrets encryption: AES-256 (Fernet)")
-
-        except ImportError:
-            logger.warning("cryptography not installed; secrets stored as hashes only")
-            self.cipher = None
-
-        # Create secrets table
-        if hasattr(self, 'database_block') and self.database_block:
-            await self._create_secrets_table()
-
-        logger.info("Secrets rotation window: %s days", self.config.get('rotation_days', 90))
+        """Boot fails without the master key: a key derived from a constant is known to everyone."""
+        self._need_cipher()
         self.initialized = True
         return True
 
-    async def _load_master_key(self) -> Optional[bytes]:
-        """Load master key from environment (the only source; no fallback)."""
-        env_var = self.config.get("encryption_key_env", "CEREBRUM_MASTER_KEY")
-        key = os.getenv(env_var)
+    def _need_cipher(self) -> Fernet:
+        """The cipher of the master key. A key that is no Fernet key is hashed into one."""
+        if self.cipher is None:
+            env_var = self.config.get("encryption_key_env", "CEREBRUM_MASTER_KEY")
+            key = os.getenv(env_var)
+            if not key:
+                raise RuntimeError(
+                    f"{env_var} is not set. The secrets block refuses to work with a "
+                    f"derived-from-constant key — set {env_var} to a strong random value."
+                )
+            try:
+                self.cipher = Fernet(key.encode())
+            except ValueError:
+                self.cipher = Fernet(base64.urlsafe_b64encode(hashlib.sha256(key.encode()).digest()))
+        return self.cipher
 
-        if key:
-            return key.encode() if isinstance(key, str) else key
-        return None
-    
-    async def _create_secrets_table(self):
-        """Create secrets table"""
-        try:
-            await self.database_block.execute({
-                "action": "create_table",
-                "table": "secrets",
-                "schema": {
-                    "name": "TEXT PRIMARY KEY",
-                    "value_encrypted": "TEXT NOT NULL",
-                    "version": "INTEGER DEFAULT 1",
-                    "created_at": "REAL NOT NULL"
-                }
-            })
-        except Exception:
-            logger.exception("secrets: create_table failed — secrets backend may be unusable")
-    
+    async def execute(self, input_data: Any, params: Dict = None) -> Dict:
+        """The base repeats what stood beside the input in the answer's metadata; here that may be the secret itself."""
+        answer = await super().execute(input_data, params)
+        answer["metadata"] = {k: v for k, v in answer["metadata"].items() if k in ("version", "execution_count", "action")}
+        return answer
+
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Handle secrets operations"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
-        
-        if action == "set":
-            return await self._set_secret(input_data)
-        elif action == "get":
-            return await self._get_secret(input_data)
-        elif action == "delete":
-            return await self._delete_secret(input_data)
-        elif action == "list":
-            return await self._list_secrets(input_data)
-        elif action == "encrypt":
-            return await self._encrypt(input_data)
-        elif action == "decrypt":
-            return await self._decrypt(input_data)
-        elif action == "hash":
-            return await self._hash_value(input_data)
-            
-        return {"error": f"Unknown action: {action}"}
-    
-    async def _set_secret(self, data: Dict) -> Dict:
-        """Store encrypted secret"""
-        name = data.get("name")
-        value = data.get("value")
-        
-        if not name or value is None:
-            return {"error": "name and value required"}
-        
-        encrypted = self._encrypt_value(str(value))
-        
-        secret_data = {
-            "name": name,
-            "value_encrypted": encrypted,
-            "created_at": datetime.utcnow().timestamp()
-        }
-        
-        if hasattr(self, 'database_block') and self.database_block:
-            await self.database_block.execute({
-                "action": "insert",
-                "table": "secrets",
-                "data": secret_data
-            })
-        
-        self.secrets_cache[name] = secret_data
-        
-        return {"stored": True, "name": name, "encrypted": True}
-    
-    async def _get_secret(self, data: Dict) -> Dict:
-        """Retrieve and decrypt secret"""
-        name = data.get("name")
-        
-        if not name:
-            return {"error": "name required"}
-        
-        if name in self.secrets_cache:
-            secret_data = self.secrets_cache[name]
-        else:
-            if not hasattr(self, 'database_block') or not self.database_block:
-                return {"error": "Database not available"}
-            
-            result = await self.database_block.execute({
-                "action": "query",
-                "query": "SELECT * FROM secrets WHERE name = ? LIMIT 1",
-                "params": [name]
-            })
-            
-            rows = result.get("rows", [])
-            if not rows:
-                return {"error": "Secret not found"}
-            
-            secret_data = rows[0]
-        
-        encrypted = secret_data.get("value_encrypted")
-        decrypted = self._decrypt_value(encrypted)
-        
-        return {"name": name, "value": decrypted}
-    
-    async def _delete_secret(self, data: Dict) -> Dict:
-        """Delete secret"""
-        name = data.get("name")
-        
-        if hasattr(self, 'database_block') and self.database_block:
-            await self.database_block.execute({
-                "action": "delete",
-                "table": "secrets",
-                "where": {"name": name}
-            })
-        
-        if name in self.secrets_cache:
-            del self.secrets_cache[name]
-        
-        return {"deleted": True, "name": name}
-    
-    async def _list_secrets(self, data: Dict) -> Dict:
-        """List all secrets (names only)"""
-        secrets = []
-        
-        if hasattr(self, 'database_block') and self.database_block:
-            result = await self.database_block.execute({
-                "action": "query",
-                "query": "SELECT name FROM secrets"
-            })
-            secrets = [row["name"] for row in result.get("rows", [])]
-        
-        return {"secrets": secrets, "count": len(secrets)}
-    
-    async def _encrypt(self, data: Dict) -> Dict:
-        """Encrypt arbitrary data"""
-        value = data.get("value")
-        encrypted = self._encrypt_value(str(value)) if value else None
-        return {"encrypted": encrypted}
-    
-    async def _decrypt(self, data: Dict) -> Dict:
-        """Decrypt data"""
-        encrypted = data.get("encrypted")
-        decrypted = self._decrypt_value(encrypted) if encrypted else None
-        return {"decrypted": decrypted}
-    
-    async def _hash_value(self, data: Dict) -> Dict:
-        """One-way hash for passwords"""
-        value = data.get("value")
-        salt = data.get("salt", "")
-        
-        if not value:
-            return {"error": "value required"}
-        
-        iterations = self.config.get("key_derivation_iterations", 100000)
-        hashed = hashlib.pbkdf2_hmac('sha256', str(value).encode(), salt.encode(), iterations).hex()
-        
-        return {"hash": hashed, "algorithm": "pbkdf2_sha256", "iterations": iterations}
-    
-    def _encrypt_value(self, value: str) -> str:
-        """Encrypt string value"""
-        if self.cipher:
-            return self.cipher.encrypt(value.encode()).decode()
-        return hashlib.sha256(value.encode()).hexdigest()
-    
-    def _decrypt_value(self, encrypted: str) -> str:
-        """Decrypt value"""
-        if self.cipher:
-            try:
-                return self.cipher.decrypt(encrypted.encode()).decode()
-            except Exception:
-                return None
-        return None
-    
+        data, wrong = self.input_object({} if input_data is None else input_data)
+        if wrong:
+            return {"status": "error", "error": wrong}
+        data = {**data, **{k: v for k, v in (params or {}).items() if v is not None}}
+        action = data.get("action")
+        if action not in self.ACTIONS:
+            return {"status": "error", "error": f"Unknown action: {action}", "available": list(self.ACTIONS)}
+        if action == "list":
+            return {"secrets": sorted(self._secrets), "count": len(self._secrets)}
+        if action in ("set", "get", "delete"):
+            name = data.get("name")
+            if not isinstance(name, str) or not name.strip():
+                return {"status": "error", "error": "name required"}
+            if action == "set":
+                return self._set(name, data.get("value"))
+            if name not in self._secrets:
+                return {"status": "error", "error": "Secret not found", "name": name}
+            if action == "delete":
+                del self._secrets[name]
+                return {"deleted": True, "name": name}
+            return {"name": name, "value": self._open(self._secrets[name]["sealed"])}
+        if action == "decrypt":
+            return {"decrypted": self._open(self._text(data, "encrypted"))}
+        value = self._text(data, "value")
+        if action == "encrypt":
+            return {"encrypted": self._seal(value)}
+        return self._hash(value, data.get("salt"))
+
+    @staticmethod
+    def _text(data: Dict, field: str) -> str:
+        value = data.get(field)
+        if not isinstance(value, str) or not value:
+            raise ValueError(f"{field} required: a text that is not empty")
+        return value
+
+    def _seal(self, value: str) -> str:
+        return self._need_cipher().encrypt(value.encode()).decode()
+
+    def _open(self, sealed: str) -> str:
+        try:
+            return self._need_cipher().decrypt(sealed.encode()).decode()
+        except InvalidToken:
+            raise ValueError("it cannot be opened: it was sealed under another master key, or it is damaged") from None
+
+    def _set(self, name: str, value: Any) -> Dict:
+        sealed = self._seal(self._text({"value": value}, "value"))
+        times = self._secrets.get(name, {}).get("times_written", 0) + 1
+        self._secrets[name] = {"sealed": sealed, "written_at": time.time(), "times_written": times}
+        return {"stored": True, "name": name, "encrypted": True, "replaced": times > 1}
+
+    def _hash(self, value: str, salt: Any) -> Dict:
+        """One-way hash for passwords. Without a salt in the call a new one is made: keep it with the hash."""
+        salt = str(salt) if salt not in (None, "") else random_source.token_hex(16)
+        iterations = int(self.config.get("key_derivation_iterations") or 100000)
+        hashed = hashlib.pbkdf2_hmac("sha256", value.encode(), salt.encode(), iterations).hex()
+        return {"hash": hashed, "salt": salt, "algorithm": "pbkdf2_sha256", "iterations": iterations}
+
     def health(self) -> Dict:
         """Secrets health"""
-        h = {"name": self.name, "version": self.version}
-        h["secrets_stored"] = len(self.secrets_cache)
-        h["encryption"] = "AES-256" if self.cipher else "hash-only"
-        return h
+        return {"name": self.name, "version": self.version, "encryption": "Fernet (AES-128-CBC, HMAC-SHA256)" if self.cipher else "no master key read yet"}

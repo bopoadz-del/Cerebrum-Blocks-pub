@@ -12,11 +12,11 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "SCIM 2.0 provider registry ported from Cerebrum enterprise/scim.py: auth_type bearer/oauth, provider tokens stored as SHA-256 hashes (the donor's plaintext column is deliberately not ported), sync status tracking, user upsert attribute mapping. Store is in-process.",
+  "description": "SCIM 2.0 provider registry ported from Cerebrum enterprise/scim.py: auth_type bearer/oauth, provider tokens stored as SHA-256 hashes (the donor's plaintext column is deliberately not ported), sync status tracking, user upsert attribute mapping. Providers and users are kept in a file under DATA_DIR, each customer's (tenant_id) apart. It keeps the register; it calls no directory and syncs nobody by itself.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "a9221941a026ebd7217518fb1252f42f55e91fc5a95437a523d8aff821bac918",
-    "block.py": "e7f23e7db3462e85645f65db1bee24bbed96f7847f66c540d545abb574fce72d"
+    "block.json": "763d84b3aff6a9a4a1d166955ee6922db610986c7c44adf73eca762c21493e61",
+    "block.py": "3b55a5dd19862609e9e41c3fd193299f2d6bac116a357f52a99950442b67eb7f"
   },
   "id": "scim_provisioning",
   "inputs": [
@@ -29,6 +29,12 @@
         "upsert_user",
         "list"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The customer whose records these are; the program says it beside the input",
+      "name": "tenant_id",
       "required": false,
       "type": "string"
     }
@@ -46,7 +52,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -55,10 +61,14 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
-  "signature": "E8eCfg5686OBRfUIPk8EBfPzcMA0RjRvuEVYPRsLdj6aZL1s/kZwtm7EMLEC2B+FqGxPVfMAv/qJhQa27Y2BBg==",
+  "signature": "1TmSaauP300MIuTXYW5RxLQgDwMKHZPyckSs7CiT5qw0h2B3Qnk+oRFr0EjNjHT8YbZsOdQwtpQnTkAd+ABgDA==",
   "tags": [
     "scim",
     "enterprise",
@@ -72,6 +82,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

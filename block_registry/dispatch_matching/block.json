@@ -17,10 +17,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic job-to-worker dispatch: skill/distance/load/reputation scoring with component decomposition, capacity-guarded exclusive assignment, accept/reject lifecycle with sequence-based timeouts, and release on cancel.",
+  "description": "Job-to-worker dispatch: scores each active worker for a job by skill, distance, load and reputation and shows each part of the score, assigns within capacity, one worker to a job, accept and reject with a timeout counted in the caller's steps, and release on cancel. Workers and jobs are kept in one file (store_path or DATA_DIR); without either in memory only and the answer says so.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "5bbfabac75aca15b8e124b1757cffd0557a23115703ce45fa1422347a5e2fffc",
+    "block.json": "4dc07fc84c31025701871edd5b87edd23d67a6cdcc53c89a10c846d54e3dbc8c",
     "block.py": "71a5f4c535af45e899552c545a103cf53b987d1173d7a5b097928cf0a6a12727"
   },
   "execution": {
@@ -66,7 +66,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "typing"
     ],
@@ -81,10 +81,14 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
-  "signature": "xv7e1BYVkjJv/slF5RPdI9UvNhf5o3t+tMIstGqX03CYK/lb6nI9eqOWYCUfGLXbW6iHZ5cNu32DmldyjKJtDA==",
+  "signature": "wv1vgUP1eQKXa0kSu0hLxiP5OhyiPyw+X4hzZcGME3VBC8izzWZ/WxDBRxthn/FSmsI9ZmqRxFu7RlbtPYfVAg==",
   "tags": [
     "domain",
     "marketplace",
@@ -120,6 +124,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

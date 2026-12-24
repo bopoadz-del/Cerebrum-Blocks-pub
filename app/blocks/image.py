@@ -13,6 +13,11 @@ No external cloud vision API. All processing runs in-process on the host:
   detection. Detection results appear under ``detections`` only when
   ultralytics is installed.
 
+Every page of a multi-page TIFF is read by OCR; what is done on the first
+page or frame alone (size, colour, detection) is named under ``incomplete``.
+A cut image file is refused. A file is opened where the product names it, or
+in the product's folder when only the request names it.
+
 The block exposes ``provider`` so callers can see the local backend that
 served the response (``pil``, ``tesseract``, ``pil+tesseract+yolo``).
 """
@@ -24,6 +29,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import UNAVAILABLE
+from app.core.one_call import NotOneCall, one_call
+from app.core.product_says import NotOpened, in_folder, product_source
 
 import logging
 
@@ -58,7 +65,7 @@ async def _download_to_temp(url: str) -> str:
 
 
 def _not_an_image(file_path: str) -> Optional[str]:
-    """None when PIL can identify the file's bytes as an image, else why not."""
+    """None when PIL can read the file's bytes as an image to their end, else why not."""
     from PIL import Image
 
     from app.core.file_crypto import open_plaintext
@@ -66,10 +73,21 @@ def _not_an_image(file_path: str) -> Optional[str]:
     try:
         with open_plaintext(file_path) as plain_path:
             with Image.open(plain_path) as img:
-                img.verify()
-    except Exception:
+                img.load()
+    except Exception as exc:  # noqa: BLE001 - a decoder's own errors
+        if "truncated" in str(exc).lower():
+            return "The image file is cut: a part of the picture is missing"
         return "Not an image: the file's content is not an image format PIL can read"
     return None
+
+
+def _frames(file_path: str) -> int:
+    from PIL import Image
+    from app.core.file_crypto import open_plaintext
+
+    with open_plaintext(file_path) as plain_path:
+        with Image.open(plain_path) as img:
+            return getattr(img, "n_frames", 1)
 
 
 def _pil_metadata(file_path: str) -> Dict:
@@ -112,9 +130,9 @@ def _avg(channel) -> float:
 
 
 def _tesseract_ocr(file_path: str) -> Tuple[str, float]:
-    """Run Tesseract OCR locally. Returns (text, mean_confidence_0_to_1)."""
+    """Run Tesseract OCR locally, on every page. Returns (text, mean_confidence_0_to_1)."""
     import pytesseract
-    from PIL import Image
+    from PIL import Image, ImageSequence
     from app.core.file_crypto import open_plaintext
 
     # Decrypt-on-read for encrypted-at-rest uploads; no-op for plaintext.
@@ -124,10 +142,14 @@ def _tesseract_ocr(file_path: str) -> Tuple[str, float]:
     confidence = 0.0
     with open_plaintext(file_path) as plain_path:
         img = Image.open(plain_path)
-        text = pytesseract.image_to_string(img).strip()
+        pages = [page.copy() for page in ImageSequence.Iterator(img)] if getattr(img, "n_frames", 1) > 1 else [img]
+        texts = [pytesseract.image_to_string(page).strip() for page in pages]
+        text = texts[0] if len(pages) == 1 else "\n".join(f"--- page {i} ---\n{t}" for i, t in enumerate(texts, 1)) if any(texts) else ""
         try:
-            data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
-            confs = [int(c) for c in data.get("conf", []) if str(c).isdigit() and int(c) >= 0]
+            confs = []
+            for page in pages:
+                data = pytesseract.image_to_data(page, output_type=pytesseract.Output.DICT)
+                confs += [int(c) for c in data.get("conf", []) if str(c).isdigit() and int(c) >= 0]
             if confs:
                 confidence = sum(confs) / len(confs) / 100.0
         except Exception as e:
@@ -270,19 +292,17 @@ class ImageBlock(UniversalBlock):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        operation = params.get("operation") or params.get("action")
-        if operation is None and isinstance(input_data, dict):
-            operation = input_data.get("operation")
-        operation = operation or "analyze"
+        said = one_call(input_data if isinstance(input_data, dict) else {}, params, same=(("operation", "action"),))
+        operation = said.get("operation") or "analyze"
         if operation not in self.OPERATIONS:
             return {"status": "error", "operation": operation,
                     "error": f"Unknown operation: {operation}. Use: {', '.join(self.OPERATIONS)}"}
-        conf = params.get("conf_threshold", 0.25)
+        conf = said.get("conf_threshold", 0.25)
         if isinstance(conf, bool) or not isinstance(conf, (int, float)) or not 0 < conf <= 1:
             return {"status": "error", "operation": operation,
                     "error": "conf_threshold must be a number in (0, 1]"}
 
-        file_path, tmp_path = await self._resolve_source(input_data)
+        file_path, tmp_path = await self._resolve_source(input_data, params)
         if isinstance(file_path, dict):
             return file_path  # error dict
 
@@ -299,9 +319,13 @@ class ImageBlock(UniversalBlock):
             if problem:
                 return {"status": "error", "operation": operation, "error": problem}
 
+            frames = _frames(file_path)
+            first_only = {"incomplete": f"page 1 of {frames}: "} if frames > 1 else {}
+
             if operation == "metadata":
                 meta = _pil_metadata(file_path)
-                return {"status": "success", "operation": "metadata", "provider": "pil", **meta}
+                return {"status": "success", "operation": "metadata", "provider": "pil", "pages": frames, **meta,
+                        **{k: v + "size and colour are those of the first" for k, v in first_only.items()}}
 
             if operation == "extract_text":
                 try:
@@ -315,6 +339,7 @@ class ImageBlock(UniversalBlock):
                         "operation": "extract_text",
                         "provider": "tesseract",
                         "extracted_text": "",
+                        "pages": frames,
                         "confidence": confidence,
                         "note": "No text detected by Tesseract.",
                     }
@@ -323,6 +348,7 @@ class ImageBlock(UniversalBlock):
                     "operation": "extract_text",
                     "provider": "tesseract",
                     "extracted_text": text,
+                    "pages": frames,
                     "confidence": confidence,
                     "word_count": len(text.split()),
                 }
@@ -367,6 +393,7 @@ class ImageBlock(UniversalBlock):
                     "detections": detections,
                     "summary_by_class": _summarize_detections(detections),
                     "detection_count": len(detections),
+                    **{k: v + "only it was looked at" for k, v in first_only.items()},
                 }
 
             # analyze / construction → combined local summary
@@ -418,6 +445,9 @@ class ImageBlock(UniversalBlock):
                 "extracted_text": ocr_text,
                 "ocr_confidence": ocr_conf,
                 "metadata": meta,
+                "pages": frames,
+                **({"ocr_error": ocr_error} if ocr_error else {}),
+                **{k: v + "size, colour and detected objects are those of the first; the text is of all" for k, v in first_only.items()},
                 "detections": detections,
                 "summary_by_class": _summarize_detections(detections) if detections else {},
                 **({"detection_error": detection_error} if detection_error else {}),
@@ -430,18 +460,21 @@ class ImageBlock(UniversalBlock):
                 except OSError:
                     pass
 
-    async def _resolve_source(self, input_data: Any):
+    async def _resolve_source(self, input_data: Any, beside: Optional[Dict] = None):
         """Return (file_path, tmp_path_or_None) or an error dict on failure."""
         url = None
         file_path = None
+        try:
+            mine = product_source(input_data, beside, ("file_path", "path", "url", "text", "input"))
+        except NotOneCall as exc:
+            return {"status": "error", "error": str(exc)}, None
+        input_data = mine or input_data
 
         if isinstance(input_data, str):
             if input_data.startswith("http"):
                 url = input_data
-            elif os.path.exists(input_data):
-                file_path = input_data
             else:
-                return {"status": "error", "error": "Provide a valid file path or URL"}, None
+                file_path = input_data
         elif isinstance(input_data, dict):
             file_path = input_data.get("file_path") or input_data.get("path")
             url = input_data.get("url")
@@ -449,11 +482,16 @@ class ImageBlock(UniversalBlock):
                 raw = input_data.get("text") or input_data.get("input") or ""
                 if isinstance(raw, str) and raw.startswith("http"):
                     url = raw
-                elif raw and os.path.exists(raw):
+                elif isinstance(raw, str) and raw:
                     file_path = raw
         else:
             return {"status": "error", "error": "Input must be a file path, URL, or {file_path, url}"}, None
 
+        if isinstance(file_path, str) and not mine:
+            try:
+                file_path = in_folder(file_path, beside, self.config)
+            except NotOpened as exc:
+                return {"status": "error", "error": str(exc)}, None
         tmp_path = None
         if url and not file_path:
             try:

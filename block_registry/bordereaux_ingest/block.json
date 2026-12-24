@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Parse, validate, and normalize simulated insurance bordereaux CSV/JSON rows.",
+  "description": "Parse and normalize simulated insurance bordereaux CSV/JSON rows. Every amount keeps its currency; a row whose currencies differ is refused, and one that states none is named.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "2c6eaf9411fc9ba0766889c67f22e9ba2ce85b90bb592cf795b461886548a238",
+    "block.json": "f320ce6ce5068327d1f6dab0bf908e00a8658b21e80df2f3511b8d4f9b8cfff9",
     "block.py": "aa78a7be9aad887fec07d7653a23babf418596e2581df123e90be01532d58107"
   },
   "id": "bordereaux_ingest",
@@ -36,6 +36,12 @@
         "normalize",
         "simulate_webhook"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Three-letter code of a feed whose rows do not state it",
+      "name": "currency",
       "required": false,
       "type": "string"
     }
@@ -73,7 +79,7 @@
     }
   ],
   "requires": [],
-  "signature": "4kpkKoN49ZGnJub0pt/a6vQTwqYoJ0R8apfCmX658S9WEi1oGXHCnsBzcsiEqkhzV8puawqi/9Nln99RYZMsAg==",
+  "signature": "q84qUkK7lZAyfud1++jN5APluLUfvSQYyc9WWqC2rVDGqTInJgccXTpo/4rv+MNQs2iEs2Fv/H2yJZPnisdxDg==",
   "tags": [
     "insurance",
     "bordereaux",
@@ -97,6 +103,11 @@
         "simulate_webhook"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
     }
   ],
   "version": "1.0.0",

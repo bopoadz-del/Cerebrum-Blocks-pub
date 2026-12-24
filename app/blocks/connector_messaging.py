@@ -579,6 +579,10 @@ class ConnectorMessagingBlock(UniversalBlock):
 
     # -- dispatch -----------------------------------------------------------
 
+    def not_one_call(self, refusal, params):
+        """This block's word for what it will not do, and its reason."""
+        return {**refusal, "status": "refused", "reason": refusal["error"]}
+
     async def process(self, input_data: Any, params: Dict[str, Any] = None) -> Dict:
         payload, refusal = _one_call(input_data, params or {}, {k: self.config.get(k) for k in self.default_config})
         said = (params or {}).get("action") or payload.get("action")

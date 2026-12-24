@@ -1,10 +1,14 @@
 """Regulatory Chunker — dual-RAG chunking rules, ported from <private-repo>
 ``backend/app/<private-repo>/rag/chunking.py`` (L1/L2 + section-aware).
 
-Ported verbatim-in-behavior: free-text token windows (800 tokens, 15%
-overlap), regulatory section splitting that never cuts mid-section and
-skips TOC stubs, appendix/annex label tracking, and atomic QA pairs
-(Q never split from A).
+Ported: free-text windows (800 words, 15% overlap), regulatory section
+splitting that never cuts mid-section, appendix/annex label tracking, and
+atomic QA pairs (Q never split from A).
+
+Nothing of a law is left out without a word: the text before the first
+section is a chunk, a section is kept however short it is, and the only lines
+set aside are those of a table of contents (each ends in dots and a page
+number), which the answer lists under ``skipped``.
 """
 from __future__ import annotations
 
@@ -30,7 +34,8 @@ _SECTION_RE = re.compile(
     r"|(\d+)\.\s+[A-Z]"
     r")"
 )
-_TOC_DOTS_RE = re.compile(r"\.{3,}|…")
+#: A line of a table of contents: dots that lead to a page number.
+_TOC_LINE_RE = re.compile(r"(?:(?:\.\s?){3,}|…)[\s.…]*(?:\d{1,4}|[ivxlc]{1,7})\s*$", re.IGNORECASE)
 
 
 @dataclass
@@ -70,11 +75,10 @@ def chunk_free_text(text: str, *, tokens: int = CHUNK_TOKENS, overlap_ratio: flo
 
 
 def _is_toc_stub(body: str) -> bool:
-    if _TOC_DOTS_RE.search(body):
-        return True
-    if len(body) < 100 and body.count("\n") <= 3 and not re.search(r"\d+\.\d+", body):
-        return True
-    return False
+    """Only lines of contents, under a heading or without one: at least one line leads to a page, and no other says anything."""
+    lines = [line.strip() for line in body.splitlines() if line.strip()]
+    led = [bool(_TOC_LINE_RE.search(line)) for line in lines]
+    return any(led) and all(led[1:] if len(led) > 1 else led)
 
 
 def _looks_like_main_guideline_intro(body: str) -> bool:
@@ -95,45 +99,36 @@ def _label_for_match(doc: str, match: re.Match, *, appendix_prefix: Optional[str
     return f"{doc} s.{num}", appendix_prefix
 
 
-def chunk_regulatory_by_section(text: str, *, doc: str) -> List[TextChunk]:
+def chunk_regulatory_by_section(text: str, *, doc: str, skipped: Optional[List[dict]] = None) -> List[TextChunk]:
+    """One chunk for each section. Lines of contents that were set aside are put into ``skipped``."""
     text = text.strip()
     if not text:
         return []
+
+    def chunk(body: str, label: str) -> TextChunk:
+        return TextChunk(text=body, section=label, meta={"doc": doc, "section": label})
+
     matches = list(_SECTION_RE.finditer(text))
     if not matches:
-        return [TextChunk(text=text, section=f"{doc} s.1", meta={"doc": doc, "section": f"{doc} s.1"})]
-    kept = []
-    for index, match in enumerate(matches):
-        start = match.start()
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-        body = text[start:end].strip()
-        is_appendix_marker = bool(match.group(2) or match.group(3))
-        if _is_toc_stub(body) and not is_appendix_marker:
-            continue
-        if not body:
-            continue
-        kept.append((match, body))
+        return [chunk(text, f"{doc} s.1")]
     chunks: List[TextChunk] = []
+    before = text[:matches[0].start()].strip()
+    if before:
+        chunks.append(chunk(before, f"{doc} before the first section"))
     appendix_prefix: Optional[str] = None
-    for match, body in kept:
-        if match.group(3) and _is_toc_stub(body) and match.group(3).lower() == "annex":
-            continue
-        if match.group(2) and _is_toc_stub(body):
-            appendix_prefix = f"{doc} {match.group(2).strip()}"
-            continue
-        if match.group(3) and _is_toc_stub(body):
-            appendix_prefix = f"{doc} {match.group(3).strip()}"
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        body = text[match.start():end].strip()
+        if _is_toc_stub(body):
+            if skipped is not None:
+                skipped.append({"text": body, "why": "a line of the table of contents"})
             continue
         num = match.group(1) or match.group(4)
         if num == "1" and _looks_like_main_guideline_intro(body):
             appendix_prefix = None
         section_label, appendix_prefix = _label_for_match(doc, match, appendix_prefix=appendix_prefix)
-        if _is_toc_stub(body):
-            continue
-        chunks.append(TextChunk(text=body, section=section_label, meta={"doc": doc, "section": section_label}))
-    if not chunks:
-        return [TextChunk(text=text, section=f"{doc} s.1", meta={"doc": doc, "section": f"{doc} s.1"})]
-    return chunks
+        chunks.append(chunk(body, section_label))
+    return chunks or [chunk(text, f"{doc} s.1")]
 
 
 def chunk_qa_atomic(question: str, answer: str, *, doc_id: str) -> TextChunk:
@@ -150,9 +145,10 @@ class RegulatoryChunkerBlock(UniversalBlock):
     version = "1.0.0"
     description = (
         "Dual-RAG chunking ported from <private-repo> rag/chunking.py: regulatory "
-        "sections never split mid-section (TOC stubs skipped, appendix labels "
-        "tracked), free-text 800-token windows with 15% overlap, atomic QA pairs."
+        "sections never split mid-section and none left out (lines of contents are "
+        "listed as skipped), free-text windows of 800 words with 15% overlap, atomic QA pairs."
     )
+    one_call = True
     layer = 3
     tags = ["rag", "chunking", "insurance", "regulatory", "<private-repo>"]
     requires = []
@@ -177,17 +173,18 @@ class RegulatoryChunkerBlock(UniversalBlock):
                 text = str(payload.get("text", ""))
                 if not text.strip():
                     return _envelope("error", error="text must be a non-empty string")
-                chunks = chunk_regulatory_by_section(text, doc=str(payload.get("doc", "doc")))
-                return _envelope("ok", {"chunks": [{"text": c.text, "section": c.section, "meta": c.meta} for c in chunks], "count": len(chunks)})
+                skipped: List[dict] = []
+                chunks = chunk_regulatory_by_section(text, doc=str(payload.get("doc", "doc")), skipped=skipped)
+                return _envelope("ok", {"chunks": [{"text": c.text, "section": c.section, "meta": c.meta} for c in chunks], "count": len(chunks), "skipped": skipped})
             if action in ("chunk_free_text", "free_text"):
                 text = str(payload.get("text", ""))
                 if not text.strip():
                     return _envelope("error", error="text must be a non-empty string")
-                chunks = chunk_free_text(
-                    text,
-                    tokens=int(payload.get("tokens", self.default_config["tokens"])),
-                    overlap_ratio=float(payload.get("overlap_ratio", self.default_config["overlap_ratio"])),
-                )
+                tokens = int(payload.get("tokens", self.default_config["tokens"]))
+                overlap = float(payload.get("overlap_ratio", self.default_config["overlap_ratio"]))
+                if tokens < 1 or not 0 <= overlap < 1:
+                    return _envelope("error", error="tokens (the words of a window) must be at least 1, and overlap_ratio from 0 to below 1")
+                chunks = chunk_free_text(text, tokens=tokens, overlap_ratio=overlap)
                 return _envelope("ok", {"chunks": chunks, "count": len(chunks)})
             if action in ("chunk_qa", "qa_atomic"):
                 question = str(payload.get("question", ""))
@@ -201,4 +198,5 @@ class RegulatoryChunkerBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        told = (await super().execute(input_data, params))["result"]
+        return told if "block_id" in told else _envelope("error", error=told.get("error"))

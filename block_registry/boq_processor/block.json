@@ -1,10 +1,10 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Parse Excel/CSV Bills of Quantities into structured quantities and cost breakdown",
+  "description": "Reads a bill of quantities from Excel, CSV or a PDF with tables into line items with quantity, unit, rate, amount, section and currency. The currency and the multiplier ('000, million) come from the cell, its header, its number format or the lines above the table; a figure that states none has none unless the product names one. Two currencies are never added. A row it could not read, another sheet with items, a file that breaks off: each is named, and the status is then partial. Amounts without quantity and rate are listed, not added.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "6b0a47d6e272c4b3b6adee8da92a16154c62af5fa555e5635fc6e6c8ba838cfb",
+    "block.json": "404fffa8cf3f4cb3620e7938115a3b9bf504539fdfef6f7fae1806ce7d345ea9",
     "block.py": "df5a267a3aa44ff217ca1c9ffb0a3024383bf507f42316dd745f0fee9e366f7b"
   },
   "execution": {
@@ -20,8 +20,8 @@
       "type": "file"
     },
     {
-      "default": "USD",
-      "description": "Configuration parameter: currency",
+      "default": null,
+      "description": "The currency of figures that state none; not assumed",
       "name": "currency",
       "required": false,
       "type": "string"
@@ -32,6 +32,18 @@
       "name": "include_zero_qty",
       "required": false,
       "type": "boolean"
+    },
+    {
+      "description": "The sheet to read; the first one with items when not given",
+      "name": "sheet_name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Beside the input: only files in this folder are opened",
+      "name": "files_dir",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -61,7 +73,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -74,10 +86,14 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
-  "signature": "vjfg+PuimySBS1tq+doQsgzsNFivIdaoksJf6ACdTzi4xA3NFfjaevMtlEoqjYxuLpydVymE2OFOvVXYnvrbBA==",
+  "signature": "DotFmdp257oX4FDssJtYxzwc8kF3xFRkVt7NyFbOXPlC5oPjli6T3HE9mlGS7ziOvPs8EOlK/SIncYe7m4vbAQ==",
   "tags": [
     "domain",
     "construction",

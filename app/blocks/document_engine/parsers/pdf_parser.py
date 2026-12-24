@@ -16,6 +16,32 @@ class PDFDocument:
     tables: List[List[List[str]]] = field(default_factory=list)
     glossary: Dict[str, str] = field(default_factory=dict)
     figures: List[Dict[str, Any]] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
+
+
+def pdf_warnings(file_path: str) -> List[str]:
+    """What may be missing from this PDF. ValueError when it is none at all."""
+    try:
+        import fitz  # pymupdf
+    except ImportError:
+        return ["whether the file is whole was not checked: pymupdf is not installed"]
+    name = Path(file_path).name
+    try:
+        pdf = fitz.open(file_path)
+    except Exception as exc:
+        raise ValueError(f"{name} is not a readable PDF") from exc
+    with pdf:
+        if not pdf.is_pdf or not pdf.page_count:
+            raise ValueError(f"{name} is not a readable PDF" if not pdf.is_pdf else f"{name} has no readable page")
+        if pdf.needs_pass:
+            raise ValueError(f"{name} is locked with a password")
+        found = []
+        if pdf.is_repaired:
+            found.append(f"{name} is damaged or cut off: {pdf.page_count} page(s) could be recovered, pages and text after the damage are missing")
+        empty = [str(n) for n, page in enumerate(pdf, 1) if not page.get_text().strip()]
+        if empty:
+            found.append(f"{name}: no text on page(s) {', '.join(empty)} of {pdf.page_count}; a picture there was not read")
+        return found
 
 
 class PDFParser:
@@ -26,7 +52,7 @@ class PDFParser:
 
     def parse(self, file_path: str) -> PDFDocument:
         path = Path(file_path)
-        doc = PDFDocument(source=str(path))
+        doc = PDFDocument(source=str(path), warnings=pdf_warnings(file_path))
 
         # Try pymupdf first (already in root requirements), then pdfplumber, then PyPDF2
         parsed = False
@@ -55,16 +81,10 @@ class PDFParser:
                 doc = self._parse_with_pypdf2(file_path, doc)
                 parsed = True
             except Exception:
-                logger.warning(
-                    "PyPDF2 could not parse %s either — falling back to raw text, "
-                    "so this document will have no page structure and no tables",
-                    file_path, exc_info=True,
-                )
+                logger.warning("PyPDF2 could not parse %s either", file_path, exc_info=True)
 
         if not parsed:
-            # Ultimate fallback — treat as text
-            doc.text = path.read_text(errors="ignore")
-            doc.pages = [doc.text]
+            raise ValueError(f"{path.name} is not a readable PDF")
 
         doc.glossary = self._extract_glossary(doc.text)
         doc.figures = self._extract_figures(doc.text)

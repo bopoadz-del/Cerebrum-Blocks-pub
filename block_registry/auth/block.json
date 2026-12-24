@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Creates, checks, rotates and revokes API keys and counts requests per key. Keys are kept under DATA_DIR as a digest: the key is shown once and cannot be listed again. Role and owner said beside the input hold over the request; the product says who may create a key, this block does not ask. The roles' request limits and blocks are fixed in the block",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "bdd2014f0a3ca2d67509dab659b62e4b6791640248770ed84dc13dffce6bfa62",
+    "block.json": "3c488fe9cd501504462a646a7066c180b69b0b867f6997ff1b53b6261dd2046a",
     "block.py": "b85baf8696971c3fa3771cef7e7ad91d29068a52547a7fcb01985338a88ae21b"
   },
   "execution": {
@@ -64,10 +64,8 @@
     }
   ],
   "permissions": {
-    "blocks": [
-      "memory"
-    ],
-    "filesystem": false,
+    "blocks": [],
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -84,12 +82,14 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
-  "requires": [
-    "memory"
-  ],
-  "signature": "UBNeY1MaaivlOZQhhqEK5ROhulrHKpYfMzVbJ659pndczJw32hKvWielfP4m2+h0u6fv8g3jb3wmT57z0mRiBw==",
+  "requires": [],
+  "signature": "G+JtxlNmFcBYE6ZK013cYQGwka4EictK/SqW8eBLv14/yP3tvjPDhN30gQVRxqhy6u7jfF5LHxEwBesGXw/kAQ==",
   "tags": [
     "security",
     "auth",
@@ -123,6 +123,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

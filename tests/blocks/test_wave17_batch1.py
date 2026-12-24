@@ -70,4 +70,4 @@ def test_commission_currency_resolution_order():
         block._currency({"currency": "usd", "policy": {"currency": "gbp"}})
         == "USD"
     )
-    assert block._currency({}) == "USD"  # schedule default
+    assert block._currency({}) is None  # nobody said one, and the built-in schedule is nobody's contract

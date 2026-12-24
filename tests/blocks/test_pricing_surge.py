@@ -8,8 +8,15 @@ red.
 from app.blocks.pricing_surge import PricingSurgeBlock
 
 
+FARES = {
+    "base_fare": "2.50", "per_km": "1.10", "per_min": "0.25", "currency": "SAR", "max_multiplier": "3.00",
+    "surge_tiers": [[1.2, "1.25"], [2.0, "1.50"], [3.0, "2.00"]],
+}
+
+
 def make_block():
-    return PricingSurgeBlock()
+    """The product's own fares: none is built in."""
+    return PricingSurgeBlock(config=FARES)
 
 
 async def test_quote_without_surge_exact_math():
@@ -46,7 +53,7 @@ async def test_surge_tiers_step_up_with_ratio():
 
 
 async def test_surge_cap_is_enforced():
-    block = PricingSurgeBlock(config={"max_multiplier": "1.50"})
+    block = PricingSurgeBlock(config={**FARES, "max_multiplier": "1.50"})
     result = await block.process({"demand_supply_ratio": 9.0}, params={"operation": "surge"})
     assert result["multiplier"] == "1.50"
 

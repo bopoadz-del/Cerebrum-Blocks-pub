@@ -2,9 +2,9 @@
 
 The delivery/rideshare tracking core: sequence-numbered position updates,
 haversine distance traveled, circular geofences with enter/exit events,
-and ETA estimates from distance and speed. Pure math block: no network,
-no filesystem, no wall clock - ordering comes from caller-supplied
-sequence numbers so every run is reproducible.
+and ETA estimates from distance and speed. No network, no wall clock -
+ordering comes from caller-supplied sequence numbers so every run is
+reproducible. Positions and zones are kept from call to call.
 
 Fail-closed on invalid coordinates, out-of-order updates, and unknown
 entities/zones. Distances use the same haversine implementation as
@@ -32,11 +32,11 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 
 def valid_lat(lat: Any) -> bool:
-    return isinstance(lat, (int, float)) and -90.0 <= lat <= 90.0
+    return isinstance(lat, (int, float)) and not isinstance(lat, bool) and -90.0 <= lat <= 90.0
 
 
 def valid_lng(lng: Any) -> bool:
-    return isinstance(lng, (int, float)) and -180.0 <= lng <= 180.0
+    return isinstance(lng, (int, float)) and not isinstance(lng, bool) and -180.0 <= lng <= 180.0
 
 
 class GeolocationTrackingBlock(UniversalBlock):
@@ -47,13 +47,15 @@ class GeolocationTrackingBlock(UniversalBlock):
     description = (
         "Deterministic geolocation tracking: sequence-numbered position "
         "updates, haversine distance traveled, circular geofence enter/exit "
-        "events, and ETA estimates from caller-supplied distance and speed."
+        "events, and ETA estimates from caller-supplied distance and speed. "
+        "Keeps positions and zones from call to call."
     )
     layer = 3
     tags = ["domain", "marketplace", "dispatch", "geo", "tracking", "deterministic"]
     requires: List[str] = []
     author = "Cerebrum Team"
     default_config: Dict[str, Any] = {}
+    keeps = ("entities", "zones", "inside")
     ui_schema = {
         "input": {"type": "json"},
         "output": {"type": "json"},
@@ -181,8 +183,8 @@ class GeolocationTrackingBlock(UniversalBlock):
         missing = self._require(data, ["entity_id"])
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
-        record = self._entity(data["entity_id"])
-        if not record["positions"]:
+        record = self.entities.get(data["entity_id"])
+        if not record or not record["positions"]:
             return {"status": "error", "error": "no_positions_yet", "entity_id": data["entity_id"]}
         seq, lat, lng = record["positions"][-1]
         return {
@@ -199,7 +201,9 @@ class GeolocationTrackingBlock(UniversalBlock):
         missing = self._require(data, ["entity_id"])
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
-        record = self._entity(data["entity_id"])
+        record = self.entities.get(data["entity_id"])
+        if not record or not record["positions"]:
+            return {"status": "error", "error": "no_positions_yet", "entity_id": data["entity_id"]}
         return {
             "status": "success",
             "operation": "distance_traveled",
@@ -236,8 +240,8 @@ class GeolocationTrackingBlock(UniversalBlock):
         zone = self.zones.get(data["zone_id"])
         if zone is None:
             return {"status": "error", "error": "zone_not_found"}
-        record = self._entity(data["entity_id"])
-        if not record["positions"]:
+        record = self.entities.get(data["entity_id"])
+        if not record or not record["positions"]:
             return {"status": "error", "error": "no_positions_yet"}
         _, lat, lng = record["positions"][-1]
         inside = self._in_zone(lat, lng, zone)

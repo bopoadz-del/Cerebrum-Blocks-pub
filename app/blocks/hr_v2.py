@@ -18,6 +18,7 @@ from app.core.hr_types import RiskScore
 
 from app.core.hr_knowledge import HRKnowledge, COMPLIANCE_KEYWORDS
 from app.core.http_errors import error_kind
+from app.core.stated_amounts import every_one, money
 
 _rk = HRKnowledge()
 
@@ -32,7 +33,8 @@ class HRBlockV2(DomainBlockV2):
 
     name = "hr_v2"
     version = "2.0"
-    description = "HR document analysis with typed input/output"
+    description = ("Reads people, dates and amounts out of an HR document: each amount as stated, with its currency and what it is per, "
+                   "and none left out. Its flags and scores count fixed words; what a sentence means is for the product's model")
     layer = 3
     tags = ["domain", "hr", "v2"]
     requires = []
@@ -87,8 +89,8 @@ class HRBlockV2(DomainBlockV2):
             return self._empty_analysis("No text provided")
 
         custom_rules = params.get("custom_rules") or params.get("rules")
-        if custom_rules:
-            _rk.set_custom_rules(custom_rules)
+        # this call's rules: the next caller has none of them
+        params = {**params, "custom_rules": custom_rules or []}
 
         document_type = params.get("document_type") or params.get("analysis_type") or self._detect_document_type(text)
 
@@ -241,7 +243,7 @@ class HRBlockV2(DomainBlockV2):
             "financial_risk": self._score_financial_risk(text),
             "overall_risk": self._compute_overall_risk(text),
         }
-        custom_rule_hits = _rk.check_custom_rules(text)
+        custom_rule_hits = HRKnowledge(params["custom_rules"]).check_custom_rules(text)
 
         return {
             "document_type": "unknown",
@@ -271,6 +273,10 @@ class HRBlockV2(DomainBlockV2):
     # ------------------------------------------------------------------
     # ENTITY EXTRACTION (private)
     # ------------------------------------------------------------------
+
+    def _deduplicate_entities(self, items: List[Dict]) -> List[Dict]:
+        """Each statement once, and all of them."""
+        return every_one(items)
 
     def _extract_employee_ids(self, text: str) -> List[Dict]:
         """Extract employee ids from text."""
@@ -329,18 +335,8 @@ class HRBlockV2(DomainBlockV2):
         return self._deduplicate_entities(found)
 
     def _extract_salary_figures(self, text: str) -> List[Dict]:
-        """Extract salary figures from text."""
-        found = []
-        for match in re.finditer(r"(?:\$)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:per year|annually|monthly|hourly|/yr|/mo|/hr)?", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "salary_figures",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Every amount with a currency, as it is stated: its multiplier, its currency and what it is per."""
+        return money(text, "salary_figures")
 
     def _extract_start_dates(self, text: str) -> List[Dict]:
         """Extract start dates from text."""

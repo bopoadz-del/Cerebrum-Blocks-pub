@@ -12,6 +12,7 @@ class DOCXDocument:
     headings: List[Dict[str, Any]] = field(default_factory=list)
     tables: List[List[List[str]]] = field(default_factory=list)
     lists: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
 
 
 class DOCXParser:
@@ -28,7 +29,13 @@ class DOCXParser:
             from docx import Document
             document = Document(file_path)
 
-            for para in document.paragraphs:
+            for part in document.iter_inner_content():
+                if hasattr(part, "rows"):  # a table, where it stands in the text
+                    rows = [[cell.text.strip() for cell in row.cells] for row in part.rows]
+                    doc.tables.append(rows)
+                    doc.text += "".join("\t".join(row) + "\n" for row in rows)
+                    continue
+                para = part
                 text = para.text.strip()
                 if not text:
                     continue
@@ -47,12 +54,6 @@ class DOCXParser:
                     doc.paragraphs.append(text)
 
                 doc.text += text + "\n"
-
-            for table in document.tables:
-                rows = []
-                for row in table.rows:
-                    rows.append([cell.text.strip() for cell in row.cells])
-                doc.tables.append(rows)
 
         except ImportError as e:
             raise ImportError("python-docx not installed. Run: pip install python-docx") from e

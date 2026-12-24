@@ -7,26 +7,48 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Fail-closed connector taxonomy ported from <private-repo>-v2 connectors/base.py + event_bus.py: six enterprise systems (opera, micros, grms, gaming_cms, loyalty_lms, maximo) in mock_unavailable level \u2014 fetch fails closed with a structured refusal and NEVER fabricates operational data; events normalise onto a canonical CRM taxonomy and publish per system topic. In-process bus.",
+  "description": "Fail-closed connector taxonomy ported from <private-repo>-v2 connectors/base.py + event_bus.py: six enterprise systems (opera, micros, grms, gaming_cms, loyalty_lms, maximo) in mock_unavailable level \u2014 fetch fails closed with a structured refusal and NEVER fabricates operational data; events normalise onto a canonical CRM taxonomy and publish per system topic, kept in a file under DATA_DIR. It calls no subscriber: a reader asks for the events.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "a89971524bafb978486696a941ca6635fb88d3cd7b7cd3f65fc8884f20ff587b",
+    "block.json": "541fa3025ca71ca52b7b6ed80064c72c9e36e0c922de07bc54cbfaf3c80bb144",
     "block.py": "0c73ceb4b8bf694657c0b700f9577d950ad18d5ad484bba426a11bc02bb9ac90"
   },
   "id": "mock_connector_bus",
   "inputs": [
     {
-      "description": "fetch | normalise | publish | topics | systems",
+      "default": "fetch",
+      "description": "What the block does; one of: fetch, normalise, publish, events, topics, systems",
       "name": "action",
       "options": [
         "fetch",
         "normalise",
         "publish",
+        "events",
         "topics",
         "systems"
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Which",
+      "name": "system",
+      "options": [
+        "opera",
+        "micros",
+        "grms",
+        "gaming_cms",
+        "loyalty_lms",
+        "maximo"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "publish, normalise: the event",
+      "name": "event",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -41,7 +63,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -53,7 +75,7 @@
     }
   ],
   "requires": [],
-  "signature": "moos+fOYvfbMMKL1FlIbQzyxgIQPXNguKNCdfVOQ66q63aNMK34Xgu6kSYOA70IVsJf5VI/s0Ui/n43b+7/PCw==",
+  "signature": "oIaRHmFJWvck1OV8TR6j+GM3eYd+u9VCP83lsJ72TH08pA0EsaVUHD7XPJen9he7LfMvUh8hdhqlT5r9378vCg==",
   "tags": [
     "connector",
     "hotel",

@@ -53,12 +53,17 @@ def _topics(zf, names):
     return out
 
 
+def _in(folder):
+    """The block of a product that names the folder its packages live in."""
+    return BcfExportBlock(config={"folder": str(folder)})
+
+
 async def test_process_export_writes_the_archive_it_reports(tmp_path):
     """The envelope's result is a path that exists, and the file at that path
     carries the two findings' own measured numbers -- not a status word."""
     out = tmp_path / "coordination.bcfzip"
 
-    env = await BcfExportBlock().process({
+    env = await _in(tmp_path).process({
         "action": "export",
         "findings": [_clash_finding(), _clearance_finding()],
         "out_path": str(out),
@@ -67,7 +72,7 @@ async def test_process_export_writes_the_archive_it_reports(tmp_path):
 
     assert env["status"] == "ok"
     assert env["error"] is None
-    assert Path(env["result"]) == out
+    assert Path(env["result"]["path"]) == out
     assert out.is_file()
 
     with zipfile.ZipFile(out) as zf:
@@ -98,7 +103,7 @@ async def test_process_export_drops_clear_and_unjudged_findings(tmp_path):
     coordinator's issue list is the failure this filter exists to stop."""
     out = tmp_path / "filtered.bcfzip"
 
-    env = await BcfExportBlock().process({
+    env = await _in(tmp_path).process({
         "action": "export",
         "findings": [
             _clash_finding(),
@@ -112,6 +117,7 @@ async def test_process_export_drops_clear_and_unjudged_findings(tmp_path):
     assert env["status"] == "ok"
     with zipfile.ZipFile(out) as zf:
         topics = _topics(zf, zf.namelist())
+    assert env["result"]["issues"] == 1 and env["result"]["not_exported"] == {"clear": 1, "unjudged": 1}
     assert len(topics) == 1
     assert next(iter(topics.values()))[0] == "MEP-L3: Clash - DUCT-1 / PIPE-2"
 
@@ -124,7 +130,7 @@ async def test_process_export_points_the_camera_only_where_it_knows(tmp_path):
     unlocated = _clearance_finding()
 
     out = tmp_path / "cameras.bcfzip"
-    env = await BcfExportBlock().process({
+    env = await _in(tmp_path).process({
         "action": "export",
         "findings": [located, unlocated],
         "out_path": str(out),
@@ -168,7 +174,7 @@ async def test_process_validate_refuses_an_archive_missing_bcf_version(tmp_path)
     with zipfile.ZipFile(broken, "w") as zf:
         zf.writestr("2f0a/markup.bcf", b"<Markup />")
 
-    env = await BcfExportBlock().process({"action": "validate", "path": str(broken)})
+    env = await _in(tmp_path).process({"action": "validate", "path": str(broken)})
 
     assert env["status"] == "error"
     assert env["error"] == "invalid BCF archive: bcf.version is missing"
@@ -182,7 +188,7 @@ async def test_process_validate_refuses_an_issue_folder_with_no_markup(tmp_path)
         zf.writestr("bcf.version", b'<Version VersionId="2.1" />')
         zf.writestr("7c31/viewpoint.bcfv", b"<VisualizationInfo />")
 
-    env = await BcfExportBlock().process({"action": "validate", "path": str(good)})
+    env = await _in(tmp_path).process({"action": "validate", "path": str(good)})
 
     assert env["status"] == "error"
     assert env["error"] == "invalid BCF archive: 7c31 is missing markup.bcf"
@@ -190,7 +196,7 @@ async def test_process_validate_refuses_an_issue_folder_with_no_markup(tmp_path)
 
 async def test_process_validate_accepts_an_archive_this_block_wrote(tmp_path):
     out = tmp_path / "roundtrip.bcfzip"
-    block = BcfExportBlock()
+    block = _in(tmp_path)
     written = await block.process({
         "action": "export",
         "findings": [_clearance_finding()],
@@ -220,7 +226,7 @@ async def test_process_refuses_an_export_with_no_findings_and_writes_nothing(tmp
     export is refused, and -- the part that matters -- no file appears."""
     out = tmp_path / "never.bcfzip"
 
-    env = await BcfExportBlock().process({"action": "export", "out_path": str(out)})
+    env = await _in(tmp_path).process({"action": "export", "out_path": str(out)})
 
     assert env["status"] == "error"
     assert env["error"].startswith("missing or invalid arguments:")
@@ -258,10 +264,10 @@ async def test_execute_returns_the_process_envelope_unchanged(tmp_path):
         "out_path": str(out),
         "model_name": "MEP-L3",
     }
-    env = await BcfExportBlock().execute(payload)
+    env = await _in(tmp_path).execute(payload)
 
     assert env["block_id"] == "bcf_export"
     assert env["status"] == "ok"
-    assert Path(env["result"]) == out
+    assert Path(env["result"]["path"]) == out
     with zipfile.ZipFile(out) as zf:
         assert ET.fromstring(zf.read("bcf.version")).get("VersionId") == "2.1"

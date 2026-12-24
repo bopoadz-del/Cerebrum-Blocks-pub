@@ -19,6 +19,8 @@ from app.core.retail_types import RiskScore
 
 from app.core.retail_knowledge import RetailKnowledge, COMPLIANCE_KEYWORDS
 from app.core.http_errors import error_kind
+from app.core.labelled_amounts import amounts
+from app.core.stated_amounts import every_one, measures
 
 _rk = RetailKnowledge()
 
@@ -33,7 +35,9 @@ class RetailBlockV2(DomainBlockV2):
 
     name = "retail_v2"
     version = "2.0"
-    description = "Retail document analysis with typed input/output"
+    description = ("Reads products, quantities, prices, parties and numbers out of a retail document: each figure as stated, with its currency "
+                   "or unit, and none left out. Its flags and scores count fixed words; what a sentence means is for the product's model")
+    one_call = True
     layer = 3
     tags = ["domain", "retail", "v2"]
     requires = []
@@ -198,13 +202,13 @@ class RetailBlockV2(DomainBlockV2):
         """Main entry point - analyze retail document text."""
         params = params or {}
 
-        text = self._extract_text(input_data)
+        text = self._extract_text(input_data) or self._extract_text(params)
         if not text:
             return self._empty_analysis("No text provided")
 
         custom_rules = params.get("custom_rules") or params.get("rules")
-        if custom_rules:
-            _rk.set_custom_rules(custom_rules)
+        # this call's rules: the next caller has none of them
+        params = {**params, "custom_rules": custom_rules or []}
 
         document_type = params.get("document_type") or params.get("analysis_type") or self._detect_document_type(text)
 
@@ -364,11 +368,12 @@ class RetailBlockV2(DomainBlockV2):
             "reputation_risk": self._score_reputation_risk(text),
             "overall_risk": self._compute_overall_risk(text),
         }
-        custom_rule_hits = _rk.check_custom_rules(text)
+        custom_rule_hits = RetailKnowledge(params["custom_rules"]).check_custom_rules(text)
 
         facts = self._document_facts(text)
         metrics = self._document_metrics(text, facts["key_figures"], metrics, params)
         financials = self._document_financials(text, facts["key_figures"], financials)
+        self._name_currencies(text, facts["key_figures"], metrics)
 
         return self._attach_facts({
             "document_type": "unknown",
@@ -388,6 +393,23 @@ class RetailBlockV2(DomainBlockV2):
             },
         }, facts)
 
+    def _name_currencies(self, text: str, figures: List[Dict], metrics: Dict) -> None:
+        """A figure worked out of amounts has their currency; two currencies are never set against each other."""
+        def currency_of(spec: Dict) -> str:
+            figure = self._stated(text, figures, spec)
+            return (figure or {}).get("currency") or "not stated"
+
+        for name, metric in metrics.items():
+            spec = self.FACT_METRICS.get(name) or {}
+            if not isinstance(metric, dict) or metric.get("value") is None:
+                continue
+            if metric.get("source") == "computed_from_document":
+                used = {currency_of(s) for s in spec.get("inputs", {}).values() if s.get("kind") == "currency"}
+                if len(used) > 1:
+                    metric.update(value=None, error=f"its amounts are stated in more than one currency: {', '.join(sorted(used))}")
+                elif used and spec.get("kind") == "currency":
+                    metric["currency"] = used.pop()
+
     def _extract_store_name(self, text: str) -> Optional[str]:
         """Best-effort extraction of store name."""
         pattern = r"(?:store name|store_name)[:\s]+([A-Z][A-Za-z0-9\s&.,-]{2,60})"
@@ -398,6 +420,10 @@ class RetailBlockV2(DomainBlockV2):
     # ------------------------------------------------------------------
     # ENTITY EXTRACTION (private)
     # ------------------------------------------------------------------
+
+    def _deduplicate_entities(self, items: List[Dict]) -> List[Dict]:
+        """Each statement once, and all of them."""
+        return every_one(items)
 
     def _extract_skus(self, text: str) -> List[Dict]:
         """Extract skus from text."""
@@ -428,32 +454,15 @@ class RetailBlockV2(DomainBlockV2):
         return self._deduplicate_entities(found)
 
     def _extract_quantities(self, text: str) -> List[Dict]:
-        """Extract quantities from text."""
-        found = []
-        for match in re.finditer(r"(\d+)\s*(ea|units|pcs|boxes|cases|pallets)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "quantities",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Quantities with what is counted: 120 units are not 120 pallets."""
+        found = measures(text, "quantities", r"(?i:units?|ea|each|pcs|pieces|boxes|box|cases|case|cartons?|pallets?|packs?|dozens?|kgs?|lbs?)")
+        # "USD 25.00 each" is a price
+        return [q for q in found if not re.search(r"(?:\b[A-Z]{3}|[$€£¥])\s*" + re.escape(q["value"]), text)]
 
     def _extract_prices(self, text: str) -> List[Dict]:
-        """Extract prices from text."""
-        found = []
-        for match in re.finditer(r"(?:\$|USD|EUR|GBP)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:per unit|unit price|each|ea)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "prices",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Prices with their currency and what they are for."""
+        return amounts(text, "prices", before=r"(?:unit|list|retail|wholesale|selling|sale)?\s*price|msrp|rrp",
+                       after=r"per unit|unit price|each|ea|/\s*ea|a piece|apiece", per=r"(?!day|night|week|month|year)[a-z]+")
 
     def _extract_suppliers(self, text: str) -> List[Dict]:
         """Extract suppliers from text."""

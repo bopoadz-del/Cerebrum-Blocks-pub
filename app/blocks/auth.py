@@ -12,6 +12,30 @@ class Role(Enum):
     BASIC = "basic"      # 1k requests/month, core blocks only
     READONLY = "readonly"  # View-only, no mutations
 
+def _id(api_key: str) -> str:
+    """What stands for a key wherever it is kept: the key itself is written nowhere."""
+    return hashlib.sha256(api_key.encode("utf-8")).hexdigest()
+
+
+class _OwnRecords:
+    """The key store when no memory block is wired: the same calls, over records this block keeps in its file."""
+
+    def __init__(self, block):
+        self._block = block
+
+    async def process(self, call: Dict[str, Any]) -> Dict[str, Any]:
+        records, key, now = self._block._records, call["key"], time.time()
+        for old in [k for k, r in records.items() if r["until"] and r["until"] < now]:
+            del records[old]
+        found = records.get(key)
+        if call["action"] == "set":
+            ttl = call.get("ttl") or 0
+            records[key] = {"value": call["value"], "until": now + ttl if ttl else 0}
+        elif call["action"] == "delete":
+            records.pop(key, None)
+        return {"exists": found is not None, "hit": found is not None, "value": found["value"] if found else None}
+
+
 class AuthBlock(UniversalBlock):
     """
     Authentication & Authorization Block - API keys, rate limiting, RBAC
@@ -20,7 +44,15 @@ class AuthBlock(UniversalBlock):
     
     name = "auth"
     version = "1.0.0"
-    requires = ["memory"]  # Stores API keys and rate limit counters
+    description = (
+        "Creates, checks, rotates and revokes API keys and counts requests per key. Keys are kept under DATA_DIR as a "
+        "digest: the key is shown once and cannot be listed again. Role and owner said beside the input hold over the "
+        "request; the product says who may create a key, this block does not ask. The roles' request limits and blocks "
+        "are fixed in the block"
+    )
+    requires = []
+    keeps = ("_records",)
+    one_call = True
     layer = 1  # Security layer
     tags = ["security", "auth", "core"]
     default_config = {
@@ -36,6 +68,8 @@ class AuthBlock(UniversalBlock):
     
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block, config)
+        self._records: Dict[str, Dict[str, Any]] = {}
+        self._own = _OwnRecords(self)
         self.memory_block = None  # Wired by assembler
         
         # Rate limiting config
@@ -85,9 +119,9 @@ class AuthBlock(UniversalBlock):
         return {"status": "error", "error": message}
 
     def _memory(self):
-        """The key store: the wired memory block, else the registry's."""
+        """The key store: the wired memory block, else this block's own records."""
         if self.memory_block is None:
-            self.memory_block = self.resolve_block("memory")
+            self.memory_block = self.get_dep("memory") or self._own
         return self.memory_block
 
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
@@ -157,7 +191,7 @@ class AuthBlock(UniversalBlock):
         if self.memory_block:
             revoked = await self.memory_block.process({
                 "action": "exists",
-                "key": f"auth:revoked:{api_key}"
+                "key": f"auth:revoked:{_id(api_key)}"
             })
             if revoked.get("exists"):
                 return {"valid": False, "reason": "key_revoked"}
@@ -165,7 +199,7 @@ class AuthBlock(UniversalBlock):
             # Get key metadata
             key_data = await self.memory_block.process({
                 "action": "get",
-                "key": f"auth:keys:{api_key}"
+                "key": f"auth:keys:{_id(api_key)}"
             })
             
             if not key_data.get("hit"):
@@ -195,7 +229,7 @@ class AuthBlock(UniversalBlock):
             return self._refuse("no key store available: rate limit cannot be checked")
         
         # Window-based counter (sliding window approximation)
-        window_key = f"auth:ratelimit:{api_key}:{int(time.time() / limit['window'])}"
+        window_key = f"auth:ratelimit:{_id(api_key)}:{int(time.time() / limit['window'])}"
         
         current = await self.memory_block.process({
             "action": "get",
@@ -273,14 +307,15 @@ class AuthBlock(UniversalBlock):
             "role": role.value,
             "owner": owner,
             "created": time.time(),
-            "active": True
+            "active": True,
+            "preview": api_key[:8] + "...",
         }
         
         if self.memory_block:
             # Store key metadata
             await self.memory_block.process({
                 "action": "set",
-                "key": f"auth:keys:{api_key}",
+                "key": f"auth:keys:{_id(api_key)}",
                 "value": metadata,
                 "ttl": 0  # No expiry unless revoked
             })
@@ -292,7 +327,7 @@ class AuthBlock(UniversalBlock):
             })
             
             keys_list = owner_keys.get("value", {}).get("keys", []) if owner_keys.get("hit") else []
-            keys_list.append(api_key)
+            keys_list.append(_id(api_key))
             
             await self.memory_block.process({
                 "action": "set",
@@ -316,18 +351,22 @@ class AuthBlock(UniversalBlock):
         if not self.memory_block:
             return self._refuse("no key store available")
         
+        known = await self.memory_block.process({"action": "exists", "key": f"auth:keys:{_id(api_key)}"})
+        if not known.get("exists"):
+            return self._refuse("key_not_found")
+
         # Add to revoked list (prevents reuse)
         await self.memory_block.process({
             "action": "set",
-            "key": f"auth:revoked:{api_key}",
+            "key": f"auth:revoked:{_id(api_key)}",
             "value": {"revoked_at": time.time()},
-            "ttl": 86400 * 30  # Keep revocation record for 30 days
+            "ttl": 0  # the record of a revoked key does not run out
         })
         
         # Delete key metadata
         await self.memory_block.process({
             "action": "delete",
-            "key": f"auth:keys:{api_key}"
+            "key": f"auth:keys:{_id(api_key)}"
         })
         
         return {"revoked": True, "api_key": api_key[:8] + "..."}
@@ -350,7 +389,7 @@ class AuthBlock(UniversalBlock):
         if self.memory_block is not None:
             current = await self.memory_block.process({
                 "action": "get",
-                "key": f"auth:ratelimit:{api_key}:{window}",
+                "key": f"auth:ratelimit:{_id(api_key)}:{window}",
             })
             if current.get("hit"):
                 count = (current.get("value") or {}).get("count", 0)
@@ -390,11 +429,11 @@ class AuthBlock(UniversalBlock):
             if metadata.get("hit"):
                 m = metadata.get("value", {})
                 key_details.append({
-                    "key": key,
+                    "key_id": key,
                     "name": m.get("name"),
                     "role": m.get("role"),
                     "created": m.get("created"),
-                    "preview": key[:8] + "..."
+                    "preview": m.get("preview")
                 })
         
         return {"keys": key_details, "count": len(key_details)}
@@ -409,7 +448,7 @@ class AuthBlock(UniversalBlock):
         # Get old metadata
         old_data = await self.memory_block.process({
             "action": "get",
-            "key": f"auth:keys:{api_key}"
+            "key": f"auth:keys:{_id(api_key)}"
         })
         
         if not old_data.get("hit"):

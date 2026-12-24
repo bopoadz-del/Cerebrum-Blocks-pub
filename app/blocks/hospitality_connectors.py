@@ -22,9 +22,17 @@ Ported exactly:
 - The in-process EventBus (hotelops/event_bus.py): typed HotelEvent with
   publish/subscribe/history. Fixture records are vendored inline from the
   donor's fixtures/connectors/*.json.
+
+Here a live call that was asked for never turns into the sample: with
+``fixture_mode`` off and an address or a key missing it is refused. The
+address, the keys and ``fixture_mode`` are the product's, beside the input or
+in the config; in the input they are refused. Every answer that carries
+records says whether they are the sample. What is ingested is kept in a file
+under DATA_DIR (or ``store_path``); no function is called for it.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 import uuid
@@ -36,6 +44,8 @@ from typing import Any, Callable, Dict, Iterable, List, Optional
 
 import httpx
 
+from app.core.kept import kept
+from app.core.own_answer import own_answer
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import mark_unavailable
 
@@ -60,6 +70,8 @@ class HotelEvent:
     ts: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     evidence_class: Optional[str] = None
     verdict: Optional[str] = None
+    #: True: made of the built-in sample, not of anybody's system.
+    sample: bool = False
 
     def __post_init__(self) -> None:
         if self.surface not in SURFACES:
@@ -76,6 +88,7 @@ class HotelEvent:
             "payload": self.payload,
             "evidence_class": self.evidence_class,
             "verdict": self.verdict,
+            "sample": self.sample,
         }
 
 
@@ -295,6 +308,9 @@ class BaseConnector(ABC):
             self._mode = "live"
             self._connected = True
             return {"status": "connected", "mode": "live", "connector": self.name}
+        if not self.settings.fixture_mode:
+            missing = [k for k in self.live_env_keys if not getattr(self.settings, k, "")]
+            raise mark_unavailable(ConnectorError(f"{self.name} is asked for live and {', '.join(missing)} is not set; the sample is not given in its place"))
         if self.name not in FIXTURES:
             raise ConnectorError(f"No fixture pack for {self.name}")
         self._mode = "fixture"
@@ -338,16 +354,33 @@ class BaseConnector(ABC):
     def normalise(self, resource: str, raw: Any) -> List[HotelEvent]:
         ...
 
+    def events(self, resource: str, raw: Any) -> List[HotelEvent]:
+        """normalise, and what it did not take of each record beside it: a currency or a field that is not known here is not lost."""
+        raw = {"records": raw} if isinstance(raw, list) else raw
+        if not isinstance(raw, dict) or not all(isinstance(r, dict) for r in raw.get("records", [])):
+            raise ConnectorError(f"{self.name} {resource}: records are objects, alone or in a list")
+        events = self.normalise(resource, raw)
+        records = raw.get("records", [raw])
+        if resource != "config" and len(events) == len(records):
+            for event, row in zip(events, records):
+                rest = {k: v for k, v in row.items() if k not in event.payload and k != "id"}
+                if rest:
+                    event.payload["not_normalised"] = rest
+        return events
+
     def emit(self, events: List[HotelEvent]) -> List[Dict[str, Any]]:
         return [self.bus.publish(event).as_dict() for event in events]
 
-    def ingest(self, resource: str, **params: Any) -> Dict[str, Any]:
-        raw = self.fetch(resource, **params)
-        events = self.normalise(resource, raw)
+    def ingest(self, resource: str, raw: Any = None, **params: Any) -> Dict[str, Any]:
+        raw = self.fetch(resource, **params) if raw is None else raw
+        events = self.events(resource, raw)
+        for event in events:
+            event.sample = self._mode == "fixture"
         published = self.emit(events)
         return {
             "connector": self.name,
             "mode": self._mode,
+            "sample": self._mode == "fixture",
             "resource": resource,
             "emitted": len(published),
             "events": published,
@@ -384,7 +417,7 @@ class OperaConnector(BaseConnector):
                     "room_type": row.get("room_type"),
                     "status": row.get("status"),
                     "rate_code": row.get("rate_code"),
-                    "market": row.get("market", "uae"),
+                    "market": row.get("market"),
                 }
                 surface = "guest"
             elif resource == "in_house":
@@ -435,6 +468,7 @@ class MicrosConnector(BaseConnector):
                         "check_id": row.get("check_id") or row.get("id"),
                         "outlet": row.get("outlet"),
                         "amount": row.get("amount"),
+                        "currency": row.get("currency") or row.get("currency_code"),
                         "room": row.get("room"),
                         "covers": row.get("covers"),
                         "closed": row.get("closed", False),
@@ -572,7 +606,8 @@ class GamingCMSConnector(BaseConnector):
                 source=self.source,
                 payload={
                     "player_id": row.get("player_id") or row.get("id"),
-                    "comp_balance": row.get("comp_balance", 0),
+                    "comp_balance": row.get("comp_balance"),
+                    "currency": row.get("currency") or row.get("currency_code"),
                     "host": row.get("host"),
                     "linked_reservation": row.get("linked_reservation"),
                 },
@@ -609,11 +644,21 @@ class LoyaltyLMSConnector(BaseConnector):
                         "tier": row.get("tier"),
                         "nights": row.get("nights"),
                         "points": row.get("points"),
-                        "market": row.get("market", "uae"),
+                        "market": row.get("market"),
                     },
                 )
             )
         return events
+
+
+class _Kept:
+    """The bus's events. Their file is held only while they are written or read, never while a hotel system is asked."""
+
+    name = "hospitality_connectors"
+    keeps = ("events",)
+
+    def __init__(self, config: Any, bus: EventBus):
+        self.config, self.events = config, bus._history
 
 
 CONNECTOR_CLASSES = {
@@ -626,6 +671,10 @@ CONNECTOR_CLASSES = {
 }
 
 
+#: What says which system is asked, and with which key.
+_SETTINGS = ("fixture_mode", *(k for c in CONNECTOR_CLASSES.values() for k in c.live_env_keys))
+
+
 class HospitalityConnectorsBlock(UniversalBlock):
     """Fixture/live dual-mode hospitality connectors ported from <private-repo>."""
 
@@ -636,10 +685,10 @@ class HospitalityConnectorsBlock(UniversalBlock):
         "connectors/base.py + connectors/{opera,micros,maximo,grms,gaming_cms,"
         "loyalty_lms}.py + hotelops/event_bus.py (real): connect->fetch->"
         "normalise->emit with automatic fixture-vs-live switching, typed "
-        "HotelEvent topics on an in-process bus, the maximo aconex/procore/bim "
+        "HotelEvent topics on a bus kept in a file under DATA_DIR, the maximo aconex/procore/bim "
         "out-of-scope refusal, and the donor's GRMS room-map evidence branch. "
-        "Live mode is httpx and fails closed (refused) when the base URL is "
-        "unconfigured. Fixture records vendored from the donor fixtures/."
+        "Live mode is httpx and fails closed (refused) when an address or key is "
+        "missing: the sample never stands in for it, and says that it is one. Fixture records vendored from the donor fixtures/."
     )
     layer = 3
     tags = ["connector", "hotel", "pms", "pos", "cmms", "event-bus", "hotelops"]
@@ -655,32 +704,44 @@ class HospitalityConnectorsBlock(UniversalBlock):
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block=hal_block, config=config)
         self._bus = EventBus()
-        self._settings = _ConnectorSettings(dict(self.config))
-        self._connectors: Dict[str, BaseConnector] = {
-            name: cls(self._settings, self._bus) for name, cls in CONNECTOR_CLASSES.items()
-        }
+        self._kept = _Kept(self.config, self._bus)
+        self._connectors = self._make({})
 
-    def _connector(self, system: str) -> BaseConnector:
+    def _make(self, said: Dict[str, Any]) -> Dict[str, BaseConnector]:
+        settings = _ConnectorSettings({**dict(self.config), **said})
+        return {name: cls(settings, self._bus) for name, cls in CONNECTOR_CLASSES.items()}
+
+    def _connector(self, system: str, connectors: Optional[Dict[str, BaseConnector]] = None) -> BaseConnector:
         if system not in CONNECTOR_CLASSES:
             raise ConnectorError(f"unknown system: {system} (known: {sorted(CONNECTOR_CLASSES)})")
-        return self._connectors[system]
+        return (connectors or self._connectors)[system]
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        inside = input_data if isinstance(input_data, dict) else {}
+        beside = {k: v for k, v in (params or {}).items() if v is not None}
+        payload = {**inside, **beside}
         action = str(payload.get("action", "ingest")).lower()
         try:
+            theirs = [k for k in _SETTINGS if inside.get(k) is not None and k not in beside]
+            if theirs:
+                return _envelope("refused", error=f"{', '.join(theirs)} in the input: which system is asked, and with which key, is the product's to say beside it")
+            said = {k: beside[k] for k in _SETTINGS if k in beside}
+            if not isinstance(said.get("fixture_mode", True), bool):
+                return _envelope("error", error="fixture_mode must be true or false")
+            connectors = self._make(said) if said else self._connectors  # what is said for one call is for that call
             if action == "systems":
                 return _envelope("ok", {"systems": sorted(CONNECTOR_CLASSES)})
             if action == "connect":
                 system = str(payload.get("system", "")).lower()
-                return _envelope("ok", self._connector(system).connect())
+                return _envelope("ok", self._connector(system, connectors).connect())
             if action == "fetch":
                 system = str(payload.get("system", "")).lower()
                 resource = str(payload.get("resource", ""))
                 if not resource:
                     return _envelope("refused", error="resource is required", detail={"action": action})
-                data = self._connector(system).fetch(resource, id=payload.get("id"))
-                return _envelope("ok", {"system": system, "resource": resource, "data": data})
+                connector = self._connector(system, connectors)
+                data = await asyncio.to_thread(connector.fetch, resource, id=payload.get("id"))
+                return _envelope("ok", {"system": system, "resource": resource, "mode": connector._mode, "sample": connector._mode == "fixture", "data": data})
             if action == "normalise":
                 system = str(payload.get("system", "")).lower()
                 resource = str(payload.get("resource", ""))
@@ -689,23 +750,25 @@ class HospitalityConnectorsBlock(UniversalBlock):
                     return _envelope("refused", error="resource is required", detail={"action": action})
                 if raw is None:
                     return _envelope("refused", error="raw is required", detail={"action": action})
-                events = self._connector(system).normalise(resource, raw)
+                events = self._connector(system).events(resource, raw)
                 return _envelope("ok", {"events": [e.as_dict() for e in events], "count": len(events)})
             if action == "ingest":
                 system = str(payload.get("system", "")).lower()
                 resource = str(payload.get("resource", ""))
                 if not resource:
                     return _envelope("refused", error="resource is required", detail={"action": action})
-                result = self._connector(system).ingest(resource, id=payload.get("id"))
-                return _envelope("ok", result)
+                connector = self._connector(system, connectors)
+                raw = await asyncio.to_thread(connector.fetch, resource, id=payload.get("id"))
+                async with kept(self._kept) as in_a_file:  # the system was asked before the file is held
+                    result = connector.ingest(resource, raw)
+                return _envelope("ok", {**result, "bus_kept": "in a file" if in_a_file else "in memory only"})
             if action == "bus":
-                return _envelope("ok", {
-                    "events": self._bus.history(
-                        surface=payload.get("surface"),
-                        topic_prefix=payload.get("topic_prefix"),
-                        limit=int(payload.get("limit", 200)),
-                    )
-                })
+                limit = int(payload.get("limit", 200))
+                if limit < 1:
+                    return _envelope("error", error="limit must be 1 or more")
+                async with kept(self._kept):
+                    events = self._bus.history(surface=payload.get("surface"), topic_prefix=payload.get("topic_prefix"), limit=len(self._bus._history) or 1)
+                return _envelope("ok", {"events": events[-limit:], "count": len(events[-limit:]), "total": len(events)})
             return _envelope("error", error=f"unknown action: {action}", detail={"known": ["systems", "connect", "fetch", "normalise", "ingest", "bus"]})
         except (ConnectorError, GuardError) as exc:
             code = getattr(exc, "code", None) or "connector_error"
@@ -716,4 +779,4 @@ class HospitalityConnectorsBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return await own_answer(self, input_data, params)

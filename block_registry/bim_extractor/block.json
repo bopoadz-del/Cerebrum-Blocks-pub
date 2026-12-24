@@ -9,7 +9,7 @@
     "ifcread/__init__.py": "10ba0bff3be0e14b219f1b3a01b9a2435c4a38c0fe79be2de02c2c12b9f4877b",
     "ifcread/extract.py": "61bc09b94784441ddc69ef538e87425fa27d2f9dc2cf7db9290092f08e174838",
     "ifcread/model.py": "a8b605204001c8db13f8a120cf4ba55405b1359c6ecf254e2ef0da2644681cbf",
-    "ifcread/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "ifcread/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "requirements.txt": "80227bebe99a9af2db8a2bb8c23a76807a731c7e6cf286dbdc0a9801b4a6edb0"
   },
   "execution": {
@@ -165,7 +165,7 @@
     }
   ],
   "requires": [],
-  "signature": "tNH9Z1yuV1Pe7M+O2Mzpkd2dzINXWIq+oLvZ3VMCOIN8ySLSv3EzNcjqLcEJNgR8b57H7y8y/yHWgturnjETDw==",
+  "signature": "vKiBldsPHN2M3opnMlUchZaZUtsBnHrAuad6s/1CqhGLH75Zvdv8hlswBc5qF1u5tOyRqBIJxF0cUOY8sfuuAw==",
   "tags": [
     "domain",
     "construction",

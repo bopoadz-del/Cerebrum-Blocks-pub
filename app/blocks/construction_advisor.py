@@ -18,8 +18,11 @@ class ConstructionAdvisorBlock(UniversalBlock):
     description = (
         "Answer construction-engineering questions from the curated knowledge "
         "base (buildings/concrete/roads-earthworks-geotech/procurement), "
-        "returning cited rules with provenance + credibility tier + warnings"
+        "returning cited rules with provenance + credibility tier + warnings. "
+        "Values for a formula are numbers in the units the rule names; a text among them is refused, never read as a formula."
     )
+
+    one_call = True
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
@@ -31,7 +34,8 @@ class ConstructionAdvisorBlock(UniversalBlock):
         domain = params.get("domain")
         top_k = int(params.get("top_k", 5))
 
-        matches = kb.search_knowledge(query, top_k=top_k, domain=domain)
+        found = kb.search_knowledge(query, top_k=None, domain=domain)
+        matches = found[:top_k]
         results = []
         for e in matches:
             results.append({
@@ -54,6 +58,7 @@ class ConstructionAdvisorBlock(UniversalBlock):
             "query": query,
             "matches": results,
             "count": len(results),
+            "total_matches": len(found),
         }
         if not results:
             out["note"] = "no matching construction-KB rule for that query"

@@ -7,10 +7,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "A small store of settings per block: built-in defaults, and what is set over them, kept under DATA_DIR. Other blocks do not read it by themselves: the product passes the values on. A value is stored as it is given, so it is no place for a secret",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "b47ad17cb21f402200a67a82609c59b18fe01f52f975160c205d9b0e2b874b2f",
+    "block.json": "cbc04c77b5d100e07c9433fa5d42a1f623d680aac44110e380e840c422b151b5",
     "block.py": "d8cf6be4f0d340e69a4ef55c6065c572931b821dd233800235e2093b54e6ed73"
   },
   "execution": {
@@ -56,7 +56,7 @@
     "blocks": [
       "hal"
     ],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -77,12 +77,16 @@
     {
       "kind": "llm",
       "scope": "provider"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
     "hal"
   ],
-  "signature": "rUxG8RRvOxWFD1npdIeqo7Tn1tc3dRfDEUCdKt4dZng7Q2yiqH2TJzpdQvlf36NFj2v2o34yzTwUYQ4WUTSRDw==",
+  "signature": "9nB+0QHZJuFIZw70wTfBVaPYRymWyxWvTJxKiGx74Nqd7jxVwaLuhlJXUhnIBdgRzWV/TTtxBLs2/KmMZRMKDg==",
   "tags": [
     "infrastructure",
     "core"
@@ -110,6 +114,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

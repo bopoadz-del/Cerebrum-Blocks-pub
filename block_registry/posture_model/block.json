@@ -11,7 +11,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "f4727fa51cb435c0dd629847cc6ff7a899c2031ab9955784ef58d366ca7a3fae",
-    "block.py": "11139c5b93ae9a3d39f586ab54be0f1081e03892b040bb9ca6abe733d84eeec0"
+    "block.py": "f9312c4063012c437a24ada02a23f367ad19e9979d4637736d7e10ac84999343"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/posture_model:latest",
@@ -133,7 +133,7 @@
       "type": "array"
     }
   ],
-  "signature": "QAVcra6Te+QrPQ8RWnEZwzXGjZqO7GVk5mXpkpieGPHqqlZRblhMHxZCbYaqc4m/zJhMvCQzrN7NSTekTfbbDw==",
+  "signature": "mEQAMxnUTlPOLakO/35mI3Un5e2vRkwtW8Bf+zsE4b15ICJ2c3MwENmXkxe3LXfQ8fL00HjKnBgi6uf/MZvaAQ==",
   "source_commit": {
     "repo": "https://github.com/bopoadz-del/<private-repo>",
     "sha": "4e167a7"

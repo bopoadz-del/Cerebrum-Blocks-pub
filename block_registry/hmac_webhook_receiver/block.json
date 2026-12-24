@@ -32,10 +32,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real \u2014 per-source HMAC webhook receivers ported from C:\\Users\\<owner>\\Cerebrum\\backend\\app\\core\\security\\webhook_security.py (WebhookSignature sign/verify with 5-minute replay window and constant-time compare, WebhookManager.verify_incoming_webhook), plus the documented vendor header schemes for GitHub (X-Hub-Signature-256), Slack (X-Slack-Signature v0), Procore (X-Procore-Signature); Maximo uses the ported donor v1 scheme. Missing signature, missing secret, malformed header, stale timestamp, or mismatched signature is refused.",
+  "description": "Per-source HMAC webhook receivers ported from Cerebrum webhook_security.py (WebhookSignature sign/verify with 5-minute replay window and constant-time compare, WebhookManager.verify_incoming_webhook), plus the documented vendor header schemes for GitHub (X-Hub-Signature-256), Slack (X-Slack-Signature v0), Procore (X-Procore-Signature); Maximo uses the ported donor v1 scheme. Missing signature, missing secret, malformed header, stale timestamp, or mismatched signature is refused. The secret is the product's, beside the input; the answer says where it came from.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "fcf80ba2196063cb540328fa67a46e4e509286a8d9df574823dd39a1a63550f6",
+    "block.json": "846de06eb96ae7468ac42c6ea900e60b43d3ad383a862e42c0d8da525ceaa3a2",
     "block.py": "c0154a4d67f4bd38c5342fa868ef75a5b82a05f9b39be1636c776e83c4daaa0c"
   },
   "id": "hmac_webhook_receiver",
@@ -64,6 +64,36 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "The product's secret for this source: say it beside the input",
+      "name": "secret",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "verify: the body as it came",
+      "name": "body",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "verify: the headers as they came",
+      "name": "headers",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "sign: the object to sign",
+      "name": "payload",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "sign: epoch seconds; now when left out",
+      "name": "timestamp",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 2,
@@ -90,7 +120,7 @@
     }
   ],
   "requires": [],
-  "signature": "2lOCo2x/BKVJYDEaHW1bHzVb3D5G4eTj2nBKEl666ZbwWxpcdBqqBLX997tk/knNDGUYFjbva/AI0kWKj9VKBQ==",
+  "signature": "dDdrRYhHKdUbWpwNNdTWyFcJp55edDay3xSVeT/vAePsgzo0xKN2BsO+NXMkDuPOSQ8/beb40vG49NJU4PJXAQ==",
   "tags": [
     "webhook",
     "security",

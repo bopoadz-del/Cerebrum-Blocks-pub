@@ -4,14 +4,15 @@
 The SQLAlchemy/FastAPI layers are not ported; the gate itself is:
 an action may execute only when an approval request for
 (tenant, action_type, target_id) exists and is approved. Anything else
-is refused. The approval store is in-process (honest about it — no
-database is wired in the Store build).
+is refused. Requests and approvals are kept in a file under DATA_DIR.
 """
 from __future__ import annotations
 
+import json
 import time
 from typing import Any, Dict
 
+from app.core.own_envelope import own_envelope
 from app.core.universal_base import UniversalBlock
 
 
@@ -27,13 +28,17 @@ class GovernanceGateBlock(UniversalBlock):
     description = (
         "Fail-closed governance gate ported from <private-repo>: an action "
         "executes only when an approved request exists for (tenant, action_type, "
-        "target_id). Approval store is in-process."
+        "target_id). Requests and approvals are kept in a file under DATA_DIR. Who "
+        "asks and who approves is as the call says it: the program names both "
+        "beside the input, from its own sign-in."
     )
     layer = 3
     tags = ["governance", "approval", "fail-closed", "finance_ops"]
     requires = []
 
     default_config = {}
+    keeps = ("_requests",)
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "require_approved", "tenant_id": "t1", "action_type": "budget_lock", "target_id": "b1"}', "multiline": True},
@@ -44,7 +49,6 @@ class GovernanceGateBlock(UniversalBlock):
         ]},
     }
 
-    # In-process approval store: tenant -> (action_type, target_id) -> record.
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block=hal_block, config=config)
         self._requests: Dict[str, Dict[str, Any]] = {}
@@ -60,7 +64,9 @@ class GovernanceGateBlock(UniversalBlock):
             if action == "require_approved":
                 return self._require(payload)
             if action == "list_requests":
-                return _envelope("ok", {"requests": list(self._requests.values())})
+                if not payload.get("tenant_id"):
+                    return _envelope("error", error="tenant_id is required")
+                return _envelope("ok", {"requests": [r for r in self._requests.values() if r["tenant_id"] == str(payload["tenant_id"])]})
             return _envelope(
                 "error", error=f"unknown action: {action}",
                 detail={"known": ["create_request", "approve", "require_approved", "list_requests"]},
@@ -69,13 +75,13 @@ class GovernanceGateBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data: Any, params: Dict = None) -> Dict[str, Any]:
-        return await self.process(input_data, params)
+        return own_envelope(await super().execute(input_data, params), "governance_gate")
 
     # -- internals ---------------------------------------------------------
 
     @staticmethod
     def _key(tenant_id: str, action_type: str, target_id: str) -> str:
-        return f"{tenant_id}|{action_type}|{target_id}"
+        return json.dumps([tenant_id, action_type, target_id], ensure_ascii=False)
 
     def _create(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         tenant_id = str(payload.get("tenant_id", ""))

@@ -181,10 +181,10 @@ def test_live_url_unconfigured_refused():
     assert "live URL not configured" in str(excinfo.value)
 
 
-def test_incomplete_live_keys_stay_fixture():
+def test_incomplete_live_keys_are_refused_not_answered_with_the_sample():
     b = _block(config={"fixture_mode": False, "maximo_base_url": "http://x", "maximo_api_key": ""})
     r = _run(b.execute({"action": "connect", "system": "maximo"}))
-    assert r["result"]["mode"] == "fixture"
+    assert r["status"] == "refused" and "maximo_api_key" in r["detail"]["message"]
 
 
 def test_full_live_keys_connect_live():

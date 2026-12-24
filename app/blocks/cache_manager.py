@@ -1,12 +1,18 @@
-"""Cache Manager Block - Redis wrapper with in-memory fallback."""
+"""Cache Manager Block - Redis wrapper; without Redis the entries are in a file under DATA_DIR, or in memory."""
 
 import json
 import time
 from typing import Any, Dict, Optional
 from app.core.universal_base import UniversalBlock
-from app.core.redis_infra import get_sync_redis_client
 from app.core.block_config import Config, fallback_note
+from app.core.kept import place
 from app.core.http_errors import error_kind
+
+try:
+    from app.core.redis_infra import get_sync_redis_client
+except ImportError:
+    def get_sync_redis_client() -> None:
+        """A product without the redis package: no Redis, and every answer's note says what is used instead."""
 
 
 class CacheManagerBlock(UniversalBlock):
@@ -14,7 +20,8 @@ class CacheManagerBlock(UniversalBlock):
 
     name = "cache_manager"
     version = "1.0.0"
-    description = "Redis wrapper with get/set/delete/stats actions"
+    description = ("Cache with get/set/delete/exists/flush, each tenant, project and source class apart. In Redis where one is set; "
+                   "without it in a file under DATA_DIR, or in memory, and the answer says which.")
     layer = 0
     tags = ["infrastructure", "cache", "redis"]
     requires = []
@@ -23,6 +30,9 @@ class CacheManagerBlock(UniversalBlock):
         "default_ttl": 3600,
         "max_local_entries": 10000,
     }
+    call_config_keys = ("default_ttl", "max_local_entries")
+    keeps = ("_local_cache",)
+    one_call = True
 
     ui_schema = {
         "input": {
@@ -40,7 +50,7 @@ class CacheManagerBlock(UniversalBlock):
         "quick_actions": [
             {"icon": "📥", "label": "Get Value", "prompt": '{"action":"get","key":"my-key"}'},
             {"icon": "📤", "label": "Set Value", "prompt": '{"action":"set","key":"my-key","value":"my-value","ttl":3600}'},
-            {"icon": "🗑️", "label": "Clear Cache", "prompt": '{"action":"clear"}'}
+            {"icon": "🗑️", "label": "Clear Cache", "prompt": '{"action":"flush","tenant_id":"t1"}'}
         ]
     }
 
@@ -90,6 +100,11 @@ class CacheManagerBlock(UniversalBlock):
         factory = self.settings.get("redis_client_factory") or get_sync_redis_client
         return factory()
 
+    def _note(self, rung: str) -> str:
+        if rung == "memory" and place(self):
+            return "cache: Redis is not in use; the entries are in a file of the program (DATA_DIR or store_path)"
+        return fallback_note("cache", rung)
+
     def _rung(self) -> str:
         """Which rung of the ladder this block actually landed on."""
         return "redis" if self._redis is not None else "memory"
@@ -138,7 +153,7 @@ class CacheManagerBlock(UniversalBlock):
         if error:
             return error
 
-        value = params.get("value") or (input_data.get("value") if isinstance(input_data, dict) else None)
+        value = params["value"] if params.get("value") is not None else (input_data.get("value") if isinstance(input_data, dict) else None)
         ttl = params.get("ttl", self.config.get("default_ttl", 3600))
 
         if self._redis is not None:
@@ -189,7 +204,14 @@ class CacheManagerBlock(UniversalBlock):
         return {"status": "success", "exists": exists, "key": key}
 
     async def flush(self, input_data: Any = None, params: Dict = None) -> Dict:
-        """Clear all cached entries."""
+        """Clear a tenant's entries, or those of its project and source class. Without a tenant: everything, and only
+        for a program that calls this method itself."""
+        if input_data is not None or params:
+            tenant, project, source_class = self._scope_fields(input_data, params or {})
+            scope = [str(tenant or "")] + [str(p) for p in ((project, source_class) if project and source_class else (project,) if project else ())]
+            if not scope[0]:
+                return {"status": "error", "error": "flush requires tenant_id: one tenant does not clear another's entries"}
+            return self._flush_scope(self._SCOPE_SEP.join(scope) + self._SCOPE_SEP)
         if self._redis is not None:
             try:
                 self._redis.flushdb()
@@ -200,6 +222,21 @@ class CacheManagerBlock(UniversalBlock):
         count = len(self._local_cache)
         self._local_cache.clear()
         return {"status": "success", "action": "flush", "local_entries_cleared": count}
+
+    def _flush_scope(self, start: str) -> Dict:
+        if self._redis is not None:
+            try:
+                pattern = "".join(f"[{c}]" if c in "*?[" else "\\\\" if c == "\\" else c for c in start) + "*"
+                keys = list(self._redis.scan_iter(match=pattern))
+                if keys:
+                    self._redis.delete(*keys)
+                return {"status": "success", "action": "flush", "entries_cleared": len(keys)}
+            except Exception as e:
+                return {"status": "error", "error": str(e), "error_kind": error_kind(e)}
+        keys = [k for k in self._local_cache if k.startswith(start)]
+        for key in keys:
+            del self._local_cache[key]
+        return {"status": "success", "action": "flush", "entries_cleared": len(keys)}
 
     async def stats(self, input_data: Any = None, params: Dict = None) -> Dict:
         """Return cache statistics."""
@@ -223,7 +260,7 @@ class CacheManagerBlock(UniversalBlock):
             "status": "success",
             "backend": "local",
             "entries": len(self._local_cache),
-            "note": fallback_note("cache", "memory"),
+            "note": self._note("memory"),
         }
 
     async def health_check(self, input_data: Any = None, params: Dict = None) -> Dict:
@@ -242,7 +279,7 @@ class CacheManagerBlock(UniversalBlock):
             # an in-process dict while the caller believes it is talking to
             # Redis is how a cache works in testing and loses every write in
             # production.
-            "note": fallback_note("cache", rung),
+            "note": self._note(rung),
         }
 
     #: Unit separator. A tenant/project/class/key that contains ``:`` or

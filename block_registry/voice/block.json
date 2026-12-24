@@ -12,10 +12,10 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Text-to-speech (gTTS) and speech-to-text (Google STT) \u2014 no API key needed",
+  "description": "Text-to-speech (gTTS) and speech-to-text (Google) without a key: the text or the sound is sent to Google. The whole text is spoken; a cut WAV file is refused.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "b3b37e67fcfbdbce5e04905917b2e06491c7b074ef832166615435417f22285e",
+    "block.json": "bfe29ead98110839b77caa4013bb94e173c3432e71ec79ac28d78de4391497c6",
     "block.py": "9202b2fd1477f4c93dd777c0a0ad735ff09ad5dbc3cdc6487b10189519812532"
   },
   "execution": {
@@ -29,6 +29,42 @@
       "name": "input",
       "required": false,
       "type": "file"
+    },
+    {
+      "default": "tts",
+      "description": "What to do",
+      "name": "operation",
+      "options": [
+        "tts",
+        "stt",
+        "languages"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What is spoken, all of it",
+      "name": "text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Two-letter code; one that is not supported is refused",
+      "name": "lang",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For stt: a WAV, AIFF or FLAC file; in the input only from the product's folder",
+      "name": "file_path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Said beside the input: the folder a request may name files in; without it DATA_DIR. A file the product itself names beside the input opens wherever it is",
+      "name": "files_dir",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -43,9 +79,9 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -59,7 +95,7 @@
     }
   ],
   "requires": [],
-  "signature": "sEoChEOaXfUd5471kzg7Jr5CbNOKyYHNB552b9aAeXWuZarsdRlTXiuKXOXLECmy/Hd0RTAOklzPU399JolwDg==",
+  "signature": "dvMPFHHNW+E7ORMiEtzDS+Hf19pizKoNm3taJCmLCu7RJVU0qFmvPSf1lC2a3TXlQzPmVJX5IAw9LcJkmOCjCA==",
   "tags": [
     "domain",
     "audio",
@@ -72,6 +108,36 @@
       "label": "Record or upload audio...",
       "name": "input",
       "widget": "file"
+    },
+    {
+      "label": "Operation",
+      "name": "operation",
+      "options": [
+        "tts",
+        "stt",
+        "languages"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Lang",
+      "name": "lang",
+      "widget": "text"
+    },
+    {
+      "label": "File path",
+      "name": "file_path",
+      "widget": "text"
+    },
+    {
+      "label": "Files dir",
+      "name": "files_dir",
+      "widget": "text"
     }
   ],
   "version": "2.0",

@@ -4,10 +4,12 @@ SHA-256 tamper evidence, modeled on the universal-kernel audit_evidence and
 provenance_verification blocks but stdlib-only and self-contained.
 
 - ``store`` (default action): hash content, keep a chained integrity record
-  (digest, size, timestamp, previous-hash linkage) in a module-level store.
+  (digest, size, timestamp, previous-hash linkage). The shared base keeps the
+  records in one file (``store_path`` or DATA_DIR), so a later call, another
+  process and a restart know them; without either, in memory only.
 - ``verify``: recompute the digest over the stored content (and over any
   caller-supplied content) and fail with ``status == "error"`` on tampering,
-  a broken hash chain, or an unknown record id.
+  a changed record, a broken hash chain, or an unknown record id.
 - ``list``: enumerate stored integrity records (without raw content).
 
 The result envelope keeps the consumer contract:
@@ -27,7 +29,7 @@ from app.core.universal_base import UniversalBlock
 BLOCK_ID = "evidence_verifier"
 ZERO_HASH = "0" * 64
 
-# Module-level integrity store: record id -> record. Records retain their
+# The integrity store: record id -> record. Records retain their
 # original content so that tampering is detectable by recomputing the digest.
 _records: Dict[str, Dict[str, Any]] = {}
 _order: List[str] = []  # insertion order, used for hash-chain linkage
@@ -82,7 +84,7 @@ def _store(payload: Dict[str, Any]) -> Dict[str, Any]:
             detail={"missing": "content"},
         )
     content = payload["content"]
-    record_id = payload.get("id")
+    record_id = _record_id(payload)
     digest = _digest(content)
     if record_id is None:
         record_id = f"evt_{digest[:16]}"
@@ -114,9 +116,14 @@ def _store(payload: Dict[str, Any]) -> Dict[str, Any]:
     return _envelope("ok", body)
 
 
+def _record_id(payload: Dict[str, Any]) -> Any:
+    """The record's id, by either of its two names."""
+    return payload["id"] if payload.get("id") is not None else payload.get("record_id")
+
+
 def _verify(payload: Dict[str, Any]) -> Dict[str, Any]:
     """Verify a stored integrity record; fail on tampered content."""
-    record_id = payload.get("id")
+    record_id = _record_id(payload)
     supplied = "content" in payload
     supplied_content = payload.get("content")
 
@@ -162,6 +169,16 @@ def _verify(payload: Dict[str, Any]) -> Dict[str, Any]:
             result={"verified": False, "id": record_id},
         )
 
+    # The record itself: its id, size, time and link are part of what was sealed.
+    body = {k: v for k, v in record.items() if k not in ("content", "record_hash")}
+    if hashlib.sha256(_canonical(body).encode("utf-8")).hexdigest() != record.get("record_hash"):
+        return _envelope(
+            "error",
+            error=f"integrity verification failed: the record {record_id} was changed after it was stored",
+            detail={"id": record_id, "tampered": True},
+            result={"verified": False, "id": record_id},
+        )
+
     # Verify hash-chain linkage for the record.
     index = _order.index(record_id)
     prev = _records[_order[index - 1]]["record_hash"] if index > 0 else ZERO_HASH
@@ -193,7 +210,7 @@ def _list() -> Dict[str, Any]:
         {k: v for k, v in _records[rid].items() if k != "content"}
         for rid in _order
     ]
-    return _envelope("ok", {"records": records})
+    return _envelope("ok", {"records": records, "count": len(records)})
 
 
 class EvidenceVerifierBlock(UniversalBlock):
@@ -205,6 +222,8 @@ class EvidenceVerifierBlock(UniversalBlock):
         "SHA-256 tamper evidence: hashes content into chained integrity records "
         "(store) and verifies them, failing on tampered content (verify)."
     )
+    keeps = ("_records", "_order")
+    one_call = True
     layer = 3
     tags = ["estate", "private_estate_operations", "steward"]
     requires = []
@@ -234,12 +253,17 @@ class EvidenceVerifierBlock(UniversalBlock):
         ],
     }
 
+    def __init__(self, hal_block=None, config: Dict = None):
+        super().__init__(hal_block, config)
+        # One store for the whole process, also for the blocks made for each call; the base reads and writes it in place.
+        self._records, self._order = _records, _order
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Execute the evidence_verifier block."""
         params = params or {}
         payload = input_data if input_data is not None else params
         if not isinstance(payload, dict):
-            payload = {"content": payload}
+            payload = {**params, "content": payload}
         action = str(payload.get("action", "store")).lower()
         try:
             if action in ("store", "hash"):
@@ -262,4 +286,9 @@ class EvidenceVerifierBlock(UniversalBlock):
         (``{"block_id", "status": "ok"|"error", "result", "error", "detail"}``),
         so the base-class ``success``/``error`` remapping must not apply.
         """
-        return await self.process(input_data, params)
+        told = (await super().execute(input_data, params))["result"]
+        if "block_id" not in told:  # the shared base refused the call
+            return _envelope("error", error=str(told.get("error")))
+        if "kept" in told:
+            told["result"] = {**told["result"], "kept": told.pop("kept")}
+        return told

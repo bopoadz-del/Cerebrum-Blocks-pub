@@ -4,6 +4,10 @@ ported from <private-repo> ``cerebrum_product_kernel/provenance.py``.
 build_provenance and hash_tree are ported as-is; a ``record`` action adds
 page/sheet/row provenance metadata for ingested documents so the donor's
 page/sheet/row labelling survives extraction.
+
+The labels are kept in a file under DATA_DIR (or ``store_path``). ``hash_tree``
+reads the folder the product says beside the input; a root that came in the
+input must be inside the folder the product names.
 """
 from __future__ import annotations
 
@@ -13,6 +17,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List
 
+from app.core.own_answer import own_answer
+from app.core.product_folder import path_of
 from app.core.universal_base import UniversalBlock
 
 
@@ -35,19 +41,26 @@ def build_provenance(*, product_id, blueprint_id, factory_commit, blocks_commit,
     }
 
 
-def hash_tree(root: str, ignore_names: set = None) -> str:
+def tree_files(root: str, ignore_names: set = None) -> List[Path]:
+    """The files of a folder that count, by path. A name is ignored below the root, never in the way to it."""
     ignore = ignore_names or {".git", "__pycache__", "provenance.json", ".pytest_cache"}
-    h = hashlib.sha256()
     root_path = Path(root)
     if not root_path.is_dir():
         raise ValueError(f"not a directory: {root}")
-    for path in sorted(root_path.rglob("*")):
-        if not path.is_file():
-            continue
-        if any(part in ignore for part in path.parts):
-            continue
-        rel = path.relative_to(root_path).as_posix()
-        h.update(rel.encode())
+    files = [p for p in sorted(root_path.rglob("*")) if p.is_file() and not any(part in ignore for part in p.relative_to(root_path).parts)]
+    for p in files:
+        if root_path.resolve() not in p.resolve().parents:
+            raise ValueError(f"{p.relative_to(root_path).as_posix()} is a link that leads out of the folder")
+    return files
+
+
+def hash_tree(root: str, ignore_names: set = None) -> str:
+    h = hashlib.sha256()
+    files = tree_files(root, ignore_names)
+    if not files:
+        raise ValueError("no file to hash: the folder is empty, or every file in it is ignored")
+    for path in files:
+        h.update(path.relative_to(root).as_posix().encode())
         h.update(path.read_bytes())
     return h.hexdigest()
 
@@ -61,13 +74,15 @@ class IngestionProvenanceBlock(UniversalBlock):
     description = (
         "Ingestion provenance ported from <private-repo> cerebrum_product_kernel/"
         "provenance.py: factory provenance payloads, SHA-256 content hash trees, and "
-        "page/sheet/row source labels for ingested documents."
+        "page/sheet/row source labels for ingested documents, kept in a file under DATA_DIR. "
+        "A root that came in the input is hashed only inside the folder the product names."
     )
     layer = 3
     tags = ["provenance", "ingestion", "steward", "audit"]
     requires = []
 
     default_config = {}
+    keeps = ("_labels",)
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "record_source", "source": "boq.xlsx", "page": null, "sheet": "Sheet1", "row_start": 2, "row_end": 9}', "multiline": True},
@@ -84,7 +99,8 @@ class IngestionProvenanceBlock(UniversalBlock):
                 "error",
                 error=f"input must be an object (got {type(input_data).__name__})",
             )
-        payload = input_data
+        beside = {k: v for k, v in (params or {}).items() if v is not None}
+        payload = {**input_data, **beside}
         action = str(payload.get("action", "build")).lower()
         try:
             if action == "build":
@@ -109,8 +125,11 @@ class IngestionProvenanceBlock(UniversalBlock):
                 )
                 return _envelope("ok", {"provenance": prov})
             if action == "hash_tree":
-                digest = hash_tree(str(payload.get("root", "")), ignore_names=set(payload.get("ignore", [])) or None)
-                return _envelope("ok", {"digest": digest})
+                root = path_of(self, "root", input_data, beside)
+                ignored = set(payload.get("ignore") or []) or None
+                digest = hash_tree(str(root), ignore_names=ignored)
+                every, counted = sum(1 for p in root.rglob("*") if p.is_file()), len(tree_files(str(root), ignored))
+                return _envelope("ok", {"digest": digest, "files": counted, "files_ignored": every - counted})
             if action in ("record_source", "record"):
                 label = {
                     "source": str(payload.get("source", "")),
@@ -131,4 +150,4 @@ class IngestionProvenanceBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return await own_answer(self, input_data, params)

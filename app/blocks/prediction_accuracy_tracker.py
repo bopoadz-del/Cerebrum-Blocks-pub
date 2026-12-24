@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+from app.core.own_envelope import own_envelope
 from app.core.universal_base import UniversalBlock
 
 
@@ -220,6 +221,7 @@ class PredictionAccuracyTrackerBlock(UniversalBlock):
     requires = []
 
     default_config = {}
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "market", "series": [{"ticker": "AAPL", "score": 80, "price": 100}]}', "multiline": True},
@@ -232,8 +234,8 @@ class PredictionAccuracyTrackerBlock(UniversalBlock):
         try:
             if action == "market":
                 series = payload.get("series")
-                if not isinstance(series, list):
-                    return _envelope("refused", error="series must be a list of score/price rows", detail={"action": action})
+                if not isinstance(series, list) or not series:
+                    return _envelope("refused", error="series must be a list of score/price rows, at least one", detail={"action": action})
                 return _envelope("ok", compute_market_insights(series, payload.get("overview"), payload.get("alert_counts")))
             if action == "ticker":
                 ticker = payload.get("ticker")
@@ -242,6 +244,7 @@ class PredictionAccuracyTrackerBlock(UniversalBlock):
                     return _envelope("refused", error="ticker is required", detail={"action": action})
                 if not isinstance(series, list):
                     return _envelope("refused", error="series must be a list of score/price rows", detail={"action": action})
+                series = [r for r in series if str(r.get("ticker") or ticker).upper() == str(ticker).upper()]  # its own rows only
                 insight = compute_ticker_insight(str(ticker), series, payload.get("recent_alerts"))
                 if insight is None:
                     return _envelope("refused", error="no score history for ticker", detail={"ticker": ticker})
@@ -256,4 +259,4 @@ class PredictionAccuracyTrackerBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return own_envelope(await super().execute(input_data, params), "prediction_accuracy_tracker")

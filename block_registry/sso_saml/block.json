@@ -12,22 +12,35 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "SSO SAML provider registry ported from Cerebrum enterprise/sso_saml.py: provider configuration contract (entity ids, SSO/SLO URLs, X.509 cert required, HTTPS-only endpoints, attribute/role mapping). The python3-saml assertion-validation layer is NOT ported. Store is in-process.",
+  "description": "SSO SAML provider registry ported from Cerebrum enterprise/sso_saml.py: provider configuration contract (entity ids, SSO/SLO URLs, X.509 cert required, HTTPS-only endpoints, attribute/role mapping). The python3-saml assertion-validation layer is NOT ported: it signs nobody in. Kept in a file under DATA_DIR.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "2fe15f63122c306e5c914d4ed3ea7ee46a6ba2ed91c406210910cb0722286f47",
+    "block.json": "31ae5c002bfe104c244a29b55b1685b85b6b8137e589a94b0c894e4d62ed3359",
     "block.py": "c4ad571b11da7fb0ea7ba5fdba117f01e4069e7f5d77d7e7f761fd56cb6f6855"
   },
   "id": "sso_saml",
   "inputs": [
     {
-      "description": "register | deactivate | list",
+      "default": "register",
+      "description": "What the block does; one of: register, deactivate, list",
       "name": "action",
       "options": [
         "register",
         "deactivate",
         "list"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "register: name, idp_entity_id, idp_sso_url, idp_x509_cert, sp_entity_id, sp_acs_url",
+      "name": "provider",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "deactivate: which",
+      "name": "name",
       "required": false,
       "type": "string"
     }
@@ -45,7 +58,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -57,7 +70,7 @@
     }
   ],
   "requires": [],
-  "signature": "2c9xCLM2lsRUdj/s7pHbrfqWi5iZoaBpTEnCWG1mqytARDFYCE+3+CqFjkVu5RNrQlP/9bKhi2TTsEgYOP8yAA==",
+  "signature": "4GBKXPIo5PyLbAvJrvhtHotEUhNzD36a/uRFdwcZ9xlP96CHcI/KlGNFjh0AkaRu9o/wffD0mmzOEGlkHgy4Dw==",
   "tags": [
     "sso",
     "saml",
