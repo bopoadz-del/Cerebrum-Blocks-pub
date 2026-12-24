@@ -530,7 +530,7 @@ def _resolve_module_block(name: str):
     if not name.isidentifier():
         return None
     # A domain container (app/containers/<name>) is a block too: the registry
-    # publishes construction and insurance, and their per-block image runs
+    # publishes construction, and its per-block image runs
     # the same adapter.
     for package in ("app.blocks", "app.containers"):
         module_name = f"{package}.{name}"

@@ -85,16 +85,6 @@
       "description": "Resumes, policies, and workforce document analysis."
     },
     {
-      "id": "insurance",
-      "name": "Insurance Virgin Edition",
-      "domain": "insurance",
-      "version": "1.0.0",
-      "container_class": "app.containers.insurance.InsuranceContainer",
-      "blocks": ["pdf", "ocr", "chat", "image", "insurance_v2"],
-      "source_kit": "block_store/kits/insurance/manifest.json",
-      "description": "Policies, claims, and underwriting document analysis."
-    },
-    {
       "id": "legal",
       "name": "Legal Virgin Edition",
       "domain": "legal",
