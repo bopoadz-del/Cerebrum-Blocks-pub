@@ -232,10 +232,10 @@ _SITE_DOC = "Pour 30 m3 of concrete within 5 days and 12 m of kerb."
     {"block": "notification", "params": {"action": "health"}},
 ])
 def test_catalogue_step_after_a_differently_typed_output_is_a_valid_chain(second):
-    # construction_v2 produces ConstructionAnalysis; a list/catalogue/count action takes
+    # spec_analyzer gives the facts of a text; a list/catalogue/count action takes
     # no input payload, so nothing flows into it and its declared input type
     # is irrelevant.
-    env = _exec({"steps": [{"block": "construction_v2"}, second], "initial_input": _SITE_DOC},
+    env = _exec({"steps": [{"block": "spec_analyzer"}, second], "initial_input": _SITE_DOC},
                 persist_steps=False)
     assert env["status"] == "success", env
     res = env["result"]
@@ -244,22 +244,22 @@ def test_catalogue_step_after_a_differently_typed_output_is_a_valid_chain(second
 
 
 def test_step_whose_params_give_every_required_field_takes_none_of_the_flow():
-    # construction_v2 gives an analysis and requires 'text', which the second
+    # spec_analyzer gives an analysis and requires 'text', which the second
     # step gives itself -- it analyses that text, not the flowed analysis.
     env = _exec({"steps": [
-        {"block": "construction_v2"},
-        {"block": "construction_v2", "params": {"text": "Lay 45 m of kerb."}},
+        {"block": "spec_analyzer"},
+        {"block": "spec_analyzer", "params": {"text": "Lay 45 m of kerb."}},
     ], "initial_input": _SITE_DOC},
         persist_steps=False)
     assert env["status"] == "success", env
-    assert [m["value"] for m in env["result"]["final_output"]["measurements"]] == [45]
+    assert [m["value"] for m in env["result"]["final_output"]["facts"]] == [45]
 
 
 @pytest.mark.parametrize("second", [
     {"block": "image"},  # reads a picture, not an analysis
 ])
 def test_a_step_that_takes_the_previous_output_is_still_type_checked(second):
-    env = _exec({"steps": [{"block": "construction_v2"}, second],
+    env = _exec({"steps": [{"block": "spec_analyzer"}, second],
                  "initial_input": _SITE_DOC},
                 persist_steps=False)
     assert env["status"] == "error"

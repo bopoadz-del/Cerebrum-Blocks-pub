@@ -218,7 +218,7 @@ async def test_a_sentence_over_a_page_break_keeps_its_not(tmp_path):
     assert facts["30 MPa"]["sentence"] == "Concrete strength is not less than 30 MPa." and facts["30 MPa"]["words_that_decide"] == ["not less than"]
 
 
-@pytest.mark.parametrize("block", ["spec_analyzer", "construction_v2"])
+@pytest.mark.parametrize("block", ["spec_analyzer"])
 @pytest.mark.parametrize("text", ["Advance 5,000 USD /18,750 SAR.", "Advance 5,000 USD / 18,750 SAR.", "Advance 5,000 USD/18,750 SAR.", "Advance USD 5,000 /SAR 18,750."])
 def test_a_sum_in_two_currencies_with_a_stroke_keeps_both(block, text):
     import asyncio
@@ -229,7 +229,7 @@ def test_a_sum_in_two_currencies_with_a_stroke_keeps_both(block, text):
     assert [(f["value"], f["currency"]) for f in facts] == [(5000, "USD"), (18750, "SAR")]
 
 
-@pytest.mark.parametrize("block", ["spec_analyzer", "construction_v2"])
+@pytest.mark.parametrize("block", ["spec_analyzer"])
 @pytest.mark.parametrize(("text", "figures", "codes"), [
     ("The bond is 1.5 million USD net/5.625 million SAR net.", [(1500000, "USD"), (5625000, "SAR")], []),
     ("Fee 5,000 USD (net) /18,750 SAR.", [(5000, "USD"), (18750, "SAR")], []),
@@ -251,7 +251,7 @@ def test_a_figure_behind_a_stroke_is_read_by_its_own_unit_and_a_code_stays_a_cod
     assert [f["raw"] for f in facts if f["kind"] == "code"] == codes
 
 
-@pytest.mark.parametrize("block", ["spec_analyzer", "construction_v2"])
+@pytest.mark.parametrize("block", ["spec_analyzer"])
 @pytest.mark.parametrize(("text", "sure", "told"), [
     ("Clear cover 50 mm max./25 mm min.", [50], ["25"]),
     ("Supply 400 V, 3 ph/50 Hz.", [400, 3], ["50"]),

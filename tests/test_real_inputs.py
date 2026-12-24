@@ -16,7 +16,6 @@ TEST_INPUTS = {
     "translate":  {"input": {"text": "Hello world", "target": "ar"}, "params": {}},
     "voice":      {"input": {"text": "Construction safety reminder"}, "params": {"action": "tts"}},
     "web":        {"input": {"url": "https://example.com"}, "params": {"action": "scrape"}},
-    "construction_v2": {"input": {"text": "Building area: 1500 m2. Concrete: 300 m3."}, "params": {"action": "auto_pipeline"}},
     "bim":        {"input": {"text": "IFC model data"}, "params": {"action": "status"}},
     "bim_extractor": {"input": {"file_path": "/tmp/test.ifc"}, "params": {"action": "extract"}},
     "drawing_qto": {"input": {"file_path": "/tmp/test.pdf"}, "params": {"action": "extract_quantities"}},

@@ -32,7 +32,6 @@ CALLS = {
     "code": ({"operation": "analyze", "code": "a = 1\n"}, '"valid": true'),
     "connector_messaging": ({"action": "health"}, '"provider_supported": true'),
     "connector_sheet_write": ({"action": "health"}, '"provider_supported": true'),
-    "construction_v2": ({"text": "Pour 30 m3 of concrete."}, '"value": 30'),
     "cpm_engine": ({"action": "compute", "activities": ACTIVITIES}, '"project_duration": 5'),
     "database": ({"action": "query", "sql": "select 1 as a"}, '"rows": [{"a": 1}]'),
     "drawing_qto": ({"action": "read", "file_path": "no.dxf"}, "File not found"),

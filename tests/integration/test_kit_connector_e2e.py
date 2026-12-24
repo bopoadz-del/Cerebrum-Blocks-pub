@@ -79,7 +79,6 @@ class TestVirginBoot:
     def test_construction_not_in_app_blocks(self):
         """Virgin boot must not ship construction blocks in app/blocks."""
         construction_blocks = [
-            "construction_v2",
             "spec_analyzer",
             "bim",
         ]

@@ -35,16 +35,6 @@ def _module_path(*parts: str) -> Path:
     return package_init if package_init.is_file() else base.with_suffix(".py")
 
 
-CONSTRUCTION_V2_PATH = _module_path("app", "blocks", "construction_v2")
-
-requires_construction_v2 = pytest.mark.skipif(
-    not CONSTRUCTION_V2_PATH.exists(),
-    reason=(
-        "construction_v2 not installed — install construction kit from block_store "
-        "or set CEREBRUM_DOMAIN_KITS=construction after install"
-    ),
-)
-
 @pytest.fixture
 def sample_text():
     return "Hello, this is a test document for Cerebrum Blocks."

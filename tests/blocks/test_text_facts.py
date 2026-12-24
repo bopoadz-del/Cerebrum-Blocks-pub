@@ -1,7 +1,7 @@
-"""The reader that spec_analyzer and construction_v2 share: every figure, grade, standard and date of a text with its whole
+"""The reader of spec_analyzer: every figure, grade, standard and date of a text with its whole
 sentence, and nothing said of what the sentence means.
 
-Before, both blocks said what is asked for, what is forbidden and which way a limit goes, from fixed patterns; each round of
+Before, it said what is asked for, what is forbidden and which way a limit goes, from fixed patterns; each round of
 testing found sentences that turned it round. The judgment is the reader's now.
 """
 
@@ -161,10 +161,3 @@ def test_nothing_and_what_is_no_text_are_refused(given, error):
         read_facts(given)
 
 
-SHARED = ("codes.py", "deciding.py", "facts.py", "figures.py", "numbers.py", "sentences.py", "units.py")
-
-
-@pytest.mark.parametrize("name", SHARED)
-def test_both_blocks_carry_the_same_reader(name):
-    """Each block is copied alone, so each holds its own copy; the two never drift apart."""
-    assert (ROOT / "block_registry/spec_analyzer/kspecread" / name).read_bytes() == (ROOT / "block_registry/construction_v2/ksitetext" / name).read_bytes()

@@ -65,8 +65,8 @@ def test_from_manifest_missing_permissions():
     assert caps.is_safe_for_in_process
 
 
-def test_from_registry_construction_v2():
-    caps = BlockCapabilities.from_registry("construction_v2")
+def test_from_registry_spec_analyzer():
+    caps = BlockCapabilities.from_registry("spec_analyzer")
     assert caps.is_safe_for_in_process
 
 

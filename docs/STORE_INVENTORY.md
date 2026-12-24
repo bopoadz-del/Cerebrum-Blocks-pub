@@ -80,7 +80,7 @@ Whether a pack was tested and graded is its own `certificate.json`'s to say.
 | Vertical | Kit | Domain blocks (beyond the generic core) |
 |---|---|---|
 | insurance | insurance | agency_hierarchy, producer_record, agency_commission_engine, distribution_analytics |
-| construction | construction | construction_v2, spec_analyzer, sympy_reasoning, drawing_qto, primavera_parser, jetson_gateway, bim_extractor, bim, learning_engine, recommendation_template, project_reasoner |
+| construction | construction | spec_analyzer, sympy_reasoning, drawing_qto, primavera_parser, jetson_gateway, bim_extractor, bim, learning_engine, recommendation_template, project_reasoner |
 | finance | none | money_records, money_compare, budget_control, code_tree_check |
 | real estate | real_estate | estate_registry, estate_maintenance, evidence_verifier, readiness_engine, portfolio_rollup (real since `main` `9b8d781f`) |
 | mep coordination | mep_coordination | geometry_engine, clearance_rules, clash_triage, clash_resolver, bcf_export, version_diff, model_clone (registered 2026-09-19; signing parked) |
@@ -127,7 +127,7 @@ removed from this inventory.
 
 ## Registry blocks (174) — categories
 
-- **Registered `*_v2` blocks (4)**: construction_v2, formula_executor_v2, ocr_v2, pdf_v2.
+- **Registered `*_v2` blocks (3)**: formula_executor_v2, ocr_v2, pdf_v2.
 - **Unregistered modules (2, by design)**: the library helpers
   `ifc_loader` and `_knowledge` — helpers, not blocks; the registry
   counts blocks.

@@ -38,7 +38,7 @@ products, clients, and domain kits.
 | **Retrieval** | vector_search, knowledge |
 | **Formulas** | formula_executor, formula_executor_v2, construction_advisor (cited construction KB) |
 | **Documents** | pdf, ocr, spec_analyzer, bim_extractor |
-| **Domain analysis** | construction_v2; other fields are taught (`block_store/packs/teaching_*`) |
+| **Domain analysis** | spec_analyzer; the fields are taught (`block_store/packs/teaching_*`) |
 | **Workbench** | workbench (bounded coding-agent CLI editing with diff + safety gates) |
 
 ## Unregistered material (COLLECTOR rung 2 — by design)

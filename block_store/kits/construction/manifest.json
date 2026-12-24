@@ -20,7 +20,6 @@
     "pdf",
     "ocr",
     "image",
-    "construction_v2",
     "spec_analyzer",
     "sympy_reasoning",
     "drawing_qto",
@@ -157,50 +156,6 @@
     {
       "src": "app/schemas/project_session.py",
       "dest": "app/schemas/project_session.py"
-    },
-    {
-      "src": "app/blocks/construction_v2.py",
-      "dest": "app/blocks/construction_v2.py"
-    },
-    {
-      "src": "block_registry/construction_v2/ksitetext/__init__.py",
-      "dest": "block_registry/construction_v2/ksitetext/__init__.py"
-    },
-    {
-      "src": "block_registry/construction_v2/ksitetext/codes.py",
-      "dest": "block_registry/construction_v2/ksitetext/codes.py"
-    },
-    {
-      "src": "block_registry/construction_v2/ksitetext/deciding.py",
-      "dest": "block_registry/construction_v2/ksitetext/deciding.py"
-    },
-    {
-      "src": "block_registry/construction_v2/ksitetext/document.py",
-      "dest": "block_registry/construction_v2/ksitetext/document.py"
-    },
-    {
-      "src": "block_registry/construction_v2/ksitetext/facts.py",
-      "dest": "block_registry/construction_v2/ksitetext/facts.py"
-    },
-    {
-      "src": "block_registry/construction_v2/ksitetext/figures.py",
-      "dest": "block_registry/construction_v2/ksitetext/figures.py"
-    },
-    {
-      "src": "block_registry/construction_v2/ksitetext/numbers.py",
-      "dest": "block_registry/construction_v2/ksitetext/numbers.py"
-    },
-    {
-      "src": "block_registry/construction_v2/ksitetext/onecall.py",
-      "dest": "block_registry/construction_v2/ksitetext/onecall.py"
-    },
-    {
-      "src": "block_registry/construction_v2/ksitetext/sentences.py",
-      "dest": "block_registry/construction_v2/ksitetext/sentences.py"
-    },
-    {
-      "src": "block_registry/construction_v2/ksitetext/units.py",
-      "dest": "block_registry/construction_v2/ksitetext/units.py"
     },
     {
       "src": "app/blocks/spec_analyzer.py",
