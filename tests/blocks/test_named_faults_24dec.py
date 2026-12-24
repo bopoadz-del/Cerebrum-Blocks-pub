@@ -90,7 +90,7 @@ def test_the_role_named_is_one_that_has_the_block():
 def test_a_clash_is_committed_once_and_only_on_a_clear_yes():
     clash = {"id": 1, "clash_key": "c", "a_gid": "d", "b_gid": "p", "zone_gids": ["d"], "kind": "hard"}
     elements = {"d": {"discipline": "mechanical"}, "p": {"discipline": "plumbing"}}
-    passed = lambda word: [{"vector_mm": [0, 0, -60], "monitors": {m: {"passed": word} for m in ("geometry", "boundary", "integrity")}}]  # noqa: E731
+    passed = lambda word: [{"vector_mm": [0, 0, -60], "monitors": {m: {"passed": word} for m in ("geometry", "boundary", "integrity")}}]
     assert refused(run("zone_resolver", {"action": "resolve", "clash": clash, "elements": elements, "candidates": passed("no")}))
     for _ in range(2):
         run("zone_resolver", {"action": "run", "elements": elements, "clashes": [{**clash, "candidates": passed(True)}]})
