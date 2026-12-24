@@ -24,15 +24,3 @@ async def test_typed_blocks_have_schemas():
             failures.append((name, "missing output_schema"))
 
     assert not failures, f"Schema contract failures: {failures}"
-
-
-@pytest.mark.asyncio
-async def test_aviation_blocks_declared():
-    """The aviation blocks must be present in the registry."""
-    expected = {
-        "aviation_v2",
-        "aviation_grounding_gate",
-        "aviation_cargo_kit",
-    }
-    missing = expected - set(BLOCK_REGISTRY.keys())
-    assert not missing, f"Missing aviation blocks: {missing}"

@@ -83,45 +83,6 @@
       ]
     },
     {
-      "id": "aviation",
-      "domain": "aviation",
-      "name": "Aviation Source Pack",
-      "description": "Flight logs, maintenance records, safety reports, crew documentation, and regulatory filings for aviation operators.",
-      "expert_prompt": "You are an Aviation & Aerospace domain expert. You analyse flight logs, maintenance records, safety reports, crew documentation, and regulatory filings. Always flag airworthiness concerns, maintenance overdue items, safety-event patterns, and regulatory compliance gaps.",
-      "workflow": "1) Ingest logs and reports via pdf/ocr/document_engine. 2) Retrieve relevant aviation context. 3) Run aviation_v2 analysis for maintenance, safety, and compliance flags. 4) Present results through chat. Optionally use formula_executor_v2 for deterministic calculations.",
-      "use_cases": [
-        "Review maintenance logs",
-        "Analyse safety reports",
-        "Check crew documentation",
-        "Summarise regulatory filings"
-      ],
-      "example_prompts": [
-        "Are there any overdue maintenance items in these logs?",
-        "Summarise the safety events from this report.",
-        "Does this crew documentation meet regulatory requirements?"
-      ],
-      "expected_inputs": [
-        "flight logs",
-        "maintenance records",
-        "safety reports",
-        "regulatory filings"
-      ],
-      "expected_outputs": [
-        "maintenance flags",
-        "safety summary",
-        "compliance gaps",
-        "risk scores"
-      ],
-      "blocks": [
-        "pdf",
-        "ocr",
-        "chat",
-        "image",
-        "aviation_v2",
-        "formula_executor_v2"
-      ]
-    },
-    {
       "id": "construction",
       "domain": "construction",
       "name": "Construction Source Pack",

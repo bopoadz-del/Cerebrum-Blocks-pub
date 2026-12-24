@@ -35,11 +35,6 @@ with worked cases on made-up numbers. It holds no site's figures and no list of 
 
 They replace the declarative reasoning kits of 2026-09-24 (`<field>_kit`, their rules in YAML
 and the shared engine), which were taken out on 2026-12-24 so that no field stands twice, once
-as code and once as teaching. The aviation kits for bookings, revenue, loyalty, cargo and
-passenger service were one wrapper five times over; only the cargo one stays.
-The domain pack `data_centre_construction` went the same day: every rule, table and formula of it
-stands in `teaching_datacentre`. So did the block `insurance`, an empty wrapper of `insurance_v2`: the
-insurance kit has no container, and its blocks are used by their own names.
 
 Whether a pack was tested and graded is its own `certificate.json`'s to say.
 
@@ -103,14 +98,10 @@ is registered, real, and tested.)
 
 ### Unverified — kit exists, not on the ready list
 
-agriculture, automotive, aviation, education, hr, manufacturing,
+agriculture, automotive, education, hr, manufacturing,
 oil_gas, supply_chain. Their kits exist in the Store; depth is not
 guaranteed until each is declared ready.
 
-## Full kit list (19)
-
-_template (empty) · agriculture · automotive · aviation · construction ·
-education · hotel_management · hr · insurance ·
 legal · manufacturing · medical · mep_coordination (geometry_engine,
 clearance_rules, clash_triage, clash_resolver, bcf_export, version_diff,
 model_clone) · oil_gas · pharma · real_estate · retail · supply_chain ·
@@ -121,14 +112,12 @@ vector_store, hybrid_retrieval, llm_provider, grounded_answer, xlsx_export,
 pdf_export, json_audit_export, health, monitoring, structured_outcomes,
 billing_entitlement, notification_mailer, approval_action, block_runner)
 
-17 domain kits + `universal_kernel` + `_template`. The previously listed
 `universal_business` kit does not exist in `block_store/kits/` and is
 removed from this inventory.
 
 ## Registry blocks (198) — categories
 
 - **Registered `*_v2` domain blocks (19)**: agriculture_v2, automotive_v2,
-  aviation_v2, construction_v2, education_v2,
   formula_executor_v2, hotel_v2, hr_v2, insurance_v2, legal_v2,
   manufacturing_v2, medical_v2, ocr_v2, oil_gas_v2, pdf_v2, pharma_v2,
   real_estate_v2, retail_v2, supply_chain_v2 — every vertical v2 now

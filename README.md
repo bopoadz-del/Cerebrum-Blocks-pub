@@ -38,7 +38,6 @@ products, clients, and domain kits.
 | **Retrieval** | vector_search, knowledge |
 | **Formulas** | formula_executor, formula_executor_v2, construction_advisor (cited construction KB) |
 | **Documents** | pdf, ocr, spec_analyzer, bim_extractor |
-| **Domain analysis** | construction_v2, aviation_v2, medical_v2, … (domain verticals) |
 | **Workbench** | workbench (bounded coding-agent CLI editing with diff + safety gates) |
 
 ## Unregistered material (COLLECTOR rung 2 — by design)
@@ -62,7 +61,7 @@ manifest-contract gates run in CI.
 
 ## Domain kits
 
-Domain kits ship under `block_store/kits/` (construction, aviation,
+Domain kits ship under `block_store/kits/` (construction,
 finance, medical, legal, retail, insurance, education, agriculture,
 manufacturing, oil & gas, pharma, real estate, hotel management, HR,
 supply chain, automotive, finance ops, mep coordination), plus the

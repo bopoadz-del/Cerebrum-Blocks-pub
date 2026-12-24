@@ -1,4 +1,3 @@
-"""Domain semantics of the v2 document blocks (hotel, aviation,
 medical) and the shared document reader.
 
 Each test reads a document written for it (invented entities and figures,
@@ -21,7 +20,6 @@ import logging
 
 import pytest
 
-from app.blocks.aviation_v2 import AviationBlockV2
 from app.blocks.hotel_v2 import HotelBlockV2
 from app.blocks.medical_v2 import MedicalBlockV2
 from app.core import document_facts as df
@@ -144,76 +142,6 @@ Confirmation No: 88412207
 
 
 # ---------------------------------------------------------------------------
-# aviation: utilisation, dispatch reliability, cancellation rate, crew
-# ---------------------------------------------------------------------------
-
-AVIATION_OPS = """Operational Performance Summary - Q2 2027 (1 April 2027 to 30 June 2027)
-Operator: Northwind Island Airways Ltd operates a fleet of 8 Dash 8-400 aircraft.
-Number of aircraft: 8
-Block hours: 6,552
-Scheduled departures: 7,280
-Technical delays: 22
-Technical cancellations: 6
-Cancelled flights: 11
-Fuel consumed: 4,914,000 kg
-Captain: Saoirse Delaney First Officer: Kofi Mensah-Lund
-Airframe total time: 31,408 FH
-"""
-
-
-def test_aviation_rates_follow_standard_definitions():
-    r = run(AviationBlockV2(), AVIATION_OPS)
-    days = 30 + 31 + 30
-    assert value(r, "utilization_rate") == pytest.approx(6_552 / (8 * days), abs=0.01)
-    assert value(r, "dispatch_reliability") == pytest.approx((7_280 - 22 - 6) / 7_280 * 100, abs=0.01)
-    # all cancellations over scheduled flights (technical cancellations are
-    # a subset and do not make the rate on their own)
-    assert value(r, "cancellation_rate") == pytest.approx(11 / 7_280 * 100, abs=0.01)
-    assert value(r, "fuel_burn_per_hour") == pytest.approx(4_914_000 / 6_552, abs=0.5)
-
-
-def test_aviation_count_is_not_read_as_a_rate():
-    r = run(AviationBlockV2(), "Technical cancellations: 9\nAircraft: 3\n")
-    assert value(r, "cancellation_rate") is None
-
-
-def test_aviation_crew_and_operator_names_stop_at_the_entity():
-    r = run(AviationBlockV2(), AVIATION_OPS)
-    names = party_names(r)
-    assert "Saoirse Delaney" in names and "Kofi Mensah-Lund" in names
-    assert any(n.rstrip(".") == "Northwind Island Airways Ltd" for n in names)
-    assert not any("First Officer" in n or "operates" in n or "Ltd operates" in n for n in names)
-
-
-def test_aviation_flight_hours_keep_thousands():
-    r = run(AviationBlockV2(), AVIATION_OPS)
-    hours = [e["value"] for e in r["entities"]["flight_hours"]]
-    assert "31408" in hours
-
-
-AVIATION_AUDIT = """PART-145 OVERSIGHT AUDIT
-Audit reference: OA-27-114
-Organisation: Lindmark Aero Services AB
-Lead Auditor: Pieter Haverkamp
-
-Findings
-Finding 1 (Level 1): Aircraft released to service with an open deferred defect beyond its rectification interval.
-Corrective action due: 3 May 2027
-Finding 2 (Level 2): Shelf-life items in bonded store not segregated from serviceable stock.
-Finding 3 (Observation): Tool control board labels faded.
-
-Conclusion
-Approval remains valid subject to immediate closure of the Level 1 finding.
-"""
-
-
-def test_aviation_audit_findings_are_structured():
-    r = run(AviationBlockV2(), AVIATION_AUDIT)
-    findings = [f for f in r["conclusion"]["findings"] if f["category"] == "finding"]
-    assert [f.get("level") for f in findings] == ["level 1", "level 2", "observation"]
-    assert findings[0]["fields"]["corrective_action_due"] == "3 May 2027"
-    assert findings[1]["statement"].startswith("Shelf-life items")
-    assert "level_1_finding" in r["conclusion"]["flags"]
 
 
 # ---------------------------------------------------------------------------

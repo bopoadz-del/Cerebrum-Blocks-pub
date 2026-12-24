@@ -8,7 +8,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "document_extraction",
-  "description": "Reads PDF, DOCX and XLSX and gives the text, tables, requirements, constraints and dates in them; a cell comes with the currency or unit of its format. It says what is missing (a damaged file, a page that is a picture, a formula without a result) and refuses a file that is none. A path that only the request says is opened only in the product's folder (documents_dir in the config, DOCUMENTS_DIR, or DATA_DIR); with documents_dir or DOCUMENTS_DIR no other file is opened at all. The lead time of equipment the document gives none for is a built-in one and marked ontology_default; it goes into no schedule, and where the document names the equipment, not_read says so with the times on its line (a month or a working day is not converted). Requirements, risks and their severity are found by words, for a reader to judge",
+  "description": "Reads PDF, DOCX and XLSX and gives the text, tables, requirements, constraints and dates in them; a cell comes with the currency or unit of its format. It says what is missing (a damaged file, a page that is a picture, a formula without a result) and refuses a file that is none. A path that only the request says is opened only in the product's folder (documents_dir in the config, DOCUMENTS_DIR, or DATA_DIR); with documents_dir or DOCUMENTS_DIR no other file is opened at all. The lead time of equipment is read only where the document calls it one: with the words lead time in the sentence that names the equipment, or in the column of that name; no other time is taken for one (22 weeks beside a name, a delivery, a warranty). A lead time that could be given to no equipment stands in lead_times_not_placed. Equipment without one gets a built-in one, marked ontology_default; it goes into no schedule, and where the document names the equipment, not_read says so with the times on its line (a month or a working day is not converted). Requirements, risks and their severity are found by words, for a reader to judge",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "f32564d99978e755bf5436c496a3cbec11797fe55a4313cf2e6f66084d0a22d9",
@@ -53,7 +53,10 @@
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "ocr",
+      "pdf"
+    ],
     "filesystem": true,
     "imports": [],
     "network": false

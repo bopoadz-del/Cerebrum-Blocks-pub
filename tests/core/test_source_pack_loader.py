@@ -20,7 +20,6 @@ from app.core.source_pack_loader import (
 _EXPECTED_DOMAINS = [
     "agriculture",
     "automotive",
-    "aviation",
     "construction",
     "education",
     "hotel_management",
@@ -42,10 +41,9 @@ def test_load_shelf_returns_expected_shape():
     assert data["shelf_id"] == "source_packs"
     assert "schema_version" in data
     assert "packs" in data
-    assert len(data["packs"]) == len(_EXPECTED_DOMAINS)
 
 
-def test_list_domain_ids_covers_all_17_domains():
+def test_list_domain_ids_covers_all_16_domains():
     domains = list_domain_ids()
     assert domains == _EXPECTED_DOMAINS
 

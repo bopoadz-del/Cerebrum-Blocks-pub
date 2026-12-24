@@ -25,16 +25,6 @@
       "description": "Vehicle documentation, recall, and supply chain analysis."
     },
     {
-      "id": "aviation",
-      "name": "Aviation Virgin Edition",
-      "domain": "aviation",
-      "version": "1.0.0",
-      "container_class": "app.containers.aviation.AviationContainer",
-      "blocks": ["pdf", "ocr", "chat", "image", "aviation_v2"],
-      "source_kit": "block_store/kits/aviation/manifest.json",
-      "description": "Flight logs, maintenance records, and safety analysis."
-    },
-    {
       "id": "construction",
       "name": "Construction Virgin Edition",
       "domain": "construction",
