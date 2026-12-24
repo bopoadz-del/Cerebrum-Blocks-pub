@@ -4,6 +4,7 @@ No price, rate or percentage is assumed, every percent is a percent (15 for 15 p
 margin is the margin on selling price.
 """
 from __future__ import annotations
+from ..currencies import places
 from ..registry import Constant, Constants
 from ..registry import Param, formula, written_in_full, percent_from_fraction
 from typing import Any, Dict, Optional
@@ -340,7 +341,9 @@ def cost_buildup_rebar(
     material = t × price × (1 + waste_percent/100); labour = t × man-hours
     per tonne × rate; equipment = t × crane hours per tonne × rate;
     selling = direct × (1 + indirect_percent/100) / (1 − margin_percent/100),
-    the margin being the margin on selling price (under 100 percent).
+    the margin being the margin on selling price (under 100 percent). Each
+    amount is rounded once, to the decimals of the currency; the total is
+    worked from the figures and not from the rounded price.
     """
     if float(quantity_kg) <= 0:
         return {"error": "quantity_kg must be more than 0: there is no price per tonne of nothing."}
@@ -357,13 +360,13 @@ def cost_buildup_rebar(
     equipment = qty_t * crane_hr_t * crane_rate_per_hr
     direct = material + labour + equipment
     with_markup = direct * (1 + float(indirect_percent) / 100.0) / (1 - float(margin_percent) / 100.0)
-    sell_t = round(with_markup / qty_t, 0)
+    money = places(currency)
     return {
-        "material_per_t": round(material / qty_t, 0),
-        "labour_per_t": round(labour / qty_t, 0),
-        "equipment_per_t": round(equipment / qty_t, 0),
-        "selling_price_per_t": sell_t,
-        "total_project_value": round(sell_t * qty_t, 0),
+        "material_per_t": round(material / qty_t, money),
+        "labour_per_t": round(labour / qty_t, money),
+        "equipment_per_t": round(equipment / qty_t, money),
+        "selling_price_per_t": round(with_markup / qty_t, money),
+        "total_project_value": round(with_markup, money),
         "currency": currency,
     }
 

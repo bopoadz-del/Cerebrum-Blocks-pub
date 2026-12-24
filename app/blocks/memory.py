@@ -101,10 +101,10 @@ class MemoryBlock(UniversalBlock):
             if "value" not in input_data:
                 return {"error": "set needs a value"}
             ttl = input_data.get("ttl", params.get("default_ttl", self.default_ttl))
-            most = params.get("max_size", self.max_size)
-            if isinstance(ttl, bool) or not isinstance(ttl, (int, float)) or ttl != ttl:
-                return {"error": "ttl must be a number of seconds; 0 keeps it without end"}
-            if isinstance(most, bool) or not isinstance(most, int) or most < 1:
+            most = params.get("max_size")
+            if isinstance(ttl, bool) or not isinstance(ttl, (int, float)) or not ttl >= 0:
+                return {"error": "ttl must be a number of seconds, 0 or more; 0 keeps it without end"}
+            if most is not None and (isinstance(most, bool) or not isinstance(most, int) or most < 1):
                 return {"error": "max_size must be a whole number from 1"}
             return await self._set(namespace, input_data.get("key"), input_data.get("value"), ttl, most)
         elif action == "delete":
@@ -152,15 +152,20 @@ class MemoryBlock(UniversalBlock):
         self.stats["misses"] += 1
         return {"value": None, "hit": False}
 
-    async def _set(self, namespace: str, key: str, value: Any, ttl: float, most: int) -> Dict:
-        """Set value with TTL"""
+    async def _set(self, namespace: str, key: str, value: Any, ttl: float, most: Optional[int] = None) -> Dict:
+        """Set value with TTL. ``most``, a size said in the call, holds for the call's own namespace; over all of them the
+        block's own size does."""
         internal_key = self._internal_key(namespace, key)
 
-        # Eviction if at capacity
         evicted = 0
-        while len(self.cache) >= most and internal_key not in self.cache:
-            await self._evict_lru(namespace)
-            evicted += 1
+        if internal_key not in self.cache:
+            mine = [k for k in self.access_order if k in self.cache and self._split_internal_key(k)[0] == namespace] if most else []
+            for oldest in mine[: max(0, len(mine) - most + 1)] if most else ():
+                self._evict(oldest, namespace)
+                evicted += 1
+            while len(self.cache) >= self.max_size and self.access_order:
+                await self._evict_lru(namespace)
+                evicted += 1
 
         expiry = time.time() + ttl if ttl > 0 else float('inf')
 
@@ -203,8 +208,9 @@ class MemoryBlock(UniversalBlock):
         if not self.access_order:
             return
 
-        # Get oldest item
-        oldest_key = next(iter(self.access_order))
+        self._evict(next(iter(self.access_order)), namespace)
+
+    def _evict(self, oldest_key: str, namespace: str) -> None:
         del self.cache[oldest_key]
         del self.access_order[oldest_key]
         self._stats_of(namespace)["evictions"] += 1

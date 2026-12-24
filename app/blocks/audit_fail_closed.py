@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
 
 from app.core.kept import kept
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -248,8 +249,9 @@ class AuditFailClosedBlock(UniversalBlock):
             resolve=resolve or self._resolve,
         )
 
+    @only_what_is_said
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(params or {}), **input_data}
         action = str(payload.get("action", "principal")).lower()
         try:
             if action == "principal":
@@ -273,6 +275,9 @@ class AuditFailClosedBlock(UniversalBlock):
             if action == "record":
                 if payload.get("persist_error"):
                     raise RuntimeError("injected persist failure")
+                missing = [name for name in ("method", "path", "status_code") if payload.get(name) is None]
+                if missing:
+                    return _envelope("refused", error=f"an audit row needs {', '.join(missing)}", detail={"action": action})
                 self._persist(
                     actor=str(payload.get("actor") or ANONYMOUS_ACTOR),
                     role=str(payload.get("role") or ANONYMOUS_ROLE),
@@ -293,4 +298,9 @@ class AuditFailClosedBlock(UniversalBlock):
     async def execute(self, input_data, params=None):
         """The block's own envelope."""
         answer = (await super().execute(input_data, params))["result"]
-        return answer if "block_id" in answer else _envelope("error", error=answer["error"])
+        if "block_id" not in answer:
+            return _envelope("error", error=answer["error"])
+        note, said = answer.pop("kept", None), answer["result"]
+        if note and isinstance(said, dict) and "recorded" in said:  # a row was written, and only to memory
+            answer["result"] = {**said, "kept": note}
+        return answer

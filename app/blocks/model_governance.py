@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from app.core.own_answer import own_answer
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 _VALID_RISK_TIERS = {"low", "medium", "high"}
@@ -58,11 +59,12 @@ class ModelGovernanceBlock(UniversalBlock):
         self._use_cases: Dict[str, Dict[str, Any]] = {}
         self._records: Dict[str, Dict[str, Any]] = {}
 
+    @only_what_is_said
     async def process(self, input_data, params=None):
-        payload = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
+        payload = {**input_data, **{k: v for k, v in (params or {}).items() if v is not None}}
         action = str(payload.get("action", "create_ai_use_case")).lower()
         try:
-            if not str(payload.get("tenant_id") or ""):
+            if not str(payload.get("tenant_id") or "").strip():
                 return _envelope("error", error="tenant_id is required", detail={"action": action})
             if action == "create_ai_use_case":
                 return self._create_ai_use_case(payload)
@@ -71,6 +73,8 @@ class ModelGovernanceBlock(UniversalBlock):
             if action == "get_ai_use_case":
                 return self._get_ai_use_case(payload)
             if action == "create_model_governance_record":
+                if str(input_data.get("validation_status")) == "approved" and (params or {}).get("validation_status") != "approved":
+                    return _envelope("refused", error="a request does not write a record as approved: approve_model does, or the program says it beside the input")
                 return self._create_model_governance_record(payload)
             if action == "approve_model":
                 return self._approve_model(payload)

@@ -10,3 +10,12 @@ NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD 
 STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VED VES VND VUV WST XAF XCD
 XCG XOF XPF YER ZAR ZMW ZWG
 """.split())
+
+#: The decimals of the currencies that do not have two (ISO 4217).
+_PLACES = {**dict.fromkeys("BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF".split(), 0),
+           **dict.fromkeys("BHD IQD JOD KWD OMR TND LYD".split(), 3)}
+
+
+def places(currency: str) -> int:
+    """How many decimals an amount of this currency has: two where it is not named here, or not said."""
+    return _PLACES.get(str(currency or "").strip().upper(), 2)
