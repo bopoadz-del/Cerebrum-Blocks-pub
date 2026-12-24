@@ -39,14 +39,14 @@
     },
     {
       "default": 30,
-      "description": "Seconds one attempt may take",
+      "description": "Per-call override of the block setting 'timeout'",
       "name": "timeout",
       "required": false,
       "type": "number"
     },
     {
       "default": 3,
-      "description": "Attempts at most",
+      "description": "Per-call override of the block setting 'retries'",
       "name": "retries",
       "required": false,
       "type": "number"
@@ -57,7 +57,9 @@
   "never": [],
   "outputs": [
     {
+      "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -88,6 +90,10 @@
     {
       "kind": "file",
       "scope": "local.read"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:WEBHOOK_SECRET"
     }
   ],
   "requires": [],

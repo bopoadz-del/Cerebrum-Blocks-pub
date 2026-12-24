@@ -448,11 +448,32 @@ class MepReviewLedgerBlock(UniversalBlock):
         checks = [Check(name=c["name"], status=c["status"], detail=c.get("detail", ""), data=c.get("data") or {}) for c in (raw.get("checks") or [])]
         return MonitorResult(monitor=str(raw.get("monitor", "")), verdict=str(raw.get("verdict", "")), reason=str(raw.get("reason", "")), checks=checks, evidence=raw.get("evidence") or {})
 
+    def _results(self, raw: list) -> Dict[str, MonitorResult]:
+        """One result per monitor. A monitor's verdict is never better than its own checks, and
+        what a monitor said twice is one result of all its checks and the worse verdict."""
+        worse = [VERDICT_PASS, VERDICT_CONDITIONAL, VERDICT_FAIL]
+        results: Dict[str, MonitorResult] = {}
+        for at, r in enumerate(raw):
+            checks = r.get("checks") if isinstance(r, dict) else None
+            if not isinstance(r, dict) or not isinstance(r.get("monitor"), str) or not r["monitor"].strip() or r.get("verdict") not in worse:
+                raise ValueError(f"results[{at}] is no monitor result: it names its monitor and its verdict, pass, conditional or fail")
+            if checks is not None and (not isinstance(checks, list) or any(
+                    not isinstance(c, dict) or not c.get("name") or c.get("status") not in (PASS, FAIL, UNPROVABLE) for c in checks)):
+                raise ValueError(f"results[{at}]: every check has a name and a status, pass, fail or unprovable")
+            result = self._result_from_raw(r)
+            before = results.get(result.monitor)
+            if before is not None:
+                result.checks = before.checks + result.checks
+            verdicts = [result.verdict, MonitorResult.from_checks(result.monitor, result.checks).verdict, *([before.verdict] if before else [])]
+            result.verdict = max(verdicts, key=worse.index)
+            results[result.monitor] = result
+        return results
+
     def _aggregate(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         raw = payload.get("results")
         if not isinstance(raw, list) or not raw:
             return _envelope("error", error="aggregate requires a 'results' list of monitor results")
-        results = {r["monitor"]: self._result_from_raw(r) for r in raw if isinstance(r, dict)}
+        results = self._results(raw)
         verdict = aggregate(results)
         unprovable = unprovable_across(results)
         return _envelope("ok", {"verdict": verdict, "unprovable_checks": unprovable, "monitors": sorted(results)})
@@ -461,7 +482,7 @@ class MepReviewLedgerBlock(UniversalBlock):
         raw = payload.get("results")
         if not isinstance(raw, list):
             return _envelope("error", error="unprovable_across requires a 'results' list")
-        results = {r["monitor"]: self._result_from_raw(r) for r in raw if isinstance(r, dict)}
+        results = self._results(raw)
         return _envelope("ok", {"unprovable_checks": unprovable_across(results)})
 
     # -- review decisions --------------------------------------------------

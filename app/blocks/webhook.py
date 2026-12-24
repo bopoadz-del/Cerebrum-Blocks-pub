@@ -88,7 +88,7 @@ class WebhookBlock(UniversalBlock):
         if not isinstance(url, str) or not url.lower().startswith(("https://", "http://")):
             return {"error": "'url' must be an http or https address"}
 
-        async with kept(self._kept):
+        async with kept(self._kept) as in_a_file:
             replaced = name in self.endpoints
             self.endpoints[name] = {
                 "name": name,
@@ -103,13 +103,16 @@ class WebhookBlock(UniversalBlock):
             "registered": True,
             "name": name,
             "url": url,
-            "events": events
+            "events": events,
+            **({} if in_a_file else {"kept": "in memory only: gone when this program ends or the block is made anew; name a file with store_path or DATA_DIR"}),
         }
     
     async def _send_webhook(self, data: Dict) -> Dict:
         """Send webhook to specific URL"""
         url = data.get("url")
-        payload = data.get("payload", {})
+        payload = data.get("payload")
+        if payload is None:
+            return {"error": "'payload' is required: what is sent", "url": url}
         secret = data.get("secret") or self.secret
         headers = dict(data.get("headers") or {})
 
@@ -147,7 +150,15 @@ class WebhookBlock(UniversalBlock):
                         timeout=aiohttp.ClientTimeout(total=float(self.config.get("timeout", 30))),
                         allow_redirects=False,
                     ) as resp:
-                        if resp.status < 400:
+                        if 300 <= resp.status < 400:  # a redirect is not followed, so nobody took the message
+                            return {
+                                "error": f"HTTP {resp.status}: the address sends elsewhere, {(resp.headers.get('Location') or 'without saying where')[:300]}; "
+                                         "it is not followed and nothing was delivered. Register the new address",
+                                "url": url,
+                                "status": resp.status,
+                                "attempts": attempt + 1
+                            }
+                        if resp.status < 300:
                             return {
                                 "sent": True,
                                 "url": url,

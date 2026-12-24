@@ -71,6 +71,8 @@ class DocumentMapper:
         # ------------------------------------------------------------------
         activities = []
         for spec in getattr(reasoned, "equipment_specs", []):
+            if spec.get("source") == "ontology_default":
+                continue  # from the built-in list, not from the document: nothing is bought because of it
             equip = spec.get("equipment", "").lower()
             lead_time = spec.get("lead_time_days", 0)
             wbs = self.ontology.get(equip, {}).get("wbs", "3.0")

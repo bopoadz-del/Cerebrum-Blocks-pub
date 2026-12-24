@@ -50,6 +50,7 @@ success and never a fabricated execution.
 
 from __future__ import annotations
 
+import inspect
 import logging
 import sqlite3
 import threading
@@ -60,6 +61,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from app.core.block_result import BlockResult
+from app.core.one_call import NotOneCall
 from app.core.universal_base import UniversalBlock
 
 logger = logging.getLogger(__name__)
@@ -271,6 +273,14 @@ class WorkflowSchedulerBlock(UniversalBlock):
 
     # -- dispatch -----------------------------------------------------------
 
+    def _one_call(self, input_data: Any, params: Dict[str, Any]) -> Any:
+        """What time it is decides whether the work runs, so for ``fire`` it is the program's word alone."""
+        if isinstance(input_data, dict) and input_data.get("now") is not None and (params or {}).get("now") is None:
+            action = (params or {}).get("action") or input_data.get("action")
+            if str(action or "").strip() == "fire":
+                raise NotOneCall("now is in the input: what time it is is the program's to say, beside the input; left out, the clock is read")
+        return super()._one_call(input_data, params)
+
     async def process(self, input_data: Any, params: Dict[str, Any] = None) -> Dict:
         params = params or {}
         payload = input_data if isinstance(input_data, dict) else {}
@@ -287,7 +297,7 @@ class WorkflowSchedulerBlock(UniversalBlock):
         if action == "due":
             return self._due(payload)
         if action == "fire":
-            return self._fire(payload)
+            return await self._fire(payload)
         if action == "cancel":
             return self._cancel(payload)
         return self._health()
@@ -360,7 +370,7 @@ class WorkflowSchedulerBlock(UniversalBlock):
 
     # -- fire (one execution) ----------------------------------------------
 
-    def _fire(self, payload: Dict[str, Any]) -> Dict:
+    async def _fire(self, payload: Dict[str, Any]) -> Dict:
         started = time.time()
         started_at = _utc_now_iso()
         record = self._locate(payload)
@@ -413,6 +423,8 @@ class WorkflowSchedulerBlock(UniversalBlock):
             record.attempts = attempt
             try:
                 result_value = self._executor(record.payload_ref)
+                if inspect.isawaitable(result_value):  # an async worker has done nothing until it is awaited
+                    result_value = await result_value
                 succeeded = True
                 break
             except Exception as exc:

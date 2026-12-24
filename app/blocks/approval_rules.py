@@ -21,10 +21,12 @@ every decision appends a ledger row with actor, states and clause text.
 """
 from __future__ import annotations
 
+import math
 import time
 import uuid
 from typing import Any, Dict, List
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 STATUS_PENDING = "pending_approval"
@@ -119,6 +121,13 @@ class ApprovalRulesBlock(UniversalBlock):
             if candidate["status"] != STATUS_APPROVED:
                 continue
             payload = candidate["rule"]
+            absent = [k for k in ("system_a", "system_b") if not payload.get(k)]
+            try:
+                gap = float(payload.get("min_gap_mm"))
+            except (TypeError, ValueError):
+                gap = float("nan")
+            if absent or not math.isfinite(gap):
+                raise _NotApproved(f"approved rule {candidate['rule_id']!r} cannot be handed on: {', '.join([*absent, *([] if math.isfinite(gap) else ['min_gap_mm as a number'])])} is missing in it")
             source = payload.get("source") or {
                 "doc": payload.get("source_doc", ""),
                 "clause": payload.get("source_clause", ""),
@@ -129,7 +138,7 @@ class ApprovalRulesBlock(UniversalBlock):
                     "rule_id": candidate["rule_id"],
                     "system_a": payload["system_a"],
                     "system_b": payload["system_b"],
-                    "min_gap_mm": float(payload["min_gap_mm"]),
+                    "min_gap_mm": gap,
                     "axis": payload.get("axis", "any"),
                     "precedence": payload.get("precedence", "project_spec"),
                     "source": source,
@@ -186,8 +195,9 @@ class ApprovalRulesBlock(UniversalBlock):
         return candidate
 
     # -- block surface ----------------------------------------------------
+    @only_what_is_said(keep=("extracted",))  # a rule is kept as it was read
     async def process(self, input_data, params=None):
-        payload = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
+        payload = input_data  # what stands beside the input is in it: one_call
         action = str(payload.get("action", "")).lower()
         try:
             if action == "ingest":
@@ -228,6 +238,9 @@ class ApprovalRulesBlock(UniversalBlock):
             )
         if not isinstance(extracted, list) or not extracted or not all(isinstance(r, dict) and r for r in extracted):
             return _envelope("refused", error="ingest needs extracted: a list of candidate rules that is not empty")
+        nameless = [i for i, r in enumerate(extracted) if r.get("rule_id") is not None and not str(r["rule_id"]).strip()]
+        if nameless:
+            return _envelope("refused", error=f"extracted[{nameless[0]}] has a rule_id that is empty; a decision is on one rule by its id")
         candidates = self._from_extraction(project_id, source_doc, extracted)
         ids = [c["rule_id"] for c in candidates]
         twice = sorted({i for i in ids if ids.count(i) > 1})

@@ -368,6 +368,7 @@ async def test_register_then_list_reports_what_was_stored():
         },
         {"action": "register"},
     )
+    assert "in memory only" in registered.pop("kept")  # no DATA_DIR: gone at the next start
     assert registered == {
         "registered": True,
         "name": "billing",

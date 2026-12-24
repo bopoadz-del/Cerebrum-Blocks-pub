@@ -209,6 +209,15 @@ def _zone_of(el: Any, cell_m: float) -> str:
     return f"{_of(el, 'level', 'unassigned')}|{int(cx // cell_m)}_{int(cy // cell_m)}"
 
 
+def _day(zone: str, said: Any) -> str:
+    """A planned date as YYYY-MM-DD, the one form that sorts as time runs. 05/02/2027 is two
+    days, one for each way of reading it, so it is refused and not guessed."""
+    try:
+        return datetime.fromisoformat(str(said).strip()).date().isoformat()
+    except ValueError:
+        raise ValueError(f"the planned date of zone {zone} must be written as YYYY-MM-DD, not {str(said)[:40]!r}") from None
+
+
 def load_programme(csv_path: str | Path) -> dict[str, str]:
     """(zone, planned_install_date) from CSV. Absent file -> empty mapping and
     congestion alone drives ranking, which the order allows explicitly."""
@@ -216,12 +225,16 @@ def load_programme(csv_path: str | Path) -> dict[str, str]:
     p = Path(csv_path)
     if not p.exists():
         return out
-    with p.open(encoding="utf-8", newline="") as fh:
-        for row in csv.DictReader(fh):
+    with p.open(encoding="utf-8-sig", newline="") as fh:  # with the byte mark Excel sets, or without
+        rows = csv.DictReader(fh)
+        missing = [c for c in ("zone", "planned_install_date") if c not in (rows.fieldnames or [])]
+        if missing:
+            raise ValueError(f"the programme has no column {' and no column '.join(missing)}; it has {rows.fieldnames or 'none'}")
+        for row in rows:
             z = (row.get("zone") or "").strip()
             d = (row.get("planned_install_date") or "").strip()
             if z and d:
-                out[z] = d
+                out[z] = _day(z, d)
     return out
 
 
@@ -235,7 +248,7 @@ def triage(
 ) -> TriageResult:
     """Dedupe, classify, rank. The single entry point of this block."""
     elements_by_id = elements_by_id or {}
-    programme = programme or {}
+    programme = {zone: _day(zone, said) for zone, said in (programme or {}).items() if said not in (None, "")}
     order = order or load_order()
 
     congestion = zone_congestion(elements_by_id.values(), cell_m, void_m) if elements_by_id else {}

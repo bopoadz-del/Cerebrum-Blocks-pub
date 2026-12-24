@@ -199,3 +199,18 @@ async def test_gate_still_passes_a_grounded_answer_after_guards(gate):
         "query_type": "weight",
     })
     assert result["verdict"] == "pass"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer, source, verdict", [
+    ("The fare is 2,500 USD.", "Economy fare: SAR 2,500.", "block"),
+    ("The limit is 500 kg.", "The limit is 500 lb.", "block"),
+    ("The fare is 250 SAR.", "Economy fare SAR 1,250.", "block"),
+    ("The limit is 2000 kg.", "The limit is 1,200 kg.", "block"),
+    ("The limit is 1200 kg [1].", "The limit is 1,200 kg.", "pass"),
+    ("1. The limit is 1,200 kg.", "Limits (kg): 1200 per position.", "pass"),
+    ("The limit is 1,200 kg [2].", "The limit is 1,200 kg.", "block"),  # there is no citation 2
+])
+async def test_a_figure_is_the_whole_number_with_its_own_unit(gate, answer, source, verdict):
+    result = await gate.process({"query": "limit?", "answer": answer, "citations": [{"text": source}]})
+    assert result["verdict"] == verdict, result["figure_checks"]

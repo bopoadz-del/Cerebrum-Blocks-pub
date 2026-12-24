@@ -18,8 +18,18 @@
     "block.json": "c83489156bbf946c0031e2049bc8229c774775c0d0d8501481a85063b81ee15e",
     "block.py": "d2365d4f34fd501a7abe5a7ecedc85879aae145b9ac42ef734ec6534ac8e0c1d"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/clash_triage:latest",
+    "type": "docker"
+  },
   "id": "clash_triage",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "description": "triage | rank | congestion | order | programme | clash_id",
       "name": "action",
@@ -96,6 +106,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -124,6 +135,36 @@
     "coordination"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "triage",
+        "rank",
+        "congestion",
+        "order",
+        "programme",
+        "clash_id"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Elements By Id",
+      "name": "elements_by_id",
+      "widget": "json"
+    },
+    {
+      "label": "Path",
+      "name": "path",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

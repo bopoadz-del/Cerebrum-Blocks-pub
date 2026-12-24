@@ -142,6 +142,19 @@ class MemoryItem:
         }
 
 
+def _holds_a_number(content: Any) -> bool:
+    """A number, or a digit in a text, at any depth of the content."""
+    if isinstance(content, bool) or content is None:
+        return False
+    if isinstance(content, (int, float)):
+        return True
+    if isinstance(content, dict):
+        return any(_holds_a_number(value) for value in content.values())
+    if isinstance(content, (list, tuple)):
+        return any(_holds_a_number(value) for value in content)
+    return any(c.isdigit() for c in str(content))
+
+
 def _valid_citation(citation: Any) -> bool:
     """A citation counts only if it is a non-empty span-reference string."""
     return isinstance(citation, str) and bool(_SPAN_REF_RE.search(citation))
@@ -161,7 +174,8 @@ class MemoryThreadBlock(UniversalBlock):
         "Thread-scoped memory over the memory contract (write/read/list). Each "
         "item carries a provenance category, retention rule and taint label; "
         "taint propagates from protected/derived sources across loads; a "
-        "figure-bearing item is uncitable without a span-reference citation."
+        "figure-bearing item is uncitable without a span-reference citation. "
+        "Content that holds a number bears a figure, unless is_figure says it does not."
     )
     layer = 2
     tags = ["memory", "thread", "provenance", "taint"]
@@ -307,7 +321,12 @@ class MemoryThreadBlock(UniversalBlock):
 
         # Figure citability. A figure with no valid span-reference citation is
         # stored but marked uncitable: it may never be a figure source.
-        is_figure = bool(payload.get("is_figure"))
+        # Content that holds a number is a figure unless is_figure says it is
+        # not (a drawing's number, a date).
+        said = payload.get("is_figure")
+        if said is not None and not isinstance(said, bool):
+            return BlockResult.failed("is_figure must be true or false", data=spans_payload([])).to_dict()
+        is_figure = _holds_a_number(content) if said is None else said
         citation = payload.get("citation")
         citation = citation if _valid_citation(citation) else None
         uncitable = bool(is_figure and citation is None)

@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic marketplace loyalty: two-sided referral credits with capped uses per referrer, sequence-based expiry, FIFO redemption against purchases, and a ledger in exact Decimal money math, kept in one file under DATA_DIR. The rewards and the currency are the product's to say, in its config or beside the input: without them nothing is granted, and a reward that stands only in the request is refused. Two currencies are never added.",
+  "description": "Deterministic marketplace loyalty: two-sided referral credits with capped uses per referrer, sequence-based expiry, FIFO redemption against purchases, and a ledger in exact Decimal money math, kept in one file under DATA_DIR. The rewards and the currency are the product's to say, in its config or beside the input: without them nothing is granted, and a reward, a currency or a step that stands only in the request is refused, and so is a credit that only the request asks for. Two currencies are never added.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "c19f89b526fc05ce0933bcf4623f8c43d1586eb36dbfc7da8cb0c594a24fdfe0",
@@ -50,19 +50,22 @@
       "type": "string"
     },
     {
-      "description": "credit for the one who refers; only the product says it",
+      "default": null,
+      "description": "Per-call override of the block setting 'referrer_reward'",
       "name": "referrer_reward",
       "required": false,
       "type": "string"
     },
     {
-      "description": "credit for the one who comes; only the product says it",
+      "default": null,
+      "description": "Per-call override of the block setting 'referee_reward'",
       "name": "referee_reward",
       "required": false,
       "type": "string"
     },
     {
-      "description": "currency of the credits; required to grant or redeem",
+      "default": null,
+      "description": "Per-call override of the block setting 'currency'",
       "name": "currency",
       "required": false,
       "type": "string"
@@ -111,14 +114,14 @@
     },
     {
       "default": 20,
-      "description": "how often one user may refer; only the product says it",
+      "description": "Per-call override of the block setting 'max_referrals_per_user'",
       "name": "max_referrals_per_user",
       "required": false,
       "type": "number"
     },
     {
       "default": 1000,
-      "description": "how many steps a credit lasts; only the product says it",
+      "description": "Per-call override of the block setting 'default_expiry_steps'",
       "name": "default_expiry_steps",
       "required": false,
       "type": "number"
@@ -131,6 +134,7 @@
     {
       "description": "Loyalty operation result (referral grant, issued credit, redemption with applied rows, balance)",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],

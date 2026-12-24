@@ -102,6 +102,10 @@ class AgentStateSyncBlock(UniversalBlock):
         for n, delta in enumerate(deltas, 1):
             if not isinstance(delta, dict) or not str(delta.get("key") or "") or not isinstance(delta.get("vector_clock"), dict) or not delta["vector_clock"]:
                 return _envelope("error", error=f"each delta requires key and vector_clock; delta {n} does not have them")
+            if "value" not in delta and delta.get("operation", "put") != "delete":
+                other = sorted(str(k) for k in delta if k not in ("key", "origin", "vector_clock", "operation"))
+                return _envelope("error", error=f"delta {n} puts {delta['key']} and says no value" + (f"; {', '.join(other)} is no field of a delta" if other else "")
+                                 + ". To take it away say operation delete; nothing was changed")
             read.append((delta, str(delta["key"]), {str(k): int(v) for k, v in delta["vector_clock"].items()}))
         applied, conflicted, stale, known = 0, 0, 0, 0
         for delta, key, clock in read:
@@ -115,14 +119,14 @@ class AgentStateSyncBlock(UniversalBlock):
                 applied += 1
             elif _dominates(current["vector_clock"], clock):
                 stale += 1  # an older write; the newer value stays
-            elif clock == current["vector_clock"] and delta.get("value") == current.get("value"):
+            elif clock == current["vector_clock"] and delta.get("value") == current.get("value") and delta.get("operation", "put") == current.get("operation", "put"):
                 known += 1  # the same delta sent again
             else:
                 # Incomparable clocks: archive, never silently drop.
                 self._conflicts.append({
                     "key": key,
-                    "incoming": {"origin": delta.get("origin"), "vector_clock": clock, "value": delta.get("value")},
-                    "stored": {"origin": current.get("origin"), "vector_clock": current.get("vector_clock"), "value": current.get("value")},
+                    "incoming": {"origin": delta.get("origin"), "vector_clock": clock, "operation": delta.get("operation", "put"), "value": delta.get("value")},
+                    "stored": {"origin": current.get("origin"), "vector_clock": current.get("vector_clock"), "operation": current.get("operation", "put"), "value": current.get("value")},
                     "archived_at": time.time(),
                 })
                 conflicted += 1

@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from app.core.own_answer import own_answer
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -186,7 +187,7 @@ def guard_request(
     if market:
         scope = load_market_scope(markets_path)  # default: MARKETS_PATH, read per call
         demo, unsupported = scope["demo"], scope["unsupported"]
-        code = market.lower()
+        code = market.strip().lower()
         msg = market_messages(scope, code)
         if code in unsupported:
             raise GuardError(
@@ -210,9 +211,11 @@ def guard_request(
         )
     sources = [source_system] if source_system else []
     if asset_sources:
-        sources.extend(asset_sources)
+        sources.extend([asset_sources] if isinstance(asset_sources, str) else asset_sources)
     for src in sources:
-        if src and src.lower() in FORBIDDEN_SOURCES:
+        if not isinstance(src, str):
+            raise GuardError("source_not_a_name", f"A source is a name in text, not {type(src).__name__}.")
+        if src.strip().lower() in FORBIDDEN_SOURCES:
             raise GuardError(
                 "construction_pm_out_of_scope",
                 f"Source {src!r} is construction-PM/BIM and is refused.",
@@ -501,30 +504,32 @@ class LicensingEngine:
         self.router = MarketRouter()
 
     def evaluate(self, market: str, satisfied: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
-        """`satisfied` maps license/prereq id -> PASS|FAIL|UNPROVABLE."""
+        """`satisfied` maps license/prereq id -> PASS|FAIL|UNPROVABLE.
+
+        A license is what is said of it folded with every prerequisite's own
+        verdict: FAIL over UNPROVABLE over PASS. One nobody spoke of is not PASS
+        because its prerequisites are, and one said to be PASS is not while a
+        prerequisite fails or is unproven."""
         pack = self.router.licensing_pack(market)
         satisfied = {k: v.upper() for k, v in (satisfied or {}).items()}
         results: List[Dict[str, Any]] = []
         mapped = pack.get("prerequisites") or {}
+        needs = {
+            lic["id"]: list(dict.fromkeys([*(lic.get("prerequisites") or []), *mapped.get(lic["id"], [])]))
+            for lic in pack["licenses"]
+        }
+        known = {*needs, *mapped, *(item for items in (*needs.values(), *mapped.values()) for item in items)}
+        strange = sorted(str(k) for k in satisfied if k not in known)
+        if strange:
+            raise PPMRefuse("unknown_id", f"No license or prerequisite of this market has the id {', '.join(strange)}.")
+
+        def verdict(item: str) -> Verdict:
+            said = Verdict(satisfied[item]) if item in satisfied else Verdict.UNPROVABLE
+            return combine_verdicts([said, *(verdict(n) for n in needs.get(item, []))])
+
         for lic in pack["licenses"]:
-            prereqs = list(lic.get("prerequisites") or [])
-            extra = mapped.get(lic["id"], [])
-            needed = list(dict.fromkeys(prereqs + extra))
-            prereq_verdicts = []
-            missing = []
-            for item in needed:
-                raw = satisfied.get(item)
-                if raw is None:
-                    prereq_verdicts.append(Verdict.UNPROVABLE)
-                    missing.append(item)
-                else:
-                    prereq_verdicts.append(Verdict(raw))
-            if lic["id"] in satisfied:
-                own = Verdict(satisfied[lic["id"]])
-            elif not needed:
-                own = Verdict.UNPROVABLE
-            else:
-                own = combine_verdicts(prereq_verdicts)
+            missing = [item for item in needs[lic["id"]] if item not in satisfied]
+            own = verdict(lic["id"])
             results.append(
                 {
                     "id": lic["id"],
@@ -596,8 +601,9 @@ class PpmLicensingResolverBlock(UniversalBlock):
         self.ppm = PPMResolver()
         self.licensing = LicensingEngine()
 
+    @only_what_is_said
     async def process(self, input_data, params=None):
-        payload = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
+        payload = input_data  # what stands beside the input is in it: one_call
         action = str(payload.get("action", "resolve_ppm")).lower()
         try:
             if action == "resolve_ppm":
@@ -620,6 +626,10 @@ class PpmLicensingResolverBlock(UniversalBlock):
                     return _envelope("refused", error="satisfied must be a dict of id -> PASS|FAIL|UNPROVABLE", detail={"action": action})
                 return _envelope("ok", self.licensing.evaluate(str(payload["market"]), satisfied))
             if action == "guard":
+                if not any(payload.get(k) for k in ("market", "source_system", "asset_sources", "construction_pm")):
+                    return _envelope("refused", error="there is nothing to guard: give market, source_system, asset_sources or construction_pm", detail={"action": action})
+                if payload.get("asset_sources") is not None and not isinstance(payload["asset_sources"], (str, list)):
+                    return _envelope("refused", error="asset_sources is a list of names", detail={"action": action})
                 guard_request(
                     market=payload.get("market"),
                     source_system=payload.get("source_system"),

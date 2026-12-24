@@ -20,6 +20,7 @@ ported. NEVER the backtest.
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Optional
 
 from app.core.own_envelope import own_envelope
@@ -77,6 +78,19 @@ def _num(value: Any) -> Optional[float]:
     return float(value)
 
 
+def _checked(series: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The rows, each with a score and a price that are numbers or not given. Text is
+    not compared as text: "99" stands after "100" there."""
+    for at, row in enumerate(series):
+        if not isinstance(row, dict):
+            raise ValueError(f"series[{at}] must be an object with ticker, score and price")
+        for name in ("score", "price"):
+            value = row.get(name)
+            if value is not None and (_num(value) is None or not math.isfinite(value)):
+                raise ValueError(f"series[{at}]: {name} must be a number, not {value!r}"[:200])
+    return series
+
+
 def compute_market_insights(
     series: List[Dict[str, Any]],
     overview: Optional[Dict[str, Any]] = None,
@@ -104,7 +118,7 @@ def compute_market_insights(
 
     return {
         "dataset": {
-            "snapshots": overview.get("total", 0),
+            "snapshots": overview.get("total", len(series)),
             "tickers": overview.get("tickers", len(by_ticker)),
             "since": overview.get("since"),
         },
@@ -236,7 +250,7 @@ class PredictionAccuracyTrackerBlock(UniversalBlock):
                 series = payload.get("series")
                 if not isinstance(series, list) or not series:
                     return _envelope("refused", error="series must be a list of score/price rows, at least one", detail={"action": action})
-                return _envelope("ok", compute_market_insights(series, payload.get("overview"), payload.get("alert_counts")))
+                return _envelope("ok", compute_market_insights(_checked(series), payload.get("overview"), payload.get("alert_counts")))
             if action == "ticker":
                 ticker = payload.get("ticker")
                 series = payload.get("series")
@@ -244,7 +258,7 @@ class PredictionAccuracyTrackerBlock(UniversalBlock):
                     return _envelope("refused", error="ticker is required", detail={"action": action})
                 if not isinstance(series, list):
                     return _envelope("refused", error="series must be a list of score/price rows", detail={"action": action})
-                series = [r for r in series if str(r.get("ticker") or ticker).upper() == str(ticker).upper()]  # its own rows only
+                series = [r for r in _checked(series) if str(r.get("ticker") or ticker).upper() == str(ticker).upper()]  # its own rows only
                 insight = compute_ticker_insight(str(ticker), series, payload.get("recent_alerts"))
                 if insight is None:
                     return _envelope("refused", error="no score history for ticker", detail={"ticker": ticker})

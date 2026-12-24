@@ -26,15 +26,14 @@ def _search_collection(col: Dict, query: str, n: int) -> List[Dict]:
 
     corpus = docs + [query]
     # Use char-level n-grams for better recall on short phrases
-    vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), max_features=512, sublinear_tf=True)
+    # Every word part counts: with only the most frequent ones a rare word, the one that tells texts apart, is lost.
+    vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), sublinear_tf=True)
     try:
-        tfidf = vec.fit_transform(corpus).toarray()
+        tfidf = vec.fit_transform(corpus)  # stays sparse: few parts of all stand in one text
     except ValueError:
         return []
 
-    query_vec = tfidf[-1]
-    doc_vecs = tfidf[:-1]
-    scores = cosine_similarity(query_vec.reshape(1, -1), doc_vecs)[0]
+    scores = cosine_similarity(tfidf[len(docs)], tfidf[:len(docs)])[0]
 
     top_indices = np.argsort(scores)[::-1][:n]
     results = []

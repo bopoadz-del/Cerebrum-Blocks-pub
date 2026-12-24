@@ -18,7 +18,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "records",
-  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation.",
+  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation. Content that holds a number bears a figure, unless is_figure says it does not.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "9267a8b675176a5cb285d3367b8a2930c88997f419ef91d8f03c86ce36798233",
@@ -90,16 +90,19 @@
     {
       "description": "The stored memory item with its provenance, retention, taint and citability labels",
       "name": "item",
+      "required": false,
       "type": "object"
     },
     {
       "description": "Items in a thread (read) with taint and citability preserved",
       "name": "items",
+      "required": false,
       "type": "array"
     },
     {
       "description": "Memory-item locators the result touched, or no_span reason",
       "name": "spans",
+      "required": false,
       "type": "array"
     }
   ],

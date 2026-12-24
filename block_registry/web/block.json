@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Fetch a public web page and extract its text and links: at most 20,000 characters and 50 links, and the answer says how many there were. A file that is no text is named with its size, not read",
+  "description": "Fetch a public web page and extract its text and links: at most 20,000 characters and 50 links, and the answer says how many there were; menus, header and footer are not in the text, and the answer names them. A file that is no text is named with its size, not read",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "376bb6d3abbaaf4153ccfa93c2e861f937ebd732ef28f80321c85fcfe99dde9f",
@@ -26,7 +26,6 @@
       "type": "string"
     },
     {
-      "default": "fetch",
       "description": "What the block does; one of: fetch, extract_links, extract_text, html_parse",
       "name": "operation",
       "options": [
@@ -46,16 +45,19 @@
     {
       "description": "Title",
       "name": "title",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Content",
       "name": "text",
+      "required": false,
       "type": "markdown"
     },
     {
       "description": "Links",
       "name": "links",
+      "required": false,
       "type": "array"
     }
   ],

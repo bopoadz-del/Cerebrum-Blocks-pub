@@ -23,8 +23,18 @@
     "block.json": "761ddd74c3da1cc3c365315a9e785f50aff2fc8b0e61a4fa5ac3bb85d3f7f7ff",
     "block.py": "48b41df5cbe4c39d0c14130cd98faead83687438b3e92e6d7c6ba4e5df651b58"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/ppm_licensing_resolver:latest",
+    "type": "docker"
+  },
   "id": "ppm_licensing_resolver",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "default": "resolve_ppm",
       "description": "What the block does; one of: resolve_ppm, evaluate_licensing, guard, normalize_market",
@@ -100,12 +110,13 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -127,6 +138,69 @@
     "hotelops"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "resolve_ppm",
+        "evaluate_licensing",
+        "guard",
+        "normalize_market"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Market",
+      "name": "market",
+      "widget": "text"
+    },
+    {
+      "label": "Asset Type",
+      "name": "asset_type",
+      "widget": "text"
+    },
+    {
+      "label": "Operator Sop",
+      "name": "operator_sop",
+      "widget": "text"
+    },
+    {
+      "label": "Task Id",
+      "name": "task_id",
+      "widget": "text"
+    },
+    {
+      "label": "Satisfied",
+      "name": "satisfied",
+      "widget": "json"
+    },
+    {
+      "label": "Source System",
+      "name": "source_system",
+      "widget": "text"
+    },
+    {
+      "label": "Asset Sources",
+      "name": "asset_sources",
+      "widget": "json"
+    },
+    {
+      "label": "Construction Pm",
+      "name": "construction_pm",
+      "widget": "toggle"
+    },
+    {
+      "label": "Demo Only",
+      "name": "demo_only",
+      "widget": "toggle"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

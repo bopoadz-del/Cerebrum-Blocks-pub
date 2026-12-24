@@ -242,8 +242,10 @@ class DocumentReasoner:
                     "category": category,
                 })
 
-        # Map ontology terms → WBS
+        # Map ontology terms → WBS, those that stand in the document
         for term, meta in self.ontology.items():
+            if not re.search(rf"\b{re.escape(term)}s?\b", text, re.IGNORECASE):
+                continue
             wbs = meta.get("wbs")
             if wbs and wbs in mapping:
                 mapping[wbs].append({

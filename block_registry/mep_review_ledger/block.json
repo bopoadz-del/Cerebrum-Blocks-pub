@@ -23,11 +23,16 @@
     "block.json": "28b4fc04dee901114fd92e31e48203e10824c1574e5600baabdf38ea12df449d",
     "block.py": "b16c7b403af3b8364b7b38f4877f026f4aff38a7642f849e46cd36be2caff547"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/mep_review_ledger:latest",
+    "type": "docker"
+  },
   "id": "mep_review_ledger",
   "inputs": [
     {
       "description": "action + clashes/results/change_set",
       "name": "input",
+      "required": false,
       "type": "json"
     },
     {
@@ -44,6 +49,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -76,6 +82,18 @@
     "bim-manager"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Ledger",
+      "name": "ledger",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

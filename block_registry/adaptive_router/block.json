@@ -20,6 +20,12 @@
   "id": "adaptive_router",
   "inputs": [
     {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "What the block does; one of: select_provider, record_result, get_recommendation, forecast_issues, get_scores, reset_scores, ab_test, explain_choice",
       "name": "action",
       "options": [
@@ -97,6 +103,7 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -131,6 +138,11 @@
   ],
   "trust_tier": "platform",
   "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
     {
       "label": "Action",
       "name": "action",
