@@ -155,7 +155,7 @@ def test_coa_versioning_archives_previous():
 
 
 def test_parse_csv_file_and_normalize(tmp_path):
-    block = FinanceImportBlock()
+    block = FinanceImportBlock(config={"files_dir": str(tmp_path)})
     csv_file = tmp_path / "gl.csv"
     with csv_file.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
@@ -167,10 +167,10 @@ def test_parse_csv_file_and_normalize(tmp_path):
 
 
 def test_parse_file_missing_or_bad_extension(tmp_path):
-    block = FinanceImportBlock()
+    block = FinanceImportBlock(config={"files_dir": str(tmp_path)})
     missing = _run(block, operation="parse_file", file_path=str(tmp_path / "nope.csv"), source_type="gl")
     assert missing["status"] == "validation_error"
-    assert "file not found" in missing["error"]
+    assert "file not found" in missing["error"].lower()
 
     txt = tmp_path / "data.txt"
     txt.write_text("x")
