@@ -37,6 +37,8 @@ They replace the declarative reasoning kits of 2026-09-24 (`<field>_kit`, their 
 and the shared engine), which were taken out on 2026-12-24 so that no field stands twice, once
 as code and once as teaching. The aviation kits for bookings, revenue, loyalty, cargo and
 passenger service were one wrapper five times over; only the cargo one stays.
+The domain pack `data_centre_construction` went the same day: every rule, table and formula of it
+stands in `teaching_datacentre`.
 
 Whether a pack was tested and graded is its own `certificate.json`'s to say.
 
