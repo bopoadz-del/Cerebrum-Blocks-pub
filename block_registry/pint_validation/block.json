@@ -66,7 +66,7 @@
       "type": "string"
     },
     {
-      "description": "material_type and metric (such as compressive_mpa or rate_usd_per_m3) for the empirical range; currency, slack_factor, strict; the caller's own physical_min, physical_max, empirical_min, empirical_max; duration_weeks and available_weeks",
+      "description": "material_type and metric (such as compressive_mpa or rate_usd_per_m3) for the empirical range; currency, slack_factor, strict; the caller's own physical_min, physical_max, empirical_min, empirical_max: given beside the input with a metric they are in the metric's own unit, and the input can give them no slack_factor; duration_weeks and available_weeks",
       "name": "context",
       "required": false,
       "type": "json"

@@ -150,7 +150,8 @@ class SandboxBlock(UniversalBlock):
             return {"error": f"Unsupported language: {language}"}
         self.execution_count += 1
 
-        level = str(data.get("level") or self.config.get("default_level", "strict")).lower()
+        # isolated is a limit: where the operator's setting or the call says it, the other cannot take it away
+        levels = {str(said or "").strip().lower() for said in (data.get("level"), self.config.get("default_level"))}
         safety_check = await self._check_safety({"code": code, "language": language})
         if not safety_check.get("safe"):
             self.blocked_count += 1
@@ -161,7 +162,7 @@ class SandboxBlock(UniversalBlock):
             }
 
         try:
-            out = await runs[language](code, policy, inputs, isolated=level == SandboxLevel.ISOLATED.value)
+            out = await runs[language](code, policy, inputs, isolated=SandboxLevel.ISOLATED.value in levels)
         except TimeoutException:
             return {"error": "Execution timeout", "killed": True}
         except Exception as e:

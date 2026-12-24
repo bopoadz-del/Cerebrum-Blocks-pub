@@ -463,13 +463,15 @@ def _below_absolute_zero(value: float, unit: Optional[str], ctx: Dict[str, Any])
     return float(ureg.Quantity(value, _plain_unit(unit)).to("kelvin").magnitude) < -1e-9
 
 
-def _check_physical(value: float, unit: Optional[str], ctx: Dict[str, Any]) -> Dict[str, Any]:
-    """Hard physical bounds: the caller's own, no temperature below absolute zero, and no negative quantity else."""
+def _check_physical(value: float, unit: Optional[str], ctx: Dict[str, Any], bounded: Optional[float] = None) -> Dict[str, Any]:
+    """Hard physical bounds: the caller's own, no temperature below absolute zero, and no negative quantity else.
+    ``bounded``: the value in the unit the bounds are in, when that is another than its own."""
     if _below_absolute_zero(value, unit, ctx):
         return {"pass": False, "reason": f"value {value} {unit or 'degC'} is below absolute zero (write a difference of temperatures as delta_degC)"}
     pmin, pmax = ctx.get("physical_min"), ctx.get("physical_max")
     if pmin is None and not (_is_temperature(unit) or ctx.get("metric") == "temperature_degc"):
         pmin = 0.0
+    value = value if bounded is None else bounded
     if pmin is not None and value < pmin:
         return {"pass": False, "reason": f"value {value} below physical_min {pmin}"}
     if pmax is not None and value > pmax:
@@ -603,6 +605,10 @@ class PintValidationBlock(UniversalBlock):
         contexts = [place.pop("context", None) or {} for place in both]
         if not all(isinstance(context, dict) for context in contexts):
             return {"status": "error", "error": "context must be an object, such as {\"metric\": \"volume_m3\"}"}
+        # a range the product gives is a limit, and slack makes it wider: only the product can say how much
+        asked, product = ({**{k: place[k] for k in _OF_CONTEXT if k in place}, **context} for place, context in zip(both, contexts))
+        if any(product.get(k) is not None for k in ("empirical_min", "empirical_max")) and asked.get("slack_factor") is not None and product.get("slack_factor") is None:
+            return {"status": "error", "error": "slack_factor would widen the range that is said beside the input; what the product says is not the request's to change"}
         try:
             data = one_call(*both, TAKES, SAME)
             ctx = one_call(*contexts)
@@ -673,10 +679,14 @@ class PintValidationBlock(UniversalBlock):
 
         metric = (ctx.get("metric") or "").lower().strip()
         dimensional, in_metric = _check_dimensional(v, unit, metric, _METRIC_UNITS.get(metric))
-        physical = _check_physical(v, unit, ctx)
+        # Bounds and their metric from the product, and the unit from the request: the bounds are in the metric's own unit,
+        # or 39 km3 would pass a limit of 40 m3.
+        bounded = in_metric if in_metric is not None and product.get("metric") and both[1].get("unit") is None and any(
+            product.get(k) is not None for k in ("physical_min", "physical_max", "empirical_min", "empirical_max")) else v
+        physical = _check_physical(v, unit, ctx, bounded)
         if member and physical["pass"]:
             physical = _check_member(*member)
-        empirical = _check_empirical(v, in_metric, unit, ctx)
+        empirical = _check_empirical(bounded, in_metric, unit, ctx)
         more = {"borderline": True} if empirical.get("borderline") else {}
         if inferred:
             more["metric_inferred"] = inferred
