@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Extract text from images using OCR with typed output",
+  "description": "Reads the text of an image, every page of it, with the EasyOCR reader. A file that cannot be read whole is an error. A file named beside the input is the product's and a request cannot change it; one named only in the request must lie under DATA_DIR. Coloured markup is looked for on the first page only.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ae8144f851996d699412949b2428b68b9b82248db57f5e9f4a8725c858f4e965",
@@ -29,14 +29,14 @@
       "default": [
         "en"
       ],
-      "description": "Configuration parameter: languages",
+      "description": "languages the reader looks for",
       "name": "languages",
       "required": false,
-      "type": "array"
+      "type": "json"
     },
     {
       "default": true,
-      "description": "Configuration parameter: preprocess",
+      "description": "grey, sharpen and enlarge before reading",
       "name": "preprocess",
       "required": false,
       "type": "boolean"
@@ -54,6 +54,12 @@
       "name": "contrast_factor",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "the image: a path (path and image_path are the same field) or an address (url)",
+      "name": "file_path",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -73,9 +79,9 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -139,6 +145,11 @@
       "label": "Contrast Factor",
       "name": "contrast_factor",
       "widget": "number"
+    },
+    {
+      "label": "File Path",
+      "name": "file_path",
+      "widget": "text"
     }
   ],
   "version": "2.0",

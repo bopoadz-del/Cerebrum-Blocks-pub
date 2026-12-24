@@ -14,12 +14,9 @@ from typing import Any, Dict, List, Optional
 
 from app.core.domain_block_v2 import DomainBlockV2
 from app.core.schema_registry import TextContent, SupplyChainAnalysis
-from app.core.supply_chain_types import RiskScore
-
-from app.core.supply_chain_knowledge import SupplyChainKnowledge, COMPLIANCE_KEYWORDS
+from app.core.one_call import one_call
+from app.core.supply_chain_knowledge import COMPLIANCE_KEYWORDS, RISK_KEYWORDS, check_custom_rules
 from app.core.http_errors import error_kind
-
-_rk = SupplyChainKnowledge()
 
 
 class SupplyChainBlockV2(DomainBlockV2):
@@ -32,7 +29,11 @@ class SupplyChainBlockV2(DomainBlockV2):
 
     name = "supply_chain_v2"
     version = "2.0"
-    description = "SupplyChain document analysis with typed input/output"
+    description = (
+        "Reads a logistics document: container and seal numbers, HS codes, Incoterms, ports, vessels and parties, all of them, and the figures asked for by name "
+        "from the numbers given with the call. For compliance and risk it gives the sentences in which certain words stand, and passes no judgement: "
+        "whether a rule applies or a risk is real is for the reader. Rules given with a call hold for that call only."
+    )
     layer = 3
     tags = ["domain", "supply_chain", "v2"]
     requires = []
@@ -56,20 +57,19 @@ class SupplyChainBlockV2(DomainBlockV2):
         "output": {
             "type": "table",
             "fields": [
-                {"name": "freight_cost_per_kg", "type": "number", "label": "Freight $/kg"},
+                {"name": "freight_cost_per_kg", "type": "number", "label": "Freight per kg"},
                 {"name": "landed_cost", "type": "number", "label": "Landed Cost"},
                 {"name": "lead_time", "type": "number", "label": "Lead Time (days)"},
                 {"name": "on_time_delivery_rate", "type": "number", "label": "On-Time Delivery %"},
-                {"name": "delay_risk", "type": "number", "label": "Delay Risk"},
-                {"name": "compliance_risk", "type": "number", "label": "Compliance Risk"},
-                {"name": "cost_risk", "type": "number", "label": "Cost Risk"},
+                {"name": "compliance_flags", "type": "json", "label": "Sentences on compliance"},
+                {"name": "risk_scores", "type": "json", "label": "Sentences on risk"},
                 {"name": "confidence", "type": "percentage", "label": "Confidence"},
             ],
         },
         "quick_actions": [
             {"icon": "📄", "label": "Analyze Bill of Lading", "prompt": "Analyze this bill of lading"},
             {"icon": "🛃", "label": "Check Customs Compliance", "prompt": "Check this document for customs compliance"},
-            {"icon": "⚠️", "label": "Score Supply Chain Risks", "prompt": "Score supply chain risks for this document"},
+            {"icon": "⚠️", "label": "Find Risk Sentences", "prompt": "Find the sentences on supply chain risks in this document"},
             {"icon": "🔍", "label": "Extract HS Codes & Incoterms", "prompt": "Extract HS codes and Incoterms from this document"},
         ],
     }
@@ -80,17 +80,15 @@ class SupplyChainBlockV2(DomainBlockV2):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Main entry point - analyze supply_chain document text."""
-        params = params or {}
+        if isinstance(input_data, str):
+            input_data = {"text": input_data}
+        params = one_call(input_data, params, same=(("text", "content"), ("custom_rules", "rules"), ("document_type", "analysis_type")))
 
-        text = self._extract_text(input_data)
-        if not text:
+        text = params.get("text")
+        if not isinstance(text, str) or not text.strip():
             return self._empty_analysis("No text provided")
 
-        custom_rules = params.get("custom_rules") or params.get("rules")
-        if custom_rules:
-            _rk.set_custom_rules(custom_rules)
-
-        document_type = params.get("document_type") or params.get("analysis_type") or self._detect_document_type(text)
+        document_type = params.get("document_type") or self._detect_document_type(text)
 
         if document_type == "bill_of_lading":
             return await self._analyze_bill_of_lading(text, params)
@@ -121,23 +119,26 @@ class SupplyChainBlockV2(DomainBlockV2):
 
     def _detect_document_type(self, text: str) -> str:
         """Auto-detect supply_chain document type from content."""
-        text_lower = text[:5000].lower()
+        head = text[:5000].lower()
 
-        if any(kw in text_lower for kw in ['bol', 'bill of lading', 'shipper', 'consignee', 'vessel', 'port of loading', 'port of discharge']):
+        def said(kw: str) -> bool:
+            return re.search(rf"\b{re.escape(kw)}\b", head) is not None
+
+        if any(said(kw) for kw in ['bol', 'bill of lading', 'shipper', 'consignee', 'vessel', 'port of loading', 'port of discharge']):
             return "bill_of_lading"
-        if any(kw in text_lower for kw in ['customs', 'cbp', 'entry', 'hts', 'harmonized tariff', 'duty', 'import', 'export']):
+        if any(said(kw) for kw in ['customs', 'cbp', 'entry', 'hts', 'harmonized tariff', 'duty', 'import', 'export']):
             return "customs_declaration"
-        if any(kw in text_lower for kw in ['coo', 'certificate of origin', 'country of origin', 'fta', 'preferential tariff']):
+        if any(said(kw) for kw in ['coo', 'certificate of origin', 'country of origin', 'fta', 'preferential tariff']):
             return "certificate_of_origin"
-        if any(kw in text_lower for kw in ['air waybill', 'awb', 'house bill', 'master bill', 'freight forwarder', 'iata']):
+        if any(said(kw) for kw in ['air waybill', 'awb', 'house bill', 'master bill', 'freight forwarder', 'iata']):
             return "waybill"
-        if any(kw in text_lower for kw in ['packing list', 'carton', 'pallet', 'net weight', 'gross weight', 'dimensions', 'hs code']):
+        if any(said(kw) for kw in ['packing list', 'carton', 'pallet', 'net weight', 'gross weight', 'dimensions', 'hs code']):
             return "packing_list"
-        if any(kw in text_lower for kw in ['delivery order', 'do', 'release', 'cargo', 'container', 'seal number']):
+        if any(said(kw) for kw in ['delivery order', 'do', 'release', 'cargo', 'container', 'seal number']):
             return "delivery_order"
-        if any(kw in text_lower for kw in ['inspection', 'sgs', 'bv', 'intertek', 'quality', 'pre-shipment', 'psi']):
+        if any(said(kw) for kw in ['inspection', 'sgs', 'bv', 'intertek', 'quality', 'pre-shipment', 'psi']):
             return "inspection_certificate"
-        if any(kw in text_lower for kw in ['imdg', 'adr', 'dangerous goods', 'msds', 'un number', 'class', 'proper shipping name']):
+        if any(said(kw) for kw in ['imdg', 'adr', 'dangerous goods', 'msds', 'un number', 'class', 'proper shipping name']):
             return "dangerous_goods_declaration"
 
         return "generic"
@@ -217,14 +218,14 @@ class SupplyChainBlockV2(DomainBlockV2):
             "customs_brokers": self._extract_customs_brokers(text),
         }
         metrics = {
-            "freight_cost_per_kg": self._extract_freight_cost_per_kg(**params.get("freight_cost_per_kg", {})),
-            "cubic_meter_rate": self._extract_cubic_meter_rate(**params.get("cubic_meter_rate", {})),
-            "duty_amount": self._extract_duty_amount(**params.get("duty_amount", {})),
-            "landed_cost": self._extract_landed_cost(**params.get("landed_cost", {})),
-            "lead_time": self._extract_lead_time(**params.get("lead_time", {})),
-            "on_time_delivery_rate": self._extract_on_time_delivery_rate(**params.get("on_time_delivery_rate", {})),
-            "order_accuracy_rate": self._extract_order_accuracy_rate(**params.get("order_accuracy_rate", {})),
-            "inventory_days": self._extract_inventory_days(**params.get("inventory_days", {})),
+            "freight_cost_per_kg": self._extract_freight_cost_per_kg(**self._numbers(params, "freight_cost_per_kg")),
+            "cubic_meter_rate": self._extract_cubic_meter_rate(**self._numbers(params, "cubic_meter_rate")),
+            "duty_amount": self._extract_duty_amount(**self._numbers(params, "duty_amount")),
+            "landed_cost": self._extract_landed_cost(**self._numbers(params, "landed_cost")),
+            "lead_time": self._extract_lead_time(**self._numbers(params, "lead_time")),
+            "on_time_delivery_rate": self._extract_on_time_delivery_rate(**self._numbers(params, "on_time_delivery_rate")),
+            "order_accuracy_rate": self._extract_order_accuracy_rate(**self._numbers(params, "order_accuracy_rate")),
+            "inventory_days": self._extract_inventory_days(**self._numbers(params, "inventory_days")),
         }
         compliance_flags = {
             "incoterms": self._check_incoterms(text),
@@ -234,14 +235,12 @@ class SupplyChainBlockV2(DomainBlockV2):
             "trade_agreement": self._check_trade_agreement(text),
         }
         risk_scores = {
-            "delay_risk": self._score_delay_risk(text),
-            "compliance_risk": self._score_compliance_risk(text),
-            "cost_risk": self._score_cost_risk(text),
-            "security_risk": self._score_security_risk(text),
-            "supplier_risk": self._score_supplier_risk(text),
-            "overall_risk": self._compute_overall_risk(text),
+            category: self._sentences_with(category, text, RISK_KEYWORDS[category])
+            for category in RISK_KEYWORDS
         }
-        custom_rule_hits = _rk.check_custom_rules(text)
+        custom_rule_hits = check_custom_rules(text, params.get("custom_rules"))
+        for name in ("freight_cost_per_kg", "cubic_meter_rate", "duty_amount", "landed_cost"):
+            metrics[name]["currency"] = (params.get(name) or {}).get("currency") or params.get("currency")
 
         return {
             "document_type": "unknown",
@@ -252,7 +251,7 @@ class SupplyChainBlockV2(DomainBlockV2):
             "risk_scores": risk_scores,
             "custom_rule_hits": custom_rule_hits,
             "text": text,
-            "raw_text": text[:2000] if params.get("include_raw") else "",
+            "raw_text": text if params.get("include_raw") else "",
             "metadata": {
                 "extracted_at": self._timestamp(),
                 "entity_count": sum(len(v) for v in entities.values()),
@@ -394,7 +393,7 @@ class SupplyChainBlockV2(DomainBlockV2):
             value = self._safe_divide(total_freight, total_weight_kg) if (total_freight is not None and total_weight_kg is not None) else None
             if value is None:
                 return {"name": "freight_cost_per_kg", "value": None, "inputs": {}, "error": "Insufficient inputs"}
-            return {"name": "freight_cost_per_kg", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
+            return {"name": "freight_cost_per_kg", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self", "parts", "absent")}, "confidence": 0.85}
         except Exception as e:
             return {"name": "freight_cost_per_kg", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
 
@@ -404,7 +403,7 @@ class SupplyChainBlockV2(DomainBlockV2):
             value = self._safe_divide(total_freight, total_cbm) if (total_freight is not None and total_cbm is not None) else None
             if value is None:
                 return {"name": "cubic_meter_rate", "value": None, "inputs": {}, "error": "Insufficient inputs"}
-            return {"name": "cubic_meter_rate", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
+            return {"name": "cubic_meter_rate", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self", "parts", "absent")}, "confidence": 0.85}
         except Exception as e:
             return {"name": "cubic_meter_rate", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
 
@@ -414,17 +413,21 @@ class SupplyChainBlockV2(DomainBlockV2):
             value = (dutiable_value * duty_rate) if dutiable_value is not None and duty_rate is not None else None
             if value is None:
                 return {"name": "duty_amount", "value": None, "inputs": {}, "error": "Insufficient inputs"}
-            return {"name": "duty_amount", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
+            return {"name": "duty_amount", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self", "parts", "absent")}, "confidence": 0.85}
         except Exception as e:
             return {"name": "duty_amount", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
 
     def _extract_landed_cost(self, unit_cost=None, freight=None, insurance=None, duty=None, handling=None) -> Dict[str, Any]:
         """Calculate landed cost."""
         try:
-            value = (unit_cost + freight + insurance + duty + handling) if unit_cost is not None else None
+            parts = {"unit_cost": unit_cost, "freight": freight, "insurance": insurance, "duty": duty, "handling": handling}
+            absent = [name for name, part in parts.items() if part is None]
+            if unit_cost is not None and absent:
+                return {"name": "landed_cost", "value": None, "inputs": {}, "error": f"not given: {', '.join(absent)}; say 0 where there is none"}
+            value = sum(parts.values()) if unit_cost is not None else None
             if value is None:
                 return {"name": "landed_cost", "value": None, "inputs": {}, "error": "Insufficient inputs"}
-            return {"name": "landed_cost", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
+            return {"name": "landed_cost", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self", "parts", "absent")}, "confidence": 0.85}
         except Exception as e:
             return {"name": "landed_cost", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
 
@@ -434,7 +437,7 @@ class SupplyChainBlockV2(DomainBlockV2):
             value = self._days_between(order_date, delivery_date) if (order_date is not None and delivery_date is not None) else None
             if value is None:
                 return {"name": "lead_time", "value": None, "inputs": {}, "error": "Insufficient inputs"}
-            return {"name": "lead_time", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
+            return {"name": "lead_time", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self", "parts", "absent")}, "confidence": 0.85}
         except Exception as e:
             return {"name": "lead_time", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
 
@@ -444,7 +447,7 @@ class SupplyChainBlockV2(DomainBlockV2):
             value = self._safe_divide(on_time_deliveries, total_deliveries, scale=100) if (on_time_deliveries is not None and total_deliveries is not None) else None
             if value is None:
                 return {"name": "on_time_delivery_rate", "value": None, "inputs": {}, "error": "Insufficient inputs"}
-            return {"name": "on_time_delivery_rate", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
+            return {"name": "on_time_delivery_rate", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self", "parts", "absent")}, "confidence": 0.85}
         except Exception as e:
             return {"name": "on_time_delivery_rate", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
 
@@ -454,7 +457,7 @@ class SupplyChainBlockV2(DomainBlockV2):
             value = self._safe_divide(accurate_orders, total_orders, scale=100) if (accurate_orders is not None and total_orders is not None) else None
             if value is None:
                 return {"name": "order_accuracy_rate", "value": None, "inputs": {}, "error": "Insufficient inputs"}
-            return {"name": "order_accuracy_rate", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
+            return {"name": "order_accuracy_rate", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self", "parts", "absent")}, "confidence": 0.85}
         except Exception as e:
             return {"name": "order_accuracy_rate", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
 
@@ -464,7 +467,7 @@ class SupplyChainBlockV2(DomainBlockV2):
             value = self._safe_divide(inventory, daily_usage) if (inventory is not None and daily_usage is not None) else None
             if value is None:
                 return {"name": "inventory_days", "value": None, "inputs": {}, "error": "Insufficient inputs"}
-            return {"name": "inventory_days", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self")}, "confidence": 0.85}
+            return {"name": "inventory_days", "value": round(value, 2), "inputs": {k: v for k, v in locals().items() if k not in ("value", "self", "parts", "absent")}, "confidence": 0.85}
         except Exception as e:
             return {"name": "inventory_days", "value": None, "inputs": {}, "error": str(e), "error_kind": error_kind(e)}
 
@@ -472,145 +475,49 @@ class SupplyChainBlockV2(DomainBlockV2):
     # REGULATORY & COMPLIANCE CHECKING (private)
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _numbers(params: Dict, name: str) -> Dict[str, Any]:
+        """What was given for one figure, without its currency, which is put on the answer."""
+        given = params.get(name) or {}
+        if not isinstance(given, dict):
+            raise ValueError(f"{name} takes an object with its numbers")
+        return {key: value for key, value in given.items() if key != "currency"}
+
     def _check_incoterms(self, text: str) -> Dict[str, Any]:
-        """Check incoterms compliance."""
-        found = [kw for kw in COMPLIANCE_KEYWORDS["incoterms"] if kw in text.lower()]
-        return {
-            "regulation": "incoterms",
-            "detected": bool(found),
-            "keywords_found": found,
-            "confidence": round(min(1.0, len(found) / 3.0), 2) if found else 0.0,
-        }
+        return self._sentences_with("incoterms", text, COMPLIANCE_KEYWORDS["incoterms"])
 
     def _check_customs(self, text: str) -> Dict[str, Any]:
-        """Check customs compliance."""
-        found = [kw for kw in COMPLIANCE_KEYWORDS["customs"] if kw in text.lower()]
-        return {
-            "regulation": "customs",
-            "detected": bool(found),
-            "keywords_found": found,
-            "confidence": round(min(1.0, len(found) / 3.0), 2) if found else 0.0,
-        }
+        return self._sentences_with("customs", text, COMPLIANCE_KEYWORDS["customs"])
 
     def _check_sanctions(self, text: str) -> Dict[str, Any]:
-        """Check sanctions compliance."""
-        found = [kw for kw in COMPLIANCE_KEYWORDS["sanctions"] if kw in text.lower()]
-        return {
-            "regulation": "sanctions",
-            "detected": bool(found),
-            "keywords_found": found,
-            "confidence": round(min(1.0, len(found) / 3.0), 2) if found else 0.0,
-        }
+        return self._sentences_with("sanctions", text, COMPLIANCE_KEYWORDS["sanctions"])
 
     def _check_dangerous_goods(self, text: str) -> Dict[str, Any]:
-        """Check dangerous goods compliance."""
-        found = [kw for kw in COMPLIANCE_KEYWORDS["dangerous_goods"] if kw in text.lower()]
-        return {
-            "regulation": "dangerous_goods",
-            "detected": bool(found),
-            "keywords_found": found,
-            "confidence": round(min(1.0, len(found) / 3.0), 2) if found else 0.0,
-        }
+        return self._sentences_with("dangerous_goods", text, COMPLIANCE_KEYWORDS["dangerous_goods"])
 
     def _check_trade_agreement(self, text: str) -> Dict[str, Any]:
-        """Check trade agreement compliance."""
-        found = [kw for kw in COMPLIANCE_KEYWORDS["trade_agreement"] if kw in text.lower()]
-        return {
-            "regulation": "trade_agreement",
-            "detected": bool(found),
-            "keywords_found": found,
-            "confidence": round(min(1.0, len(found) / 3.0), 2) if found else 0.0,
-        }
-
-    # ------------------------------------------------------------------
-    # RISK SCORING (private)
-    # ------------------------------------------------------------------
-
-    def _score_delay_risk(self, text: str) -> RiskScore:
-        """Score delay risk."""
-        data = _rk.check_risk_keywords(text).get("delay_risk", {})
-        score = data.get("score", 0.0)
-        indicators = data.get("indicators", [])
-        level = "high" if score >= 0.7 else "medium" if score >= 0.4 else "low"
-        return RiskScore(
-            category="delay_risk",
-            score=round(score, 2),
-            level=level,
-            indicators=indicators[:5],
-            confidence=data.get("confidence", 0.0),
-        )
-
-    def _score_compliance_risk(self, text: str) -> RiskScore:
-        """Score compliance risk."""
-        data = _rk.check_risk_keywords(text).get("compliance_risk", {})
-        score = data.get("score", 0.0)
-        indicators = data.get("indicators", [])
-        level = "high" if score >= 0.7 else "medium" if score >= 0.4 else "low"
-        return RiskScore(
-            category="compliance_risk",
-            score=round(score, 2),
-            level=level,
-            indicators=indicators[:5],
-            confidence=data.get("confidence", 0.0),
-        )
-
-    def _score_cost_risk(self, text: str) -> RiskScore:
-        """Score cost risk."""
-        data = _rk.check_risk_keywords(text).get("cost_risk", {})
-        score = data.get("score", 0.0)
-        indicators = data.get("indicators", [])
-        level = "high" if score >= 0.7 else "medium" if score >= 0.4 else "low"
-        return RiskScore(
-            category="cost_risk",
-            score=round(score, 2),
-            level=level,
-            indicators=indicators[:5],
-            confidence=data.get("confidence", 0.0),
-        )
-
-    def _score_security_risk(self, text: str) -> RiskScore:
-        """Score security risk."""
-        data = _rk.check_risk_keywords(text).get("security_risk", {})
-        score = data.get("score", 0.0)
-        indicators = data.get("indicators", [])
-        level = "high" if score >= 0.7 else "medium" if score >= 0.4 else "low"
-        return RiskScore(
-            category="security_risk",
-            score=round(score, 2),
-            level=level,
-            indicators=indicators[:5],
-            confidence=data.get("confidence", 0.0),
-        )
-
-    def _score_supplier_risk(self, text: str) -> RiskScore:
-        """Score supplier risk."""
-        data = _rk.check_risk_keywords(text).get("supplier_risk", {})
-        score = data.get("score", 0.0)
-        indicators = data.get("indicators", [])
-        level = "high" if score >= 0.7 else "medium" if score >= 0.4 else "low"
-        return RiskScore(
-            category="supplier_risk",
-            score=round(score, 2),
-            level=level,
-            indicators=indicators[:5],
-            confidence=data.get("confidence", 0.0),
-        )
+        return self._sentences_with("trade_agreement", text, COMPLIANCE_KEYWORDS["trade_agreement"])
 
     # ------------------------------------------------------------------
     # HELPERS
     # ------------------------------------------------------------------
 
-    def _compute_overall_risk(self, text: str) -> RiskScore:
-        """Compute overall risk from individual risk scores."""
-        risks = _rk.check_risk_keywords(text)
-        total = sum(r.get("score", 0.0) for r in risks.values())
-        count = len(risks) or 1
-        score = total / count
-        level = "high" if score >= 0.7 else "medium" if score >= 0.4 else "low"
-        return RiskScore(
-            category="overall_risk",
-            score=round(score, 2),
-            level=level,
-            indicators=[],
-            confidence=round(min(1.0, score + 0.1), 2),
-        )
+    @staticmethod
+    def _sentences_with(subject: str, text: str, words: List[str]) -> Dict[str, Any]:
+        """The sentences in which words of a subject stand. "No sanctions apply" is one of them: the reader judges, not this list."""
+        found, sentences = [], []
+        for sentence in re.split(r"(?<=[.!?;])\s+|\n+", text):
+            here = [w for w in words if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", sentence, re.IGNORECASE)]
+            if here:
+                sentences.append(sentence.strip())
+                found += [w for w in here if w not in found]
+        return {"subject": subject, "words_found": found, "sentences": sentences, "judged": False}
+
+    def _deduplicate_entities(self, items: List[Dict]) -> List[Dict]:
+        """Each value once, and every one of them: nothing is cut off."""
+        seen: Dict[str, Dict] = {}
+        for item in items:
+            key = str(item.get("value", "")).strip().lower()
+            if key:
+                seen.setdefault(key, item)
+        return list(seen.values())

@@ -199,3 +199,154 @@ def test_a_model_is_copied_only_where_the_product_says_and_over_nothing(folder, 
 def test_a_move_that_names_no_element_is_refused(tmp_path):
     refused("model_clone", "element", action="write_change_set", proposals=[{"clash_id": "x", "move_vector_mm": [1, 0, 0]}], out_path=str(tmp_path / "c.json"))
     assert not (tmp_path / "c.json").exists()
+
+
+# -- agency_commission_engine --------------------------------------------------
+
+SALE = {"product_type": "life_fyc", "premium": 1000, "issue_date": "2026-01-15"}
+
+
+def test_the_product_s_rate_is_paid_and_no_other():
+    assert run("agency_commission_engine", input=SALE, commission_rate="10%")["base_commission"]["amount"] == 100.0
+    refused("agency_commission_engine", "rate", input={**SALE, "commission_rate": 0.9}, commission_rate=0.1)
+    refused("agency_commission_engine", "base_rate", input={**SALE, "base_rate": 0.9}, commission_rate=0.1)
+    refused("agency_commission_engine", "two ways", input=SALE, commission_rate=2)
+
+
+def test_a_rate_nobody_gave_is_asked_for_and_a_currency_is_not_made_up(monkeypatch, tmp_path):
+    refused("agency_commission_engine", "platinum", input={**SALE, "agent_level": "platinum"})
+    refused("agency_commission_engine", "agent_level", input=SALE)
+    refused("agency_commission_engine", "chief", input={**SALE, "agent_level": "senior", "hierarchy": [{"agent_id": "a", "level": "chief"}]})
+    said = run("agency_commission_engine", input={**SALE, "agent_level": "senior"})
+    assert said["currency"] is None and "built-in" in said["base_commission"]["rate_from"]
+    assert run("agency_commission_engine", input={**SALE, "agent_level": "senior", "currency": "aed"})["currency"] == "AED"
+    monkeypatch.setenv("AGENCY_COMMISSION_FORMULAS_PATH", str(tmp_path / "mine.json"))
+    refused("agency_commission_engine", "mine.json", input={**SALE, "agent_level": "senior"})
+
+
+# -- loyalty_referrals ---------------------------------------------------------
+
+def test_a_credit_is_there_at_the_next_call_and_two_currencies_are_not_added():
+    said = {"action": "issue_credit", "reason": "gift", "step": 1}
+    run("loyalty_referrals", input={"user_id": "u1", "amount": 50}, currency="USD", **said)
+    assert run("loyalty_referrals", user_id="u1", action="balance")["balance"] == "50.00"
+    assert in_another_program("loyalty_referrals", user_id="u1", action="balance")["currency"] == "USD"
+    run("loyalty_referrals", input={"user_id": "u1", "amount": 50}, currency="AED", **said)
+    both = run("loyalty_referrals", user_id="u1", action="balance")
+    assert both["balance"] is None and both["balances"] == {"AED": "50.00", "USD": "50.00"}
+    refused("loyalty_referrals", "insufficient_balance", user_id="u1", action="redeem", amount=60, currency="USD")
+
+
+def test_a_request_grants_no_credit_of_its_own():
+    refused("loyalty_referrals", input={"action": "issue_credit", "user_id": "u2", "amount": 999, "reason": "x"}, action="balance", user_id="u1")
+    friend = {"referral_key": "k", "referrer_id": "u1", "referee_id": "u2"}
+    refused("loyalty_referrals", "referrer_reward", input=friend, action="referral", currency="USD")
+    refused("loyalty_referrals", "referrer_reward", input={**friend, "referrer_reward": 999}, action="referral", currency="USD", referee_reward=1)
+    assert run("loyalty_referrals", input=friend, action="referral", currency="USD", referrer_reward=3, referee_reward=1)["referrer_reward"] == "3.00"
+    refused("loyalty_referrals", "already_used", input=friend, action="referral", currency="USD", referrer_reward=3, referee_reward=1)
+
+
+# -- supply_chain_v2 -----------------------------------------------------------
+
+def test_every_container_is_read_and_rules_stay_with_their_caller():
+    text = "Bill of lading. " + " ".join(f"ABCU{n:07d}" for n in range(80)) + ". No sanctions apply to this cargo."
+    rule = [{"id": "mine", "type": "keyword", "pattern": "cargo"}]
+    first = run("supply_chain_v2", input={"text": text, "custom_rules": rule})
+    assert len(first["entities"]["container_numbers"]) == 80 and first["custom_rule_hits"]
+    second = run("supply_chain_v2", input={"text": text})
+    assert second["custom_rule_hits"] == []
+    assert second["compliance_flags"]["sanctions"]["sentences"] == ["No sanctions apply to this cargo."] and "detected" not in second["compliance_flags"]["sanctions"]
+
+
+def test_a_landed_cost_keeps_its_currency_and_needs_every_part():
+    parts = {"unit_cost": 10, "freight": 2, "insurance": 1, "duty": 0, "handling": 0}
+    said = run("supply_chain_v2", input={"text": "invoice"}, landed_cost={**parts, "currency": "AED"})["metrics"]["landed_cost"]
+    assert (said["value"], said["currency"]) == (13, "AED")
+    said = run("supply_chain_v2", input={"text": "invoice", "landed_cost": {"unit_cost": 10}})["metrics"]["landed_cost"]
+    assert said["value"] is None and "freight" in said["error"] and said["currency"] is None
+
+
+# -- translate -----------------------------------------------------------------
+
+@pytest.fixture
+def service(monkeypatch):
+    import types
+
+    there = types.ModuleType("deep_translator")
+    there.sent, there.targets = [], []
+
+    class GoogleTranslator:
+        def __init__(self, source=None, target=None):
+            there.targets.append(target)
+
+        def translate(self, text):
+            there.sent.append(text)
+            return "" if "NOTHING" in text else text.upper()
+
+    there.GoogleTranslator, there.single_detection = GoogleTranslator, lambda text, api_key=None: "en"
+    monkeypatch.setitem(sys.modules, "deep_translator", there)
+    return there
+
+
+def test_a_long_text_is_translated_whole(service):
+    text = "one two three. " * 467 + "the end"
+    said = run("translate", input={"text": text, "target": "arabic"})
+    assert said["translated"] == text.upper() and service.targets == ["ar"] and max(map(len, service.sent)) <= 5000
+    unbroken = "x" * 12000
+    assert run("translate", input=unbroken, target="fr")["translated"] == unbroken.upper()
+
+
+def test_a_translation_with_a_part_missing_is_refused(service):
+    refused("translate", "part", input="a " * 3000 + "NOTHING", target="fr")
+    refused("translate", "target", input={"text": "hi", "target_language": "de"}, target="fr")
+
+
+# -- ocr_v2 --------------------------------------------------------------------
+
+@pytest.fixture
+def reader(monkeypatch):
+    import types
+
+    from PIL import Image
+
+    there = types.ModuleType("easyocr")
+
+    class Reader:
+        def __init__(self, languages, gpu=False):
+            pass
+
+        def readtext(self, path):
+            with Image.open(path) as img:
+                return [(None, f"shade {img.convert('L').getpixel((2, 2))}", 0.9)]
+
+    there.Reader = Reader
+    monkeypatch.setitem(sys.modules, "easyocr", there)
+
+
+def picture(path, *shades):
+    from PIL import Image
+
+    pages = [Image.new("L", (40, 40), s) for s in shades]
+    pages[0].save(path, **({"save_all": True, "append_images": pages[1:]} if len(pages) > 1 else {}))
+    return str(path)
+
+
+def text_of(answer):
+    return (answer.get("result") if isinstance(answer.get("result"), dict) else answer)
+
+
+def test_every_page_of_an_image_is_read(reader, tmp_path):
+    said = text_of(run("ocr_v2", file_path=picture(tmp_path / "three.tiff", 10, 120, 250), preprocess=False))
+    assert said["text"].splitlines() == ["shade 10", "shade 120", "shade 250"] and said["metadata"]["pages"] == 3
+
+
+def test_the_product_s_picture_is_read_and_none_outside_its_folder(reader, folder, tmp_path):
+    mine, other = picture(folder / "a.png", 10), picture(tmp_path / "b.png", 200)
+    refused("ocr_v2", input={"path": other}, file_path=mine)
+    refused("ocr_v2", "outside", input={"file_path": other})
+    assert text_of(run("ocr_v2", input={"file_path": "a.png"}, preprocess=False))["text"] == "shade 10"
+    noise = folder / "half.jpg"
+    from PIL import Image
+    Image.effect_noise((300, 300), 90).save(noise)
+    noise.write_bytes(noise.read_bytes()[:9000])
+    refused("ocr_v2", "whole", input={"file_path": "half.jpg"}, preprocess=False)

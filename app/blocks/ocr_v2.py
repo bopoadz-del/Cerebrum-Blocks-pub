@@ -6,8 +6,10 @@ This is the v2 implementation using the TypedBlock system with schema validation
 import os
 import io
 import tempfile
+from pathlib import Path
 from typing import Any, Dict
 
+from app.core.one_call import one_call
 from app.core.typed_block import TypedBlock
 from app.core.schema_registry import TextContent
 
@@ -17,7 +19,10 @@ class OCRBlockV2(TypedBlock):
     
     name = "ocr_v2"
     version = "2.0"
-    description = "Extract text from images using OCR with typed output"
+    description = (
+        "Reads the text of an image, every page of it, with the EasyOCR reader. A file that cannot be read whole is an error. A file named beside the input "
+        "is the product's and a request cannot change it; one named only in the request must lie under DATA_DIR. Coloured markup is looked for on the first page only."
+    )
     layer = 3
     tags = ["domain", "vision", "ocr", "documents", "v2"]
     requires = []
@@ -71,11 +76,20 @@ class OCRBlockV2(TypedBlock):
     
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Extract text from image and return TextContent format"""
-        params = params or {}
-        
-        image_path = self._get_image_path(input_data)
-        if not image_path:
+        beside = params or {}
+        if isinstance(input_data, str):
+            input_data = {"file_path": input_data}
+        # Four names of one field: a file the product named under one is not changed under another.
+        params = one_call(input_data, beside, same=(self.FILE,))
+
+        image_path = params.get("file_path")
+        if not image_path or not isinstance(image_path, str):
             return self._error_response("No image provided")
+        if not image_path.startswith(("http://", "https://")) and not any(beside.get(name) for name in self.FILE):
+            root = Path(os.getenv("DATA_DIR") or "./data").resolve()
+            image_path = str((root / image_path).resolve())
+            if not Path(image_path).is_relative_to(root):
+                return self._error_response("the file is named only in the input and lies outside the folder of the product (DATA_DIR)")
 
         if image_path.startswith("http://") or image_path.startswith("https://"):
             import httpx, tempfile
@@ -97,7 +111,7 @@ class OCRBlockV2(TypedBlock):
                 return self._error_response(f"Download failed: {str(e)}")
 
         if not os.path.exists(image_path):
-            return self._error_response(f"File not found: {image_path}")
+            return self._error_response(f"File not found: {os.path.basename(image_path)}")
 
         # Decrypt-to-temp if the stored file is encrypted at rest. EasyOCR / PIL
         # need a real file on disk. No-op for plaintext / legacy files.
@@ -107,6 +121,10 @@ class OCRBlockV2(TypedBlock):
 
     async def _process_image(self, image_path: str, params: Dict) -> Dict:
         """Run OCR on a plaintext image path (post-decryption)."""
+        try:
+            pages = self._pages(image_path)
+        except Exception as e:
+            return self._error_response(f"the image cannot be read whole: {e}")
         preprocess = params.get("preprocess", self.config.get("preprocess", True))
         languages = params.get("languages", self.config.get("languages", ["en"]))
 
@@ -117,13 +135,14 @@ class OCRBlockV2(TypedBlock):
 
         # Preprocess image if enabled
         if preprocess:
-            image_path = self._preprocess_image(image_path)
-        
+            pages = [self._preprocess_image(page) for page in pages]
+
         # Try EasyOCR (pure Python, no system deps)
         try:
             import easyocr
             reader = easyocr.Reader(languages, gpu=False)
-            results = reader.readtext(image_path)
+            per_page = [reader.readtext(page) for page in pages]
+            results = [line for page in per_page for line in page]
             
             if not results:
                 return {
@@ -134,6 +153,7 @@ class OCRBlockV2(TypedBlock):
                     "markup": markup,
                     "metadata": {
                         "message": "No text detected",
+                        "pages": len(pages),
                         "word_count": 0,
                         "engine": "easyocr",
                         "preprocessed": preprocess,
@@ -157,6 +177,8 @@ class OCRBlockV2(TypedBlock):
                 "markup": markup,
                 "metadata": {
                     "word_count": len(full_text.split()),
+                    "pages": len(pages),
+                    "pages_without_text": [n for n, page in enumerate(per_page, 1) if not page],
                     "engine": "easyocr",
                     "preprocessed": preprocess,
                     "has_markup": markup["has_markup"],
@@ -170,17 +192,26 @@ class OCRBlockV2(TypedBlock):
         except Exception as e:
             return self._error_response(f"OCR failed: {str(e)}")
     
-    def _get_image_path(self, input_data: Any) -> str:
-        """Extract image path from input"""
-        if isinstance(input_data, str):
-            return input_data
-        elif isinstance(input_data, dict):
-            return (input_data.get("file_path") or 
-                    input_data.get("path") or 
-                    input_data.get("url") or 
-                    input_data.get("image_path"))
-        return None
-    
+    FILE = ("file_path", "path", "url", "image_path")
+
+    def _pages(self, image_path: str) -> list:
+        """Every page of the image as its own file. A file that ends too early raises here."""
+        from PIL import Image
+
+        with Image.open(image_path) as img:
+            count = getattr(img, "n_frames", 1)
+            if count == 1:
+                img.load()
+                return [image_path]
+            pages = []
+            for n in range(count):
+                img.seek(n)
+                fd, page = tempfile.mkstemp(suffix="_page.png")
+                os.close(fd)
+                img.convert("RGB").save(page, "PNG")
+                pages.append(page)
+            return pages
+
     def _detect_markup(self, file_path: str) -> Dict:
         """Detect coloured markup / redlines on the input (Roadmap V2 · Epic 5).
 
@@ -266,6 +297,8 @@ class OCRBlockV2(TypedBlock):
     def _error_response(self, message: str) -> Dict:
         """Return standardized error response"""
         return {
+            "status": "error",
+            "error": message,
             "text": "",
             "source": "ocr",
             "confidence": 0,
