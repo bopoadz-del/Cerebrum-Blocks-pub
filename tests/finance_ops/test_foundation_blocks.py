@@ -1,4 +1,4 @@
-"""Foundation tests for the FinanceOps Store kit."""
+"""Foundation tests of the finance blocks."""
 
 import pytest
 

@@ -97,6 +97,13 @@ def test_bank_against_ledger_and_company_against_company_are_the_same_compare():
     assert [d["difference"] for d in out["different"]["shown"]] == ["20.00"]
 
 
+def test_lines_without_a_reference_are_compared_by_day_and_amount():
+    book = [{"date": "2026-07-03", "entity_id": "E1", "currency": "AED", "amount": 100}, {"date": "2026-07-03", "entity_id": "E1", "currency": "AED", "amount": 40}]
+    bank = [{"date": "2026-07-03", "entity_id": "E1", "currency": "AED", "amount": "-100.00"}, {"date": "2026-07-03", "entity_id": "E1", "currency": "AED", "amount": "-40.50"}]
+    out = run("compare", left=book, right=bank, group_by=["date", "amount"], turn_sign="right")
+    assert (out["matched"]["count"], out["only_left"]["shown"][0]["left"], out["only_right"]["shown"][0]["right"]) == (1, "40.00", "40.50")
+
+
 def test_what_cannot_be_compared_is_refused_and_nothing_is_counted_as_zero():
     one = [rec("1", 1)]
     assert "nothing was compared" in refused("compare", left=[], right=[], group_by=["account_id"])
@@ -105,7 +112,8 @@ def test_what_cannot_be_compared_is_refused_and_nothing_is_counted_as_zero():
     assert "group_by" in refused("compare", left=one, right=one)
     assert "entity_id" in refused("compare", left=[{"currency": "AED", "amount": 1, "period": "2026-07"}], right=[{"currency": "AED", "amount": 1, "period": "2026-07"}], group_by=[])
     assert "holds version 1, 2" in refused("compare", left=one, right=[rec("1", 1, version=1), rec("1", 1, version=2)], group_by=["account_id"])
-    assert "tolerance" in refused("compare", left=one, right=one, group_by=[], tolerance=-1)
+    for wrong in (-1, "abc", {"AED": 1, "USD": -1}, {"XYZ": 1}):
+        assert "tolerance" in refused("compare", left=one, right=one, group_by=[], tolerance=wrong)
     assert "no field 'tolerence'" in refused("compare", left=one, right=one, group_by=[], tolerence=5)
     out = run("compare", left=one, right=[], group_by=["account_id"])
     assert out["agrees"] is False and out["only_left"]["count"] == 1

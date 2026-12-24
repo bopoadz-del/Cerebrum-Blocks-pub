@@ -365,8 +365,8 @@ class MoneyRecordsBlock(UniversalBlock):
                 if headings is None:
                     headings, notes = self._headings(list(cells))
                     continue
-                unsaved = [i for i, (value, formula) in enumerate(zip(cells, formulas)) if value is None and isinstance(formula, str) and formula.startswith("=")]
-                line = self._line(number, headings, [formulas[i] if i in unsaved else value for i, value in enumerate(cells)])
+                unsaved = [i for i, (value, formula) in enumerate(zip(cells, formulas)) if value is None and formula is not None]
+                line = self._line(number, headings, [str(getattr(formulas[i], "text", formulas[i])) if i in unsaved else value for i, value in enumerate(cells)])
                 if line:
                     if unsaved:
                         line["faults"].append(f"{len(unsaved)} of its cells hold a formula whose result is not saved in the file; open it in a sheet program and save it")

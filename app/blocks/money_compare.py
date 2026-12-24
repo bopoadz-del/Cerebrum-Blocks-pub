@@ -204,7 +204,7 @@ class MoneyCompareBlock(UniversalBlock):
                     value = of(record, field)
                     if field == "period" and nothing(value) and not nothing(of(record, "date")):
                         value = date_of(of(record, "date"))[:7]
-                    key[field] = None if nothing(value) else code if field == "currency" else period_of(value) if field == "period" else (
+                    key[field] = None if nothing(value) else written(amount) if field == "amount" else code if field == "currency" else period_of(value) if field == "period" else (
                         date_of(value, field) if field == "date" else text_of(value, field))
                 for name, found in tellings.items():
                     if not nothing(of(record, name)):
@@ -230,8 +230,8 @@ class MoneyCompareBlock(UniversalBlock):
         limits = []
         said = f.get("tolerance")
         if isinstance(said, Mapping):
-            by_code = {currency_of(k, "the currency of tolerance"): v for k, v in said.items()}
-            limits.append(number_of(by_code.get(code, 0), "tolerance"))
+            by_code = {currency_of(k, "the currency of tolerance"): number_of(v, "tolerance") for k, v in said.items()}
+            limits += [by_code.get(code, Decimal(0)), *(v for v in by_code.values() if v < 0)]
         elif said is not None:
             limits.append(number_of(said, "tolerance"))
         if f.get("tolerance_percent") is not None:
