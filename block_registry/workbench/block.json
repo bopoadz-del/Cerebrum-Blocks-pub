@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Bounded coding-agent workbench: a brief plus mutable paths, a Kimi CLI run, unified diff, and deterministic safety gates on changed files. The agent edits only the declared paths; gates refuse unsafe changes.",
+  "description": "Invokes the Kimi CLI with a brief, captures edits inside mutable_paths, and returns a diff plus validation gate report. The paths must lie under the folder the product opens to requests (LOCAL_DRIVE_ROOT or DATA_DIR), and paths and time limit said beside the input hold over the request. The tool gets a folder that holds only those paths, but it runs as this server's user: it is no jail.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "342b854184c4f0e589d27a02b73b15c889ae1f2b9485c42ea7a9e77341df82c4",
@@ -17,13 +17,26 @@
     },
     {
       "default": "run",
-      "description": "Action",
+      "description": "What the block does; one of: run",
       "name": "action",
       "options": [
         "run"
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Files or folders the tool may change, under the folder the product opens to requests",
+      "name": "mutable_paths",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "default": 300,
+      "description": "Seconds the tool may run; at most the product's limit",
+      "name": "timeout_seconds",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -67,6 +80,31 @@
     "code"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "run"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Mutable Paths",
+      "name": "mutable_paths",
+      "widget": "json"
+    },
+    {
+      "label": "Timeout Seconds",
+      "name": "timeout_seconds",
+      "widget": "number"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

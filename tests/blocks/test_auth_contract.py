@@ -58,7 +58,8 @@ def test_created_key_validates_and_reports_usage_standalone(standalone):
     assert usage["result"]["remaining"] == usage["result"]["limit"] - 2
 
     listed = _exec(block, {"owner": "team"}, action="list_keys")["result"]
-    assert [k["key"] for k in listed["keys"]] == [key]
+    # The key is shown once: a list names it by its digest and its first letters.
+    assert [k["preview"] for k in listed["keys"]] == [key[:8] + "..."] and key not in str(listed)
 
 
 @pytest.mark.parametrize(

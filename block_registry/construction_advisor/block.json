@@ -1,12 +1,48 @@
 {
   "acceptance": [],
-  "description": "Natural-language access to the construction knowledge base.",
+  "description": "Answer construction-engineering questions from the curated knowledge base (buildings/concrete/roads-earthworks-geotech/procurement), returning cited rules with provenance + credibility tier + warnings. Values for a formula are numbers in the units the rule names; a text among them is refused, never read as a formula.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "d8dae2564265766855bd96d06b439a4c6b726982255a05199ae887c144f37f18",
     "block.py": "3793e4b84eba79b79b41df51c8a3eb22c2e50fdc00c0cdcc4231d7b100a1c20c"
   },
   "id": "construction_advisor",
+  "inputs": [
+    {
+      "description": "A question, or an object with 'query' and optionally 'values'",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "What the block does; one of: validate_transition",
+      "name": "action",
+      "options": [
+        "validate_transition"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Numbers for the variables of the formula found, in the units its rule names",
+      "name": "values",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "default": 5,
+      "description": "How many rules come back; the answer says how many matched",
+      "name": "top_k",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Only the rules of this domain",
+      "name": "domain",
+      "required": false,
+      "type": "string"
+    }
+  ],
   "name": "Construction Advisor",
   "never": [],
   "permissions": {
@@ -26,8 +62,39 @@
       "scope": "local"
     }
   ],
+  "requires": [],
   "signature": "k9M6tHLJ6pOrmjK0tyRK7J1BQAMyiPVQU/SDnx/EqnwCBsMIdhdsKvZW5uHO1dB6kGe3ge2rpodCNm3hNXSrDQ==",
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "validate_transition"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Values",
+      "name": "values",
+      "widget": "json"
+    },
+    {
+      "label": "Top K",
+      "name": "top_k",
+      "widget": "number"
+    },
+    {
+      "label": "Domain",
+      "name": "domain",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

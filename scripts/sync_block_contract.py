@@ -209,7 +209,7 @@ def scan_module(source: str) -> Dict[str, Any]:
             top = node.module.split(".")[0]
             if top in NETWORK_MODULES or node.module in NETWORK_DOTTED:
                 facts["network"] = True
-            if top in FILESYSTEM_MODULES:
+            if top in FILESYSTEM_MODULES or node.module == "app.core.kept":
                 facts["filesystem"] = True
             if node.module == "app.core.url_guard":
                 facts["network"] = True
@@ -484,6 +484,8 @@ def derive(block_id: str, manifest: Dict[str, Any]) -> Dict[str, Any]:
     cls = _load_class(block_id)
     source, _ = _module_source(cls)
     facts = scan_module(source)
+    if "app.core.circuits" in source:  # which blocks are failing is kept in a file
+        facts["filesystem"] = True
     old_inputs = {i.get("name"): i for i in manifest.get("inputs") or [] if isinstance(i, dict)}
     old_outputs_raw = manifest.get("outputs") or []
     if isinstance(old_outputs_raw, dict):
@@ -612,6 +614,7 @@ def derive(block_id: str, manifest: Dict[str, Any]) -> Dict[str, Any]:
     requires = list(getattr(cls, "requires", []) or [])
     permissions = dict(manifest.get("permissions") or {})
     permissions["network"] = bool(facts["network"])
+    # ``keeps``: the shared base writes the block's records to its file.
     permissions["filesystem"] = bool(facts["filesystem"] or getattr(cls, "keeps", ()))
     permissions["blocks"] = sorted(set(requires) | facts["resolved"])
     permissions.setdefault("imports", [])

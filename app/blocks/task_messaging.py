@@ -7,7 +7,7 @@ disputes (deterministic digests, no timestamps invented). Not an LLM block:
 this is message-thread state and rules; the existing `chat` block owns
 generative conversation and is untouched.
 
-Pure Python: no network, no filesystem. Messages are refused unless the
+Pure Python, no network; the threads are kept under DATA_DIR. Messages are refused unless the
 sender is a participant; blocklisted terms are refused in strict mode and
 flagged otherwise.
 """
@@ -34,8 +34,14 @@ class TaskMessagingBlock(UniversalBlock):
         "Deterministic task-scoped message threads: thread creation, "
         "participant-gated sends, moderation flags, after-cursor listing, "
         "and dispute-ready evidence bundles. Not an LLM block; generative "
-        "conversation stays with the `chat` block."
+        "conversation stays with the `chat` block. Threads are kept under DATA_DIR. "
+        "Who sends or reads is what the product says beside the input: with a "
+        "'reader' a thread opens only to its participants, without one to every "
+        "caller. A flag names the listed word that was found, not a judgement."
     )
+    keeps = ("threads",)
+    one_call = True
+    call_config_keys = ("blocklist", "strict_moderation", "max_message_length")
     layer = 3
     tags = ["domain", "marketplace", "task", "messaging", "deterministic"]
     requires: List[str] = []
@@ -92,6 +98,12 @@ class TaskMessagingBlock(UniversalBlock):
                 return key
         return None
 
+    @staticmethod
+    def _closed_to(thread: Dict[str, Any], data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        if data.get("reader") is not None and data["reader"] not in thread["participants"]:
+            return {"status": "error", "error": "reader_not_participant"}
+        return None
+
     def _check_moderation(self, text: str) -> List[str]:
         blocklist = self.config.get("blocklist") or DEFAULT_BLOCKLIST
         lowered = text.lower()
@@ -107,6 +119,8 @@ class TaskMessagingBlock(UniversalBlock):
             return {"status": "error", "error": "participants: at least two required"}
         thread_id = data.get("thread_id") or f"thread:{data['task_id']}"
         existing = self.threads.get(thread_id)
+        if existing is not None and (existing["task_id"], set(existing["participants"])) != (data["task_id"], set(participants)):
+            return {"status": "error", "error": "thread_exists with another task or other participants", "thread_id": thread_id}
         if existing is not None:
             return {**existing["public"], "idempotent": True}
         record = {
@@ -174,6 +188,8 @@ class TaskMessagingBlock(UniversalBlock):
         thread = self.threads.get(data["thread_id"])
         if thread is None:
             return {"status": "error", "error": "thread_not_found", "thread_id": data["thread_id"]}
+        if problem := self._closed_to(thread, data):
+            return problem
         messages = thread["messages"]
         after = data.get("after")
         if after is not None:
@@ -188,13 +204,17 @@ class TaskMessagingBlock(UniversalBlock):
                 limit = int(limit)
             except (TypeError, ValueError):
                 return {"status": "error", "error": "limit: must be an integer"}
-            messages = messages[:limit]
+            if limit < 1:
+                return {"status": "error", "error": "limit: must be above 0"}
+        waiting = len(messages)
+        messages = messages[:limit]
         return {
             "status": "success",
             "operation": "list",
             "thread_id": data["thread_id"],
             "messages": messages,
             "count": len(messages),
+            "left_out": waiting - len(messages),
             "next_after": messages[-1]["seq"] if messages else None,
         }
 
@@ -205,6 +225,8 @@ class TaskMessagingBlock(UniversalBlock):
         thread = self.threads.get(data["thread_id"])
         if thread is None:
             return {"status": "error", "error": "thread_not_found", "thread_id": data["thread_id"]}
+        if problem := self._closed_to(thread, data):
+            return problem
         bundle = {
             "thread_id": data["thread_id"],
             "task_id": thread["task_id"],
@@ -230,6 +252,8 @@ class TaskMessagingBlock(UniversalBlock):
         thread = self.threads.get(data["thread_id"])
         if thread is None:
             return {"status": "error", "error": "thread_not_found", "thread_id": data["thread_id"]}
+        if problem := self._closed_to(thread, data):
+            return problem
         return {
             "status": "success",
             "operation": "status",

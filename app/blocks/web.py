@@ -19,6 +19,7 @@ _HEADERS = {
 }
 _TIMEOUT = 15.0
 _MAX_TEXT = 20_000
+_MAX_LINKS = 50
 
 
 def _clean_text(soup: BeautifulSoup) -> str:
@@ -26,7 +27,16 @@ def _clean_text(soup: BeautifulSoup) -> str:
         tag.decompose()
     text = soup.get_text(separator="\n")
     lines = [l.strip() for l in text.splitlines() if l.strip()]
-    return "\n".join(lines)[:_MAX_TEXT]
+    return "\n".join(lines)
+
+
+def _shown(text: str, links: list) -> Dict[str, Any]:
+    """The first part of a long page, with how long the whole is."""
+    out: Dict[str, Any] = {"text": text[:_MAX_TEXT], "links": links[:_MAX_LINKS],
+                           "text_length": len(text), "links_total": len(links)}
+    missing = [f"{len(text) - _MAX_TEXT} of {len(text)} characters"] if len(text) > _MAX_TEXT else []
+    missing += [f"{len(links) - _MAX_LINKS} of {len(links)} links"] if len(links) > _MAX_LINKS else []
+    return {**out, "truncated": bool(missing), **({"left_out": " and ".join(missing)} if missing else {})}
 
 
 def _extract_links(soup: BeautifulSoup, base_url: str) -> list:
@@ -37,8 +47,6 @@ def _extract_links(soup: BeautifulSoup, base_url: str) -> list:
         if href.startswith("http") and href not in seen:
             seen.add(href)
             links.append({"text": a.get_text(strip=True)[:100], "url": href})
-        if len(links) >= 50:
-            break
     return links
 
 
@@ -52,7 +60,11 @@ class WebBlock(UniversalBlock):
 
     name = "web"
     version = "2.0"
-    description = "Fetch and extract content from any URL"
+    description = (
+        "Fetch a public web page and extract its text and links: at most 20,000 characters and 50 links, and the answer "
+        "says how many there were. A file that is no text is named with its size, not read"
+    )
+    one_call = True
     layer = 3
     tags = ["domain", "web", "scraping"]
     requires = []
@@ -130,6 +142,10 @@ class WebBlock(UniversalBlock):
                 resp.raise_for_status()
                 content_type = resp.headers.get("content-type", "")
 
+                kind = content_type.split(";")[0].strip().lower()
+                if kind != "text/html" and (kind.startswith("text/") or kind.endswith(("json", "/xml", "+xml"))) and kind != "application/xhtml+xml":
+                    return {"status": "success", "url": str(resp.url), "content_type": content_type, "title": "",
+                            "status_code": resp.status_code, **_shown(resp.text, [])}
                 if "text/html" not in content_type and "application/xhtml" not in content_type:
                     return {
                         "status": "success",
@@ -138,6 +154,7 @@ class WebBlock(UniversalBlock):
                         "text": f"[Binary content — {len(resp.content)} bytes]",
                         "title": "",
                         "links": [],
+                        "not_read": "the content is no text and was not read",
                     }
 
                 soup = BeautifulSoup(resp.text, "html.parser")
@@ -145,11 +162,12 @@ class WebBlock(UniversalBlock):
                 description = _meta(soup, "description")
 
                 if operation == "extract_links":
+                    shown = _shown("", _extract_links(soup, str(resp.url)))
                     return {
                         "status": "success",
                         "url": str(resp.url),
                         "title": title,
-                        "links": _extract_links(soup, str(resp.url)),
+                        **{k: v for k, v in shown.items() if k not in ("text", "text_length")},
                     }
 
                 text = _clean_text(soup)
@@ -160,8 +178,7 @@ class WebBlock(UniversalBlock):
                     "url": str(resp.url),
                     "title": title,
                     "description": description,
-                    "text": text,
-                    "links": links,
+                    **_shown(text, links),
                     "word_count": len(text.split()),
                     "status_code": resp.status_code,
                 }

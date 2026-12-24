@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Governance layer between block-to-block calls",
+  "description": "Calls one block for another under a rate limit and a circuit breaker. What the product says beside the input (target, source, fallbacks) holds: a request does not change it and adds no target. Failures in a row are counted for later calls and other processes under DATA_DIR. The rate is counted per source and target, so the product should name the source. Blocks that run code or call other blocks are never reached from here. A heavy block is queued only where a worker runs; otherwise it is called at once and the answer says so.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ea23fc59a9a641e59f86a9495943587369dbe5bfd477b5373a52e7d14ddb437e",
@@ -60,7 +60,7 @@
       "queue",
       "rate_limiter"
     ],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -77,6 +77,10 @@
     {
       "kind": "queue",
       "scope": "jobs"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
@@ -120,6 +124,10 @@
     {
       "kind": "memory",
       "scope": "cache"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

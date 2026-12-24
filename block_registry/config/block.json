@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "A small store of settings per block: built-in defaults, and what is set over them, kept under DATA_DIR. Other blocks do not read it by themselves: the product passes the values on. A value is stored as it is given, so it is no place for a secret",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "b47ad17cb21f402200a67a82609c59b18fe01f52f975160c205d9b0e2b874b2f",
@@ -56,7 +56,7 @@
     "blocks": [
       "hal"
     ],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -77,6 +77,10 @@
     {
       "kind": "llm",
       "scope": "provider"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
@@ -110,6 +114,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

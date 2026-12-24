@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Real estate domain analysis: cap rate / GRM / cash-on-cash metrics, compliance and risk scoring for property documents.",
+  "description": "Reads addresses, parties, rents, deposits and terms out of a property document: each figure as stated, with its currency or unit, and none left out. Its flags and scores count fixed words; what a sentence means is for the product's model",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "cc703127d96e71bcd09978a17207c6559907009c09dd361165d8dbeab92dbcb2",
@@ -21,8 +21,14 @@
   "id": "real_estate_v2",
   "inputs": [
     {
-      "description": "Document text to analyze",
-      "name": "text",
+      "description": "Rules looked for in this call only",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The kind of document, where the product knows it",
+      "name": "document_type",
       "required": false,
       "type": "string"
     }
@@ -58,6 +64,18 @@
     "real_estate"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Custom Rules",
+      "name": "custom_rules",
+      "widget": "json"
+    },
+    {
+      "label": "Document Type",
+      "name": "document_type",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

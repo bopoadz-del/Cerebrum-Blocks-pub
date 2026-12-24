@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Fetch and extract content from any URL",
+  "description": "Fetch a public web page and extract its text and links: at most 20,000 characters and 50 links, and the answer says how many there were. A file that is no text is named with its size, not read",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ed8d71f07f00da0e2a9bb9a0706823b821cff67224ddadff77ffd48ad2435c53",
@@ -16,6 +16,25 @@
     {
       "description": "Enter URL to scrape...",
       "name": "input",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The address; said beside the input it is not the request's to change",
+      "name": "url",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "fetch",
+      "description": "What the block does; one of: fetch, extract_links, extract_text, html_parse",
+      "name": "operation",
+      "options": [
+        "fetch",
+        "extract_links",
+        "extract_text",
+        "html_parse"
+      ],
       "required": false,
       "type": "string"
     }
@@ -44,7 +63,7 @@
     "blocks": [],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -67,9 +86,25 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Enter URL to scrape...",
+      "label": "Input",
       "name": "input",
       "widget": "text"
+    },
+    {
+      "label": "Url",
+      "name": "url",
+      "widget": "text"
+    },
+    {
+      "label": "Operation",
+      "name": "operation",
+      "options": [
+        "fetch",
+        "extract_links",
+        "extract_text",
+        "html_parse"
+      ],
+      "widget": "select"
     }
   ],
   "version": "2.0",

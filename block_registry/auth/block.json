@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Creates, checks, rotates and revokes API keys and counts requests per key. Keys are kept under DATA_DIR as a digest: the key is shown once and cannot be listed again. Role and owner said beside the input hold over the request; the product says who may create a key, this block does not ask. The roles' request limits and blocks are fixed in the block",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "9e042dd34813cdefebe7402e1039b91b0fdb0e2f850b0fca34a833e8754fa8a0",
@@ -63,10 +63,8 @@
     }
   ],
   "permissions": {
-    "blocks": [
-      "memory"
-    ],
-    "filesystem": false,
+    "blocks": [],
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -83,11 +81,13 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
-  "requires": [
-    "memory"
-  ],
+  "requires": [],
   "signature": "UKyLq79QneAZkMPbFinGkJt/o8x+rPjtpvHNtWcChSJtUZYxs+L+Su3NRs+s/bHIaBcrLzA2+AcTHlW75POQDQ==",
   "tags": [
     "security",
@@ -122,6 +122,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

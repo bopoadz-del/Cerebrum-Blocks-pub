@@ -8,7 +8,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "jobs",
-  "description": "",
+  "description": "A job queue: enqueue, dequeue, ack, status, list. In Redis where REDIS_URL is set, else in a file under DATA_DIR. It runs no job by itself: the product takes a job with dequeue, does it and acks it; one that is not acked in time is handed out again. Only a program that holds the block and starts its worker has jobs run here",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "caadc59f1625e7f02512af3249d8167cf339c57204fa79c62663c2e5b850a94b",
@@ -56,11 +56,8 @@
     }
   ],
   "permissions": {
-    "blocks": [
-      "config",
-      "memory"
-    ],
-    "filesystem": false,
+    "blocks": [],
+    "filesystem": true,
     "imports": [],
     "network": true
   },
@@ -85,12 +82,13 @@
     {
       "kind": "network",
       "scope": "http.outbound"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
-  "requires": [
-    "config",
-    "memory"
-  ],
+  "requires": [],
   "signature": "/KTSb5/+HAXVtny5022cG8XFAui2o3eGkUYFkyHgV580vPnVDSAl3t8UbdOaiC5NPAPx/cwK+YXEVtZFyQLnBQ==",
   "tags": [
     "queue",
@@ -127,6 +125,10 @@
     {
       "kind": "queue",
       "scope": "jobs"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

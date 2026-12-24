@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "SHA256/MD5 hashing and metadata extraction for files",
+  "description": "SHA256/MD5 hashing and metadata extraction for files under the folder the product opens to requests (LOCAL_DRIVE_ROOT, else DATA_DIR); any other path is refused",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "19d3aed4142a94413cd7e37096404cd38f6e27c3ef7ef585bf8947c6734fc2aa",
@@ -26,18 +26,29 @@
       "type": "string"
     },
     {
-      "default": "sha256",
-      "description": "Configuration parameter: default_algorithm",
-      "name": "default_algorithm",
+      "default": "hash",
+      "description": "What the block does; one of: hash, metadata, compare, health_check",
+      "name": "action",
+      "options": [
+        "hash",
+        "metadata",
+        "compare",
+        "health_check"
+      ],
       "required": false,
       "type": "string"
     },
     {
-      "default": 8192,
-      "description": "Configuration parameter: chunk_size",
-      "name": "chunk_size",
+      "description": "A file under the folder the product opens to requests",
+      "name": "file_path",
       "required": false,
-      "type": "number"
+      "type": "string"
+    },
+    {
+      "description": "Digests to work out, for example [\"sha256\"]",
+      "name": "algorithms",
+      "required": false,
+      "type": "array"
     }
   ],
   "layer": 0,
@@ -57,7 +68,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -87,19 +98,30 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "/path/to/file.pdf",
+      "label": "Input",
       "name": "input",
       "widget": "text"
     },
     {
-      "label": "Default Algorithm",
-      "name": "default_algorithm",
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "hash",
+        "metadata",
+        "compare",
+        "health_check"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "File Path",
+      "name": "file_path",
       "widget": "text"
     },
     {
-      "label": "Chunk Size",
-      "name": "chunk_size",
-      "widget": "number"
+      "label": "Algorithms",
+      "name": "algorithms",
+      "widget": "json"
     }
   ],
   "version": "1.0.0",

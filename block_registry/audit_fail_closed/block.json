@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Fail-closed ASGI audit middleware + principal auth ported from <private-repo> api/audit_middleware.py + api/auth.py (real): actor attribution only from a verified bearer token (hmac.compare_digest), never from client x-actor/x-role headers; authenticated mutating responses are held until the audit row persists and a persist failure surfaces 503 instead of a silent 2xx. Audit ledger is in-process (the donor sqlite sessionmaker is not ported); unconfigured tokens refuse authentication.",
+  "description": "Fail-closed ASGI audit middleware + principal auth ported from <private-repo> api/audit_middleware.py + api/auth.py (real): actor attribution comes only from a verified bearer token (hmac.compare_digest), never from client x-actor/x-role headers; authenticated mutating responses are held until the audit row persists and a persist failure surfaces 503 instead of a silent 2xx. The ledger is kept under DATA_DIR. 'record' writes the actor it is given: the product says it beside the input. The two tokens are the product's (config, or AUDIT_OPERATOR_TOKEN and AUDIT_REVIEWER_TOKEN); without them authentication is refused.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "2cac73b7cbd25f7db8776b7b2b45871def883c7272543df3baf2f7e0a6e82bd7",
@@ -21,7 +21,8 @@
   "id": "audit_fail_closed",
   "inputs": [
     {
-      "description": "principal | require_principal | require_operator | record | ledger",
+      "default": "principal",
+      "description": "What the block does; one of: principal, require_principal, require_operator, record, ledger",
       "name": "action",
       "options": [
         "principal",
@@ -46,7 +47,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -55,6 +56,10 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
@@ -68,11 +73,29 @@
     "hotelops"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "principal",
+        "require_principal",
+        "require_operator",
+        "record",
+        "ledger"
+      ],
+      "widget": "select"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

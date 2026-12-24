@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Ask questions across stored captures and swarm runs using RAG",
+  "description": "Ask questions across stored captures and swarm runs using RAG. The collection or project named beside the input is the only one read; without one the block's default collections are read",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "6f3d347ce528eb7cb57e651ccc1a3d49d006ad0b45462df31c64f8ffa491944a",
