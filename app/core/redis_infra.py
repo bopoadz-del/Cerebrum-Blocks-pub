@@ -7,17 +7,21 @@ or imported into any Cerebrum platform.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import time
 from typing import Any, Optional
+from weakref import WeakKeyDictionary
 
 import redis
 import redis.asyncio as aioredis
 
 logger = logging.getLogger(__name__)
 
-_async_client: Optional[aioredis.Redis] = None
+#: An async client's connections belong to the event loop they were opened on, so there is one for each loop. A program that
+#: starts a loop for every call would otherwise be handed the connections of a closed one.
+_async_clients: "WeakKeyDictionary[asyncio.AbstractEventLoop, aioredis.Redis]" = WeakKeyDictionary()
 _sync_client: Optional[redis.Redis] = None
 
 
@@ -26,20 +30,20 @@ def _redis_url() -> str:
 
 
 async def get_redis_client() -> Optional[aioredis.Redis]:
-    """Return the shared async Redis client, or None if not configured/unreachable."""
-    global _async_client
-    if _async_client is not None:
-        return _async_client
+    """Return this event loop's shared async Redis client, or None if not configured/unreachable."""
+    loop = asyncio.get_running_loop()
+    if loop in _async_clients:
+        return _async_clients[loop]
     url = _redis_url()
     if not url:
         return None
     try:
-        _async_client = aioredis.from_url(url, decode_responses=True)
-        await _async_client.ping()
+        client = aioredis.from_url(url, decode_responses=True)
+        await client.ping()
     except Exception as exc:
         logger.warning("Redis async client unavailable (%s); fallbacks active", exc)
-        _async_client = None
-    return _async_client
+        return None
+    return _async_clients.setdefault(loop, client)
 
 
 def get_sync_redis_client() -> Optional[redis.Redis]:
@@ -60,14 +64,14 @@ def get_sync_redis_client() -> Optional[redis.Redis]:
 
 
 async def close_redis_client() -> None:
-    """Close both shared clients and clear singletons. Safe to call repeatedly."""
-    global _async_client, _sync_client
-    if _async_client is not None:
+    """Close this loop's shared client and the sync one. Safe to call repeatedly."""
+    global _sync_client
+    client = _async_clients.pop(asyncio.get_running_loop(), None)
+    if client is not None:
         try:
-            await _async_client.close()
+            await client.close()
         except Exception as exc:
             logger.debug("Redis async close failed: %s", exc)
-        _async_client = None
     if _sync_client is not None:
         try:
             _sync_client.close()
@@ -93,6 +97,6 @@ async def redis_health() -> dict[str, Any]:
 
 def reset_for_tests() -> None:
     """Drop singleton clients. Tests must call this to avoid state leakage."""
-    global _async_client, _sync_client
-    _async_client = None
+    global _sync_client
+    _async_clients.clear()
     _sync_client = None

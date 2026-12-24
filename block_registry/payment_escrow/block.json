@@ -38,7 +38,7 @@
     },
     {
       "default": "status",
-      "description": "Escrow operation",
+      "description": "What the block does; one of: hold, fee_quote, release, partial_release, refund, freeze, unfreeze, status",
       "name": "operation",
       "options": [
         "hold",
@@ -85,11 +85,15 @@
     {
       "description": "Escrow operation result (hold record, fee quote, disbursement, refund, freeze, status snapshot)",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "billing",
+      "payment_split"
+    ],
     "filesystem": true,
     "imports": [
       "decimal",

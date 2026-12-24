@@ -48,6 +48,7 @@ logger = logging.getLogger(__name__)
 from pydantic import BaseModel, Field
 
 from app.core.kept import kept
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock, result_is_refusal
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
@@ -124,6 +125,8 @@ class _Outbox:
 
 
 #: Names of one field. Said twice and differently, the call is refused.
+#: The fields that hold what is sent.
+_SAYS = ("message", "body", "text", "html", "subject", "event", "payload", "input", "blocks")
 _SAME = (("to", "email"), ("url", "webhook_url"), ("block", "tool"), ("message", "body"))
 
 
@@ -234,6 +237,7 @@ class NotificationBlock(TypedBlock):
         ],
     }
 
+    @only_what_is_said(keep=("payload", "input", "params", "blocks"))
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
         if input_data is not None and not isinstance(input_data, dict):
@@ -277,6 +281,8 @@ class NotificationBlock(TypedBlock):
             if value is not None and not isinstance(value, str):
                 return {"status": "error", "channel": channel, "sent": False,
                         "error": f"{field} must be a string, got {type(value).__name__}"}
+        if not any(data.get(field) not in (None, "", {}, []) for field in _SAYS):
+            return {"status": "error", "channel": channel, "sent": False, "error": "nothing to send: message is empty"}
         handlers = {
             "mcp": self._send_mcp,
             "email": self._send_email,

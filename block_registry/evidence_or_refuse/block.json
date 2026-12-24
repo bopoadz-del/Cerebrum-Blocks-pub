@@ -13,10 +13,20 @@
     "block.json": "a54e984c66e414b1628aa263cd113e683d49471eb8ab3f50e88caa69f042da3e",
     "block.py": "f6d2faaa39f84003babae3705d465471c59855a733813ff73dd6df42d94bd476"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/evidence_or_refuse:latest",
+    "type": "docker"
+  },
   "id": "evidence_or_refuse",
   "inputs": [
     {
-      "description": "judge",
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "What the block does; one of: judge",
       "name": "action",
       "options": [
         "judge"
@@ -32,6 +42,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -57,6 +68,21 @@
     "<private-repo>"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "judge"
+      ],
+      "widget": "select"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

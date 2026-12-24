@@ -6,6 +6,7 @@ import io
 import tempfile
 from typing import Any, Dict
 from app.core.one_source import one_source
+from app.core.product_says import NotOpened, in_folder
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 logger = logging.getLogger(__name__)
@@ -64,7 +65,10 @@ class OCRBlock(TypedBlock):
     default_config = {
         "preprocess": True,
         "deskew": True,
-        "contrast_factor": 1.5
+        "contrast_factor": 1.5,
+        # Set by the block's card (run()), whose input may be what a request sent: a path in it is then opened only in the
+        # product's folder. A program that calls this class has seen to its path itself.
+        "input_is_a_request": False,
     }
 
     # Image-preparation tunables a caller may set per call. The OCR language
@@ -113,6 +117,7 @@ class OCRBlock(TypedBlock):
         """Extract text from image (or PDF) with preprocessing"""
         params = params or {}
         input_data = one_source(input_data, params, self.SOURCES)
+        by_the_product = any(params.get(name) for name in self.SOURCES)
 
         # Download from URL if needed (handles bare URL strings and InputAdapter {"text": "url"} wrapping)
         url = None
@@ -152,6 +157,12 @@ class OCRBlock(TypedBlock):
         if not isinstance(image_path, str):
             return {"status": "error", "text": "", "confidence": 0,
                     "error": f"file_path must be a string (got {type(image_path).__name__})"}
+
+        if self.config.get("input_is_a_request") and not by_the_product and not url:
+            try:
+                image_path = in_folder(image_path, params, self.config)
+            except NotOpened as exc:
+                return {"status": "error", "text": "", "confidence": 0, "error": str(exc)}
 
         if not os.path.exists(image_path):
             return {"status": "error", "text": "", "confidence": 0, "error": f"File not found: {image_path}"}
@@ -456,10 +467,11 @@ class OCRBlock(TypedBlock):
         if img.mode in ('RGBA', 'P'):
             img = img.convert('RGB')
         
-        # Resize if too small (improve effective DPI)
-        min_dim = min(img.size)
-        if min_dim < 1000:
-            scale = 1200 / min_dim
+        # Enlarge a small picture to about a page at 150 dpi. Its longer side is
+        # the measure as well: a strip of one line enlarged by its height alone
+        # has letters too big to be read right (4711 came back 4/11).
+        scale = min(1200 / min(img.size), 1800 / max(img.size))
+        if min(img.size) < 1000 and scale > 1:
             new_size = (int(img.width * scale), int(img.height * scale))
             img = img.resize(new_size, Image.Resampling.LANCZOS)
         

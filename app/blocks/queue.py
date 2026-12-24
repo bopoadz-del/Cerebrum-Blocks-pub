@@ -27,6 +27,7 @@ from enum import Enum
 from typing import Any, Callable, Dict, Optional
 
 from app.core.kept import CannotKeep, kept, pack, place
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 logger = logging.getLogger(__name__)
@@ -107,6 +108,7 @@ class QueueBlock(UniversalBlock):
         # Resolved lazily on first process() call (needs an event loop).
         self._backend: Optional[str] = None          # "memory" | "redis"
         self._redis = None                           # redis.asyncio.Redis when backend == "redis"
+        self._redis_loop = None                      # the event loop its connections belong to
         self._redis_state = "not_configured" if not self.redis_url else "unresolved"
         self._backend_lock = asyncio.Lock()
 
@@ -129,6 +131,11 @@ class QueueBlock(UniversalBlock):
         return self._backend == "redis"
 
     async def _resolve_backend(self) -> str:
+        if self._backend == "redis" and self._redis_loop is not asyncio.get_running_loop():
+            client = await self._connect_redis()  # this block was first asked on another event loop
+            if client is None:
+                raise RuntimeError("Redis holds this queue and cannot be reached now")
+            self._redis, self._redis_loop = client, asyncio.get_running_loop()
         if self._backend is not None:
             return self._backend
         async with self._backend_lock:
@@ -150,7 +157,7 @@ class QueueBlock(UniversalBlock):
                 if self.redis_url:
                     self._redis_state = "configured_but_unreachable"
             else:
-                self._redis = client
+                self._redis, self._redis_loop = client, asyncio.get_running_loop()
                 self._backend = "redis"
                 self._redis_state = "connected"
             return self._backend
@@ -237,13 +244,14 @@ class QueueBlock(UniversalBlock):
 
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Queue operations"""
-        params = params if isinstance(params, dict) else {}
-        if input_data is None:
-            input_data = {}
-        if not isinstance(input_data, dict):
+        if input_data is not None and not isinstance(input_data, dict):
             return self._refuse(
                 f"input must be an object (got {type(input_data).__name__})"
             )
+        return await self._what_is_said(input_data, params if isinstance(params, dict) else {})
+
+    @only_what_is_said(keep=("payload", "queue"))
+    async def _what_is_said(self, input_data: Dict, params: Dict) -> Dict:
         action = params.get("action") or input_data.get("action")
         if action not in self.ACTIONS:
             return self._refuse(
@@ -281,6 +289,8 @@ class QueueBlock(UniversalBlock):
 
     async def _enqueue(self, data: Dict) -> Dict:
         """Add job to queue"""
+        if not isinstance(data.get("job_type"), str):
+            return self._refuse("job_type is required: the kind of job this is, as a text")
         await self._resolve_backend()
         job_id = f"job_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}"
         job = {

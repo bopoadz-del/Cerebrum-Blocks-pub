@@ -11,11 +11,13 @@ memory and database dependencies are not used.
 """
 
 from app.core.kept import place
+from app.core.said import only_what_is_said
 from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, Optional
 from datetime import datetime
 import json
+import math
 import time
 from enum import Enum
 
@@ -76,11 +78,14 @@ class RateLimiterBlock(UniversalBlock):
         self.initialized = True
         return True
         
+    @only_what_is_said
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute rate limiting actions"""
         beside = params or {}
         data = one_call(input_data, beside)
         data.pop("_only_look", None)
+        if isinstance(data.get("key"), str) and not data["key"].strip():
+            return {"error": "key is blank: name the user, address or team that is counted"}
         action = data.get("action")
         if action in self.PRODUCT_ACTIONS and beside.get("action") != action:
             return {"error": f"{action} is asked for only in the input; a request does not change its own limit"}
@@ -236,7 +241,7 @@ class RateLimiterBlock(UniversalBlock):
         
         # Calculate time to get enough tokens
         tokens_needed = cost - bucket["tokens"] if not allowed else 0
-        retry_after = int(tokens_needed / refill_rate) if tokens_needed > 0 else 0
+        retry_after = max(1, math.ceil(tokens_needed / refill_rate)) if tokens_needed > 0 else 0  # whole seconds, never too few
         
         return {
             "allowed": allowed,

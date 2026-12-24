@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Diffs two finding sets (resolved / new / regressed / persisting) and scores proposals against the diff.",
+  "description": "Diffs two finding sets (resolved / new / regressed / persisting) and scores proposals against the diff. A clash the second run could not judge is under not_judged, not resolved; of two findings of one pair in a run the worse counts and the pair is named under judged_twice.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "aa510afe9bb726b574295afc1792cc68007e5ed973cea88ecb2005b1eb77453f",

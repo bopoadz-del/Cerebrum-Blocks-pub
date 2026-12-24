@@ -13,10 +13,20 @@
     "block.json": "cca7d3b4a6bbed5b115ac02e83674666afd050fd039b849450cf2e7e7300d2d2",
     "block.py": "666cb97ee331bcec1f1a25d4eb0cd80c1443803544165e8e5566df969fc49285"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/governance_gate:latest",
+    "type": "docker"
+  },
   "id": "governance_gate",
   "inputs": [
     {
-      "description": "create_request | approve | require_approved | list_requests",
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "What the block does; one of: create_request, approve, require_approved, list_requests",
       "name": "action",
       "options": [
         "create_request",
@@ -41,6 +51,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -70,6 +81,29 @@
     "finance_ops"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "create_request",
+        "approve",
+        "require_approved",
+        "list_requests"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

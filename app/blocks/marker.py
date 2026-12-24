@@ -21,6 +21,7 @@ the product's when it names one beside the input.
 import logging
 import os
 import tempfile
+import threading
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.core.one_source import one_source
@@ -63,6 +64,9 @@ def _pages_pymupdf(pdf_path: str) -> List[str]:
         return [page.get_text() for page in doc]
 
 
+#: Neither engine may be entered by two threads at once: the program itself dies of it. Whoever reads a PDF here waits.
+_ONE_AT_A_TIME = threading.Lock()
+
 #: Tried in order; the first engine that opens the file is the answer.
 ENGINES: Tuple[Tuple[str, Callable[[str], List[str]]], ...] = (
     ("pypdfium2", _pages_pypdfium2),
@@ -91,7 +95,8 @@ def extract(pdf_path: str) -> Tuple[Optional[Dict[str, Any]], str]:
     missing, failed = [], []
     for name, read_pages in ENGINES:
         try:
-            pages = [_normalise(t) for t in read_pages(pdf_path)]
+            with _ONE_AT_A_TIME:
+                pages = [_normalise(t) for t in read_pages(pdf_path)]
         except _EngineMissing:
             missing.append(name)
             continue
@@ -190,8 +195,23 @@ class MarkerBlock(TypedBlock):
         return await super().execute(input_data, params)
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        """Extract the text layer of a PDF."""
-        params = params or {}
+        """Extract the text layer of a PDF. A file written only to read a content or a download is taken away again."""
+        made: List[str] = []
+        try:
+            out = await self._read(input_data, params or {}, made)
+        finally:
+            for path in made:
+                try:
+                    os.unlink(path)
+                except OSError as e:
+                    logger.warning("marker: %s could not be removed: %s", path, e)
+        if made and "file_path" in out:
+            del out["file_path"]
+            inside = input_data if isinstance(input_data, dict) else {}
+            out["filename"] = str((params or {}).get("filename") or inside.get("filename") or out["filename"])
+        return out
+
+    async def _read(self, input_data: Any, params: Dict, made: List[str]) -> Dict:
         inside = input_data if isinstance(input_data, dict) else {}
         max_chars = params.get("max_chars", inside.get("max_chars", self.config.get("max_chars", 200000)))
         if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 1:
@@ -222,6 +242,7 @@ class MarkerBlock(TypedBlock):
                     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as f:
                         f.write(response.content)
                         input_data = f.name
+                        made.append(f.name)
             except Exception as e:
                 return {
                     "status": "error",
@@ -230,7 +251,7 @@ class MarkerBlock(TypedBlock):
                     "error": f"Download failed: {str(e)}",
                 }
 
-        pdf_path = self._get_pdf_path(input_data)
+        pdf_path = self._get_pdf_path(input_data, made)
         if not pdf_path:
             return {"status": "error", "text": "", "pages": 0, "error": "No PDF provided"}
         if not os.path.exists(pdf_path):
@@ -286,11 +307,13 @@ class MarkerBlock(TypedBlock):
             out["warnings"] = warnings
         return out
 
-    def _get_pdf_path(self, input_data: Any) -> str:
+    def _get_pdf_path(self, input_data: Any, made: Optional[List[str]] = None) -> str:
         """Extract PDF path from input, writing bytes to a temp file if needed."""
+        made = [] if made is None else made
         if isinstance(input_data, bytes):
             with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as f:
                 f.write(input_data)
+                made.append(f.name)
                 return f.name
         if isinstance(input_data, str):
             return input_data
@@ -310,11 +333,13 @@ class MarkerBlock(TypedBlock):
                     suffix = os.path.splitext(filename)[1] or ".pdf"
                     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as f:
                         f.write(raw)
+                        made.append(f.name)
                         return f.name
             file_bytes = input_data.get("file") or input_data.get("pdf_bytes") or input_data.get("bytes")
             if isinstance(file_bytes, bytes):
                 with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as f:
                     f.write(file_bytes)
+                    made.append(f.name)
                     return f.name
             return input_data.get("file_path") or input_data.get("path") or input_data.get("url")
         return None

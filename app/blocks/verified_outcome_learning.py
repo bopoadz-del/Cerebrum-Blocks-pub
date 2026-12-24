@@ -16,6 +16,7 @@ import json
 from typing import Any, Dict
 
 from app.core.own_envelope import own_envelope
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -26,6 +27,14 @@ def _envelope(status, result=None, error=None, detail=None):
 def _id(*parts: Any) -> str:
     raw = json.dumps(parts, ensure_ascii=False, sort_keys=True, default=str)
     return "rl_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+def _missing(module: str, given: Any) -> list:
+    """The required fields that say nothing. 0 is a figure."""
+    given = given or {}
+    if not isinstance(given, dict):
+        raise ValueError("payload is an object of fields")
+    return [f for f in _MODULES[module]["required"] if given.get(f) is None or not str(given[f]).strip()]
 
 
 _MODULES = {
@@ -67,6 +76,7 @@ class VerifiedOutcomeLearningBlock(UniversalBlock):
         self._events: Dict[str, Dict[str, Any]] = {}
         self._profiles: Dict[str, Dict[str, Any]] = {}
 
+    @only_what_is_said(keep=("payload",))
     async def process(self, input_data, params=None):
         payload = input_data if isinstance(input_data, dict) else {}
         action = str(payload.get("action", "record")).lower()
@@ -75,7 +85,7 @@ class VerifiedOutcomeLearningBlock(UniversalBlock):
                 module = str(payload.get("module", ""))
                 if module not in _MODULES:
                     return _envelope("error", error=f"unknown_module:{module}")
-                missing = [f for f in _MODULES[module]["required"] if not (payload.get("payload") or {}).get(f)]
+                missing = _missing(module, payload.get("payload"))
                 return _envelope("ok", {"valid": not missing, "missing": missing})
             if action == "record":
                 return self._record(payload)
@@ -100,7 +110,7 @@ class VerifiedOutcomeLearningBlock(UniversalBlock):
         module = str(payload.get("module", ""))
         if module not in _MODULES:
             return _envelope("error", error=f"unknown_module:{module}")
-        missing = [f for f in _MODULES[module]["required"] if not (payload.get("payload") or {}).get(f)]
+        missing = _missing(module, payload.get("payload"))
         if missing:
             return _envelope("refused", error=f"payload missing required fields: {', '.join(missing)}")
         status = str(payload.get("verification_status") or "unverified")

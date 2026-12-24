@@ -6,6 +6,7 @@ reach what the server can, though it is given none of the server's secrets and i
 it is refused, whatever the level. ``level: isolated`` takes the runner only, also where the setting is on.
 See app/core/sandbox.py.
 """
+from app.core.kept import kept
 from app.core.one_call import NotOneCall, one_call
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import UNAVAILABLE
@@ -50,6 +51,17 @@ class TimeoutException(Exception):
     pass
 
 
+class _Policies:
+    """The policies callers made. Their file is held only while it is read or written, never while code runs."""
+
+    name = "sandbox"
+    keeps = ("made",)
+
+    def __init__(self, config: Any):
+        self.config = config
+        self.made: Dict[str, SandboxPolicy] = {}
+
+
 class SandboxBlock(UniversalBlock):
     """
     Runs a caller's code in the separate runner, or on this machine where the operator allows it.
@@ -74,22 +86,27 @@ class SandboxBlock(UniversalBlock):
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': '{"code": "print(1+1)", "language": "python"}', 'multiline': True},
         'output': {'type': 'json', 'fields': [{'name': 'result', 'type': 'json', 'label': 'Result'}]},
-        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['execute', 'validate_code', 'create_policy', 'wrap_block', 'get_stats', 'check_safety'], 'default': 'execute'}, {'name': 'default_level', 'type': 'text', 'label': 'Default Level', 'default': 'strict'}, {'name': 'max_memory_mb', 'type': 'number', 'label': 'Max Memory Mb', 'default': 512}, {'name': 'max_cpu_time', 'type': 'number', 'label': 'Max Cpu Time', 'default': 5}],
+        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['execute', 'validate_code', 'create_policy', 'get_stats', 'check_safety'], 'default': 'execute'}, {'name': 'default_level', 'type': 'text', 'label': 'Default Level', 'default': 'strict'}, {'name': 'max_memory_mb', 'type': 'number', 'label': 'Max Memory Mb', 'default': 512}, {'name': 'max_cpu_time', 'type': 'number', 'label': 'Max Cpu Time', 'default': 5}],
         'quick_actions': [],
     }
     
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
-        self.policies: Dict[str, SandboxPolicy] = {}
+        self._own = _Policies(self.config)
         self.active_sessions: Dict[str, Dict] = {}
         self.execution_count = 0
         self.blocked_count = 0
         
-        self.policies["default"] = SandboxPolicy(
+        self._default = SandboxPolicy(
             max_memory_mb=self.config.get("max_memory_mb", 512),
             max_cpu_time=self.config.get("max_cpu_time", 5),
             allowed_modules=self.config.get("allowed_modules", [])
         )
+
+    @property
+    def policies(self) -> Dict[str, SandboxPolicy]:
+        """The one the program configured, and those callers made."""
+        return {**self._own.made, "default": self._default}
 
     async def _legacy_initialize(self) -> bool:
         self.initialized = True
@@ -121,11 +138,16 @@ class SandboxBlock(UniversalBlock):
         elif action == "validate_code":
             return await self._validate_code(input_data)
         elif action == "create_policy":
-            return self._create_policy(input_data)
+            async with kept(self._own) as in_a_file:
+                made = self._create_policy(input_data)
+            if made.get("created") and not in_a_file:
+                made["kept"] = "in memory only: gone when this program ends or the block is made anew; set DATA_DIR to keep it"
+            return made
         elif action == "wrap_block":
             return await self._wrap_block(input_data)
         elif action == "get_stats":
-            return self._get_stats(input_data)
+            async with kept(self._own):
+                return self._get_stats(input_data)
         elif action == "check_safety":
             return await self._check_safety(input_data)
             
@@ -142,7 +164,9 @@ class SandboxBlock(UniversalBlock):
         if not isinstance(inputs, dict):
             return {"error": "inputs must be an object of name -> value"}
         policy_name = data.get("policy") or "default"
-        policy = self.policies.get(policy_name) if isinstance(policy_name, str) else None
+        async with kept(self._own):
+            known = self.policies
+        policy = known.get(policy_name) if isinstance(policy_name, str) else None
         if policy is None:
             return {"error": f"Unknown policy: {policy_name!r}"}
         runs = {"python": self._execute_python, "javascript": self._execute_javascript, "bash": self._execute_bash}
@@ -395,21 +419,15 @@ class SandboxBlock(UniversalBlock):
                 return {"error": f"{field} must be a whole number from 1 to {most}"}
         if not isinstance(modules, list) or not all(isinstance(m, str) for m in modules):
             return {"error": "allowed_modules must be a list of module names"}
-        self.policies[name] = SandboxPolicy(max_memory_mb=memory, max_cpu_time=seconds, allowed_modules=modules)
+        policy = SandboxPolicy(max_memory_mb=memory, max_cpu_time=seconds, allowed_modules=modules)
+        if self._own.made.get(name, policy) != policy:
+            return {"error": f"there is a policy {name!r} with other limits; others may run by it, so give this one another name"}
+        self._own.made[name] = policy
         return {"created": True, "policy": name, "config": {"max_memory_mb": memory, "max_cpu_time": seconds, "allowed_modules": modules}}
 
     async def _wrap_block(self, data: Dict) -> Dict:
-        """Wrap an existing block with sandbox"""
-        block_name = data.get("block_name")
-        policy_name = data.get("policy", "default")
-        
-        # This would integrate with ContainerBlock
-        return {
-            "wrapped": True,
-            "block": block_name,
-            "policy": policy_name,
-            "note": "Use with ContainerBlock.load_module() for full sandbox wrapping"
-        }
+        """No block runs inside this one, and it does not say that one does."""
+        return {"error": "nothing was wrapped: this block runs a caller's code (execute), it puts no other block inside a sandbox"}
     
     async def _check_safety(self, data: Dict) -> Dict:
         """Quick safety check"""

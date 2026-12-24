@@ -20,6 +20,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.core.own_answer import own_answer
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -62,12 +63,14 @@ class RagTenantIsolationBlock(UniversalBlock):
     requires = []
 
     default_config = {}
+    ACTIONS = ("plan", "scope_contract", "fallback")
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "plan", "project_id": "p1", "master_corpus_id": "master", "gk_projects": ["training_material", "master"]}', "multiline": True},
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}, {"name": "result", "type": "json", "label": "Result"}]},
     }
 
+    @only_what_is_said
     async def process(self, input_data, params=None):
         inside = input_data if isinstance(input_data, dict) else {}
         beside = {k: v for k, v in (params or {}).items() if v is not None}
@@ -94,7 +97,8 @@ class RagTenantIsolationBlock(UniversalBlock):
                 if not kept:
                     # Fail closed: never fill with another year's contract.
                     return _envelope("refused", error="named contract documents not found; refusing to substitute another contract's chunks", detail={"named": named})
-                return _envelope("ok", {"scoped": True, "contract_ids": named, "kept": len(kept), "total": len(docs), "doc_ids": [d.get("doc_id") for d in kept]})
+                found = {n: any(_is_of(d.get("doc_id", ""), n) for d in kept) for n in named}
+                return _envelope("ok", {"scoped": True, "contract_ids": named, "not_found": [n for n in named if not found[n]], "kept": len(kept), "total": len(docs), "doc_ids": [d.get("doc_id") for d in kept]})
             if action == "fallback":
                 if payload.get("project_chunks") is None:
                     return _envelope("refused", error="project_chunks is required: how many passages the project itself gave")
@@ -114,7 +118,10 @@ class RagTenantIsolationBlock(UniversalBlock):
         if not project_id:
             return _envelope("refused", error="project_id is required — retrieval without tenant scope is refused")
         master = str(payload.get("master_corpus_id", "")).strip()
-        gk = [str(p).strip() for p in (payload.get("gk_projects") or []) if str(p).strip()]
+        corpora = payload.get("gk_projects") or []
+        if not isinstance(corpora, (list, tuple)) or any(isinstance(p, bool) or not isinstance(p, (str, int)) for p in corpora):
+            return _envelope("refused", error="gk_projects is a list of project ids")
+        gk = [str(p).strip() for p in corpora if str(p).strip()]
         if master and master in gk:
             # STEP 0: the master corpus is structurally removed from the
             # always-on merge, even when a stale config still lists it.

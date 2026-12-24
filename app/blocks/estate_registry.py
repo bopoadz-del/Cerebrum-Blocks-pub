@@ -97,16 +97,21 @@ def _store_dir_of(payload: Dict[str, Any]) -> Path:
 
 
 def _record_from(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Build the record from ``record=`` or from the flat input fields."""
+    """Build the record from ``record=`` or from the flat input fields. An id said beside the record is the record's: one
+    that names itself otherwise is refused."""
     record = payload.get("record")
-    if not isinstance(record, dict):
+    if record is not None and not isinstance(record, dict):
+        raise ValueError(f"record is an object of fields, not {type(record).__name__}")
+    if record is None:
         record = {
             k: v for k, v in payload.items()
             if k not in ("action", "store_dir", "input")
         }
     record = dict(record)
-    if "id" not in record and payload.get("id"):
-        record["id"] = payload.get("id")
+    if payload.get("id"):
+        if record.get("id") not in (None, "") and str(record["id"]) != str(payload["id"]):
+            raise ValueError(f"the record names itself {str(record['id'])[:60]!r} and is to be stored as {str(payload['id'])[:60]!r}: only one can be its id")
+        record["id"] = payload["id"]
     return record
 
 

@@ -18,10 +18,19 @@
     "block.json": "94cf78944e5de7dd66a50874f96594590f35712e4fb2a338db73b2734e591b2e",
     "block.py": "b299288a30d883205453641f5d2598b1a1cc52dee5ee5d305b741306b7828d82"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/rag_tenant_isolation:latest",
+    "type": "docker"
+  },
   "id": "rag_tenant_isolation",
   "inputs": [
     {
-      "default": "plan",
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "What the block does; one of: plan, scope_contract, fallback",
       "name": "action",
       "options": [
@@ -76,6 +85,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -100,6 +110,53 @@
     "retrieval"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "plan",
+        "scope_contract",
+        "fallback"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Project Id",
+      "name": "project_id",
+      "widget": "text"
+    },
+    {
+      "label": "Gk Projects",
+      "name": "gk_projects",
+      "widget": "json"
+    },
+    {
+      "label": "Master Corpus Id",
+      "name": "master_corpus_id",
+      "widget": "text"
+    },
+    {
+      "label": "Query",
+      "name": "query",
+      "widget": "text"
+    },
+    {
+      "label": "Docs",
+      "name": "docs",
+      "widget": "json"
+    },
+    {
+      "label": "Project Chunks",
+      "name": "project_chunks",
+      "widget": "number"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {
