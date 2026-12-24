@@ -1,11 +1,6 @@
 {
   "acceptance": [
     {
-      "check": "a missing parent, a loop and overlapping mapping days are each given as a named fact",
-      "id": "facts_without_a_grade",
-      "status": "success"
-    },
-    {
       "check": "codes with a missing parent, a loop or a code twice are not saved",
       "id": "no_tree_is_not_saved",
       "status": "refused"

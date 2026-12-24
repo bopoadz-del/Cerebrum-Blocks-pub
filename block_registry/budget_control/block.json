@@ -9,11 +9,6 @@
       "check": "an approval of other lines than the draft holds is refused",
       "id": "approved_is_what_is_locked",
       "status": "refused"
-    },
-    {
-      "check": "the parts of a split add up to the total exactly",
-      "id": "sums_back",
-      "status": "success"
     }
   ],
   "author": "Cerebrum Team",

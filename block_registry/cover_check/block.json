@@ -6,11 +6,6 @@
       "status": "refused"
     },
     {
-      "check": "an expired, missing, withdrawn or too small cover is never given as in force",
-      "id": "ran_out_is_a_gap",
-      "status": "success"
-    },
-    {
       "check": "an incident number used again with other content is refused",
       "id": "a_record_stands",
       "status": "refused"

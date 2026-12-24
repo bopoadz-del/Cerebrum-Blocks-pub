@@ -41,7 +41,7 @@ def test_load_shelf_returns_expected_shape():
     assert data["shelf_id"] == "virgin_domains"
     assert "schema_version" in data
     assert "editions" in data
-    assert len(data["editions"]) == 16
+    assert len(data["editions"]) == len(_EXPECTED_DOMAINS)
 
 
 def test_list_domain_ids_covers_all_16_domains():

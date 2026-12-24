@@ -42,7 +42,7 @@ def test_load_shelf_returns_expected_shape():
     assert data["shelf_id"] == "rag_packs"
     assert "schema_version" in data
     assert "packs" in data
-    assert len(data["packs"]) == 16
+    assert len(data["packs"]) == len(_EXPECTED_DOMAINS)
 
 
 def test_list_domain_ids_covers_all_17_domains():
