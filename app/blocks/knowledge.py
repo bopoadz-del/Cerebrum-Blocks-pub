@@ -1,10 +1,14 @@
 """RAG Knowledge Block v2 — Ask questions across all stored captures and swarm runs.
 
 Retrieval-Augmented Generation:
-  Question → Vector search → Top-k chunks → LLM synthesis → Cited answer
+  Question → search by meaning and by words → Top-k chunks → LLM synthesis → Cited answer
+
+The answer says what was searched (``searched_by``, ``search_note``) and names the question's words that stand in no passage.
+The passages are facts; whether they answer the question is for the model that reads them.
 """
 
 import os
+import sys
 import json
 from typing import Any, Dict, List, Optional
 
@@ -12,6 +16,7 @@ from app.core.one_call import one_call as agree
 from app.core.universal_base import UniversalBlock, result_is_refusal
 from app.core.typed_block import TypedBlock, Schema, ContentType
 from app.core import vector_store
+from app.core.passage_words import asked_words, by_words, join_by_rank, language_of, words_of
 from app.core.answer_contract import (
     SOURCE_CLASS_KEY,
     AnswerContractViolation,
@@ -35,7 +40,8 @@ class KnowledgeBlock(TypedBlock):
     version = "2.0.0"
     description = (
         "Ask questions across stored captures and swarm runs using RAG. The collection or project named beside the "
-        "input is the only one read; without one the block's default collections are read"
+        "input is the only one read; without one the block's default collections are read. A project is searched by meaning "
+        "and by words, a collection by words alone, and the answer says which"
     )
     layer = 3
     tags = ["knowledge", "rag", "retrieval", "qa", "memory", "ai"]
@@ -45,7 +51,7 @@ class KnowledgeBlock(TypedBlock):
         content_type=ContentType.TEXT,
         required_fields=[],
         optional_fields=["question", "query", "text", "collections", "collection", "top_k",
-                         "llm_provider", "n_docs", "project_id", "corpus_total", "documents_indexed"],
+                         "llm_provider", "n_docs", "project_id", "tenant_id", "corpus_total", "documents_indexed"],
         format_hints={}
     )
 
@@ -56,7 +62,8 @@ class KnowledgeBlock(TypedBlock):
         required_fields=["status"],
         optional_fields=["answer", "sources", "confidence", "query", "chunks_retrieved", "results",
                          "summary", "total_found", "project_id", "collection", "documents_summarized",
-                         "grounded", "coverage_line", "source_class_rendered", "error"],
+                         "grounded", "coverage_line", "source_class_rendered", "error", "searched_by", "search_note",
+                         "words_in_no_passage", "nothing_found", "not_searched", "answered_by_a_model"],
         format_hints={}
     )
 
@@ -130,6 +137,8 @@ class KnowledgeBlock(TypedBlock):
             other = [name for name in self.SCOPES if (input_data or {}).get(name) and not beside.get(name)]
             if other:
                 return {"status": "error", "error": f"what may be read is said beside the input; the request cannot name {other[0]}"}
+        elif beside.get("tenant_id") and any((input_data or {}).get(name) for name in ("collections", "collection")):
+            return {"status": "error", "error": "a collection belongs to no customer, so with tenant_id the request can name a project_id only"}
         # Options may arrive in params or in the input object; None is absent.
         input_data = opts = agree(input_data, beside, same=[self.QUERY_FIELDS])
         action = opts.get("action") or "ask"
@@ -171,6 +180,8 @@ class KnowledgeBlock(TypedBlock):
                                      or isinstance(opts["project_id"], bool)
                                      or not str(opts["project_id"]).strip()):
             return "project_id must be a non-empty string"
+        if "tenant_id" in opts and (not isinstance(opts["tenant_id"], str) or not opts["tenant_id"].strip()):
+            return "tenant_id must be a non-empty string"
         provider = opts.get("llm_provider")
         if provider is not None and (not isinstance(provider, str) or provider.strip().lower() not in self.PROVIDERS):
             return f"llm_provider must be one of {', '.join(self.PROVIDERS)} (the only provider wired)"
@@ -224,11 +235,11 @@ class KnowledgeBlock(TypedBlock):
                 "answer": "I don't have any relevant information in my knowledge base.",
                 "sources": [],
                 "confidence": 0.0,
+                "nothing_found": True,
                 **unread,
             }
 
-        # 2. Deduplicate and rank
-        all_chunks.sort(key=lambda x: x.get("score", 0), reverse=True)
+        # 2. In the order they were found
         top_chunks = all_chunks[:top_k]
 
         # 3. Build context for LLM
@@ -256,6 +267,7 @@ class KnowledgeBlock(TypedBlock):
                 "collection": chunk.get("collection", "unknown"),
                 "score": chunk.get("score", 0),
                 "metadata": meta,
+                "text": text,
             }
             if classified:
                 source_entry[SOURCE_CLASS_KEY] = classified
@@ -275,6 +287,7 @@ class KnowledgeBlock(TypedBlock):
 Sources:
 {context}
 
+{vector_store.how_told(unread)}
 Answer the question and cite sources.
 """
         messages = [
@@ -300,7 +313,7 @@ Answer the question and cite sources.
             "status": "success",
             "answer": answer_text,
             "sources": cited_sources,
-            "confidence": self._compute_confidence(top_chunks),
+            "confidence": self._compute_confidence([{"score": c.get("similarity", c.get("score"))} for c in top_chunks]),
             "query": query,
             "chunks_retrieved": len(top_chunks),
             **unread,
@@ -318,8 +331,8 @@ Answer the question and cite sources.
     ) -> Dict:
         """RAG path backed by the pgvector store.
 
-        When no LLM API key is configured, returns an honest grounded answer
-        built directly from the highest-scoring retrieved chunk.
+        When no LLM API key is configured, it says so and gives the passages
+        found; it does not answer.
         """
         if vector_store._pool_unavailable():
             return {
@@ -328,47 +341,38 @@ Answer the question and cite sources.
                 "error_kind": UNAVAILABLE,
                 "project_id": project_id,
             }
-        results = await vector_store.search_vectors(
-            project_id, query, top_k=top_k, threshold=0.3
-        )
+        results = await self._search_project(project_id, query, top_k, params)
+        how = getattr(results, "how", {})
         if not results:
             return {
                 "status": "success",
                 "answer": "I don't have any relevant information in my knowledge base.",
                 "sources": [],
                 "confidence": 0.0,
+                "nothing_found": True,
+                "query": query,
+                "chunks_retrieved": 0,
                 "project_id": project_id,
+                **how,
             }
 
-        top = results[0]
+        # The cosine of the nearest passage; None where only words found them, for that is no likeness.
+        likeness = max((r["similarity"] for r in results if r.get("similarity") is not None), default=None)
         sources = [self._classified_source(r) for r in results]
 
-        # Avoid cloud LLM dependency in local/no-key mode. Only emit a raw
-        # chunk as the answer when the retrieval score is high enough that the
-        # chunk is plausibly on-topic; otherwise answer honestly that we have
-        # no relevant information.
+        # Without a language model nobody can say whether a passage answers the question: the first one is shown as what it is.
         if not self._provider_has_key(llm_provider):
-            grounded_confidence_threshold = 0.6
-            if top["score"] < grounded_confidence_threshold:
-                return {
-                    "status": "success",
-                    "answer": "I don't have any relevant information in my knowledge base.",
-                    "sources": [],
-                    "confidence": top["score"],
-                    "query": query,
-                    "chunks_retrieved": len(results),
-                    "project_id": project_id,
-                    "grounded": True,
-                }
             return {
                 "status": "success",
-                "answer": top["content"],
+                "answer": f"No language model is set up, so I don't have an answer. The passage found first reads: {results[0]['content']}",
+                "answered_by_a_model": False,
                 "sources": sources,
-                "confidence": top["score"],
+                "confidence": likeness,
                 "query": query,
                 "chunks_retrieved": len(results),
                 "project_id": project_id,
                 "grounded": True,
+                **how,
             }
 
         context = "\n\n".join(
@@ -385,7 +389,7 @@ Answer the question and cite sources.
             },
             {
                 "role": "user",
-                "content": f"Question: {query}\n\nSources:\n{context}\n\nAnswer the question and cite sources.",
+                "content": f"Question: {query}\n\nSources:\n{context}\n\n{vector_store.how_told(how)}\nAnswer the question and cite sources.",
             },
         ]
         answer_data = await self._llm_chat(messages, llm_provider)
@@ -401,10 +405,11 @@ Answer the question and cite sources.
             "status": "success",
             "answer": self._honest_answer(answer_data.get("content", ""), params),
             "sources": sources,
-            "confidence": top["score"],
+            "confidence": likeness,
             "query": query,
             "chunks_retrieved": len(results),
             "project_id": project_id,
+            **how,
         }
         payload.update(self._coverage_fields(params, retrieved=len(results)))
         return payload
@@ -427,27 +432,27 @@ Answer the question and cite sources.
                     "error_kind": UNAVAILABLE,
                     "project_id": project_id,
                 }
-            results = await vector_store.search_vectors(
-                project_id, query_str, top_k=top_k, threshold=0.3
-            )
+            results = await self._search_project(project_id, query_str, top_k, params)
             return {
                 "status": "success",
                 "query": query_str,
                 "project_id": project_id,
-                "results": results[:top_k],
+                "results": list(results),
                 "total_found": len(results),
+                "nothing_found": not results,
+                **getattr(results, "how", {}),
             }
 
         collections = params.get("collections") or self.config.get("default_collections", ["cerebrum_captures"])
         all_results, failure, unread = await self._retrieve(query_str, collections, top_k)
         if failure:
             return {"status": "error", "error": failure, "error_kind": UNAVAILABLE}
-        all_results.sort(key=lambda x: x.get("score", 0), reverse=True)
         return {
             "status": "success",
             "query": query_str,
             "results": all_results[:top_k],
             "total_found": len(all_results),
+            "nothing_found": not all_results,
             **unread,
         }
 
@@ -493,23 +498,34 @@ Answer the question and cite sources.
 
     # ── Vector Search ──────────────────────────────────────────────────────────
 
+    async def _search_project(self, project_id: str, query: str, top_k: int, params: Dict) -> List[Dict]:
+        """One project, by meaning and by words, of the customer the product named. ``how`` says what was searched."""
+        customer = {"tenant_id": params["tenant_id"]} if params.get("tenant_id") else {}
+        return await vector_store.hybrid_search(project_id, query, top_k=top_k, threshold=vector_store.DEFAULT_SIMILARITY_THRESHOLD, **customer)
+
     async def _retrieve(self, query: str, collections: List[str], top_k: int):
-        """Search every collection. Returns (chunks, failure, unread): failure is
-        set only when no collection could be searched at all; unread names those
-        that could not, for the answer."""
-        chunks: List[Dict] = []
+        """Search every collection. Returns (chunks, failure, how): failure is
+        set only when no collection could be searched at all; how says what was
+        searched and names those that could not be, for the answer. The chunks are
+        in the order of their place in their own collection."""
+        found: List[tuple] = []
         failures: List[str] = []
         for collection in collections:
             results, failure = await self._search_vectors(query, collection, top_k)
             if failure:
                 failures.append(f"{collection}: {failure}")
                 continue
-            for r in results:
-                r["collection"] = collection
-            chunks.extend(results)
+            found += [(place, {**r, "collection": collection}) for place, r in enumerate(results)]
         if failures and len(failures) == len(collections):
             return [], "retrieval failed: " + "; ".join(failures), {}
-        return chunks, None, {"not_searched": failures} if failures else {}
+        found.sort(key=lambda one: one[0])
+        how: Dict[str, Any] = {"searched_by": ["words"], "search_note": self.WORDS_OF_A_COLLECTION} if self._vector_block() is not None else {
+            "searched_by": ["the vector database"], "search_note": "The words were not searched by themselves: an exact code can be missed."}
+        if failures:
+            how["not_searched"] = failures
+        return [r for _, r in found], None, how
+
+    WORDS_OF_A_COLLECTION = "Only words and parts of words were searched: a passage that says the same in other words is not found."
 
     def _vector_block(self):
         try:
@@ -533,7 +549,15 @@ Answer the question and cite sources.
             results = result.get("results")
             if not isinstance(results, list):
                 return [], "vector_search returned no results list"
-            return [dict(r) for r in results if isinstance(r, dict)], None
+            alike = [{**r, "similarity": r.get("score")} for r in results if isinstance(r, dict) and (r.get("score") or 0) >= vector_store.DEFAULT_SIMILARITY_THRESHOLD]
+            docs, failure = await self._list_collection_docs(collection, sys.maxsize)
+            if failure:
+                return [], failure
+            held = {d["id"]: (d, language_of(d["text"])) for d in docs}
+            asked = asked_words(query, {language for _, language in held.values() if language})
+            ranked, _ = by_words(asked, [(key, words_of(d["text"], language)) for key, (d, language) in held.items()])
+            words = [{**held[key][0], "words_found": [asked[i].word for i in at], "codes_found": [asked[i].word for i in at if asked[i].code]} for key, _, at in ranked]
+            return join_by_rank({"parts of words": alike, "words": words}, n_results, key="id"), None
 
         # No vector_search block here: the operator's HTTP vector DB, if any.
         db_url = self.config.get("vector_db_url", "")
@@ -622,6 +646,8 @@ Answer the question and cite sources.
             "document_id": result.get("document_id"),
             "score": result.get("score"),
             "metadata": meta,
+            **{k: result[k] for k in ("title", "source_path", "chunk_index", "similarity", "words_found", "found_by") if k in result},
+            "text": result.get("content"),
         }
         if classified:
             try:
@@ -698,11 +724,12 @@ Answer the question and cite sources.
                 cited.append(meta)
         return cited
 
-    def _compute_confidence(self, chunks: List[Dict]) -> float:
+    def _compute_confidence(self, chunks: List[Dict]) -> Optional[float]:
+        """The mean likeness of the passages to the question, None where none was measured. It says nothing of the answer."""
         if not chunks:
             return 0.0
         scores = [c.get("score", 0) for c in chunks if c.get("score") is not None]
         if not scores:
-            return 0.5
+            return None
         avg = sum(scores) / len(scores)
         return round(min(avg, 1.0), 2)

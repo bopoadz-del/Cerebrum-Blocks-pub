@@ -1,4 +1,6 @@
-"""RAG retriever backed by the pgvector vector store.
+"""Passages of a project's documents for a question, found by meaning and by words (``vector_store.hybrid_search``).
+
+What was searched, by what, and what was not stands under ``how`` of the list that comes back.
 
 A model must never be the SOLE author of a retrieval query.
 
@@ -22,6 +24,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Sequence
 
 from app.core import vector_store
+from app.core.passage_words import Passages
 
 #: Chunks to ask for per query leg. The merge returns at most ``k`` overall, but each
 #: leg must be allowed to fill it alone — the operator's phrasing and the model's may
@@ -37,34 +40,55 @@ class RetrievedChunk:
     text: str
     score: float
     metadata: dict
+    #: The document's own title and where it came from.
+    title: str | None = None
+    source_path: str | None = None
+    #: Cosine with the question where the search by meaning found it; the words of the question it holds where the one by words did.
+    similarity: float | None = None
+    words_found: list[str] = field(default_factory=list)
     #: Which query leg(s) found this chunk. "operator" is the one no model wrote.
     found_by: list[str] = field(default_factory=list)
+
+
+    @property
+    def where(self) -> str:
+        """The place in the document, as far as it is known: for the citation."""
+        rows = [str(self.metadata[k]) for k in ("row_start", "row_end") if self.metadata.get(k) is not None]
+        said = [self.title, *(f"{k} {self.metadata[k]}" for k in ("page", "sheet") if self.metadata.get(k) is not None), f"rows {'-'.join(rows)}" if rows else None]
+        return ", ".join(filter(None, said))
 
 
 def _to_chunk(row: dict, idx: int, leg: str) -> RetrievedChunk:
     metadata = row.get("metadata", {}) or {}
     return RetrievedChunk(
         doc_id=str(row.get("document_id", "")),
-        chunk_index=int(metadata.get("chunk_index", idx)),
+        chunk_index=int(next((v for v in (metadata.get("chunk_index"), row.get("chunk_index")) if v is not None), idx)),
         text=row.get("content", ""),
         score=float(row.get("score", 0.0)),
         metadata=metadata,
+        title=row.get("title"),
+        source_path=row.get("source_path"),
+        similarity=row.get("similarity"),
+        words_found=list(row.get("words_found") or ()),
         found_by=[leg],
     )
 
 
-async def retrieve(query: str, project_id: str, k: int = 5) -> list[RetrievedChunk]:
+async def _search(project_id: str, query: str, k: int, tenant_id: str | None) -> list[dict]:
+    customer = {"tenant_id": tenant_id} if tenant_id is not None else {}
+    return await vector_store.hybrid_search(project_id, query, top_k=k, threshold=vector_store.DEFAULT_SIMILARITY_THRESHOLD, **customer)
+
+
+async def retrieve(query: str, project_id: str, k: int = 5, tenant_id: str | None = None) -> list[RetrievedChunk]:
     """Retrieve the top ``k`` chunks for ``query`` from ``project_id``.
 
     Single-query retrieval, kept for callers that genuinely have one query — a
     keyword lookup, a probe, a test. When the query came from a MODEL, use
-    ``retrieve_for`` and pass the operator's words too.
+    ``retrieve_for`` and pass the operator's words too. With ``tenant_id`` a
+    project of another customer gives nothing.
     """
-    results = await vector_store.search_vectors(
-        project_id, query, top_k=k,
-        threshold=vector_store.DEFAULT_SIMILARITY_THRESHOLD,
-    )
-    return [_to_chunk(row, idx, "query") for idx, row in enumerate(results)]
+    results = await _search(project_id, query, k, tenant_id)
+    return Passages((_to_chunk(row, idx, "query") for idx, row in enumerate(results)), getattr(results, "how", {}))
 
 
 async def retrieve_for(
@@ -72,6 +96,7 @@ async def retrieve_for(
     project_id: str,
     k: int = 5,
     model_queries: Sequence[str] = (),
+    tenant_id: str | None = None,
 ) -> list[RetrievedChunk]:
     """Retrieve on the operator's verbatim words AND any model-composed queries.
 
@@ -82,6 +107,10 @@ async def retrieve_for(
     Every chunk records which legs found it. A chunk found ONLY by a model query is
     exactly as usable as any other — but the record is what lets a probe set show
     that the operator leg was carrying the recall, or that it was not.
+
+    The place a chunk has in its own leg orders the merge: the scores of two
+    questions are not measures of one thing. ``how`` is that of the operator's leg,
+    or of the first one where he said nothing.
     """
     operator_text = (operator_text or "").strip()
     legs: list[tuple[str, str]] = []
@@ -95,17 +124,18 @@ async def retrieve_for(
             legs.append((f"model[{index}]", query))
 
     if not legs:
-        return []
+        return Passages()
 
     merged: dict[tuple[str, int], RetrievedChunk] = {}
+    place: dict[tuple[str, int], int] = {}
+    how: dict = {}
     for leg, query in legs:
-        rows = await vector_store.search_vectors(
-            project_id, query, top_k=k * LEG_OVERSAMPLE,
-            threshold=vector_store.DEFAULT_SIMILARITY_THRESHOLD,
-        )
+        rows = await _search(project_id, query, k * LEG_OVERSAMPLE, tenant_id)
+        how = how or getattr(rows, "how", {})
         for idx, row in enumerate(rows):
             chunk = _to_chunk(row, idx, leg)
             key = (chunk.doc_id, chunk.chunk_index)
+            place[key] = min(idx, place.get(key, idx))
             existing = merged.get(key)
             if existing is None:
                 merged[key] = chunk
@@ -113,13 +143,14 @@ async def retrieve_for(
             # Same chunk from two legs: keep the better score and record BOTH legs.
             # Agreement between an operator query and a model query is the strongest
             # signal available here, and discarding one leg would hide it.
-            if chunk.score > existing.score:
-                existing.score = chunk.score
+            existing.score = max(existing.score, chunk.score)
+            existing.similarity = existing.similarity if chunk.similarity is None else max(chunk.similarity, existing.similarity or chunk.similarity)
+            existing.words_found += [word for word in chunk.words_found if word not in existing.words_found]
             if leg not in existing.found_by:
                 existing.found_by.append(leg)
 
-    ranked = sorted(merged.values(), key=lambda c: (-c.score, c.doc_id, c.chunk_index))
-    return ranked[:k]
+    ranked = sorted(merged, key=lambda key: (place[key], -merged[key].score, key))
+    return Passages((merged[key] for key in ranked[:k]), how)
 
 
 def recall_report(chunks: Iterable[RetrievedChunk]) -> dict:

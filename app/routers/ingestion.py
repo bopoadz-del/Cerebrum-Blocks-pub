@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from app.core import vector_store
 from app.core.chunking import chunk_text
 from app.core.extraction import extract_text_from_file
+from app.core.passage_words import language_named
 from app.dependencies import require_api_key
 
 logger = logging.getLogger(__name__)
@@ -32,12 +33,14 @@ class IngestTextRequest(BaseModel):
     title: str
     text: str
     source_path: Optional[str] = None
+    language: Optional[str] = Field(None, description="The text's language by its English name; not given, its small words tell it")
 
 
 class IngestUrlRequest(BaseModel):
     tenant_id: str
     project_name: Optional[str] = None
     url: str = Field(..., description="URL to download and ingest")
+    language: Optional[str] = None
 
 
 ExtractFn = Callable[[], dict]
@@ -49,8 +52,13 @@ async def _run_ingestion(
     title: str,
     source_path: str,
     extract_fn: ExtractFn,
+    language: Optional[str] = None,
 ) -> dict:
-    """Create project/document/job, extract text, chunk, and store vectors."""
+    """Create project/document/job, extract text, chunk, and store words and vectors."""
+    try:
+        language_named(language)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     project = await vector_store.ensure_project(
         tenant_id, name=project_name or "default"
     )
@@ -96,7 +104,7 @@ async def _run_ingestion(
             }
             for idx, chunk in enumerate(chunks)
         ]
-        inserted = await vector_store.add_chunks(document["id"], records)
+        inserted = await vector_store.add_chunks(document["id"], records, language)
         await vector_store.update_job_status(
             job["id"],
             status="completed",
@@ -136,6 +144,7 @@ async def ingestion_upload(
     file: UploadFile = File(...),
     tenant_id: str = Form(...),
     project_name: Optional[str] = Form(None),
+    language: Optional[str] = Form(None),
     auth: dict = Depends(require_api_key),
 ):
     """Upload a file and ingest it into the vector store."""
@@ -157,6 +166,7 @@ async def ingestion_upload(
         title=original_name,
         source_path=filepath,
         extract_fn=lambda: extract_text_from_file(filepath),
+        language=language,
     )
 
 
@@ -192,6 +202,7 @@ async def ingestion_text(
         title=request.title,
         source_path=source_label,
         extract_fn=_extract_text,
+        language=request.language,
     )
 
 
@@ -237,6 +248,7 @@ async def ingestion_url(
         title=original_name,
         source_path=filepath,
         extract_fn=lambda: extract_text_from_file(filepath),
+        language=request.language,
     )
 
 

@@ -41,7 +41,10 @@ class ChatBlock(TypedBlock):
 
     name = "chat"
     version = "3.0.0"
-    description = "AI chat completions — Kimi (Moonshot) primary, template fallback"
+    description = (
+        "AI chat completions — Kimi (Moonshot) primary, template fallback. With use_rag and a project_id the model reads the "
+        "project's passages found by meaning and by words, and the answer says which of the two were searched"
+    )
     layer = 2
     tags = ["ai", "core", "llm", "chat", "typed"]
     requires = []
@@ -62,14 +65,15 @@ class ChatBlock(TypedBlock):
     input_schema = Schema(
         content_type=ContentType.TEXT,
         required_fields=[],
-        optional_fields=["text", "message", "context"],
+        optional_fields=["text", "message", "context", "use_rag", "project_id", "tenant_id", "rag_k"],
         format_hints={"max_length": 100000},
     )
 
     output_schema = Schema(
         content_type=ContentType.TEXT,
         required_fields=["text"],
-        optional_fields=["provider", "model", "tokens", "status"],
+        optional_fields=["provider", "model", "tokens", "status", "context_passages", "searched_by", "search_note",
+                         "words_in_no_passage", "warning_context"],
         format_hints={},
     )
 
@@ -120,7 +124,7 @@ class ChatBlock(TypedBlock):
         payload = {k: v for k, v in input_data.items()
                    if _holds(v) and k not in ("max_tokens", "temperature", "stream", "model",
                                 "system_prompt", "system_prompt_file", "use_rag",
-                                "project_id", "rag_k", "action")}
+                                "project_id", "tenant_id", "rag_k", "action")}
         if not payload:
             return None, "chat requires a prompt in 'text'"
         if set(payload) in ({"data"}, {"items"}):
@@ -178,17 +182,19 @@ class ChatBlock(TypedBlock):
         if use_rag and rag_project_id:
             try:
                 from app.core.rag.retriever import retrieve as _retrieve
+                from app.core.vector_store import how_told
                 rag_k = int(params.get("rag_k", 5))
-                chunks = await _retrieve(message, str(rag_project_id), k=rag_k)
-                rag_note = {"context_passages": len(chunks or [])}
-                if chunks:
-                    context = "\n\n".join(
-                        f"[{c.doc_id}#{c.chunk_index}] {c.text}" for c in chunks
-                    )
-                    message = (
-                        f"Relevant project context:\n{context}\n\n"
-                        f"---\n\nUser question: {message}"
-                    )
+                tenant = params.get("tenant_id") or inside.get("tenant_id")
+                customer = {"tenant_id": str(tenant)} if tenant else {}
+                chunks = await _retrieve(message, str(rag_project_id), k=rag_k, **customer)
+                how = getattr(chunks, "how", {})
+                rag_note = {"context_passages": len(chunks or []), **how}
+                if how.get("unavailable"):
+                    rag_note["warning_context"] = f"answered without the project's documents: {how['unavailable']}"
+                found = "\n\n".join(f"[{c.doc_id}#{c.chunk_index}] {f'({c.where}) ' if c.where else ''}{c.text}" for c in chunks)
+                context = "\n\n".join(filter(None, (f"Relevant project context:\n{found}" if chunks else "", how_told(how))))
+                if context:
+                    message = f"{context}\n\n---\n\nUser question: {message}"
             except Exception as exc:  # noqa: BLE001
                 _logging = logging.getLogger(__name__)
                 _logging.warning(

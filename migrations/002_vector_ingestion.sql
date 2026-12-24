@@ -1,8 +1,8 @@
 -- Vector ingestion schema — pgvector-backed document store.
 --
 -- Activated when DATABASE_URL is set. app/core/vector_store.py mirrors this
--- schema and falls back to hash-based embeddings / in-memory operations when
--- Postgres is unavailable so the API can still boot and respond.
+-- schema. Without an embedding model the vector stays empty and only words
+-- are searched; without PostgreSQL VECTOR_STORE_FILE can name one SQLite file.
 --
 -- Idempotent: safe to re-run.
 
@@ -41,12 +41,20 @@ CREATE TABLE IF NOT EXISTS chunks (
     document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     content TEXT NOT NULL,
-    embedding vector(384) NOT NULL,
+    embedding vector(384),
+    embedding_model TEXT,
     chunk_index INT NOT NULL,
     chunk_metadata JSONB DEFAULT '{}'::jsonb,
+    words TEXT[],
+    language TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- A store made before the search by words; app/core/vector_store.py does the same when it connects.
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS words TEXT[], ADD COLUMN IF NOT EXISTS language TEXT,
+    ADD COLUMN IF NOT EXISTS embedding_model TEXT, ALTER COLUMN embedding DROP NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_chunks_words ON chunks USING gin (words);
 CREATE INDEX IF NOT EXISTS idx_chunks_project_id ON chunks (project_id);
 CREATE INDEX IF NOT EXISTS idx_chunks_document_id ON chunks (document_id);
 CREATE INDEX IF NOT EXISTS idx_chunks_embedding ON chunks USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
