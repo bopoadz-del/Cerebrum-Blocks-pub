@@ -12,7 +12,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "cef59929db43ceab792a61b88df0a7295f8516bd3fae00e71f808355dd92525e",
     "block.py": "5f17c2b1593a4b59eac59e41a0a38acfb846edd60947eedc9729c90303c07e0b",
-    "certificate.json": "0ca7cfbebfba92bb3fd3113c98876ea39adbe976e380f01e8fffb2d9f4623951"
+    "certificate.json": "bfe5faf6ea11f8f3f563005dff97f9fc9e39b1e656f874579e1dcad8da40ef2c"
   },
   "id": "ingestion_provenance",
   "inputs": [
@@ -138,7 +138,7 @@
     }
   ],
   "requires": [],
-  "signature": "SYFtb9YRA3ai6ncXA3OB5JvaKugyAW1/0v6lqTv7W2O7FMVtkd7Gxgnc+7yKeYZEF+bmhb90WgHBkurIK4vyDQ==",
+  "signature": "4sPoFHRdDACn72tJL7lct0vEpLxG22nMACe8V2ym1aL6yZ1BD4C32gz3S4c5QBTnUierCXoGDa3ty72CNbRDDQ==",
   "tags": [
     "provenance",
     "ingestion",

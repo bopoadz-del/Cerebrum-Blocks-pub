@@ -12,7 +12,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "6d1eef4213af0f81387e006f4fcdacd45e2c42991bcf6e147025578f44223842",
     "block.py": "63d4b817d482b83d2354bdf0179fadd339b833c60755ade6017bc780f3672624",
-    "certificate.json": "ca7d0e0686e8016756a8d9eea860780ea41f48bfefcb41ffff86960bd072caef"
+    "certificate.json": "5bd04a26260430b8d12d862a69f0b61da17cacccf1dff79a272468418ef51ed8"
   },
   "id": "dexpi_ingest",
   "inputs": [
@@ -50,7 +50,7 @@
     }
   ],
   "requires": [],
-  "signature": "W5c3yy0tgeeuVTfF/ofICpc3CauqV0MPbItypz9h34n5AW6tVNU86GzDrPVUZkqsXWn+aijKSzfuyVK4ISEEAw==",
+  "signature": "6lMzJ5O69Hk+E1hs7sdV68CXVCuGsVpqEtxjgc/Fj2MxXjE8VpOFEderMMuj3Ygowjvl3L1i4mDBaHWJLB2JCQ==",
   "tags": [
     "dexpi",
     "xml",

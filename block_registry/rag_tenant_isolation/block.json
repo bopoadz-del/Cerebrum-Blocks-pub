@@ -17,7 +17,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "72fac9d7d55f06830cd925a5145cea38ea7535dec0d3fb7d45141e088cf76b3d",
     "block.py": "b299288a30d883205453641f5d2598b1a1cc52dee5ee5d305b741306b7828d82",
-    "certificate.json": "58411112583a7ea05b04dea1aafb3b761406f87bd3ccda59122f41cdccff2d91"
+    "certificate.json": "9cc8db02fa8b63793b9cd714497a3e20cd2b8fe20d23852fb488c3671bb08e8d"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/rag_tenant_isolation:latest",
@@ -104,7 +104,7 @@
     }
   ],
   "requires": [],
-  "signature": "27RDh50azYXiWYwVhgWfzJfOm+bPn3cqjylSZHTOQcO/qgrKbm9d4AQpXX4M3nm72g+Uvk1GEVMlSXtbVXKoBA==",
+  "signature": "4YilCzOlCSFry1NR881bFcIOUuRb1UG/ABaJex2cfN8qu9tWiwcMIkPYNkrc3ZQguK7Tqvkzew2D8nxIo1BIBA==",
   "tags": [
     "rag",
     "tenant-isolation",

@@ -2,6 +2,12 @@
   "acceptance": [],
   "author": "Cerebrum Team",
   "description": "Takes rows of money (a ledger, a budget, costs, sales, a bank statement) from a CSV or XLSX file or a list into records that are kept: the batch, its rows as they came, each refused row with its reasons, each record with its batch and row. The caller says what the columns mean (field_map); debit and credit are read with empty cells; amounts are exact in the decimals of their currency; another currency is converted only with a stated rate, its source and date, and both amounts are kept. The same record counts once, a rerun replaces its own. Checks for missing, repeated and unlisted values and for journals that do not balance name the rows and give no score. One customer (tenant_id) never sees another's records.",
+  "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "7ecd5bf0c1903bcc4e0638dfe1a13d9b96f03948673fd3afb0ef2211bf877811",
+    "block.py": "229af370282800f70cfe7f6bfdc9ec90f0f11465c9299b347a2fe376e0b6c118",
+    "certificate.json": "9c454cdb25119e04228dec54407d1e8553a45004dadfdeef958eed890780181a"
+  },
   "execution": {
     "entrypoint": "block.py",
     "image": "ghcr.io/cerebrum-blocks/money_records:latest",
@@ -278,6 +284,7 @@
     }
   ],
   "requires": [],
+  "signature": "9BwRqaGnrpYMiQZsM9NC+FYo4i67dGJDIR2h6eSDrsdm4hpmO9CsuFFJRiYLGJ9uZcg2oaNKo0rHiiWdYyUWAA==",
   "tags": [
     "domain",
     "finance",

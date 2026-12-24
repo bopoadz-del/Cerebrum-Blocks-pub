@@ -12,7 +12,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "5a905aeabe5955e40c457f9f397b887eabf7e0917b3aab980bfe9bb46c25d851",
     "block.py": "0765c1e93286662cb237fafcf3406bab9044ce268d8164012cb04135cb9b734e",
-    "certificate.json": "1ba731eb97b3e482c23d4167c15809aabf0a2ff65dacd6991e6d7f2487edd7aa"
+    "certificate.json": "1c19a9fb4b6d80fb5ca1201c78d2df476fab27612f8843ef0cc2f4b886036f8f"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/payment_split:latest",
@@ -99,7 +99,7 @@
     "team",
     "database"
   ],
-  "signature": "Qqi8uPu+pCLAn6MVjT6hoHnkThRQ+nWrYN4fvUoYlT3nvZYQMGm+CKAmkDOkB5WFxQMZW34OPUX/AHUFglHGAw==",
+  "signature": "FPBy96T78GM642D+7nEsQ3WSJad5Ct02xJ8zuRy9xNcoeAOBUv+QNzQiCozekWO2DvZ0I2+BFCBaIe2agFqzBA==",
   "tags": [
     "store",
     "payments",

@@ -22,7 +22,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "b68f0d10a7fadfbc7260b090bf5330520f1c0c66d0e539d29b8fd1e8cda12ef8",
     "block.py": "9e9a711086e68109aa4d0fc3884caf6d310d08f8cd8889c27e23e6a9260fcf89",
-    "certificate.json": "046ce4c9554bda2203c9858c3874e345501390184443bf20363b55b7c4061bda"
+    "certificate.json": "4fab526004e71deec212a6b1bf2e21aaadf53400046881ae87e9cc554567d144"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/hospitality_connectors:latest",
@@ -149,7 +149,7 @@
     }
   ],
   "requires": [],
-  "signature": "lsznw8bQWPEroIlJUDW63ULbDNBmeL7pIeoYJdDDAo16JciDb7Lkhngjxku9RnEBS5gYvOcpQNpzI2MNMq1yBg==",
+  "signature": "jN7fD3VUAgbB8atAu+6L6OB9ODEG3ZDn1aeokpUBEuOb994DFNoCW+hK78eH1t3TGYGBNXfJWpy0xv4q+A4QDw==",
   "tags": [
     "connector",
     "hotel",

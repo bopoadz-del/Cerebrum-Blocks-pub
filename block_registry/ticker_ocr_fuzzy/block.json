@@ -17,7 +17,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "5d6d3c6e875e2873b24da9bba8d072cd35662cb837645c3ef5f77febc35a5add",
     "block.py": "91253599e1037223950ef1c0708414bf045501a46298d1eebdc339aa8d470c05",
-    "certificate.json": "1d63fbbb4fea44b67d8e5fa7c46198b40849e0b19eb9498d2e6e1580e603705e"
+    "certificate.json": "26c894552154190bb599e8203538193f2e0a75628504dc2f2c3087745f594e9b"
   },
   "id": "ticker_ocr_fuzzy",
   "inputs": [
@@ -60,7 +60,7 @@
     }
   ],
   "requires": [],
-  "signature": "/mko7uiv0O+04Bx6VmYd2nejqMfGebJSNFJJvWpur3svUsTBzs2TankwrLDfV5915gIJ9l97Rav2sZ5RF7jsCA==",
+  "signature": "rGTciMkJi5XFqacOU2wELq/gyL4VHCuE2mYmOcp2/fKoK7yZd5oynvHXJaPKQ11vB1zgIo1fsHd48S14s+/vBQ==",
   "tags": [
     "ocr",
     "vision",

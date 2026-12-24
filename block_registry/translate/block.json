@@ -12,7 +12,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "14f716389a3bae2429e7be740bd2d7e16ddbbfc109349cb806cd8019b53f629e",
     "block.py": "444b2cf0909a6d334092036987e9a81b16f3853a7583fa14f96447a21e54a657",
-    "certificate.json": "1f812e4c535dcc093f07440bc2e311f08ef059fbc89b87a44b5273c8dab818f4"
+    "certificate.json": "e28d6bdbc0468a403ca3bbfea53bfa35ff4cff480bdc959cbccdb35dc8d55bef"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/translate:latest",
@@ -75,7 +75,7 @@
     }
   ],
   "requires": [],
-  "signature": "q22C8xuLp0Ipd6Qdp97+PMcmY9Xb6Jxld+3H7KyABIiosybAaxOJH8Tyw6rQBnrJOm5U+byLUSdRzQjKUR74Cg==",
+  "signature": "iDLK7CNXPrBlyFdXOf+WTTH7oF2O7etGPMuKonicEcFp7BQHJDpZQIylq8OBtd3JSDLw9p/wkb3tHK6wEQTUDQ==",
   "tags": [
     "domain",
     "nlp",

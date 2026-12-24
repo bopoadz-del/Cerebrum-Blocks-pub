@@ -2,6 +2,12 @@
   "acceptance": [],
   "author": "Cerebrum Team",
   "description": "Compares two lists of money records, or two sets saved in money_records, by the caller's own group fields: actual against budget, bank against ledger, one company against another. The period, the company and the currency are always part of the group. Exact decimals; the tolerance is the caller's, or zero. Says what matches, what differs, what is on one side only and what has no group, with the records behind each. A run keeps its differences open until a named person closes each with a reason. It gives no cause and no severity. One customer (tenant_id) never sees another's runs.",
+  "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "fda79279a5f82a4de8d83369850a4b978c67c43d19e6031e11b7afee8bb98971",
+    "block.py": "eb98a005ec1e0a3f2e16a8302da8f05e08f83523cb849ad159548f7e4ad830a4",
+    "certificate.json": "dd47a9c48a6465e22fd6d1e3593e8ccf25533c119ba628c1205022f15f247674"
+  },
   "execution": {
     "entrypoint": "block.py",
     "image": "ghcr.io/cerebrum-blocks/money_compare:latest",
@@ -174,6 +180,7 @@
   "requires": [
     "money_records"
   ],
+  "signature": "EPm036V9FItfO03rLCVKBShDw6kMDzvg/PMRF4iPV8B+LMQp/gSuoYo6b+9fL50Bd16gIOk3mKJAkBpkXFCOAg==",
   "tags": [
     "domain",
     "finance",

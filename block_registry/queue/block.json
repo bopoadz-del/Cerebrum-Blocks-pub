@@ -13,7 +13,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "fe29503250c9215f4804b68acaff6ae5a070cbb386e57baec5da75110ce27105",
     "block.py": "b7d8508ca3800e60fb7d559f04f69f29bfc5056771c7475d47236c30166cd36e",
-    "certificate.json": "7f864155164cc437679464527d9434bd7d28f365d5af1d337985babf2f7b6463"
+    "certificate.json": "e943c4bcbf0c9235807fc327bf17171e087d0ec5d603defbb4c871a7a203a1f5"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/queue:latest",
@@ -90,7 +90,7 @@
     }
   ],
   "requires": [],
-  "signature": "3Z3exhGS1RZidcUXfjRtqc+L3O/zS22v1XPpDi49t50mMYqK8ALyOl6phmKqlOziXRFSlE2PcWTj38B3FTSrDA==",
+  "signature": "h6bWN5egTBGjwqS10eL0D2A66sokLktNQxDY9LL7dElDqgHphwN8tm/aar60SadotVcPugTOJ+2YW/q1QQn8Bg==",
   "tags": [
     "queue",
     "jobs",

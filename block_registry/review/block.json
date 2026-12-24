@@ -12,7 +12,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "d82f3ef27816203bbe46d7f6ff8e4c4d15a6cd1b348120f3907afa9f0ad72736",
     "block.py": "78ac5a35f3aabd3c9fbd8fd7989f68be6b4ab881be8235c17dd6123dc93b8087",
-    "certificate.json": "aabffd83c651d09e31417bf06e29246803a07e87fb4e200f24fcde660f4b8cfb"
+    "certificate.json": "0175053b0e78671ddb13f268b94ceb42c2818690d9c27ca5bc99f5913ddded19"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/review:latest",
@@ -137,7 +137,7 @@
     "team",
     "billing"
   ],
-  "signature": "PGsJ/VyC+N9f/FvgbzhEKoy4gsrTlf41TgfSqb2nqREIXf/dyaCmBo4dsuOa8jXY7lJbTrrJXK2Cxh+mZdfFCg==",
+  "signature": "j56NxjS5g88Qn7wAAlG090PHsvxstjFOPeRikO/7FkowqWRILaXbguLh4TGWn9xhwX+2VtKi3Dqxjyw9ol1lDg==",
   "tags": [
     "store",
     "community",

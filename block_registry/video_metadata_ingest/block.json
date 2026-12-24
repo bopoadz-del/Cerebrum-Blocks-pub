@@ -6,7 +6,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "d5e746774f9764d4550c9f167489dfe26e469af404b04abcdcf7c8c3a3046fd6",
     "block.py": "e26c82e9ba5b025f68089676508eff6e2e20deb4af97e6fb8c9105bf327267c0",
-    "certificate.json": "133f41f47c0d24087bd5f761ea8d41b1b8bf11b336bcdc582994c3b60ca197a5"
+    "certificate.json": "8abdb9e68a131bf4b8f8ef877fadb34d2025ccfff7720743874bff7b826a0ef4"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/video_metadata_ingest:latest",
@@ -108,7 +108,7 @@
     }
   ],
   "requires": [],
-  "signature": "ADrO/cOu3HbqidijBkLhcrlnyuSiYB5I6a+FaXZipsBS1ikDjHbg8uaoNWqH02+oOQAsinnh0U0ZiYRoqcYKDg==",
+  "signature": "33xDn6v1c1qSSeeWnSreU5nhjLLJDcbpfKyADuljAzqQ8AlDk4oCY/8umGaqEzavdwCAkthazYrhzU140hRHBw==",
   "tags": [
     "connector",
     "video",

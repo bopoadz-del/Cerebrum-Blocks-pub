@@ -22,7 +22,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "ec65bf99a4ecd2614e96e9d41fb74f2fd276f2c64f4becec55dd3898906f8f7b",
     "block.py": "b16c7b403af3b8364b7b38f4877f026f4aff38a7642f849e46cd36be2caff547",
-    "certificate.json": "cb442e51b508e6bf79e1524d92be054c88e20d4c88fc86fd3366258c25bf749f"
+    "certificate.json": "7d8f8dfa2f391b0fd6a33fee41c2d4cebbd8e84c37bf04251ae72885eaa4ece6"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/mep_review_ledger:latest",
@@ -72,7 +72,7 @@
     }
   ],
   "requires": [],
-  "signature": "Eoi+FPbhmXzUvU1NO9vUri+/6MH+Sohzf6F5zds1iVXUBFeV+MEj1aRGw0G5hR3z5NAsSoxCglHU1kjnodioBw==",
+  "signature": "Urh2SMc43HmiALF3nV/sdN23di1JO3ZUMk+BIZbTqMBVedCnP4UB2qWuqT+VkU8yl1aCfJCtLkKBDqXP9PNWBA==",
   "tags": [
     "bim",
     "mep",

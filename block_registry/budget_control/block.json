@@ -18,6 +18,12 @@
   ],
   "author": "Cerebrum Team",
   "description": "Budgets and forecasts in lines, each an exact amount by account or cost code, unit, project, period and currency, kept per customer in a file under DATA_DIR (in memory only without one). A draft is locked only by a recorded approval: one that the block governance_gate holds, or a record with who, when and of what that the program hands over beside the input; approved=true is none, and nobody who drafted it can approve it. A locked version never changes: a change makes the next one, which names the one it replaces, and one version is current. Also shows budget, commitments, actuals and what is left line by line, with every row that no line holds, and splits a total by given shares or equally so that the parts add up to it exactly. Currencies are never added or converted. Who acts is as the call says it: the program names them beside the input, from its own sign-in.",
+  "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "ec0bdf27f694cdca235ea3f363c8d250ee282ef6194343cf243d454682edd9a4",
+    "block.py": "d5d860ab9e612af6a49f5aca982bc4e6e2693745995b063ef02d8e1e188298d9",
+    "certificate.json": "611934d1f6772aad3d44c5c3bbb0986cec01fa3c1f4bc22f9116dbac9f3a812c"
+  },
   "execution": {
     "entrypoint": "block.py",
     "image": "ghcr.io/cerebrum-blocks/budget_control:latest",
@@ -257,6 +263,7 @@
     }
   ],
   "requires": [],
+  "signature": "D0KxNTIIz9A+pPVqHVqFwqnFEw/O2meZJ/tGhZJxWnD+2FYHI8jDYEV+vnWRvRrWrh79pXk/USwajBAksKcdBQ==",
   "tags": [
     "finance",
     "budget",

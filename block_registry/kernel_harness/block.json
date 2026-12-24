@@ -13,7 +13,7 @@
     "Dockerfile": "80b9a0bb64faa7566958592e7684c5c926214fdfddacdd447b320317154e79d1",
     "block.json": "0d58b5ed201ff2b11af788d664956f697d320784bec1c607e45c360ab80e8b23",
     "block.py": "c25c2d838ca8460e9a2fb21dfac87d8f9ba5b24ff28fd453f07e000b617bbe20",
-    "certificate.json": "d004e0b2a7307b6d2960280a947c8d6eee35578b7ebae409c7ce2942ae620db0",
+    "certificate.json": "df873ac7ffb06a9a10259c17ea53eaa7387dc8b70200006f1dfc875252320914",
     "kharness/LICENSE": "252880ccae4b547907accd5bc2ab7c9200ada46900af0f48efefe8e6e8361c6d",
     "kharness/__init__.py": "5baf2ec0e1f9ceb9653f5adff4575e14f2863d7abe5e36e44b90f69889c779f1",
     "kharness/__main__.py": "df5b935df54295758d38e19c962313a7e844c97f34d8bad346b9ed223147532c",
@@ -174,7 +174,7 @@
     }
   ],
   "requires": [],
-  "signature": "bwA4Z7Yjt8bXxvQzvhmSooYIbqQuCxajp+iPdTaoAdZ6uvtKJVBRr7Bj41+4j7DsVy+l0/c8LZZsP2AeZCmQDA==",
+  "signature": "4+s3syR3RyKZHX+cxe0mja7X/GbUdhxKmhn8VKodiGpyxOgmVDbRM1+6bJLCFHFmogo/UTMLdQs2bSitf4khCQ==",
   "tags": [
     "ai",
     "assistant",

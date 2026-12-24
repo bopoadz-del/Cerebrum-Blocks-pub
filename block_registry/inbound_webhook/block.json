@@ -6,7 +6,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "f9e0d9d861cb89fbba7ce19147558ba6bcb28426db403738401305f278bff44b",
     "block.py": "2ad0d324a61f54cf10cc3247f1dc076348be80bd1b15f960e318d7932daab918",
-    "certificate.json": "7217313a381709726662991ee070aa4170d706d72e7c9abd63df019f6daa8111"
+    "certificate.json": "6f3f3ecc749ae03eea75598a06b6f0a5de7753ef376230602aec036c7ff454e6"
   },
   "id": "inbound_webhook",
   "inputs": [
@@ -73,7 +73,7 @@
     }
   ],
   "requires": [],
-  "signature": "ui4gaS20PNnXKlJa+ou3TubFw2axRzLm9edLpBvLitni1bZH+O6zdTNHYKMn7I/vJbiAWeEnzxi2h79dr82fBw==",
+  "signature": "xT38zoioKLct06exI0lNw5LqK/G0jlkXkcIrdA4zppoK3nDn2O4hMnUF/A/KrzYsv6Bmt6Gtwi35pFfRoUtIBg==",
   "tags": [
     "integration",
     "webhook",

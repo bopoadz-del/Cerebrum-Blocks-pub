@@ -32,7 +32,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "defb1fc009d5a08627b6f03bfee67803f1a0845e05f178bf3bfea709cef4ea63",
     "block.py": "cd478dcc28a9bd73928765a60ae753938e33af5c81c932b106df9fc4c2bdb45a",
-    "certificate.json": "49473f1c083b5d99ace83365eb242b4363bc6995ad50af8d4aec09ac25f5b186"
+    "certificate.json": "8cc64a5c1161cac254b6c8834d4b934230f691674e589b9634ea3da978f4f637"
   },
   "id": "zone_resolver",
   "inputs": [
@@ -89,7 +89,7 @@
     }
   ],
   "requires": [],
-  "signature": "V3+wN6Q0Z1CLCtZvMWG6jd6IFMT205CYwVhw8hPsd0p1a7hrgwpIL+bO9SqW23hiR4kG51uRngXM6BS+W8boAQ==",
+  "signature": "Qa65rvSezoq14MiO3EZ2Y8btreqohWGS+9+JXuNXyVrAGtU6/j9vRCYMzg1BuQtvpYSxHAgQxIrsa3JX1+I/BQ==",
   "tags": [
     "bim",
     "coordination",

@@ -12,7 +12,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "bbc2d91c94314111dc9d01704f67befdd51c22edd10e22151835fa97b85ac99a",
     "block.py": "f388a7e4103d8cb4bd3250f15fe4f76201215b178fc7dafcb7513d4e24a7925c",
-    "certificate.json": "b1af4da6a5578ca5ae2b5ddf41c1cda7fdfbeb0db94a1b5399248db380303dfa"
+    "certificate.json": "3a4d499d1e515239256b4be69d68d6131a8317a9ac8129bb708c732defef629a"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/memory:latest",
@@ -95,7 +95,7 @@
   "requires": [
     "config"
   ],
-  "signature": "c9gXV0lzSrEiqn90lXnMDnQVY7N5BzhEd2sVQr+iYdz9xrbzbSfkE4UbIl0/IJxSkYAQeUg0yo+94mEaRyAhAw==",
+  "signature": "szbqGGJcnZaryvh90Bkji3LoQIQsfZEjjLKtPLy9+316sTSKCfm8gO6phe+ScJM8y2tpkXmgdCJHOtamTc/sDQ==",
   "tags": [
     "security",
     "cache",
