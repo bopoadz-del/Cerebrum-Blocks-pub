@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 import app.blocks as store
 import app.dependencies as server
 import app.routers.execute as route
+from app.core.auth import key_id
 from app.core.trust_scope import enforce_trust_scope, server_scope, words_taken_by
 from app.core.universal_base import UniversalBlock
 from app.main import app
@@ -106,7 +107,7 @@ def test_a_strict_block_answers_through_its_adapter_too(api, block, monkeypatch)
 
 
 def test_a_block_that_takes_the_words_gets_the_servers_and_not_the_requests(api):
-    mine = server_scope({"id": "anonymous"})
+    mine = server_scope({"id": key_id("cb_dev_key")})
     api("audit", {"action": "log", "event": "opened", "tenant_id": "another", "user_id": "someone"}, {"tenant_id": "another"})
     found = api("audit", {"action": "query", "tenant_id": "another"})["result"]
     assert "another" not in json.dumps(found) and "someone" not in json.dumps(found)

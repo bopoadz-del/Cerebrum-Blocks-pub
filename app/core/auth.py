@@ -9,6 +9,7 @@ import sqlite3
 import sys
 import threading
 import time
+from functools import lru_cache
 from typing import Optional, Dict, Any
 
 from fastapi import HTTPException
@@ -19,6 +20,14 @@ logger = logging.getLogger(__name__)
 
 
 _KEY_DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+@lru_cache(maxsize=1024)
+def key_id(key: str) -> str:
+    """Whose key it is, for the records that are kept: the same for the same key on every server and after every start,
+    and nothing of the key can be read from it. It is worked slowly on purpose, for an operator may have chosen a short
+    key and the id stands in answers and records. Another key, also one that takes its place, is another customer."""
+    return hashlib.pbkdf2_hmac("sha256", key.encode("utf-8", "surrogatepass"), b"cerebrum: whose api key", 200_000).hex()[:24]
 
 
 class _UsageStore:
@@ -277,7 +286,7 @@ class APIKeyAuth:
         if matched is None:
             raise HTTPException(status_code=401, detail="Invalid API key")
 
-        key_data = self._keys[matched].copy()
+        key_data = {**self._keys[matched], "id": key_id(matched)}
         key_data["valid"] = True
         # Default role for legacy entries — unlimited keys without a role
         # are treated as admin (master keys), standard keys as user.

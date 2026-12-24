@@ -30,7 +30,12 @@ ENFORCED_SCOPE_KEYS = frozenset((RESERVED_CONTEXT_KEYS - CONTENT_LEVEL_KEYS) | {
 
 
 def server_scope(auth: Dict[str, Any]) -> Dict[str, Any]:
-    """Trust scope derived from the validated API key — the only authority."""
+    """Trust scope derived from the validated API key — the only authority.
+
+    Each key is a customer of its own, by ``app.core.auth.key_id``. Keys set in the environment had no id once and were
+    all ``apikey:anonymous``; what was kept under that name may be of any of them, so it is given to none. It stays
+    where it is, and the operator reads it from the store itself, as that customer (``run(..., tenant_id="apikey:anonymous")``).
+    """
     key_id = str(auth.get("id") or "anonymous")
     tenant_id = f"apikey:{key_id}"
     return {
