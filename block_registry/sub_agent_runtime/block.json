@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Sub-agent spawn contract ported from <private-repo> agent/swarm/spawner.py: the child inherits only the scrub allowlist (PATH/PYTHONPATH/AIRGAP/TEST_MODE/DATA_DIR/OLLAMA_*), the process cap is enforced, and the payload validates before any spawn is admitted. It starts no process: it admits or refuses, gives the environment, and keeps the count under DATA_DIR until the program says reap. A request may lower the cap, never raise it.",
+  "description": "Sub-agent spawn contract ported from <private-repo> agent/swarm/spawner.py: the child inherits only the scrub allowlist (PATH/PYTHONPATH/AIRGAP/TEST_MODE/DATA_DIR/OLLAMA_*), the process cap is enforced, and the payload validates before any spawn is admitted. It starts no process: it admits or refuses, gives the environment, and keeps the count under DATA_DIR until the program says reap. A request may lower the cap of the block's setting, never raise it; a cap said beside the input is the program's, and a request that names another is refused.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "bf81bbbd3bbd94b01f76a51ea166e3580879abdfb583ea744599a1185078cb7e",
@@ -34,7 +34,7 @@
     },
     {
       "default": 8,
-      "description": "The cap, said by the program beside the input; a request can only lower it",
+      "description": "The cap. Said beside the input it is the program's, and a request that names another is refused; else a request may lower the setting of 8, never raise it",
       "name": "max_processes",
       "required": false,
       "type": "number"
