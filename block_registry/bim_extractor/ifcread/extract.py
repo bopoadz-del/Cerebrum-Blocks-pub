@@ -98,8 +98,10 @@ def extract(source: Any, *, element_types: Any = None, location: Any = None, pla
             with tempfile.NamedTemporaryFile(delete=False, suffix=".ifc") as f:
                 f.write(source)
             path, temporary = f.name, True
-        with opened_model(path, plain) as model:
-            return _extract(model, most, wanted["extract_properties"], wanted["run_clash_detection"], tolerance, seconds, element_types, location, rows)
+        numbering: dict[str, int] = {}
+        with opened_model(path, plain, numbering) as model:
+            read = _extract(model, most, wanted["extract_properties"], wanted["run_clash_detection"], tolerance, seconds, element_types, location, rows)
+        return {**read, "file_numbering": numbering}
     except ModelError as exc:
         return refusal(exc)
     finally:

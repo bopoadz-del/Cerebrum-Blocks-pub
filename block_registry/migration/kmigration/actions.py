@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable
+from inspect import signature
 from typing import Any
 
 from .errors import MigrationError, Refused, StepFailed
@@ -44,6 +45,12 @@ ACTIONS: dict[str, Callable[..., dict[str, Any]]] = {
 }
 
 
+def _strange(action: str, given: dict[Any, Any]) -> list[str]:
+    """The fields the action does not have. What an action works on is its first parameter and no field, whatever it is called."""
+    takes = list(signature(ACTIONS[action]).parameters)[1:]
+    return [repr(str(name)[:60]) for name in given if name not in takes]
+
+
 def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
     """``(action, fields)`` of a call. ``inside`` is the input, which may be what a request sent; ``beside`` is what the product
     says. Where the two differ the call is refused."""
@@ -68,12 +75,10 @@ def act(opens: Callable[[], Migrations], action: Any, given: Any) -> dict[str, A
         if not isinstance(action, str) or action not in ACTIONS:
             raise Refused(f"action has to be one of {', '.join(ACTIONS)}")
         given = {k: v for k, v in given.items() if k != "action"}
-        try:
-            return {"status": "ok", **ACTIONS[action](opens(), **given)}
-        except TypeError as exc:
-            if "unexpected keyword argument" not in str(exc):
-                raise
-            raise Refused(f"{action} does not take {str(exc).rsplit(' ', 1)[-1]}") from None
+        migrations = opens()
+        if strange := _strange(action, given):
+            raise Refused(f"{action} does not take {', '.join(strange)}")
+        return {"status": "ok", **ACTIONS[action](migrations, **given)}
     except StepFailed as error:
         return {"status": error.status, "error": str(error), "failed_version": error.step, "copy": error.copy, "kept": error.kept,
                 "as_it_was": error.as_it_was, "applied": []}

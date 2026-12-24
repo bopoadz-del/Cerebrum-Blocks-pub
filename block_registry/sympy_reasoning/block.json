@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Compares each item of a bill with a benchmark cost and with the quantity on the drawings: variance, z-score, one severity, cost impact and what to check, with the formulas used and a list of what could not be compared and why. The bill's lines of one item are added up before they are held against the drawings, and one unit under two names (m3, cum) is one unit; no unit is converted. A field is read however its name is written (Unit, units and uom are unit); one that is given twice and not alike is refused, and one that nobody reads is named under not_used. An item that is on the drawings and not in the bill, or in the bill and not on the drawings, is named under not_compared. It also works a plain arithmetic expression exactly. With nothing to compare it refuses. No benchmark and no currency is built in. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Compares each item of a bill with a benchmark cost and with the quantity on the drawings: variance, z-score, one severity, cost impact and what to check, with the formulas used and a list of what could not be compared and why. The bill's lines of one item are added up before they are held against the drawings, and one unit under two names (m3, cum) is one unit; no unit is converted. A field is read however its name is written (Unit, units and uom are unit); one that is given twice and not alike is refused, and one that nobody reads is named under not_used. An item that is on the drawings and not in the bill, or in the bill and not on the drawings, is named under not_compared. It also works a plain arithmetic expression exactly. With nothing to compare it refuses. A cost impact is worked exactly and rounded once, half up, to the decimals of its currency by ISO 4217 (JPY none, KWD three, two where no currency is named); one that is smaller than that is listed as 0 with a note. No benchmark and no currency is built in. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "4cafe013771a8ea59d3127b6b4169c87bacdd408c93cf24d7d4fac7162592376",
     "bill_check/__init__.py": "a3d40a1d6f25a10d1dca3231452f03030d5a97b04335ba1a5996de98bf4cfdd1",
@@ -56,7 +56,7 @@
       "type": "list"
     },
     {
-      "description": "What each variance is worth, where a quantity and a rate are given",
+      "description": "What each variance is worth, where a quantity and a rate are given, in the decimals of its currency",
       "name": "cost_impacts",
       "type": "list"
     },
@@ -71,7 +71,7 @@
       "type": "json"
     },
     {
-      "description": "Lines that give a price for one unit twice, as rate and as unit_cost, and which was used for what",
+      "description": "Lines that give a price for one unit twice, as rate and as unit_cost, and which was used for what; and cost impacts too small for their currency",
       "name": "notes",
       "type": "array"
     },
@@ -91,7 +91,7 @@
       "type": "number"
     },
     {
-      "description": "The formulas worked",
+      "description": "The formulas worked, and how cost impacts were rounded",
       "name": "formulas",
       "type": "json"
     },
