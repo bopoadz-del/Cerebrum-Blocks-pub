@@ -417,22 +417,6 @@
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
     },
     {
-      "block": "android_drive",
-      "module": "app.blocks.android_drive",
-      "class": "AndroidDriveBlock",
-      "method": "process",
-      "tests": [
-        "tests/test_all_blocks.py",
-        "tests/blocks/test_android_drive.py",
-        "tests/blocks/test_chaining.py",
-        "tests/blocks/test_stub_honesty.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
       "block": "attrition_scorer",
       "module": "app.blocks.attrition_scorer",
       "class": "AttritionScorerBlock",
@@ -486,34 +470,6 @@
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
     },
     {
-      "block": "aviation_chat_server",
-      "module": "app.blocks.aviation_chat_server",
-      "class": "AviationChatServerBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_aviation_chat_server.py",
-        "tests/blocks/test_aviation_grounding_closure.py",
-        "tests/blocks/test_phase4_mechanisms.py"
-      ],
-      "fixture": "real files written to and read back from a tmp_path in-test",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "aviation_cx_kit",
-      "module": "app.blocks.aviation_cx_kit",
-      "class": "AviationCxKitBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_aviation_domain_kits.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
       "block": "aviation_grounding_gate",
       "module": "app.blocks.aviation_grounding_gate",
       "class": "AviationGroundingGateBlock",
@@ -521,45 +477,6 @@
       "tests": [
         "tests/blocks/test_aviation_domain_kits.py",
         "tests/blocks/test_aviation_grounding_gate.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "aviation_loyalty_kit",
-      "module": "app.blocks.aviation_loyalty_kit",
-      "class": "AviationLoyaltyKitBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_aviation_domain_kits.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "aviation_pss_kit",
-      "module": "app.blocks.aviation_pss_kit",
-      "class": "AviationPssKitBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_aviation_domain_kits.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "aviation_revenue_kit",
-      "module": "app.blocks.aviation_revenue_kit",
-      "class": "AviationRevenueKitBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_aviation_domain_kits.py"
       ],
       "fixture": "in-test data only - no on-disk artifact",
       "certified": true,

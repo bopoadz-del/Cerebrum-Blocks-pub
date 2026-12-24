@@ -53,7 +53,6 @@ standard used in The Fork.
 
 | Surface | State | Label a caller sees |
 | --- | --- | --- |
-| `android_drive` | not implemented | `error: not_implemented` |
 | `agent_swarm` with no agents/tasks | demo output | `mode: "demo"` + note |
 | `bim_extractor` without an IFC file | demo output | `mode: "demo"` + note |
 | `capture` without an image | demo output | `mode: "demo"` + note |

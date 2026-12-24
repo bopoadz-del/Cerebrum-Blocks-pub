@@ -35,8 +35,8 @@ with worked cases on made-up numbers. It holds no site's figures and no list of 
 
 They replace the declarative reasoning kits of 2026-09-24 (`<field>_kit`, their rules in YAML
 and the shared engine), which were taken out on 2026-12-24 so that no field stands twice, once
-as code and once as teaching. The five aviation kits for bookings, revenue, loyalty, cargo and
-passenger service (`aviation_pss_kit` and its siblings) are blocks of another kind and stay.
+as code and once as teaching. The aviation kits for bookings, revenue, loyalty, cargo and
+passenger service were one wrapper five times over; only the cargo one stays.
 
 Whether a pack was tested and graded is its own `certificate.json`'s to say.
 

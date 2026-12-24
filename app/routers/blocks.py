@@ -51,7 +51,7 @@ def list_blocks(auth: dict = Depends(require_api_key)):
         "total": len(blocks),
         "categories": {
             "ai": ["chat", "pdf", "ocr", "voice", "image", "translate", "code", "web", "search"],
-            "storage": ["google_drive", "onedrive", "local_drive", "android_drive"],
+            "storage": ["google_drive", "onedrive", "local_drive"],
         },
     }
 

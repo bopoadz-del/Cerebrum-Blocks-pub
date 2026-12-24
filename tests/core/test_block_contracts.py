@@ -28,16 +28,11 @@ async def test_typed_blocks_have_schemas():
 
 @pytest.mark.asyncio
 async def test_aviation_blocks_declared():
-    """The eight aviation POC blocks must be present in the registry."""
+    """The aviation blocks must be present in the registry."""
     expected = {
         "aviation_v2",
         "aviation_grounding_gate",
-        "aviation_chat_server",
-        "aviation_pss_kit",
-        "aviation_revenue_kit",
-        "aviation_loyalty_kit",
         "aviation_cargo_kit",
-        "aviation_cx_kit",
     }
     missing = expected - set(BLOCK_REGISTRY.keys())
     assert not missing, f"Missing aviation blocks: {missing}"

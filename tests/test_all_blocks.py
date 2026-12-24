@@ -288,22 +288,6 @@ async def test_local_drive_block():
     except Exception as e:
         log_test("local_drive", "list", False, str(e))
 
-@pytest.mark.asyncio
-async def test_android_drive_block():
-    """Test Android Drive Block"""
-    print("\n📱 Testing Android Drive Block...")
-    start = time.time()
-    
-    try:
-        from app.blocks.android_drive import AndroidDriveBlock
-        block = AndroidDriveBlock()
-        
-        result = await block.process(None, {"action": "list"})
-        
-        log_test("android_drive", "list", True, None, (time.time()-start)*1000)
-        
-    except Exception as e:
-        log_test("android_drive", "list", False, str(e))
 
 # ============================================================================
 # DOMAIN CONTAINERS (7)
@@ -534,7 +518,6 @@ async def run_all_tests():
     await test_google_drive_block()
     await test_onedrive_block()
     await test_local_drive_block()
-    await test_android_drive_block()
     
     # Domain Containers
     await test_construction_container()

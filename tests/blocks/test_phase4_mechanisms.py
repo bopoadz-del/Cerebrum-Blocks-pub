@@ -79,35 +79,6 @@ class TestScopeRefusal:
         ]
         assert entries[-1]["verdict"] == "out_of_scope"
 
-    @pytest.mark.asyncio
-    async def test_aviation_chat_refuses_before_orchestrator(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("STORAGE_PATH", str(tmp_path / "storage"))
-        from app.blocks.aviation_chat_server import AviationChatServerBlock
-
-        class _Orchestrator:
-            def __init__(self):
-                self.called = False
-
-            async def process(self, input_data, params=None):
-                self.called = True
-                return {}
-
-        orchestrator = _Orchestrator()
-        block = AviationChatServerBlock()
-        block.wire("orchestrator", orchestrator)
-
-        result = await block.process(
-            {
-                "session_id": "s1",
-                "message": "What morphine dose should I administer to the patient?",
-                "auth_token": "tok",
-                "conversation": [],
-            }
-        )
-        assert orchestrator.called is False, "refused queries must never reach the LLM"
-        joined = json.dumps(result["frames"])
-        assert "out_of_scope" in joined
-
 
 # ---------------------------------------------------------------------------
 # Source precedence + revision currency — via a temp KB.

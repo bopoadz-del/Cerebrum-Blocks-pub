@@ -44,7 +44,6 @@ async def test_imports():
                 ("app.blocks.google_drive", "GoogleDriveBlock"),
         ("app.blocks.onedrive", "OneDriveBlock"),
         ("app.blocks.local_drive", "LocalDriveBlock"),
-        ("app.blocks.android_drive", "AndroidDriveBlock"),
         # Domain containers ship via block_store kits (optional)
     ]
     
