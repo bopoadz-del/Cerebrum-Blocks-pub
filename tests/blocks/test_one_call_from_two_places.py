@@ -45,13 +45,13 @@ def a_dxf(place: Path, name: str, side: float) -> str:
     return str(place / name)
 
 
-def a_pdf(place: Path, name: str, grade: str) -> str:
+def a_pdf(place: Path, name: str, grade: str) -> Path:
     fitz = pytest.importorskip("fitz")
     doc = fitz.open()
     for n in range(3):
         doc.new_page().insert_text((50, 100), f"{n + 1}.1 Concrete shall be grade {grade} to BS EN 206 in every foundation of part {n + 1}.")
     doc.save(place / name)
-    return str(place / name)
+    return place / name  # spec_analyzer takes no path in text, for a request can send one
 
 
 def a_xer(place: Path, name: str, **more) -> str:
