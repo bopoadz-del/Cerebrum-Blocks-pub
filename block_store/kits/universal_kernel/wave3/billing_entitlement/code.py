@@ -1,10 +1,22 @@
-"""Neutral entitlement / quota primitives."""
+"""Neutral entitlement / quota primitives.
+
+A ledger without persistence holds its entitlements in the memory of this process: they are gone when it ends, and another
+ledger does not know them. With one, the persistence is the only record: it is read again at every call and written before
+the answer. A persistence has ``load(principal_id, feature)``, which gives an Entitlement or None, and ``save(entitlement)``.
+Where several processes use it, it also has ``transaction()``, a context manager under which a load and the save after it
+are one; without it only the callers of one process are kept from spending the same quota twice, and the answer says so.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import threading
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterator, Optional, Tuple
+
+#: Two ledgers of one process may share a persistence, so they share this.
+_ONE_AT_A_TIME = threading.RLock()
 
 
 class EntitlementExceeded(Exception):
@@ -58,31 +70,49 @@ class Entitlement:
 
 
 class EntitlementLedger:
-    """In-memory entitlement ledger with an optional persistence stub."""
+    """Entitlement ledger, in memory or on the product's persistence."""
 
     def __init__(self, persistence: Optional[Any] = None) -> None:
-        self._store: Dict[str, Entitlement] = {}
+        for needed in ("load", "save"):
+            if persistence is not None and not callable(getattr(persistence, needed, None)):
+                raise EntitlementError(f"the persistence has no {needed}(): what it is given could not be known again")
+        self._store: Dict[Tuple[str, str], Entitlement] = {}
         self._persistence = persistence
 
-    @staticmethod
-    def _key(principal_id: str, feature: str) -> str:
-        return f"{principal_id}:{feature}"
+    @contextmanager
+    def _alone(self) -> Iterator[None]:
+        """Nobody else spends between the reading and the writing."""
+        with _ONE_AT_A_TIME:
+            transaction = getattr(self._persistence, "transaction", None)
+            if transaction is None:
+                yield
+            else:
+                with transaction():
+                    yield
+
+    def _kept(self) -> str:
+        if self._persistence is None:
+            return "in the memory of this process only"
+        if getattr(self._persistence, "transaction", None) is None:
+            return "in the persistence; it has no transaction(), so another process may spend the same quota at the same moment"
+        return "in the persistence"
 
     def set(self, entitlement: Entitlement) -> None:
         """Store or overwrite an entitlement."""
-        self._store[self._key(entitlement.principal_id, entitlement.feature)] = entitlement
+        with self._alone():
+            self._write(entitlement)
+
+    def _write(self, entitlement: Entitlement) -> None:
         if self._persistence is not None:
             self._persistence.save(entitlement)
+        else:
+            self._store[entitlement.principal_id, entitlement.feature] = entitlement
 
     def get(self, principal_id: str, feature: str) -> Optional[Entitlement]:
-        """Retrieve an entitlement, consulting persistence if configured."""
-        key = self._key(principal_id, feature)
-        entitlement = self._store.get(key)
-        if entitlement is None and self._persistence is not None:
-            entitlement = self._persistence.load(principal_id, feature)
-            if entitlement is not None:
-                self._store[key] = entitlement
-        return entitlement
+        """Retrieve an entitlement as it stands now, from the persistence if there is one."""
+        if self._persistence is not None:
+            return self._persistence.load(principal_id, feature)
+        return self._store.get((principal_id, feature))
 
     def check_entitlement(
         self,
@@ -98,7 +128,10 @@ class EntitlementLedger:
         if required < 0:
             raise EntitlementError("required cannot be negative")
 
-        entitlement = self.get(principal_id, feature)
+        return self._judge(self.get(principal_id, feature), required)
+
+    @staticmethod
+    def _judge(entitlement: Optional[Entitlement], required: int) -> Dict[str, Any]:
         if entitlement is None:
             return {
                 "allowed": False,
@@ -107,6 +140,12 @@ class EntitlementLedger:
             }
 
         now = datetime.now(timezone.utc)
+        if entitlement.window_start and now < entitlement.window_start:
+            return {
+                "allowed": False,
+                "remaining": 0,
+                "reason": "entitlement window not started",
+            }
         if entitlement.window_end and now > entitlement.window_end:
             return {
                 "allowed": False,
@@ -132,19 +171,15 @@ class EntitlementLedger:
         if amount < 0:
             raise EntitlementError("amount cannot be negative")
 
-        entitlement = self.get(principal_id, feature)
-        if entitlement is None:
-            raise EntitlementExceeded("entitlement not found")
+        with self._alone():
+            entitlement = self.get(principal_id, feature)
+            result = self._judge(entitlement, amount)
+            if not result["allowed"]:
+                raise EntitlementExceeded(result["reason"] or "quota exceeded")
+            entitlement = replace(entitlement, used=entitlement.used + amount)
+            self._write(entitlement)
 
-        result = self.check_entitlement(principal_id, feature, amount)
-        if not result["allowed"]:
-            raise EntitlementExceeded(result["reason"] or "quota exceeded")
-
-        entitlement.used += amount
-        if self._persistence is not None:
-            self._persistence.save(entitlement)
-
-        return {"recorded": amount, "remaining": entitlement.remaining()}
+        return {"recorded": amount, "remaining": entitlement.remaining(), "kept": self._kept()}
 
     def require_entitled(
         self,

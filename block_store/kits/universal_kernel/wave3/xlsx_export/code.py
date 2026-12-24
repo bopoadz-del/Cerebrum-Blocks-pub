@@ -1,4 +1,8 @@
-"""Neutral XLSX workbook builder."""
+"""Neutral XLSX workbook builder.
+
+Text is written as text: what stands in a cell came from somebody, and a "=..." of theirs would run in the reader's
+spreadsheet program. This kernel writes no formulas.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +13,10 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
+
+#: The most characters a cell can hold. openpyxl cuts what is beyond, without a word.
+CELL_LIMIT = 32767
 
 
 class XLSXExportError(ValueError):
@@ -44,21 +52,33 @@ class WorkbookBuilder:
         """Write a header row to the sheet."""
         worksheet = self._require_sheet(sheet)
         for column, value in enumerate(headers, start=1):
-            worksheet.cell(row=1, column=column, value=self._coerce(value))
+            self._fill(worksheet.cell(row=1, column=column), value)
 
     def add_row(self, sheet: str, row: List[Any]) -> None:
         """Append a data row to the sheet."""
         worksheet = self._require_sheet(sheet)
-        worksheet.append([self._coerce(value) for value in row])
+        worksheet.append([self._fill(WriteOnlyCell(worksheet), value) for value in row])
+
+    def _fill(self, cell: Any, value: Any) -> Any:
+        """Put a value in a cell: text stays text, whatever it begins with."""
+        value = self._coerce(value)
+        if isinstance(value, str) and len(value) > CELL_LIMIT:
+            raise XLSXExportError(f"a text of {len(value)} characters does not fit in a cell, which holds {CELL_LIMIT}")
+        cell.value = value
+        if isinstance(value, str):
+            cell.data_type = "s"
+            # so that a program that opens and edits the cell keeps it text too
+            cell.quotePrefix = value.startswith(("=", "+", "-", "@"))
+        return cell
 
     def _coerce(self, value: Any) -> Any:
         """Convert invalid cell types to strings; fail-closed but explicit."""
         if value is None or isinstance(value, (str, int, float, bool)):
             return value
         if isinstance(value, (list, dict)):
-            warnings.warn("complex cell value converted to JSON string", stacklevel=3)
+            warnings.warn("complex cell value converted to JSON string", stacklevel=4)
             return json.dumps(value, sort_keys=True)
-        warnings.warn("non-primitive cell value converted to string", stacklevel=3)
+        warnings.warn("non-primitive cell value converted to string", stacklevel=4)
         return str(value)
 
     def to_bytes(self) -> bytes:
