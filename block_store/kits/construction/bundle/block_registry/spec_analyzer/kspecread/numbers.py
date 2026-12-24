@@ -83,7 +83,7 @@ SHORT_TIMES = {"k": 10**3, "mn": 10**6, "mio": 10**6, "mln": 10**6, "m": 10**6, 
                "cr": 10**7}
 _TIMES = "|".join(WORD_TIMES)
 TIMES_WORD = re.compile(rf"(?:{_SP}{{0,4}}|-)(?P<w>{_TIMES})s?\b", _FLAGS)
-_TIMES_SHORT = re.compile(rf"(?P<gap>{GAP}{{0,2}})(?P<l>k|mn|mio|mln|mm|mrd|m|bn|b|tn|t|cr)(?![A-Za-z0-9\u00b2\u00b3]|/[A-Za-z])", _FLAGS)
+_TIMES_SHORT = re.compile(rf"(?P<gap>{GAP}{{0,2}})(?P<l>k|mn|mio|mln|mm|mrd|m|bn|b|tn|t|cr)(?![A-Za-z0-9\u00b2\u00b3])(?P<stroke>(?=/[A-Za-z]))?", _FLAGS)
 _PART = re.compile(rf"(?:{_SP}{{0,3}},{_SP}{{0,3}}|{_SP}{{1,3}})(?:and\s+)?(?P<n>\d[\d.,]*|(?:[a-z]+[\s\-]+){{1,5}}?)\s*(?P<w>{_TIMES})s?\b", _FLAGS)
 
 
@@ -97,8 +97,10 @@ def times_behind(text: str, end: int) -> tuple[int, int]:
     return factor, end
 
 
-def short_times(text: str, end: int) -> re.Match[str] | None:
-    return _TIMES_SHORT.match(text, end)
+def short_times(text: str, end: int, money: bool) -> re.Match[str] | None:
+    """The "M" of "SAR 45M/year". With no currency in front, a letter before a stroke is a unit's: "50 t/h"."""
+    short = _TIMES_SHORT.match(text, end)
+    return short if short and (money or short.group("stroke") is None) else None
 
 
 def in_parts(text: str, start: int, end: int, hand: Hand) -> tuple[int, Decimal | None] | None:

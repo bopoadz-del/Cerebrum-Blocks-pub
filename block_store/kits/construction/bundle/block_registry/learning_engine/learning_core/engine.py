@@ -2,6 +2,9 @@
 
 It reads the store, changes what it read and writes it back as one turn (see ``stores``), so engines that share a store
 do not write over each other. It says ``saved`` only when a store that lasts has taken the change.
+
+A formula is learned for each customer apart: a call that names a customer records, fits, promotes, shows and resets what
+was recorded with that name and nothing else, and one that names none does so with what was recorded without a name.
 """
 
 from __future__ import annotations
@@ -129,7 +132,10 @@ def _whole_state(loaded: Any) -> Dict[str, Any]:
             raise ValueError(f"its {name} are not {'an object by formula' if kind is dict else 'a list'}")
     loaded.setdefault("formulas", {})
     loaded.setdefault("history", [])
-    for name, formula in loaded["formulas"].items():
+    of_customers = loaded.get("customers", {})
+    if not isinstance(of_customers, dict) or not all(isinstance(formulas, dict) for formulas in of_customers.values()):
+        raise ValueError("its customers are not an object with the formulas of each")
+    for name, formula in [pair for formulas in (loaded["formulas"], *of_customers.values()) for pair in formulas.items()]:
         if not isinstance(formula, dict):
             raise ValueError(f"what it holds for {name!r} is no object")
         for key, value in _new_formula().items():
@@ -198,14 +204,49 @@ class LearningEngine:
         logger.warning("learning: %s went from an accuracy of %.3f to %.3f", event["formula_id"], event["from_accuracy"], event["to_accuracy"])
 
     #: Has the formula of that name fitted anew somewhere else, and says whether somebody took it. Without one, or when
-    #: nobody did, the formula waits in ``pending_retrains``.
-    _retrain: Optional[Callable[[str], bool]] = None
+    #: nobody did, the formula waits in ``pending_retrains``. A customer's formula comes with the customer's name behind it.
+    _retrain: Optional[Callable[..., bool]] = None
+
+    # ── whose formulas ─────────────────────────────────────────────────
+
+    def _formulas(self, customer: Optional[str] = None) -> Dict[str, Any]:
+        """The formulas learned from this customer's corrections, or from those that were recorded with no customer named."""
+        if customer is None:
+            return self._state["formulas"]
+        return self._state.setdefault("customers", {}).setdefault(customer, {})
+
+    def _part_by_customer(self, state: Dict[str, Any]) -> Dict[str, Any]:
+        """A store of before has the corrections of all customers in one formula, each with its customer's name on it. Each
+        goes to its customer, and every part is fitted and ranked anew from its own corrections alone."""
+        try:
+            limit, least = self._limits({})
+        except ValueError:  # the call itself is refused for it
+            limit, least = SETTINGS["promotion_mae_threshold"], SETTINGS["min_samples_for_training"]
+        for formula_id, formula in list(state["formulas"].items()):
+            parts: Dict[Optional[str], List[Dict]] = {}
+            for sample in formula["samples"]:
+                parts.setdefault(sample.get("customer") or None, []).append(sample)
+            if not set(parts) - {None}:
+                continue
+            del state["formulas"][formula_id]
+            for customer, samples in parts.items():
+                own = state["formulas"] if customer is None else state.setdefault("customers", {}).setdefault(str(customer), {})
+                samples = own.get(formula_id, {}).get("samples", []) + samples
+                part = {**_new_formula(), **{k: formula[k] for k in ("unit", "currency", "created_at") if k in formula}, "samples": samples, "executions": len(samples)}
+                if len(samples) >= least:
+                    part["coefficients"], part["last_mae"] = self._fit_linear(samples)
+                part["tier"] = self._compute_tier(part, limit)[0]
+                part["credibility"] = self._credibility_scorer.evaluate_promotion(
+                    CredibilityRecord(item_id=formula_id), self._accuracy_from_samples(samples), len(samples), reason="parted by customer",
+                ).to_dict()
+                own[formula_id] = part
+        return state
 
     # ── credibility helpers ────────────────────────────────────────────
 
-    def _credibility_record(self, formula_id: str) -> CredibilityRecord:
+    def _credibility_record(self, formula_id: str, customer: Optional[str] = None) -> CredibilityRecord:
         """Load or initialise the CredibilityRecord for ``formula_id``."""
-        formula = self._state["formulas"].setdefault(formula_id, _new_formula())
+        formula = self._formulas(customer).setdefault(formula_id, _new_formula())
         cred = formula.get("credibility")
         if isinstance(cred, dict) and cred.get("item_id"):
             try:
@@ -214,35 +255,36 @@ class LearningEngine:
                 logger.exception("learning: the kept credibility of %r cannot be read; it starts anew", formula_id)
         return CredibilityRecord(item_id=formula_id)
 
-    def _sample_count(self, formula_id: str) -> int:
+    def _sample_count(self, formula_id: str, customer: Optional[str] = None) -> int:
         """How many corrections are recorded for ``formula_id``."""
-        formula = self._state.get("formulas", {}).get(formula_id) or {}
+        formula = self._formulas(customer).get(formula_id) or {}
         return len(formula.get("samples", []))
 
-    def get_correction_history(self, formula_id: str) -> List[Dict]:
+    def get_correction_history(self, formula_id: str, customer: Optional[str] = None) -> List[Dict]:
         """Return the raw correction samples (predicted/actual/ts) for
-        ``formula_id``. Public so the retrain Celery task can pull it."""
+        ``formula_id``, of the customer named or of those recorded with no
+        name. Public so the retrain Celery task can pull it."""
         with self._turn():
             if not self._loaded:
                 raise RuntimeError(self._unread())
-            formula = self._state["formulas"].get(formula_id) or {}
+            formula = self._formulas(customer).get(formula_id) or {}
             return list(formula.get("samples", []))
 
-    def set_coefficients(self, formula_id: str, coefficients: Dict[str, float]) -> bool:
+    def set_coefficients(self, formula_id: str, coefficients: Dict[str, float], customer: Optional[str] = None) -> bool:
         """Keep a new fit for ``formula_id``. Used by the retrain task. True when a store that lasts has taken it."""
         with self._turn():
             if not self._loaded:
                 raise RuntimeError(self._unread())
-            self._state["formulas"].setdefault(formula_id, _new_formula())["coefficients"] = dict(coefficients)
+            self._formulas(customer).setdefault(formula_id, _new_formula())["coefficients"] = dict(coefficients)
             self._save_state()
             return self._saved
 
-    def get_coefficient_mae(self, formula_id: str, history: List[Dict]) -> Optional[float]:
+    def get_coefficient_mae(self, formula_id: str, history: List[Dict], customer: Optional[str] = None) -> Optional[float]:
         """Return the MAE of the currently-stored coefficients evaluated
         against ``history``. Returns ``None`` when no usable coefficients
         are persisted yet (the retrain task treats that as "any fit is
         an improvement")."""
-        formula = self._state.get("formulas", {}).get(formula_id) or {}
+        formula = self._formulas(customer).get(formula_id) or {}
         coeffs = formula.get("coefficients") or {}
         scale = float(coeffs.get("scale", coeffs.get("multiplier", 1.0) or 1.0))
         bias = float(coeffs.get("bias", 0.0))
@@ -284,14 +326,14 @@ class LearningEngine:
         mape = sum(errs) / len(errs)
         return max(0.0, min(1.0, 1.0 - mape))
 
-    def _update_credibility(self, formula_id: str, reason: Optional[str] = None) -> Dict[str, Any]:
+    def _update_credibility(self, formula_id: str, reason: Optional[str] = None, customer: Optional[str] = None) -> Dict[str, Any]:
         """Recompute and persist the credibility record for ``formula_id``.
 
         Returns a dict shaped for the action response:
             {tier, previous_tier, accuracy, sample_size, promoted}
         """
-        formula = self._state["formulas"][formula_id]
-        record = self._credibility_record(formula_id)
+        formula = self._formulas(customer)[formula_id]
+        record = self._credibility_record(formula_id, customer)
         previous_tier = record.tier
 
         accuracy = self._accuracy_from_samples(formula.get("samples", []))
@@ -320,7 +362,7 @@ class LearningEngine:
         an empty state saved over a stored one would lose it."""
         self._loaded, self._why = True, ""
         try:
-            return _whole_state(self._store.load())
+            return self._part_by_customer(_whole_state(self._store.load()))
         except Exception as exc:
             logger.exception("learning: the stored state cannot be read; it is left as it is")
             self._loaded = False
@@ -336,6 +378,10 @@ class LearningEngine:
         self._saved = self._refused = False
         if not self._loaded:
             return
+        if not any(self._state.setdefault("customers", {}).values()):
+            del self._state["customers"]
+        else:
+            self._state["customers"] = {name: formulas for name, formulas in self._state["customers"].items() if formulas}
         try:
             self._store.save(self._state)
             self._saved = bool(getattr(self._store, "durable", True))
@@ -364,6 +410,11 @@ class LearningEngine:
         formula_id = data.get("formula_id")
         if formula_id is not None and not (isinstance(formula_id, str) and formula_id.strip()):
             return _error("formula_id must be the formula's name")
+        correction = data.get("correction_data")
+        customer = _first(correction.get("customer") if isinstance(correction, dict) else None, data.get("customer"))
+        if customer is not None and not (isinstance(customer, str) and customer.strip()):
+            return _error("customer must be text: who the corrections are of")
+        customer = customer.strip() if customer else None
 
         try:
             self._limits(params)
@@ -374,20 +425,22 @@ class LearningEngine:
                 if not self._loaded:
                     return _error(self._unread())
                 if operation == "status":
-                    return self._get_status(formula_id.strip() if formula_id else None)
+                    return self._get_status(formula_id.strip() if formula_id else None, customer)
                 if operation == "reset":
-                    result = self._reset_formula(formula_id)
+                    result = self._reset_formula(formula_id, customer)
                 elif operation == "record_correction":
-                    result = await self._record_correction(data, params)
+                    result = await self._record_correction(data, params, customer)
                 elif operation == "tune":
-                    result = await self._tune_coefficients(data, params)
+                    result = await self._tune_coefficients(data, params, customer)
                 else:
-                    result = await self._evaluate_promotion(data, params)
+                    result = await self._evaluate_promotion(data, params, customer)
                 if result.get("status") != "success":
                     return result
                 if self._refused:
                     self._state = self._load_state()
                     return _error("the storage did not take the change; what it held before stands and nothing of this call is kept", saved=False)
+                if customer:
+                    result["customer"] = customer
                 result["saved"] = self._saved
                 if not self._saved:
                     result["note"] = _IN_MEMORY
@@ -396,9 +449,9 @@ class LearningEngine:
             logger.exception("learning: the storage could not be reached")
             return _error(f"the storage could not be reached: {exc}; nothing was read and nothing was changed", saved=False)
 
-    def _as_the_formula(self, formula_id: str, read: Dict[str, Any]) -> Dict[str, Any]:
+    def _as_the_formula(self, formula_id: str, read: Dict[str, Any], customer: Optional[str]) -> Dict[str, Any]:
         """The correction in the unit that the formula's earlier ones are in: a fit over two units is a fit of neither."""
-        formula = self._state["formulas"].get(formula_id) or {}
+        formula = self._formulas(customer).get(formula_id) or {}
         if not formula.get("samples"):
             return read
         for word in ("unit", "currency"):
@@ -413,7 +466,7 @@ class LearningEngine:
             read = {**read, "predicted": _times(read["predicted"], by), "actual": _times(read["actual"], by), word: held}
         return read
 
-    async def _record_correction(self, data: Dict, params: Dict) -> Dict:
+    async def _record_correction(self, data: Dict, params: Dict, customer: Optional[str] = None) -> Dict:
         correction = data.get("correction_data") or {}
         if not isinstance(correction, dict):
             return _error("correction_data must be an object with formula_id, predicted and actual")
@@ -428,13 +481,13 @@ class LearningEngine:
             return _error("predicted and actual values required")
         formula_id = formula_id.strip()
         try:
-            read = self._as_the_formula(formula_id, read_correction(given))
+            read = self._as_the_formula(formula_id, read_correction(given), customer)
         except ValueError as why:
             return _error(str(why))
         kept = {k: v for k, v in read.items() if k not in ("unit", "currency")}
         limit, least = self._limits(params)
 
-        formula = self._state["formulas"].setdefault(formula_id, _new_formula())
+        formula = self._formulas(customer).setdefault(formula_id, _new_formula())
         formula.update({k: read[k] for k in ("unit", "currency") if k in read})
         formula["samples"].append({**kept, "ts": time.time()})
         formula["executions"] += 1
@@ -457,14 +510,14 @@ class LearningEngine:
         #   2. detect tier transitions (record.tier vs updated.tier)
         # `_credibility_record` returns a fresh CredibilityRecord copy
         # built from persisted state — mutating it is safe.
-        record_before = self._credibility_record(formula_id)
+        record_before = self._credibility_record(formula_id, customer)
         previous_tier = record_before.tier
         # Capture the pre-evaluation baseline because evaluate_promotion
         # rewrites accuracy_at_promotion on tier change.
         baseline_at_promotion = record_before.accuracy_at_promotion
 
         new_accuracy = self._accuracy_from_samples(formula.get("samples", []))
-        new_sample_size = self._sample_count(formula_id)
+        new_sample_size = self._sample_count(formula_id, customer)
 
         # `detect_drift` gates on `record.sample_size`. The persisted
         # record carries the previous eval's sample count; bump it to
@@ -492,6 +545,7 @@ class LearningEngine:
                 new_sample_size=new_sample_size,
                 tier_before=previous_tier,
                 tier_after=updated.tier,
+                customer=customer,
             )
 
         self._save_state()
@@ -517,7 +571,7 @@ class LearningEngine:
         }
         # Last, on what is saved: whoever fits it anew reads and writes the same store.
         if drift_detected and updated.tier > CredibilityTier.OPERATIONAL and not self._refused:
-            self._enqueue_retrain(formula_id)
+            self._enqueue_retrain(formula_id, customer)
         return answer
 
     def _handle_drift_event(
@@ -529,6 +583,7 @@ class LearningEngine:
         new_sample_size: int,
         tier_before: CredibilityTier,
         tier_after: CredibilityTier,
+        customer: Optional[str] = None,
     ) -> None:
         """Note the drift in the state, for whoever checks, and tell the product. What the product does with it never
         stops a correction from being recorded."""
@@ -539,6 +594,7 @@ class LearningEngine:
             "to_accuracy": float(new_accuracy),
             "tier_before": str(tier_before),
             "tier_after": str(tier_after),
+            **({"customer": customer} if customer else {}),
         }
         self._state.setdefault("drift_events", []).append(event)
         try:
@@ -546,21 +602,23 @@ class LearningEngine:
         except Exception:
             logger.exception("learning: the drift could not be logged")
 
-    def _enqueue_retrain(self, formula_id: str) -> None:
+    def _enqueue_retrain(self, formula_id: str, customer: Optional[str] = None) -> None:
         """Ask for a new fit. When nobody takes it the formula waits in ``pending_retrains``, in the state."""
+        whose = (customer,) if customer else ()
         try:
-            taken = self._retrain is not None and self._retrain(formula_id)
+            taken = self._retrain is not None and self._retrain(formula_id, *whose)
         except Exception:
             logger.exception("learning: nobody took the retraining; it is noted as pending")
             taken = False
         self._state = self._load_state()  # the new fit may be in the store already
         if not taken and self._loaded:
-            self._state.setdefault("pending_retrains", []).append({"formula_id": formula_id, "at": time.time()})
+            self._state.setdefault("pending_retrains", []).append(
+                {"formula_id": formula_id, "at": time.time(), **({"customer": customer} if customer else {})})
             kept = self._saved  # the correction itself is saved already, and that is what the answer speaks of
             self._save_state()
             self._saved, self._refused = kept, False
 
-    async def _tune_coefficients(self, data: Dict, params: Dict) -> Dict:
+    async def _tune_coefficients(self, data: Dict, params: Dict, customer: Optional[str] = None) -> Dict:
         formula_id = data.get("formula_id") or params.get("formula_id")
         execution_history = data.get("execution_history") or []
         if not isinstance(execution_history, list) or not all(
@@ -568,23 +626,26 @@ class LearningEngine:
         ):
             return _error("execution_history must be a list of objects, each with a predicted and an actual number")
 
-        unknown = self._not_recorded(formula_id)
+        unknown = self._not_recorded(formula_id, customer)
         if unknown:
             return unknown
         try:
             execution_history = [read_correction(one_call(h, None, (*CORRECTION, "ts")), "execution_history") for h in execution_history]
+            for h in execution_history:
+                if h.get("customer", customer) != customer:
+                    raise ValueError(f"an entry is of the customer {h['customer']!r}, and this call {f'is for {customer!r}' if customer else 'names no customer'}")
             if formula_id:
-                execution_history = [self._as_the_formula(formula_id, h) for h in execution_history]
+                execution_history = [self._as_the_formula(formula_id, h, customer) for h in execution_history]
         except ValueError as why:
             return _error(f"execution_history: {why}")
-        targets = [formula_id] if formula_id else list(self._state["formulas"].keys())
+        targets = [formula_id] if formula_id else list(self._formulas(customer))
         if execution_history and len(targets) > 1:
             return _error(f"give formula_id: the execution_history is of one formula, and {len(targets)} are recorded")
         limit, _least = self._limits(params)
         results = {}
 
         for fid in targets:
-            formula = self._state["formulas"][fid]
+            formula = self._formulas(customer)[fid]
             samples = formula["samples"] + execution_history
             if len(samples) < 2:
                 results[fid] = {"skipped": True, "reason": "insufficient samples"}
@@ -616,22 +677,22 @@ class LearningEngine:
             "promotion_flag": any(v.get("promotion_flag") for v in results.values() if isinstance(v, dict)),
         }
 
-    async def _evaluate_promotion(self, data: Dict, params: Dict) -> Dict:
+    async def _evaluate_promotion(self, data: Dict, params: Dict, customer: Optional[str] = None) -> Dict:
         formula_id = data.get("formula_id") or params.get("formula_id")
-        unknown = self._not_recorded(formula_id)
+        unknown = self._not_recorded(formula_id, customer)
         if unknown:
             return unknown
         limit, _least = self._limits(params)
         results = {}
-        targets = [formula_id] if formula_id else list(self._state["formulas"].keys())
+        targets = [formula_id] if formula_id else list(self._formulas(customer))
 
         for fid in targets:
-            formula = self._state["formulas"][fid]
+            formula = self._formulas(customer)[fid]
             old_tier = formula["tier"]
             tier, promoted = self._compute_tier(formula, limit)
             if promoted:
                 formula["tier"] = tier
-            credibility = self._update_credibility(fid, reason="promotion eval")
+            credibility = self._update_credibility(fid, reason="promotion eval", customer=customer)
             results[fid] = {
                 "old_tier": old_tier,
                 "new_tier": formula["tier"],
@@ -654,15 +715,18 @@ class LearningEngine:
             ),
         }
 
-    def _not_recorded(self, formula_id: Optional[str]) -> Optional[Dict]:
+    def _not_recorded(self, formula_id: Optional[str], customer: Optional[str]) -> Optional[Dict]:
         """The refusal when there is nothing recorded to work on."""
-        if formula_id and formula_id not in self._state["formulas"]:
-            return _error(f"no correction is recorded for {formula_id!r}")
-        return None if self._state["formulas"] else _error("no correction is recorded yet")
+        whose = f" of the customer {customer!r}" if customer else " without a customer's name" if self._state.get("customers") else ""
+        if formula_id and formula_id not in self._formulas(customer):
+            return _error(f"no correction{whose} is recorded for {formula_id!r}")
+        return None if self._formulas(customer) else _error(f"no correction{whose} is recorded yet")
 
-    def _get_status(self, only: Optional[str] = None) -> Dict:
-        """Of every formula, or of the one that was named: whoever was given one formula does not see the others."""
-        formulas = {fid: f for fid, f in self._state["formulas"].items() if only in (None, fid)}
+    def _get_status(self, only: Optional[str], customer: Optional[str]) -> Dict:
+        """Of every formula, or of the one that was named: whoever was given one formula does not see the others. The same
+        for a customer; without one it is said that there are formulas of customers, and not whose."""
+        formulas = {fid: f for fid, f in self._formulas(customer).items() if only in (None, fid)}
+        apart = not customer and bool(self._state.get("customers"))
         summary = {}
         credibility_dist: Dict[str, int] = {}
         for fid, formula in formulas.items():
@@ -693,15 +757,17 @@ class LearningEngine:
             "updated_coefficients": {},
             "promotion_flag": False,
             "kept_in": "a store that lasts" if getattr(self._store, "durable", True) else "memory only",
+            **({"customer": customer} if customer else {}),
+            **({"note": "what was recorded with a customer's name is not shown: name the customer"} if apart else {}),
         }
 
-    def _reset_formula(self, formula_id: Optional[str]) -> Dict:
+    def _reset_formula(self, formula_id: Optional[str], customer: Optional[str]) -> Dict:
         if not formula_id:
             return {"status": "error", "error": "formula_id required for reset"}
-        unknown = self._not_recorded(formula_id)
+        unknown = self._not_recorded(formula_id, customer)
         if unknown:
             return unknown
-        del self._state["formulas"][formula_id]
+        del self._formulas(customer)[formula_id]
         self._save_state()
         return {
             "status": "success",
