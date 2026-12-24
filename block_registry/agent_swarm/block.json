@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "f6bfec5132efe3566d491276afd274c4a9ffe490758495dd08064003789c1371",
-    "block.py": "1f624da9a908b9ea9ee718b808bcd9aa5ed9dd7cc1145353b00dfb2b745c1489"
+    "block.py": "1f624da9a908b9ea9ee718b808bcd9aa5ed9dd7cc1145353b00dfb2b745c1489",
+    "certificate.json": "5ebd3992fc7f443d10a4b54855ba72c1464cd58bfd550e47c348446475cbeae2"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/agent_swarm:latest",
@@ -155,7 +156,7 @@
   "requires": [
     "vector_search"
   ],
-  "signature": "oWaT+urJe/1LFskrty0GC/hBpBDJ/iqH9KUfeP6iHkhHkhPGsAdMXnLNNGmgdyxfIXbGkNGREEWq3sOcNXVGDA==",
+  "signature": "2PjZYkOczlVudee5f42L7KAuLJgrEdFvgR5h1gCiiqAj1PhfHkTZCov80Lmb8wcdEhq9ikfw4zclQaIOl/x1Cw==",
   "tags": [
     "agents",
     "swarm",

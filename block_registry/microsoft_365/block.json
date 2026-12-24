@@ -26,7 +26,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "1a4af45716089d24d909f75e87cd0aa9dd39e4d27426ee4b465669fd0d28fa21",
-    "block.py": "fa58af4f06fa315e9b98a49d44c31f7d0eb47fb0cf47ebf9b49267df3a61763e"
+    "block.py": "fa58af4f06fa315e9b98a49d44c31f7d0eb47fb0cf47ebf9b49267df3a61763e",
+    "certificate.json": "b3c3efcef33e29894c79cf911791b0448ce7dbf784ffbed2cb91f33f20ea2c99"
   },
   "id": "microsoft_365",
   "inputs": [
@@ -66,7 +67,7 @@
     }
   ],
   "requires": [],
-  "signature": "eCJ/TpYssL/L1yc0EEUBZCGgNOIMT7UXiy8nEz/dd/Y18Z3g6GpsU27CBdBJVCdu3B9gkLeEDMOMT19V3BdaAQ==",
+  "signature": "owzVxYIal/UViuXiYAkJMn78LHXkc5IjpMILSe2lokh36eKlAwhOIUNsKhV0MESjlp/4Vg+jsLtxqArIdHT0Aw==",
   "tags": [
     "microsoft365",
     "teams",

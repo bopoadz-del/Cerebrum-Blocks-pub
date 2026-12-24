@@ -10,8 +10,9 @@
   "description": "Evidence-or-refuse gate ported from <private-repo>'s refusal pattern: every claim in an answer must carry evidence; a claim with no evidence is refused, and the answer is allowed only when all claims are evidenced.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "a54e984c66e414b1628aa263cd113e683d49471eb8ab3f50e88caa69f042da3e",
-    "block.py": "f6d2faaa39f84003babae3705d465471c59855a733813ff73dd6df42d94bd476"
+    "block.json": "5d1befa76defbebc025d1f8e06971c011b04ac104a67f01769afc381926516d7",
+    "block.py": "f6d2faaa39f84003babae3705d465471c59855a733813ff73dd6df42d94bd476",
+    "certificate.json": "2bf9654f012a387d1248848014abea6db88d008d4f25325508a76d383f86a40a"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/evidence_or_refuse:latest",
@@ -60,7 +61,7 @@
     }
   ],
   "requires": [],
-  "signature": "8Z4suV80FEqY9QpveMcSlswBvVY8ScmKXFpDAtUXdBJRvtTw0/XRWge+kFllYCLBYkPHplhK5fu+4hBY8qBOCQ==",
+  "signature": "aI/YeXCflGRLy0+XRydS9lY+bvKpzPxyKgU2REZGfPDYYcIfxk0c2nhMqXkoB6U+683rk2upIUfxD8X3ilRMAQ==",
   "tags": [
     "evidence",
     "grounding",
