@@ -21,8 +21,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "e330e4c8ecb606f33119728d0cefcccd5db9ec19d6d48be8482db0042bdde461",
-    "block.py": "f9596e77e8854e64e8fce07d20bc07a39ec36d2f17db6d3ba173afda3fc6e1f9",
-    "certificate.json": "b28468ef5701dc1a685f60f6303e0546c54a4e4898bcc9ad1c03aca15f1d6022"
+    "block.py": "f9596e77e8854e64e8fce07d20bc07a39ec36d2f17db6d3ba173afda3fc6e1f9"
   },
   "id": "retail_connectors",
   "inputs": [
@@ -56,7 +55,7 @@
     }
   ],
   "requires": [],
-  "signature": "DQELWTwRZ/MjaLdKoqcRO9g7IUZg7eJk6zilZl5FHiJMnR7y/uxE1q97rsOpBu0y4ctpLo4uox3+/mp+6bv8DQ==",
+  "signature": "zlJvEUzJCUrULJJBtHA13uTSMa4W8bXmaKYX9Pvcdk3IbEJRhG/E9Q1pj8jf5zMn/omXg939wENaXn0C6YJ6Bg==",
   "tags": [
     "retail",
     "connector",
