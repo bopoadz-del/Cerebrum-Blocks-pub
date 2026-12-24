@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Learns from corrections to a formula's results: records what was predicted and what it turned out to be, fits the correction (scale and bias), and promotes a formula from bronze to platinum only with enough runs and an error under the limit, saying what holds it back. It notes drift. The product hands it the storage, a file or a store of its own; callers on one file take turns and lose nothing, in one process or several. Without a storage it keeps to memory, each call through run() to its own, and says that nothing is saved. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Learns from corrections to a formula's results: records what was predicted and what it turned out to be, fits the correction (scale and bias), and promotes a formula from bronze to platinum only with enough runs and an error under the limit, saying what holds it back. It notes drift. The product hands it the storage, a file or a store of its own; callers on one file take turns and lose nothing, in one process or several. Without a storage it keeps to memory, each call through run() to its own, and says that nothing is saved. What the product says beside input is used as well as what stands in it. With a customer named, every operation works on that customer's corrections and on no others; without one, on those that were recorded with no name, and status says that others are kept apart. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "7adcc32e3e4a85bf10987e7a21774cc631655942f05d3d6d8ba8a8f6cbdc3da2",
     "block.json": "e70b3ce13023fe365a402c0aff467e79378876ecf709be8ce0d815991dc058ef",
@@ -32,7 +32,7 @@
   "id": "learning_engine",
   "inputs": [
     {
-      "description": "{\"operation\": \"record_correction\", \"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}}; operation is record_correction, tune, promote, status or reset, and may be given as action; tune, promote and reset take a formula_id, and with one status tells of that formula alone. A correction can also say unit and currency (or predicted_unit, actual_unit, predicted_currency, actual_currency) and customer: two units of one kind are brought to one by their exact factor, two others or two currencies are refused, the customer is kept with the correction, and any other word is refused by its name",
+      "description": "{\"operation\": \"record_correction\", \"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}}; operation is record_correction, tune, promote, status or reset, and may be given as action; tune, promote and reset take a formula_id, and with one status tells of that formula alone. A correction can also say unit and currency (or predicted_unit, actual_unit, predicted_currency, actual_currency) and customer: two units of one kind are brought to one by their exact factor, two others or two currencies are refused, with a customer, here or beside the operation, the correction is learned for that customer apart, and any other word is refused by its name",
       "name": "input",
       "required": true,
       "type": "json"
@@ -101,6 +101,11 @@
       "description": "The corrections recorded for the formula, this one included",
       "name": "sample_count",
       "type": "number"
+    },
+    {
+      "description": "The customer the call was for, where one was named",
+      "name": "customer",
+      "type": "text"
     },
     {
       "description": "Why nothing was done, in words",

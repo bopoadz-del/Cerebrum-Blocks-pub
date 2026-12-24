@@ -62,13 +62,13 @@ class LearningEngineBlock(LearningEngine, UniversalBlock):
                 "drift_delta": event["from_accuracy"] - event["to_accuracy"],
                 "sample_size": float(sample_size),
             })
-            for name in ("formula_id", "tier_before", "tier_after"):
+            for name in ("formula_id", "tier_before", "tier_after", *(("customer",) if "customer" in event else ())):
                 tracker.log_param(name, event[name])
 
-    def _retrain(self, formula_id: str) -> bool:
+    def _retrain(self, formula_id: str, *customer: str) -> bool:
         """Celery takes it when a broker is set; otherwise it is worked at once. Another engine that holds no history of
         this formula, or an error, is nobody taking it."""
         from app.tasks.learning_retrain import retrain_formula
 
-        done = retrain_formula.delay(formula_id)
+        done = retrain_formula.delay(formula_id, *customer)
         return not (isinstance(done, dict) and (done.get("status") == "error" or done.get("reason") == "insufficient_history"))
