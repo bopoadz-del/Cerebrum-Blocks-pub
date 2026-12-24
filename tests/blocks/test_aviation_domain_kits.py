@@ -204,3 +204,20 @@ async def test_domain_kit_requires_project_id():
     result = await block.process({"query": "What is the fare?"})
     assert result["status"] == "error"
     assert "project_id" in result["blocked_reason"]
+
+
+@pytest.mark.asyncio
+async def test_cargo_kit_gives_a_failed_chat_as_an_error_not_as_the_answer(grounded_citations):
+    block = AviationCargoKitBlock()
+    block.wire("vector_search", _FakeVectorSearch(grounded_citations))
+    block.wire("aviation_grounding_gate", AviationGroundingGateBlock(config={}))
+
+    class _NoChat:
+        async def process(self, input_data, params=None):
+            return {"status": "error", "error": "no API key"}
+
+    block.wire("chat", _NoChat())
+    result = await block.process({"query": "What do the documents say?", "project_id": "p1"})
+    assert result["status"] == "error"
+    assert "no API key" in result["error"]
+    assert result["answer"] is None

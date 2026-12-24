@@ -13,8 +13,18 @@
     "block.json": "c5862721e648be5de4ab25dea35b33155e51d99efd063122661cc98646bc448c",
     "block.py": "196c2bd12646d30a3453cac4f97e8e43146a1a48bf28f32ea4a41bdc66b9fbdb"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/agent_state_sync:latest",
+    "type": "docker"
+  },
   "id": "agent_state_sync",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "description": "apply | get | conflicts",
       "name": "action",
@@ -34,6 +44,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -59,6 +70,23 @@
     "<private-repo>"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "apply",
+        "get",
+        "conflicts"
+      ],
+      "widget": "select"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

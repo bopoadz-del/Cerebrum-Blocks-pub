@@ -8,6 +8,7 @@ from urllib.parse import urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
+from app.core.one_call import NotOneCall
 from app.core.universal_base import UniversalBlock
 from app.core.url_guard import UnsafeURLError, validate_public_url
 from app.core.http_errors import error_kind
@@ -62,7 +63,7 @@ class WebBlock(UniversalBlock):
     version = "2.0"
     description = (
         "Fetch a public web page and extract its text and links: at most 20,000 characters and 50 links, and the answer "
-        "says how many there were. A file that is no text is named with its size, not read"
+        "says how many there were; menus, header and footer are not in the text, and the answer names them. A file that is no text is named with its size, not read"
     )
     one_call = True
     layer = 3
@@ -89,8 +90,16 @@ class WebBlock(UniversalBlock):
         ],
     }
 
+    OPERATIONS = ("fetch", "extract_links", "extract_text", "html_parse")
+
+    def _one_call(self, input_data: Any, params: Dict) -> Any:
+        """Where a page comes from is the program's word: a request does not have a made-up one given out."""
+        if isinstance(input_data, dict) and input_data.get("provider") is not None and (params or {}).get("provider") is None:
+            raise NotOneCall("provider is in the input; it is the program's to say, beside it")
+        return super()._one_call(input_data, params)
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
+        params = {**(input_data if isinstance(input_data, dict) else {}), **(params or {})}
         if params.get("provider") == "mock":
             # Deterministic offline response — tests and offline callers
             # must not depend on live DNS/HTTP from CI runners.
@@ -110,7 +119,9 @@ class WebBlock(UniversalBlock):
         else:
             url = params.get("url", "")
 
-        operation = params.get("operation", "fetch")  # fetch | extract_links | extract_text | html_parse
+        operation = params.get("operation", "fetch")
+        if operation not in self.OPERATIONS:
+            return {"status": "error", "error": f"unknown operation: {str(operation)[:80]}. Use: {', '.join(self.OPERATIONS)}"}
 
         # SSRF guard: reject non-http(s) schemes and hosts that resolve to
         # private / loopback / link-local addresses before making any request.
@@ -170,8 +181,10 @@ class WebBlock(UniversalBlock):
                         **{k: v for k, v in shown.items() if k not in ("text", "text_length")},
                     }
 
-                text = _clean_text(soup)
+                # The links first: the text leaves the menus, the header and the footer out, and takes them from the page.
                 links = _extract_links(soup, str(resp.url)) if operation in ("fetch", "html_parse") else []
+                without = sorted({tag.name for tag in soup(["nav", "footer", "header", "aside"])})
+                text = _clean_text(soup)
 
                 return {
                     "status": "success",
@@ -179,6 +192,7 @@ class WebBlock(UniversalBlock):
                     "title": title,
                     "description": description,
                     **_shown(text, links),
+                    **({"not_in_text": without} if without else {}),
                     "word_count": len(text.split()),
                     "status_code": resp.status_code,
                 }

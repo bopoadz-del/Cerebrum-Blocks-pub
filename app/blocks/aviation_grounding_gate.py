@@ -206,7 +206,7 @@ class AviationGroundingGateBlock(TypedBlock):
         sources = [(figure, text) for text in map(_chunk_text, citations) for figure in _extract_figures(text)]
 
         # Extract candidate figures from the answer.
-        figures = _extract_figures(answer)
+        figures = _extract_figures(_without_marks(answer, len(citations)))
 
         figure_checks: List[Dict[str, Any]] = []
         worst_verdict = "pass"
@@ -353,6 +353,17 @@ def _chunk_text(citation: Any) -> str:
     if isinstance(citation, dict):
         return str(citation.get("text") or citation.get("content") or "")
     return str(citation)
+
+
+def _without_marks(answer: str, citations: int) -> str:
+    """The answer with blanks in place of the numbers that are no figure: "[2]" or "[1, 3]", which
+    name a citation that was given, and the number of a list's line."""
+    def blank(mark: re.Match) -> str:
+        named = [int(n) for n in re.findall(r"\d+", mark.group(0))]
+        return " " * len(mark.group(0)) if all(1 <= n <= citations for n in named) else mark.group(0)
+
+    answer = re.sub(r"\[\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]", blank, answer)
+    return re.sub(r"(?m)^\s*\d{1,2}[.)](?=\s)", lambda mark: " " * len(mark.group(0)), answer)
 
 
 def _extract_figures(text: str) -> List[Dict[str, Any]]:
