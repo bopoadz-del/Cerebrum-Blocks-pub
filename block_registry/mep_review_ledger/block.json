@@ -21,8 +21,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "b6a9aaf48e2d5e2c8ee84265872f117f97aba5ff394b4f608cce1f900b823f3d",
-    "block.py": "f0619f9054d76afce40bac6bc705fac4f5ee0f75a798c5db826af28f573f748d",
-    "certificate.json": "e3e1af026d03bc001718e650b3fe4792b2cf0dbf27be93ae40645a016e1db226"
+    "block.py": "f0619f9054d76afce40bac6bc705fac4f5ee0f75a798c5db826af28f573f748d"
   },
   "id": "mep_review_ledger",
   "inputs": [
@@ -56,7 +55,7 @@
     }
   ],
   "requires": [],
-  "signature": "5Qoz3mj0QzEWbRkJMpFKIBMucq4yAYQxDB8dKTQwd6eUWtjOzxOXZ6mF2xZaoESZaEBOBJUOc6r8T2kcBOoYCw==",
+  "signature": "qt6RJ3E8sUyrYISpGzGrH3jrHTWouQr/zhATC6n/S2BY0DG07g4KBGu5UVkTzxMlw9wREBCSGvu84n9D1/fQBQ==",
   "tags": [
     "bim",
     "mep",
