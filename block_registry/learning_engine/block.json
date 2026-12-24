@@ -20,7 +20,7 @@
     "learning_core/__init__.py": "42fc45ed7c02bdc5dc8da8ac792cf636a6cea29115c5db2bc5572890216bcf91",
     "learning_core/credibility.py": "0bf00f18a2bb07b75d7ae353c3392848da8619c047b36d9cb8988b0b0248e7f3",
     "learning_core/engine.py": "9b98396a0b3b446202e8ac6dc20a5178079f6974df03e46a4b337ec12e4dd9ac",
-    "learning_core/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "learning_core/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "learning_core/stores.py": "c5dd5475a14ff79ca661180256dfa04ad09ca4cc90678bd5c3fde590d5eddbcc",
     "learning_core/units.py": "6ffce11d8a2e046bba5eff13da006e6ce1117eb8abd587090daf19c4908a5141",
     "requirements.txt": "0bab3fb52127d08790409fbcfef6049b3256c478850d0112b8ca5a0278e8b653"
@@ -136,7 +136,7 @@
     }
   ],
   "requires": [],
-  "signature": "JH6i9gH0PAyNFLStU+sjEsrClBYCZUPNMBa5iT4OyczrwQxqukPTio3kBUoPDtwe1YU6ZDsvvrXLev/RvikuAw==",
+  "signature": "/BqIsaYxEMPnJpXTaxsOPhR+JYcOihg6BAh3NiUVUd4XXWN3R/LpDoP2MsTvS8hAIEccuOx/1/7xZsBeIAyrDg==",
   "tags": [
     "domain",
     "construction",
