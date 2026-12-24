@@ -1,0 +1,65 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "6584d5a28b33da8f4e11a20a790c6d16278f93e5575c30b9e0f8e00d32786124",
+  "files": [
+    "app/blocks/spec_analyzer.py",
+    "app/core/file_crypto.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/spec_analyzer/block.py",
+    "block_registry/spec_analyzer/kspecread/__init__.py",
+    "block_registry/spec_analyzer/kspecread/codes.py",
+    "block_registry/spec_analyzer/kspecread/deciding.py",
+    "block_registry/spec_analyzer/kspecread/facts.py",
+    "block_registry/spec_analyzer/kspecread/figures.py",
+    "block_registry/spec_analyzer/kspecread/grades.py",
+    "block_registry/spec_analyzer/kspecread/numbers.py",
+    "block_registry/spec_analyzer/kspecread/onecall.py",
+    "block_registry/spec_analyzer/kspecread/sentences.py",
+    "block_registry/spec_analyzer/kspecread/spec.py",
+    "block_registry/spec_analyzer/kspecread/units.py",
+    "block_registry/spec_analyzer/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T10:48:11Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "spec_analyzer",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A unit that is not in the block's own list is left out without a note; the number comes with no unit and the sentence still holds it. Found so: A, kA, mA, Ah, VA, N, Nm, HP, ohm, mbar, gal, BTU, TR, CFM, 'in', W/m2K. 'Breaker rated 63 A' gives 63 with no unit ('63 amps' gives the ampere), and '63A' written together is listed as a code. This was so before the repairs. Behind a word and a stroke such a figure is part of a code: '63 A max/80 A min' gives the code 'max/80'",
+    "A figure behind a stroke that has its own unit or currency, but no certain partner before the stroke, is told in not_read with the number it may be and is not among the facts: '50 mm max./25 mm min.', '400 V, 3 ph/50 Hz', '+10/-5 mm' (the -5), and also codes such as 'Budget/2024 SAR'. A product must show not_read to its reader",
+    "A code with a stroke directly before a unit or a currency, up to three words behind a measured figure, is read as a size or a sum: 'Lay 300 mm pipe to Dwg/101 mm dimensions' gives 101 mm, 'Allow 14 days from letter Eng/552 days being calendar days' gives 552 days, 'Pay SAR 500 per Inv/2024 SAR account' gives SAR 2,024. These texts are contrived",
+    "Without a stroke, a number that stands directly before a unit or a currency is read with it even where it is a year or a reference: 'Budget 2024 SAR'. This was so before the repairs",
+    "'USD 5,000/18,750 SAR' (currency on the outer sides, no blanks) gives neither sum: one entry in not_read, with the reason",
+    "A currency in brackets before the sum, '(USD) 5,000', is not taken: 5,000 comes with no currency",
+    "Fractions and figures joined by a stroke, such as 1/2 inch and 400/230 V, are listed as not read, without a number",
+    "In sides such as '300x300 mm' only the last carries the unit as its own",
+    "'5,000 USD /2024' gives 2024 as a bare figure"
+  ],
+  "needs_account": [],
+  "packages": [
+    "PyMuPDF>=1.23,<2"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "No real construction specification: the 48-page 'real' PDF of the earlier script is one of the Store's own documents",
+      "A scan through the ocr block, encrypted uploads, and a PDF laid out in tables or columns",
+      "A clean install from the card's requirements.txt: pymupdf was already in the Python used",
+      "How well a language model reads the list"
+    ],
+    "passed": 205,
+    "ran": 205
+  },
+  "verdict": "pass_with_limits"
+}
