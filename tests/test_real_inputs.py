@@ -32,7 +32,6 @@ TEST_INPUTS = {
     "local_drive": {"input": {"path": "/tmp"}, "params": {"action": "list"}},
     "google_drive": {"input": {"action": "list"}, "params": {}},
     "onedrive":   {"input": {"action": "list"}, "params": {}},
-    "android_drive": {"input": {"action": "list"}, "params": {}},
     "vector_search": {"input": {"text": "concrete curing methods"}, "params": {"action": "search"}},
         "cache_manager": {
         "input": {

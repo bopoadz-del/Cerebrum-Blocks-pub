@@ -41,7 +41,7 @@ honest measure of coverage: 47 entries do not cover a domain. Reproduce with
 ## Grounding coverage
 
 - The mandatory grounding stage covers the answer-producing paths: `chat`
-  and `knowledge` on `/v1/execute`, and `aviation_chat_server` end to end.
+  and `knowledge` on `/v1/execute`.
   Other blocks' outputs are schema-validated (fail-closed) but not
   grounding-verified.
 - The grounding checks are lexical (URLs and figures traced to sources).

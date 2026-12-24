@@ -45,12 +45,7 @@ _GENERIC_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     # Aviation POC core blocks
     "aviation_v2": ("app.blocks.aviation_v2", "AviationBlockV2"),
     "aviation_grounding_gate": ("app.blocks.aviation_grounding_gate", "AviationGroundingGateBlock"),
-    "aviation_chat_server": ("app.blocks.aviation_chat_server", "AviationChatServerBlock"),
-    "aviation_pss_kit": ("app.blocks.aviation_pss_kit", "AviationPssKitBlock"),
-    "aviation_revenue_kit": ("app.blocks.aviation_revenue_kit", "AviationRevenueKitBlock"),
-    "aviation_loyalty_kit": ("app.blocks.aviation_loyalty_kit", "AviationLoyaltyKitBlock"),
     "aviation_cargo_kit": ("app.blocks.aviation_cargo_kit", "AviationCargoKitBlock"),
-    "aviation_cx_kit": ("app.blocks.aviation_cx_kit", "AviationCxKitBlock"),
 }
 
 _REGISTRY_ROOT = Path(__file__).resolve().parents[2] / "block_registry"
@@ -68,7 +63,6 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "local_drive": ("app.blocks.local_drive", "LocalDriveBlock"),
     "google_drive": ("app.blocks.google_drive", "GoogleDriveBlock"),
     "onedrive": ("app.blocks.onedrive", "OneDriveBlock"),
-    "android_drive": ("app.blocks.android_drive", "AndroidDriveBlock"),
     "storage": ("app.blocks.storage", "StorageBlock"),
     "context_broker": ("app.blocks.context_broker", "ContextBrokerBlock"),
     "capture": ("app.blocks.capture", "CaptureBlock"),
@@ -525,7 +519,7 @@ def get_block(name: str):
 def _resolve_module_block(name: str):
     """Resolve a block whose class module exists but is not in the in-process
     registry -- the out-of-process drive blocks (local_drive, google_drive,
-    onedrive, android_drive) run via the sandbox adapter, whose get_block(name)
+    onedrive) run via the sandbox adapter, whose get_block(name)
     must still return the block class. Leaves BLOCK_REGISTRY untouched."""
     import importlib
     import importlib.util
