@@ -22,7 +22,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real \u2014 IBM Maximo CMMS connector ported from C:\\Users\\<owner>\\<private-repo>\\connectors\\maximo.py (normalise, out-of-scope source guard, /os/<resource> live URL, apikey header) and connectors/base.py (live-env gating + fetch_live). Unconfigured fetch and ingest fail closed with a structured refusal \u2014 this store ships no hotelops fixture pack. Assets from Aconex/Procore/BIM are refused.",
+  "description": "Reads assets and work orders from an IBM Maximo service at <address>/os/<resource> and gives them as events. The address and the key are the program's: maximo_base_url and maximo_api_key beside the input, or MAXIMO_BASE_URL and MAXIMO_API_KEY. Without them fetch and ingest refuse: no records are made up. ingest and normalise also take records given in raw. A list that Maximo gives in pages is marked not complete with its next page. Records without an id, and assets from Aconex, Procore or BIM, are refused.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "7375b596f6c3a71157e21c5ac7ed0eeafb7e633fa6a2f7e9fbf2c23a74502a1d",
@@ -52,6 +52,24 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "normalise, ingest: the records, a list or {records: [...]}",
+      "name": "raw",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The service's address; beside the input only",
+      "name": "maximo_base_url",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The key; beside the input only",
+      "name": "maximo_api_key",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 2,
@@ -75,6 +93,14 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "env",
+      "scope": "process"
+    },
+    {
+      "kind": "network",
+      "scope": "http.outbound"
     }
   ],
   "requires": [],

@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Sandboxed local filesystem access: list, read, write files",
+  "description": "Lists, reads and writes text files in one folder of this machine (LOCAL_DRIVE_ROOT, or DATA_DIR). Nothing outside it can be named. A folder_path beside the input is the limit for that call: a request may name a place inside it, never one outside. A list longer than limit says so and gives the total.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "15e91e8fcde14cf46bc1316873718f9285869162703494bd622df9c86876b3e5",
@@ -24,6 +24,36 @@
       "name": "input",
       "required": false,
       "type": "file"
+    },
+    {
+      "description": "list | read | write; list when not given",
+      "name": "operation",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The folder; beside the input it is the limit of the call",
+      "name": "folder_path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "read, write: the file",
+      "name": "file_path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "write: the text",
+      "name": "content",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "list: the most entries, 500 when not given",
+      "name": "limit",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 4,
@@ -48,7 +78,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

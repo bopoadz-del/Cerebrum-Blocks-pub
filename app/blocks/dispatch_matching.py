@@ -3,7 +3,9 @@
 The delivery/rideshare core: register workers and jobs, score every active
 worker for a job (skills, distance, load, reputation), assign within
 capacity, let workers accept/reject with a timeout window, and release on
-cancel. Pure decision block: no network, no filesystem, no wall clock -
+cancel. The decision is pure: no network and no wall clock. Workers and jobs
+are kept by the shared base in one file (``store_path`` or DATA_DIR), so the
+next call knows them; without either, in memory only. The
 timeout accounting uses caller-supplied sequence numbers so behavior is
 fully reproducible.
 
@@ -38,6 +40,8 @@ class DispatchMatchingBlock(UniversalBlock):
         "assignment, accept/reject lifecycle with sequence-based timeouts, "
         "and release on cancel."
     )
+    keeps = ("workers", "jobs")
+    one_call = True
     layer = 3
     tags = ["domain", "marketplace", "dispatch", "matching", "deterministic"]
     requires: List[str] = []
@@ -63,7 +67,7 @@ class DispatchMatchingBlock(UniversalBlock):
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
         data = input_data if isinstance(input_data, dict) else {}
-        merged = {**params, **data}
+        merged = {**data, **params}
         operation = merged.get("operation") or merged.get("action") or "match"
 
         try:

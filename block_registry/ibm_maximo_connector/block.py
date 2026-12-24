@@ -21,7 +21,9 @@ def _run_async(coro):
 
 def run(**kwargs):
     """Execute the ibm_maximo_connector block."""
-    instance = IbmMaximoConnectorBlock()
+    # The program's address and key: beside the input, never inside a request and never echoed.
+    config = {k: kwargs.pop(k) for k in ("maximo_base_url", "maximo_api_key") if k in kwargs}
+    instance = IbmMaximoConnectorBlock(config=config)
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}
     envelope = _run_async(instance.execute(input_data, params))

@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "PDF to Markdown-compatible text from the PDF text layer (pypdfium2, PyMuPDF fallback); no OCR",
+  "description": "PDF to Markdown-compatible text from the PDF text layer (pypdfium2, PyMuPDF fallback); no OCR. A text longer than max_chars is cut and says so: truncated, the length of the whole and the pages that are missing or not whole. Pages without a text layer and a file without its end mark are named. A file the product names beside the input is the one that is read.",
   "digests": {
     "Dockerfile": "70e53651ddc62a3acfa3095348f6a77ee5fff1dd809a6d5c4f0f10801059c54e",
     "block.json": "b61ae2a696ff68affdf1744db6a7f1335aff90081c4c3c3852c8ed2342f92c4a",
@@ -51,9 +51,9 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [

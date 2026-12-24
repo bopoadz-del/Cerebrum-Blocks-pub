@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "TTL'd one-time heal approval ported from <private-repo> resident_engineer/heal/approval.py: SHA-256 digest over (tenant, action, principal), one-hour TTL, consume-once with replay refusal. Approval store is in-process.",
+  "description": "One-time approvals with a time limit: SHA-256 digest over (tenant, action, principal), one hour unless the product says another limit (a request may ask for less, not for more), consumed once, a replay refused. Approvals are kept in one file (store_path or DATA_DIR), so the next call and another process know them; without either they are in memory only and the answer says so.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "8c417b1a27fc837ab6f505f25a9936f54f392a9d01df526ffcd3d87f9c965c30",
@@ -25,6 +25,37 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Whose approval it is",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Who may use it",
+      "name": "principal_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What it approves",
+      "name": "action_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The approval to consume",
+      "name": "approval_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 3600,
+      "description": "How long the approval lives. Beside the input it is the product's limit; a request may ask for less.",
+      "name": "ttl_seconds",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -39,7 +70,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -48,6 +79,10 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
@@ -64,6 +99,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

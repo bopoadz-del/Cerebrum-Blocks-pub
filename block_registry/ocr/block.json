@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Extract text from images using OCR with preprocessing",
+  "description": "Reads the text of images and PDFs with Tesseract on this machine; where that is not installed, the text layer of a PDF. Every page of a scan of several pages is read, and pages without text are named. An image that is damaged or cut is refused. Coloured markup is looked for on the first page only. A file the product names beside the input is the one that is read.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ce26e8f1a0629a74d5c35ec88740738675d0595d09186abc1a3d7de3ee5c8c8d",

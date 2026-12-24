@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "High-speed TTL/LRU cache \u2014 session storage and Redis alternative for edge deployments",
+  "description": "Cache with time limits (TTL) and least-recently-used eviction, in namespaces. With a file (store_path or DATA_DIR) a stored value is known to the next call, to another process and after a restart; without one it is in memory only and the answer says so. Plain values only. No timer runs: what has expired is dropped at the next call. When max_size is reached the oldest are dropped and counted in evicted.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3eebdeac6f2b103387295ed27fafa3bc90b5cacb20bc8a32b477afd28cc06006",
@@ -54,13 +54,6 @@
       "name": "default_ttl",
       "required": false,
       "type": "number"
-    },
-    {
-      "default": 300,
-      "description": "Cleanup Interval",
-      "name": "cleanup_interval",
-      "required": false,
-      "type": "number"
     }
   ],
   "layer": 1,
@@ -75,7 +68,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -92,6 +85,10 @@
     {
       "kind": "memory",
       "scope": "cache"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
@@ -133,11 +130,6 @@
       "label": "Default Ttl",
       "name": "default_ttl",
       "widget": "number"
-    },
-    {
-      "label": "Cleanup Interval",
-      "name": "cleanup_interval",
-      "widget": "number"
     }
   ],
   "version": "1.0.0",
@@ -149,6 +141,10 @@
     {
       "kind": "memory",
       "scope": "cache"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }
