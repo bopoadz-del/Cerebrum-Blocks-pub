@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Runs a caller's Python or JavaScript in the separate sandbox runner (SANDBOX_RUNNER_URL, Python only), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither it refuses and says so. The runner has Python's own library only. With operation analyze it reads Python for issues and runs nothing. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Runs a caller's Python or JavaScript in the separate sandbox runner (SANDBOX_RUNNER_URL, Python only), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither it refuses and says so. The runner has Python's own library only. With operation analyze it reads Python for issues and runs nothing. It then names every module of every import line and every function, async ones too. An output that is too long is given in part and output_cut_short says so. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "2457bc592aeaff6d2340a34b54a139bb0a2c069b60a3e643770e77d3053cacfb",
@@ -56,6 +56,26 @@
       "description": "Result",
       "name": "output",
       "type": "code"
+    },
+    {
+      "description": "True when the program printed more than is given: 10,000 characters on this machine, 262,144 through the runner; null when an older runner does not say. stderr_cut_short says the same of stderr",
+      "name": "output_cut_short",
+      "type": "boolean"
+    },
+    {
+      "description": "Through the runner: what the program left in the variable result, whole also where the output is cut; one that is over 262,144 characters as JSON is null and result_left_out says so",
+      "name": "result",
+      "type": "json"
+    },
+    {
+      "description": "analyze: the modules the import lines name, once each",
+      "name": "imports",
+      "type": "list"
+    },
+    {
+      "description": "analyze: the functions and methods defined, async ones too",
+      "name": "functions",
+      "type": "list"
     },
     {
       "description": "Language",
