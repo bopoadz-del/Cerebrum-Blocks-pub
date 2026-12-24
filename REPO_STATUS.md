@@ -33,13 +33,12 @@ Earlier hygiene pass moved root-level scripts/tests into `scripts/`, `tests/`, a
 | Block | Purpose | Source | Tier |
 |-------|---------|--------|------|
 | `universal_kernel` | Product-neutral 24-capability kernel kit (trust, intelligence, operations, frontier) | Mixed (Fork + Factory + new) | **premium** |
-| `finance_coa_governance` | COA governance rules and validation | FinanceOps kit |
 | `money_records` | Rows of money kept as records, each traced to its batch and row; checks that name the rows | Ported |
 | `money_compare` | Two sets of money compared by the caller's group fields; differences open until a person closes them | Ported |
+| `code_tree_check` | Facts about a tree of codes and its mapping; approved versions | FinanceOps kit |
 | `agency_commission_engine` | Commission calculation and chargebacks | <private-repo> kit |
 | `agency_hierarchy` | Agency/producer hierarchy management | <private-repo> kit |
 | `attrition_scorer` | Churn / attrition scoring | <private-repo> kit |
-| `bordereaux_ingest` | Insurance statement feed ingest | <private-repo> kit |
 | `channel_router` | Explainable case channel routing | <private-repo> kit |
 | `distribution_analytics` | Distribution performance analytics | <private-repo> kit |
 | `hkia_gn16_rules` | HK insurance regulatory rule evaluation | <private-repo> kit |

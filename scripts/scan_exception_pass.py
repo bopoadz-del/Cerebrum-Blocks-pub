@@ -107,7 +107,6 @@ ALLOWLIST: dict[str, str] = {
 # Regenerate after a cleanup:  python scripts/scan_exception_pass.py --list-returns
 RETURN_ALLOWLIST: dict[str, str] = {
     "app/blocks/agency_hierarchy.py:382": "baseline 2026-09-11",
-    "app/blocks/bordereaux_ingest.py:380": "baseline 2026-09-11",
     "app/blocks/capture.py:596": "baseline 2026-09-11",
     "app/blocks/core/action_contract/registry.py:129": "baseline 2026-09-11",
     "app/blocks/distribution_analytics.py:363": "baseline 2026-09-11",

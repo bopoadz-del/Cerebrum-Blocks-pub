@@ -1,0 +1,409 @@
+{
+  "acceptance": [
+    {
+      "check": "a check without the caller's list of required covers is refused",
+      "id": "no_built_in_list",
+      "status": "refused"
+    },
+    {
+      "check": "an expired, missing, withdrawn or too small cover is never given as in force",
+      "id": "ran_out_is_a_gap",
+      "status": "success"
+    },
+    {
+      "check": "an incident number used again with other content is refused",
+      "id": "a_record_stands",
+      "status": "refused"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "description": "Keeps the certificates of a contractor or provider that run out (insurance, licence, permit) per customer in a file under DATA_DIR, in memory only without one: issuer, number, insured party, kind of cover, sum and currency, first and last day, file. Registers, renews and withdraws them. On a given day it says for each cover the caller requires, with its sum, whether it is in force, missing, expired, not yet valid, withdrawn, below the required sum, in another currency or in another name; the required list comes from the contract, the law or the platform's terms and is never built in. Lists what runs out within a given number of days, and records an incident with the covers that stood on that day. Kinds are matched by name; sums are not converted or added up to reach a requirement. It does not open the file or ask the issuer.",
+  "execution": {
+    "entrypoint": "block.py",
+    "image": "ghcr.io/cerebrum-blocks/cover_check:latest",
+    "type": "python"
+  },
+  "id": "cover_check",
+  "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The customer whose register this is; the program says it beside the input",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The contractor or provider",
+      "name": "party",
+      "required": false,
+      "required_for": [
+        "register",
+        "check",
+        "record_incident"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The cover, as register gave it",
+      "name": "cover_id",
+      "required": false,
+      "required_for": [
+        "renew",
+        "withdraw"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "What is covered, in the certificate's words",
+      "name": "kind",
+      "required": false,
+      "required_for": [
+        "register"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The insurer or the authority",
+      "name": "issuer",
+      "required": false,
+      "required_for": [
+        "register"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The certificate's number",
+      "name": "number",
+      "required": false,
+      "required_for": [
+        "register"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Whom the certificate names",
+      "name": "insured",
+      "required": false,
+      "required_for": [
+        "register"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "register",
+        "renew"
+      ],
+      "description": "The sum it covers, where it has one",
+      "name": "sum",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "register",
+        "renew"
+      ],
+      "description": "The currency of the sum",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The first day, YYYY-MM-DD",
+      "name": "valid_from",
+      "required": false,
+      "required_for": [
+        "register",
+        "renew"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The last day, still covered",
+      "name": "valid_to",
+      "required": false,
+      "required_for": [
+        "register",
+        "renew"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "register",
+        "renew"
+      ],
+      "description": "Where the certificate is kept; a reference that is not opened",
+      "name": "file",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The first day the cover no longer stands",
+      "name": "from_day",
+      "required": false,
+      "required_for": [
+        "withdraw"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Why it is withdrawn",
+      "name": "reason",
+      "required": false,
+      "required_for": [
+        "withdraw"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The day, YYYY-MM-DD",
+      "name": "on",
+      "required": false,
+      "required_for": [
+        "check",
+        "running_out",
+        "record_incident"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "What the contract, the law or the platform's terms require: rows of kind, sum and currency, insured, source (where it is said)",
+      "name": "required",
+      "required": false,
+      "required_for": [
+        "check"
+      ],
+      "type": "array"
+    },
+    {
+      "description": "How many days ahead",
+      "name": "within_days",
+      "required": false,
+      "required_for": [
+        "running_out"
+      ],
+      "type": "number"
+    },
+    {
+      "description": "The incident's own number",
+      "name": "incident_id",
+      "required": false,
+      "required_for": [
+        "record_incident"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "What happened",
+      "name": "what",
+      "required": false,
+      "required_for": [
+        "record_incident"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "record_incident"
+      ],
+      "description": "As the caller grades it, in its own words",
+      "name": "severity",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What the block does; one of: register, renew, withdraw, check, running_out, record_incident, list, incidents",
+      "name": "action",
+      "options": [
+        "register",
+        "renew",
+        "withdraw",
+        "check",
+        "running_out",
+        "record_incident",
+        "list",
+        "incidents"
+      ],
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "layer": 3,
+  "name": "Cover Check",
+  "never": [],
+  "outputs": [
+    {
+      "description": "What was done or found, with status; an error says why",
+      "name": "result",
+      "required": true,
+      "type": "json"
+    }
+  ],
+  "permissions": {
+    "blocks": [],
+    "filesystem": true,
+    "imports": [],
+    "network": false
+  },
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
+    }
+  ],
+  "requires": [],
+  "tags": [
+    "insurance",
+    "licence",
+    "permit",
+    "contractor",
+    "marketplace",
+    "compliance"
+  ],
+  "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Party",
+      "name": "party",
+      "widget": "text"
+    },
+    {
+      "label": "Cover Id",
+      "name": "cover_id",
+      "widget": "text"
+    },
+    {
+      "label": "Kind",
+      "name": "kind",
+      "widget": "text"
+    },
+    {
+      "label": "Issuer",
+      "name": "issuer",
+      "widget": "text"
+    },
+    {
+      "label": "Number",
+      "name": "number",
+      "widget": "text"
+    },
+    {
+      "label": "Insured",
+      "name": "insured",
+      "widget": "text"
+    },
+    {
+      "label": "Sum",
+      "name": "sum",
+      "widget": "text"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
+    },
+    {
+      "label": "Valid From",
+      "name": "valid_from",
+      "widget": "text"
+    },
+    {
+      "label": "Valid To",
+      "name": "valid_to",
+      "widget": "text"
+    },
+    {
+      "label": "File",
+      "name": "file",
+      "widget": "text"
+    },
+    {
+      "label": "From Day",
+      "name": "from_day",
+      "widget": "text"
+    },
+    {
+      "label": "Reason",
+      "name": "reason",
+      "widget": "text"
+    },
+    {
+      "label": "On",
+      "name": "on",
+      "widget": "text"
+    },
+    {
+      "label": "Required",
+      "name": "required",
+      "widget": "json"
+    },
+    {
+      "label": "Within Days",
+      "name": "within_days",
+      "widget": "number"
+    },
+    {
+      "label": "Incident Id",
+      "name": "incident_id",
+      "widget": "text"
+    },
+    {
+      "label": "What",
+      "name": "what",
+      "widget": "text"
+    },
+    {
+      "label": "Severity",
+      "name": "severity",
+      "widget": "text"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "register",
+        "renew",
+        "withdraw",
+        "check",
+        "running_out",
+        "record_incident",
+        "list",
+        "incidents"
+      ],
+      "widget": "select"
+    }
+  ],
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
+    }
+  ]
+}

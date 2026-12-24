@@ -158,24 +158,6 @@ def test_scim_provisioning_knows_its_providers_each_customers_apart():
     refused("scim_provisioning", "tenant_id", tenant_id="a", input={"action": "list", "tenant_id": "b"})
 
 
-# -- finance_planning ---------------------------------------------------------
-
-def test_finance_planning_a_budget_can_be_locked_later():
-    made = run("finance_planning", tenant_id="t1", input={"action": "create_budget", "amount": "1000.00", "currency_code": "AED"})["budget"]
-    assert run("finance_planning", tenant_id="t1", approved=True, input={"action": "lock_budget", "budget_id": made["id"]})["budget"]["status"] == "locked"
-    new = run("finance_planning", tenant_id="t1", input={"action": "update_budget", "budget_id": made["id"], "amount": "1200"})["budget"]
-    assert (new["version"], new["currency_code"], new["id"] != made["id"]) == (2, "AED", True)
-
-
-def test_finance_planning_no_request_approves_itself_or_sees_anothers():
-    made = run("finance_planning", tenant_id="t1", input={"action": "create_budget", "amount": "5", "currency_code": "USD"})["budget"]
-    refused("finance_planning", "a request cannot", tenant_id="t1", input={"action": "lock_budget", "budget_id": made["id"], "approved": True})
-    refused("finance_planning", "not found", tenant_id="t2", approved=True, input={"action": "lock_budget", "budget_id": made["id"]})
-    refused("finance_planning", "currency_code", tenant_id="t1", input={"action": "create_budget", "amount": "5"})
-    refused("finance_planning", "decimal", tenant_id="t1", input={"action": "update_budget", "budget_id": made["id"], "amount": "much"})
-    assert run("finance_planning", tenant_id="t2", input={"action": "list_budgets"})["count"] == 0
-
-
 # -- governance_gate ----------------------------------------------------------
 
 def test_governance_gate_a_request_can_be_approved_later():

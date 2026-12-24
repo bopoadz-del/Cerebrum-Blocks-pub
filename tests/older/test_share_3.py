@@ -164,19 +164,6 @@ def test_pricing_surge_the_products_fares_and_cap():
     assert "surge_tiers" in refused("pricing_surge", {**trip, "demand_supply_ratio": 9}, **FARES)
 
 
-def policy(number, **more):
-    return {"policy_no": number, "producer_code": "a", "lob": "x", "period": "2026-01", **more}
-
-
-def test_bordereaux_ingest_an_amount_keeps_its_currency():
-    answer = run("bordereaux_ingest", {"rows": [policy("1", premium="1,000", currency="AED"), policy("2", premium="USD 1,000"),
-                                                policy("3", **{"Premium (SAR)": "1000"}), policy("4", premium=1000)]})
-    assert [r.get("currency") for r in answer["normalized_records"]] == ["AED", "USD", "SAR", None]
-    assert answer["currency_not_stated"] == ["4"]
-    assert run("bordereaux_ingest", [policy("1", premium=5)], currency="AED")["normalized_records"][0]["currency"] == "AED"
-    assert "more than one currency" in refused("bordereaux_ingest", {"rows": [policy("1", premium="AED 5", commission="USD 1")]})
-    assert "must be a number" in refused("bordereaux_ingest", {"rows": [policy("1", premium="1.000,50")]})
-    assert "may be cut" in refused("bordereaux_ingest", "policy_no,producer_code,lob,period,premium,commission\n1,a,x,2026-01,5,1\n2,a,x,2026-01,5")
 
 
 def test_portfolio_rollup_two_currencies_are_never_added():

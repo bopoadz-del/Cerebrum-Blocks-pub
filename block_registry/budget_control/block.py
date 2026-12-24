@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Registry adapter for the bordereaux_ingest block."""
+"""
+Adapter for Cerebrum block: budget_control
+Wraps app.blocks.budget_control into a synchronous run() function.
+"""
 
 import asyncio
-from app.blocks import get_block
+
+from app.blocks.budget_control import BudgetControlBlock
 
 
 def _run_async(coro):
@@ -12,24 +16,25 @@ def _run_async(coro):
         return asyncio.run(coro)
 
     import concurrent.futures
-
     with concurrent.futures.ThreadPoolExecutor() as pool:
         return pool.submit(asyncio.run, coro).result()
 
 
 def run(**kwargs):
-    """Execute the bordereaux_ingest block."""
-    block_cls = get_block("bordereaux_ingest")
-    if block_cls is None:
-        raise RuntimeError("bordereaux_ingest block is not loaded")
-    instance = block_cls()
+    """
+    Execute the budget_control block.
+    Accepts keyword args matching the block's inputs/params.
+    Returns the standardized block result payload.
+    """
+    instance = BudgetControlBlock()
 
     input_data = kwargs.get("input", kwargs)
-    params = {key: value for key, value in kwargs.items() if key != "input"}
+    params = {k: v for k, v in kwargs.items() if k != "input"}
 
     envelope = _run_async(instance.execute(input_data, params))
     if envelope.get("status") == "error":
         inner = envelope.get("result", {})
         message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "bordereaux_ingest block failed")
+        raise RuntimeError(message or "budget_control block failed")
+
     return envelope.get("result", envelope)

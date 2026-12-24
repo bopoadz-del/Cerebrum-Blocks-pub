@@ -3,7 +3,7 @@
   "id": "insurance",
   "name": "Insurance Distribution & Agency Suite",
   "version": "2.0.0",
-  "description": "Distribution and agency suite for insurance carriers, MGAs, brokers, and agencies. Keeps insurance_v2 as the Layer-1 document analysis block while adding producer records, hierarchy management, commissions, routing, retention, incentives, HKIA GN16 checks, bordereaux ingest, and distribution analytics.",
+  "description": "Distribution and agency suite for insurance carriers, MGAs, brokers, and agencies. Keeps insurance_v2 as the Layer-1 document analysis block while adding producer records, hierarchy management, commissions, routing, retention, incentives, HKIA GN16 checks, and distribution analytics.",
   "status": "available",
   "serves_verticals": ["insurance"],
   "build_ready": true,
@@ -33,7 +33,6 @@
     "attrition_scorer",
     "incentive_targeting",
     "hkia_gn16_rules",
-    "bordereaux_ingest",
     "distribution_analytics"
   ],
   "prompts": [
@@ -98,10 +97,6 @@
     {
       "src": "app/blocks/hkia_gn16_rules.py",
       "dest": "app/blocks/hkia_gn16_rules.py"
-    },
-    {
-      "src": "app/blocks/bordereaux_ingest.py",
-      "dest": "app/blocks/bordereaux_ingest.py"
     },
     {
       "src": "app/blocks/distribution_analytics.py",
