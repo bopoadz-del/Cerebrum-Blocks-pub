@@ -287,7 +287,7 @@ class LeadTimeReader:
 
     def _owner_of(self, earlier: str) -> Optional[str]:
         """Whose a lead time is that stands without a name: that of the one thing the words right before it are about."""
-        earlier = earlier.strip(" .,;()")
+        earlier = re.sub(r"^(?:[\s.,;()]*(?:and\s+)?)", "", earlier.rstrip(" .,;()"), flags=re.I)
         labels = list(_LABEL_END.finditer(earlier + " "))
         if labels:
             label = re.split(r"[,;.:](?=\s)|\s[-–—]\s", earlier[:labels[-1].start()])[-1]
@@ -308,7 +308,7 @@ class LeadTimeReader:
             return None
         rest = clause[said.end():]
         if (_CUT.search(rest) or _LABEL_END.search(rest) or self._others(rest, "") or re.search(r"\band\s+(?!(?:\w+ed|be|is|are|has|have|shall|will)\b)", rest, re.I)
-                or re.search(rf"(?<!\bon)(?<!\bin)(?<!\bat)(?<!\bwithin)(?<!\bby)(?<!\bfrom)(?<!\bof)(?<!\bto)(?<!\bafter)(?<!\bbefore)(?<!\bruns)(?<!\bhas)(?<!\bhave)"
+                or re.search(rf"(?<!\bon)(?<!\bin)(?<!\bat)(?<!\bwithin)(?<!\bby)(?<!\bfrom)(?<!\bof)(?<!\bto)(?<!\bafter)(?<!\bbefore)(?<!\bruns)(?<!\bhas)(?<!\bhave)(?<!\bcarry)(?<!\bcarries)(?<!\bwith)"
                              r"\s(?:the|an?|this|that|these|each)\s", " " + rest, re.I)):
             return None
         return said["names"]
