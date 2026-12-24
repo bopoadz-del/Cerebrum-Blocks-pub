@@ -284,16 +284,18 @@ class AnalyticsBlock(UniversalBlock):
         period = data.get("period", "30d")
         hours = self._parse_period(period)
         
-        # Get usage counts per provider
-        provider_usage = defaultdict(int)
-        
-        # From time series
+        # The metric <provider>_requests holds how many requests each event stands for
+        provider_usage = defaultdict(float)
+        not_counted = []
+
         for metric_name, events in self.time_series.items():
-            if "request" in metric_name:
-                provider = metric_name.split("_")[0]
+            if metric_name.endswith("_requests") and metric_name != "_requests":
+                provider = metric_name[:-len("_requests")]
                 recent = [e for e in events if e["timestamp"] > time.time() - hours * 3600]
-                provider_usage[provider] += len(recent)
-        
+                provider_usage[provider] += sum(e["value"] for e in recent)
+            elif "request" in metric_name:
+                not_counted.append(metric_name)
+
         # Calculate costs
         cost_map = self.config.get("cost_per_1k_requests", {})
         breakdown = []
@@ -310,7 +312,7 @@ class AnalyticsBlock(UniversalBlock):
 
             breakdown.append({
                 "provider": provider,
-                "requests": count,
+                "requests": int(count) if count == int(count) else count,
                 "cost_per_1k": cost_per_1k,
                 "total_cost": None if cost is None else round(cost, 4)
             })
@@ -325,6 +327,8 @@ class AnalyticsBlock(UniversalBlock):
             "known_cost_usd": round(total_cost, 4),
             "cost_unknown_for": unknown,
             "breakdown": breakdown,
+            "counted": "the values of the metrics named <provider>_requests",
+            **({"metrics_not_counted": sorted(not_counted)} if not_counted else {}),
             "projected_monthly": None if unknown else round(total_cost * (720 / hours), 2),  # 720 hours in 30 days
             "generated_at": datetime.utcnow().isoformat()
         }
