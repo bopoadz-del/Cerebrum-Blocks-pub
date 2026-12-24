@@ -107,3 +107,41 @@ def test_what_goes_in_comes_out(value):
 def test_what_is_no_plain_value_is_refused_not_dropped(value):
     with pytest.raises(CannotKeep):
         pack(value)
+
+
+class OwnWords(Jobs):
+    """Many blocks answer through an ``execute`` of their own and never pass the base's."""
+
+    name = "test_own_words"
+
+    async def execute(self, input_data, params=None):
+        return await self.process(input_data, params or {})
+
+    async def process(self, input_data, params=None):
+        return {**await super().process(input_data, params), "own": True}
+
+
+@pytest.mark.parametrize("name", ["one", "two"])
+def test_a_block_with_its_own_execute_does_not_go_past_it(tmp_path, monkeypatch, name):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    assert say(OwnWords(), {"name": name}, action="add")["own"] is True
+    assert say(OwnWords(), {}, action="list")["names"] == [name]
+    refused = say(OwnWords(), {"action": "add", "name": "x"}, action="list")
+    assert refused["status"] == "error" and "action" in refused["error"]
+    assert say(OwnWords(), {}, action="list")["count"] == 1
+
+
+def test_a_block_that_calls_another_keeps_both(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+
+    class Outer(Jobs):
+        name = "test_outer"
+
+        async def process(self, input_data, params=None):
+            inner = await Jobs().execute({"name": "inner"}, {"action": "add"})
+            assert inner["status"] == "success"
+            return await super().process(input_data, params)
+
+    say(Outer(), {"name": "outer"}, action="add")
+    assert say(Outer(), {"name": "again"}, action="add")["result"]["names"] == ["outer", "again"]
+    assert say(Jobs(), {}, action="list")["result"]["names"] == ["inner", "inner"]

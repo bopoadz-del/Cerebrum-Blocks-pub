@@ -7,12 +7,14 @@ All blocks inherit from this. No more dual systems.
 from abc import ABC, abstractmethod
 from contextvars import ContextVar
 from typing import Any, Dict, List, Optional, Tuple
+import functools
+import inspect
 import json
 import sys
 import time
 import uuid
 
-from app.core.kept import kept
+from app.core.kept import CannotKeep, TryAgain, kept, place
 from app.core.one_call import NotOneCall, alike
 
 
@@ -145,6 +147,34 @@ class ConfigAccessor(dict):
         return self.get(name)
 
 
+#: The blocks whose ``process`` is under way in this call, so that a block that
+#: calls its own or its parent's ``process`` passes the guard once.
+_UNDER_WAY: ContextVar[Tuple[int, ...]] = ContextVar("cerebrum_blocks_under_way", default=())
+
+
+def _guarded(process: Any) -> Any:
+    """What a program said stands, and what a block keeps is kept, on every way
+    into a block: many answer through an ``execute`` of their own and never pass
+    the base's."""
+
+    @functools.wraps(process)
+    async def guarded(self: Any, input_data: Any = None, params: Any = None, *more: Any, **named: Any) -> Any:
+        if id(self) in _UNDER_WAY.get():
+            return await process(self, input_data, params, *more, **named)
+        under_way = _UNDER_WAY.set((*_UNDER_WAY.get(), id(self)))
+        try:
+            input_data, params = self._one_call(input_data, params)
+            async with kept(self):
+                return await process(self, input_data, params, *more, **named)
+        except (NotOneCall, CannotKeep, TryAgain) as said:
+            return {"status": "error", "error": str(said)}
+        finally:
+            _UNDER_WAY.reset(under_way)
+
+    guarded._guarded = True  # type: ignore[attr-defined]
+    return guarded
+
+
 class UniversalBlock(ABC):
     """
     Universal Block Base Class - Domain Adapter Protocol
@@ -201,6 +231,12 @@ class UniversalBlock(ABC):
         "quick_actions": []  # [{"icon": "📄", "label": "Analyze PDF", "prompt": "..."}]
     }
     
+    def __init_subclass__(cls, **named: Any) -> None:
+        super().__init_subclass__(**named)
+        own = cls.__dict__.get("process")
+        if inspect.iscoroutinefunction(own) and not getattr(own, "_guarded", False):
+            cls.process = _guarded(own)
+
     def __init__(self, hal_block=None, config: Dict = None):
         """Initialize with HAL and config"""
         self.hal = hal_block
@@ -352,10 +388,8 @@ class UniversalBlock(ABC):
         if overrides and isinstance(self.config, ConfigAccessor):
             token = _CALL_CONFIG.set({**_CALL_CONFIG.get(), id(self.config): overrides})
         try:
-            input_data, params = self._one_call(input_data, params)
-            async with kept(self) as in_a_file:
-                result = await self.process(input_data, params)
-            if in_a_file is False and isinstance(result, dict):
+            result = await self.process(input_data, params)
+            if self.keeps and place(self) is None and isinstance(result, dict):
                 result = {**result, "kept": "in memory only: gone when this program ends or the block is made anew; name a file with store_path or DATA_DIR"}
             # A refusal is a refusal: an explicit error status, or an
             # "error" the block did not mark as a success.
