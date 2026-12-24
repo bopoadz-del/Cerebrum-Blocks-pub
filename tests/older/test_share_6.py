@@ -21,6 +21,8 @@ def folder(tmp_path, monkeypatch):
     data = tmp_path / "data"
     data.mkdir()
     monkeypatch.setenv("DATA_DIR", str(data))
+    # Another test may have loaded the server, which admits signed blocks only. A copied block runs without it.
+    monkeypatch.delitem(sys.modules, "app.dependencies", raising=False)
     return data
 
 
