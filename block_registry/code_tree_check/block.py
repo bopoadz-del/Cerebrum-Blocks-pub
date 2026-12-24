@@ -5,7 +5,8 @@ Wraps app.blocks.code_tree_check into a synchronous run() function.
 """
 
 import asyncio
-from app.blocks import get_block
+
+from app.blocks.code_tree_check import CodeTreeCheckBlock
 
 
 def _run_async(coro):
@@ -25,8 +26,7 @@ def run(**kwargs):
     Accepts keyword args matching the block's inputs/params.
     Returns the standardized block result payload.
     """
-    block_cls = get_block("code_tree_check")
-    instance = block_cls()
+    instance = CodeTreeCheckBlock()
 
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}

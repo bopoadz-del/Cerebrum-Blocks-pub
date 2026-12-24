@@ -392,7 +392,10 @@ class BudgetControlBlock(UniversalBlock):
     async def _from_the_gate(self, tenant: str, target: str) -> Dict[str, Any]:
         how = (f"have it approved in governance_gate (create_request with action_type {ACTION_TYPE!r} and target_id {target!r}, then approve, by somebody "
                "else), or hand over the record of the approval as approval beside the input")
-        gate = self.resolve_block("governance_gate")
+        try:
+            gate = self.resolve_block("governance_gate")
+        except ImportError:  # away from the Store there is no list of blocks to find it in
+            gate = None
         if gate is None:
             raise ValueError(f"no approval came with this call, and the block governance_gate is not here to be asked: {how}")
         answer = await gate.process({"action": "require_approved", "tenant_id": tenant, "action_type": ACTION_TYPE, "target_id": target}, {})

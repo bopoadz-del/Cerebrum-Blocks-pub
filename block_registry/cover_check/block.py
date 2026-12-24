@@ -5,7 +5,8 @@ Wraps app.blocks.cover_check into a synchronous run() function.
 """
 
 import asyncio
-from app.blocks import get_block
+
+from app.blocks.cover_check import CoverCheckBlock
 
 
 def _run_async(coro):
@@ -25,8 +26,7 @@ def run(**kwargs):
     Accepts keyword args matching the block's inputs/params.
     Returns the standardized block result payload.
     """
-    block_cls = get_block("cover_check")
-    instance = block_cls()
+    instance = CoverCheckBlock()
 
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}

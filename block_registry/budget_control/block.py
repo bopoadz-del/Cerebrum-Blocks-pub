@@ -5,7 +5,8 @@ Wraps app.blocks.budget_control into a synchronous run() function.
 """
 
 import asyncio
-from app.blocks import get_block
+
+from app.blocks.budget_control import BudgetControlBlock
 
 
 def _run_async(coro):
@@ -25,8 +26,7 @@ def run(**kwargs):
     Accepts keyword args matching the block's inputs/params.
     Returns the standardized block result payload.
     """
-    block_cls = get_block("budget_control")
-    instance = block_cls()
+    instance = BudgetControlBlock()
 
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}
