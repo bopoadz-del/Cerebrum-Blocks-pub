@@ -42,6 +42,10 @@ class MultiTenantRbacBlock(UniversalBlock):
         super().__init__(hal_block, config)
         self._access: Access | None = None
 
+    def not_one_call(self, refusal, params):
+        """Whoever asks whether a person may do something reads ``allowed``."""
+        return {**refusal, "allowed": False} if params.get("action") == "check" else refusal
+
     def _opened(self) -> Access:
         if self._access is None:
             database = self.config.get("database")

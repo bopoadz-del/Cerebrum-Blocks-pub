@@ -203,7 +203,9 @@ def _guarded(process: Any) -> Any:
             input_data, params = self._one_call(input_data, params)
             async with kept(self):
                 return await process(self, input_data, params, *more, **named)
-        except (NotOneCall, CannotKeep, TryAgain) as said:
+        except NotOneCall as said:
+            return self.not_one_call({"status": "error", "error": str(said), "code": 400}, params if isinstance(params, dict) else {})
+        except (CannotKeep, TryAgain) as said:
             return {"status": "error", "error": str(said)}
         finally:
             _UNDER_WAY.reset(under_way)
@@ -352,6 +354,11 @@ class UniversalBlock(ABC):
         instance = construct_block(block_class)
         local[name] = instance
         return instance
+
+    def not_one_call(self, refusal: Dict[str, Any], params: Dict[str, Any]) -> Dict[str, Any]:
+        """The answer to a call that says one thing in two ways. A block whose callers
+        look for a word of its own in every answer adds it here."""
+        return refusal
 
     def _one_call(self, input_data: Any, params: Dict[str, Any]) -> Tuple[Any, Dict[str, Any]]:
         """The input and what stands beside it, never at odds."""

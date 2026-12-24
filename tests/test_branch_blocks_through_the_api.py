@@ -76,10 +76,10 @@ def api(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "block_instances", {})  # each block opens in this test's folder
     client = TestClient(app, headers={"Authorization": "Bearer cb_dev_key"})
 
-    def post(block, given, params=None):
-        # where a file is stands beside the input, also for the operator's key
-        params = {**(params or {}), **{k: v for k, v in given.items() if k == "file_path"}}
-        given = {k: v for k, v in given.items() if k != "file_path"}
+    def post(block, given, params=None, as_it_is=False):
+        if not as_it_is:  # where a file is stands beside the input, also for the operator's key
+            params = {**(params or {}), **{k: v for k, v in given.items() if k == "file_path"}}
+            given = {k: v for k, v in given.items() if k != "file_path"}
         answer = client.post("/execute", json={"block": block, "input": given, "params": params or {}})
         assert answer.status_code == 200, answer.text[:600]
         return answer.json()
@@ -109,7 +109,7 @@ def test_what_stands_in_params_counts_as_what_stands_in_input(api, block, switch
     said = json.dumps(body["result"] if body.get("result") is not None else {k: v for k, v in body.items() if k != "metadata"}, ensure_ascii=False)
     assert expected in said, said[:600]
     name = next(iter(given))
-    other = api(block, {name: "something else"}, given)
+    other = api(block, {name: "something else"}, given, as_it_is=True)
     assert other["status"] in ("error", "refused") and name in json.dumps({k: v for k, v in other.items() if k != "metadata"}), other
     assert other.get("confidence") in (0.0, None), "what was not done has no confidence"
 

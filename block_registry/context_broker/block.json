@@ -124,7 +124,7 @@
     "blocks": [
       "memory"
     ],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
