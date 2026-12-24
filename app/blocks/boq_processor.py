@@ -61,7 +61,7 @@ class BOQProcessorBlock(UniversalBlock):
     # Common BOQ column name aliases
     _COL_MAP = {
         "description": ["description", "item_description", "work_item", "item", "activity", "desc", "name"],
-        "quantity": ["quantity", "qty", "amount", "no", "number", "count"],
+        "quantity": ["quantity", "qty", "count", "no", "number"],
         "unit": ["unit", "uom", "u/m", "unit_of_measure", "measure"],
         "rate": ["rate", "unit_cost", "unit_price", "price", "unit_rate", "cost_per_unit", "cost/unit"],
         "total": ["total", "total_cost", "amount", "line_total", "extended_price", "cost", "value"],
@@ -75,7 +75,8 @@ class BOQProcessorBlock(UniversalBlock):
         inside = input_data if isinstance(input_data, dict) else {}
         # Said inside the input it counts too; where the two differ the base has refused the call.
         settings = {k: inside[k] for k in ("sheet_name", "currency", "include_zero_qty") if inside.get(k) is not None}
-        input_data = one_source(input_data, params, ("file_path",))
+        # in_folder holds a file that only the request names to the folder; its name alone is enough there.
+        input_data = one_source(input_data, params if params.get("file_path") else None, ("file_path",))
         params = {**settings, **params}
         data = input_data if isinstance(input_data, dict) else {}
 
@@ -153,7 +154,10 @@ class BOQProcessorBlock(UniversalBlock):
         others = [n for n in bills if n != name]
         told = self._bill(sheets[name], params, problems=[p for n, p in problems if n == name],
                           left=[f"sheet {n!r} also has items and was not read: name it with sheet_name" for n in others])
-        return {**told, "sheet": name, "sheets": list(sheets), "sheets_not_read": others}
+        no_table = [n for n, rows in sheets.items() if n != name and n not in bills and any(_text(c) for row in rows for c in row)]
+        if told.get("status") == "error" and no_table:
+            told["error"] += f"; no table of items was found in the sheets {', '.join(map(repr, no_table))} either"
+        return {**told, "sheet": name, "sheets": list(sheets), "sheets_not_read": others, "sheets_without_a_table": no_table}
 
     @staticmethod
     def _xlsx_sheets(file_path: str) -> Tuple[Dict[str, List[List[Any]]], List[Tuple[str, str]]]:
@@ -372,39 +376,48 @@ class BOQProcessorBlock(UniversalBlock):
             result["pages_skipped_reasons"] = pages_skipped_reasons
         return result
 
+    #: The order the fields choose their column in: a column is one thing, and what its words say for certain goes first.
+    _CHOOSE = ("quantity", "rate", "total", "unit", "description", "section")
+
+    @staticmethod
+    def _says(column: str) -> str:
+        """What the words of a header say for certain: a "Total quantity" counts, a "Total price" is a sum, a "Unit price" a rate."""
+        words = set(column.split("_"))
+        if words & {"rate", "rates"} or (words & {"unit", "per"} and words & {"price", "cost"}):
+            return "rate"
+        if words & {"quantity", "quantities", "qty"}:
+            return "quantity"
+        return "total" if words & {"total", "amount"} else ""
+
     def _resolve_columns(self, columns: List[str]) -> Dict[str, str]:
         """Map alias-set field names to actual DataFrame column names.
 
-        Two-pass: exact normalized match first (cheap, deterministic), then
-        substring match against the same alias set as a fallback so columns
-        like 'unit_rate_in_sar' still resolve when the prefix is recognised.
+        Each field takes a column whose name is one of its aliases, else one
+        that has an alias among its words, so columns like 'unit_rate_in_sar'
+        still resolve. No column is taken for two fields, nor for another
+        field than the one its words name.
         """
-        resolved: Dict[str, str] = {}
         normalized = [self._normalize_col(c) for c in columns]
-        for field, candidates in self._COL_MAP.items():
-            chosen_idx = None
-            # Pass 1: exact normalized match.
-            for c in candidates:
-                if c in normalized:
-                    chosen_idx = normalized.index(c)
-                    break
-            # Pass 2: substring match (longest alias first so "unit_rate" beats "unit").
-            if chosen_idx is None:
-                for c in sorted(candidates, key=len, reverse=True):
-                    fits = [i for i, ncol in enumerate(normalized)
-                            if c in ncol.split("_") or ncol.startswith(c + "_") or ncol.endswith("_" + c)]
-                    if fits:
-                        # "Quantity/unit" beside "Total quantity": the whole of it is what the bill counts.
-                        whole = [i for i in fits if "total" in normalized[i].split("_")] if field == "quantity" else []
-                        chosen_idx = (whole or fits)[0]
-                    if chosen_idx is not None:
-                        break
-            if chosen_idx is not None:
-                resolved[field] = columns[chosen_idx]
-        # One column is one thing. "Amount" is a number of units only where no rate, no currency and a unit say so.
-        if "quantity" in resolved and resolved["quantity"] == resolved.get("total"):
-            money = "rate" in resolved or "unit" not in resolved or _currency_in(resolved["total"])
-            resolved.pop("quantity" if money else "total")
+        says = [self._says(n) for n in normalized]
+        named = next((i for i, n in enumerate(normalized) if n in self._COL_MAP["description"]), None)
+        found: Dict[str, int] = {}
+        for field in self._CHOOSE:
+            aliases = self._COL_MAP[field]
+            free = [i for i in range(len(columns)) if i not in found.values() and says[i] in ("", field)]
+            if field == "quantity" and named is not None:  # "No." before the description numbers the lines
+                free = [i for i in free if i > named or not {"no", "number"} & set(normalized[i].split("_"))]
+            exact = [i for alias in aliases for i in free if normalized[i] == alias]
+            within = [i for alias in sorted(aliases, key=len, reverse=True) for i in free
+                      if alias in normalized[i].split("_") or normalized[i].startswith(alias + "_") or normalized[i].endswith("_" + alias)]
+            # "Quantity/unit" beside "Total quantity": the whole of it is what the bill counts.
+            whole = [i for i in within if "total" in normalized[i].split("_")] if field == "quantity" else []
+            fits = [*whole, *exact, *within]
+            if fits:
+                found[field] = fits[0]
+        resolved = {field: columns[found[field]] for field in self._COL_MAP if field in found}
+        # "Amount" is a number of units only where no quantity, no rate, no currency and a unit say so.
+        if "total" in found and normalized[found["total"]] == "amount" and "unit" in resolved and not {"quantity", "rate"} & resolved.keys() and not _currency_in(resolved["total"]):
+            resolved["quantity"] = resolved.pop("total")
         # A table that counts and prices, and names what it counts only by its category, has no other column of descriptions.
         if "description" not in resolved and "section" in resolved and {"quantity", "unit"} <= resolved.keys() and resolved.keys() & {"rate", "total"}:
             resolved["description"] = resolved.pop("section")
@@ -508,7 +521,7 @@ class BOQProcessorBlock(UniversalBlock):
             items.append({
                 "item_key": description.lower().replace(" ", "_")[:50],
                 "description": description,
-                "quantity": qty if qty is not None or qty_problem else 0.0,
+                "quantity": qty if qty is not None or qty_problem or "quantity" not in where else 0.0,
                 "unit": (unit if unit.lower() != "nan" else "") or qty_unit or "",
                 "unit_cost": rate if rate is not None or rate_problem else 0.0,
                 "total_cost": round(total, 2) if total is not None else None if wrong else 0.0,
@@ -539,6 +552,8 @@ class BOQProcessorBlock(UniversalBlock):
         warnings = [*(problems or []), *(left or [])]
         if unread:
             warnings.append(f"{len(unread)} rows have a figure that could not be read or no description; their amounts are not in the total")
+        if items and "quantity" not in where:
+            warnings.append("no column of quantities was found: the quantities are not given")
         partial = bool(warnings)
         if not one:
             warnings.append("the bill is in more than one currency: the amounts are not added")

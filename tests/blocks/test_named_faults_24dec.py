@@ -190,6 +190,24 @@ def test_a_lead_time_in_a_spreadsheet_is_read(tmp_path):
     assert {s["equipment"]: s["lead_time_days"] for s in out["equipment_specs"] if "source" not in s} == {"Generator": 154, "Chiller": 60}
 
 
+@pytest.mark.parametrize("header,row,wants", [
+    (["Category", "Code", "Dimensions", "Unit", "Total quantity", "Unit Price", "Amount"], ["Sofa", "S1", "2x1", "pcs", 7, 1000, 7000], (7, 1000, 7000)),
+    (["Description", "Unit", "Total Quantity", "Rate (SAR)"], ["Doors", "nr", 10, 500], (10, 500, 5000)),
+    (["Description", "Unit", "Total Quantity", "Rate", "Amount (SAR)"], ["Doors", "nr", 10, 500, 5000], (10, 500, 5000)),
+    (["No.", "Description", "Unit", "Qty", "Total Qty", "Unit Price", "Total Price"], [3, "Doors", "nr", 5, 10, 500, 5000], (10, 500, 5000)),
+    (["Description", "Unit", "No.", "Rate", "Amount"], ["Doors", "nr", 10, 500, 5000], (10, 500, 5000)),
+    (["Description", "Unit", "Amount"], ["Earth", "m3", 40], (40, 0, 0)),
+    (["No.", "Description", "Unit", "Rate", "Amount"], [3, "Doors", "nr", 500, 5000], (None, 500, 5000)),
+])
+def test_a_column_of_a_bill_is_what_its_words_say(tmp_path, header, row, wants):
+    (tmp_path / "bill.csv").write_text("\n".join(",".join(map(str, line)) for line in (header, row)), encoding="utf-8")
+    out = run("boq_processor", {"file_path": "bill.csv"}, files_dir=str(tmp_path))
+    item = out["line_items"][0]
+    assert (item["quantity"], item["unit_cost"], item["total_cost"]) == wants
+    assert item["description"] in ("Sofa", "Doors", "Earth")
+    assert (wants[0] is None) == any("no column of quantities" in told for told in out["warnings"])
+
+
 def test_a_request_does_not_stand_in_for_somebody_else():
     run("billing", {"block": "chat"}, action="record_usage", user_id="alice")
     assert refused(run("billing", {"api_key": "alice"}, action="check_quota", user_id="carol"))
