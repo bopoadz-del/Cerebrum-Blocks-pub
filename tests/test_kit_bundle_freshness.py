@@ -116,7 +116,8 @@ def test_the_grounded_executor_is_the_one_kits_ship():
     unusable = []
     for kit_dir, manifest in _installable_kits():
         for rel, _s, copy in _mirrored_artifacts(kit_dir, manifest):
-            if rel.endswith("formula_executor_v2.py"):
+            # the block itself; construction_v2 carries the Shovel's file of that name and runs only its kernel check
+            if rel.replace("\\", "/") == "app/blocks/formula_executor_v2.py":
                 text = copy.read_text(encoding="utf-8")
                 if "formula_definitions" not in text:
                     unusable.append(kit_dir.name)

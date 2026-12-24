@@ -16,7 +16,7 @@ Construction domain (Category D) is **out of scope** for bulk platform sync:
 
 SKIP rationale for construction files
 ------------------------------------
-``app/blocks/construction_v2.py`` (and other kit blocks)
+``app/blocks/spec_analyzer.py`` (and other kit blocks)
   - Listed in SKIP_BLOCKS — synced only via kit publish + install.
   - CB app copy (497 LOC) is a slim local stub; Fork/bundle (520 LOC) imports
     ``ConstructionKnowledge``.
@@ -47,7 +47,6 @@ BLOCKS_SUBDIR = Path("app/blocks")
 SKIP_BLOCKS: frozenset[str] = frozenset(
     {
         # Core construction domain
-        "construction_v2",
         "spec_analyzer",
         "sympy_reasoning",
         "drawing_qto",

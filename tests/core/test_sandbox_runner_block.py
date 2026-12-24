@@ -23,14 +23,14 @@ def client():
     return TestClient(app)
 
 
-def test_run_block_construction_v2(client):
+def test_run_block_spec_analyzer(client):
     """Run a safe registry block through the sandbox runner endpoint."""
     response = client.post(
         "/run_block",
         json={
-            "block_name": "construction_v2",
+            "block_name": "spec_analyzer",
             "input": "Concrete slab 10m x 5m x 0.2m",
-            "params": {"default_trade": "concrete"},
+            "params": {},
         },
     )
     assert response.status_code == 200

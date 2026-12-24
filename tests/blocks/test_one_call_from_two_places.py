@@ -91,8 +91,6 @@ BLOCKS = {
         ("bbox", [0, 0, 0, 1, 1, 1], [-100, -100, -100, 100, 100, 100]), ("timeout_s", 60, 0)]),
     "bim_extractor": (lambda p: {"file_path": IFC}, [
         ("max_rows", 1, 200), ("element_types", ["IfcWall"], ["IfcSlab"]), ("run_clash_detection", True, False), ("file_path", IFC, "no.ifc")]),
-    "construction_v2": (lambda p: {"text": "Pour 30 m3 of concrete within 5 days and 12 m of kerb."}, [
-        ("analysis_type", "contract", "schedule"), ("max_measurements", 1, 2), ("extract_materials", True, False), ("text", "Pour 30 m3.", "Pour 40 m3.")]),
     "formula_executor": (lambda p: {"formula_key": "concrete_volume", "input_values": {"length_m": 10, "width_m": 8, "thickness_m": 0.2}}, [
         ("operation", "run", "describe"), ("input_values", {"length_m": 10, "width_m": 8, "thickness_m": 0.2}, {"length_m": 5, "width_m": 8, "thickness_m": 0.2}),
         ("formula_key", "concrete_volume", "unit_cost_total")]),
@@ -144,7 +142,7 @@ BLOCKS = {
 ALIKE = {("formula_executor_v2", "task"), ("sap_odata_connector", "top"), ("sap_odata_connector", "where"), ("sap_odata_connector", "select"), ("whatsapp_webhook window", "to"), ("project_reasoner", "document_excerpts"),
          ("connector_messaging", "to"), ("kernel_harness", "question"), ("bim_extractor", "max_rows"), ("multi_tenant_rbac", "resource_id"),
          ("multi_tenant_rbac", "permission"), ("recommendation_template", "include_action_items"), ("audit", "event"), ("user_auth", "role"),
-         ("database", "params"), ("sandbox", "language"), ("library_container sum", "variables"), ("construction_v2", "extract_materials"), ("primavera_parser", "project"),
+         ("database", "params"), ("sandbox", "language"), ("library_container sum", "variables"), ("primavera_parser", "project"),
          ("primavera file", "project"), ("drawing_qto", "min_area_m2")}
 NO_CLASS = {"kernel_harness"}
 TRIES = [(name, *each) for name, (_, tries) in BLOCKS.items() for each in tries]

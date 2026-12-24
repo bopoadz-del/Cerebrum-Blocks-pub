@@ -18,7 +18,7 @@ def test_core_blocks_run_in_process():
 
 def test_safe_registry_blocks_run_in_process():
     """Registry blocks with no elevated capabilities run in-process."""
-    assert not should_run_out_of_process("construction_v2")
+    assert not should_run_out_of_process("spec_analyzer")
 
 
 def test_block_with_network_runs_out_of_process(tmp_path, monkeypatch):

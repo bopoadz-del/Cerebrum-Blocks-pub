@@ -1,21 +1,18 @@
 #!/usr/bin/env python3
-"""The facts of a construction text, each with the sentence it stands in, as a part of another product.
+"""The construction actions of the Shovel, as a part of another product.
 
-The whole code is in ``ksitetext/`` beside this file and needs nothing but Python.
+    out = run(action="payment_certificate", contract_value=1000000, work_done_percent=40, retention_percent=5)
+    out["payment"]["net_due_this_period"]
 
-    out = run(input="Do not place more than 50 m3 of concrete per day.")
-    fact = out["facts"][0]
-    fact["value"], fact["unit"], fact["sentence"]       # 50, "m3", the whole sentence
-    fact["words_that_decide"], fact["meaning"]          # ["Do not", "more than", "per day"], "for the reader of the sentence"
-    out["not_read"]                                     # what can be read in more than one way
-
-The block does not say what a sentence means: your language model is given the list, says it and quotes the sentence, or a
-person reads the list.
+The code is the Shovel's own, copied by ``scripts/copy_from_shovel.py`` into ``shovel/`` beside this file; ``kconstruction/`` is the
+door to it. ``run()`` without an action names every action that is offered, and those that are not with what each needs.
 """
 
 from __future__ import annotations
 
+import asyncio
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -23,12 +20,18 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from ksitetext import KINDS, analyse, ask, read_facts
+from kconstruction import NOT_OFFERED, OFFERED, ask  # noqa: E402
 
-__all__ = ["KINDS", "analyse", "read_facts", "run"]
+__all__ = ["NOT_OFFERED", "OFFERED", "ask", "run"]
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call: ``input`` is the text, or a record with ``text``; the rest are the settings on the card. What stands beside ``input`` is the product's word:
-    where a request's input says otherwise the call is refused."""
-    return ask(kwargs.pop("input", None), kwargs)
+    """One call: ``input`` is a record that names its ``action`` and its fields; what stands beside it is the program's word.
+    An answer that cannot be given has ``status`` "error" and says what is missing."""
+    call = ask(kwargs.pop("input", None), kwargs)
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(call)
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(asyncio.run, call).result()

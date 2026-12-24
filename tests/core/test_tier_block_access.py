@@ -63,14 +63,14 @@ async def test_free_tier_can_use_trial_blocks():
 @pytest.mark.asyncio
 async def test_free_tier_denied_outside_allowed_list():
     with pytest.raises(HTTPException) as exc:
-        await _run("construction_v2", "free")
+        await _run("spec_analyzer", "free")
     assert exc.value.status_code == 403
     assert "tier" in str(exc.value.detail).lower()
 
 
 @pytest.mark.asyncio
 async def test_pro_tier_unrestricted():
-    response = await _run("construction_v2", "pro")
+    response = await _run("spec_analyzer", "pro")
     assert response["result"]["ok"] is True
 
 
@@ -122,26 +122,26 @@ def test_every_issued_tier_string_is_mapped(monkeypatch):
 
 # (tier string, block, expected_allowed)
 #
-# "knowledge" is on the FREE allowlist; "construction_v2" is not.
+# "knowledge" is on the FREE allowlist; "spec_analyzer" is not.
 _TIER_MATRIX = [
     # Live vocabulary: neither may be silently skipped.
     ("standard", "knowledge", True),
-    ("standard", "construction_v2", True),
+    ("standard", "spec_analyzer", True),
     ("unlimited", "knowledge", True),
-    ("unlimited", "construction_v2", True),
+    ("unlimited", "spec_analyzer", True),
     # Billing vocabulary.
     ("free", "knowledge", True),
-    ("free", "construction_v2", False),
-    ("pro", "construction_v2", True),
-    ("enterprise", "construction_v2", True),
+    ("free", "spec_analyzer", False),
+    ("pro", "spec_analyzer", True),
+    ("enterprise", "spec_analyzer", True),
     # Case must not decide whether a security control runs.
-    ("UNLIMITED", "construction_v2", True),
-    ("Standard", "construction_v2", True),
-    ("  free  ", "construction_v2", False),
+    ("UNLIMITED", "spec_analyzer", True),
+    ("Standard", "spec_analyzer", True),
+    ("  free  ", "spec_analyzer", False),
     # An unrecognised tier must fail CLOSED, not fall through the gate.
-    ("bogus_tier", "construction_v2", False),
+    ("bogus_tier", "spec_analyzer", False),
     ("bogus_tier", "knowledge", True),
-    ("", "construction_v2", False),
+    ("", "spec_analyzer", False),
 ]
 
 

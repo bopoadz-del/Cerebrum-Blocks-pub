@@ -47,7 +47,7 @@ def test_the_construction_kit_stands_on_its_blocks_without_a_container():
     manifest = _manifest("construction")
     brought = {name for name, _module, _cls in kit_spec_map()["construction"]}
     assert "container" not in manifest and "construction" not in brought
-    assert {"construction_v2", "drawing_qto", "primavera_parser", "spec_analyzer", "bim_extractor"} <= brought
+    assert {"drawing_qto", "primavera_parser", "spec_analyzer", "bim_extractor"} <= brought
     assert not brought & {"boq_processor", "smart_orchestrator", "document_engine"}
 
 

@@ -32,13 +32,13 @@ _REAL_MANIFEST = (
 # A slice of the real kit shape: core module, domain block, prompt, data, CLI.
 _FIXTURE_FILES = {
     "app/core/construction_knowledge.py": "class ConstructionKnowledge:\n    version = 'fixture'\n",
-    "app/blocks/construction_v2.py": "class ConstructionV2:\n    pass\n",
+    "app/blocks/spec_analyzer.py": "class SpecAnalyzer:\n    pass\n",
     "app/prompts/construction_expert.txt": "You are the construction expert.\n",
     "app/knowledge/construction_kb.json": '{"domains": ["bim"]}\n',
     "cli/cerebrum_cli/__init__.py": "__version__ = '0'\n",
 }
 
-_FIXTURE_BLOCKS = ["construction_v2", "pdf"]
+_FIXTURE_BLOCKS = ["spec_analyzer", "pdf"]
 
 
 def _manifest(artifacts=None, **extra) -> dict:
@@ -199,12 +199,12 @@ def test_incomplete_fork_lists_every_missing_path(tmp_path, capsys):
     assert code == 1
     err = capsys.readouterr().err
     assert "missing declared artifacts" in err
-    assert "app/blocks/construction_v2.py" in err
+    assert "app/blocks/spec_analyzer.py" in err
     assert "app/prompts/construction_expert.txt" in err
     assert "app/knowledge/construction_kb.json" in err
     assert "cli/cerebrum_cli/__init__.py" in err
     assert "Traceback" not in err
-    assert not (bundle / "app" / "blocks" / "construction_v2.py").exists()
+    assert not (bundle / "app" / "blocks" / "spec_analyzer.py").exists()
     # What *was* present is still copied; the failure is the incomplete set.
     assert (bundle / "app" / "core" / "construction_knowledge.py").is_file()
 
@@ -220,12 +220,12 @@ def test_refresh_keeps_bundle_orphans_when_fork_dropped_them(tmp_path, capsys):
         _manifest(
             artifacts=[
                 {"src": "app/core/construction_knowledge.py", "dest": "app/core/construction_knowledge.py"},
-                {"src": "app/blocks/construction_v2.py", "dest": "app/blocks/construction_v2.py"},
+                {"src": "app/blocks/spec_analyzer.py", "dest": "app/blocks/spec_analyzer.py"},
             ]
         ),
     )
     bundle = tmp_path / "bundle"
-    orphan = bundle / "app" / "blocks" / "construction_v2.py"
+    orphan = bundle / "app" / "blocks" / "spec_analyzer.py"
     orphan.parent.mkdir(parents=True, exist_ok=True)
     orphan.write_text("# bundle-only orphan\n", encoding="utf-8")
 
@@ -236,7 +236,7 @@ def test_refresh_keeps_bundle_orphans_when_fork_dropped_them(tmp_path, capsys):
     assert code == 0
     err = capsys.readouterr().err
     assert "Retained 1 artifact(s) from bundle/" in err
-    assert "app/blocks/construction_v2.py" in err
+    assert "app/blocks/spec_analyzer.py" in err
     assert orphan.read_text(encoding="utf-8") == "# bundle-only orphan\n"
     assert (bundle / "app" / "core" / "construction_knowledge.py").is_file()
 

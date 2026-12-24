@@ -101,7 +101,7 @@ def build_pinning_test(
 
         # HOOK for Pillar A seam generator: connections involving this block.
         # Example entries once connection registry exists:
-        # SEAM_CONNECTIONS = [("pdf", "construction_v2"), ...]
+        # SEAM_CONNECTIONS = [("pdf", "spec_analyzer"), ...]
         SEAM_CONNECTIONS: list[tuple[str, str]] = []
 
 

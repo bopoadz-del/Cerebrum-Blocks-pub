@@ -162,44 +162,668 @@
       "dest": "app/blocks/construction_v2.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/__init__.py",
-      "dest": "block_registry/construction_v2/ksitetext/__init__.py"
+      "src": "block_registry/construction_v2/block.py",
+      "dest": "block_registry/construction_v2/block.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/codes.py",
-      "dest": "block_registry/construction_v2/ksitetext/codes.py"
+      "src": "block_registry/construction_v2/kconstruction/__init__.py",
+      "dest": "block_registry/construction_v2/kconstruction/__init__.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/deciding.py",
-      "dest": "block_registry/construction_v2/ksitetext/deciding.py"
+      "src": "block_registry/construction_v2/kconstruction/door.py",
+      "dest": "block_registry/construction_v2/kconstruction/door.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/document.py",
-      "dest": "block_registry/construction_v2/ksitetext/document.py"
+      "src": "block_registry/construction_v2/kconstruction/onecall.py",
+      "dest": "block_registry/construction_v2/kconstruction/onecall.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/facts.py",
-      "dest": "block_registry/construction_v2/ksitetext/facts.py"
+      "src": "block_registry/construction_v2/shovel/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/__init__.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/figures.py",
-      "dest": "block_registry/construction_v2/ksitetext/figures.py"
+      "src": "block_registry/construction_v2/shovel/app/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/__init__.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/numbers.py",
-      "dest": "block_registry/construction_v2/ksitetext/numbers.py"
+      "src": "block_registry/construction_v2/shovel/app/agents/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/__init__.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/onecall.py",
-      "dest": "block_registry/construction_v2/ksitetext/onecall.py"
+      "src": "block_registry/construction_v2/shovel/app/agents/base/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/__init__.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/sentences.py",
-      "dest": "block_registry/construction_v2/ksitetext/sentences.py"
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/__init__.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/units.py",
-      "dest": "block_registry/construction_v2/ksitetext/units.py"
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/arithmetic.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/arithmetic.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/calendar.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/calendar.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_commercial.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_commercial.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_earthwork.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_earthwork.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_general.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_general.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_planning.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_planning.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_quantities.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_quantities.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_shared.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/construction_formulas_shared.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/base/formulas/unit_tokens.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/base/formulas/unit_tokens.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/core/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/core/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/core/computed_answer.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/core/computed_answer.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/core/tool_registry.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/core/tool_registry.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/commercial/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/commercial/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/construction_formulas_additions.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/construction_formulas_additions.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/construction_formulas_commercial.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/construction_formulas_commercial.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/construction_formulas_reference_tables.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/construction_formulas_reference_tables.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/construction_knowledge.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/construction_knowledge.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/labour_material_reconciliation.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/commercial/formulas/labour_material_reconciliation.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/contracts/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/contracts/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/contracts/formulas/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/contracts/formulas/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/contracts/formulas/construction_formulas_commercial.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/contracts/formulas/construction_formulas_commercial.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/contracts/formulas/construction_knowledge.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/contracts/formulas/construction_knowledge.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/contracts/formulas/document_rules.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/contracts/formulas/document_rules.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/beam_solver.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/beam_solver.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_beam_analysis.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_beam_analysis.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_columns.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_columns.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_earthwork.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_earthwork.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_loads.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_loads.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_masonry.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_masonry.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_reference_tables.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_reference_tables.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_structural_rc.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_structural_rc.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_structural_steel.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/design/formulas/construction_formulas_structural_steel.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/planning/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/planning/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/construction_formulas.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/construction_formulas.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/construction_formulas_planning.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/construction_formulas_planning.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/productivity_benchmarks.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/productivity_benchmarks.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/project_control.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/project_control.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/rate_sources.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/planning/formulas/rate_sources.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/procurement/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/procurement/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/procurement/formulas/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/procurement/formulas/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/procurement/formulas/construction_formulas.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/procurement/formulas/construction_formulas.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/procurement/formulas/construction_knowledge.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/procurement/formulas/construction_knowledge.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/procurement/tools.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/procurement/tools.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/defaults.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/defaults.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/construction_formulas.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/construction_formulas.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/construction_formulas_earthwork.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/construction_formulas_earthwork.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/construction_formulas_qc.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/construction_formulas_qc.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/construction_formulas_reference_tables.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/construction_formulas_reference_tables.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/design_review_rules.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/formulas/design_review_rules.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/results.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/results.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/validation.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/qaqc/validation.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/quantities/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/quantities/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/quantities/formulas/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/quantities/formulas/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/quantities/formulas/construction_formulas.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/quantities/formulas/construction_formulas.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/quantities/formulas/construction_formulas_earthwork.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/quantities/formulas/construction_formulas_earthwork.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/quantities/formulas/construction_formulas_planning.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/quantities/formulas/construction_formulas_planning.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/quantities/formulas/construction_formulas_quantities.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/quantities/formulas/construction_formulas_quantities.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/safety/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/safety/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/safety/defaults.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/safety/defaults.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/safety/formulas/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/safety/formulas/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/safety/formulas/construction_formulas.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/safety/formulas/construction_formulas.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/safety/formulas/construction_formulas_additions.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/safety/formulas/construction_formulas_additions.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/agents/hats/safety/formulas/construction_formulas_safety.py",
+      "dest": "block_registry/construction_v2/shovel/app/agents/hats/safety/formulas/construction_formulas_safety.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/blocks/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/blocks/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/blocks/_knowledge.py",
+      "dest": "block_registry/construction_v2/shovel/app/blocks/_knowledge.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/blocks/boq_processor.py",
+      "dest": "block_registry/construction_v2/shovel/app/blocks/boq_processor.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/blocks/formula_executor_v2.py",
+      "dest": "block_registry/construction_v2/shovel/app/blocks/formula_executor_v2.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/blocks/historical_benchmark.py",
+      "dest": "block_registry/construction_v2/shovel/app/blocks/historical_benchmark.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/blocks/primavera_parser.py",
+      "dest": "block_registry/construction_v2/shovel/app/blocks/primavera_parser.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/containers/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/containers/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/containers/construction/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/containers/construction/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/containers/construction/boq.py",
+      "dest": "block_registry/construction_v2/shovel/app/containers/construction/boq.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/containers/construction/chat.py",
+      "dest": "block_registry/construction_v2/shovel/app/containers/construction/chat.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/containers/construction/documents.py",
+      "dest": "block_registry/construction_v2/shovel/app/containers/construction/documents.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/containers/construction/helpers.py",
+      "dest": "block_registry/construction_v2/shovel/app/containers/construction/helpers.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/containers/construction/photo_observations.py",
+      "dest": "block_registry/construction_v2/shovel/app/containers/construction/photo_observations.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/containers/construction/qto.py",
+      "dest": "block_registry/construction_v2/shovel/app/containers/construction/qto.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/containers/construction/schedule.py",
+      "dest": "block_registry/construction_v2/shovel/app/containers/construction/schedule.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/action_router.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/action_router.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/answer_report_intent.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/answer_report_intent.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/cm_domain_status.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/cm_domain_status.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/cm_step_aliases.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/cm_step_aliases.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/confidence.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/confidence.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/construction_constants.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/construction_constants.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/construction_knowledge.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/construction_knowledge.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/construction_types.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/construction_types.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/contract_data_chunks.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/contract_data_chunks.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/contract_lookup_intent.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/contract_lookup_intent.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/conversation_wbs.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/conversation_wbs.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/currencies.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/currencies.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/file_crypto.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/file_crypto.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/learning_capture.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/learning_capture.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/offload.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/offload.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/panels.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/panels.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/plan_executor.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/plan_executor.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/predefined_reasoning.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/predefined_reasoning.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/procedure_actions.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/procedure_actions.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/procedure_catalogue.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/procedure_catalogue.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/project_calendar.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/project_calendar.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/rag/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/rag/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/rag/revision.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/rag/revision.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/sandbox.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/sandbox.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/site_vocab.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/site_vocab.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/universal_base.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/universal_base.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/core/workflow_templates.py",
+      "dest": "block_registry/construction_v2/shovel/app/core/workflow_templates.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/data/procedures/procedures_db.json",
+      "dest": "block_registry/construction_v2/shovel/app/data/procedures/procedures_db.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/knowledge/construction_kb.json",
+      "dest": "block_registry/construction_v2/shovel/app/knowledge/construction_kb.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/boq_pricing.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/boq_pricing.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/boq_schedule.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/boq_schedule.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/boq_units.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/boq_units.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/construction_formulas.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/construction_formulas.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/construction_formulas_commercial.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/construction_formulas_commercial.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/construction_formulas_quantities.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/construction_formulas_quantities.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/construction_formulas_structural_rc.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/construction_formulas_structural_rc.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/data/boq_rate_card.json",
+      "dest": "block_registry/construction_v2/shovel/app/lib/data/boq_rate_card.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/excel_templates.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/excel_templates.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/formula_registry.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/formula_registry.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/pm_computations.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/pm_computations.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/pm_excel.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/pm_excel.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/productivity_norms.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/productivity_norms.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/schedule_bridge.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/schedule_bridge.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/schedule_feed.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/schedule_feed.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/schedule_rows.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/schedule_rows.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/source_labels.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/source_labels.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/lib/wbs_duration_overrides.py",
+      "dest": "block_registry/construction_v2/shovel/app/lib/wbs_duration_overrides.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/prompts/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/prompts/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/prompts/codegen_system.py",
+      "dest": "block_registry/construction_v2/shovel/app/prompts/codegen_system.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/prompts/construction_expert.txt",
+      "dest": "block_registry/construction_v2/shovel/app/prompts/construction_expert.txt"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/schemas/__init__.py",
+      "dest": "block_registry/construction_v2/shovel/app/schemas/__init__.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/schemas/cpm.py",
+      "dest": "block_registry/construction_v2/shovel/app/schemas/cpm.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/schemas/execution_plan.py",
+      "dest": "block_registry/construction_v2/shovel/app/schemas/execution_plan.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/app/schemas/project_session.py",
+      "dest": "block_registry/construction_v2/shovel/app/schemas/project_session.py"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/config/rate_card.json",
+      "dest": "block_registry/construction_v2/shovel/config/rate_card.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/bid_weighted_totals.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/bid_weighted_totals.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/break_even_point.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/break_even_point.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/case_rate_per_hours_worked.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/case_rate_per_hours_worked.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/cost_plus_additions.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/cost_plus_additions.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/crew_days_from_rate_row.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/crew_days_from_rate_row.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/interim_payment_to_date.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/interim_payment_to_date.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/labour_productivity_report_line.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/labour_productivity_report_line.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/manhours_per_unit_from_source.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/manhours_per_unit_from_source.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/material_stock_reconciliation.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/material_stock_reconciliation.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/material_wastage_percent.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/material_wastage_percent.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/monte_carlo_cost_percentiles.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/monte_carlo_cost_percentiles.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/monte_carlo_percentiles.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/monte_carlo_percentiles.json"
+    },
+    {
+      "src": "block_registry/construction_v2/shovel/tests/hand_values/rate_sources_side_by_side.json",
+      "dest": "block_registry/construction_v2/shovel/tests/hand_values/rate_sources_side_by_side.json"
     },
     {
       "src": "app/blocks/spec_analyzer.py",
