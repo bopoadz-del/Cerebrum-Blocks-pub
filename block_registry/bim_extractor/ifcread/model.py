@@ -89,6 +89,7 @@ def opened_model(path: Any, plain: Callable[[str], Any] = contextlib.nullcontext
     except ImportError as exc:
         raise ModelError("ifcopenshell is not installed, so an IFC model cannot be read. Run: pip install ifcopenshell") from exc
     with plain(path) as file_path:
+        _whole(file_path)
         try:
             model = ifcopenshell.open(file_path)
             schema = model.schema
@@ -96,11 +97,22 @@ def opened_model(path: Any, plain: Callable[[str], Any] = contextlib.nullcontext
             raise ModelError(f"The file could not be read as an IFC model: {exc}") from exc
         if not schema:
             raise ModelError("The file names no IFC schema.")
-        with open(file_path, "rb") as file:  # every STEP file ends with this mark; one cut short has lost it, and elements with it
-            file.seek(max(0, os.path.getsize(file_path) - 4096))
-            if b"END-ISO-10303-21" not in file.read():
-                raise ModelError("The model is cut short: its end is missing, so elements of it are missing too. Export or copy it again.")
-        yield model
+        try:
+            yield model
+        except (RuntimeError, TypeError) as exc:  # what the library raises where an entity points at one that is not there or is of a wrong kind
+            logger.exception("a model could not be read to its end")
+            raise ModelError(f"The model is damaged: a part of it could not be read ({str(exc)[:200]}). Export or copy it again.") from exc
+
+
+def _whole(file_path: str) -> None:
+    """Refuse what is no IFC file, and one that is cut short, before the library opens it: some of its versions end the whole
+    process on such a file, and no ``except`` holds that."""
+    with open(file_path, "rb") as file:
+        if b"ISO-10303-21" not in file.read(4096):
+            raise ModelError("The file could not be read as an IFC model: it does not begin as one.")
+        file.seek(max(0, os.path.getsize(file_path) - 4096))
+        if b"END-ISO-10303-21" not in file.read():  # every STEP file ends with this mark; one cut short has lost it, and elements with it
+            raise ModelError("The model is cut short: its end is missing, so elements of it are missing too. Export or copy it again.")
 
 
 def global_id(element: Any) -> str:

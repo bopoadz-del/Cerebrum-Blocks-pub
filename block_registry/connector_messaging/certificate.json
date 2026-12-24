@@ -1,0 +1,59 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "aa48978c76ba5e2998dc1e3b7420f71fffb4d028160ee0415a01b25d6e53a5c7",
+  "files": [
+    "app/blocks/connector_messaging.py",
+    "app/core/__init__.py",
+    "app/core/block.py",
+    "app/core/block_result.py",
+    "app/core/chain.py",
+    "app/core/client.py",
+    "app/core/data_transformer.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/metric_utils.py",
+    "app/core/one_call.py",
+    "app/core/response.py",
+    "app/core/schema_registry.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "block_registry/connector_messaging/block.py"
+  ],
+  "graded_at": "2026-12-24T04:21:20Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "connector_messaging",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "shown with a stand-in for the provider",
+    "the wording of the product's own transport, when it breaks, is passed on in the reason: it must hold no secret",
+    "it reads the form of Twilio's WhatsApp messages only",
+    "a notice that a sent message was not delivered comes back as partial, and the reason does not say that it is one"
+  ],
+  "needs_account": [
+    "an account with a messaging provider"
+  ],
+  "packages": [
+    "httpx",
+    "aiohttp",
+    "pydantic"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "sending and receiving through a real provider"
+    ],
+    "passed": 106,
+    "ran": 106
+  },
+  "verdict": "pass_with_limits"
+}

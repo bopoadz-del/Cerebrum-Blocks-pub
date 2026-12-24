@@ -46,7 +46,7 @@
     ]
   },
   "requires": {
-    "python": ["ifcopenshell==0.8.5", "trimesh>=5.1.0", "manifold3d", "numpy", "scipy"],
+    "python": ["ifcopenshell==0.9.0.post1", "trimesh>=5.1.0", "manifold3d", "numpy", "scipy"],
     "note": "manifold3d supplies the boolean backend. Without it the engine degrades to surface intersection and says so in every finding."
   },
   "prompts": [],

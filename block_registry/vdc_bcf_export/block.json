@@ -7,7 +7,8 @@
     "bcfwrite/bcf.py": "c8f9a836e2adef1337a4524b254f531d7f40e31dc07ca13c176448b167680814",
     "bcfwrite/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "block.json": "38aced8c99e421292b438b64eff9afd22424cc810ffa5311e2b7d32d22537323",
-    "block.py": "a0f05a6e6b4cf5ea750c0466c41681a4afdfe0d8577f742ac32a5b6039864a81"
+    "block.py": "a0f05a6e6b4cf5ea750c0466c41681a4afdfe0d8577f742ac32a5b6039864a81",
+    "certificate.json": "f4abd4373bd509f3b761ae9bd8cb3873e823f4fa60008e4d45ec1c05283775a2"
   },
   "id": "vdc_bcf_export",
   "inputs": [
@@ -103,7 +104,7 @@
     }
   ],
   "requires": [],
-  "signature": "MsAJgVcDCaS7CzX+wglqkZRHsxisnEqp1mCuvfvSg2kaOVeJXURR602qsL9QVOp4n4jTXglFw0QZx0Kpj5kICw==",
+  "signature": "L3hbVYDg6GcD2Y/+vlK49gFfH+8+p7RZr/m83jGZz+hJLmpcZz1t8J2dZf4can4PaYL4sPCo2HrBhbF9vWNFCQ==",
   "trust_tier": "platform",
   "version": "1.2.0",
   "writes": [

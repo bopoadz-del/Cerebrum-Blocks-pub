@@ -26,6 +26,7 @@
     "Dockerfile": "708e065274d16ccc25d03588027c3bb4fbd86fbd150436c30db4335d4f877ac1",
     "block.json": "a22f492a044dbe336a7854eb97b7043bc7800ea55b9565a5cddc172c9acafc98",
     "block.py": "0947c672546a1707f2bacd9478fa1341ffb213c73126ffa3b3ffd2782a19c247",
+    "certificate.json": "73dbec6a51999daecf05e75b4c5cfe48e4d7ea45ca58dd9b1e03ed09101c3336",
     "requirements.txt": "dc736f63e138aac6540b264d565cb800d29ca4944ead51a5c5fe79570388afb8"
   },
   "id": "audit_chain",
@@ -254,7 +255,7 @@
   "requires": [
     "audit"
   ],
-  "signature": "1IM2t8xpyovuiwabpP/uCy7rqHRTEPsHH0WdRKgaQfNTz9qxNHiZ10WxvQmgLzYdSJBDM7MuZPxQjKdAo8xyCw==",
+  "signature": "LWiCALNY4CLTLoqvFBP9WiGNNqqIPBYtiGSOvuTC+fwAWNhLwEW2a5RxChGNOqO1iZhs7OZEv4fg8CC4LTwQDQ==",
   "trust_tier": "platform",
   "version": "2.0.0",
   "writes": [

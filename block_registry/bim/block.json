@@ -15,7 +15,7 @@
     "ifcmodels/__init__.py": "79a1cc230602079926db55afe0df50b0c72bab4d9f6f9d24ee282401fabf37e6",
     "ifcmodels/models.py": "daf8f07b7efcfef6123054fbd204e3de53f9ad9d6735de36aff7382e47f86517",
     "ifcmodels/needs.py": "63e28b4abbc382b16be09f35c301a54407592cd6313e8ebade87804f4063dae7",
-    "requirements.txt": "940fd8b22e3407932bf34b098962b4d36e64414b228b883cafe1eed7c5400500"
+    "requirements.txt": "f3268ad7e9e07a1fee41ab8004c9c46d131697f0b8d2ee6f6905f3b248dc11fc"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/bim:latest",
@@ -144,7 +144,7 @@
     "bim_extractor",
     "drawing_qto"
   ],
-  "signature": "DShMadqF0QBklpOqWFTmoPMVHAnl1gYjHh2VTDFYt0EFHGrn++KLG5ulNwqMsillqO/yny1VXPtMAUStuZE8Bg==",
+  "signature": "yE6t9PP3oMawkUHg5OWb2iExcgZAlqmmJWo00CfFN49pEQe1tycFUSxxhq0aKr5RULg8W3FaeJ94LfUSWouLAQ==",
   "tags": [
     "construction",
     "bim",

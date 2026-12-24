@@ -9,7 +9,8 @@
     "boxclash/clash.py": "6d51835b721fc74812e21e2ae5262053e5af51def34916a295f6255debc7afa9",
     "boxclash/classes.py": "62716f8292b80fd71d0be1f4ff806c946ee5589201f925bf062338aca04c8c8c",
     "boxclash/ifc_classes.json": "c352b6ddc7b3557906064cab31e21508e5571d3e97ed30181a9a249f86b65a9e",
-    "boxclash/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8"
+    "boxclash/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
+    "certificate.json": "e71f40593992ebac6889008cd02f98b15cf1064ca16614acac342315bc6d9b81"
   },
   "id": "vdc_clash_detection",
   "inputs": [
@@ -81,7 +82,7 @@
   "publisher_id": "cerebrum_platform",
   "reads": [],
   "requires": [],
-  "signature": "ZvZeUrGRkZDN+BgFMfMrlDziHcvfN2RKu742BxBuEzRwbdOU5+/YYBbQ9Vtbn0tg9RV4x708dHrgwndDTWAjAg==",
+  "signature": "CM5ypVA1nfWsIFvL4Yoki962cjWhoeB0SeDvIay/ka2w/d83k9bU17h1tGTJjE5rm0a141Y+4JLSj9EraSgYBw==",
   "trust_tier": "platform",
   "version": "1.2.0",
   "writes": []

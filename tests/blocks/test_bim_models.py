@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -19,7 +21,8 @@ ifcopenshell = pytest.importorskip("ifcopenshell")
 pytest.importorskip("ifcopenshell.geom")
 api = pytest.importorskip("ifcopenshell.api")
 
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "tests" / "fixtures"
 OFFICE, OFFICE_2X3 = FIXTURES / "sample_office.ifc", FIXTURES / "sample_office_2x3.ifc"
 
 
@@ -319,3 +322,53 @@ def test_a_model_cut_short_is_refused_not_counted_in_part(tmp_path):
         assert out["status"] == "error" and "cut short" in out["error"], part
     compared = bim("compare_versions", old_version=str(FIXTURES / "sample_office.ifc"), new_version=str(half))
     assert compared["status"] == "error" and compared["error"].startswith("new_version: The model is cut short")
+
+
+#: Reads every damaged copy of a model in one process of its own, and says how each was answered.
+_READ_THEM_ALL = """
+import random, sys
+from pathlib import Path
+from block_registry.bim.ifcmodels import answer
+from block_registry.bim_extractor.ifcread import extract
+whole, place, said = Path(sys.argv[1]).read_bytes(), Path(sys.argv[2]), []
+pick = random.Random(9)
+start, end = whole.index(b"DATA;") + 5, whole.rindex(b"ENDSEC")
+for n in range(120):
+    if n % 3 == 0:
+        damaged = whole[:pick.randrange(1, len(whole) - 20)]
+    elif n % 3 == 1:
+        damaged = bytearray(whole)
+        for _ in range(pick.choice((1, 3, 20))):
+            damaged[pick.randrange(start, end)] = pick.choice(b"#,;()'$*0123456789ABC\\n ")
+    else:
+        at = pick.randrange(start, end)
+        damaged = whole[:at] + whole[min(end, at + pick.randint(1, 400)):]
+    path = place / f"m{n}.ifc"
+    path.write_bytes(bytes(damaged))
+    out = extract(str(path))
+    said.append(out["status"])
+    if n % 3 == 0:
+        assert out["status"] == "error", (n, out)
+listed = answer("index_folder", {"folder_path": str(place)})
+assert listed["indexed"] == 120 and len(listed["not_read"]) >= 40, listed["not_read"]
+assert set(said) <= {"success", "error"}
+print("read", len(said))
+"""
+
+
+def test_a_damaged_model_never_ends_the_process(tmp_path):
+    """The library is not in Python: on a model cut short, or damaged inside, some of its versions end the whole process, and
+    with it a server and all who are on it. So this reads them in a process of its own and asks whether that one lived."""
+    done = subprocess.run([sys.executable, "-c", _READ_THEM_ALL, str(OFFICE), str(tmp_path)], cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
+    assert done.returncode == 0, f"ended with {done.returncode}: {done.stderr[-2000:]}"
+    assert done.stdout.strip().endswith("read 120")
+
+
+@pytest.mark.parametrize("content,said", [(b"", "does not begin as one"), (b"hello", "does not begin as one"), (b"ISO-10303-21;\n", "cut short")])
+def test_a_file_that_is_no_whole_model_is_refused_before_the_library_opens_it(tmp_path, monkeypatch, content, said):
+    import ifcopenshell
+
+    monkeypatch.setattr(ifcopenshell, "open", lambda *_: pytest.fail("the library was given a file that is not whole"))
+    path = tmp_path / "x.ifc"
+    path.write_bytes(content)
+    assert said in extract(str(path))["error"]

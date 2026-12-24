@@ -1,0 +1,46 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "331d9e3bca650326f6989d18d7c50854c40098dc69af6874141be2f2133294b4",
+  "files": [
+    "block_registry/construction_v2/block.py",
+    "block_registry/construction_v2/ksitetext/__init__.py",
+    "block_registry/construction_v2/ksitetext/codes.py",
+    "block_registry/construction_v2/ksitetext/deciding.py",
+    "block_registry/construction_v2/ksitetext/document.py",
+    "block_registry/construction_v2/ksitetext/facts.py",
+    "block_registry/construction_v2/ksitetext/figures.py",
+    "block_registry/construction_v2/ksitetext/numbers.py",
+    "block_registry/construction_v2/ksitetext/onecall.py",
+    "block_registry/construction_v2/ksitetext/sentences.py",
+    "block_registry/construction_v2/ksitetext/units.py"
+  ],
+  "graded_at": "2026-12-24T04:21:20Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "construction_v2",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "it gives what stands in the text and says nothing of what is asked for",
+    "with extract_measurements false and a limit, quantities is cut and measurements_left_out says 0; measurement_count and facts are whole"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "texts in other languages than English and a little German"
+    ],
+    "passed": 119,
+    "ran": 119
+  },
+  "verdict": "pass_with_limits"
+}

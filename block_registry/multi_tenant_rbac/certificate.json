@@ -1,0 +1,51 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "258761f175a015f7ef1ac2a57fef7c88dc447e486d527bfa28517a50e2c2511f",
+  "files": [
+    "app/blocks/multi_tenant_rbac.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/multi_tenant_rbac/block.py",
+    "block_registry/multi_tenant_rbac/requirements.txt",
+    "block_registry/multi_tenant_rbac/tenant_access_core/__init__.py",
+    "block_registry/multi_tenant_rbac/tenant_access_core/access.py",
+    "block_registry/multi_tenant_rbac/tenant_access_core/answers.py",
+    "block_registry/multi_tenant_rbac/tenant_access_core/call.py",
+    "block_registry/multi_tenant_rbac/tenant_access_core/store.py"
+  ],
+  "graded_at": "2026-12-24T04:08:22Z",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "multi_tenant_rbac",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Through POST /execute while it is not switched on, every action asks for a database URL; by run() with an address and by its class it works.",
+    "When the product names neither the person nor the customer beside input, what a request says of them is taken: always give both, from your own sign-in.",
+    "MySQL itself was not tried: PostgreSQL 16 and SQLite were, and MariaDB 10.11 one small change earlier."
+  ],
+  "needs_account": [],
+  "packages": [
+    "SQLAlchemy>=2.0.52,<2.2",
+    "psycopg[binary]>=3.2,<4"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [
+      "MySQL itself",
+      "most actions through POST /execute with a database behind it; create_tenant and list_tenants were tried, on SQLite"
+    ],
+    "passed": 74,
+    "ran": 74
+  },
+  "verdict": "pass_with_limits"
+}

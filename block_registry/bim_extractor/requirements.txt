@@ -1,2 +1,2 @@
 # Reading an IFC model and its shapes.
-ifcopenshell>=0.8.5,<0.10
+ifcopenshell>=0.9.0,<0.10
