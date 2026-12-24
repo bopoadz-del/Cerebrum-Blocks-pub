@@ -199,6 +199,6 @@ def test_unknown_action_error():
 @pytest.mark.asyncio
 async def test_process_is_async_coroutine():
     b = PredictionAccuracyTrackerBlock()
-    r = await b.process({"action": "market", "series": []})
+    r = await b.process({"action": "market", "series": [{"ticker": "AAPL", "score": 80, "price": 1}]})
     assert r["status"] == "ok"
     assert r["result"]["accuracy"]["hitRate"] is None

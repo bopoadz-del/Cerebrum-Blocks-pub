@@ -8,9 +8,15 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import time
+from contextvars import ContextVar
+from pathlib import Path
 
 import aiofiles
+
+#: The folder of this call, where the program named one below the block's own.
+_FOLDER: ContextVar[Optional[str]] = ContextVar("cerebrum_storage_folder", default=None)
 
 
 class StorageBlock(UniversalBlock):
@@ -19,10 +25,16 @@ class StorageBlock(UniversalBlock):
     Backends: ``local`` (files under ``data_dir``) and ``memory`` (the memory
     block, in-process and TTL-bound). Content is text, or bytes sent as base64
     with ``encoding='base64'``; retrieve returns text, or base64 for binary.
+
+    The folder is the program's: ``data_dir`` in the config, else ``DATA_DIR``/storage.
+    Beside the input it may name a folder below that one, for one customer say; a
+    request names none. Every ``store`` is a file of its own: two customers who keep
+    the same text have two files, and one deleting hers leaves the other's.
     """
     
     name = "storage"
-    version = "1.0.0"
+    version = "1.1.0"
+    description = "Keeps files, text or bytes, in the program's folder or in memory for an hour; each stored file has an id of its own"
     requires = ["config"]
     layer = 2  # Core layer
     tags = ["storage", "files", "core"]
@@ -39,7 +51,7 @@ class StorageBlock(UniversalBlock):
         'quick_actions': [],
     }
     
-    #: Ids minted by ``store``: ``file_`` + 16 hex digits of the content hash.
+    #: Ids minted by ``store``: ``file_`` + 16 hex digits of a random number.
     _FILE_ID = re.compile(r"^file_[0-9a-f]{16}$")
     ACTIONS = ("store", "retrieve", "delete", "exists", "list")
     #: Actions that take no input payload: their work is set by the block's
@@ -58,7 +70,26 @@ class StorageBlock(UniversalBlock):
 
     @property
     def data_dir(self) -> str:
-        return str(self.config.get("data_dir") or "./data/storage")
+        return _FOLDER.get() or self._own_folder()
+
+    def _own_folder(self) -> str:
+        given = str(self.config.get("data_dir") or "")
+        if given and given != self.default_config["data_dir"]:
+            return given
+        kept = os.environ.get("DATA_DIR")
+        return os.path.join(kept, "storage") if kept else "./data/storage"
+
+    def _folder_of_call(self, inside: Any, beside: Any) -> Optional[str]:
+        """The folder the program named for this call. ValueError where a request names one, or it is outside the block's own."""
+        if inside is not None and inside != beside:
+            raise ValueError("data_dir is the program's to say, not the request's")
+        if beside is None:
+            return None
+        own = Path(self._own_folder()).resolve()
+        folder = (own / str(beside)).resolve()
+        if folder != own and own not in folder.parents:
+            raise ValueError(f"data_dir must be a folder below the block's own ({own}); set that one with data_dir in the config or DATA_DIR")
+        return str(folder)
 
     @staticmethod
     def _refuse(message: str, **extra) -> Dict[str, Any]:
@@ -82,6 +113,19 @@ class StorageBlock(UniversalBlock):
                 f"supported: {', '.join(self.BACKENDS)}"
             )
 
+        try:
+            folder = self._folder_of_call(input_data.get("data_dir"), params.get("data_dir"))
+        except ValueError as exc:
+            return self._refuse(str(exc))
+        if folder and self.backend == "memory":
+            return self._refuse("the memory backend has no folders: leave data_dir out, or use the local backend")
+        held = _FOLDER.set(folder)
+        try:
+            return await self._act(action, input_data)
+        finally:
+            _FOLDER.reset(held)
+
+    async def _act(self, action: str, input_data: Dict) -> Dict:
         if action == "store":
             return await self._store(input_data)
         if action == "list":
@@ -170,7 +214,7 @@ class StorageBlock(UniversalBlock):
         if not isinstance(metadata, dict):
             return self._refuse("metadata must be an object")
 
-        file_id = f"file_{hashlib.sha256(raw).hexdigest()[:16]}"
+        file_id = f"file_{secrets.token_hex(8)}"
         stored_at = time.time()
         record = {"filename": filename, "metadata": metadata, "stored_at": stored_at,
                   "size": len(raw)}
@@ -200,7 +244,9 @@ class StorageBlock(UniversalBlock):
             "backend": self.backend,
             "filename": filename,
             "size": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
             "stored_at": stored_at,
+            **({} if self.backend == "local" else {"kept": "in memory only, for one hour at most: gone when this program ends"}),
         }
 
     async def _retrieve(self, file_id: str) -> Dict:

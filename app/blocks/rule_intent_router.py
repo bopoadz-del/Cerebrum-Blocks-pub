@@ -20,8 +20,8 @@ The executed messaging-bot command handlers are not ported: route() returns the
 donor's exact command strings (e.g. "/score AAPL") so the caller can run
 them. Company-name search and the DuckDuckGo fallback are dependency
 boundaries (wire("search") / wire("web_search")); unwired, the router logs
-the fallback and refuses to invent an answer. The intent log is in-process
-(the donor's better-sqlite3 nl_logs table is not ported). NEVER the
+the fallback and refuses to invent an answer. The intent log is kept in a
+file under DATA_DIR. NEVER the
 backtest.
 """
 from __future__ import annotations
@@ -30,6 +30,7 @@ import re
 import time
 from typing import Any, Callable, Dict, List, Optional
 
+from app.core.own_envelope import own_envelope
 from app.core.universal_base import UniversalBlock
 
 
@@ -230,14 +231,19 @@ class RuleIntentRouterBlock(UniversalBlock):
         "data). Command handlers are not executed â€” route() returns the "
         "donor's command strings. Company search and DuckDuckGo fallback "
         "are injected (wire search/web_search); unwired, the router logs "
-        "the fallback and refuses to invent an answer. Intent log is "
-        "in-process. NEVER the backtest."
+        "the fallback and refuses to invent an answer. The intent log "
+        "is kept in a file under DATA_DIR. It goes by fixed words and does not "
+        "understand a sentence (\"do not alert me\" reads as an alert): the "
+        "answer carries the sentence, and the product's model decides before a "
+        "command is run. NEVER the backtest."
     )
     layer = 4
     tags = ["nlp", "intent", "router", "learning", "<private-repo>"]
     requires = []
 
     default_config = {}
+    keeps = ("_log", "_pending_mimic", "_pending_experiment",)
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "route", "text": "news for AAPL"}', "multiline": True},
@@ -276,9 +282,11 @@ class RuleIntentRouterBlock(UniversalBlock):
         self._log.append(row)
         return row["id"]
 
-    def _correct_chat_intent(self, log_id: int, corrected_intent: str) -> bool:
+    def _correct_chat_intent(self, log_id: int, corrected_intent: str, chat_id: Any = None) -> bool:
         for row in self._log:
             if row["id"] == log_id:
+                if chat_id is not None and row["chat_id"] != chat_id:
+                    return False
                 row["user_corrected_intent"] = corrected_intent
                 return True
         return False
@@ -418,24 +426,27 @@ class RuleIntentRouterBlock(UniversalBlock):
                             "corrections": [{"intent": i, "callback": f"correct_intent:{i}:{log_id}"} for i in CORRECTION_INTENTS],
                         },
                         error="no_intent_match",
-                        detail={"action": action},
+                        detail={"action": action, "log_id": log_id},
                     )
 
                 if decision.get("reply"):
                     return _envelope("ok", decision)
-                return _envelope("ok", {"intent": decision["intent"], "ticker": decision.get("ticker"), "command": decision.get("command"), "query": decision.get("query"), "payload": decision.get("payload")})
+                return _envelope("ok", {"intent": decision["intent"], "ticker": decision.get("ticker"), "command": decision.get("command"), "query": decision.get("query"), "payload": decision.get("payload"),
+                                        "log_id": len(self._log), "text": str(text), "basis": "fixed words, not the meaning: let the model confirm before a command is run"})
             if action == "correct":
                 log_id = int(payload.get("log_id", 0))
                 corrected = str(payload.get("corrected_intent") or "")
                 if not corrected:
                     return _envelope("refused", error="corrected_intent_required", detail={"action": action})
-                if not self._correct_chat_intent(log_id, corrected):
+                if not self._correct_chat_intent(log_id, corrected, payload.get("chat_id")):
                     return _envelope("refused", error="unknown_log_id", detail={"log_id": log_id})
                 return _envelope("ok", {"log_id": log_id, "corrected_intent": corrected})
             if action == "stats":
                 return _envelope("ok", self._get_learning_stats(payload.get("days", 7)))
             if action == "missed":
-                return _envelope("ok", {"rows": self._get_missed_intents(payload.get("days", 7), int(payload.get("limit", 50)))})
+                rows = self._get_missed_intents(payload.get("days", 7), len(self._log))
+                shown = rows[:int(payload.get("limit", 50))]
+                return _envelope("ok", {"rows": shown, "count": len(shown), "total": len(rows)})
             if action == "report":
                 stats = self._get_learning_stats(payload.get("days", 7))
                 missed = self._get_missed_intents(payload.get("days", 7), int(payload.get("limit", 15)))
@@ -456,4 +467,4 @@ class RuleIntentRouterBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return own_envelope(await super().execute(input_data, params), "rule_intent_router")

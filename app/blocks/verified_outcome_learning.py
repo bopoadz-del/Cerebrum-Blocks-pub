@@ -6,13 +6,16 @@ SQLAlchemy is not ported. Ported exactly: a module registry with strict
 payload validation, record_verified_outcome semantics — only
 ``verification_status == "verified"`` events may update learning
 profiles; unverified events are stored but never applied — and
-deterministic deduplication keys. In-process store.
+deterministic deduplication keys. Events and profiles are kept in a file under
+DATA_DIR.
 """
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Dict, List, Optional
+import json
+from typing import Any, Dict
 
+from app.core.own_envelope import own_envelope
 from app.core.universal_base import UniversalBlock
 
 
@@ -21,7 +24,7 @@ def _envelope(status, result=None, error=None, detail=None):
 
 
 def _id(*parts: Any) -> str:
-    raw = "|".join(str(p) for p in parts)
+    raw = json.dumps(parts, ensure_ascii=False, sort_keys=True, default=str)
     return "rl_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
@@ -42,13 +45,17 @@ class VerifiedOutcomeLearningBlock(UniversalBlock):
         "Verified outcome learning ported from <client> retailops/learning/"
         "engine.py: per-module payload validation, verified-only profile updates "
         "(unverified events are stored but never applied), deterministic "
-        "deduplication keys, tenant scoping. Store is in-process."
+        "deduplication keys, tenant scoping. Kept in a file under DATA_DIR. A profile "
+        "is the list of a tenant's verified events by module: nothing is computed "
+        "from them, and no model is trained."
     )
     layer = 3
     tags = ["learning", "verified-outcome", "retail", "<client>"]
     requires = []
 
     default_config = {}
+    keeps = ("_events", "_profiles",)
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "record", "tenant_id": "t1", "project_id": "p1", "module": "demand_reorder", "payload": {"sku": "s1", "lead_time_days": 3}, "verified_by": "u1", "deduplication_key": "k1", "verification_status": "verified"}', "multiline": True},
@@ -59,7 +66,6 @@ class VerifiedOutcomeLearningBlock(UniversalBlock):
         super().__init__(hal_block=hal_block, config=config)
         self._events: Dict[str, Dict[str, Any]] = {}
         self._profiles: Dict[str, Dict[str, Any]] = {}
-        self._applied: List[str] = []
 
     async def process(self, input_data, params=None):
         payload = input_data if isinstance(input_data, dict) else {}
@@ -74,6 +80,8 @@ class VerifiedOutcomeLearningBlock(UniversalBlock):
             if action == "record":
                 return self._record(payload)
             if action == "profile":
+                if not payload.get("tenant_id"):
+                    return _envelope("error", error="tenant_id is mandatory")
                 return _envelope("ok", {"profile": self._profiles.get(str(payload.get("tenant_id", "")), {})})
             if action == "modules":
                 return _envelope("ok", {"modules": sorted(_MODULES)})
@@ -82,7 +90,7 @@ class VerifiedOutcomeLearningBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return own_envelope(await super().execute(input_data, params), "verified_outcome_learning")
 
     def _record(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         tenant_id = str(payload.get("tenant_id", ""))
@@ -95,9 +103,11 @@ class VerifiedOutcomeLearningBlock(UniversalBlock):
         missing = [f for f in _MODULES[module]["required"] if not (payload.get("payload") or {}).get(f)]
         if missing:
             return _envelope("refused", error=f"payload missing required fields: {', '.join(missing)}")
-        status = str(payload.get("verification_status", "verified"))
+        status = str(payload.get("verification_status") or "unverified")
+        if status == "verified" and not payload.get("verified_by"):
+            return _envelope("refused", error="a verified outcome names who verified it: verified_by")
         event = {
-            "id": _id(tenant_id, project_id, module, payload.get("deduplication_key", "")),
+            "id": _id(tenant_id, project_id, module, payload.get("deduplication_key") or payload.get("payload")),
             "tenant_id": tenant_id,
             "project_id": project_id,
             "module": module,
@@ -106,13 +116,15 @@ class VerifiedOutcomeLearningBlock(UniversalBlock):
             "deduplication_key": str(payload.get("deduplication_key", "")),
             "verification_status": status,
         }
+        there = self._events.get(event["id"])
+        if there and there["verification_status"] == "verified":
+            return _envelope("ok", {"event": there, "applied": False, "already_applied": True})
         self._events[event["id"]] = event
         if status == "verified":
             # Verified only: profiles update.
             profile = self._profiles.setdefault(tenant_id, {"module_events": {}, "last_event_id": None})
             profile["module_events"].setdefault(module, []).append(event["id"])
             profile["last_event_id"] = event["id"]
-            self._applied.append(event["id"])
             return _envelope("ok", {"event": event, "applied": True})
         # Unverified events are stored but must not update profiles.
         return _envelope("ok", {"event": event, "applied": False})
