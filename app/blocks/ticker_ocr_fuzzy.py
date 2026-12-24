@@ -754,7 +754,7 @@ class TickerOcrFuzzyBlock(UniversalBlock):
             raise ValueError("valid_tickers must be a list of strings")
         return {str(t).upper() for t in raw}
 
-    @only_what_is_said
+    @only_what_is_said(beside=True)
     async def process(self, input_data, params=None):
         payload = {**(params or {}), **input_data}
         action = str(payload.get("action", "extract")).lower()

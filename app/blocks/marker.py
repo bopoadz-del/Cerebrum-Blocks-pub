@@ -15,7 +15,9 @@ the error says OCR is not provided here.
 
 A text longer than ``max_chars`` is cut and says so: ``truncated``, how long
 the whole is, and the pages that are not whole in it. Which file is read is
-the product's when it names one beside the input.
+the product's when it names one beside the input; one that only the request
+names is opened in the product's folder alone (``files_dir`` beside the input,
+LOCAL_DRIVE_ROOT or DATA_DIR).
 """
 
 import logging
@@ -25,6 +27,7 @@ import threading
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.core.one_source import one_source
+from app.core.product_says import NotOpened, in_folder
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 logger = logging.getLogger(__name__)
@@ -216,7 +219,8 @@ class MarkerBlock(TypedBlock):
         max_chars = params.get("max_chars", inside.get("max_chars", self.config.get("max_chars", 200000)))
         if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 1:
             return {"status": "error", "text": "", "pages": 0, "error": "max_chars must be a whole number from 1"}
-        input_data = one_source(input_data, params, self.SOURCES)
+        ours = any(params.get(name) for name in self.SOURCES)
+        input_data = one_source(input_data, params if ours else None, self.SOURCES)
 
         # Resolve URL input
         url = None
@@ -254,6 +258,11 @@ class MarkerBlock(TypedBlock):
         pdf_path = self._get_pdf_path(input_data, made)
         if not pdf_path:
             return {"status": "error", "text": "", "pages": 0, "error": "No PDF provided"}
+        if not ours and pdf_path not in made:  # a file that only the request names
+            try:
+                pdf_path = in_folder(pdf_path, params, self.config)
+            except NotOpened as why:
+                return {"status": "error", "text": "", "pages": 0, "error": str(why)}
         if not os.path.exists(pdf_path):
             return {
                 "status": "error",

@@ -18,7 +18,9 @@ a block's ``process`` and hands it only what is said::
   the program says beside it is still read. ``bare="text"`` takes a bare text
   as that field.
 
-What the program says beside the input is not touched.
+What the program says beside the input is not touched. A block that takes its
+fields from there as well says ``beside=True``: they are then heard in the same
+way, and a blank that was taken out of the input does not come back through them.
 """
 
 from __future__ import annotations
@@ -53,9 +55,9 @@ def _nothing(value: Any) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-def only_what_is_said(process: Callable[..., Any] | None = None, *, keep: Iterable[str] = (), bare: str | None = None) -> Callable[..., Any]:
+def only_what_is_said(process: Callable[..., Any] | None = None, *, keep: Iterable[str] = (), bare: str | None = None, beside: bool = False) -> Callable[..., Any]:
     if process is None:
-        return functools.partial(only_what_is_said, keep=tuple(keep), bare=bare)
+        return functools.partial(only_what_is_said, keep=tuple(keep), bare=bare, beside=beside)
     kept = frozenset(keep)
 
     @functools.wraps(process)
@@ -68,6 +70,8 @@ def only_what_is_said(process: Callable[..., Any] | None = None, *, keep: Iterab
             return {"status": "error", "error": f"the input is an object of named fields, not {type(input_data).__name__}", "code": 400}
         try:
             input_data = _heard(input_data, kept, "")
+            if beside and isinstance(params, dict):
+                params = _heard(params, kept, "")
         except NotANumber as where:
             return {"status": "error", "error": f"{str(where)[:80]} is not a number", "code": 400}
         return await process(self, input_data, params, *more, **named)

@@ -2282,7 +2282,7 @@ class ContractRetrievalBlock(UniversalBlock):
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}, {"name": "result", "type": "json", "label": "Result"}]},
     }
 
-    @only_what_is_said(keep=("docs", "ranked_docs", "excerpts", "coverage"))
+    @only_what_is_said(keep=("docs", "ranked_docs", "excerpts", "coverage"), beside=True)
     async def process(self, input_data, params=None):
         payload = {**(params or {}), **input_data}
         action = str(payload.get("action", "")).lower()

@@ -70,7 +70,7 @@ class RagTenantIsolationBlock(UniversalBlock):
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}, {"name": "result", "type": "json", "label": "Result"}]},
     }
 
-    @only_what_is_said
+    @only_what_is_said(beside=True)
     async def process(self, input_data, params=None):
         inside = input_data if isinstance(input_data, dict) else {}
         beside = {k: v for k, v in (params or {}).items() if v is not None}
@@ -114,6 +114,9 @@ class RagTenantIsolationBlock(UniversalBlock):
         return await own_answer(self, input_data, params)
 
     def _plan(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        for field in ("project_id", "master_corpus_id"):
+            if isinstance(payload.get(field, ""), bool) or not isinstance(payload.get(field, ""), (str, int)):
+                return _envelope("refused", error=f"{field} is one id, a text or a whole number, not {type(payload[field]).__name__}")
         project_id = str(payload.get("project_id", ""))
         if not project_id:
             return _envelope("refused", error="project_id is required — retrieval without tenant scope is refused")

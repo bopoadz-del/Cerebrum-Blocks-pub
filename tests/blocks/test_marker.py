@@ -57,15 +57,25 @@ def _pdf(pages):
     return bytes(out)
 
 
+@pytest.fixture(autouse=True)
+def product_folder(tmp_path, monkeypatch):
+    """The folder a file named in the input is opened in."""
+    folder = tmp_path / "product"
+    folder.mkdir()
+    monkeypatch.delenv("LOCAL_DRIVE_ROOT", raising=False)
+    monkeypatch.setenv("DATA_DIR", str(folder))
+    return folder
+
+
 @pytest.fixture
 def marker_block():
     return MarkerBlock()
 
 
 @pytest.fixture
-def write_pdf(tmp_path):
+def write_pdf(product_folder):
     def _write(pages, name="sample.pdf"):
-        path = tmp_path / name
+        path = product_folder / name
         path.write_bytes(_pdf(pages))
         return str(path)
     return _write
@@ -88,6 +98,7 @@ def test_manifest_contract_is_unchanged():
     assert [(i["name"], i["type"], i["required"]) for i in m["inputs"]] == [
         ("input", "file", False),
         ("max_chars", "number", False),
+        ("files_dir", "string", False),
     ]
     assert [(o["name"], o["type"]) for o in m["outputs"]] == [("text", "text"), ("pages", "number")]
 
@@ -186,8 +197,8 @@ async def test_scanned_pdf_is_an_error_naming_the_ocr_gap(marker_block, write_pd
 
 
 @pytest.mark.asyncio
-async def test_unreadable_pdf_is_an_error(marker_block, tmp_path):
-    path = tmp_path / "broken.pdf"
+async def test_unreadable_pdf_is_an_error(marker_block, product_folder):
+    path = product_folder / "broken.pdf"
     path.write_bytes(b"%PDF-1.4 not really")
     result = await marker_block.execute({"file_path": str(path)}, {})
     assert result["status"] == "error"
@@ -197,12 +208,24 @@ async def test_unreadable_pdf_is_an_error(marker_block, tmp_path):
 @pytest.mark.asyncio
 async def test_marker_block_file_not_found(marker_block):
     result = await marker_block.execute(
-        {"file_path": "/tmp/definitely_not_real.pdf"},
+        {"file_path": "definitely_not_real.pdf"},
         {},
     )
     assert result["status"] == "error"
     inner = result.get("result", {})
     assert "File not found" in str(inner.get("error", ""))
+
+
+@pytest.mark.asyncio
+async def test_a_file_that_only_the_request_names_is_opened_in_the_products_folder_alone(marker_block, tmp_path, product_folder):
+    other = tmp_path / "other.pdf"
+    other.write_bytes(_pdf(["Payroll of another customer 9000"]))
+    for asked in ({"file_path": str(other)}, {"path": str(other)}, str(other), {"file_path": "../other.pdf"}):
+        out = await marker_block.execute(asked, {})
+        assert out["status"] == "error" and "Payroll" not in str(out)
+        assert "outside the folder" in out["result"]["error"]
+    assert (await marker_block.execute({}, {"file_path": str(other)}))["status"] == "success"
+    assert (await marker_block.execute({"file_path": "other.pdf"}, {"files_dir": str(tmp_path)}))["status"] == "success"
 
 
 # --- no engine installed -------------------------------------------------------

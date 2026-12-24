@@ -249,7 +249,7 @@ class AuditFailClosedBlock(UniversalBlock):
             resolve=resolve or self._resolve,
         )
 
-    @only_what_is_said
+    @only_what_is_said(beside=True)
     async def process(self, input_data, params=None):
         payload = {**(params or {}), **input_data}
         action = str(payload.get("action", "principal")).lower()

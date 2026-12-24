@@ -73,6 +73,51 @@ def test_money_keeps_the_decimals_of_its_currency():
     assert refused(run("distribution_analytics", "premium,producer_code,channel,period\n1,a,b,2026-01,000\n"))
 
 
+def test_a_build_up_total_is_worked_from_the_figures_in_the_decimals_of_its_currency():
+    from block_registry.formula_executor.kformulas.quantities import cost_buildups as b
+
+    rates = dict(cement_kg_m3=400, cement_price_per_t=25, aggregate_price_per_t=4, water_price_per_m3=1, microsilica_kg_m3=0, microsilica_price_per_kg=0,
+                 plasticizer_lit_m3=0, plasticizer_price_per_lit=0, plant_cost_per_m3=2, labour_cost_per_m3=3, erection_per_m3=0, power_per_m3=0,
+                 indirect_per_m3=0, indirect_percent=10, margin_percent=5, waste_percent=3)
+    concrete = getattr(b.cost_buildup_concrete, "__wrapped__", b.cost_buildup_concrete)
+    exact = ((0.4 * 25 + 1.839 * 4 + 0.16) * 1.03 + 5) * 1.1 / 0.95
+    for currency, decimals in (("KWD", 3), ("SAR", 2), ("JPY", 0)):
+        for m3 in (2, 20000):
+            assert concrete(m3, **rates, currency=currency)["total_project_value"] == round(exact * m3, decimals)
+    crane = getattr(b.crane_cost_estimate, "__wrapped__", b.crane_cost_estimate)
+    hire = crane(1, 3, 1250.4, False, False, 100.25, 100.25, remote_area_factor=1, currency="KWD")
+    assert (hire["mobilization"], hire["grand_total"]) == (100.25, 3951.7)
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t"])
+def test_a_blank_field_is_none_wherever_it_is_said(blank):
+    """The base copies the request into what stands beside it: a blank taken out of the input came back that way."""
+    for said, beside in (({"text": blank}, {}), ({}, {"text": blank})):
+        assert refused(run("contract_retrieval", said, action="contract_ids", **beside))
+        assert refused(run("ticker_ocr_fuzzy", said, action="extract", valid_tickers=["AAPL"], **beside))
+    assert refused(run("audit_fail_closed", {"path": blank, "method": blank, "status_code": blank}, action="record", actor="op"))
+    assert refused(run("audit_fail_closed", {"action": "record", "path": blank, "status_code": 200}, actor="op"))
+    for project in (blank, [], {}, ["p1"], True):
+        assert refused(run("rag_tenant_isolation", {"action": "plan"}, project_id=project))
+        assert refused(run("rag_tenant_isolation", {"action": "plan", "project_id": project}))
+    assert refused(run("rag_tenant_isolation", {"action": "plan", "project_id": "p1", "gk_projects": ["m"], "master_corpus_id": ["m"]}))
+    good = {"name": "okta", "idp_entity_id": "e", "idp_sso_url": "https://a", "idp_x509_cert": "PEM", "sp_entity_id": "s", "sp_acs_url": "https://b"}
+    for field in good:
+        assert refused(run("sso_saml", {}, action="register", provider={**good, field: blank}))
+    assert run("sso_saml", {}, action="register", provider=good)["provider"]["name"] == "okta"
+
+
+def test_a_message_of_spaces_goes_nowhere(monkeypatch):
+    from app.blocks.notification import NotificationBlock
+
+    async def sent(self, data):
+        raise AssertionError("it was sent")
+
+    monkeypatch.setattr(NotificationBlock, "_send_webhook", sent)
+    for said, beside in ((None, "   "), ({}, "   "), ({"message": None}, " "), ({"message": " "}, None)):
+        assert refused(run("notification", said, channel="webhook", message=beside))
+
+
 def test_a_request_does_not_stand_in_for_somebody_else():
     run("billing", {"block": "chat"}, action="record_usage", user_id="alice")
     assert refused(run("billing", {"api_key": "alice"}, action="check_quota", user_id="carol"))

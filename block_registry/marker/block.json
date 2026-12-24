@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "PDF to Markdown-compatible text from the PDF text layer (pypdfium2, PyMuPDF fallback); no OCR. A text longer than max_chars is cut and says so: truncated, the length of the whole and the pages that are missing or not whole. Pages without a text layer and a file without its end mark are named. A file the product names beside the input is the one that is read.",
+  "description": "PDF to Markdown-compatible text from the PDF text layer (pypdfium2, PyMuPDF fallback); no OCR. A text longer than max_chars is cut and says so: truncated, the length of the whole and the pages that are missing or not whole. Pages without a text layer and a file without its end mark are named. A file the product names beside the input is the one that is read. A path that only the input names is opened in the product's folder alone: files_dir beside the input, else LOCAL_DRIVE_ROOT or DATA_DIR.",
   "digests": {
     "Dockerfile": "70e53651ddc62a3acfa3095348f6a77ee5fff1dd809a6d5c4f0f10801059c54e",
     "block.json": "87c2f3d35accc8828ef7c0f5a1cbafb6c4991070e0f2fca4c4aa33f82d85d599",
@@ -32,6 +32,12 @@
       "name": "max_chars",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "Beside the input: the folder a file named in the input must be in; without it LOCAL_DRIVE_ROOT or DATA_DIR",
+      "name": "files_dir",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -94,6 +100,11 @@
       "label": "Max characters",
       "name": "max_chars",
       "widget": "number"
+    },
+    {
+      "label": "Files folder",
+      "name": "files_dir",
+      "widget": "text"
     }
   ],
   "version": "1.0.0",
