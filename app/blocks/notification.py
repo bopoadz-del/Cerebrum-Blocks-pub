@@ -15,10 +15,16 @@ Delivery channels with a real outbound path and a delivery record:
              as the webhook, same delivery record. Credentials are never
              sent on a connection that did not negotiate TLS.
 
-When the env var for a channel is unset the notification goes to the
-in-process OUTBOX and the result says so (``status: "outbox"``,
-``sent: false``, ``delivery.mode: "outbox"``). Nothing is claimed delivered
-that did not leave the process.
+When the env var for a channel is unset the notification goes to the OUTBOX
+and the result says so (``status: "outbox"``, ``sent: false``,
+``delivery.mode: "outbox"``). Nothing is claimed delivered that did not leave
+the process, and nothing sends the outbox later: it is a list to read. It is
+kept in a file under DATA_DIR (or ``store_path``), else in memory only.
+
+What the product says beside the input holds: the channel, the recipient, the
+URL. ``mcp`` calls another block; which block, and with which params, is the
+product's to say (beside the input, or in ``mcp_blocks`` / NOTIFY_MCP_BLOCKS),
+never the request's alone.
 """
 
 import hashlib
@@ -41,6 +47,7 @@ from app.core.url_guard import UnsafeURLError, validate_outbound_url
 logger = logging.getLogger(__name__)
 from pydantic import BaseModel, Field
 
+from app.core.kept import kept
 from app.core.universal_base import UniversalBlock, result_is_refusal
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
@@ -105,6 +112,21 @@ from app.core.http_errors import UNAVAILABLE
 notification_hub = NotificationHub()
 
 
+class _Outbox:
+    """What was not sent. Its file is held only while it is read or written, never while a message is on its way."""
+
+    name = "notification"
+    keeps = ("entries",)
+
+    def __init__(self, config: Any):
+        self.config = config
+        self.entries: List[Dict[str, Any]] = []
+
+
+#: Names of one field. Said twice and differently, the call is refused.
+_SAME = (("to", "email"), ("url", "webhook_url"), ("block", "tool"), ("message", "body"))
+
+
 class NotificationBlock(TypedBlock):
     """Unified notification dispatcher."""
 
@@ -131,7 +153,7 @@ class NotificationBlock(TypedBlock):
         optional_fields=[
             "channel", "sent", "message_id", "http_status", "response_preview",
             "delivery", "note", "error", "block", "result", "results",
-            "available_channels", "count", "entries",
+            "available_channels", "count", "shown", "entries", "outbox_kept",
         ],
         format_hints={}
     )
@@ -150,7 +172,11 @@ class NotificationBlock(TypedBlock):
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
         # Offline outbox: envelopes that had no configured live channel.
-        self._outbox: List[Dict[str, Any]] = []
+        self._box = _Outbox(self.config)
+
+    @property
+    def _outbox(self) -> List[Dict[str, Any]]:
+        return self._box.entries
 
     async def execute(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
@@ -209,24 +235,32 @@ class NotificationBlock(TypedBlock):
         if input_data is not None and not isinstance(input_data, dict):
             return {"status": "error",
                     "error": f"notification input must be an object, got {type(input_data).__name__}"}
-        data = input_data or {}
-        action = params.get("action") or data.get("action") or "send"
+        # The product's word holds, and an empty field in the input does not blank it.
+        beside = {k: v for k, v in params.items() if v is not None}
+        data = {**(input_data or {}), **beside}
+        action = data.get("action") or "send"
+        for names in _SAME:
+            said = {str(data[n]) for n in names if data.get(n)}
+            if len(said) > 1:
+                return {"status": "error", "sent": False, "error": f"{' and '.join(names)} are one field and are given differently"}
 
         if action == "send":
-            return await self._send(data)
+            return await self._send(data, beside)
         elif action == "broadcast":
-            return await self._broadcast(data)
+            return await self._broadcast(data, beside)
         elif action == "health":
-            return self._health_check()
+            async with kept(self._box):
+                return self._health_check()
         elif action == "outbox":
-            return self._list_outbox(data)
+            async with kept(self._box) as in_a_file:
+                return {**self._list_outbox(data), "outbox_kept": "in a file" if in_a_file else "in memory only"}
         else:
             return {"status": "error", "error": f"Unknown action: {action}",
                     "valid_actions": list(self.ACTIONS)}
 
     # ── Core Send ──────────────────────────────────────────────────────────────
 
-    async def _send(self, data: Dict) -> Dict:
+    async def _send(self, data: Dict, beside: Dict) -> Dict:
         channel = data.get("channel")
         if not isinstance(channel, str) or not channel.strip():
             return {
@@ -250,7 +284,7 @@ class NotificationBlock(TypedBlock):
         if not handler:
             return {"status": "error", "channel": channel, "sent": False,
                     "error": f"Unknown channel: {channel}", "valid_channels": list(self.CHANNELS)}
-        result = await handler(data)
+        result = await (handler(data, beside) if channel == "mcp" else handler(data))
 
         # Emit event for subscribers (non-blocking)
         if result.get("status") == "success":
@@ -266,9 +300,11 @@ class NotificationBlock(TypedBlock):
 
         return result
 
-    async def _broadcast(self, data: Dict) -> Dict:
+    async def _broadcast(self, data: Dict, beside: Dict) -> Dict:
         """Send to multiple channels at once."""
         channels = data.get("channels")
+        if beside.get("channel") and channels != [beside["channel"]]:
+            return {"status": "error", "error": "the channel is said beside the input; a broadcast does not go to others"}
         if (not isinstance(channels, list) or not channels
                 or not all(isinstance(c, str) and c.strip() for c in channels)):
             return {
@@ -277,7 +313,7 @@ class NotificationBlock(TypedBlock):
             }
         results = []
         for channel in channels:
-            result = await self._send({**data, "channel": channel})
+            result = await self._send({**data, "channel": channel}, beside)
             results.append({"channel": channel, **result})
         failed = [r["channel"] for r in results if result_is_refusal(r)]
         if not failed:
@@ -294,8 +330,17 @@ class NotificationBlock(TypedBlock):
 
     # ── MCP (Model Context Protocol) ───────────────────────────────────────────
 
-    async def _send_mcp(self, data: Dict) -> Dict:
+    def _mcp_blocks(self) -> set:
+        """The blocks the product lets a request call by name."""
+        said = self.config.get("mcp_blocks") or self._env("NOTIFY_MCP_BLOCKS").split(",")
+        return {str(b).strip() for b in said if str(b).strip()}
+
+    async def _send_mcp(self, data: Dict, beside: Dict) -> Dict:
         """Deliver to a sibling block as an MCP tool call.
+
+        A block does what its params and payload say, and some run code: the
+        block and its params are the product's to choose. A request may name
+        only a block the product listed.
 
         The block resolves through the platform when one is injected or the
         API server is loaded, and through the Store registry when the
@@ -316,6 +361,13 @@ class NotificationBlock(TypedBlock):
         if not isinstance(params, dict):
             return {"status": "error", "channel": "mcp", "sent": False,
                     "error": "params must be an object"}
+        if block_name not in self._mcp_blocks():
+            if not (beside.get("block") or beside.get("tool")):
+                return {"status": "error", "channel": "mcp", "sent": False, "block": block_name,
+                        "error": f"block '{block_name}' is named in the input only; the product names it beside the input or in NOTIFY_MCP_BLOCKS"}
+            if params and beside.get("params") is None:
+                return {"status": "error", "channel": "mcp", "sent": False, "block": block_name,
+                        "error": "params for the called block are given in the input only; the product says them beside the input"}
         payload = data.get("payload")
         if payload is None:
             payload = data.get("input")
@@ -446,11 +498,15 @@ class NotificationBlock(TypedBlock):
         port = f":{parsed.port}" if parsed.port else ""
         return f"{parsed.scheme}://{host}{port}{parsed.path or ''}"
 
-    def _to_outbox(self, channel: str, data: Dict, reason: str) -> Dict:
-        envelope = self._envelope(data, channel)
-        self._outbox.append({"envelope": envelope, "reason": reason})
-        if len(self._outbox) > self.OUTBOX_LIMIT:
-            del self._outbox[: len(self._outbox) - self.OUTBOX_LIMIT]
+    async def _to_outbox(self, channel: str, data: Dict, reason: str) -> Dict:
+        # As JSON text and back: the outbox holds what a delivery would have carried.
+        envelope = json.loads(json.dumps(self._envelope(data, channel), default=str))
+        dropped = 0
+        async with kept(self._box) as in_a_file:
+            self._outbox.append({"envelope": envelope, "reason": reason})
+            if len(self._outbox) > self.OUTBOX_LIMIT:
+                dropped = len(self._outbox) - self.OUTBOX_LIMIT
+                del self._outbox[:dropped]
         record = {
             "id": envelope["id"],
             "channel": channel,
@@ -460,6 +516,8 @@ class NotificationBlock(TypedBlock):
             "target": None,
             "reason": reason,
             "outbox_size": len(self._outbox),
+            "kept": "in a file" if in_a_file else "in memory only: gone when this program ends or the block is made anew",
+            **({"oldest_dropped": dropped} if dropped else {}),
         }
         return {
             "status": "outbox",
@@ -467,7 +525,7 @@ class NotificationBlock(TypedBlock):
             "sent": False,
             "message_id": envelope["id"],
             "delivery": record,
-            "note": f"nothing left the process: {reason}",
+            "note": f"nothing left the process, and nothing will send it later: {reason}",
         }
 
     def _list_outbox(self, data: Dict) -> Dict:
@@ -479,6 +537,7 @@ class NotificationBlock(TypedBlock):
             "status": "success",
             "channel": "outbox",
             "count": len(self._outbox),
+            "shown": len(entries),
             "entries": [
                 {"id": e["envelope"]["id"], "channel": e["envelope"]["channel"],
                  "event": e["envelope"]["event"], "reason": e["reason"],
@@ -496,10 +555,12 @@ class NotificationBlock(TypedBlock):
         # Caller-supplied URL: `url`, `webhook_url`, or an http(s) URL in the
         # unified `to` field. Guarded as a CALLER URL: public hosts only.
         url = data.get("url") or data.get("webhook_url")
-        if not url:
-            candidate = data.get("to")
-            if isinstance(candidate, str) and candidate.startswith(("http://", "https://")):
-                url = candidate
+        candidate = data.get("to")
+        if isinstance(candidate, str) and candidate.startswith(("http://", "https://")):
+            if url and url != candidate:
+                return {"status": "error", "channel": "webhook", "sent": False,
+                        "error": "to and url are one address here and are given differently"}
+            url = candidate
         if url:
             url_source, allow_private = "caller", False
         else:
@@ -510,7 +571,7 @@ class NotificationBlock(TypedBlock):
             url_source = "env:NOTIFY_WEBHOOK_URL"
             allow_private = self._truthy(self._env("NOTIFY_WEBHOOK_ALLOW_PRIVATE"))
         if not url:
-            return self._to_outbox("webhook", data, "NOTIFY_WEBHOOK_URL not set and no url supplied")
+            return await self._to_outbox("webhook", data, "NOTIFY_WEBHOOK_URL not set and no url supplied")
 
         try:
             url = await asyncio.to_thread(validate_outbound_url, url, allow_private)
@@ -632,7 +693,7 @@ class NotificationBlock(TypedBlock):
 
         smtp_url = self._env("SMTP_URL")
         if not smtp_url:
-            return self._to_outbox("smtp", data, "SMTP_URL not set")
+            return await self._to_outbox("smtp", data, "SMTP_URL not set")
 
         parsed = urlparse(smtp_url)
         scheme = parsed.scheme.lower()
@@ -785,7 +846,7 @@ class NotificationBlock(TypedBlock):
             "status": "healthy",
             "available_channels": channels,
             # Live means an env target is configured; otherwise the channel
-            # records to the in-process outbox and says so per result.
+            # records to the outbox and says so per result.
             "delivery": {
                 "webhook": "live" if webhook_live else "outbox",
                 "webhook_signed": bool(self._env("NOTIFY_WEBHOOK_SECRET")),

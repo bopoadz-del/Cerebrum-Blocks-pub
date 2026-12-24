@@ -18,6 +18,10 @@ Per-source schemes:
 
 Fail closed everywhere: a missing signature header, missing secret,
 malformed header, stale timestamp, or mismatched signature is refused.
+
+The secret is the product's: said beside the input it holds, and another one
+in the input is refused. A secret that came in the input proves only that the
+sender knows the secret he sent; the answer names where it came from.
 """
 from __future__ import annotations
 
@@ -28,6 +32,7 @@ import secrets
 import time
 from typing import Any, Dict
 
+from app.core.own_answer import own_answer
 from app.core.universal_base import UniversalBlock
 
 
@@ -128,6 +133,7 @@ class HmacWebhookReceiverBlock(UniversalBlock):
     requires = []
 
     default_config = {}
+    one_call = True
 
     ui_schema = {
         "input": {
@@ -162,7 +168,11 @@ class HmacWebhookReceiverBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        answer = await own_answer(self, input_data, params)
+        if answer["status"] == "ok" and answer["result"].get("verified"):
+            beside = isinstance(params, dict) and params.get("secret")
+            answer["result"]["secret_said"] = "beside the input" if beside else "in the input: whoever wrote the input chose it"
+        return answer
 
     def _sign(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         body = payload.get("payload")

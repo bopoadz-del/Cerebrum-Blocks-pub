@@ -6,18 +6,29 @@ Lightweight async orchestrator. No heavy frameworks.
 - Vector memory integration
 - Standard Cerebrum block contract
 - Tool-using agents via MCP contract + direct dispatch (no HTTP)
+
+``execute_async`` runs the swarm in a thread of the program that took the call
+and keeps the job in a file under DATA_DIR (or ``store_path``), else in this
+program's memory. There is no worker beside it: a job whose program ended does
+not finish, and ``status`` says which program took it.
+
+A tool is another block, and some blocks run code. Which blocks agents may
+call is the product's to say: the agents beside the input, or ``tool_blocks``
+/ AGENT_SWARM_TOOL_BLOCKS. A request may name only those.
 """
 
 import os
 import time
 import uuid
 import asyncio
+import contextvars
 import json
 import logging
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 from enum import Enum
 
-from app.core.universal_base import UniversalBlock
+from app.core.kept import kept, place
 from app.core.typed_block import TypedBlock, Schema, ContentType
 from app.core.http_errors import error_kind
 from app.core.http_errors import mark_unavailable
@@ -29,6 +40,26 @@ logger = logging.getLogger(__name__)
 # misbehaving LLM can loop forever; ~6 round-trips is plenty for any realistic
 # task ("plan → call A → call B → summarise" fits in 4).
 _MAX_TOOL_ITERATIONS = int(os.getenv("AGENT_MAX_TOOL_ITERATIONS", "6"))
+
+
+#: The end of a tool's answer that the model is not shown; it is told how much is missing.
+_TOOL_TEXT = 8000
+#: The jobs that are remembered.
+_JOBS_KEPT = 200
+#: Which program took a job.
+_PROGRAM = f"{os.getpid()}-{uuid.uuid4().hex[:8]}"
+_IN_MEMORY: Dict[str, Dict] = {}
+
+
+class _Jobs:
+    """The jobs of execute_async. Their file is held only while a job is read or written, never while it runs."""
+
+    name = "agent_swarm"
+    keeps = ("jobs",)
+
+    def __init__(self, config: Any):
+        self.config = config
+        self.jobs: Dict[str, Dict] = {} if place(self) else _IN_MEMORY
 
 
 class LLMProvider(str, Enum):
@@ -61,7 +92,7 @@ class AgentSwarmBlock(TypedBlock):
         optional_fields=[
             "project_id", "objective", "outputs", "final_output",
             "total_tokens", "total_time_ms", "swarm_id", "memory_id",
-            "job_id", "agents", "mode", "note",
+            "job_id", "agents", "mode", "note", "not_done", "cut_outputs", "ask", "kept",
         ],
         format_hints={}
     )
@@ -74,7 +105,7 @@ class AgentSwarmBlock(TypedBlock):
         "kimi_base_url": os.getenv("KIMI_BASE_URL", os.getenv("MOONSHOT_BASE_URL", "https://api.moonshot.ai/v1")),
         "kimi_model": os.getenv("KIMI_MODEL", os.getenv("MOONSHOT_MODEL", "kimi-k2-0905-preview")),
         "kimi_api_key": os.getenv("KIMI_API_KEY", os.getenv("MOONSHOT_API_KEY", "")),
-        "vector_db_url": os.getenv("VECTOR_DB_URL", "http://localhost:8001"),
+        "vector_db_url": os.getenv("VECTOR_DB_URL", ""),
         "max_concurrent_agents": int(os.getenv("MAX_CONCURRENT_AGENTS", "5")),
         "default_timeout": int(os.getenv("DEFAULT_TIMEOUT", "120")),
         "store_memory": True,
@@ -132,23 +163,25 @@ class AgentSwarmBlock(TypedBlock):
 
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
-        self.semaphore = asyncio.Semaphore(self.config.get("max_concurrent_agents", 5))
-        self.active_swarms: Dict[str, Dict] = {}
-        self._job_store: Dict[str, Dict] = {}  # Simple in-memory job store for async
+        self._box = _Jobs(self.config)
 
     # ── Public API ─────────────────────────────────────────────────────────────
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Main entry: accepts swarm request dict."""
-        params = params or {}
-        action = params.get("action", "execute")
+        # The product's word holds, and an empty field in the input does not blank it.
+        params = {k: v for k, v in (params or {}).items() if v is not None}
+        inside = input_data if isinstance(input_data, dict) else {}
+        action = params.get("action") or inside.get("action") or "execute"
 
-        if action == "execute":
-            return await self._execute_swarm(input_data, params)
-        elif action == "execute_async":
-            return await self._execute_swarm_async(input_data, params)
+        if action in ("execute", "execute_async"):
+            request = self._normalize_request({**inside, **params} if isinstance(input_data, dict) else input_data)
+            problem = self._problem(request, agents_beside="agents" in params)
+            if problem:
+                return {"status": "error", "error": problem}
+            return await (self._execute_swarm(request) if action == "execute" else self._execute_swarm_async(request))
         elif action == "status":
-            return self._get_job_status(input_data)
+            return await self._get_job_status(params.get("job_id") or (inside.get("job_id") if inside else input_data))
         elif action == "health":
             return await self._health_check()
         else:
@@ -156,37 +189,57 @@ class AgentSwarmBlock(TypedBlock):
 
     # ── Core Execution ─────────────────────────────────────────────────────────
 
-    async def _execute_swarm(self, input_data: Any, params: Dict) -> Dict:
-        """Synchronous swarm execution (waits for all tasks)."""
-        request = self._normalize_request(input_data)
-        project_id = request.get("project_id", "default")
-        objective = request.get("objective", "")
-        agents = request.get("agents", [])
-        tasks = request.get("tasks", [])
-        store_memory = request.get("store_memory", self.config.get("store_memory", True))
-        llm_provider = request.get("llm_provider", self.config.get("llm_provider", "kimi"))
+    def _allowed_tools(self) -> set:
+        """The blocks the product lets a request's agents call."""
+        said = self.config.get("tool_blocks") or os.getenv("AGENT_SWARM_TOOL_BLOCKS", "").split(",")
+        return {str(b).strip() for b in said if str(b).strip()}
 
+    def _problem(self, request: Dict, agents_beside: bool) -> Optional[str]:
+        """Why this swarm cannot run as asked, or None."""
+        agents, tasks = request.get("agents") or [], request.get("tasks") or []
         if not agents or not tasks:
-            # No agents/tasks means there is nothing to execute. Refuse rather
-            # than returning a canned demo result (which reports success for
-            # work that never ran).
-            return {
-                "status": "error",
-                "error": (
-                    "No agents/tasks provided. Supply 'agents' (a non-empty list "
-                    "of {name, ...}) and 'tasks' (a non-empty list of {id, agent, "
-                    "...}) to execute a swarm."
-                ),
-            }
-
-        # Validate agents
-        agent_names = {a["name"] for a in agents}
+            # Nothing to execute. Refuse rather than report success for work that never ran.
+            return ("No agents/tasks provided. Supply 'agents' (a non-empty list of {name, ...}) and 'tasks' "
+                    "(a non-empty list of {id, agent, ...}) to execute a swarm.")
+        if not isinstance(agents, list) or not all(isinstance(a, dict) and a.get("name") for a in agents):
+            return "agents must be a list of objects with a name"
+        if not isinstance(tasks, list) or not all(isinstance(t, dict) for t in tasks):
+            return "tasks must be a list of objects"
+        names, ids = [a["name"] for a in agents], [t["id"] for t in tasks]
+        for what, given in (("agent name", names), ("task id", ids)):
+            twice = sorted({str(g) for g in given if given.count(g) > 1})
+            if twice:
+                return f"{what} given more than once: {', '.join(twice)}"
         for task in tasks:
-            if task.get("agent") not in agent_names:
-                return {
-                    "status": "error",
-                    "error": f"Task '{task.get('id')}' assigned to unknown agent '{task.get('agent')}'"
-                }
+            if task.get("agent") not in names:
+                return f"Task '{task.get('id')}' assigned to unknown agent '{task.get('agent')}'"
+        if not agents_beside:
+            allowed = self._allowed_tools()
+            asked = {str(t).removesuffix("_execute") for a in agents for t in a.get("tools") or []}
+            if asked - allowed:
+                return (f"tools named in the input only: {', '.join(sorted(asked - allowed))}. The product says which blocks agents may "
+                        "call: agents beside the input, or AGENT_SWARM_TOOL_BLOCKS")
+        try:
+            self._resolve_dependencies(tasks)
+        except ValueError as exc:
+            return str(exc)
+        return None
+
+    def _at_most(self, name: str, request: Dict) -> float:
+        """The product's limit, or a smaller one that was asked for."""
+        limit, asked = self.config.get(name), request.get(name)
+        return min(limit, asked) if isinstance(asked, (int, float)) and not isinstance(asked, bool) and asked > 0 else limit
+
+    async def _execute_swarm(self, request: Dict) -> Dict:
+        """Synchronous swarm execution (waits for all tasks)."""
+        project_id = request.get("project_id") or "default"
+        objective = request.get("objective") or ""
+        agents, tasks = request["agents"], request["tasks"]
+        store_memory = request.get("store_memory", self.config.get("store_memory", True))
+        llm_provider = request.get("llm_provider") or self.config.get("llm_provider", "kimi")
+        # Of this run alone: a run in another thread has a loop of its own.
+        semaphore = asyncio.Semaphore(int(self._at_most("max_concurrent_agents", request)))
+        timeout = self._at_most("default_timeout", request)
 
         swarm_id = str(uuid.uuid4())[:8]
         start_time = time.time()
@@ -201,7 +254,7 @@ class AgentSwarmBlock(TypedBlock):
             for wave in task_order:
                 wave_tasks = [t for t in tasks if t["id"] in wave]
                 coros = [
-                    self._execute_task(t, agent_map.get(t["agent"]), completed_tasks, llm_provider)
+                    self._execute_task(t, agent_map.get(t["agent"]), completed_tasks, llm_provider, semaphore, timeout)
                     for t in wave_tasks
                 ]
                 results = await asyncio.gather(*coros, return_exceptions=True)
@@ -219,17 +272,23 @@ class AgentSwarmBlock(TypedBlock):
                         }
                     else:
                         output = result
-                        completed_tasks[task["id"]] = output
+                        if output["status"] == "completed":
+                            completed_tasks[task["id"]] = output
                     outputs.append(output)
 
             successful = [o for o in outputs if o["status"] == "completed"]
             final_output = "\n\n---\n\n".join([o["result"] for o in successful])
             total_tokens = sum(o.get("tokens_used", 0) for o in outputs)
             total_time_ms = int((time.time() - start_time) * 1000)
-            status = "completed" if all(o["status"] == "completed" for o in outputs) else "partial"
+            not_done = [{"task_id": o["task_id"], "status": o["status"], "why": o["result"]} for o in outputs if o["status"] != "completed"]
+            status = "completed" if not not_done else "partial" if successful else "error"
+            cut = [o["task_id"] for o in successful if o["metadata"].get("cut")]
 
             response = {
                 "status": status,
+                **({"error": f"no task was completed; the first: {not_done[0]['why']}"} if status == "error" else {}),
+                **({"not_done": not_done} if not_done else {}),
+                **({"cut_outputs": cut} if cut else {}),
                 "project_id": project_id,
                 "objective": objective,
                 "outputs": outputs,
@@ -239,54 +298,60 @@ class AgentSwarmBlock(TypedBlock):
                 "swarm_id": swarm_id,
             }
 
-            if store_memory:
+            if store_memory and successful:
                 memory_id = await self._store_in_vector_db(swarm_id, project_id, objective, outputs, final_output, status)
                 response["memory_id"] = memory_id
+                if memory_id is None:
+                    response["note"] = "the outcome was not stored in memory: no vector_search is wired and VECTOR_DB_URL took nothing"
 
             return response
 
         except Exception as e:
             return {"status": "error", "error": str(e), "error_kind": error_kind(e), "swarm_id": swarm_id}
 
-    async def _execute_swarm_async(self, input_data: Any, params: Dict) -> Dict:
-        """Fire-and-forget: queue swarm and return job ID."""
-        job_id = str(uuid.uuid4())[:8]
-        self._job_store[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "created_at": time.time(),
-            "result": None,
-        }
-
-        # Launch in background
-        asyncio.create_task(self._run_async_job(job_id, input_data, params))
-
+    async def _execute_swarm_async(self, request: Dict) -> Dict:
+        """Take the swarm, run it in a thread of this program, and give the job's id."""
+        job_id = uuid.uuid4().hex[:12]
+        in_a_file = await self._put_job(job_id, {"job_id": job_id, "status": "queued", "created_at": time.time(), "program": _PROGRAM, "result": None})
+        # A thread with a loop of its own: the caller's loop may end with the call. Not a daemon: the program waits for it.
+        # It carries the caller's context, so a block the caller may not use stays closed to its agents.
+        here = contextvars.copy_context()
+        threading.Thread(target=here.run, args=(lambda: asyncio.run(self._run_async_job(job_id, request)),), name=f"swarm-{job_id}", daemon=False).start()
         return {
             "status": "queued",
             "job_id": job_id,
-            "check_url": f"/swarm/status/{job_id}",
+            "ask": {"action": "status", "job_id": job_id},
+            "kept": "in a file" if in_a_file else "in this program's memory only",
+            "note": "it runs in the program that took this call and does not finish if that program is stopped",
         }
 
-    async def _run_async_job(self, job_id: str, input_data: Any, params: Dict):
-        self._job_store[job_id]["status"] = "running"
-        try:
-            result = await self._execute_swarm(input_data, params)
-            self._job_store[job_id]["status"] = result.get("status", "completed")
-            self._job_store[job_id]["result"] = result
-        except Exception as e:
-            self._job_store[job_id]["status"] = "failed"
-            self._job_store[job_id]["result"] = {"status": "error", "error": str(e), "error_kind": error_kind(e)}
+    async def _put_job(self, job_id: str, what: Dict) -> bool:
+        async with kept(self._box) as in_a_file:
+            jobs = self._box.jobs
+            jobs[job_id] = {**jobs.get(job_id, {}), **json.loads(json.dumps(what, default=str))}
+            for old in list(jobs)[: max(0, len(jobs) - _JOBS_KEPT)]:
+                del jobs[old]
+        return bool(in_a_file)
 
-    def _get_job_status(self, job_id: str) -> Dict:
-        if isinstance(job_id, dict):
-            job_id = job_id.get("job_id", "")
-        job = self._job_store.get(job_id)
+    async def _run_async_job(self, job_id: str, request: Dict):
+        try:
+            await self._put_job(job_id, {"status": "running"})
+            result = await self._execute_swarm(request)
+        except Exception as e:
+            result = {"status": "error", "error": str(e), "error_kind": error_kind(e)}
+        await self._put_job(job_id, {"status": "failed" if result.get("status") == "error" else result.get("status"), "result": result})
+
+    async def _get_job_status(self, job_id: Any) -> Dict:
+        async with kept(self._box):
+            job = self._box.jobs.get(str(job_id))
         if not job:
-            return {"status": "error", "error": f"Job {job_id} not found"}
+            return {"status": "error", "error": f"Job {job_id} not found (the last {_JOBS_KEPT} jobs are kept)"}
+        waiting = job["status"] in ("queued", "running") and job.get("program") != _PROGRAM
         return {
             "status": job["status"],
             "job_id": job_id,
             "result": job.get("result"),
+            **({"note": "another program took this job; if that program has ended, the job will not finish"} if waiting else {}),
         }
 
     # ── Task Execution ─────────────────────────────────────────────────────────
@@ -297,8 +362,10 @@ class AgentSwarmBlock(TypedBlock):
         agent: Optional[Dict],
         completed_tasks: Dict[str, Dict],
         global_provider: str,
+        semaphore: asyncio.Semaphore,
+        timeout: float,
     ) -> Dict:
-        async with self.semaphore:
+        async with semaphore:
             start = time.time()
             task_id = task.get("id", "unknown")
             agent_name = task.get("agent", "unknown")
@@ -314,11 +381,23 @@ class AgentSwarmBlock(TypedBlock):
                     "metadata": {},
                 }
 
+            without = [d for d in task.get("dependencies") or [] if d not in completed_tasks]
+            if without:
+                return {
+                    "agent": agent_name,
+                    "task_id": task_id,
+                    "status": "skipped",
+                    "result": f"not run: it needs {', '.join(map(str, without))}, which was not completed",
+                    "tokens_used": 0,
+                    "execution_time_ms": 0,
+                    "metadata": {},
+                }
+
             # Build context from dependencies
             context_parts = []
             if task.get("context"):
                 context_parts.append(task["context"])
-            for dep_id in task.get("dependencies", []):
+            for dep_id in task.get("dependencies") or []:
                 if dep_id in completed_tasks:
                     dep = completed_tasks[dep_id]
                     context_parts.append(f"[Task {dep_id} output]:\n{dep['result']}")
@@ -351,14 +430,14 @@ class AgentSwarmBlock(TypedBlock):
             temperature = agent.get("temperature", 0.3)
 
             try:
-                result = await self._run_agent_loop(
+                result = await asyncio.wait_for(self._run_agent_loop(
                     messages=messages,
                     provider=provider,
                     model=model,
                     temperature=temperature,
                     tool_specs=tool_specs,
                     tool_block_map=tool_block_map,
-                )
+                ), timeout)
                 return {
                     "agent": agent_name,
                     "task_id": task_id,
@@ -371,9 +450,12 @@ class AgentSwarmBlock(TypedBlock):
                         "provider": result.get("provider"),
                         "tool_calls": result.get("tool_calls", []),
                         "iterations": result.get("iterations", 1),
+                        **({"cut": "the model stopped at its length limit; the end is missing"} if result.get("cut") else {}),
                     },
                 }
             except Exception as e:
+                if isinstance(e, asyncio.TimeoutError):
+                    e = TimeoutError(f"no answer within {timeout} s")
                 logger.exception("agent_swarm: task %s failed", task_id)
                 return {
                     "agent": agent_name,
@@ -475,13 +557,13 @@ class AgentSwarmBlock(TypedBlock):
         if not block_name:
             return {"error": f"tool '{tool_name}' not allowed for this agent"}
 
-        from app.dependencies import get_block_instance
-
         try:
-            block = get_block_instance(block_name)
+            block = self.resolve_block(block_name)
         except Exception as e:
             logger.exception("agent_swarm: failed to resolve block %s", block_name)
             return {"error": f"block '{block_name}' could not be loaded: {e}"}
+        if block is None:
+            return {"error": f"block '{block_name}' is not here"}
 
         input_data = args.get("input")
         if input_data is None:
@@ -521,7 +603,6 @@ class AgentSwarmBlock(TypedBlock):
 
         executed_calls: List[Dict[str, Any]] = []
         total_tokens = 0
-        last_meta: Dict[str, Any] = {}
 
         for iteration in range(1, _MAX_TOOL_ITERATIONS + 1):
             response = await self._llm_chat(
@@ -532,13 +613,13 @@ class AgentSwarmBlock(TypedBlock):
                 tools=tool_specs,
             )
             total_tokens += response.get("tokens", 0)
-            last_meta = response
 
             tool_calls = response.get("tool_calls") or []
             if not tool_calls:
                 # LLM produced a final answer — done.
                 return {
                     "content": response.get("content", ""),
+                    "cut": response.get("cut"),
                     "model": response.get("model"),
                     "provider": response.get("provider"),
                     "tokens": total_tokens,
@@ -561,29 +642,25 @@ class AgentSwarmBlock(TypedBlock):
                 raw_args = fn.get("arguments", "{}")
                 try:
                     args = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
-                except json.JSONDecodeError:
-                    args = {}
-
-                tool_result = await self._call_tool_direct(tname, args, tool_block_map)
+                except json.JSONDecodeError as exc:
+                    args = None
+                    tool_result = {"error": f"the tool was not called: its arguments are no JSON ({exc})"}
+                if args is not None:
+                    tool_result = await self._call_tool_direct(tname, args, tool_block_map)
                 executed_calls.append({"tool": tname, "args": args, "result": tool_result})
 
+                text = json.dumps(tool_result, default=str)
+                if len(text) > _TOOL_TEXT:
+                    text = f"{text[:_TOOL_TEXT]}\n[cut: the first {_TOOL_TEXT} of {len(text)} characters]"
                 messages.append({
                     "role": "tool",
                     "tool_call_id": tc_id,
                     "name": tname,
-                    "content": json.dumps(tool_result, default=str)[:8000],
+                    "content": text,
                 })
 
-        # Iteration cap hit — return whatever the last assistant message said.
-        return {
-            "content": last_meta.get("content", "") or "Iteration cap reached without final answer.",
-            "model": last_meta.get("model"),
-            "provider": last_meta.get("provider"),
-            "tokens": total_tokens,
-            "tool_calls": executed_calls,
-            "iterations": _MAX_TOOL_ITERATIONS,
-            "iteration_cap_hit": True,
-        }
+        # No final answer: the task was not done, whatever the last message said.
+        raise RuntimeError(f"no final answer after {_MAX_TOOL_ITERATIONS} rounds of tool calls ({len(executed_calls)} calls made)")
 
     # ── Dependency Resolution ──────────────────────────────────────────────────
 
@@ -596,10 +673,10 @@ class AgentSwarmBlock(TypedBlock):
         while pending:
             ready = [
                 tid for tid in pending
-                if all(d in task_map and d not in pending for d in task_map[tid].get("dependencies", []))
+                if all(d in task_map and d not in pending for d in task_map[tid].get("dependencies") or [])
             ]
             if not ready:
-                ready = list(pending)  # Circular — force break
+                raise ValueError(f"these tasks wait for each other or for a task that is not given: {', '.join(sorted(map(str, pending)))}")
             waves.append(ready)
             for tid in ready:
                 pending.remove(tid)
@@ -671,6 +748,7 @@ class AgentSwarmBlock(TypedBlock):
 
         message = data["choices"][0]["message"]
         return {
+            "cut": data["choices"][0].get("finish_reason") == "length",
             "content": message.get("content", "") or "",
             "tool_calls": message.get("tool_calls") or [],
             "model": model,
@@ -766,12 +844,14 @@ class AgentSwarmBlock(TypedBlock):
             try:
                 req = json.loads(input_data)
             except json.JSONDecodeError:
+                req = None
+            if not isinstance(req, dict):
                 req = {"objective": input_data, "agents": [], "tasks": []}
         else:
             req = {"objective": str(input_data), "agents": [], "tasks": []}
         
         # Auto-assign IDs to tasks that don't have them
-        for i, task in enumerate(req.get("tasks", [])):
+        for i, task in enumerate(req.get("tasks") or []):
             if isinstance(task, dict) and "id" not in task:
                 task["id"] = f"task_{i}"
         

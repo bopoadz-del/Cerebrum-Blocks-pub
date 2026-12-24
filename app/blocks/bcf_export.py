@@ -34,8 +34,10 @@ from __future__ import annotations
 
 import uuid
 import zipfile
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable
 from xml.etree import ElementTree as ET
 
@@ -223,7 +225,8 @@ def export_bcf(
     out_path = Path(out_path)
     exportable = [f for f in findings if f.kind in _EXPORTABLE_KINDS]
 
-    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
+    # "x": a file that is there is never written over.
+    with zipfile.ZipFile(out_path, "x", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("bcf.version", _build_version_xml())
         for finding in exportable:
             issue_guid = str(uuid.uuid4())
@@ -267,6 +270,8 @@ def validate_bcf_zip(path: str | Path) -> None:
             if f"{folder}/markup.bcf" not in names:
                 raise ValueError(f"invalid BCF archive: {folder} is missing markup.bcf")
 
+from app.core.own_answer import own_answer
+from app.core.product_folder import path_of
 from app.core.universal_base import UniversalBlock
 
 
@@ -275,6 +280,20 @@ from app.core.universal_base import UniversalBlock
 # --------------------------------------------------------------------------
 
 _BLOCK_ID = "bcf_export"
+
+
+def _findings(given: Any) -> list[Any]:
+    """The findings, as the engine's records or as the JSON objects they become on their way here."""
+    if not isinstance(given, (list, tuple)):
+        raise ValueError("findings must be a list")
+    out = [SimpleNamespace(**f) if isinstance(f, dict) else f for f in given]
+    for i, f in enumerate(out):
+        lacks = [n for n in ("kind", "element_a", "element_b", "method") if not getattr(f, n, None)]
+        if getattr(f, "kind", None) == "clearance":
+            lacks += [n for n in ("distance_m", "required_clearance_m") if getattr(f, n, None) is None]
+        if lacks:
+            raise ValueError(f"finding {i} has no {', '.join(lacks)}")
+    return out
 
 
 def _envelope(status, result=None, error=None, detail=None):
@@ -292,7 +311,11 @@ class BcfExportBlock(UniversalBlock):
 
     name = "bcf_export"
     version = "1.0.0"
-    description = "Exports findings to a BCF 2.1 zip (markup XML + viewpoints when provided) and validates a produced zip."
+    description = (
+        "Exports clash and clearance findings to a new BCF 2.1 zip (markup XML + viewpoints) and validates a produced zip. "
+        "It never writes over a file, and opens a path that came in the input only under the folder the product names "
+        "(folder beside the input, or DATA_DIR). Clear and unjudged findings are not issues: the answer counts them."
+    )
     layer = 3
     tags = ['mep', 'construction', 'coordination', 'bcf']
     requires = []
@@ -321,8 +344,9 @@ class BcfExportBlock(UniversalBlock):
 
     async def process(self, input_data, params=None):
         """Dispatch to the module function for the requested action."""
-        params = params or {}
-        payload = input_data if isinstance(input_data, dict) else {}
+        beside = {k: v for k, v in (params or {}).items() if v is not None}
+        inside = input_data if isinstance(input_data, dict) else {}
+        payload = {**inside, **beside}
         action = str(payload.get("action", "export")).lower()
         spec = self._ACTIONS.get(action)
         if spec is None:
@@ -334,8 +358,24 @@ class BcfExportBlock(UniversalBlock):
         fn_name, arg_names = spec
         fn = globals()[fn_name]
         try:
-            kwargs = {k: payload[k] for k in arg_names if k in payload}
-            result = fn(**kwargs)
+            missing = [k for k in arg_names[: 3 if action == "export" else 1] if payload.get(k) is None]
+            if missing:
+                raise TypeError(f"{', '.join(missing)} not given")
+            kwargs = {k: payload[k] for k in arg_names if payload.get(k) is not None}
+            path = path_of(self, arg_names[1] if action == "export" else "path", inside, beside)
+            if action == "validate":
+                fn(path)
+                return _envelope("ok", {"valid": True, "path": str(path)})
+            findings = _findings(kwargs["findings"])
+            kinds = Counter(f.kind for f in findings)
+            issues = sum(kinds[k] for k in _EXPORTABLE_KINDS)
+            if not issues:
+                return _envelope("error", error="no clash or clearance finding was given: no file was written", detail={"findings": dict(kinds)})
+            if path.exists():
+                return _envelope("error", error=f"{path.name} is there already and is not written over: name a new file")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fn(**{**kwargs, "findings": findings, "out_path": path})
+            result = {"path": str(path), "issues": issues, "not_exported": {k: n for k, n in kinds.items() if k not in _EXPORTABLE_KINDS}}
         except TypeError as exc:
             return _envelope(
                 "error",
@@ -350,4 +390,4 @@ class BcfExportBlock(UniversalBlock):
 
     async def execute(self, input_data, params=None):
         """Return the standardized ok/error envelope unchanged."""
-        return await self.process(input_data, params)
+        return await own_answer(self, input_data, params)
