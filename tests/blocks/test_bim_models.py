@@ -1,4 +1,4 @@
-"""bim_extractor, bim and the container's clash check, on models made here (each figure worked out beside it) and the two samples."""
+"""bim_extractor and bim, on models made here (each figure worked out beside it) and the two samples."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from tests.blocks.as_the_program import by_the_program
 from app.blocks.bim import BIMBlock
 from app.blocks.bim_extractor import BIMExtractorBlock
 from app.blocks.drawing_qto import DrawingQTOBlock
-from app.containers.construction import ConstructionContainer
 
 ifcopenshell = pytest.importorskip("ifcopenshell")
 pytest.importorskip("ifcopenshell.geom")
@@ -38,12 +37,6 @@ def bim(action, **data):
     out = asyncio.run(block.process(by_the_program(data), {"action": action}))
     json.dumps(out)
     return out
-
-
-def container():
-    made = ConstructionContainer()
-    made.wire("bim_extractor", BIMExtractorBlock())
-    return made
 
 
 class Model:
@@ -186,26 +179,12 @@ def test_two_elements_of_one_name_are_no_clash(tmp_path):
     assert report["clash_count"] == 0 and report["detection_method"] == "aabb_intersection"
 
 
-def test_a_model_that_could_not_be_compared_is_not_called_free_of_clashes(tmp_path, monkeypatch):
+def test_a_model_that_could_not_be_compared_is_not_called_free_of_clashes(tmp_path):
     m = Model()
     for name in ("A", "B"):
         api.run("root.create_entity", m.file, ifc_class="IfcWall", name=name)
-    path = m.save(tmp_path / "shapeless.ifc")
-    report = extract(path)["clash_report"]
+    report = extract(m.save(tmp_path / "shapeless.ifc"))["clash_report"]
     assert report["status"] == "not checked" and "nothing could be compared" in report["reason"] and "clash_count" not in report
-    out = asyncio.run(container().bim_clash_detection({"file_path": str(path)}, {}))
-    assert out["status"] == "error" and "not checked for clashes" in out["error"]
-
-
-def test_the_container_reports_the_clash_with_both_sides(crossing):
-    out = asyncio.run(container().bim_clash_detection({"file_path": str(crossing)}, {}))
-    assert out["clash_summary"]["total_clashes"] == 1 and out["clash_summary"]["detection_method"] == "aabb_intersection"
-    clash = out["clashes"][0]
-    assert clash["involved_disciplines"] == ["beams", "columns"] and "BEAM" in clash["description"] and "300.0 mm" in clash["description"]
-    again = asyncio.run(container().bim_clash_detection({"file_path": str(crossing)}, {}))
-    assert again["clashes"][0]["clash_id"] == clash["clash_id"]
-    rows = asyncio.run(container()._query_bim_location(str(crossing), "L1"))
-    assert {r["name"] for r in rows} == {"COL", "BEAM"}
 
 
 # ---------- the bim block ----------

@@ -16,16 +16,10 @@ Construction domain (Category D) is **out of scope** for bulk platform sync:
 
 SKIP rationale for construction files
 ------------------------------------
-``app/containers/construction.py``
-  - Not in ``app/blocks/``; this script never copies it.
-  - CB copy is 8,019 LOC (Fork/bundle: 7,329). CB adds ``_safe_float`` audit
-    fixes (~690 LOC). Overwriting from Fork would drop those fixes.
-  - Canonical Fork source lives in the kit bundle after ``publish_construction_kit``.
-
 ``app/blocks/construction_v2.py`` (and other kit blocks)
   - Listed in SKIP_BLOCKS — synced only via kit publish + install.
   - CB app copy (497 LOC) is a slim local stub; Fork/bundle (520 LOC) imports
-    ``ConstructionKnowledge`` and ``construction_types``.
+    ``ConstructionKnowledge``.
   - Blind overwrite would change imports and break virgin boot unless knowledge
     modules are also installed.
 
@@ -54,12 +48,10 @@ SKIP_BLOCKS: frozenset[str] = frozenset(
     {
         # Core construction domain
         "construction_v2",
-        "boq_processor",
         "spec_analyzer",
         "sympy_reasoning",
         "drawing_qto",
         "primavera_parser",
-        "smart_orchestrator",
         "bim",
         "bim_extractor",
         "learning_engine",
@@ -68,7 +60,6 @@ SKIP_BLOCKS: frozenset[str] = frozenset(
         "formula_executor",
         "formula_executor_v2",
         "project_reasoner",
-        "_procedure_routing",
         # CB-only / review-before-overwrite (doc Category D notes)
         "llm_enhancer",
         "historical_benchmark",
@@ -96,7 +87,6 @@ COPY_BLOCKS: tuple[str, ...] = (
 
 # Documented out-of-scope paths (never touched by this script).
 SKIP_PATHS_NOTE: tuple[str, ...] = (
-    "app/containers/construction.py",
     "block_store/kits/construction/bundle/",
 )
 

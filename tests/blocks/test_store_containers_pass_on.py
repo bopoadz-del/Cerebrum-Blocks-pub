@@ -126,7 +126,7 @@ def test_an_action_of_the_container_is_not_handed_on_as_the_blocks_own():
 
 
 def test_the_files_a_container_is_asked_for_without_one_are_no_success():
-    for action in ("bim_extract", "primavera_parse", "drawing_qto", "boq_process", "recommend"):
+    for action in ("bim_extract", "primavera_parse", "drawing_qto", "recommend"):
         assert _ask(LibrariesContainer, {"action": action})["status"] == "error", action
 
 

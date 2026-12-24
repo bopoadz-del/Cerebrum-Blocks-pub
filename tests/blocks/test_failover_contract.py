@@ -4,6 +4,7 @@ refusals are error envelopes."""
 
 import asyncio
 import sys
+import time
 
 import pytest
 
@@ -20,10 +21,10 @@ def _exec(block, input_data=None, **params):
 
 
 def test_fails_over_to_the_next_sibling_block():
-    env = _exec(FailoverBlock(), {"chain": ["config", "skills"], "payload": {"action": "list"}})
+    env = _exec(FailoverBlock(), {"chain": ["config", "queue"], "payload": {"action": "list"}})
     assert env["status"] == "success", env
     res = env["result"]
-    assert res["used"] == "skills"
+    assert res["used"] == "queue"
     assert res["failed_over"] is True
     assert [a["outcome"] for a in res["attempts"]] == ["failed", "success"]
     assert "Unknown action" in res["attempts"][0]["error"]
@@ -32,21 +33,21 @@ def test_fails_over_to_the_next_sibling_block():
 
 
 def test_primary_answers_when_healthy():
-    env = _exec(FailoverBlock(), {"block": "skills", "chain": ["config"], "payload": {"action": "list"}})
+    env = _exec(FailoverBlock(), {"block": "queue", "chain": ["config"], "payload": {"action": "list"}})
     assert env["status"] == "success"
-    assert env["result"]["used"] == "skills"
-    assert env["result"]["chain"] == ["skills", "config"]
+    assert env["result"]["used"] == "queue"
+    assert env["result"]["chain"] == ["queue", "config"]
     assert env["result"]["failed_over"] is False
 
 
 def test_unknown_block_in_chain_is_skipped_as_unavailable():
-    env = _exec(FailoverBlock(), {"chain": ["no_such_block_xyz", "skills"], "payload": {"action": "list"}})
+    env = _exec(FailoverBlock(), {"chain": ["no_such_block_xyz", "queue"], "payload": {"action": "list"}})
     assert env["status"] == "success"
     assert env["result"]["attempts"][0]["outcome"] == "unavailable"
 
 
 def test_exhausted_chain_is_an_error():
-    env = _exec(FailoverBlock(), {"chain": ["config", "vector"], "payload": {"action": "nope"}})
+    env = _exec(FailoverBlock(), {"chain": ["config", "storage"], "payload": {"action": "nope"}})
     assert env["status"] == "error"
     assert env["result"]["error"] == "failover_exhausted"
     assert len(env["result"]["attempts"]) == 2
@@ -55,9 +56,9 @@ def test_exhausted_chain_is_an_error():
 def test_circuit_opens_after_threshold_and_is_skipped():
     block = FailoverBlock()
     for _ in range(2):
-        _exec(block, {"chain": ["config", "skills"], "payload": {"action": "list"}},
+        _exec(block, {"chain": ["config", "queue"], "payload": {"action": "list"}},
               circuit_breaker_threshold=2)
-    env = _exec(block, {"chain": ["config", "skills"], "payload": {"action": "list"}},
+    env = _exec(block, {"chain": ["config", "queue"], "payload": {"action": "list"}},
                 circuit_breaker_threshold=2)
     first = env["result"]["attempts"][0]
     assert first["option"] == "config" and first["outcome"] == "skipped"
@@ -67,9 +68,10 @@ def test_circuit_opens_after_threshold_and_is_skipped():
 
 def test_circuit_recovers_after_recovery_timeout():
     block = FailoverBlock()
-    _exec(block, {"chain": ["config", "skills"], "payload": {"action": "list"}},
+    _exec(block, {"chain": ["config", "queue"], "payload": {"action": "list"}},
           circuit_breaker_threshold=1, recovery_timeout=0)
-    env = _exec(block, {"chain": ["config", "skills"], "payload": {"action": "list"}},
+    time.sleep(0.05)  # a clock that ticks every 16 ms shows no time gone otherwise
+    env = _exec(block, {"chain": ["config", "queue"], "payload": {"action": "list"}},
                 circuit_breaker_threshold=1, recovery_timeout=0)
     assert env["result"]["attempts"][0]["outcome"] == "failed"  # tried again
 
@@ -93,10 +95,10 @@ def test_registered_python_executors_still_work():
 
 
 @pytest.mark.parametrize("payload", [
-    "skills", 5, [1], {"block": 7}, {"block": ""}, {"block": "nothing_registered"},
-    {}, {"chain": []}, {"chain": "skills"}, {"chain": ["skills", 3]},
-    {"chain": ["skills"], "timeout_ms": -1}, {"chain": ["failover"]},
-    {"chain": ["skills"], "params": "x"},
+    "queue", 5, [1], {"block": 7}, {"block": ""}, {"block": "nothing_registered"},
+    {}, {"chain": []}, {"chain": "queue"}, {"chain": ["queue", 3]},
+    {"chain": ["queue"], "timeout_ms": -1}, {"chain": ["failover"]},
+    {"chain": ["queue"], "params": "x"},
 ])
 def test_refusals(payload):
     env = _exec(FailoverBlock(), payload)
@@ -133,12 +135,12 @@ def test_manifest_declares_the_payload_fields_the_code_reads():
 
 
 def test_primary_alone_runs_without_a_chain():
-    env = _exec(FailoverBlock(), {"block": "skills", "payload": {"action": "list"}})
+    env = _exec(FailoverBlock(), {"block": "queue", "payload": {"action": "list"}})
     assert env["status"] == "success", env
     res = env["result"]
-    assert res["used"] == "skills" and res["chain"] == ["skills"]
+    assert res["used"] == "queue" and res["chain"] == ["queue"]
     assert res["fallbacks"] == [] and res["failed_over"] is False
-    assert res["result"]["deliverables"]
+    assert "jobs" in res["result"]
 
 
 def test_primary_alone_that_fails_is_an_error_not_a_success():
@@ -154,10 +156,10 @@ def test_store_adapter_with_only_declared_fields(monkeypatch):
         "failover_adapter", ROOT / "block_registry" / "failover" / "block.py")
     adapter = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(adapter)
-    out = adapter.run(input={"block": "skills", "payload": {"action": "list"}})
-    assert out["used"] == "skills"
-    out = adapter.run(block="config", chain=["skills"], payload={"action": "list"})
-    assert out["used"] == "skills" and out["failed_over"] is True
+    out = adapter.run(input={"block": "queue", "payload": {"action": "list"}})
+    assert out["used"] == "queue"
+    out = adapter.run(block="config", chain=["queue"], payload={"action": "list"})
+    assert out["used"] == "queue" and out["failed_over"] is True
 
 
 def test_no_hollow_legacy_initialize():

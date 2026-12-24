@@ -179,7 +179,7 @@ def test_resolve_block_standalone_still_applies_the_tier_gate(standalone):
     try:
         with pytest.raises(Exception):
             _Echo().resolve_block("storage")  # restricted primitive
-        assert _Echo().resolve_block("skills") is not None
+        assert _Echo().resolve_block("translate") is not None
     finally:
         security._current_auth.reset(t2)
         security._in_request.reset(t1)
@@ -188,8 +188,8 @@ def test_resolve_block_standalone_still_applies_the_tier_gate(standalone):
 def test_resolve_block_inside_server_uses_server_instances():
     import app.dependencies as deps
 
-    inst = _Echo().resolve_block("skills")
-    assert inst is deps.get_block_instance("skills")
+    inst = _Echo().resolve_block("translate")
+    assert inst is deps.get_block_instance("translate")
     assert _Echo().resolve_block("no_such_block_anywhere") is None
 
 

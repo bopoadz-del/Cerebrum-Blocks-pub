@@ -32,7 +32,6 @@ CALLS = {
     "code": ({"operation": "analyze", "code": "a = 1\n"}, '"valid": true'),
     "connector_messaging": ({"action": "health"}, '"provider_supported": true'),
     "connector_sheet_write": ({"action": "health"}, '"provider_supported": true'),
-    "construction": ({"action": "health_check"}, '"total_actions"'),
     "construction_v2": ({"text": "Pour 30 m3 of concrete."}, '"value": 30'),
     "cpm_engine": ({"action": "compute", "activities": ACTIVITIES}, '"project_duration": 5'),
     "database": ({"action": "query", "sql": "select 1 as a"}, '"rows": [{"a": 1}]'),
@@ -97,7 +96,7 @@ def test_one_action_of_every_block_goes_through_the_real_route(api, block):
 
 
 @pytest.mark.parametrize("switched_on", [True, False], ids=["in the Store", "by its adapter"])
-@pytest.mark.parametrize("block", sorted(set(CALLS) - {"construction", "kernel_harness", "audit", "audit_chain", "multi_tenant_rbac", "migration", "historical_benchmark"}))
+@pytest.mark.parametrize("block", sorted(set(CALLS) - {"kernel_harness", "audit", "audit_chain", "multi_tenant_rbac", "migration", "historical_benchmark"}))
 def test_what_stands_in_params_counts_as_what_stands_in_input(api, block, switched_on, monkeypatch):
     """primavera answered "the action is None" to an action in params. The blocks left out take their place or their person from
     the product alone, and have their own tests."""

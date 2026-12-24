@@ -54,39 +54,13 @@ async def test_blocks_list():
                     
                     # Check for domain containers
                     blocks = [b['name'] for b in data.get('blocks', [])]
-                    key_blocks = ['construction', 'finance', 'security', 'ai_core']
+                    key_blocks = ['finance', 'security', 'ai_core']
                     for block in key_blocks:
                         log("blocks", f"has_{block}", block in blocks)
                 else:
                     log("blocks", "status", False, f"HTTP {resp.status}")
         except Exception as e:
             log("blocks", "connect", False, str(e))
-
-@pytest.mark.skip(reason="Live Render API — construction optional on virgin CB deployments")
-@pytest.mark.asyncio
-async def test_execute_construction():
-    """Test construction block execution"""
-    print("\n🏗️ Testing /execute (construction)...")
-    
-    async with aiohttp.ClientSession() as session:
-        try:
-            payload = {
-                "block": "construction",
-                "input": {},
-                "params": {"action": "extract_measurements"}
-            }
-            async with session.post(f"{BASE_URL}/execute", json=payload) as resp:
-                if resp.status == 200:
-                    data = await resp.json()
-                    if data.get("status") == "success":
-                        log("execute", "construction", True)
-                    else:
-                        log("execute", "construction", False, data.get("error"))
-                else:
-                    text = await resp.text()
-                    log("execute", "construction", False, f"HTTP {resp.status}: {text[:100]}")
-        except Exception as e:
-            log("execute", "construction", False, str(e))
 
 @pytest.mark.asyncio
 async def test_execute_security():
@@ -175,7 +149,6 @@ async def run():
     
     await test_health()
     await test_blocks_list()
-    await test_execute_construction()
     await test_execute_security()
     await test_execute_ai_core()
     await test_chain_execution()

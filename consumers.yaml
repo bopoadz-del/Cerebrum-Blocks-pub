@@ -11,9 +11,7 @@ consumers:
       - shared_generics
       - pdf
       - ocr
-      - document_engine
-      - construction
-    notes: "Construction reference platform / production Fork"
+    notes: "Construction reference platform / production Fork. Carries its own document_engine and construction container, which the Store no longer holds"
 
   - product: FinanceOps
     repo: bopoadz-del/FinanceOps

@@ -23,7 +23,6 @@ _GENERIC_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "marker": ("app.blocks.marker", "MarkerBlock"),
     "ocr": ("app.blocks.ocr", "OCRBlock"),
     "image": ("app.blocks.image", "ImageBlock"),
-    "document_engine": ("app.blocks.document_engine", "DocumentEngineBlock"),
     "chat": ("app.blocks.chat", "ChatBlock"),
     "translate": ("app.blocks.translate", "TranslateBlock"),
     "voice": ("app.blocks.voice", "VoiceBlock"),
@@ -40,7 +39,6 @@ _GENERIC_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "validation_pipeline": ("app.blocks.validation", "ValidationBlock"),
     "async_processor": ("app.blocks.async_processor", "AsyncProcessorBlock"),
     "video_metadata_ingest": ("app.blocks.video_metadata_ingest", "VideoMetadataIngestBlock"),
-    "video_anomaly_trigger": ("app.blocks.video_anomaly_trigger", "VideoAnomalyTriggerBlock"),
     "workbench": ("app.blocks.workbench", "WorkbenchBlock"),
 }
 
@@ -86,17 +84,13 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "documentation": ("app.blocks.documentation", "DocumentationBlock"),
     "config": ("app.blocks.config", "ConfigBlock"),
     "database": ("app.blocks.database", "DatabaseBlock"),
-    "vector": ("app.blocks.vector", "VectorBlock"),
     "billing": ("app.blocks.billing", "BillingBlock"),
     "email": ("app.blocks.email", "EmailBlock"),
     "migration": ("app.blocks.migration", "MigrationBlock"),
     "event_bus": ("app.blocks.event_bus", "EventBusBlock"),
     "secrets": ("app.blocks.secrets", "SecretsBlock"),
-    "skills": ("app.blocks.skills", "SkillsBlock"),
     "library_container": ("app.blocks.library_container", "LibraryContainerBlock"),
     "video_metadata_ingest": ("app.blocks.video_metadata_ingest", "VideoMetadataIngestBlock"),
-    "video_anomaly_trigger": ("app.blocks.video_anomaly_trigger", "VideoAnomalyTriggerBlock"),
-    "medical_ehr_connector": ("app.blocks.medical_ehr_connector", "MedicalEHRConnectorBlock"),
     "construction_advisor": ("app.blocks.construction_advisor", "ConstructionAdvisorBlock"),
     "historical_benchmark": ("app.blocks.historical_benchmark", "HistoricalBenchmarkBlock"),
     # historical_benchmark's record keeps its samples in it: a server only finds a sibling that is listed here

@@ -27,10 +27,10 @@ def _exec(block, input_data=None, **params):
 
 
 def test_routes_to_a_sibling_block_standalone():
-    env = _exec(TrafficManagerBlock(), {"source": "t", "target": "skills", "payload": {"action": "list"}})
+    env = _exec(TrafficManagerBlock(), {"source": "t", "target": "queue", "payload": {"action": "list"}})
     assert env["status"] == "success", env
-    assert env["result"]["target"] == "skills"
-    assert env["result"]["result"]["status"] == "success"
+    assert env["result"]["target"] == "queue"
+    assert "jobs" in env["result"]["result"]
     assert env["result"]["governance"]["circuit"] == "closed"
 
 
@@ -50,9 +50,9 @@ def test_target_error_is_an_error_and_counts_toward_the_circuit():
 def test_open_circuit_fails_over_to_declared_fallbacks():
     block = TrafficManagerBlock(None, {"circuit_threshold": 1})
     _exec(block, {"target": "config", "payload": {"action": "nope"}})
-    env = _exec(block, {"target": "config", "fallbacks": ["skills"], "payload": {"action": "list"}})
+    env = _exec(block, {"target": "config", "fallbacks": ["queue"], "payload": {"action": "list"}})
     assert env["status"] == "success", env
-    assert env["result"]["served_by"] == "skills"
+    assert env["result"]["served_by"] == "queue"
     assert env["result"]["circuit"] == "open"
 
 
@@ -66,15 +66,15 @@ def test_reset_circuit():
 def test_quota_exceeded_is_an_error():
     block = TrafficManagerBlock()
     block.wire("rate_limiter", RateLimiterBlock(None, {"default_limit": 1, "burst_allowance": 0}))
-    assert _exec(block, {"source": "s", "target": "skills", "payload": {"action": "list"}})["status"] == "success"
-    env = _exec(block, {"source": "s", "target": "skills", "payload": {"action": "list"}})
+    assert _exec(block, {"source": "s", "target": "queue", "payload": {"action": "list"}})["status"] == "success"
+    env = _exec(block, {"source": "s", "target": "queue", "payload": {"action": "list"}})
     assert env["status"] == "error"
     assert env["result"]["error"] == "quota exceeded"
 
 
 def test_heavy_block_without_a_worker_runs_directly_and_says_so():
-    block = TrafficManagerBlock(None, {"heavy_blocks": ["skills"]})
-    env = _exec(block, {"target": "skills", "payload": {"action": "list"}})
+    block = TrafficManagerBlock(None, {"heavy_blocks": ["queue"]})
+    env = _exec(block, {"target": "queue", "payload": {"action": "list"}})
     assert env["status"] == "success"
     assert "bypassed" in env["result"]["governance"]["queue"]
 
@@ -83,9 +83,9 @@ def test_heavy_block_with_a_running_worker_is_queued_and_actually_runs():
     async def scenario():
         queue = QueueBlock(None, {"backend": "memory"})
         await queue._legacy_initialize()  # starts the worker
-        block = TrafficManagerBlock(None, {"heavy_blocks": ["skills"]})
+        block = TrafficManagerBlock(None, {"heavy_blocks": ["queue"]})
         block.wire("queue", queue)
-        env = await block.execute({"target": "skills", "payload": {"action": "list"}})
+        env = await block.execute({"target": "queue", "payload": {"action": "list"}})
         assert env["result"]["status"] == "queued", env
         job_id = env["result"]["job_id"]
         for _ in range(50):
@@ -100,9 +100,9 @@ def test_heavy_block_with_a_running_worker_is_queued_and_actually_runs():
 
 
 @pytest.mark.parametrize("payload,params", [
-    ("skills", {}), (3, {}), ({}, {}), ({"target": 5}, {}),
+    ("queue", {}), (3, {}), ({}, {}), ({"target": 5}, {}),
     ({"target": "no_such_block_xyz"}, {}), ({"target": "traffic_manager"}, {}),
-    ({"target": "skills", "fallbacks": "x"}, {}), ({}, {"operation": "explode"}),
+    ({"target": "queue", "fallbacks": "x"}, {}), ({}, {"operation": "explode"}),
     ({}, {"operation": "check_circuit"}), ({}, {"operation": "check_limit"}),
 ])
 def test_refusals(payload, params):
@@ -113,7 +113,7 @@ def test_refusals(payload, params):
 def test_policy_switches_are_not_caller_settable():
     block = TrafficManagerBlock()
     block.wire("rate_limiter", RateLimiterBlock(None, {"default_limit": 1, "burst_allowance": 0}))
-    _exec(block, {"source": "s", "target": "skills", "payload": {"action": "list"}})
-    env = _exec(block, {"source": "s", "target": "skills", "payload": {"action": "list"}},
+    _exec(block, {"source": "s", "target": "queue", "payload": {"action": "list"}})
+    env = _exec(block, {"source": "s", "target": "queue", "payload": {"action": "list"}},
                 rate_limit_enabled=False)
     assert env["status"] == "error"

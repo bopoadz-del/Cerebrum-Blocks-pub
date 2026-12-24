@@ -30,7 +30,7 @@ from app.core.universal_base import UniversalBlock, UniversalContainer
 
 REGISTRY_ROOT = Path(__file__).resolve().parent.parent / "block_registry"
 POC_BLOCKS = [
-    "chat", "pdf", "ocr", "construction", "web",
+    "chat", "pdf", "ocr", "web",
     "search", "image", "code", "memory", "auth",
 ]
 

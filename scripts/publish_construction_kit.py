@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish the construction container kit from The Fork into Cerebrum Block Store.
+"""Publish the construction kit from The Fork into Cerebrum Block Store.
 
 Usage:
     python scripts/publish_construction_kit.py

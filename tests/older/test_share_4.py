@@ -48,11 +48,11 @@ LEAVES_A_MARK = "from pathlib import Path\nPath({!r}).write_text('ran')"
     ("failover", {"chain": ["config"]}, {"chain": ["code"]}),
     ("failover", {}, {"chain": ["config", "sandbox"]}),
     ("failover", {}, {"block": "orchestrator"}),
-    ("failover", {"chain": ["config"]}, {"block": "skills"}),
+    ("failover", {"chain": ["config"]}, {"block": "queue"}),
     ("traffic_manager", {"target": "config"}, {"target": "code"}),
-    ("traffic_manager", {"target": "config"}, {"target_block": "skills"}),
+    ("traffic_manager", {"target": "config"}, {"target_block": "queue"}),
     ("traffic_manager", {}, {"target": "formula_executor"}),
-    ("traffic_manager", {"target": "config"}, {"fallbacks": ["skills"]}),
+    ("traffic_manager", {"target": "config"}, {"fallbacks": ["queue"]}),
     ("traffic_manager", {}, {"target": "config", "fallbacks": ["workflow"]}),
 ])
 def test_a_request_is_not_handed_to_a_block_that_runs_code_or_to_another_than_the_products(block, beside, inside, tmp_path, monkeypatch):
@@ -63,8 +63,8 @@ def test_a_request_is_not_handed_to_a_block_that_runs_code_or_to_another_than_th
 
 
 def test_the_products_own_chain_and_target_still_run():
-    assert run("failover", input={"payload": {"action": "list"}}, chain=["config", "skills"])["used"] == "skills"
-    assert run("traffic_manager", input={"payload": {"action": "list"}}, target="skills")["target"] == "skills"
+    assert run("failover", input={"payload": {"action": "list"}}, chain=["config", "queue"])["used"] == "queue"
+    assert run("traffic_manager", input={"payload": {"action": "list"}}, target="queue")["target"] == "queue"
 
 
 def test_each_block_that_runs_code_is_on_the_list():
@@ -84,7 +84,7 @@ def test_failures_in_a_row_are_known_to_the_next_call(block, beside, payload):
     for _ in range(5):
         refuses("failover_exhausted|failed", block, input={"payload": {"action": "nope"}}, **{beside: payload})
     if block == "failover":
-        answer = run(block, input={"payload": {"action": "list"}}, chain=["config", "skills"])
+        answer = run(block, input={"payload": {"action": "list"}}, chain=["config", "queue"])
         assert answer["attempts"][0]["reason"] == "circuit_open"
     else:
         assert run(block, input={}, operation="check_circuit", target="config")["open"] is True

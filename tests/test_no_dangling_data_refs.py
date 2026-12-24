@@ -4,7 +4,7 @@ Two scans over app/ and block_registry/ source:
 
 * module-relative paths built from ``Path(__file__)`` (``.parent`` /
   ``.parents[n]`` / ``.resolve()``) joined with string literals by ``/``;
-* repo-relative string literals (``"data/CEREBRUM_SKILL.md"``) whose first
+* repo-relative string literals (``"data/publishers.json"``) whose first
   segment is a top-level directory of this repository.
 
 Every resolved path ending .json/.jsonl/.yaml/.yml/.md/.csv must exist in
@@ -257,7 +257,6 @@ def test_steward_kit_readers_are_resolved_per_pack():
 def test_scan_finds_the_known_readers():
     refs = {r for _, _, r in iter_data_refs(ROOT)}
     assert "app/data/procedures/procedures_db.json" in refs
-    assert "data/CEREBRUM_SKILL.md" in refs
 
 
 def _mini_repo(tmp_path: Path, ref: str, create: bool) -> Path:
@@ -469,7 +468,7 @@ def _concrete(entry: str) -> str:
         ("data/x.db", True),  # runtime sqlite file
         ("data/x.db-wal", True),  # sqlite write-ahead log
         ("data/x.db-shm", True),  # sqlite shared-memory file
-        ("data/CEREBRUM_SKILL.md", False),  # a path the code reads: must stay tracked
+        ("data/publishers.json", False),  # a path the code reads: must stay tracked
     ],
 )
 def test_root_gitignore_on_concrete_runtime_and_source_paths(path, ignored):

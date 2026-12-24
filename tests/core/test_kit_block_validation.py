@@ -64,7 +64,6 @@ def test_kit_block_with_invalid_permissions_is_excluded(tmp_path: Path, monkeypa
 @pytest.mark.parametrize(
     "block_name",
     [
-        "construction",
         "construction_advisor",
         "formula_executor_v2",
         "project_reasoner",

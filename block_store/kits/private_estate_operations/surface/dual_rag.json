@@ -14,7 +14,7 @@
   "layers": {
     "1": {
       "blocks": [
-        "document_engine",
+        "pdf",
         "knowledge",
         "vector_search",
         "database"
@@ -28,7 +28,7 @@
     },
     "2": {
       "blocks": [
-        "document_engine",
+        "pdf",
         "knowledge",
         "vector_search",
         "database"

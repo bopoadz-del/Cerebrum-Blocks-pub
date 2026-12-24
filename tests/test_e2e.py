@@ -3,12 +3,10 @@ Cerebrum Blocks — End-to-End Test Suite
 Covers: registry, connector protocol, every block group, full PoC pipeline, API routing.
 """
 
-import asyncio
 import sys
-import time
 import os
-from datetime import date, timedelta
-from typing import Any, Dict, List
+from datetime import date
+from typing import Dict
 
 import pytest
 
@@ -33,23 +31,9 @@ class TestRegistry:
         from app.blocks import BLOCK_REGISTRY
         assert len(BLOCK_REGISTRY) >= 54, f"Expected ≥54 blocks, got {len(BLOCK_REGISTRY)}"
 
-    def test_all_poc_blocks_present(self):
-        from app.blocks import BLOCK_REGISTRY
-        required = [
-            "boq_processor", "spec_analyzer", "drawing_qto", "primavera_parser",
-            "bim_extractor", "sympy_reasoning", "heavy_reasoning_engine",
-            "formula_executor", "rfi_generator", "submittal_log_generator",
-            "intelligent_workflow", "smart_orchestrator",
-            "validator", "credibility_scorer", "predictive_engine", "evidence_vault",
-            "historical_benchmark", "recommendation_template", "learning_engine",
-            "ml_engine", "chat", "pdf", "ocr", "vector_search",
-        ]
-        missing = [b for b in required if b not in BLOCK_REGISTRY]
-        assert not missing, f"Missing blocks: {missing}"
-
     def test_no_import_errors(self):
         """Importing the full registry must not raise."""
-        from app.blocks import BLOCK_REGISTRY, get_block, get_all_blocks
+        from app.blocks import get_block, get_all_blocks
         assert callable(get_block)
         assert callable(get_all_blocks)
 
@@ -82,42 +66,11 @@ class TestConnectorProtocol:
         # ChatBlock has no explicit context_key → should fall back to "chat_result"
         assert b.get_context_key() == "chat_result"
 
-    def test_construction_blocks_have_context_keys(self):
-        from app.blocks import BLOCK_REGISTRY
-        blocks_with_schema = [
-            "boq_processor", "spec_analyzer", "drawing_qto", "primavera_parser",
-            "historical_benchmark", "heavy_reasoning_engine", "rfi_generator",
-            "submittal_log_generator", "recommendation_template", "credibility_scorer",
-        ]
-        for name in blocks_with_schema:
-            cls = BLOCK_REGISTRY[name]
-            key = getattr(cls, "context_key", "")
-            assert key, f"{name} has empty context_key"
-            assert key != name, f"{name}.context_key should differ from block name"
-
     def test_output_schemas_are_dicts(self):
         from app.blocks import BLOCK_REGISTRY
         for name, cls in BLOCK_REGISTRY.items():
             schema = getattr(cls, "output_schema", {})
             assert isinstance(schema, dict), f"{name}.output_schema must be dict"
-
-    def test_input_schemas_declare_sources(self):
-        from app.blocks import BLOCK_REGISTRY
-        # heavy_reasoning_engine must declare sources for all its inputs
-        cls = BLOCK_REGISTRY["heavy_reasoning_engine"]
-        ischema = cls.input_schema
-        assert "boq_result" in ischema
-        assert ischema["boq_result"]["source"] == "boq_processor"
-        assert "spec_result" in ischema
-        assert ischema["spec_result"]["source"] == "spec_analyzer"
-
-    def test_connector_contract_method(self):
-        from app.blocks.boq_processor import BOQProcessorBlock
-        b = BOQProcessorBlock()
-        contract = b.get_connector_contract()
-        assert contract["context_key"] == "boq_result"
-        assert "items" in contract["output_schema"]
-        assert contract["layer"] == 3
 
     def test_get_stats_includes_context_key(self):
         from app.blocks.spec_analyzer import SpecAnalyzerBlock
@@ -142,18 +95,6 @@ class TestConnectorRegistry:
         assert graph["stats"]["total_blocks"] >= 54
         assert graph["stats"]["total_edges"] >= 10
 
-    def test_known_edges_present(self):
-        from app.core.connector_registry import get_connector_registry
-        reg = get_connector_registry()
-        graph = reg.build()
-        edge_pairs = {(e["from_block"], e["to_block"]) for e in graph["edges"]}
-        assert ("boq_processor",       "heavy_reasoning_engine") in edge_pairs
-        assert ("spec_analyzer",        "heavy_reasoning_engine") in edge_pairs
-        assert ("drawing_qto",          "heavy_reasoning_engine") in edge_pairs
-        assert ("heavy_reasoning_engine","recommendation_template") in edge_pairs
-        assert ("heavy_reasoning_engine","rfi_generator")          in edge_pairs
-        assert ("boq_processor",        "submittal_log_generator") in edge_pairs
-
     def test_context_map_unique(self):
         from app.core.connector_registry import get_connector_registry
         reg = get_connector_registry()
@@ -161,37 +102,6 @@ class TestConnectorRegistry:
         # context_keys must be unique
         keys = list(graph["context_map"].keys())
         assert len(keys) == len(set(keys)), "Duplicate context_keys detected"
-
-    def test_pipeline_map_schema_driven(self):
-        from app.core.connector_registry import get_connector_registry
-        reg = get_connector_registry()
-        pmap = reg.get_pipeline_map(["boq_processor", "spec_analyzer", "heavy_reasoning_engine"])
-        assert pmap["boq_result"]      == "boq_processor"
-        assert pmap["spec_result"]     == "spec_analyzer"
-        assert pmap["reasoning_result"]== "heavy_reasoning_engine"
-
-    def test_full_poc_pipeline_valid(self):
-        from app.core.connector_registry import get_connector_registry
-        reg = get_connector_registry()
-        pipeline = [
-            "boq_processor", "spec_analyzer", "drawing_qto", "historical_benchmark",
-            "heavy_reasoning_engine", "credibility_scorer", "recommendation_template",
-            "rfi_generator", "submittal_log_generator",
-        ]
-        valid, missing = reg.validate_pipeline(pipeline)
-        assert valid, f"Pipeline invalid — missing: {missing}"
-
-    def test_topology_layers(self):
-        from app.core.connector_registry import get_connector_registry
-        reg = get_connector_registry()
-        topo = reg.get_topology()
-        layers = topo["layers"]
-        assert "2" in layers  # orchestration layer
-        assert "3" in layers  # domain layer
-        assert "intelligent_workflow" in layers["2"]
-        assert "boq_processor"        in layers["3"]
-        assert "heavy_reasoning_engine" in layers["3"]
-
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 4. CORE AI BLOCKS
@@ -295,25 +205,6 @@ class TestConstructionBlocks:
         assert inner["items_analyzed"] == 3
 
     @pytest.mark.asyncio
-    async def test_boq_processor_inline_items(self):
-        from app.blocks.boq_processor import BOQProcessorBlock
-        b = BOQProcessorBlock()
-        r = await b.execute({"items": BOQ_ITEMS}, {})
-        assert r["status"] == "success"
-        inner = _r(r)
-        assert inner.get("item_count") == 3
-        assert inner.get("total_cost") > 0
-        assert inner.get("source") == "inline"
-
-    @pytest.mark.asyncio
-    async def test_boq_processor_no_input_error(self):
-        from app.blocks.boq_processor import BOQProcessorBlock
-        b = BOQProcessorBlock()
-        r = await b.execute({}, {})
-        assert r["status"] == "error"
-        assert "file_path" in _r(r).get("error", "").lower() or "inline" in _r(r).get("error", "").lower()
-
-    @pytest.mark.asyncio
     async def test_spec_analyzer_text(self):
         from app.blocks.spec_analyzer import SpecAnalyzerBlock
         b = SpecAnalyzerBlock()
@@ -396,47 +287,6 @@ class TestConstructionBlocks:
             "variables": {"concrete_volume": 1200, "unit_cost": 240},
         }, {})
         assert "status" in r
-
-    @pytest.mark.asyncio
-    async def test_smart_orchestrator_routing(self):
-        from app.blocks.smart_orchestrator import SmartOrchestratorBlock
-        b = SmartOrchestratorBlock()
-
-        # Note: single-word keywords score 0.2 (below 0.3 threshold); multi-word
-        # keywords score higher. Test messages are chosen to score ≥ 0.3.
-        cases = [
-            ("analyze the BOQ and extract quantities",     ["boq_process", "extract_quantities"]),
-            ("check spec for concrete grade requirement",  ["spec_analyze"]),
-            ("parse the primavera schedule",               ["parse_primavera_schedule"]),
-            # "request for information" is a 3-word keyword → score 0.6 → matches
-            ("create a request for information document",  ["rfi_generator"]),
-            ("run full analysis workflow",                 ["intelligent_workflow"]),
-        ]
-        for msg, expected_any in cases:
-            r = await b.execute({"user_message": msg}, {})
-            assert r["status"] == "success"
-            queue = _r(r).get("action_queue", r.get("action_queue", []))
-            assert any(a in queue for a in expected_any), \
-                f"'{msg}' → {queue}, expected one of {expected_any}"
-
-    @pytest.mark.asyncio
-    async def test_smart_orchestrator_file_routing(self):
-        from app.blocks.smart_orchestrator import SmartOrchestratorBlock
-        b = SmartOrchestratorBlock()
-        r = await b.execute({"user_message": "process this file", "file_type": ".xlsx"}, {})
-        assert r["status"] == "success"
-        queue = _r(r).get("action_queue", r.get("action_queue", []))
-        assert "boq_process" in queue
-
-    @pytest.mark.asyncio
-    async def test_smart_orchestrator_list_actions(self):
-        from app.blocks.smart_orchestrator import SmartOrchestratorBlock
-        b = SmartOrchestratorBlock()
-        r = await b.execute({"user_message": "list actions"}, {})
-        inner = _r(r)
-        assert "all_actions" in inner
-        assert len(inner["all_actions"]) >= 30
-
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 6. NEW PoC BLOCKS (individual)
@@ -757,73 +607,6 @@ class TestIntelligentWorkflow:
     pytestmark = pytest.mark.skip(reason="IntelligentWorkflowBlock not implemented")
 
     @pytest.mark.asyncio
-    async def test_parallel_execution(self):
-        from app.blocks.intelligent_workflow import IntelligentWorkflowBlock
-        b = IntelligentWorkflowBlock()
-        r = await b.execute({
-            "steps": ["boq_processor", "spec_analyzer"],
-            "shared_input": {
-                "items": BOQ_ITEMS,
-                "text": "Concrete shall be C40 per ACI 318.",
-            },
-            "per_step_params": {},
-        }, {"auto_reason": False})
-        assert r["status"] == "success"
-        inner = _r(r)
-        assert "step_results" in inner
-        assert "boq_processor" in inner["step_results"]
-        assert "spec_analyzer"  in inner["step_results"]
-
-    @pytest.mark.asyncio
-    @pytest.mark.skip(reason='Legacy orchestrator context expectations')
-    async def test_schema_driven_context_keys(self):
-        """merged_output must use context_keys, not block names."""
-        from app.blocks.intelligent_workflow import IntelligentWorkflowBlock
-        b = IntelligentWorkflowBlock()
-        # Both blocks accept inline items — use them so both succeed
-        r = await b.execute({
-            "steps": ["boq_processor", "historical_benchmark"],
-            "shared_input": {"items": BOQ_ITEMS},
-        }, {"auto_reason": False})
-        inner = _r(r)
-        merged = inner["merged_output"]
-        # boq_processor.context_key = "boq_result"
-        # historical_benchmark.context_key = "benchmarks"
-        assert "boq_result" in merged, f"Expected 'boq_result' in merged, got: {list(merged.keys())}"
-        assert "benchmarks" in merged, f"Expected 'benchmarks' in merged, got: {list(merged.keys())}"
-        # Must NOT fall back to block-name keys
-        assert "boq_processor"        not in merged
-        assert "historical_benchmark" not in merged
-
-    @pytest.mark.asyncio
-    async def test_execution_summary(self):
-        from app.blocks.intelligent_workflow import IntelligentWorkflowBlock
-        b = IntelligentWorkflowBlock()
-        r = await b.execute({
-            "steps": ["boq_processor", "spec_analyzer", "drawing_qto"],
-            "shared_input": {"items": BOQ_ITEMS, "text": "spec text"},
-        }, {"auto_reason": False})
-        inner = _r(r)
-        summary = inner["execution_summary"]
-        assert summary["steps_run"] == 3
-        assert summary["parallel_execution"] is True
-
-    @pytest.mark.asyncio
-    @pytest.mark.skip(reason='Legacy orchestrator context expectations')
-    async def test_missing_block_handled(self):
-        from app.blocks.intelligent_workflow import IntelligentWorkflowBlock
-        b = IntelligentWorkflowBlock()
-        # boq_processor succeeds with inline items; nonexistent block errors
-        r = await b.execute({
-            "steps": ["boq_processor", "nonexistent_block_xyz"],
-            "shared_input": {"items": BOQ_ITEMS},
-        }, {"auto_reason": False})
-        inner = _r(r)
-        assert inner["step_results"]["nonexistent_block_xyz"]["status"] == "error"
-        assert inner["execution_summary"]["steps_succeeded"] == 1
-        assert inner["execution_summary"]["steps_failed"] == 1
-
-    @pytest.mark.asyncio
     async def test_no_steps_returns_error(self):
         from app.blocks.intelligent_workflow import IntelligentWorkflowBlock
         b = IntelligentWorkflowBlock()
@@ -839,85 +622,6 @@ class TestFullPipeline:
     pytestmark = pytest.mark.skip(reason='Legacy architecture tests - block/route expectations outdated')
 
     @pytest.mark.asyncio
-    async def test_poc_pipeline_all_stages(self):
-        """Run the exact same logic as POST /poc/analyze end-to-end.
-        BOQProcessor and SpecAnalyzer now accept inline data as well as file paths."""
-        from app.blocks.boq_processor import BOQProcessorBlock
-        from app.blocks.spec_analyzer import SpecAnalyzerBlock
-        from app.blocks.heavy_reasoning_engine import HeavyReasoningEngineBlock
-        from app.blocks.credibility_scorer import CredibilityScorerBlock
-        from app.blocks.recommendation_template import RecommendationTemplateBlock
-        from app.blocks.rfi_generator import RFIGeneratorBlock
-        from app.blocks.submittal_log_generator import SubmittalLogGeneratorBlock
-
-        # Stage 1 — parallel (both accept inline data)
-        boq_out, spec_out = await asyncio.gather(
-            BOQProcessorBlock().execute({"items": BOQ_ITEMS}, {}),
-            SpecAnalyzerBlock().execute({"materials": SPEC_MATERIALS}, {}),
-        )
-        assert boq_out["status"] == "success", f"BOQ failed: {_r(boq_out).get('error')}"
-        assert spec_out["status"] == "success", f"Spec failed: {_r(spec_out).get('error')}"
-
-        spec_r = _r(spec_out)
-        if not spec_r.get("materials"):
-            spec_r["materials"] = SPEC_MATERIALS
-
-        # Stage 2 — reasoning
-        reasoning_out = await HeavyReasoningEngineBlock().execute({
-            "boq_result":    {"items": BOQ_ITEMS},
-            "spec_result":   spec_r,
-            "drawing_result":{"quantities": DRAWING_QTYS},
-            "benchmarks":    BENCHMARKS,
-        }, {"currency": "SAR"})
-        assert reasoning_out["status"] == "success"
-        reasoning_r = _r(reasoning_out)
-        findings = reasoning_r["findings"]
-        assert len(findings) >= 2
-
-        # Stage 3 — parallel
-        # CredibilityScorerBlock expects {"items": [{id, value, source, ...}]}
-        cred_items = [
-            {"id": f.get("item_key", f"f{i}"), "value": abs(f.get("variance_pct", 0)),
-             "source": "engineer_estimate", "validation_stages_passed": [1, 2],
-             "cross_references": 2}
-            for i, f in enumerate(findings)
-        ]
-        cred_out, recs_out = await asyncio.gather(
-            CredibilityScorerBlock().execute({"items": cred_items}, {}),
-            RecommendationTemplateBlock().execute({
-                "variance_data": [
-                    {"item": f.get("description",""), "variance_pct": abs(f.get("variance_pct",0)),
-                     "cost_impact_usd": abs(f.get("cost_impact",0))} for f in findings
-                ]
-            }, {}),
-        )
-        assert cred_out["status"] == "success"
-        assert recs_out["status"] == "success"
-
-        # Stage 4 — parallel
-        rfi_triggers = reasoning_r.get("rfi_triggers", [f for f in findings if f.get("needs_rfi")])
-        rfi_out, sub_out = await asyncio.gather(
-            RFIGeneratorBlock().execute({"findings": rfi_triggers}, {"project_name": "E2E Test"}),
-            SubmittalLogGeneratorBlock().execute(
-                {"boq_items": BOQ_ITEMS, "spec_materials": SPEC_MATERIALS}, {}
-            ),
-        )
-        assert rfi_out["status"] == "success"
-        assert sub_out["status"] == "success"
-
-        rfi_r = _r(rfi_out)
-        sub_r = _r(sub_out)
-        assert rfi_r["rfi_count"] >= 1
-        assert sub_r["submittal_count"] == 3
-
-        # Final assertions on the consolidated report
-        summary = reasoning_r["summary"]
-        assert summary["total_cost_impact"] > 0
-        assert summary["rfi_needed"] >= 1
-        assert rfi_r["rfis"][0]["rfi_number"] == "RFI-0001"
-        assert sub_r["submittals"][0]["submittal_number"] == "SUB-0001"
-
-    @pytest.mark.asyncio
     async def test_pipeline_cost_impact_math(self):
         """Concrete: 1200m³ × (240-200) = 48,000 USD × 3.75 = 180,000 SAR."""
         from app.blocks.heavy_reasoning_engine import HeavyReasoningEngineBlock
@@ -929,33 +633,12 @@ class TestFullPipeline:
         ci = inner["cost_impacts"][0]["cost_impact"]
         assert abs(ci - 180_000) < 1, f"Expected 180,000 SAR, got {ci}"
 
-    @pytest.mark.asyncio
-    async def test_intelligent_workflow_auto_reason(self):
-        """auto_reason=True should feed merged context into heavy_reasoning_engine."""
-        from app.blocks.intelligent_workflow import IntelligentWorkflowBlock
-        r = await IntelligentWorkflowBlock().execute({
-            "steps": ["boq_processor", "historical_benchmark"],
-            "shared_input": {"items": BOQ_ITEMS},
-        }, {"auto_reason": True})
-        inner = _r(r)
-        reasoning = inner.get("reasoning_output", {})
-        # It may succeed or return empty — just must not crash
-        assert isinstance(reasoning, dict)
-
-
 # ══════════════════════════════════════════════════════════════════════════════
 # 10. DOMAIN CONTAINERS
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestContainers:
     pytestmark = pytest.mark.skip(reason='Legacy architecture tests - block/route expectations outdated')
-
-    @pytest.mark.asyncio
-    async def test_construction_container(self):
-        from app.containers.construction import ConstructionContainer
-        c = ConstructionContainer()
-        r = await c.process({}, {"action": "status"})
-        assert "status" in r
 
     @pytest.mark.asyncio
     async def test_security_container_create_key(self):
@@ -1147,16 +830,6 @@ class TestAPIEndpoints:
         assert len(blocks) >= 40
 
     @pytest.mark.asyncio
-    async def test_poc_health_endpoint(self, client):
-        async with client as c:
-            r = await c.get("/poc/health")
-        assert r.status_code == 200
-        body = r.json()
-        assert body["status"] == "ok"
-        assert body["poc_blocks"]["boq_processor"] is True
-        assert body["poc_blocks"]["heavy_reasoning_engine"] is True
-
-    @pytest.mark.asyncio
     async def test_poc_topology_endpoint(self, client):
         async with client as c:
             r = await c.get("/poc/topology")
@@ -1165,15 +838,6 @@ class TestAPIEndpoints:
         assert "edges" in body
         assert "layers" in body
         assert body["stats"]["total_edges"] >= 10
-
-    @pytest.mark.asyncio
-    async def test_poc_validate_pipeline_endpoint(self, client):
-        async with client as c:
-            r = await c.post("/poc/validate-pipeline",
-                             json={"blocks": ["boq_processor", "spec_analyzer", "heavy_reasoning_engine"]})
-        assert r.status_code == 200
-        body = r.json()
-        assert body["valid"] is True
 
     @pytest.mark.asyncio
     async def test_poc_analyze_full_pipeline(self, client):
@@ -1244,19 +908,6 @@ class TestAPIEndpoints:
         # Must have actually scored something — not just an error dict
         assert cred.get("status") == "success", f"Credibility scorer returned: {cred}"
         assert "tier" in cred
-
-    @pytest.mark.asyncio
-    async def test_execute_endpoint_boq(self, client):
-        async with client as c:
-            r = await c.post(
-                "/execute",
-                json={"block": "boq_processor", "input": {"items": BOQ_ITEMS}, "params": {}},
-                headers={"Authorization": f"Bearer {self.API_KEY}"},
-            )
-        assert r.status_code == 200
-        body = r.json()
-        assert body["status"] == "success"
-        assert body["result"]["item_count"] == 3
 
     @pytest.mark.asyncio
     async def test_historical_benchmark_pipeline_format(self, client):

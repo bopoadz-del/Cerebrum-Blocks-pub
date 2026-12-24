@@ -127,7 +127,6 @@ def _schema() -> dict:
             ["create_team", "delete_team", "invite_member", "accept_invitation", "remove_member", "set_role", "get_team", "list_teams", "get_members", "get_team_context", "switch_team", "check_permission"],
         ),
         "validation": action_ui_schema(["validate_pipeline"], placeholder="Pipeline definition to validate"),
-        "vector": action_ui_schema(["add", "search", "delete", "get", "count"], placeholder="Vector id, embedding, or query"),
         "version": action_ui_schema(
             ["publish_version", "check_compatibility", "rollback", "deprecate", "dependency_tree", "get_version", "list_versions", "compare_versions", "get_changelog", "suggest_update", "validate_version", "yank_version"],
         ),
