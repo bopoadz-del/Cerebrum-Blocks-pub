@@ -50,8 +50,8 @@
   "description": "Critical Path Method engine - ES/EF/LS/LF, total/free float, critical path, near-critical band, people on site by the busiest day, schedule compression, Primavera P6 XER parsing, look-ahead windowing and schedule Excel export. Circular-dependency detection refuses a cycle instead of computing nonsense; an unknown activity id is refused. The working week and the band are declared by the caller, never assumed. A list counts plain working days of one week; for work under way, date constraints or several calendars compute takes the text of the .xer. A finish, of an activity or of the project, is always the last day worked, in this block and in primavera: five days from a Monday end on the Friday. Total float is what an activity can slip before the project ends later or a date it must keep is missed. It runs on the primavera block's code. No AI, no network. lookahead looks 21 days ahead when no window_days is given, and the answer says so. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1361beab85d89282ea2f06cfa3e83486b758abc081f2a815b7a2107b942ae815",
-    "block.json": "c5e2692712562e944790c2f2bb673673768d59681323bc8fadd421cad51a68c6",
-    "block.py": "aa027462f4e0ca94959b41ed2b1d4832be9782b3440cf322edf8a36fb11b69eb",
+    "block.json": "d382bd80afb98332e2684543329194d8d5c17bf96de987f0897a4f3bd65237fc",
+    "block.py": "60ec9dc808721b6ecd1f8f57a3292525117a7b699fb597849190a4eccacaaad6",
     "requirements.txt": "178fa95abd3a19fd73b9500c992f6dc80759bfb2445b32c709d9c056494a4b48"
   },
   "id": "cpm_engine",
@@ -198,7 +198,7 @@
   "requires": [
     "primavera"
   ],
-  "signature": "ImESRt0QKQV/iWnXl39x4Bp5nQfYB/w3jHJ5gaPODEdfyYwQY4LipT4UA5iEcsBEIKWTnarK1KfJ9TzerwV9Ag==",
+  "signature": "F+F8iJUBEkrf5/FERUrTVYUHPvrqV8bC4eztsg4huikYvmWgRwhZIM7XK0P7aXUhhFcBs+D5EyxZfCsxHFr1Cw==",
   "tags": [
     "construction",
     "schedule",

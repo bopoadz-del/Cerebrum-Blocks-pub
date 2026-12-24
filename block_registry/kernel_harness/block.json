@@ -11,8 +11,8 @@
   "description": "An AI assistant for a product: it answers a signed-in person's questions from the customer's own files, formulas and kernels, with any model provider. Code checks each figure in an answer against the cell, page or formula it came from, cites it, and takes out one that fails. One folder for each customer; the product keeps its own sign-in and screens. It starts empty. The operator sets one provider's key in the environment; without one the rest works and a question is answered 'no AI model is connected'. For a product whose user asks for an AI assistant or answers from uploaded documents; not needed for a chat that answers from the product's own records by rule. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "80b9a0bb64faa7566958592e7684c5c926214fdfddacdd447b320317154e79d1",
-    "block.json": "f7907ee68a2d7393484f60801b2722ea2b01482a21c7371dd71b407b0ceb0830",
-    "block.py": "1b7cf4074a2a2a9360e1ec3dc3a4d89cd392c35fd968ad27bb0149fc4fb4ce12",
+    "block.json": "d6f217bf35893aa18787ea979e4af1d3d09a11da08f74f73bb8c078510d2ae9a",
+    "block.py": "03f1ed9f97811a3ed4127bff2c7e16a45616912535e0988b30704b2030d3ebf4",
     "kharness/LICENSE": "252880ccae4b547907accd5bc2ab7c9200ada46900af0f48efefe8e6e8361c6d",
     "kharness/__init__.py": "5baf2ec0e1f9ceb9653f5adff4575e14f2863d7abe5e36e44b90f69889c779f1",
     "kharness/__main__.py": "df5b935df54295758d38e19c962313a7e844c97f34d8bad346b9ed223147532c",
@@ -43,6 +43,7 @@
     "kharness/memory.py": "774ae01fcb94fb96d8044e8a9612ce1b7a37492c76b9c43a829bcd025e4fbb02",
     "kharness/messaging.py": "2f303069a56225df587eccc3db498e4f782c7f86d585533c8732a34ce694fc78",
     "kharness/notebook.py": "0bae17d35b49eac4ca4d9bd8fcc7c509457f1658217633636261e18c2e70a72b",
+    "kharness/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
     "kharness/orchestrator.py": "4d0a2dd0ac2b9e7fabde95e39429cfba56ac8aa12c71c54a2a3506c6c1aa3b06",
     "kharness/people.py": "6818dc2a16d90000aaf3813e32ba565812d4e07de82cc7696850b02375100fa5",
     "kharness/providers/__init__.py": "9aed8871ce7d1b55be894f423559a5c629814e9be5562623263d525fa761f084",
@@ -172,7 +173,7 @@
     }
   ],
   "requires": [],
-  "signature": "i1vwXzhH5hdl0zT1ST+H9PGLcso79jpP0Jidts9qYHUA69Hl/qX3e77AENeF/TGrChPt6bxEdjZA0kD3Ll1RCg==",
+  "signature": "iTgG1HrbcjjzczhnXJUxIlCjIN8hd/R9UpYMJtvGYxL+7DjORDOLX0qIFd0Lkci7ylxto8K6TZ9gUpyQgEK2Bw==",
   "tags": [
     "ai",
     "assistant",

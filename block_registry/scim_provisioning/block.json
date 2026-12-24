@@ -15,7 +15,7 @@
   "description": "SCIM 2.0 provider registry ported from Cerebrum enterprise/scim.py: auth_type bearer/oauth, provider tokens stored as SHA-256 hashes (the donor's plaintext column is deliberately not ported), sync status tracking, user upsert attribute mapping. Store is in-process.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "3ccfa790a0131f5a08eaa720b1679d1701a41867c07b5bd4688f61dea66fec7d",
+    "block.json": "a9221941a026ebd7217518fb1252f42f55e91fc5a95437a523d8aff821bac918",
     "block.py": "e7f23e7db3462e85645f65db1bee24bbed96f7847f66c540d545abb574fce72d"
   },
   "id": "scim_provisioning",
@@ -58,7 +58,7 @@
     }
   ],
   "requires": [],
-  "signature": "IlLT9iUII08gCBWO5xlU2dKurwYF2zEyINSqcDymfaeRfhzr7k20YIRdxbgRgZzx4eBIVAM8lkbciY8K4SOxCQ==",
+  "signature": "E8eCfg5686OBRfUIPk8EBfPzcMA0RjRvuEVYPRsLdj6aZL1s/kZwtm7EMLEC2B+FqGxPVfMAv/qJhQa27Y2BBg==",
   "tags": [
     "scim",
     "enterprise",

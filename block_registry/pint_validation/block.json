@@ -30,7 +30,7 @@
   "description": "Checks one figure in five stages. Syntactic: it is a finite number. Dimensional: its unit is one, and fits the metric. Physical: the caller's own bounds, nothing below absolute zero, and a member's span over its depth when both are named. Empirical: the caller's own range, or the rough range held for the material, metric and currency, with a slack; the unit's own currency is used, and no other currency's range. Operational: weeks needed against weeks there are. A stage that could not be checked says so. A sentence alone is answered not_judged, never pass. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "f512249f68e9ed01311f526cc4fe95dedce780c4723cb63b6fbcc692a28e5cef",
+    "block.json": "37eb535380f8a051f7ac64d1340273ea4b4c7cd3696f55a5d51b18d809835619",
     "block.py": "a666b790945fea7018e01f1bfbce0dfbc9bff393cf7eee6fcea6e5ce0c9853a1"
   },
   "id": "pint_validation",
@@ -102,7 +102,7 @@
     }
   ],
   "requires": [],
-  "signature": "lqTYaAm9SK9eGH0fVfq7gcCyJSy6+egN4uv3xXPpas61Ud09154XIRg92D6zdPJD3fhzc4uuSYPc7Vym4zcPCA==",
+  "signature": "ehfWSYF8ELGfs+JaHplZTCuhXa57xxMHY2Y2uRZZYNSFwFB/+W78j7LEHg0WsWO+um+l/54ozfWxbKTOQIx9DA==",
   "tags": [
     "validation",
     "pint",

@@ -31,14 +31,15 @@
   "description": "WhatsApp for any product, whole, through the WhatsApp Cloud API: the check at the set-up, the signature of each delivery, and messages, media references and delivery statuses as plain records. A message counts as seen only when the product has it, in two calls: receive gives what is new with a receipt and marks nothing; the product saves it, calls saved with that receipt, and only then answers the service with 200. Until then the same message is given again, so save it under its message_id; from then on it is only counted, also after a restart. In Python, receive(..., then=save) does it in one call. It sends texts and approved template messages, each once; outside the 24 hours after a person's last message a free text is refused and the reason names that window. It never decides what a person means. The operator sets the number's id, access token, app secret, verify word and API version in the environment; it says which is missing or cannot be used. For a product whose customers write or are told things on WhatsApp. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1e44d10e1e6272a6dcfe75e9ac2ac6ec350832a04739d0a1909c98a23249f55d",
-    "block.json": "bd526a4aa8da0f3951e3cd4f1db528af9106a170f77dd6b4180f8767337cb1ff",
-    "block.py": "70ad6a93fa05d5043b16bf0598d0a2994bddca04379da70ad78ac13493d2681c",
-    "kwhatsapp/__init__.py": "f96130b0348d1bf0244a1c73f3d8c882614a9202d58e961dfb06de6b52b3d145",
-    "kwhatsapp/actions.py": "aafe133c19750dc0eeff2a80a81be099092697c9fdddcfda0b1b35d28e9e34ac",
+    "block.json": "c9bc7f2fd01d5b6909f94c54ca049953394366d45b331ad69fea2846e8542e52",
+    "block.py": "af06d5a23827faddc7f79f0eedd39a266d318f1b643d819e80484a68c660f197",
+    "kwhatsapp/__init__.py": "5ab4a4015d0ba356a642da256a0ab9019de605d9f4dcec22d90ec57c0c005daf",
+    "kwhatsapp/actions.py": "e0ed7765e871dab2ff70fb36c257fc4c0a226ff96bb922dd4766e7ea7815de89",
     "kwhatsapp/errors.py": "ddb94cc3a8f652eb87dd1e5a8d378ea19f18e8736c76e1628f1124f9f9022515",
-    "kwhatsapp/records.py": "b3429076a69bb3a4bb28db71f076d003ba485563cfd433df3f4198bb26b3d81f",
+    "kwhatsapp/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "kwhatsapp/records.py": "712f811fba1955e11894cf44c8f2047514863bd629526ed08d320432f3fa4781",
     "kwhatsapp/seen.py": "41d57cb7ded6b66d14079a861d47ae8602173838b05e2d7c26603c7f0117c36e",
-    "kwhatsapp/whatsapp.py": "227bfef5dab44481a5f6868223643c288984ba8a9377bf01af5e72c92c26ef72",
+    "kwhatsapp/whatsapp.py": "068ef399539247c5c8faf94538a6cfbfaa1867e0473ca453cf51271bf26432af",
     "requirements.txt": "43b9398d036e77316c762d68ca5df0d8e0822d4d19a517c2bb64b342faa76ff2"
   },
   "id": "whatsapp_webhook",
@@ -306,7 +307,7 @@
     }
   ],
   "requires": [],
-  "signature": "viMxYeqnUSM7X2+SKMkC+5I5NSF2VU8I+HO5tib/9hZ2pXo58FT3dQZcBQFRUCS6mMmkgjvicCvD3hvAIlyACQ==",
+  "signature": "qs/m/fd8SM0PtITqPNW5cQMghdsOcoBpT3/CQcYXuPzpg+ymBlVy+gJljDONDxcWZUyrP/SAu8jUKKNqsBK3Dw==",
   "tags": [
     "whatsapp",
     "webhook",

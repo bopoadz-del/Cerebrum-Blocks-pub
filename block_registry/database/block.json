@@ -36,14 +36,14 @@
   "description": "The product's own database, whole: one folder that opens a SQLite file or PostgreSQL from one setting (DATABASE_URL) and keeps every row on disk, for any number of threads. It makes tables, saves, reads, changes, removes, counts and adds up; a transaction does all or nothing, and what is read in it (rows, a count, a total, that there is no row) stays true until it ends, in SQLite and in PostgreSQL. So a product puts a check and the change that rests on it in one transaction and keeps it short, for other changes wait for it; one that waits longer than 30 seconds is told to try again (TryAgain, or try_again in the answer): nothing was saved, and the whole transaction is done again. A program that writes to PostgreSQL past this block does not wait. One customer's rows can be held apart. Money and quantities are exact, and a total is given apart for each currency or unit. A name can never carry SQL, a change or removal without a condition is refused, and own SQL can only read. What the program says beside the input is used; where the two differ, or a word is not known, the call is refused. It does not change the columns of a table that is there. For any product that keeps records.",
   "digests": {
     "Dockerfile": "71c85a3acec01f0279a8ace07d949e34d2b4159138e2c42b3ac6637668388168",
-    "block.json": "2da04efce087062919b1cf5de32e6816becec2122384e56044389cb694c2921b",
+    "block.json": "83fbd4c5de95b47f5f0c22a837448ab44239740d9b7748706e968d4d987b1844",
     "block.py": "9e1d8dfd00627f8b6849d17bdd6d3197e138ea9f6efb7b57d1d895c597cc659d",
     "kdatabase/__init__.py": "26e2bf4557f3d06d6c9eb90fbff9ba787f15bedb8d1c76312c24d1f2ee00785e",
     "kdatabase/actions.py": "17ba2e9e444c932f3903677c4eace79da04e5be7a345a5d79bf8d9ed51dcba28",
     "kdatabase/columns.py": "f14cec4254ae75b05c2e938e503b9787bcb2de758647c4276a2253caf704c6a1",
     "kdatabase/errors.py": "da5c5c33af64b6dd5590ccc09b2ac8581de2368f5439e4458133b95ca9677d1b",
     "kdatabase/opening.py": "9809caf7d05ae541c2416bbf0ffcd36940f27a7b80bbbd4add730dc170819eef",
-    "kdatabase/store.py": "60a3d28279de3dd36627a9175e8bc644ffe575c5a62a1439b8afea232b0a60b8",
+    "kdatabase/store.py": "971844e23721e572aa7dc7882a592b7b55bd2d486d747cc106dfbb302c63d118",
     "requirements.txt": "6a7e067b5b742bbf60bc99d5fb45105585acb77561e95e43318e0860c0cf7909"
   },
   "execution": {
@@ -266,7 +266,7 @@
     }
   ],
   "requires": [],
-  "signature": "UlkgHxJvvMs9jG9ZQcmY9b9U0hvqjAO0gXbJIrus5L6LW8tEdr0r10PQ8VwagJr5D/3LixhSX0jrvftHybktDA==",
+  "signature": "kBjmyT8FTrxkwXEmnWIAHGwvf26JKn+aJL2pDAl5NHIhPWgL9b0d8uwM9TpZrj0atlKm7RSYTgeXQ4b3eGhHBw==",
   "tags": [
     "infrastructure",
     "database",

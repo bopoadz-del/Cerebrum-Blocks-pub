@@ -3,7 +3,7 @@
   "description": "LLM agent for project planning and reasoning. The LLM drafts plans and answers; deterministic gates stay in the caller. Missing provider credentials raise by name (tests/blocks/test_project_reasoner_fail_loud.py). What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "bc8270cea6e7d8a5d0343889da76d926277a932f04fc9bc3745e960cadd27d79",
+    "block.json": "28cf63b39e13be58c5212e31ee35a964a7a5207b17d53f26f15f3db03f90721e",
     "block.py": "b2685028a2fcefadc85fa8f47a812ce3f8d7f0399f9c85a9a1bfb64e8c073212"
   },
   "id": "project_reasoner",
@@ -59,7 +59,7 @@
     }
   ],
   "requires": [],
-  "signature": "cbJwHGgUtsiuGB1L5ngd+rR0KOFHRkulTzdpNWRtalY/ZraArFdlTpX1Va7larHBCme3Sah0Nbqabi0vlmXfDA==",
+  "signature": "3+irXk3M4jyHkEIyUJ1cH1lN16PJ/RHOrE8CC+Ij64cXR7CHlwlmJ6oGx6Oa+8SoDkeftKXEWZua18Ztj2txCw==",
   "tags": [
     "domain",
     "construction",

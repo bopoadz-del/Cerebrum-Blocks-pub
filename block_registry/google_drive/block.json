@@ -10,12 +10,13 @@
   "description": "Reads Google Drive: lists a folder or searches by name (every page, shared drives too), walks a whole folder tree, and downloads a file, following a shortcut and exporting Google's own documents. Sign in with GOOGLE_SERVICE_ACCOUNT_JSON, or GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET + GOOGLE_REFRESH_TOKEN, or GOOGLE_ACCESS_TOKEN. A file that arrives damaged is refused, and so is a sign-in page or any other answer that is not Google Drive's: it is neither a file nor an empty list. A folder that is named keeps a download to itself and to what is below it. A product's own code can save a file of any size straight to disk. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "f43c69fc2751d7ea8d80c037678205019a774212485ba373a76880324beae391",
-    "block.json": "ae6be81e4d287f5f8a428bd48122cfbdb9e64f592c00515aafb5b254c37eeb04",
-    "block.py": "ef3776e62ca167a2389aeb67c43e860a0d591243b8cc0e65bacfdae5f85d76f1",
+    "block.json": "bedba962cb5fdaaf9f39d8b346ca19c496f9bc1846935d22121a18947bbaf416",
+    "block.py": "40ef5e95fd166a8ce6c694b169bafda68dd70162c3beeba7f880b8fcdbe4fad2",
     "kgdrive/__init__.py": "fcd864d8669389aa1afaafbf8d979cd878c38b39c9d6b3fd5d50e09534b6fb38",
-    "kgdrive/drive.py": "b03f885d886564c5f981515060ec12862e485012b4679f1a2cb91798432385e8",
-    "kgdrive/files.py": "f0e72335ee3ec7c005c9cb47a00890a034f2a88042db81c1aea83ac7a846dd30",
-    "kgdrive/signin.py": "8e1378b888795fdea034fbf0fc7d2726a26cef87aecb5645be5f64bd3d8f225d",
+    "kgdrive/drive.py": "258d0f80370162971c4d37c466d77cd9ffce1ee510975ceb7f3b3fcbac0c57a3",
+    "kgdrive/files.py": "856bf4ffac8959e563cccdcd4ef142f9d2d9f73f402dba441522168e9bad0c68",
+    "kgdrive/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "kgdrive/signin.py": "5151fc4cdb055181f62630ce5923364e0ac339f1591ddafbd038745bb58a7407",
     "requirements.txt": "f8fcf5b1b434e464c245e6d4d2c4062f12b13ead96c1836a1ed31428a015ce66"
   },
   "execution": {
@@ -125,7 +126,7 @@
     }
   ],
   "requires": [],
-  "signature": "SP3goKY2gZ/NYp++JnxV7Nwxk7fqrzWHwzdpi+S/1DpAQPnQeufyN6ydNV5bRdsBSMa2Go/kbG4gY3turq2ACg==",
+  "signature": "njB+9jSyxVAvjmAPYc2EcNCsgQG3AhpMkikzKz8irQxk0kCxinAExSkv2CXXWVqtBiHI8tlYmtQqf5n7Qyb8DQ==",
   "tags": [
     "integration",
     "storage",

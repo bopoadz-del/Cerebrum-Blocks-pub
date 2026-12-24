@@ -10,10 +10,10 @@
   "description": "Reads IFC models. parse_ifc: every element with its properties and counts by category. get_elements: the elements of one type, by property. spatial_query: the elements whose box meets a box given in metres. compare_versions: every element type of two versions, and the elements added, removed and renamed, by their IFC id. index_folder: the BIM files of a folder and what each model holds. process_pdf hands a PDF drawing to the drawing_qto block. It runs on the code of the bim_extractor block, and of drawing_qto for process_pdf: take their folders and keep them beside this one. A DWG is refused: export IFC. Not looked for: changes of shape or quantity between versions. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "f7c9dbc0352e50fc2979791ede4660dae54c3490f1710a346ae077b410282ed4",
-    "block.json": "a39788259acd383c928d88f0056dbbbb645e3c83def2672fbce1dd5212356937",
-    "block.py": "63ab10971d87a95822551452ad6e4699fe04220223467c24c90c5a05c389fe15",
-    "ifcmodels/__init__.py": "6b79f0f574ab610f3352b4e279dc8ddcceeafafa838be434f23096934c308929",
-    "ifcmodels/models.py": "5f874707fad634bf2abd7a131b7498977b87dd6e3c31201bc37acd8701e3a80d",
+    "block.json": "3038d3f0796225a60d2945c05c495e19842c3df15561afda1afe7b2cb729482c",
+    "block.py": "8f65e764f6e1aaf9144200aeebece448ad7739e6e80c1c2d7c75b7ff75e42fbc",
+    "ifcmodels/__init__.py": "059d156bc0609abbae0f8ea233eb23724a33204fb391edb45041fe48c93d607a",
+    "ifcmodels/models.py": "badc01bf48bec0f488d79d1d927a7cd1bad528ba1b8dbc41bc7be17f2ba69abf",
     "ifcmodels/needs.py": "63e28b4abbc382b16be09f35c301a54407592cd6313e8ebade87804f4063dae7",
     "requirements.txt": "940fd8b22e3407932bf34b098962b4d36e64414b228b883cafe1eed7c5400500"
   },
@@ -144,7 +144,7 @@
     "bim_extractor",
     "drawing_qto"
   ],
-  "signature": "pCOifN9/6O/dB3ezdE+DCNQ04PuZypx6V9mDDNnfw2Shu7AcUvuJOxsJ02JoEFlLcifpyS5/RvhMpq8CXou3Cw==",
+  "signature": "P9UM5eo3MwevkJ5hMoDXCopTZUP8EtBxEJ6Dv82At4jLCazO58J7GbWZkcP08Inb0HzGwNm77thEFFqkcyhNAg==",
   "tags": [
     "construction",
     "bim",

@@ -15,9 +15,10 @@
   "description": "Compares each item of a bill with a benchmark cost and with the quantity on the drawings: variance, z-score, one severity, cost impact and what to check, with the formulas used and a list of what could not be compared and why. The bill's lines of one item are added up before they are held against the drawings, and one unit under two names (m3, cum) is one unit; no unit is converted. An item that is on the drawings and not in the bill, or in the bill and not on the drawings, is named under not_compared. It also works a plain arithmetic expression exactly. With nothing to compare it refuses. No benchmark and no currency is built in. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "4cafe013771a8ea59d3127b6b4169c87bacdd408c93cf24d7d4fac7162592376",
-    "bill_check/__init__.py": "bcb2f4517e929521ca31cd97ad50003bd5739900792134244f2c3ee275456b21",
-    "block.json": "953ff29efa102bfdd314bd8b968264eca50b84c89c952a5151e6d1b4e0461501",
-    "block.py": "9589f301e41884d043059b059add3a2093292abe27bce2178742b27544588697",
+    "bill_check/__init__.py": "98551520e866aa9ab97ae7ac224e6465e3266239808f28e291773f6c2ddc94dd",
+    "bill_check/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "block.json": "8df541be0e166b91bcc48bd6377902f11a570c6844aa8808081556561192ca50",
+    "block.py": "08ef968692a04690b2f4b0ab09c9b4ed26710afd7f8dea9857ed05154b6e5f1f",
     "requirements.txt": "25f9f1fb1988b230147a1d3092d34e09c069eb7a6c6d6df46b3973b9f2d36efc"
   },
   "execution": {
@@ -113,7 +114,7 @@
     }
   ],
   "requires": [],
-  "signature": "wSwND2MxbEMvC+ae6WMc2BzvosoOCPhJhLuFqiZiaTs+McSXuUyhXSbxnkN4faxWaGqofDe+K0ecsXJJhBPkCQ==",
+  "signature": "yEnvltE0uGpZGusB6+OSCwOMg+WUX2aCGf+2BGywV7cBapj8lViD9tiRZQPy6w6cAN6vzow9d/mRhZQGrDEFAQ==",
   "tags": [
     "domain",
     "construction",

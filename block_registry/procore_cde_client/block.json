@@ -3,10 +3,11 @@
   "description": "Reads the documents and the questions (RFIs) of a Procore project, every page of them. It writes nothing and downloads no file: those actions refuse. The account is set by PROCORE_BASE_URL and PROCORE_TOKEN; the token goes over https only, and to no other address. Without an account nothing is asked. Tested against a stand-in, not with a real account. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1ca20e3e6508235051bf35f4d49a38aa36631a96fde6de37d22c14b5a37e3039",
-    "block.json": "7a1448b52c7b693e18450be1d07292da944f96d6f530bc1074f69f7496c71178",
-    "block.py": "c2c9e92954b6a1655b944295c372ee0a940e8c17d09d704bc2fc5e4f72727576",
+    "block.json": "517baf9012577668572344912afa10a387f97be5a4706e0945b45a8aed6173b3",
+    "block.py": "40db8ea83b90e0125a196ec0cfa725666a2a7dd7673426a33c1756cc5fa49df3",
     "kprocore/__init__.py": "91d5cca427203ab33c00a4fb588f8e1abf153ce69f855a9cb2c481917f5b896c",
-    "kprocore/client.py": "b1292561a8256d13f0f04cc6613d0a14ff3a0bbeff5506ecf655d9bb2c2f410b",
+    "kprocore/client.py": "2a59ffce5388325cb684d1069e1b5f58c04f4833b5b57fdc6afad4a7aa6cdc62",
+    "kprocore/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
     "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "id": "procore_cde_client",
@@ -96,7 +97,7 @@
     }
   ],
   "requires": [],
-  "signature": "jwuPj3k78FAmpDQqwjSk/XcxbpPJjqbW/drADCAqqwGmtIdzx8wBZhd3qcFKiMUrE2kAJt2B8twfLMglKR8fCQ==",
+  "signature": "RkQIoYQ2pOY1E3LYHCWpYfycN61O4liNAFKglDaMs/uCQqyO/j+hQqriZVz9Tl5qv9WMrqE7C9c+4hoAeb2RAA==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": [

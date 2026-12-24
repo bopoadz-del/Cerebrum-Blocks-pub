@@ -15,7 +15,7 @@
   "description": "SSO SAML provider registry ported from Cerebrum enterprise/sso_saml.py: provider configuration contract (entity ids, SSO/SLO URLs, X.509 cert required, HTTPS-only endpoints, attribute/role mapping). The python3-saml assertion-validation layer is NOT ported. Store is in-process.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "eda53f927667ce595afbfbf14267ee57a05130b8586328cb734a4a31fcf39e57",
+    "block.json": "2fe15f63122c306e5c914d4ed3ea7ee46a6ba2ed91c406210910cb0722286f47",
     "block.py": "c4ad571b11da7fb0ea7ba5fdba117f01e4069e7f5d77d7e7f761fd56cb6f6855"
   },
   "id": "sso_saml",
@@ -57,7 +57,7 @@
     }
   ],
   "requires": [],
-  "signature": "py+r6cXAA/Fq+PWZMkVCc0hRqmJxxq/18HdTXDLj+mK4ev/SwSD4k1ZpGvOnSfqgLkx+FgFUThOIsL4dzt+4Dw==",
+  "signature": "2c9xCLM2lsRUdj/s7pHbrfqWi5iZoaBpTEnCWG1mqytARDFYCE+3+CqFjkVu5RNrQlP/9bKhi2TTsEgYOP8yAA==",
   "tags": [
     "sso",
     "saml",
