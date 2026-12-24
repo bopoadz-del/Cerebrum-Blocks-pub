@@ -40,7 +40,6 @@ SPECIAL_ENTRYPOINTS: dict[str, tuple[str, str]] = {
     "action_contract": ("app.blocks.core.action_contract", "execute_action"),
     "construction": ("app.containers.construction", "ConstructionContainer"),
     "insurance": ("app.containers.insurance", "InsuranceContainer"),
-    "finance_ops": ("app.containers.finance_ops", "FinanceOpsContainer"),
     "document_engine": ("app.blocks.document_engine", "DocumentEngineBlock"),
     "program_engine": ("app.blocks.program_engine.block", "ProgramEngineBlock"),
 }

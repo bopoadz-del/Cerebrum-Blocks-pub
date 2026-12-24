@@ -63,7 +63,6 @@ _KIT_TITLES = {
     "construction": "Construction AEC Suite",
     "medical": "Medical & Healthcare Suite",
     "hotel_management": "Hotel Management & Hospitality Suite",
-    "finance": "Finance & Investment Suite",
     "legal": "Legal & Contracts Suite",
     "retail": "Retail & E-commerce Suite",
     "pharma": "Pharmaceuticals & Life Sciences Suite",

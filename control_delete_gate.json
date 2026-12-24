@@ -606,19 +606,6 @@
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
     },
     {
-      "block": "finance_canonical_model",
-      "module": "app.blocks.finance_canonical_model",
-      "class": "FinanceCanonicalModelBlock",
-      "method": "process",
-      "tests": [
-        "tests/finance_ops/test_foundation_blocks.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
       "block": "finance_coa_governance",
       "module": "app.blocks.finance_coa_governance",
       "class": "FinanceCoAGovernanceBlock",
@@ -628,59 +615,6 @@
         "tests/finance_ops/test_foundation_blocks.py"
       ],
       "fixture": "real files written to and read back from a tmp_path in-test",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "finance_data_quality",
-      "module": "app.blocks.finance_data_quality",
-      "class": "FinanceDataQualityBlock",
-      "method": "process",
-      "tests": [
-        "tests/finance_ops/test_foundation_blocks.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "finance_import",
-      "module": "app.blocks.finance_import",
-      "class": "FinanceImportBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_finance_lifecycle_and_import.py",
-        "tests/finance_ops/test_foundation_blocks.py"
-      ],
-      "fixture": "real files written to and read back from a tmp_path in-test",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "finance_reconciliation",
-      "module": "app.blocks.finance_reconciliation",
-      "class": "FinanceReconciliationBlock",
-      "method": "process",
-      "tests": [
-        "tests/finance_ops/test_foundation_blocks.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "finance_saas_metrics",
-      "module": "app.blocks.finance_saas_metrics",
-      "class": "FinanceSaaSMetricsBlock",
-      "method": "process",
-      "tests": [
-        "tests/finance_ops/test_foundation_blocks.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
       "certified": true,
       "include_in_ci": false,
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."

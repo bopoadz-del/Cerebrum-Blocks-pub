@@ -70,7 +70,7 @@ Whether a pack was tested and graded is its own `certificate.json`'s to say.
 | hotels | hotel_management | hotel_v2 |
 | insurance | insurance | insurance_v2, agency_hierarchy, producer_record, agency_commission_engine, channel_router, attrition_scorer, incentive_targeting, hkia_gn16_rules, bordereaux_ingest, distribution_analytics |
 | construction | construction | construction_v2, boq_processor, spec_analyzer, sympy_reasoning, drawing_qto, primavera_parser, smart_orchestrator, jetson_gateway, bim_extractor, bim, learning_engine, recommendation_template, project_reasoner |
-| finance | finance, finance_ops | finance_v2, finance_canonical_model, finance_import, finance_data_quality, finance_reconciliation, finance_coa_governance, finance_saas_metrics |
+| finance | none | money_records, money_compare, finance_coa_governance |
 | retail | retail | retail_v2 |
 | real estate | real_estate | estate_registry, estate_maintenance, evidence_verifier, readiness_engine, portfolio_rollup (real since `main` `9b8d781f`) |
 | legal | legal | legal_v2, legal_knowledge (compliance flags, risk keywords, custom rules) |
@@ -104,10 +104,10 @@ agriculture, automotive, aviation, education, hr, manufacturing,
 oil_gas, supply_chain. Their kits exist in the Store; depth is not
 guaranteed until each is declared ready.
 
-## Full kit list (21)
+## Full kit list (19)
 
 _template (empty) · agriculture · automotive · aviation · construction ·
-education · finance · finance_ops · hotel_management · hr · insurance ·
+education · hotel_management · hr · insurance ·
 legal · manufacturing · medical · mep_coordination (geometry_engine,
 clearance_rules, clash_triage, clash_resolver, bcf_export, version_diff,
 model_clone) · oil_gas · pharma · real_estate · retail · supply_chain ·
@@ -118,14 +118,14 @@ vector_store, hybrid_retrieval, llm_provider, grounded_answer, xlsx_export,
 pdf_export, json_audit_export, health, monitoring, structured_outcomes,
 billing_entitlement, notification_mailer, approval_action, block_runner)
 
-19 domain kits + `universal_kernel` + `_template`. The previously listed
+17 domain kits + `universal_kernel` + `_template`. The previously listed
 `universal_business` kit does not exist in `block_store/kits/` and is
 removed from this inventory.
 
 ## Registry blocks (198) — categories
 
-- **Registered `*_v2` domain blocks (20)**: agriculture_v2, automotive_v2,
-  aviation_v2, construction_v2, education_v2, finance_v2,
+- **Registered `*_v2` domain blocks (19)**: agriculture_v2, automotive_v2,
+  aviation_v2, construction_v2, education_v2,
   formula_executor_v2, hotel_v2, hr_v2, insurance_v2, legal_v2,
   manufacturing_v2, medical_v2, ocr_v2, oil_gas_v2, pdf_v2, pharma_v2,
   real_estate_v2, retail_v2, supply_chain_v2 — every vertical v2 now
@@ -154,8 +154,9 @@ removed from this inventory.
 - **Specialist**: jetson_gateway, sympy_reasoning, learning_engine,
   recommendation_template, project_reasoner, attrition_scorer,
   incentive_targeting, distribution_analytics, agency_commission_engine,
-  producer_record, channel_router, finance_canonical_model and the
-  finance_ops quality set, mep_coordination clash stack.
+  producer_record, channel_router, mep_coordination clash stack.
+- **Money**: money_records (rows of money kept and traced to their source),
+  money_compare (two sets compared, differences open until a person closes them).
 
 ## Known defects (tracked, not hidden)
 

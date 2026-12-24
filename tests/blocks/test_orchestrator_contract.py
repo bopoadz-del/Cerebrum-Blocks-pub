@@ -244,8 +244,8 @@ def test_explicit_input_chain_passes_validation_with_fail_fast_on():
 
 # -- a step whose params fully set its work does not consume the previous output
 
-_FIN_DOC = ("Northwind Traders plc - annual results\n"
-            "Total revenue: $4.2 million\nNet income: $0.6 million\n")
+_HOTEL_DOC = ("Northwind Harbour Hotel - monthly report\n"
+              "Total revenue: $4.2 million\nOccupancy: 81.5%\n")
 
 
 @pytest.mark.parametrize("second", [
@@ -259,10 +259,10 @@ _FIN_DOC = ("Northwind Traders plc - annual results\n"
     {"block": "notification", "params": {"action": "health"}},
 ])
 def test_catalogue_step_after_a_differently_typed_output_is_a_valid_chain(second):
-    # finance_v2 produces FinanceAnalysis; a list/catalogue/count action takes
+    # hotel_v2 produces HotelAnalysis; a list/catalogue/count action takes
     # no input payload, so nothing flows into it and its declared input type
     # is irrelevant.
-    env = _exec({"steps": [{"block": "finance_v2"}, second], "initial_input": _FIN_DOC},
+    env = _exec({"steps": [{"block": "hotel_v2"}, second], "initial_input": _HOTEL_DOC},
                 persist_steps=False)
     assert env["status"] == "success", env
     res = env["result"]
@@ -271,21 +271,21 @@ def test_catalogue_step_after_a_differently_typed_output_is_a_valid_chain(second
 
 
 def test_step_whose_params_give_every_required_field_takes_none_of_the_flow():
-    # legal_v2 produces LegalAnalysis; finance_v2 requires 'text', which the
+    # legal_v2 produces LegalAnalysis; retail_v2 requires 'text', which the
     # step gives itself -- it analyses that text, not the flowed analysis.
     env = _exec({"steps": [
         {"block": "legal_v2"},
-        {"block": "finance_v2", "params": {"text": "Total revenue: $9.9 million"}},
+        {"block": "retail_v2", "params": {"text": "Store 12 weekly report\nNet sales: $9.9 million"}},
     ], "initial_input": "This Agreement is made between Alpha Ltd and Beta LLC."},
         persist_steps=False)
     assert env["status"] == "success", env
-    assert env["result"]["final_output"]["financials"]["revenue"] == 9_900_000
+    assert env["result"]["final_output"]["financials"]["total_revenue"]["value"] == 9_900_000
 
 
 @pytest.mark.parametrize("second", [
     {"block": "skills", "params": {"action": "hints"}},
     {"block": "image"},
-    {"block": "finance_v2"},
+    {"block": "retail_v2"},
 ])
 def test_a_step_that_takes_the_previous_output_is_still_type_checked(second):
     env = _exec({"steps": [{"block": "legal_v2"}, second],

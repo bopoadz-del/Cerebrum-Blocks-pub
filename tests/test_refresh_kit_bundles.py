@@ -80,7 +80,7 @@ def test_in_development_kit_is_not_refreshed(tmp_path):
 
 def test_selection_has_no_hardcoded_kit_name():
     src = (ROOT / "scripts" / "refresh_kit_bundles.py").read_text(encoding="utf-8")
-    for kit_name in ("finance_ops", "automotive", "finance\"", "'finance"):
+    for kit_name in ("automotive", "construction\"", "'insurance"):
         assert kit_name not in src, f"kit name {kit_name!r} must not be hardcoded"
 
 
