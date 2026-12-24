@@ -27,28 +27,6 @@
       "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/auth/grade.json"
     },
     {
-      "block_id": "aviation_v2",
-      "kind": "block",
-      "content_hash": "d51a89b38b8184be45cbe63578aa577f2762082c002cb2e27db30cce6a6553cb",
-      "verdict": "pass_with_limits",
-      "level_cap": "prototype",
-      "checks": {
-        "a.manifest_match": "pass",
-        "b.clean_sandbox": "pass",
-        "c.real_inputs": "pass",
-        "d.chain_test": "pass",
-        "e.clean_refusal": "pass",
-        "f.no_hardwiring": "pass",
-        "g.safe": "pass",
-        "h.mutation_test": "pass",
-        "i.declared_limits": "fail"
-      },
-      "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
-      "graded_at": "2026-12-11T20:54:47Z",
-      "expires_at": "2027-03-11T20:54:47Z",
-      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/aviation_v2/grade.json"
-    },
-    {
       "block_id": "chat",
       "kind": "block",
       "content_hash": "dda1d8c2b5015b82b11ab981c9ed931570374ed124937171e46557825b4e3a41",
@@ -267,18 +245,6 @@
       "graded_at": "2026-12-11T20:53:02Z",
       "expires_at": "2027-03-11T20:53:02Z",
       "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/image/grade.json"
-    },
-    {
-      "block_id": "kit:aviation",
-      "kind": "kit",
-      "content_hash": "94ac1389848ac13ff5c32f3a602e663373cf8402f7161e4c04ca19df0af5f173",
-      "verdict": "not_run",
-      "level_cap": "none",
-      "checks": {},
-      "reason": "a member is not_run, so the kit is not_run: pdf=pass_with_limits, ocr=not_run, chat=not_run, image=not_run, aviation_v2=pass_with_limits, formula_executor_v2=not_run",
-      "graded_at": "2026-12-11T20:55:11Z",
-      "expires_at": "2027-03-11T20:55:11Z",
-      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/kit_aviation/grade.json"
     },
     {
       "block_id": "kit:education",

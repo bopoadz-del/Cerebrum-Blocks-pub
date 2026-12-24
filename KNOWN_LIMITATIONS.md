@@ -21,9 +21,6 @@ honest measure of coverage: 47 entries do not cover a domain. Reproduce with
   quality on the fallback.
 - The vector-index adapters are validation-only by design: no production ANN
   index, no similarity search at scale.
-- The aviation RAG pack references a source corpus
-  (`block_store/kits/aviation_faa_core_rag/`) that is not present in a fresh
-  clone; its corpus test fails until the corpus is fetched.
 
 ## Signing and provenance
 
@@ -57,9 +54,8 @@ honest measure of coverage: 47 entries do not cover a domain. Reproduce with
 
 ## Test suite
 
-Four environment-dependent failures remain, reproduced on a clean tree:
-planted-truth ×2 (offline embedder, above), the aviation corpus test
-(corpus absent, above), and the cache_manager e2e (requires Redis). The
+Three environment-dependent failures remain, reproduced on a clean tree:
+planted-truth ×2 (offline embedder, above), and the cache_manager e2e (requires Redis). The
 block-validation cross-line-ending case that used to fail is fixed in
 Phase 5 (signatures are LF-canonical by construction). Everything else is
 green: 799 passed at the time of writing.

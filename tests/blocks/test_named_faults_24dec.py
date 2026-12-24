@@ -131,27 +131,6 @@ def test_a_dependency_resolves_to_a_version_its_constraint_takes():
     assert tree("app3")["lib"]["resolved"] is None and "2.0.0" in tree("app3")["lib"]["error"]
 
 
-@pytest.mark.parametrize("answer,source,verdict", [
-    ("The cargo limit is 2000 kilograms.", "The cargo limit is 1,200 kg.", "block"),
-    ("The cargo limit is 500 pounds.", "The cargo limit is 500 kg.", "block"),
-    ("The cargo limit is 500 pounds.", "The cargo limit is 500 lb.", "pass"),
-    ("The fee is 500 pounds.", "Fee: £500.", "pass"),
-    ("The fare is 2,500 dollars.", "Fare SAR 2,500.", "block"),
-    ("The fare is 2000 riyals.", "Fare SAR 2,000.", "pass"),
-    ("The runway is 3,400 feet.", "The runway is 3,400 metres.", "block"),
-    ("The tank holds 900 US gallons.", "The tank holds 900 imperial gallons.", "block"),
-    ("Cruise is 900 km/h.", "The leg is 900 km.", "block"),
-    ("Take 40 cubic metres.", "Volume 40 m³.", "pass"),
-    ("It takes 2000 widgets.", "It takes 1,200 widgets.", "flag-as-estimate"),
-    ("It takes 2,000 widgets.", "It takes 1,200 widgets.", "block"),
-])
-def test_a_unit_is_the_same_however_it_is_written(answer, source, verdict):
-    out = run("aviation_grounding_gate", {"query": "what is it", "answer": answer, "citations": [{"text": source}]})
-    assert out["verdict"] == verdict, out
-    if "widgets" in answer:
-        assert "2000 widgets" in str(out["figure_checks"]) or verdict == "block"
-
-
 def test_a_count_nobody_gave_is_not_nobody(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     said = {"source_id": "nvr", "camera_id": "hall-1", "zones": [{"zone_id": "hall", "occupancy_pct": 64}, {"zone_id": "yard", "count": 0}],

@@ -15,7 +15,7 @@ standard used in The Fork.
   in response metadata.
 - **Tier boundaries.** Free keys reach only their allowed block set; rate
   limits (20/min free) and monthly usage caps are enforced per key.
-- **Grounded answers on the chat/knowledge/aviation paths.** Verdicts
+- **Grounded answers on the chat/knowledge paths.** Verdicts
   grounded / flag-as-estimate / blocked; blocked answers are null; every
   verdict is persisted to an append-only audit log.
 - **Provenance-verified kit installs** when a `provenance.json` manifest is
@@ -37,8 +37,7 @@ standard used in The Fork.
 
 - **Corpus-blind domain Q&A.** Blind retrieval hit@5 is 0.25 — see
   KNOWN_LIMITATIONS.md. Do not present KB retrieval as domain expertise.
-- **Professional advice.** Domain analysis blocks (medical, legal, finance,
-  aviation, …) produce structured analysis over supplied inputs; none is
+- **Professional advice.** Domain analysis blocks (medical, legal, finance, …) produce structured analysis over supplied inputs; none is
   certified for unsupervised professional judgement.
 - **Semantic retrieval quality in offline environments** (embedder
   fallback is lexical and cross-call incomparable).

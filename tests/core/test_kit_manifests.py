@@ -69,7 +69,6 @@ def test_template_skeleton_ready():
     [
         "agriculture",
         "automotive",
-        "aviation",
         "construction",
         "education",
         "finance",
@@ -96,7 +95,6 @@ def test_kit_manifest_exposes_formula_executor_v2(kit_id: str):
     [
         "agriculture",
         "automotive",
-        "aviation",
         "construction",
         "education",
         "finance",

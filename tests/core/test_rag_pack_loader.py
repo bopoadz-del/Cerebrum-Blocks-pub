@@ -20,7 +20,6 @@ from app.core.rag_pack_loader import (
 _EXPECTED_DOMAINS = [
     "agriculture",
     "automotive",
-    "aviation",
     "construction",
     "education",
     "finance",
@@ -43,10 +42,10 @@ def test_load_shelf_returns_expected_shape():
     assert data["shelf_id"] == "rag_packs"
     assert "schema_version" in data
     assert "packs" in data
-    assert len(data["packs"]) == 17
+    assert len(data["packs"]) == 16
 
 
-def test_list_domain_ids_covers_all_17_domains():
+def test_list_domain_ids_covers_all_16_domains():
     domains = list_domain_ids()
     assert domains == _EXPECTED_DOMAINS
 
@@ -120,76 +119,6 @@ def test_legal_core_rag_has_expected_new_shape():
     assert pack.source_policy["requires_source_record"] is True
     assert pack.ingestion_status["state"] == "not_ingested"
     assert pack.ingestion_status["documents_total"] == 0
-
-
-#: The corpus the aviation pack points at. It has never been committed --
-#: `git ls-files` finds nothing under this name -- and the largest member is
-#: a multi-megabyte FAA PDF, so it is a fetched artifact rather than a
-#: tracked one.
-AVIATION_CORPUS_FILES = {
-    "AIM_Basic_w_Chg_1_2_3_dtd_7-9-26.pdf",
-    "aim_index.html",
-    "cfr_part_121.xml",
-    "cfr_part_135.xml",
-    "cfr_part_61.xml",
-    "cfr_part_91.xml",
-}
-
-
-def _aviation_corpus_dir():
-    return (
-        Path(__file__).resolve().parents[2]
-        / "block_store"
-        / "kits"
-        / "aviation_faa_core_rag"
-    )
-
-
-def test_the_aviation_pack_points_somewhere_specific():
-    """Runs everywhere. The metadata half of the old test.
-
-    Split out because the other half asserted a directory that is not in the
-    repository, so the whole test failed for a reason that had nothing to do
-    with the pack's metadata -- and it failed unseen, being one of the 103
-    files CI never ran.
-    """
-    pack = get_pack("aviation")
-    assert pack.id == "aviation_core_rag"
-    assert pack.domain == "aviation"
-
-
-def test_aviation_core_rag_source_documents_exist():
-    """The corpus itself, when it has been fetched.
-
-    Skipped rather than failed when absent: the pack declaring a corpus that
-    is not in the repository is a real gap, recorded in KNOWN_INCOMPLETE.md,
-    but it is a gap in the corpus rather than a regression in this code, and
-    a permanently-red test teaches people to ignore red.
-    """
-    source_dir = _aviation_corpus_dir()
-    if not source_dir.is_dir():
-        pytest.skip(
-            f"aviation source corpus not present at {source_dir}. It has never "
-            f"been committed (see KNOWN_INCOMPLETE.md); fetch it to run this."
-        )
-
-    expected_files = {
-        "AIM_Basic_w_Chg_1_2_3_dtd_7-9-26.pdf",
-        "aim_index.html",
-        "cfr_part_121.xml",
-        "cfr_part_135.xml",
-        "cfr_part_61.xml",
-        "cfr_part_91.xml",
-    }
-    found_files = {p.name for p in source_dir.iterdir() if p.is_file()}
-    assert expected_files <= found_files, (
-        f"aviation corpus missing expected files: {expected_files - found_files}"
-    )
-
-    # Every source file must be non-empty; the PDF is the largest reference.
-    for name in expected_files:
-        path = source_dir / name
-        assert path.stat().st_size > 0, f"aviation corpus file is empty: {name}"
 
 
 def test_pack_collection_ids_are_unique():

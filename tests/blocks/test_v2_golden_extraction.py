@@ -1,6 +1,6 @@
 """Golden-batch extraction gaps of the v2 domain blocks, closed at the source.
 
-* ``conclusion`` is declared by all eight blocks and is now always returned:
+* ``conclusion`` is declared by all seven blocks and is now always returned:
   ``stated`` says whether the document states one, and a conclusion stated in
   the document's own words ("Decision: ...", a "CONCLUSION" heading, a
   concluding sentence) is read even when no domain rule names it;
@@ -26,7 +26,6 @@ import logging
 
 import pytest
 
-from app.blocks.aviation_v2 import AviationBlockV2
 from app.blocks.education_v2 import EducationBlockV2
 from app.blocks.finance_v2 import FinanceBlockV2
 from app.blocks.hotel_v2 import HotelBlockV2
@@ -38,7 +37,7 @@ from app.core import document_facts as df
 
 BLOCKS = {"finance_v2": FinanceBlockV2, "hotel_v2": HotelBlockV2, "retail_v2": RetailBlockV2,
           "legal_v2": LegalBlockV2, "medical_v2": MedicalBlockV2, "pharma_v2": PharmaBlockV2,
-          "aviation_v2": AviationBlockV2, "education_v2": EducationBlockV2}
+          "education_v2": EducationBlockV2}
 
 
 def run(block, text, **params):
@@ -85,36 +84,6 @@ A deviation (DEV-2024-0112) was raised for a temperature excursion in the drying
 API lot used: CEF-API-7731 supplied by Nova Synthesis GmbH.
 Shelf life: 24 months when stored below 25 °C.
 Daily dose: 500 mg per day for 7 days.
-"""
-
-AVIATION_TECHLOG = """AIRCRAFT TECHNICAL LOG - MAINTENANCE RELEASE
-Operator: Southern Cross Regional Airlines Pty Ltd
-Aircraft: ATR 72-600   Registration: VH-FVQ   MSN: 1342
-Engine 1 ESN: PCE-ED1234   Engine 2 ESN: PCE-ED1301
-
-Total Time (TT): 18,452.6 hrs     Total Cycles: 21,904
-Daily utilisation: 7.4 hrs/day
-Fuel burn: 780 kg/hr
-
-Work Order WO-88213: Replaced No. 2 main wheel assembly, P/N 3-1588-3, S/N B21447.
-AD 2023-14-07 complied with. Deferred defect MEL 33-41-01 carried forward (cabin reading light row 12).
-
-The aircraft VH-FVQ is considered ready for release to service.
-Certifying Engineer: J. Pereira, licence AME-55120
-"""
-
-AVIATION_REPORT = """Fleet Reliability Report - Q2 2025
-
-Fleet: 6 x A320-214 (VH-VNA, VH-VNB, VH-VNC, VH-VND, VH-VNE, VH-VNF)
-
-Metric                       Q2 2025     Q1 2025
-Dispatch reliability         99.12%      98.87%
-OTP (D15)                    84.3%       81.0%
-Utilization (hrs/day)        11.2        10.8
-Cancellation rate            0.9%        1.4%
-MTBUR (hrs)                  6,210       5,880
-
-N512SW returned to service after an engine change on 14 April 2025.
 """
 
 EDUCATION_TRANSCRIPT = """OFFICIAL ACADEMIC TRANSCRIPT
@@ -258,11 +227,6 @@ Assay at 24 months: 98.1%
 
 Conclusion: The long-term data support a shelf life of 24 months when stored below 25 °C.
 """, "stated", "support a shelf life of 24 months"),
-    "aviation_v2": ("""BIRD STRIKE INSPECTION REPORT
-Aircraft: A320-214   Registration: G-EZWK
-Inspection performed per AMM 05-51-14 following a reported strike on approach.
-Outcome: No damage found on the radome, engine 1 fan or wing leading edges; aircraft serviceable.
-""", "favourable", "aircraft serviceable"),
     "education_v2": ("""PROGRAMME REVIEW PANEL REPORT
 Programme: MSc Data Science
 Student-faculty ratio: 18:1
@@ -281,14 +245,6 @@ def test_a_conclusion_in_the_documents_own_words_is_read(block_id):
     assert c["stated"] is True and c["source"] == "labelled", c
     assert c["category"] == category, c
     assert fragment in c["statement"], c
-
-
-def test_domain_wording_still_wins_and_is_marked_stated():
-    r = run(AviationBlockV2(), AVIATION_TECHLOG)
-    assert r["conclusion"]["category"] == "released_to_service"
-    assert r["conclusion"]["stated"] is True
-    matter = r["conclusion"]["matters"][0]
-    assert matter["flag"] == "deferred_defect" and "MEL 33-41-01" in matter["statement"]
 
 
 def test_classify_conclusion_polarity_reads_negation_first():
@@ -366,16 +322,6 @@ def test_pharma_batch_record_codes_in_prose():
     assert "actual yield" in labels(r)
 
 
-def test_aviation_codes_in_prose_and_us_marks():
-    log = run(AviationBlockV2(), AVIATION_TECHLOG)["identifiers"]
-    assert log["work_order_number"] == ["WO-88213"]
-    assert log["licence_number"] == ["AME-55120"]
-    assert log["mel_item"] == ["33-41-01"]
-    report = run(AviationBlockV2(), AVIATION_REPORT)["identifiers"]
-    assert "N512SW" in report["aircraft_registration"]
-    assert "VH-VNF" in report["aircraft_registration"]
-
-
 def test_n_number_validation():
     assert df.n_number_ok("N512SW") and df.n_number_ok("N9375G") and df.n_number_ok("N12345")
     assert not df.n_number_ok("N2")       # too short to be a mark
@@ -448,15 +394,6 @@ def test_per_unit_values_are_read_with_their_unit():
     assert figures["Room rate"]["value"] == 229.0 and figures["Room rate"]["per"] == "night"
     assert figures["Daily utilisation"]["per"] == "day"
     assert "per" not in figures["Glucose"]  # a concentration, not a rate
-
-
-def test_aviation_utilisation_per_day_and_tables():
-    r = run(AviationBlockV2(), AVIATION_TECHLOG)
-    assert metric(r, "utilization_rate")["value"] == 7.4
-    assert metric(r, "total_time")["value"] == 18452.6
-    report = run(AviationBlockV2(), AVIATION_REPORT)
-    assert metric(report, "dispatch_reliability")["value"] == 99.12
-    assert metric(report, "on_time_performance")["value"] == 84.3
 
 
 # ---------------------------------------------------------------------------

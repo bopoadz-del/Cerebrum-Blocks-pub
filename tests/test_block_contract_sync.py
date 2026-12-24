@@ -274,7 +274,7 @@ def test_input_fields_are_declared_only_when_the_code_reads_them(tmp_path, monke
 
 
 V2_DOMAIN = ("finance_v2", "hotel_v2", "retail_v2", "legal_v2", "medical_v2",
-             "pharma_v2", "aviation_v2", "education_v2")
+             "pharma_v2", "education_v2")
 
 
 @pytest.mark.parametrize("block_id", V2_DOMAIN)

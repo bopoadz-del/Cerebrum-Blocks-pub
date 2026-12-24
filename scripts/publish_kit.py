@@ -75,7 +75,6 @@ _KIT_TITLES = {
     "agriculture": "Agriculture & AgriTech Suite",
     "hr": "Human Resources & Recruitment Suite",
     "manufacturing": "Manufacturing & Industry 4.0 Suite",
-    "aviation": "Aviation & Aerospace Suite",
     "oil_gas": "Oil & Gas Suite",
 }
 

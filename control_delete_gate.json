@@ -457,33 +457,6 @@
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
     },
     {
-      "block": "aviation_cargo_kit",
-      "module": "app.blocks.aviation_cargo_kit",
-      "class": "AviationCargoKitBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_aviation_domain_kits.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "aviation_grounding_gate",
-      "module": "app.blocks.aviation_grounding_gate",
-      "class": "AviationGroundingGateBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_aviation_domain_kits.py",
-        "tests/blocks/test_aviation_grounding_gate.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
       "block": "billing",
       "module": "app.blocks.billing",
       "class": "BillingBlock",

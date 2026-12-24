@@ -20,7 +20,6 @@ from app.core.virgin_shelf import (
 _EXPECTED_DOMAINS = [
     "agriculture",
     "automotive",
-    "aviation",
     "construction",
     "education",
     "finance",
@@ -43,10 +42,10 @@ def test_load_shelf_returns_expected_shape():
     assert data["shelf_id"] == "virgin_domains"
     assert "schema_version" in data
     assert "editions" in data
-    assert len(data["editions"]) == 17
+    assert len(data["editions"]) == 16
 
 
-def test_list_domain_ids_covers_all_17_domains():
+def test_list_domain_ids_covers_all_16_domains():
     domains = list_domain_ids()
     assert domains == _EXPECTED_DOMAINS
 

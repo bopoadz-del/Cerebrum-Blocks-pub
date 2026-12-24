@@ -7,9 +7,6 @@
   mid-paragraph ("...; HbA1c: 8.1%", "The NIBP was 132/84 mmHg", "The
   Framingham 10-year risk was estimated at 18%"); a medicine named only as an
   allergy is not a medication; PHI redaction still holds;
-* aviation_v2: every computed fleet metric is computed when its inputs --
-  fleet size, hours flown, departures, delays, cancellations, fuel, payload,
-  lease, the period -- are stated in sentences rather than labelled values;
 * the shared reader (app.core.document_facts) that does this: inline
   "Label:" lists, prose periods (partial date ranges, "31-day period",
   calendar years, halves), counts stated as events ("22 flights were
@@ -28,7 +25,6 @@ import logging
 
 import pytest
 
-from app.blocks.aviation_v2 import AviationBlockV2
 from app.blocks.hotel_v2 import HotelBlockV2
 from app.blocks.medical_v2 import MedicalBlockV2
 from app.core import document_facts as df
@@ -210,110 +206,6 @@ def test_labelled_items_reads_labels_mid_paragraph():
     items = df.labelled_items(text, ["diagnosis"], ["allergies"])
     assert [(i["label"], i["value"]) for i in items] == [("Admitting diagnosis", "sepsis")] or \
         [(i["label"], i["value"]) for i in items] == [("Admitting Diagnosis", "sepsis")]
-
-
-# ---------------------------------------------------------------------------
-# aviation_v2: computed fleet metrics from prose inputs
-# ---------------------------------------------------------------------------
-
-AV_MONTH = (
-    "Kestrel Regional Airways - fleet performance review.\n\n"
-    "During April 2026 the airline operated a fleet of 14 ATR 72-600 aircraft. Together the fleet flew "
-    "5,320 block hours across 4,410 scheduled departures. Technical delays totalled 38 and there were 6 "
-    "technical cancellations. Of the 4,410 scheduled flights, 22 were cancelled. On-time flights numbered "
-    "3,960. The aircraft consumed 3,724,000 kg of fuel. Engineering recorded 7 unscheduled removals "
-    "against 5,320 operating hours."
-)
-AV_PERIOD_DAYS = (
-    "Northgate Air Cargo operates eleven aircraft. Over the 31-day reporting period the airline's 11 Boeing "
-    "737-800BCF freighters logged a total of 2,945 block hours. Scheduled departures for the period were "
-    "1,612, of which 21 suffered technical delays and 3 were technical cancellations. In total 14 flights "
-    "were cancelled."
-)
-AV_QUARTER = (
-    "Quarterly reliability note. Between 1 January and 31 March 2026 Halcyon Jet Charter flew its "
-    "6-aircraft fleet for 3,240 block hours. The airline scheduled 2,150 departures in the quarter and "
-    "cancelled 31 flights. There were 17 technical delays. Of the 2,150 departures, 1,978 departed on time."
-)
-AV_YEAR = (
-    "During calendar year 2025 the operator's fleet comprised twenty-three aircraft, which together "
-    "accumulated 61,870 block hours on 40,112 scheduled sectors; 402 sectors were cancelled."
-)
-AV_COMMERCIAL = (
-    "Across the quarter the Saffron Airlink fleet accumulated 12,400 flight hours and experienced 8 "
-    "unscheduled removals. Of the 3,600 flights operated, 3,312 departed on time. On the cargo rotations "
-    "the aircraft carried an actual payload of 14,200 kg against a maximum payload of 18,000 kg. The "
-    "lessee pays a monthly rent of USD 385,000 for an aircraft with an appraised value of USD 42.5 million. "
-    "The fleet burned 9,920,000 kg of fuel over the same 12,400 flight hours."
-)
-
-AV_JUNE = (
-    "Pellucid Island Air - operations summary. Between 1 June and 30 June 2026 the carrier operated 9 DHC-6 "
-    "Twin Otter aircraft, which flew 2,214 block hours on 3,060 scheduled departures. There were 27 technical "
-    "delays and 4 technical cancellations; in total 19 flights were cancelled. 2,781 departed on time. The fleet "
-    "burned 1,450,000 kg of fuel and engineering recorded 5 unscheduled removals against 2,214 flight hours."
-)
-
-
-@pytest.mark.parametrize("text,expected", [
-    (AV_MONTH, {"utilization_rate": round(5320 / (14 * 30), 2),
-                "dispatch_reliability": round((4410 - 38 - 6) / 4410 * 100, 2),
-                "cancellation_rate": round(22 / 4410 * 100, 2),
-                "on_time_performance": round(3960 / 4410 * 100, 2),
-                "fuel_burn_per_hour": round(3724000 / 5320, 2),
-                "mtbf": round(5320 / 7, 2)}),
-    (AV_PERIOD_DAYS, {"utilization_rate": round(2945 / (11 * 31), 2),
-                      "dispatch_reliability": round((1612 - 21 - 3) / 1612 * 100, 2),
-                      "cancellation_rate": round(14 / 1612 * 100, 2)}),
-    (AV_QUARTER, {"utilization_rate": round(3240 / (6 * 90), 2),
-                  "dispatch_reliability": round((2150 - 17) / 2150 * 100, 2),
-                  "cancellation_rate": round(31 / 2150 * 100, 2),
-                  "on_time_performance": round(1978 / 2150 * 100, 2)}),
-    (AV_YEAR, {"utilization_rate": round(61870 / (23 * 365), 2),
-               "cancellation_rate": round(402 / 40112 * 100, 2)}),
-    (AV_COMMERCIAL, {"mtbf": round(12400 / 8, 2),
-                     "on_time_performance": round(3312 / 3600 * 100, 2),
-                     "payload_utilization": round(14200 / 18000 * 100, 2),
-                     "lease_rate_factor": round(385000 / 42500000 * 100, 2),
-                     "fuel_burn_per_hour": round(9920000 / 12400, 2)}),
-    (AV_JUNE, {"utilization_rate": round(2214 / (9 * 30), 2),
-               "dispatch_reliability": round((3060 - 27 - 4) / 3060 * 100, 2),
-               "cancellation_rate": round(19 / 3060 * 100, 2),
-               "on_time_performance": round(2781 / 3060 * 100, 2),
-               "fuel_burn_per_hour": round(1450000 / 2214, 2),
-               "mtbf": round(2214 / 5, 2)}),
-], ids=["month", "day_count_period", "partial_range_quarter", "calendar_year", "commercial", "scheduled_only"])
-def test_computed_fleet_metrics_from_prose_inputs(text, expected):
-    r = run(AviationBlockV2(), text)
-    for name, want in expected.items():
-        entry = r["metrics"][name]
-        assert entry.get("value") == want, (name, entry)
-        assert entry.get("source") == "computed_from_document", (name, entry)
-
-
-def test_no_fleet_stated_means_no_utilisation():
-    # hours and a period alone do not make a per-aircraft rate
-    r = run(AviationBlockV2(), AV_COMMERCIAL.replace("Across the quarter", "In Q1 2026"))
-    assert r["metrics"]["utilization_rate"].get("value") is None
-
-
-@pytest.mark.parametrize("sentence,count", [
-    ("The airline operated a fleet of 14 aircraft.", 14),
-    ("Fleet size stood at 9 throughout.", 9),
-    ("The fleet comprised twenty-three aircraft.", 23),
-    ("Halcyon flew its 6-aircraft fleet hard.", 6),
-    ("There were 12 Embraer E195-E2 aircraft in service.", 12),
-    ("The carrier operated 8 ATR 72-600 aircraft on the network.", 8),
-    ("Northgate's eleven freighters flew daily.", 11),
-])
-def test_fleet_size_stated_in_prose(sentence, count):
-    assert AviationBlockV2()._fleet_in_prose(sentence) == count
-
-
-def test_fleet_size_is_not_read_from_other_quantities():
-    block = AviationBlockV2()
-    assert block._fleet_in_prose("The fleet burned 9,920,000 kg of fuel.") is None
-    assert block._fleet_in_prose("2 aircraft were grounded on 14 March 2026.") is None
 
 
 # ---------------------------------------------------------------------------

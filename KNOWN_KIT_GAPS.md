@@ -21,7 +21,7 @@ very likely no ordering here to write down — the honest missing value is
 `"flow": "independent"`, not a sequence.
 
 They are registered rather than filled in because that judgement belongs to
-the kit author. Asserting `independent` across seventeen kits on the
+the kit author. Asserting `independent` across the kits on the
 strength of their containers would be the same error as inventing a
 sequence: a confident claim standing in for the author's decision. The
 declaration is now available and the checker accepts it.
@@ -35,7 +35,6 @@ Registered 2026-08-24.
 
 - agriculture :: no_composition  6 blocks; flow unauthored
 - automotive :: no_composition  6 blocks; flow unauthored
-- aviation :: no_composition  6 blocks; flow unauthored
 - construction :: no_composition  18 blocks; largest kit, flow unauthored
 - education :: no_composition  6 blocks; flow unauthored
 - finance :: no_composition  6 blocks; flow unauthored

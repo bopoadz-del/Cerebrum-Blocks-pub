@@ -16,7 +16,6 @@ from pathlib import Path
 
 import pytest
 
-from app.blocks.aviation_v2 import AviationBlockV2
 from app.blocks.education_v2 import EducationBlockV2
 from app.blocks.finance_v2 import FinanceBlockV2
 from app.blocks.hotel_v2 import HotelBlockV2
@@ -27,7 +26,7 @@ from app.blocks.retail_v2 import RetailBlockV2
 from app.core import document_facts as df
 
 ROOT = Path(__file__).resolve().parents[2]
-V2 = ("finance_v2", "hotel_v2", "retail_v2", "legal_v2", "medical_v2", "pharma_v2", "aviation_v2",
+V2 = ("finance_v2", "hotel_v2", "retail_v2", "legal_v2", "medical_v2", "pharma_v2",
       "education_v2")
 
 
@@ -288,72 +287,6 @@ def test_out_of_specification_result_is_not_read_as_conforming():
     assert r["conclusion"]["category"] == "does_not_conform"
     assert metric(r, "assay_purity") == 91.4
     assert metric(r, "impurity_profile") == 0.61
-
-
-# ---------------------------------------------------------------------------
-# aviation
-# ---------------------------------------------------------------------------
-
-CRS = """CERTIFICATE OF RELEASE TO SERVICE / WORK ORDER SUMMARY
-
-Operator: Halcyon Regional Airways
-Aircraft Type: ATR 72-600        Registration: EI-HRQ        MSN 1487
-Work Order No. WO-26-3381
-Maintenance Organisation: Brightwater Aero Engineering Ltd (EASA Part-145 approval IE.145.0219)
-
-Airframe total time: 21,644 FH      Total cycles: 24,910
-Engine 1  ESN PCE-ED0731   Time since overhaul: 4,312 hours
-P/N 3072986-01 replaced, S/N AX2299 fitted.
-AD 2024-0187 complied with.
-
-Fleet reliability (last 30 days)
-| KPI                            | Target | Actual |
-|--------------------------------|--------|--------|
-| Technical dispatch reliability | 99.0%  | 98.6%  |
-| On-time performance            | 85%    | 88.2%  |
-| Fuel burn (kg/h)               | 750    | 732    |
-
-Certifying staff: Mairead Kinsella, B1 licence IE.66.48812
-Certifies that the work specified, except as otherwise specified, was carried out in accordance with Part-145 and in respect to that work the aircraft is considered ready for release to service.
-"""
-
-OPS_AUDIT = """Quality Audit Report QA-2026-118 - Line Station Audit
-Auditee: Corbel Air Cargo Inc., registration N417QX operations
-
-During the audit one Level 2 finding was raised concerning tool calibration records. No Level 1 findings were identified.
-For the quarter, scheduled flights totalled 2,300 while 2,231 flights departed on time. Passenger load factor reached 84.6%.
-Lead Auditor: Benedek Harsanyi
-"""
-
-
-def test_release_to_service_certificate():
-    r = run(AviationBlockV2(), CRS)
-    assert r["conclusion"]["category"] == "released_to_service"
-    assert r["identifiers"]["aircraft_registration"] == ["EI-HRQ"]
-    assert r["identifiers"]["msn"] == ["1487"]
-    assert r["identifiers"]["esn"] == ["PCE-ED0731"]
-    assert r["identifiers"]["part_number"] == ["3072986-01"]
-    assert r["identifiers"]["airworthiness_directive"] == ["2024-0187"]
-    assert "IE.145.0219" in r["identifiers"]["approval_reference"]
-    assert r["identifiers"]["work_order_number"] == ["WO-26-3381"]
-    assert metric(r, "dispatch_reliability") == 98.6  # the Actual column, not the Target
-    assert metric(r, "on_time_performance") == 88.2
-    assert metric(r, "total_time") == 21644
-    assert metric(r, "total_cycles") == 24910
-    assert metric(r, "time_since_overhaul") == 4312
-    assert party(r, "Halcyon Regional Airways")["role"] == "operator"
-    assert party(r, "Brightwater Aero Engineering")["role"] == "maintenance organisation"
-    assert party(r, "Mairead Kinsella")["role"] == "certifying staff"
-    assert not any(f["label"].startswith("Aircraft Type") for f in r["key_figures"])  # a model, not a quantity
-
-
-def test_audit_report_findings_and_prose_figures():
-    r = run(AviationBlockV2(), OPS_AUDIT)
-    assert r["conclusion"]["category"] == "level_2_finding"  # "No Level 1 findings" is not a level 1 finding
-    assert metric(r, "payload_utilization") == 84.6
-    assert r["identifiers"]["aircraft_registration"] == ["N417QX"]
-    assert party(r, "Benedek Harsanyi")["role"] == "lead auditor"
-    party(r, "Corbel Air Cargo Inc.")
 
 
 # ---------------------------------------------------------------------------
