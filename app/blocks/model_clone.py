@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import shutil
 from dataclasses import asdict, dataclass, field
@@ -93,14 +94,18 @@ def speckle_available() -> tuple[bool, str | None]:
 
 def _proposal_to_entry(p: Any) -> ChangeSetEntry:
     if isinstance(p, dict):  # a proposal as it comes through a request
-        absent = [name for name in ("clash_id", "element", "move_vector_mm") if p.get(name) is None]
-        if absent:
-            raise ValueError(f"a proposal lacks {', '.join(absent)}: it would tell an engineer to move nothing in particular")
         p = SimpleNamespace(**p)
+    absent = [name for name in ("clash_id", "element", "move_vector_mm") if getattr(p, name, None) is None or not str(getattr(p, name)).strip()]
+    if absent:
+        raise ValueError(f"a proposal lacks {', '.join(absent)}: it would tell an engineer to move nothing in particular")
+    move = p.move_vector_mm
+    if isinstance(move, str) or len(move) != 3 or not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in move):
+        raise ValueError(f"the move of {p.element} must be three numbers in millimetres, x, y and z, not {str(move)[:80]}")
     return ChangeSetEntry(
-        clash_id=getattr(p, "clash_id", "unknown"),
-        element_global_id=getattr(p, "element", "unknown"),
-        move_vector_mm=[float(v) for v in getattr(p, "move_vector_mm", (0.0, 0.0, 0.0))],
+        clash_id=p.clash_id,
+        element_global_id=p.element,
+        move_vector_mm=[float(v) for v in move],
         rule_ids=list(getattr(p, "rule_ids", []) or []),
         clause_text=getattr(p, "clause_text", None),
         status=getattr(p, "status", "proposed"),
@@ -155,6 +160,8 @@ def apply_to_clone(
     original = Path(original_ifc)
     out = Path(out_dir)
     proposals = list(proposals)
+    for p in proposals:  # refused before anything is written
+        _proposal_to_entry(p)
     sha_before = model_sha256(original)
     clone_path = out / f"{original.stem}__clone{original.suffix}"
     there = [p.name for p in (out / "change_set.json", clone_path, clone_path.with_suffix(".proposals.json")) if p.exists()]
@@ -317,6 +324,8 @@ class ModelCloneBlock(UniversalBlock):
         fn = globals()[fn_name]
         try:
             kwargs = {k: payload[k] for k in arg_names if k in payload}
+            if "proposals" in kwargs and not isinstance(kwargs["proposals"], (list, tuple)):
+                raise ValueError(f"proposals is a list of proposed moves, not {type(kwargs['proposals']).__name__}")
             for name in ("original_ifc", "out_dir", "out_path"):
                 if name in kwargs and beside.get(name) is None:
                     kwargs[name] = _within_the_folder(name, kwargs[name])

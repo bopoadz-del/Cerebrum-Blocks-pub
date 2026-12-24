@@ -18,6 +18,10 @@
     "block.json": "c704d6f264f1fce14f5f339b98e1cac7008f0b91fbcb0d007737779acd5cce2c",
     "block.py": "d8c38f5720d239e1114bcea3cfcab89240ba461dd1b1a83b4e22bbc84cef510b"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/model_clone:latest",
+    "type": "docker"
+  },
   "id": "model_clone",
   "inputs": [
     {
@@ -76,6 +80,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -94,6 +99,10 @@
     {
       "kind": "file",
       "scope": "local.read"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:SPECKLE_TOKEN"
     }
   ],
   "requires": [],
@@ -104,6 +113,28 @@
     "coordination"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "apply",
+        "write_change_set",
+        "backend"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Proposals",
+      "name": "proposals",
+      "widget": "json"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

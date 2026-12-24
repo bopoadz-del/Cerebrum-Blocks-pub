@@ -22,12 +22,18 @@ from app.core.http_errors import error_kind
 
 CENT = Decimal("0.01")
 
+#: The currencies that do not have two decimals (ISO 4217).
+_DECIMALS = {
+    **dict.fromkeys("BHD IQD JOD KWD LYD OMR TND".split(), Decimal("0.001")),
+    **dict.fromkeys("BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF".split(), Decimal("1")),
+}
 
-def money(value: Any) -> Decimal:
-    if isinstance(value, Decimal):
-        return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+def money(value: Any, currency: Optional[str] = None) -> Decimal:
+    """An amount with the decimals its currency has."""
     try:
-        return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
+        amount = value if isinstance(value, Decimal) else Decimal(str(value))
+        return amount.quantize(_DECIMALS.get(currency or "", CENT), rounding=ROUND_HALF_UP)
     except (InvalidOperation, ValueError):
         raise ValueError(f"invalid money value: {value!r}")
 
@@ -43,7 +49,8 @@ class LoyaltyReferralsBlock(UniversalBlock):
         "against purchases, and a ledger in exact Decimal money math, kept in one "
         "file under DATA_DIR. The rewards and the currency are the product's to say, "
         "in its config or beside the input: without them nothing is granted, and a "
-        "reward that stands only in the request is refused. Two currencies are never added."
+        "reward, a currency or a step that stands only in the request is refused, and so is a credit that only "
+        "the request asks for. Two currencies are never added."
     )
     layer = 3
     tags = ["domain", "marketplace", "loyalty", "referrals", "deterministic"]
@@ -90,6 +97,9 @@ class LoyaltyReferralsBlock(UniversalBlock):
             merged["step"] = int(merged["step"])
             if beside.get("step") is not None:  # a request does not move the product's time
                 self.last_step = max(self.last_step, merged["step"])
+            elif self.last_step and merged["step"] != self.last_step:
+                raise ValueError(f"step: the product counts the steps and is at {self.last_step}; a request names no other")
+            merged["_product"] = {name for name, value in beside.items() if value is not None}
             if operation == "referral":
                 return self._referral(merged)
             if operation == "issue_credit":
@@ -115,9 +125,11 @@ class LoyaltyReferralsBlock(UniversalBlock):
                 return key
         return None
 
-    def _currency(self, data: Dict[str, Any]) -> str:
-        """The product's currency; a request may name it only where the product did not."""
+    def _currency(self, data: Dict[str, Any], granting: bool = False) -> str:
+        """The product's currency; a request may name it only where the product did not, and never for a credit."""
         own, said = self.config.get("currency"), data.get("currency")
+        if granting and not own and "currency" not in data["_product"]:
+            raise ValueError("missing_required_input: currency, which the product says in its config or beside the input; nothing was granted")
         if own and said and str(own).upper() != str(said).upper():
             raise ValueError(f"currency: the product's credits are in {str(own).upper()}, not {str(said).upper()}")
         if not (own or said):
@@ -149,8 +161,8 @@ class LoyaltyReferralsBlock(UniversalBlock):
             return {"status": "error", "error": "referral_cap_reached", "cap": cap}
 
         step = data["step"]
-        currency = self._currency(data)
-        mine, theirs = money(self._setting("referrer_reward")), money(self._setting("referee_reward"))
+        currency = self._currency(data, granting=True)
+        mine, theirs = (money(self._setting(name), currency) for name in ("referrer_reward", "referee_reward"))
         if mine < 0 or theirs < 0:
             raise ValueError("a reward cannot be negative")
         self.referral_keys.add(data["referral_key"])
@@ -187,14 +199,16 @@ class LoyaltyReferralsBlock(UniversalBlock):
         missing = self._require(data, ["user_id", "amount", "reason"])
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
+        if not data["_product"] & {"operation", "action", "amount"}:
+            return {"status": "error", "error": "a credit is the product's to grant: it says the operation or the amount beside the input; nothing was granted"}
+        currency = self._currency(data, granting=True)
         try:
-            amount = money(data["amount"])
+            amount = money(data["amount"], currency)
         except ValueError as exc:
             return {"status": "error", "error": str(exc), "error_kind": error_kind(exc)}
         if amount <= 0:
             return {"status": "error", "error": "amount: must be positive"}
         step = data["step"]
-        currency = self._currency(data)
         self._grant(data["user_id"], amount, data["reason"], step, currency)
         return {
             "status": "success",
@@ -210,16 +224,16 @@ class LoyaltyReferralsBlock(UniversalBlock):
         missing = self._require(data, ["user_id", "amount"])
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
+        currency = self._currency(data)
         try:
-            amount = money(data["amount"])
+            amount = money(data["amount"], currency)
         except ValueError as exc:
             return {"status": "error", "error": str(exc), "error_kind": error_kind(exc)}
         if amount <= 0:
             return {"status": "error", "error": "amount: must be positive"}
         step = data["step"]
-        currency = self._currency(data)
         rows = sorted((r for r in self._active_rows(data["user_id"], step) if r["currency"] == currency), key=lambda r: (r["issued_step"], r["id"]))
-        available = sum((r["remaining"] for r in rows), Decimal("0.00"))
+        available = money(sum(r["remaining"] for r in rows), currency)
         if amount > available:
             return {
                 "status": "error",
@@ -233,9 +247,9 @@ class LoyaltyReferralsBlock(UniversalBlock):
             if remaining <= 0:
                 break
             take = min(row["remaining"], remaining)
-            row["remaining"] = (row["remaining"] - take).quantize(CENT, rounding=ROUND_HALF_UP)
+            row["remaining"] = row["remaining"] - take
             applied.append({"credit_id": row["id"], "amount": str(take)})
-            remaining = (remaining - take).quantize(CENT, rounding=ROUND_HALF_UP)
+            remaining = remaining - take
         return {
             "status": "success",
             "operation": "redeem",
@@ -243,7 +257,7 @@ class LoyaltyReferralsBlock(UniversalBlock):
             "redeemed": str(amount),
             "applied": applied,
             "currency": currency,
-            "balance_after": str(sum((r["remaining"] for r in rows), Decimal("0.00"))),
+            "balance_after": str(money(sum(r["remaining"] for r in rows), currency)),
         }
 
     def _balance(self, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -253,7 +267,7 @@ class LoyaltyReferralsBlock(UniversalBlock):
         rows = self._active_rows(data["user_id"], data["step"])
         balances: Dict[str, Decimal] = {}
         for row in rows:
-            balances[row["currency"]] = balances.get(row["currency"], Decimal("0.00")) + row["remaining"]
+            balances[row["currency"]] = money(balances.get(row["currency"], 0), row["currency"]) + row["remaining"]
         if len(balances) > 1:  # two currencies are never added
             return {
                 "status": "success", "operation": "balance", "user_id": data["user_id"], "balance": None, "currency": None,
@@ -264,7 +278,7 @@ class LoyaltyReferralsBlock(UniversalBlock):
             "status": "success",
             "operation": "balance",
             "user_id": data["user_id"],
-            "balance": str(balances.get(currency, Decimal("0.00"))),
+            "balance": str(balances.get(currency, money(0, currency))),
             "currency": currency,
             "credit_count": len(rows),
         }

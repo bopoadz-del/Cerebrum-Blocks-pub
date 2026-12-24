@@ -28,8 +28,18 @@
     "block.json": "d9a77b25fa0c978c5bd01ff0c687d0e908ab6b10ec96a8fa592c8c30e1459ce0",
     "block.py": "7f1b77b7e3a9ac603cce08682ba53b191acbdd33f758949467769755d04a372e"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/approval_rules:latest",
+    "type": "docker"
+  },
   "id": "approval_rules",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "description": "What the block does; one of: ingest, decide, approved, list, ledger",
       "name": "action",
@@ -93,6 +103,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -119,6 +130,60 @@
     "bim-manager"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "ingest",
+        "decide",
+        "approved",
+        "list",
+        "ledger"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Project Id",
+      "name": "project_id",
+      "widget": "text"
+    },
+    {
+      "label": "Source Doc",
+      "name": "source_doc",
+      "widget": "text"
+    },
+    {
+      "label": "Extracted",
+      "name": "extracted",
+      "widget": "json"
+    },
+    {
+      "label": "Rule Id",
+      "name": "rule_id",
+      "widget": "text"
+    },
+    {
+      "label": "Approve",
+      "name": "approve",
+      "widget": "toggle"
+    },
+    {
+      "label": "Reviewer",
+      "name": "reviewer",
+      "widget": "text"
+    },
+    {
+      "label": "Note",
+      "name": "note",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {
