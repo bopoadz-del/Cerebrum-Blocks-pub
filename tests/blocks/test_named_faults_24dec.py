@@ -73,6 +73,182 @@ def test_money_keeps_the_decimals_of_its_currency():
     assert refused(run("distribution_analytics", "premium,producer_code,channel,period\n1,a,b,2026-01,000\n"))
 
 
+def test_a_build_up_total_is_worked_from_the_figures_in_the_decimals_of_its_currency():
+    from block_registry.formula_executor.kformulas.quantities import cost_buildups as b
+
+    rates = dict(cement_kg_m3=400, cement_price_per_t=25, aggregate_price_per_t=4, water_price_per_m3=1, microsilica_kg_m3=0, microsilica_price_per_kg=0,
+                 plasticizer_lit_m3=0, plasticizer_price_per_lit=0, plant_cost_per_m3=2, labour_cost_per_m3=3, erection_per_m3=0, power_per_m3=0,
+                 indirect_per_m3=0, indirect_percent=10, margin_percent=5, waste_percent=3)
+    concrete = getattr(b.cost_buildup_concrete, "__wrapped__", b.cost_buildup_concrete)
+    exact = ((0.4 * 25 + 1.839 * 4 + 0.16) * 1.03 + 5) * 1.1 / 0.95
+    for currency, decimals in (("KWD", 3), ("SAR", 2), ("JPY", 0)):
+        for m3 in (2, 20000):
+            assert concrete(m3, **rates, currency=currency)["total_project_value"] == round(exact * m3, decimals)
+    crane = getattr(b.crane_cost_estimate, "__wrapped__", b.crane_cost_estimate)
+    hire = crane(1, 3, 1250.4, False, False, 100.25, 100.25, remote_area_factor=1, currency="KWD")
+    assert (hire["mobilization"], hire["grand_total"]) == (100.25, 3951.7)
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t"])
+def test_a_blank_field_is_none_wherever_it_is_said(blank):
+    """The base copies the request into what stands beside it: a blank taken out of the input came back that way."""
+    for said, beside in (({"text": blank}, {}), ({}, {"text": blank})):
+        assert refused(run("contract_retrieval", said, action="contract_ids", **beside))
+        assert refused(run("ticker_ocr_fuzzy", said, action="extract", valid_tickers=["AAPL"], **beside))
+    assert refused(run("audit_fail_closed", {"path": blank, "method": blank, "status_code": blank}, action="record", actor="op"))
+    assert refused(run("audit_fail_closed", {"action": "record", "path": blank, "status_code": 200}, actor="op"))
+    for project in (blank, [], {}, ["p1"], True):
+        assert refused(run("rag_tenant_isolation", {"action": "plan"}, project_id=project))
+        assert refused(run("rag_tenant_isolation", {"action": "plan", "project_id": project}))
+    assert refused(run("rag_tenant_isolation", {"action": "plan", "project_id": "p1", "gk_projects": ["m"], "master_corpus_id": ["m"]}))
+    good = {"name": "okta", "idp_entity_id": "e", "idp_sso_url": "https://a", "idp_x509_cert": "PEM", "sp_entity_id": "s", "sp_acs_url": "https://b"}
+    for field in good:
+        assert refused(run("sso_saml", {}, action="register", provider={**good, field: blank}))
+    assert run("sso_saml", {}, action="register", provider=good)["provider"]["name"] == "okta"
+
+
+def test_a_message_of_spaces_goes_nowhere(monkeypatch):
+    from app.blocks.notification import NotificationBlock
+
+    async def sent(self, data):
+        raise AssertionError("it was sent")
+
+    monkeypatch.setattr(NotificationBlock, "_send_webhook", sent)
+    for said, beside in ((None, "   "), ({}, "   "), ({"message": None}, " "), ({"message": " "}, None)):
+        assert refused(run("notification", said, channel="webhook", message=beside))
+
+
+def test_a_dependency_resolves_to_a_version_its_constraint_takes():
+    for block, numbers in (("lib", ("1.4.0", "2.0.0")), ("tool", ("0.2.9", "0.3.0"))):
+        for number in numbers:
+            run("version", {"block_id": block, "version": number, "changelog": ["c"]}, action="publish_version")
+    needs = {"lib": "^1.0.0", "tool": "~0.2.1"}
+    run("version", {"block_id": "app2", "version": "1.0.0", "dependencies": needs}, action="publish_version")
+    run("version", {"block_id": "app3", "version": "1.0.0", "dependencies": {"lib": ">=3.0.0", "tool": ">=0.2.0"}}, action="publish_version")
+    tree = lambda block: run("version", {"block_id": block, "version": "1.0.0"}, action="dependency_tree")["dependency_tree"]["dependencies"]
+    assert {name: found["resolved"] for name, found in tree("app2").items()} == {"lib": "1.4.0", "tool": "0.2.9"}
+    assert tree("app3")["tool"]["resolved"] == "0.3.0"
+    assert tree("app3")["lib"]["resolved"] is None and "2.0.0" in tree("app3")["lib"]["error"]
+
+
+@pytest.mark.parametrize("answer,source,verdict", [
+    ("The cargo limit is 2000 kilograms.", "The cargo limit is 1,200 kg.", "block"),
+    ("The cargo limit is 500 pounds.", "The cargo limit is 500 kg.", "block"),
+    ("The cargo limit is 500 pounds.", "The cargo limit is 500 lb.", "pass"),
+    ("The fee is 500 pounds.", "Fee: £500.", "pass"),
+    ("The fare is 2,500 dollars.", "Fare SAR 2,500.", "block"),
+    ("The fare is 2000 riyals.", "Fare SAR 2,000.", "pass"),
+    ("The runway is 3,400 feet.", "The runway is 3,400 metres.", "block"),
+    ("The tank holds 900 US gallons.", "The tank holds 900 imperial gallons.", "block"),
+    ("Cruise is 900 km/h.", "The leg is 900 km.", "block"),
+    ("Take 40 cubic metres.", "Volume 40 m³.", "pass"),
+    ("It takes 2000 widgets.", "It takes 1,200 widgets.", "flag-as-estimate"),
+    ("It takes 2,000 widgets.", "It takes 1,200 widgets.", "block"),
+])
+def test_a_unit_is_the_same_however_it_is_written(answer, source, verdict):
+    out = run("aviation_grounding_gate", {"query": "what is it", "answer": answer, "citations": [{"text": source}]})
+    assert out["verdict"] == verdict, out
+    if "widgets" in answer:
+        assert "2000 widgets" in str(out["figure_checks"]) or verdict == "block"
+
+
+def test_a_count_nobody_gave_is_not_nobody(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    said = {"source_id": "nvr", "camera_id": "hall-1", "zones": [{"zone_id": "hall", "occupancy_pct": 64}, {"zone_id": "yard", "count": 0}],
+            "queues": [{"queue_id": "till", "avg_wait_seconds": 95}], "anomalies": [{"anomaly_type": "crowding"}]}
+    out = run("video_metadata_ingest", said, auto_trigger=False)
+    assert any("confidence" in name for name in out["not_given"]) and any("severity" in name for name in out["not_given"])
+    kept = run("video_metadata_ingest", {}, action="list", camera_id="hall-1")["events"][0]
+    assert [zone["count"] for zone in kept["zones"]] == [None, 0]
+    assert (kept["queues"][0]["length"], kept["queues"][0]["threshold_exceeded"]) == (None, None)
+
+
+@pytest.mark.parametrize("line,days", [
+    ("Generator lead time 12.5 weeks.", 87.5), ("Generators lead time 1,200 days.", 1200), ("Generator: 22 weeks.", 154), ("Generator | 22 weeks", 154),
+    ("The generator, which takes 30 days, is on the list.", 30), ("Generator\n16 weeks\nChiller\n60 days", 112), ("CDU - 10 weeks", 70),
+    ("The generator (as listed) comes in 8 to 10 weeks.", 70), ("The generator takes 5 months.", None), ("The generator takes 30 working days.", None),
+    ("The 20-week generator lead time applies.", None),
+])
+def test_a_lead_time_is_read_as_it_is_written_or_said_not_to_be(line, days):
+    out = run("document_engine", {"text": line})
+    found = next(s for s in out["equipment_specs"] if s["equipment"] == ("Cdu" if "CDU" in line else "Generator"))
+    bought = [a["duration"] for a in out["downstream"]["schedule_engine"]["procurement_activities"] if a["activity_name"].endswith(found["equipment"])]
+    if days is None:
+        assert found["source"] == "ontology_default" and bought == []
+        assert any(time in found["not_read"] for time in ("5 months", "30 working days", "20-week"))
+    else:
+        assert (found["lead_time_days"], bought) == (days, [days]) and "source" not in found
+
+
+def test_a_lead_time_in_a_spreadsheet_is_read(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.Workbook()
+    for row in (("Equipment", "Lead time"), ("Generator", "22 weeks"), ("Chiller", "60 days")):
+        book.active.append(row)
+    book.save(tmp_path / "list.xlsx")
+    out = run("document_engine", {"file_path": "list.xlsx"})
+    assert {s["equipment"]: s["lead_time_days"] for s in out["equipment_specs"] if "source" not in s} == {"Generator": 154, "Chiller": 60}
+
+
+@pytest.mark.parametrize("header,row,wants", [
+    (["Category", "Code", "Dimensions", "Unit", "Total quantity", "Unit Price", "Amount"], ["Sofa", "S1", "2x1", "pcs", 7, 1000, 7000], (7, 1000, 7000)),
+    (["Description", "Unit", "Total Quantity", "Rate (SAR)"], ["Doors", "nr", 10, 500], (10, 500, 5000)),
+    (["Description", "Unit", "Total Quantity", "Rate", "Amount (SAR)"], ["Doors", "nr", 10, 500, 5000], (10, 500, 5000)),
+    (["No.", "Description", "Unit", "Qty", "Total Qty", "Unit Price", "Total Price"], [3, "Doors", "nr", 5, 10, 500, 5000], (10, 500, 5000)),
+    (["Description", "Unit", "No.", "Rate", "Amount"], ["Doors", "nr", 10, 500, 5000], (10, 500, 5000)),
+    (["Description", "Unit", "Amount"], ["Earth", "m3", 40], (40, 0, 0)),
+    (["No.", "Description", "Unit", "Rate", "Amount"], [3, "Doors", "nr", 500, 5000], (None, 500, 5000)),
+])
+def test_a_column_of_a_bill_is_what_its_words_say(tmp_path, header, row, wants):
+    (tmp_path / "bill.csv").write_text("\n".join(",".join(map(str, line)) for line in (header, row)), encoding="utf-8")
+    out = run("boq_processor", {"file_path": "bill.csv"}, files_dir=str(tmp_path))
+    item = out["line_items"][0]
+    assert (item["quantity"], item["unit_cost"], item["total_cost"]) == wants
+    assert item["description"] in ("Sofa", "Doors", "Earth")
+    assert (wants[0] is None) == any("no column of quantities" in told for told in out["warnings"])
+
+
+def build(action, said=None, **beside):
+    from app.containers.construction import ConstructionContainer
+
+    return asyncio.run(ConstructionContainer().process(said or {}, {"action": action, **beside}))
+
+
+def test_no_action_of_construction_gives_something_for_nothing():
+    import json
+    from pathlib import Path
+
+    card = json.loads((Path(__file__).resolve().parents[2] / "block_registry/construction/block.json").read_text(encoding="utf-8"))
+    actions = next(field for field in card["inputs"] if field["name"] == "action")["options"]
+    gives = [action for action in actions for said in ({}, {"project_name": "Tower"}) if not refused(build(action, said))]
+    assert set(gives) == {"health_check"}
+    for action, field in (("warranty_maintenance_schedule", "systems"), ("change_order_impact", "direct_cost"), ("value_engineering", "boq"),
+                          ("risk_register_auto_populate", "risks"), ("om_manual_generator", "equipment_list")):
+        assert field in build(action)["error"]
+    assert refused(build("risk_register_auto_populate", {"risks": []})) and refused(build("intelligent_workflow", {"goal": "value engineering"}))
+    assert build("rfi_generator", {"issues": []})["rfis"] == []  # looked through, and nothing to ask
+
+
+def test_a_warranty_is_of_the_months_given_from_the_day_given():
+    chiller = {"name": "Chiller", "type": "mechanical", "warranty_months": 12}
+    out = build("warranty_maintenance_schedule", {"systems": [chiller, {"name": "Roof", "type": "waterproofing"}]}, handover_date="2026-01-01")
+    own, usual = out["warranty_register"]
+    assert (own["warranty_months"], own["warranty_expiry"], own["dlp_expiry"]) == (12, "2027-01-01", "2027-01-01")
+    assert (usual["warranty_expiry"], usual["warranty_months_from"][:7]) == ("2031-01-01", "assumed") and any("Roof" in said for said in out["not_given"])
+    assert {t["frequency"]: t["next_due"] for t in out["maintenance_schedule"]} == {"monthly": "2026-02-01", "quarterly": "2026-04-01", "annually": "2027-01-01", "5_yearly": "2031-01-01"}
+    short = build("warranty_maintenance_schedule", {"systems": [{**chiller, "warranty_months": 1}]}, handover_date="2026-01-31")["warranty_register"][0]
+    assert short["warranty_expiry"] == "2026-02-28"
+    undated = build("warranty_maintenance_schedule", {"systems": [chiller]})
+    assert undated["warranty_register"][0]["warranty_expiry"] is None and any("handover_date" in said for said in undated["not_given"])
+    for wrong in ({"handover_date": "soon", "systems": [chiller]}, {"systems": [{**chiller, "warranty_months": "a year"}]}, {"systems": [{**chiller, "warranty_months": -3}]}):
+        assert refused(build("warranty_maintenance_schedule", wrong))
+
+
+def test_the_saving_told_is_of_the_bill_that_was_given():
+    out = build("value_engineering", {"boq": [{"id": 1, "material_type": "steel", "quantity": 1, "total_cost": 1000}, {"id": 2, "material_type": "formwork", "total_cost": 1000}]})
+    assert (out["current_project_cost"], out["impact_summary"]["cost_savings"], out["impact_summary"]["cost_savings_percent"]) == (2000, 200, 10)
+
+
 def test_a_request_does_not_stand_in_for_somebody_else():
     run("billing", {"block": "chat"}, action="record_usage", user_id="alice")
     assert refused(run("billing", {"api_key": "alice"}, action="check_quota", user_id="carol"))

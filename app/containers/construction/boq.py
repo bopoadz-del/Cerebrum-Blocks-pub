@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.construction_types import Measurement, SpecItem, RiskItem
 
-from .helpers import _parse_money_str, _safe_float, _safe_iso_date, _unit_class
+from .helpers import _parse_money_str, _safe_float, _safe_iso_date, _unit_class, needs
 
 logger = logging.getLogger(__name__)
 
@@ -371,6 +371,7 @@ class ConstructionBoqMixin:
                 f"Gross: {gross_valuation:,.2f}. Net due: {net_this_period:,.2f}."
             ),
         }
+    @needs(("quantities", "boq", "line_items"), say="nothing is to be bought: give boq (or line_items), a list of items with their quantities, or quantities by name")
     async def procurement_list_generator(self, input_data: Any, params: Dict) -> Dict:
         """Generate a prioritised procurement list from quantities or estimate_costs output."""
         data = input_data if isinstance(input_data, dict) else {}
@@ -574,6 +575,7 @@ class ConstructionBoqMixin:
                 "consider early letters of intent to secure slots"
             )
         return recs
+    @needs(("quantities",), say="no carbon is counted without quantities: give quantities by material, as {concrete_m3: 120, steel_kg: 9000}")
     async def generate_carbon_report(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -622,6 +624,7 @@ class ConstructionBoqMixin:
                 "Specify recycled content where possible"
             ]
         }
+    @needs(("spec_sections", "specifications", "boq", "line_items"), say="nothing is to be submitted: give spec_sections (or specifications), or boq (or line_items)")
     async def submittal_log_generator(self, input_data: Any, params: Dict) -> Dict:
         """Generate a submittal register from specification or BOQ data."""
         data = input_data if isinstance(input_data, dict) else {}
@@ -699,6 +702,7 @@ class ConstructionBoqMixin:
             "due_date": due_date,
             "review_days": 14,
         }
+    @needs(("auto_risks", "risks", "downstream"), say="no risk is made up: give risks, a list of objects with description and severity, as process_document finds them")
     async def risk_register_auto_populate(self, input_data: Any, params: Dict) -> Dict:
         """Auto-populate a risk register from document content, specs, or schedule."""
         data = input_data if isinstance(input_data, dict) else {}
@@ -772,6 +776,7 @@ class ConstructionBoqMixin:
                 f"Top risk: {risks[0]['description'][:80]} — assign owner and review weekly"
             ] if risks else [],
         }
+    @needs(("issues", "auto_risks"), empty=True, say="nothing is to be asked: give issues, a list of objects with a description")
     async def rfi_generator(self, input_data: Any, params: Dict) -> Dict:
         """Generate Request for Information (RFI) documents from drawing or spec issues."""
         data = input_data if isinstance(input_data, dict) else {}
@@ -844,6 +849,7 @@ class ConstructionBoqMixin:
             "design": "Architecture",
         }
         return mapping.get(category.lower(), "Architecture")
+    @needs(("quantities", "boq", "line_items"), say="nothing is to be bought: give boq (or line_items), a list of items with their quantities, or quantities by name")
     async def procurement_analysis(self, input_data: Any, params: Dict) -> Dict:
         """Procurement analysis = generate the procurement list + run the
         supplier optimiser on top. Both methods exist on this container — wire
@@ -878,6 +884,7 @@ class ConstructionBoqMixin:
             "procurement_list": list_result if isinstance(list_result, dict) else {"raw": list_result},
             "optimization": opt_result if isinstance(opt_result, dict) else {"raw": opt_result},
         }
+    @needs(("direct_cost",), say="the cost of a change is worked from its direct cost: give direct_cost, and change_type in words")
     async def change_order_impact(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -895,7 +902,7 @@ class ConstructionBoqMixin:
             "category": analysis.get("category"),
             "complexity": analysis.get("complexity"),
             "cost_impact": cost_impact,
-            "schedule_impact_days": analysis.get("typical_delay_days", 0),
+            "schedule_impact_days": p.get("schedule_impact_days", data.get("schedule_impact_days")),  # the caller's; none is worked out
             "trade_involved": analysis.get("trade_involved"),
             "risk_level": analysis.get("risk_level"),
             "approvals_required": analysis.get("approvals", ["PM", "QS"]),
@@ -1076,6 +1083,7 @@ class ConstructionBoqMixin:
             "steel_co2_kg": round(steel_carbon, 2),
             "total_embodied_carbon_kg": round(concrete_carbon + steel_carbon, 2)
         }
+    @needs(("boq",), say="no saving is told without a bill: give boq, a list of items with material_type, quantity and total_cost")
     async def value_engineering(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -1090,13 +1098,14 @@ class ConstructionBoqMixin:
             alternatives.extend(item_alts)
     
         viable_alternatives = [a for a in alternatives if a.get("viability_score", 0) > 0.7]
-        scenarios = self._build_ve_scenarios(viable_alternatives, target_reduction)
+        current_cost = sum(_safe_float(i.get("total_cost")) for i in current_boq)
+        scenarios = self._build_ve_scenarios(viable_alternatives, target_reduction, current_cost)
         recommended = self._select_optimal_scenario(scenarios, cost_priority=not carbon_priority)
     
         return {
             "status": "success",
             "action": "value_engineering_analysis",
-            "current_project_cost": sum(i.get("total_cost", 0) for i in current_boq),
+            "current_project_cost": current_cost,
             "analysis_parameters": {
                 "cost_overrun_threshold": f"{cost_overrun_threshold*100}%",
                 "target_reduction": f"{target_reduction*100}%",
@@ -1139,12 +1148,13 @@ class ConstructionBoqMixin:
             alt["carbon_delta_amount"] = (boq_item.get("carbon_impact", 0) * alt["carbon_delta_percent"] / 100)
             alt["applies_to_boq_item"] = boq_item.get("id")
         return alternatives
-    def _build_ve_scenarios(self, alternatives: List[Dict], target_reduction: float) -> Dict:
+    def _build_ve_scenarios(self, alternatives: List[Dict], target_reduction: float, current_cost: float = 0) -> Dict:
+        percent = lambda saving: round(saving / current_cost * 100, 2) if current_cost else 0  # noqa: E731 - of the bill that was given
         total_savings = sum(a.get("cost_delta_amount", 0) for a in alternatives if a.get("cost_delta_amount", 0) < 0)
         total_carbon_savings = sum(a.get("carbon_delta_amount", 0) for a in alternatives if a.get("carbon_delta_amount", 0) < 0)
         return {
-            "conservative": {"name": "conservative", "cost_savings": abs(total_savings) * 0.5, "savings_percent": 5, "carbon_delta": abs(total_carbon_savings) * 0.5, "schedule_impact": 0, "quality_impact": "neutral", "risk_level": "low"},
-            "aggressive": {"name": "aggressive", "cost_savings": abs(total_savings), "savings_percent": min(abs(total_savings) / 100000 * 100, 20), "carbon_delta": abs(total_carbon_savings), "schedule_impact": 7, "quality_impact": "neutral", "risk_level": "medium"},
+            "conservative": {"name": "conservative", "cost_savings": abs(total_savings) * 0.5, "savings_percent": percent(abs(total_savings) * 0.5), "carbon_delta": abs(total_carbon_savings) * 0.5, "schedule_impact": 0, "quality_impact": "neutral", "risk_level": "low"},
+            "aggressive": {"name": "aggressive", "cost_savings": abs(total_savings), "savings_percent": percent(abs(total_savings)), "carbon_delta": abs(total_carbon_savings), "schedule_impact": 7, "quality_impact": "neutral", "risk_level": "medium"},
             "carbon_optimized": {"name": "carbon_optimized", "cost_savings": 0, "savings_percent": 0, "carbon_delta": abs(total_carbon_savings), "schedule_impact": 0, "quality_impact": "neutral", "risk_level": "low"}
         }
     async def tender_bid_analysis(self, input_data: Any, params: Dict) -> Dict:
@@ -1193,7 +1203,7 @@ class ConstructionBoqMixin:
                 "quality": given["quality_score"],
                 "innovation": given["innovation_score"]
             }
-            weighted_score = sum(scores[k] * weights.get(k, 0.1) for k in scores)
+            weighted_score = sum(scores[k] * weights.get(k, 0) for k in scores)  # what has no weight counts for nothing
             risks = self._assess_bidder_risk(bid, scores)
         
             analyzed_bids.append({
@@ -1597,6 +1607,7 @@ class ConstructionBoqMixin:
                 ),
             }
         }
+    @needs(("boq",), ("suppliers",), say="suppliers are matched to a bill: give boq, a list of items with material_type and quantity, and suppliers, a list with name, scores and lead_time")
     async def procurement_optimizer(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -1686,8 +1697,7 @@ class ConstructionBoqMixin:
         single_source = [p for p in plan if len(p.get("alternative_suppliers", [])) == 0]
         if single_source:
             insights.append(f"Risk: {len(single_source)} items have single-source dependency")
-        avg_score = sum(p["supplier_score"] for p in plan) / len(plan) if plan else 0
-        if avg_score < 75:
+        if plan and sum(p["supplier_score"] for p in plan) / len(plan) < 75:
             insights.append("Consider re-tendering: Average supplier score below 75")
         return insights
     async def esg_sustainability_report(self, input_data: Any, params: Dict) -> Dict:

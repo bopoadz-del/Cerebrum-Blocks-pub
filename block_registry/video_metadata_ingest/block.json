@@ -1,11 +1,12 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Checks the figures a video analytics system gives for a camera (zones, queues, anomalies) and stores them, in PostgreSQL with DATABASE_URL, else in one file under DATA_DIR; with neither in memory only and the answer says so. list gives a camera's latest events, 50 unless limit says more, with the total. It looks at no pictures itself. A count or a time below zero and a record that holds nothing are refused; a field the record has no place for is kept beside it and named in the answer.",
+  "description": "Checks the figures a video analytics system gives for a camera (zones, queues, anomalies) and stores them, in PostgreSQL with DATABASE_URL, else in one file under DATA_DIR; with neither in memory only and the answer says so. list gives a camera's latest events, 50 unless limit says more, with the total. It looks at no pictures itself. A count or a time below zero and a record that holds nothing are refused; a count that was not given stays null, and what an anomaly is stored with though it was not said stands under not_given; a field the record has no place for is kept beside it and named in the answer.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "295bde31a4ddd159442e441741de0af9b85696051820db68a39ee89e41e275fd",
-    "block.py": "e26c82e9ba5b025f68089676508eff6e2e20deb4af97e6fb8c9105bf327267c0"
+    "block.json": "d5e746774f9764d4550c9f167489dfe26e469af404b04abcdcf7c8c3a3046fd6",
+    "block.py": "e26c82e9ba5b025f68089676508eff6e2e20deb4af97e6fb8c9105bf327267c0",
+    "certificate.json": "133f41f47c0d24087bd5f761ea8d41b1b8bf11b336bcdc582994c3b60ca197a5"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/video_metadata_ingest:latest",
@@ -107,7 +108,7 @@
     }
   ],
   "requires": [],
-  "signature": "Gw4N6Y+Ch/tA2yi+mdEqrIM8dscGVknrQIRrSGSfl2Og22LZJ1be+xSOEO/OCEl5e7hS7ywYOb+EgoBHSJXMBw==",
+  "signature": "ADrO/cOu3HbqidijBkLhcrlnyuSiYB5I6a+FaXZipsBS1ikDjHbg8uaoNWqH02+oOQAsinnh0U0ZiYRoqcYKDg==",
   "tags": [
     "connector",
     "video",

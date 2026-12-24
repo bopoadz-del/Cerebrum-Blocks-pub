@@ -17,7 +17,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "d4bd84cc030b6b8948a0a3417c3b708e198f111dccbcf673d37295bba2eb0a5d",
     "block.py": "629d9f19c525017a296e82ed1a891935bdcda9e961450774f26954fd4cce84cb",
-    "certificate.json": "c3187e526a5a36d5ca856930dc600f78d345756c7fb2b4c62ea0e525c450e636"
+    "certificate.json": "9e3c1fedfd4afcb078f5eaf6eb34a97e198992e692b9849ccf818d74d12136bb"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/validation:latest",
@@ -132,7 +132,7 @@
     "sandbox",
     "database"
   ],
-  "signature": "gfftz1okvPmG8Q/e+SctC5xaPz/mAuScI3AoAhn+JUe5XQDCABExXOZXFh/Wugz9ourgkZH0mHUVyQn/TE/iAw==",
+  "signature": "Gh7uQrxloa/Ix/9a3t7c82q5FojVdonSOTxUWQ5RJEWbCTMNN3FUZl1H9n1X91Zwa+dfYB5BJq5GlO6roGKrDA==",
   "tags": [
     "store",
     "security",

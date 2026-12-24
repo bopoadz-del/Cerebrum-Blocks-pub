@@ -17,7 +17,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "b5d9f5c1a40d0a09f26359be1ea70dabf3c228e5adc0edd7addc821e6e063b54",
     "block.py": "d1dea88780e5c8a02184b6d4c55fa88fb63fed4d3656466bb76e31b66bc7192c",
-    "certificate.json": "459c7cf9efa3473b0e488c9f30b30c8b22dbb4176ee204b9eaccb33513f6894f"
+    "certificate.json": "b045dea6a38c6fe086fb727ee06fd6abd14fbb56b075470b462fd5b09aa21658"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/knowledge:latest",
@@ -258,7 +258,7 @@
   "requires": [
     "vector_search"
   ],
-  "signature": "mFJfk5s53qI9tVUazhbHgx7eq1R9Y6OluxlDCahJSZ9wlDd+JbKdtyRaaQQd4ERrah31xefZpHsW09+jfWIRBg==",
+  "signature": "0HYCFCCp5kOYz76DOlrn95NGTuu90MjWa+ZEL1uU9m41Iag6No/vWL4LynlAHUoVLDqUxt07m1AOGk0P3WGSAQ==",
   "tags": [
     "knowledge",
     "rag",

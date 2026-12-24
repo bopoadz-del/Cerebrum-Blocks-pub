@@ -6,7 +6,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "c50ad9a2929d8a3ff214cd052d255520d15c3a156c801e5a0b7215d24a86ecd2",
     "block.py": "a807dbcac46c5cf4c66347ed3dbbbca3a7bb80bd29f36d050b2d5f53dc3e1f1e",
-    "certificate.json": "cba831eca18780c652a82f76e8b528d74b0d2ea9a116dc55e764889fa73e7e17"
+    "certificate.json": "c16c8bb8f6c14946bf97f7a6dae8ef0576171ba9103bc66e358a1ef0c3d78fb0"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/jetson_gateway:latest",
@@ -105,7 +105,7 @@
     }
   ],
   "requires": [],
-  "signature": "HAQzEhxBfvYaZ5ZK2fB9K+x/x52+5QqWsvj4nq97PeUSgzXZTbdcDykdKp46ZUQFUhRxyO5QC0YrJP80fOnlAg==",
+  "signature": "LBXh12lxIIEMpIyJe71OqB8dnEoSFD3wujpkc2LUh3FUCP4pl8MnJf//RLmwCST+PL2rqM/kH9uV8vEH6kwpBg==",
   "tags": [
     "infrastructure",
     "edge",

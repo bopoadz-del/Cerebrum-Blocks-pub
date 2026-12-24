@@ -25,7 +25,7 @@ class AnomalySeverity(str, Enum):
 class ZoneOccupancy(BaseModel):
     zone_id: str
     label: Optional[str] = None
-    count: int = 0
+    count: Optional[int] = None  # not counted is not nobody
     capacity: Optional[int] = None
     occupancy_pct: Optional[float] = None
 
@@ -33,9 +33,9 @@ class ZoneOccupancy(BaseModel):
 class QueueInfo(BaseModel):
     queue_id: str
     label: Optional[str] = None
-    length: int = 0
+    length: Optional[int] = None
     avg_wait_seconds: Optional[float] = None
-    threshold_exceeded: bool = False
+    threshold_exceeded: Optional[bool] = None
 
 
 class Anomaly(BaseModel):

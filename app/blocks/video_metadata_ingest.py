@@ -31,6 +31,12 @@ def _other_fields(given: Any, model: BaseModel, control: Iterable[str] = (), und
     return out
 
 
+def _not_given(record: VideoMetadata) -> List[str]:
+    """What an anomaly is stored with though the record did not say it."""
+    return [f"anomalies[{at}].{name}: {getattr(anomaly, name)!s}" for at, anomaly in enumerate(record.anomalies)
+            for name in ("severity", "confidence", "timestamp") if name not in anomaly.model_fields_set]
+
+
 def _not_a_record(record: VideoMetadata, given: Dict[str, Any]) -> str:
     """Why this is no record of a camera, or nothing. The models check the kinds of the
     fields; what a count, a time or a name can be is checked here."""
@@ -52,7 +58,7 @@ class VideoMetadataIngestBlock(UniversalBlock):
     version = "1.0.0"
     description = (
         "Validate video analytics metadata and persist to the video store: counts and times are zero or more, a record "
-        "that holds nothing is refused, and a field the record has no place for is kept beside it and named in the answer"
+        "that holds nothing is refused, a count that was not given stays null, and a field the record has no place for is kept beside it and named in the answer"
     )
     layer = 2
     tags = ["connector", "video", "ingest", "analytics"]
@@ -146,6 +152,7 @@ class VideoMetadataIngestBlock(UniversalBlock):
         if others:
             metadata.raw_metadata = {**metadata.raw_metadata, "other_fields": others}
 
+        assumed = _not_given(metadata)
         store = get_video_store()
         event_id = await store.store(metadata)
 
@@ -165,6 +172,7 @@ class VideoMetadataIngestBlock(UniversalBlock):
             "camera_id": metadata.camera_id,
             "anomaly_count": len(metadata.anomalies),
             **({"other_fields": sorted(others), "note": "kept as they came in raw_metadata.other_fields; not checked"} if others else {}),
+            **({"not_given": assumed} if assumed else {}),
             **({"timestamp": "not said in the record; the time it came in was taken"} if payload.get("timestamp") is None else {}),
             "connector_event": connector_event.model_dump(mode="json"),
         }

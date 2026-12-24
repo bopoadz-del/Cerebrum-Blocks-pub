@@ -5,7 +5,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "73f4c270aacd57f571c90cb66fa0291f1ae393764a039694d503c82db6366f23",
     "block.py": "3793e4b84eba79b79b41df51c8a3eb22c2e50fdc00c0cdcc4231d7b100a1c20c",
-    "certificate.json": "a3297e191fab3ae7887de5497576c433441a9b02a888db6dcf306bd4243ce451"
+    "certificate.json": "27e53eb4508f0c3fc12cdce8483d2d9a5b0c7718706d5ea3976d1a401ada4184"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/construction_advisor:latest",
@@ -79,7 +79,7 @@
     }
   ],
   "requires": [],
-  "signature": "wjze/821N+V6Gj0VYUNl5PHAtBhudXsZsXk9dES4MRH36aoXNVJq6QcCAUkixDCa77FT4OJTy5KiJUDBKOtEAQ==",
+  "signature": "yOP3cUTw6/zYTEmluP1rUJsQPwg7OdPpByRsZf29da32nDs4P1IN5XG4IwzvSal0dxIAb0lkDuvNTIub5RPjAQ==",
   "tags": [],
   "trust_tier": "platform",
   "ui_schema": [

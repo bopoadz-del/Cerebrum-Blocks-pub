@@ -11,8 +11,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "0c75bf7b6bec3455654eb6d6c48e13159d0f789ffc5cfb338f6f2296585cd6e1",
-    "block.py": "438796091e07e5ac31ce45574167bb2b67614a15a46e84b0b0113e8106dfdc6a",
-    "certificate.json": "3f182e70d7c0273207a3b027e6752450bdeed75729e185663250e9a5cb28d3d9"
+    "block.py": "438796091e07e5ac31ce45574167bb2b67614a15a46e84b0b0113e8106dfdc6a"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/medical_ehr_connector:latest",
@@ -122,7 +121,7 @@
     }
   ],
   "requires": [],
-  "signature": "4UJ5oy3A390e7fnekGchfI7+dX9vmtqyTYHN3Hl81ngP34Ca6LFhDP1VGmLl3/5cQzCCHSZAT6y93FxVL+iVDQ==",
+  "signature": "aiyJa7rL56ufUwgRX6nCo4UPG5tp00VqzHvTQjlapfyxW1w02Ln7oOwLiwVlbf48tUbYg7MGDieoj/iXe3bJCQ==",
   "tags": [
     "connector",
     "medical",

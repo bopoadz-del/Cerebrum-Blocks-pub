@@ -12,7 +12,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "879eb21e35f8c96ca99d50f55ab1b16819a4ad505488d069fb87f8a9e1249da7",
     "block.py": "666cb97ee331bcec1f1a25d4eb0cd80c1443803544165e8e5566df969fc49285",
-    "certificate.json": "10573ee159acddd0ccb3c94ccbae2647ba8c99ad135af66d73d0b662cc994e2d"
+    "certificate.json": "3e4c128774ff402eea8f54c115b3db2e73436068a011d5b29c48c856ac739c89"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/governance_gate:latest",
@@ -74,7 +74,7 @@
     }
   ],
   "requires": [],
-  "signature": "ZGyR4Xbpe1gJ3HIZIvifdGotZ3kvcG/2z7qKWSo+kwdlpr/tVG4pGTWPGyqV1t934c2eFKjg4J1uS+dIos19Cw==",
+  "signature": "RV0QW3ZHa2p9zedO/E/7GZkk4ZLsaC7aOE/w77tJwWnH+o6TgCH68jl/UrsgIpvEcbaW6GsavBtvvWvz9vwPAg==",
   "tags": [
     "governance",
     "approval",

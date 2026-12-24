@@ -16,10 +16,10 @@
       "status": "failed"
     }
   ],
-  "description": "Actions on a building project, one a call: reads a drawing, contract, specification, bill or Primavera schedule; quantities, cost estimate, payment certificate, change order, progress, cash flow, delay, carbon, as-built against design measurements, submittals, warranties and other registers. The figures are the caller's: what the action needs and is not given is an error. Reading files and looking up rates it hands to other blocks (boq_processor, bim_extractor, primavera_parser, historical_benchmark, formula_executor_v2, document_engine and others): without them that action says they are unavailable. Checklists, work breakdowns and registers with nothing given are templates; the scores of tenders and of ESG are weights of the block's own.",
+  "description": "Actions on a building project, one a call: reads a drawing, contract, specification, bill or Primavera schedule; quantities, cost estimate, payment certificate, change order, progress, cash flow, delay, carbon, as-built against design measurements, submittals, warranties and other registers. The figures are the caller's: what the action needs and is not given is an error. Reading files and looking up rates it hands to other blocks (boq_processor, bim_extractor, primavera_parser, historical_benchmark, formula_executor_v2, document_engine and others): without them that action says they are unavailable. Checklists and work breakdowns are templates for the systems or the brief that is given; warranty months that are not given are assumed by type and named in not_given; the scores of tenders and of ESG are weights of the block's own.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "8a5896694d16610e0618d38b2c18281557371fcee1b28bd4c668cb0d2d0f7fb6",
+    "block.json": "19e80d74f0fd6047832bc8acd888c0bc09993670d8a3d37329f1ef264c55bd9b",
     "block.py": "47a4cef3aa9331ba34c7ed323cd0ab15ce4aaffa1e6594f5c66e5a6d91c8bb70"
   },
   "id": "construction",
@@ -132,7 +132,7 @@
   "requires": [
     "primavera"
   ],
-  "signature": "tJFgjZESjwo6QElYNiidCl7YEGteMRLM+eicmy5oUP40KIHJ3WM3/6yxyPunFBA/EWCyH/rZYYdSc/l7P9/jBA==",
+  "signature": "2Gp3hZMM26FdQaKnwUdH8qSpV6lqnFIebE5IBUAywFFDwFJxO/8sdTkZwyPdTyIXidIJ4SFqmC9B4b811puLDQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": [

@@ -20,7 +20,7 @@
     "block_registry/ocr/block.py",
     "block_registry/pdf_v2/block.py"
   ],
-  "graded_at": "2026-12-24T07:10:08Z",
+  "graded_at": "2026-12-24T08:50:48Z",
   "graded_by": "fleet manager's certifier (AI), first round",
   "grading": {
     "does_its_job": "pass",

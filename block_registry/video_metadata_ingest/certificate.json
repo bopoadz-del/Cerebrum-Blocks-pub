@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "c7b6cb9b172339cfc3abebcba282ad81b7aa624b41ed3b3923b6c72167998f69",
+  "files": [
+    "app/blocks/video_metadata_ingest.py",
+    "app/core/connector_events.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/reactive_workflow.py",
+    "app/core/universal_base.py",
+    "app/core/video_store.py",
+    "block_registry/video_metadata_ingest/block.py"
+  ],
+  "graded_at": "2026-12-24T08:50:58Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "video_metadata_ingest",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "An anomaly without a confidence, severity or time is stored with 0.0, medium and the time it came in; the answer names each under not_given, the stored record does not.",
+    "A zone with only a name, or a record with only a time, is stored."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "PostgreSQL"
+    ],
+    "passed": 58,
+    "ran": 58
+  },
+  "verdict": "pass_with_limits"
+}

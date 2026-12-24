@@ -1,10 +1,12 @@
 """Shared helpers for the construction container package."""
 
+import calendar
+import functools
 import os
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from app.core.one_call import NotOneCall, names_a_place, plain_name
 from app.core.one_call import one_call as shared_call
@@ -183,3 +185,27 @@ def _unit_class(unit: str) -> str:
     if u in {"ea", "no", "nr", "each", "item", "unit"}:
         return "count"
     return u
+
+
+def needs(*groups: Tuple[str, ...], say: str, empty: bool = False) -> Callable[..., Any]:
+    """An action that gives nothing for nothing: of each group one field must be given, in the input or beside it, or the
+    action is refused with what is missing. ``empty``: a list that was looked through and holds nothing is an answer too."""
+    def given(value: Any) -> bool:
+        return value is not None and (empty or not (isinstance(value, (str, list, tuple, dict)) and not (value.strip() if isinstance(value, str) else value)))
+
+    def of(action: Callable[..., Any]) -> Callable[..., Any]:
+        @functools.wraps(action)
+        async def asked(self: Any, input_data: Any, params: Any = None) -> Dict[str, Any]:
+            places = [place for place in (params, input_data) if isinstance(place, dict)]
+            missing = [group for group in groups if not any(given(place.get(name)) for place in places for name in group)]
+            if missing:
+                return {"status": "error", "action": action.__name__, "needs": [" or ".join(group) for group in missing], "error": say}
+            return await action(self, input_data, params if params is not None else {})
+        return asked
+    return of
+
+
+def months_after(day: datetime, months: int) -> datetime:
+    """The same day of the month so many calendar months later; the last one where that month is shorter."""
+    year, month = divmod(day.year * 12 + day.month - 1 + months, 12)
+    return day.replace(year=year, month=month + 1, day=min(day.day, calendar.monthrange(year, month + 1)[1]))

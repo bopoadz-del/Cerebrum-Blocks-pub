@@ -17,7 +17,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "a8a1340afc0b979cf73c6c5efddc42c3bd6b175a24e050be33a8de1d5b846ce0",
     "block.py": "8400f50d0a485b80b3923077324d99ed155876581ecfe492580a79c328afe0e1",
-    "certificate.json": "6afbf207b244ee21a707492e629baa98f5f6cbafc2d5920fd6dcbab62f46106b"
+    "certificate.json": "f0bb20cc9efeba090124f343c56136ea003f74177854ec0ecf68fc44cd915424"
   },
   "id": "agency_commission_engine",
   "inputs": [
@@ -132,7 +132,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "N9AyYq7dcQqBrTN0x7EAluB7hqkYGcjoVYIJRsLPNc9vgiAgTbmy2r2AT0UQ2Cp6rest0M/vBIMhC0PAlcnXDw==",
+  "signature": "iMyDpcaB3T3rU5BiFS4OnCBB5s4C6C2OAZWJXe1qPVhR+5zpqO4/R68xeZdweRQ8Bx9sBy4Dnt0C/D9ASRJVBA==",
   "tags": [
     "domain",
     "insurance",

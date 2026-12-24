@@ -17,7 +17,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ac31623512b3dd6ce30800d722d67b53379711b3fff02b4f29a04abdc27bca0b",
     "block.py": "ff5a020fefe4ee5ca76708fbd1d0e6fdbe0951fb40c5007966f32a001f7b439e",
-    "certificate.json": "57a4ff8e92e3240dc8f7f30ee735454b4d120f49a94f45b93b2901852e6275b1"
+    "certificate.json": "27a9c542cdd0120505db8a833538b0e169d09776341f3ba406816d6d7d8a4f17"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/agency_hierarchy:latest",
@@ -72,7 +72,7 @@
     }
   ],
   "requires": [],
-  "signature": "Ju6ilBPCim6PyD0iymvVDM7HpTEIS3ZjeLWJIAj5zEhRghEeN829lwje44Wql5w6bcTqnQ5B1Cd1ggw3NBYRAg==",
+  "signature": "hcHbmnigNaQKspK6OuTJieR3b10ibfVhOwf3zUXYr80tfcOzoycDSnp9Fa2ZbUxp50YgzetuadZZr9rx2SfbBA==",
   "tags": [
     "domain",
     "insurance",

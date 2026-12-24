@@ -13,7 +13,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "2fdcf31f02a0154a66bfb04849518862513331d418ff5c966c7c087e74950b49",
     "block.py": "f518ef3be2135549683367073f2d3b32898d449c6848db419fb06c85c1308c9a",
-    "certificate.json": "4e27de34d055d0d4d0e69797ad2ef4486c3afddb20da76a1f4378aeee31f2793"
+    "certificate.json": "9fa710fc931401d40a7f7ad9c94a94cd2093412041ccbea5b1ff834561832b62"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/event_bus:latest",
@@ -99,7 +99,7 @@
     }
   ],
   "requires": [],
-  "signature": "9S/UTMY0jEf5TyTzXsY4fBgBtGYnsO89e+eQAohdGbWMDPx316v8OOXS5WbK0PYAThUjtwNr7UEc7Dki/NzNDw==",
+  "signature": "Tt2/xevf5+aVQ1B6ifMgx3Ze0DuO7rulf5Ap+kDezvMAJiQl0eQeazAXgQQlmWf2+eD0RsZ7Q6dKDXP1cjxJCw==",
   "tags": [
     "interface",
     "messaging",

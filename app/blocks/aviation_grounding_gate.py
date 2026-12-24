@@ -63,18 +63,43 @@ _UNIT_CATEGORY_MAP = {
     "time": _TIME_UNITS,
 }
 
-#: One name for each unit. Two units of one kind are not one unit: 500 kg is not 500 lb, 2,500 USD is not 2,500 SAR.
-_SAME_UNIT = {
-    word: name
-    for name, words in {
-        "SAR": "sar ﷼", "USD": "usd $", "EUR": "eur €", "GBP": "gbp £", "AED": "aed", "QAR": "qar", "BHD": "bhd",
-        "KWD": "kwd", "OMR": "omr", "kg": "kg kgs kilogram kilograms", "lb": "lb lbs", "ton": "ton tons", "tonne": "tonne tonnes",
-        "litre": "litre litres liter liters ltr ltrs", "gallon": "gallon gallons gal", "%": "% pct percent percentage",
-        "passenger": "pax passenger passengers", "seat": "seat seats", "mile": "mile miles", "point": "point points",
-        "hour": "hour hours hr hrs", "minute": "minute minutes min mins", "second": "second seconds sec secs",
-    }.items()
-    for word in words.split()
+#: One name for each unit, and every way of writing it: the figures are read by this table alone. Two units of one
+#: kind are not one unit: 500 kg is not 500 lb, 2,500 USD is not 2,500 SAR.
+_CURRENCIES = {
+    "SAR": "sar, ﷼, saudi riyal, saudi riyals", "USD": "usd, $, dollar, dollars, us dollar, us dollars", "EUR": "eur, €, euro, euros",
+    "GBP": "gbp, £, pound sterling, pounds sterling", "AED": "aed, dirham, dirhams, uae dirham, uae dirhams", "QAR": "qar, qatari riyal, qatari riyals",
+    "BHD": "bhd, bahraini dinar, bahraini dinars", "KWD": "kwd, kuwaiti dinar, kuwaiti dinars", "OMR": "omr, omani rial, omani rials",
 }
+_MEASURES = {
+    "kg": "kg, kgs, kilo, kilos, kilogram, kilograms, kilogramme, kilogrammes", "lb": "lb, lbs", "ton": "ton, tons",
+    "gram": "gram, grams, gramme, grammes", "tonne": "t, mt, tonne, tonnes, metric ton, metric tons, metric tonne, metric tonnes",
+    "litre": "l, litre, litres, liter, liters, ltr, ltrs", "%": "%, pct, percent, percentage, per cent",
+    "US gallon": "us gal, us gallon, us gallons", "imperial gallon": "imperial gallon, imperial gallons",
+    "passenger": "pax, passenger, passengers", "seat": "seat, seats", "point": "point, points", "piece": "pc, pcs, piece, pieces",
+    "mile": "mile, miles", "nautical mile": "nm, nmi, nautical mile, nautical miles", "knot": "kt, kts, knot, knots",
+    "km": "km, kms, kilometre, kilometres, kilometer, kilometers", "km/h": "km/h, kmh, kph", "mph": "mph",
+    "metre": "m, metre, metres, meter, meters", "cm": "cm, cms, centimetre, centimetres, centimeter, centimeters",
+    "mm": "mm, millimetre, millimetres, millimeter, millimeters", "foot": "ft, foot, feet", "inch": "inch, inches",
+    "m2": "m2, m², sqm, square metre, square metres, square meter, square meters",
+    "m3": "m3, m³, cbm, cubic metre, cubic metres, cubic meter, cubic meters",
+    "second": "sec, secs, second, seconds", "minute": "min, mins, minute, minutes", "hour": "h, hr, hrs, hour, hours",
+    "day": "day, days", "week": "week, weeks", "month": "month, months", "year": "year, years",
+    "°C": "°c, celsius, degrees c, degrees celsius", "°F": "°f, fahrenheit, degrees f, degrees fahrenheit",
+}
+#: A word -> the units it can name. A pound is a weight or an amount of money, a riyal one of three: it is the unit
+#: of a source that has any of them, and of no other.
+_SAME_UNIT: Dict[str, frozenset] = {
+    **{word: frozenset({name}) for table in (_CURRENCIES, _MEASURES) for name, words in table.items() for word in words.split(", ")},
+    **dict.fromkeys(("pound", "pounds"), frozenset({"lb", "GBP"})),
+    **dict.fromkeys(("riyal", "riyals", "rial", "rials"), frozenset({"SAR", "QAR", "OMR"})),
+    **dict.fromkeys(("dinar", "dinars"), frozenset({"KWD", "BHD"})),
+    **dict.fromkeys(("gal", "gallon", "gallons"), frozenset({"US gallon", "imperial gallon"})),
+}
+
+
+def _ways(words: Any) -> str:
+    """A pattern of these ways of writing, the longest first."""
+    return "|".join(re.escape(word).replace(r"\ ", r"\s+") for word in sorted(words, key=len, reverse=True))
 
 
 class AviationGroundingGateBlock(TypedBlock):
@@ -281,20 +306,20 @@ class AviationGroundingGateBlock(TypedBlock):
         value = figure["value"]
         unit = figure.get("unit")
         category = _unit_category(unit)
-        mine = _SAME_UNIT.get(unit or "")
+        mine = _SAME_UNIT.get(unit or "", frozenset())
 
         same_value = [(_SAME_UNIT.get(f["unit"] or "") or _unit_near(f, text, mine)) for f, text in sources if f["value"] == value]
         value_in_corpus = bool(same_value)
-        unit_compatible = bool(mine) and mine in same_value
-        other_units = sorted({u for u in same_value if u})
+        unit_compatible = any(mine & theirs for theirs in same_value)
+        other_units = sorted({name for theirs in same_value for name in theirs})
 
         # Build an evidence score.
         score = 0.0
         if unit_compatible:
             score = 1.0
-        elif value_in_corpus and (not mine or None in same_value):
+        elif value_in_corpus and (not mine or not all(same_value)):
             score = 0.5
-        elif not value_in_corpus and not unit and value.is_integer() and 1900 <= value <= 2100:
+        elif not value_in_corpus and not unit and re.fullmatch(r"(?:19|20)\d\d|2100", figure["raw"]):
             score = 0.5  # a year as likely as a figure: not blocked, and not passed as traced
 
         if score >= threshold:
@@ -304,7 +329,8 @@ class AviationGroundingGateBlock(TypedBlock):
             verdict = "flag-as-estimate"
             reason = (
                 f"Figure {value} has weak citation coverage "
-                f"(unit={unit}, category={category or 'unknown'})."
+                + (f"(unit={unit}, category={category or 'unknown'})." if unit else
+                   "(no unit that is known here" + (f"; it is written {figure['written']!r})." if figure.get("written") else ")."))
             )
         else:
             verdict = "block"
@@ -374,18 +400,14 @@ def _extract_figures(text: str) -> List[Dict[str, Any]]:
     """
     figures: List[Dict[str, Any]] = []
 
-    currency_symbols = r"\$|€|£|﷼"
-    currency_codes = r"USD|EUR|GBP|SAR|AED|QAR|BHD|KWD|OMR"
-    physical_units = r"kgs?|lbs?|tons?|tonnes?|pax|passengers?|seats?|litres?|liters?|gallons?|gal|ltrs?"
-    ratio_units = r"%|pct|percent|percentage"
-    loyalty_units = r"miles?|points?"
-    time_units = r"hours?|hrs?|minutes?|mins?|seconds?|secs?"
-
     # Number with optional thousands separator and decimal.
     # The whole number, with separators or without; a sign is one only where no word or number stands before it.
     value_re = r"(?:(?<![\w.,])[+-])?(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?|\.\d+"
-    currency_re = f"(?:(?<![^\\W\\d_])(?:{currency_codes})|{currency_symbols})"
-    unit_re = f"(?:(?:{currency_codes}|{physical_units}|{ratio_units}|{loyalty_units}|{time_units})(?![^\\W\\d_])|{currency_symbols}|%)"
+    # A code or a word stands alone; a sign ("$") may touch what is beside it.
+    letters, signs = [w for w in _SAME_UNIT if w[-1].isalnum()], [w for w in _SAME_UNIT if not w[-1].isalnum()]
+    money = {word for words in _CURRENCIES.values() for word in words.split(", ") if " " not in word}
+    currency_re = f"(?:(?<![^\\W\\d_])(?:{_ways(money.intersection(letters))})|{_ways(money.intersection(signs))})"
+    unit_re = f"(?:(?:{_ways(letters)})(?![\\w²³])|{_ways(signs)})"
 
     # Pattern: optional leading unit, value, optional trailing unit.
     pattern = re.compile(
@@ -410,13 +432,15 @@ def _extract_figures(text: str) -> List[Dict[str, Any]]:
             continue
 
         # Prefer trailing unit; fall back to leading unit.
-        unit = (match.group("post_unit") or match.group("pre_unit") or "").strip().lower()
+        pre, post = (" ".join((match.group(g) or "").lower().split()) for g in ("pre_unit", "post_unit"))
+        unit = pre if pre and len(post) == 1 and post.isalpha() else post or pre  # "$5 m" is no length
 
         figures.append({
             "value": value,
             "raw": match.group("value"),
             "unit": unit or None,
             "span": match.span(),
+            **({} if unit else {"written": " ".join(text[max(0, start - 12):end + 16].split())}),
         })
 
     return figures
@@ -427,21 +451,22 @@ def _unit_category(unit: Optional[str]) -> Optional[str]:
     if not unit:
         return None
     unit_norm = unit.lower().strip()
+    names = _SAME_UNIT.get(unit_norm, frozenset())
     for category, units in _UNIT_CATEGORY_MAP.items():
-        if unit_norm in units:
+        if unit_norm in units or any(names & _SAME_UNIT.get(word, frozenset()) for word in units):
             return category
     return None
 
 
-def _unit_near(figure: Dict[str, Any], text: str, unit: Optional[str]) -> Optional[str]:
+def _unit_near(figure: Dict[str, Any], text: str, unit: frozenset) -> frozenset:
     """``unit`` when a source figure with no unit of its own has it close by, as under a
-    heading "Fare (SAR)"; a word of it, never a part of another word."""
+    heading "Fare (SAR)"; a word of it, never a part of another word nor one letter."""
     if not unit or figure["unit"]:
-        return None
+        return frozenset()
     start, end = figure["span"]
     near = text[max(0, start - 50):end + 50].lower()
-    words = [re.escape(word) for word, name in _SAME_UNIT.items() if name == unit]
-    return unit if re.search(rf"(?<![^\W\d_])(?:{'|'.join(words)})(?![^\W\d_])", near) else None
+    words = [word for word, names in _SAME_UNIT.items() if names & unit and not (len(word) == 1 and word.isalpha())]
+    return unit if re.search(rf"(?<![^\W\d_])(?:{_ways(words)})(?![^\W\d_])", near) else frozenset()
 
 
 def _implies_numeric_answer(query: str) -> bool:

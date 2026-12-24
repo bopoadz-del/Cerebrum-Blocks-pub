@@ -87,6 +87,23 @@ def test_pdf_reads_beside_the_body_of_a_word_file(folder):
     assert all(words in text for words in ("HX-778", "March", "Retention 5%", "In a box"))
 
 
+def test_pdf_reads_a_table_beside_the_body_of_a_word_file(folder):
+    docx = pytest.importorskip("docx")
+    from docx.shared import Cm
+    word = docx.Document()
+    section = word.sections[0]
+    section.different_first_page_header_footer = True
+    for place, words in ((section.header, "HX-778"), (section.footer, "Page foot"), (section.first_page_header, "Title block")):
+        table = place.add_table(1, 2, Cm(15))
+        table.cell(0, 0).text, table.cell(0, 1).text = words, "Rev 2"
+        table.cell(0, 1).add_table(1, 1).cell(0, 0).text = f"inner of {words}"
+    word.add_paragraph("The works start in March.")
+    word.save(folder / "a.docx")
+    text = run("pdf", {"file_path": "a.docx"})["text"]
+    assert "The works start in March." in text
+    assert all(f"{words}\tRev 2 inner of {words}" in text for words in ("HX-778", "Page foot", "Title block"))
+
+
 def test_pdf_names_a_formula_without_a_result(folder):
     openpyxl = pytest.importorskip("openpyxl")
     book = openpyxl.Workbook()
@@ -220,6 +237,20 @@ def test_chunker_keeps_a_list_in_its_section():
     # a guideline with bare numbers whose sentence happens to begin a line with "Section 133 of"
     told = run("regulatory_chunker", {"text": "1. Scope\nThis is issued under\nSection 133 of the Ordinance.\n2. Fees\nNone.", "doc": "g"})
     assert [c["section"] for c in told["chunks"]][0] == "g s.1" and "g s.2" in [c["section"] for c in told["chunks"]]
+
+
+@pytest.mark.parametrize("number", ["5", "5A", "5.2", "5.2A", "64ZZH", "80CCD", "115JB", "45-IA", "2-201", "3(1)", "3(1)(a)", "12A.3", "7Xyz", "5bis"])
+def test_chunker_keeps_the_whole_number_of_a_section(number):
+    for law, label in ((f"Section {number} Title\nBody.\nSection 200 Last\nEnd.", f"act s.{number}"), (f"Section {number}. Title\nBody.\nSection 200\nEnd.", f"act s.{number}"),
+                       (f"Section 1\nOne.\nAppendix {number}\nForms", f"act Appendix {number}"), (f"Section 1\nOne.\nAnnex {number}\nForms", f"act Annex {number}")):
+        told = run("regulatory_chunker", {"text": law, "doc": "act"})
+        assert label in [c["section"] for c in told["chunks"]] and told["count"] == 2 and "labels_used_more_than_once" not in told
+
+
+def test_chunker_takes_no_title_for_a_number():
+    for law, label in (("Section 5.Duties\nBody.", "act s.5"), ("SECTION 5-FEES\nBody.", "act s.5"), ("Section 5(Repealed)\nBody.", "act s.5"),
+                       ("Annex to the contract\nBody.", "act Annex"), ("Annex\nA broker shall act.", "act Annex"), ("80CCD. Pension\nBody.", "act s.80CCD")):
+        assert [c["section"] for c in run("regulatory_chunker", {"text": law, "doc": "act"})["chunks"]] == [label]
 
 
 def test_a_token_opens_the_estate_it_was_issued_for():

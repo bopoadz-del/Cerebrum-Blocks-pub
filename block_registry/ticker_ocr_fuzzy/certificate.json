@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "209bb80e074ad140377f0f64c3d5ba1d77c3e79daa2a56cc204af405d09c01d0",
+  "files": [
+    "app/blocks/ticker_ocr_fuzzy.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/ticker_ocr_fuzzy/block.py"
+  ],
+  "graded_at": "2026-12-24T08:50:54Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "ticker_ocr_fuzzy",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "It reads text only; run_ocr and score_tickers are refused.",
+    "Without valid_tickers it uses its fixed built-in list of stock symbols."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "reading images: the block refuses that and says so"
+    ],
+    "passed": 92,
+    "ran": 92
+  },
+  "verdict": "pass_with_limits"
+}

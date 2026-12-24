@@ -12,7 +12,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "40e4b6f550aa9fd7d8d5d760ddc4e0e5e076efb562e328720c258c906146f2b6",
     "block.py": "d44e65ff847d77df69a80979fa9ee4beef3640fcf24628a893f12b9325e24b25",
-    "certificate.json": "2b4961a16dc88e698fdc37155fed0e7378d50cbd4cd84fccc75da85882746d7a"
+    "certificate.json": "3d2167a3585f865d7ac344a8960a59cc0f484ea59c5bc5f8df7e91e8863d9dd0"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/webhook:latest",
@@ -98,7 +98,7 @@
     }
   ],
   "requires": [],
-  "signature": "/twx/o6LLQWEJpU9A2i5ooDX3PzkQNMn5wkeISKiJ2vtRuxCQPAaFjHCSWLS+0n6ybrdqIB5O0yAlDf6XSsaDg==",
+  "signature": "qnprS7vK1bx+cFYc0FDuw3lPe6J0+dbSLVMZ+C63zn0xBAWBjTDa5tpF37QDx9+9MuwdSk2ByUsdpnN0uB6OBA==",
   "tags": [
     "webhook",
     "http",

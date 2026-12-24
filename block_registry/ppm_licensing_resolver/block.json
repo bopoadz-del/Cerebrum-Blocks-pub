@@ -22,7 +22,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "e22ed3e9a58bb0240683119ee89add76ee0ec9fd0f506b3420b9ec903bee1847",
     "block.py": "48b41df5cbe4c39d0c14130cd98faead83687438b3e92e6d7c6ba4e5df651b58",
-    "certificate.json": "66e95fbe4c7295d04c90852378884c5f144422d1429a9b3414ce0e08bc716281"
+    "certificate.json": "9aae3d061df16cea54dd24eafdc0dcaac30a558802dd5e25d2d401cb1cfad0da"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/ppm_licensing_resolver:latest",
@@ -129,7 +129,7 @@
     }
   ],
   "requires": [],
-  "signature": "uI0MT5MV6EYFejGQcR/o1f8STr8UMT2wUp3+EBAjey/5wtZ+Mr4AYF31HWKSbcxZic4snfyBh2Idm/uHzOvbCg==",
+  "signature": "pgqFcathStWwb7IPxPogUf8cFJPOMgnXoaXkeL1rc9fHutewLvDE+2sICc+Kiwo8UJFWEBQ9eeAcsSPzoWEHCw==",
   "tags": [
     "hotel",
     "compliance",

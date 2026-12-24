@@ -27,7 +27,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "6b7dbd30fcfda1c256bc9e4544535a333a3bd2a7b11de90f8864caac3c4f8822",
     "block.py": "b1dd5a387a99adaa2cb006093754b2c91846106bc8d7735e1df2d31514be3a98",
-    "certificate.json": "0b9221b3ff27f860be5e42ba4dd60c650de2fe25fb590821678371f93da82c39"
+    "certificate.json": "f1cc7cf746ed82f4b55b1e1b017c15e4b908cf7aaa81b27079e115893d1c940c"
   },
   "id": "ibm_maximo_connector",
   "inputs": [
@@ -105,7 +105,7 @@
     }
   ],
   "requires": [],
-  "signature": "KgDltqctruNhqI9/oaaSnrw5b0YLm13wcSEkfuLQPHG6l2Hf7snPY4NYNahCwhUwv1Ssnf4MqvOofcXQlskNBw==",
+  "signature": "8kzNIZfyK/C4ujCsp8br+16J3/KrV8z5LT4AheIGNYsXL57C+FSLxCEDfI56pxVCc1rQ0b9QmDtrsP3sPzM6Cg==",
   "tags": [
     "connector",
     "maximo",

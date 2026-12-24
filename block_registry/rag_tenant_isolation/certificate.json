@@ -1,0 +1,43 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "579eeee3abd783068c1358383c0359aa5dc642ae31bedf2f2f0ff79565362707",
+  "files": [
+    "app/blocks/rag_tenant_isolation.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/own_answer.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/rag_tenant_isolation/block.py"
+  ],
+  "graded_at": "2026-12-24T08:50:50Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "rag_tenant_isolation",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "It retrieves nothing itself: it says which project and corpora may be searched, and the product must keep to it.",
+    "A project id with blanks round it is handed on as it came ('  p1 '), not trimmed.",
+    "Where the project stands only in the input it says that it cannot tell who chose it."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "a real search behind it: the block only gives the plan"
+    ],
+    "passed": 98,
+    "ran": 98
+  },
+  "verdict": "pass_with_limits"
+}

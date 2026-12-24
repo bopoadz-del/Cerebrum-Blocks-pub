@@ -237,7 +237,7 @@ class NotificationBlock(TypedBlock):
         ],
     }
 
-    @only_what_is_said(keep=("payload", "input", "params", "blocks"))
+    @only_what_is_said(keep=("payload", "input", "params", "blocks"), beside=True)
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
         if input_data is not None and not isinstance(input_data, dict):

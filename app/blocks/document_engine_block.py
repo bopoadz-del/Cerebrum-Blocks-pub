@@ -35,7 +35,8 @@ class DocumentEngineBlock(UniversalBlock):
                    "currency or unit of its format. It says what is missing (a damaged file, a page that is a picture, a formula without "
                    "a result) and refuses a file that is none. A path that only the request says is opened only in the product's folder (documents_dir in the config, "
                    "DOCUMENTS_DIR, or DATA_DIR); with documents_dir or DOCUMENTS_DIR no other file is opened at all. The lead time of equipment the "
-                   "document does not name is a built-in one and marked ontology_default; it goes into no schedule")
+                   "document gives none for is a built-in one and marked ontology_default; it goes into no schedule, and where the document names "
+                   "the equipment, not_read says so with the times on its line (a month or a working day is not converted)")
     layer = 3
     tags = ["domain", "construction", "documents", "reasoning", "scheduling"]
     requires = ["pdf", "ocr"]

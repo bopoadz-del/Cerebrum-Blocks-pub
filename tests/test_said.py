@@ -57,3 +57,24 @@ def test_the_programs_word_is_not_touched_and_a_null_does_not_blank_it():
     assert out["beside"] == {"customer": "C1", "note": ""} and "customer" not in out["saw"]
     refused = ask(Orders(), {"customer": "C2"}, customer="C1")
     assert refused["status"] == "error" and "customer" in refused["error"]
+
+
+class Asked(UniversalBlock):
+    """Takes its fields from both places, on the base that copies the request into the params."""
+
+    name = "said_probe_beside"
+    one_call = True
+
+    @only_what_is_said(keep=("value",), beside=True)
+    async def process(self, input_data, params=None):
+        return {"status": "success", "saw": {**params, **input_data}}
+
+
+@pytest.mark.parametrize("blank", [None, "", "  ", "\t\n"])
+def test_a_blank_does_not_come_back_through_what_stands_beside(blank):
+    assert ask(Asked(), {"text": blank}, action="read")["saw"] == {"action": "read"}
+    assert ask(Asked(), {}, text=blank, action="read")["saw"] == {"action": "read"}
+    assert ask(Asked(), {}, provider={"name": blank, "id": "p"})["saw"] == {"provider": {"id": "p"}}
+    assert ask(Asked(), {}, value=blank, n=0)["saw"] == {"value": blank, "n": 0}
+    refused = ask(Asked(), {}, price=float("nan"))
+    assert refused["status"] == "error" and "price" in refused["error"]

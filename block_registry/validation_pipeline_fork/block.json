@@ -37,7 +37,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "f00d57203c72a6e531851900d058bc89f12085327b24efd757adede5deea9556",
     "block.py": "f32a7f6956cb9cfb4a9bf42114eb35f4e676d229f8901902380529222144e782",
-    "certificate.json": "cd168cc780c401a1c5f0d6229af14b6624137b4c6a869820764b9bcf2b9eded5"
+    "certificate.json": "231980024ae8145a12fbb03b2f418d2a0404a30bd4ffada598915619e841bb28"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/validation_pipeline_fork:latest",
@@ -95,7 +95,7 @@
     }
   ],
   "requires": [],
-  "signature": "fhkp6rR+CHOhdnaxm7OtWsj+ucz8buTCvmxTZVvfhXK7HZxJ+mj0hAvwGRtLW9H0/4AAarNNRHeNhRDg2MvOCA==",
+  "signature": "nn7QZFv5JUww0lmp8OX6sQN5KMTHh/h3AGYsH7+ZlNCaujD/i8jd753FdhJvzWg4+2QXzL+A/U1/bwIX67AVCA==",
   "tags": [
     "construction",
     "validation",

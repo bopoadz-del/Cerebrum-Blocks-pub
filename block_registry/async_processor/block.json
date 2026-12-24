@@ -12,7 +12,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e60b2148450cf6485c4b2fa70ebbc04dfc211d4e59fdd3c93fdcbf15922a83cf",
     "block.py": "57ff66ad856187c106f303f02db6ce42a45c691be4125f42bab7c6aa96b79f57",
-    "certificate.json": "ac1c33587606101449202b98ad3f0fd7e1b3c970bf6c5019a6dec8a1b2687701"
+    "certificate.json": "f18cb3c06faa207468ee14077096389b6ddbb355599d11bc2af1c0a4820ff053"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/async_processor:latest",
@@ -109,7 +109,7 @@
     }
   ],
   "requires": [],
-  "signature": "OKKiyvw+Xwtseq+k3DYjUY2YYEUb9qBxDJ9DmEgjpPhfh4yZrNmuEv5EYTQ3nUj27imADmRgnGHriqLkTSChAA==",
+  "signature": "XFAyy7HkcUdkPAKdMNF2LdonSpMUOEDYOzg7TDgwms/5/uat2cNS6kwiZhBcDkfSwZnL3K4MGPthZkSfnN/FBg==",
   "tags": [
     "infrastructure",
     "async",

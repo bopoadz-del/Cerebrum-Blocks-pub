@@ -1,7 +1,8 @@
 """Cost build-ups from the project's own rates: cranes, concrete, reinforcement, formwork, mobilisation.
 
 No price, rate or percentage is assumed, every percent is a percent (15 for 15 percent), and the
-margin is the margin on selling price.
+margin is the margin on selling price. Every amount is rounded once, to the decimals of the
+currency, and a total is worked from the figures and not from a rounded price.
 """
 from __future__ import annotations
 from ..currencies import places
@@ -122,6 +123,7 @@ def crane_cost_estimate(
     total_project_cost = per_crane_monthly * num_cranes * duration_months
     mobilization = num_cranes * float(mobilization_per_crane)
     demobilization = num_cranes * float(demobilization_per_crane)
+    money = places(currency)
 
     return {
         "num_cranes": num_cranes,
@@ -131,11 +133,11 @@ def crane_cost_estimate(
         "operator_per_month": operator_monthly,
         "riggers_per_month": riggers_monthly,
         "remote_area_factor": remote_area_factor,
-        "per_crane_monthly": round(per_crane_monthly, 0),
-        "total_project_cost": round(total_project_cost, 0),
-        "mobilization": round(mobilization, 0),
-        "demobilization": round(demobilization, 0),
-        "grand_total": round(total_project_cost + mobilization + demobilization, 0),
+        "per_crane_monthly": round(per_crane_monthly, money),
+        "total_project_cost": round(total_project_cost, money),
+        "mobilization": round(mobilization, money),
+        "demobilization": round(demobilization, money),
+        "grand_total": round(total_project_cost + mobilization + demobilization, money),
         "currency": currency,
     }
 
@@ -283,21 +285,22 @@ def cost_buildup_concrete(
         + indirect_per_m3
     )
     selling = direct * (1 + indirect) / (1 - margin)
-    selling_r = round(selling, 2)
-    total_r = round(selling_r * quantity_m3, 0)
+    money = places(currency)
+    selling_r = round(selling, money)
+    total_r = round(selling * quantity_m3, money)
     _cu = f" {currency}" if currency else ""
     return {
-        "material_cost_per_m3": round(material_cost, 2),
-        "direct_cost_per_m3": round(direct, 2),
+        "material_cost_per_m3": round(material_cost, money),
+        "direct_cost_per_m3": round(direct, money),
         "selling_price_per_m3": selling_r,
         "total_project_value": total_r,
         "note": (
-            f"Material {material_cost:.2f}{_cu}/m3 × (1+{waste_percent:g}% waste) "
-            f"= {wasted_material:.2f}; direct {direct:.2f}{_cu}/m3 "
+            f"Material {material_cost:.{money}f}{_cu}/m3 × (1+{waste_percent:g}% waste) "
+            f"= {wasted_material:.{money}f}; direct {direct:.{money}f}{_cu}/m3 "
             f"(plant, labour, erection, power and the indirect line are "
-            f"not wasted); selling {selling_r:.2f}{_cu}/m3 "
+            f"not wasted); selling {selling_r:.{money}f}{_cu}/m3 "
             f"= direct × (1+{indirect_percent:g}%) / (1-{margin_percent:g}% margin on selling price); "
-            f"total {total_r:.0f}{_cu} for {quantity_m3:g} m3."
+            f"total {total_r:.{money}f}{_cu} for {quantity_m3:g} m3."
         ),
         "currency": currency,
     }
@@ -432,13 +435,14 @@ def cost_buildup_formwork(
     equipment = crane_rate_per_hr / crane_output_m2_hr
     direct = material + labour + equipment
     with_markup = direct * (1 + float(indirect_percent) / 100.0) / (1 - float(margin_percent) / 100.0)
+    money = places(currency)
     return {
-        "shuttering_per_m2": round(shuttering, 2),
-        "scaffolding_per_m2": round(scaffolding, 2),
-        "material_per_m2": round(material, 2),
-        "labour_per_m2": round(labour, 2),
-        "selling_price_per_m2": round(with_markup, 2),
-        "total_for_area": round(with_markup * area_m2, 0),
+        "shuttering_per_m2": round(shuttering, money),
+        "scaffolding_per_m2": round(scaffolding, money),
+        "material_per_m2": round(material, money),
+        "labour_per_m2": round(labour, money),
+        "selling_price_per_m2": round(with_markup, money),
+        "total_for_area": round(with_markup * area_m2, money),
         "currency": currency,
     }
 
@@ -552,23 +556,24 @@ def mobilization_cost_estimate(
     fixed = (office_setup + camp_setup + demobilization + safety_setup +
              it_costs + warehouse_equip) * remote_area_factor
     f = remote_area_factor
+    money = places(currency)
     return {
         "num_personnel": num_personnel,
         "duration_months": duration_months,
         "camp_type": camp_type,
         "remote_area_factor": remote_area_factor,
         "breakdown": {
-            "offices": round((office_setup + office_pp * num_personnel * duration_months) * f, 0),
-            "camp": round((camp_setup + camp_pp * num_personnel * duration_months) * f, 0),
-            "transport": round(transport_pp * num_personnel * duration_months * f, 0),
-            "safety_medical": round((safety_setup + safety_pp * num_personnel * duration_months) * f, 0),
-            "it": round(it_costs * f, 0),
-            "warehouse_equipment": round(warehouse_equip * f, 0),
-            "demobilization": round(demobilization * f, 0),
+            "offices": round((office_setup + office_pp * num_personnel * duration_months) * f, money),
+            "camp": round((camp_setup + camp_pp * num_personnel * duration_months) * f, money),
+            "transport": round(transport_pp * num_personnel * duration_months * f, money),
+            "safety_medical": round((safety_setup + safety_pp * num_personnel * duration_months) * f, money),
+            "it": round(it_costs * f, money),
+            "warehouse_equipment": round(warehouse_equip * f, money),
+            "demobilization": round(demobilization * f, money),
         },
-        "recurring_monthly": round(total_monthly, 0),
-        "total_recurring": round(recurring, 0),
-        "total_fixed": round(fixed, 0),
-        "grand_total": round(recurring + fixed, 0),
+        "recurring_monthly": round(total_monthly, money),
+        "total_recurring": round(recurring, money),
+        "total_fixed": round(fixed, money),
+        "grand_total": round(recurring + fixed, money),
         "currency": currency,
     }

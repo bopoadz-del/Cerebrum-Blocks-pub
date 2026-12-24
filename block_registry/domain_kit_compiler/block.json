@@ -12,7 +12,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "03b597f2a003b6b8c045005aec3bc6807e5fb219c754fd8d366f047165afd11d",
     "block.py": "5e35c2dcecff0ef9c32e384bdeb55008d80ae829fdbeaf763c14565cfd02641e",
-    "certificate.json": "348142ee3e871d6eabc2de61ef61ccb4029336974bf80ad8ad229fbb483e3edf"
+    "certificate.json": "8f2511ecde54b4d58fa9464d90bd1eb054d834dea76d4910536ba23eb4bf5936"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/domain_kit_compiler:latest",
@@ -74,7 +74,7 @@
     }
   ],
   "requires": [],
-  "signature": "DuQXE+w/RzKL6oeN6T6xq5tseKZScFMLnhC01kYvyIH05UaVIMD4+nrgNbu3BqidslYUmAHCIyIxkCfzFgVLDg==",
+  "signature": "I8+Q/aoBKqUWy//mdt/41xAOxU6hZaWJZbkut0gkk3/j7dt7DpqVc7b2qBhMhZ2sklDYvD61cr52Kf36HgOTBg==",
   "tags": [
     "domain-kit",
     "compiler",

@@ -12,7 +12,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "a8735bf954a6d578ab220c49bd5ab6d4fef8e2eed811d5a623575982358dd4b5",
     "block.py": "756d47fa692d0c8f936c8faa28288280e77f7ab8cc8d0b4e24af0eb2e703e19b",
-    "certificate.json": "91ddc038eb732d814f6d01821b1b1e19459560cc13e91d2633c7c12a336ea002"
+    "certificate.json": "8ee7c9d15be4a37905b50c36cb214bcc764ba79f8c5033e9ccc864202bcc48a9"
   },
   "id": "market_data",
   "inputs": [
@@ -52,7 +52,7 @@
     }
   ],
   "requires": [],
-  "signature": "iQvwZUCee/fNIxUTicIGEuM5hxSy4EHR2dePVTI/0x1aZBLEiF3Su2xSVpjRnEdDlr+BdpmDrX4quE0PukvDAQ==",
+  "signature": "h4F8n7tNVgDrUIpnOlYXjMYo23LLJT1b88HZ7VGO36MP3/tfZLsH+wv/bfAYGO0waRNxK2YC7tcTa0Onx3I/BQ==",
   "tags": [
     "market-data",
     "finance",

@@ -12,7 +12,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "bce5de209c857fd5053433a0cbfd8eb59ec4f3580642be554e7e901e9704cf5f",
     "block.py": "7077019e0de8bb5692d4f7663bde75843f74df95347af284ae024e607af61c62",
-    "certificate.json": "314d89c8bf91bed0bd7e28ffae1aaf11a6dc4aadf96965df1c28b2c611c5a280"
+    "certificate.json": "0c4f08db5e0456f4b10d588100ed2f3ee117c43b187dbe1040abb695b637e2dd"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/traffic_manager:latest",
@@ -89,7 +89,7 @@
     "failover",
     "queue"
   ],
-  "signature": "h+ok3qCyFjUzhwjkcEfL1C+08wB2cbv6aeVgluP8GycwJXZZIpU4Yle1bGnEbo5dp7+CpRT3anf4rtI93dziBQ==",
+  "signature": "E2BV6IU7HbpBkKKQadtbt4irG4EJYAEC6TABPQx8d6gA2AdNXiWhyss3iWV76jymPMBmLI22nfZRWuy8O08PDQ==",
   "tags": [
     "security",
     "governance",

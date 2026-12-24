@@ -61,7 +61,7 @@ class SsoSamlBlock(UniversalBlock):
         super().__init__(hal_block=hal_block, config=config)
         self._providers: Dict[str, Dict[str, Any]] = {}
 
-    @only_what_is_said
+    @only_what_is_said(beside=True)
     async def process(self, input_data, params=None):
         payload = {**input_data, **{k: v for k, v in (params or {}).items() if v is not None}}
         action = str(payload.get("action", "register")).lower()

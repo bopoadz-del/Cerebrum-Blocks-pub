@@ -224,13 +224,13 @@ def _word_lines(element: Any, doc: Any) -> list:
 
 def _word_text(doc: Any) -> str:
     """The body, and what stands beside it: page headers, footers, notes and comments, each under its name."""
-    from lxml import etree
+    from docx.oxml import parse_xml  # its own parser: a table is read by python-docx, which knows no other element
 
     beside: Dict[str, list] = {}
     for part in doc.part.package.iter_parts():
         name = os.path.basename(str(part.partname)).split(".")[0].rstrip("0123456789")
         if str(part.partname).startswith("/word/") and str(part.partname).endswith(".xml") and name in dict(_WORD_PARTS):
-            text = "\n".join(line for line in _word_lines(etree.fromstring(part.blob), doc) if line.strip())
+            text = "\n".join(line for line in _word_lines(parse_xml(part.blob), doc) if line.strip())
             if text and text not in beside.setdefault(name, []):  # each section may repeat the same header
                 beside[name].append(text)
     parts = [line for line in _word_lines(doc.element.body, doc) if line.strip()]
