@@ -54,6 +54,8 @@ _REFERENCE = re.compile(
 _SYMBOL = re.compile(r"(?<![A-Za-z])(?P<s>f\s?['\u2018\u2019\u2032`]?\s?c['\u2018\u2019\u2032`]?[kum]?|f['\u2018\u2019\u2032`]?[yu][kd]?)(?![A-Za-z])"
                      r"(?:\s*(?:[=:\u2265\u2264<>]|\b(?:is|of|shall|must|be|to|not|no|less|more|than|at|least|most|minimum|maximum|min|max)\b\.?))*\s*$", _FLAGS)
 _VULGAR = re.compile(r"(?:(?<![\w.,/])\d+\s?)?[\u00bc-\u00be\u2150-\u215e]")
+#: What a figure is written on with: "3 375", "25-30", "10 to 15", "300x300".
+_WRITTEN_ON = re.compile(r"(?: \d{3}(?!\d))*(?:[.,]\d+)?(?:\s?(?:-|\u2013|\u2014|to|x|X|\u00d7|by)\s?[+\-\u2212]?\d+(?:[.,]\d+)*)*")
 _JOINING = re.compile(r"\s*(?P<s>-|\u2013|\u2014|to|through|till|and|\u00b1|\+/-|\+/\u2212|x|\u00d7|\*|by|:)\s*", _FLAGS)
 _BETWEEN = re.compile(r"\bbetween\s+(?:[^\s\d]{1,12}\s+){0,2}$", _FLAGS)
 #: "one of the parties", "at one another": no count.
@@ -85,6 +87,7 @@ class _Sentence:
         self.word_starts = {start: n for n, (start, _e, _v) in enumerate(self.words)}
         self.word_ends = {end: n for n, (_s, end, _v) in enumerate(self.words)}
         self.repeated: set[int] = set()
+        self.unsure = 0  # up to where a group behind a stroke is in doubt, all its numbers
 
     def add(self, start: int, end: int, **fields: Any) -> Row:
         row: Row = {"at": (start, end), "kind": "figure", "value": None, "unit": None, "currency": None, **fields}
@@ -106,14 +109,20 @@ class _Sentence:
         return after if after and self.held.free(end, after.end("c")) else None
 
     def behind_a_stroke(self, written: str, stroke: int, end: int) -> str:
+        whole = _WRITTEN_ON.match(self.text, end).end()
+        said = self._behind_a_stroke(written, stroke, end, whole)
+        self.unsure = whole if said == "doubt" else self.unsure
+        return said
+
+    def _behind_a_stroke(self, written: str, stroke: int, end: int, whole: int) -> str:
         """"pair" where the figure behind a stroke is the second of a pair ("5,000 USD net/18,750 SAR net", "50 mm max/25 mm
         min"): it has a currency or unit of its own, and a measured figure stands up to three words before the stroke.
         Without that one
         it is "doubt": a figure or part of a code ("max./25 mm", "Budget/2024 SAR"), and it is told. "" where nothing measures it."""
         text = self.text
-        factor, behind = times_behind(text, end)
+        factor, behind = times_behind(text, whole)
         if factor == 1:
-            short = short_times(text, end, True)
+            short = short_times(text, whole, True)
             known = self.coin_after(short.end()) if short else None
             behind = short.end() if short and known and not known.group("next") else behind
         coin = self.coin_after(behind)
@@ -150,17 +159,20 @@ class _Sentence:
         shared = bool(self.figures and self.figures[-1]["currency"] and start - last <= 14 and _JOINING.fullmatch(text[last:start]))
         if before == "/" and (last < 0 or text[last:start - 1].strip()):
             stroke = self.behind_a_stroke(written, start - 1, end)
+        elif start < self.unsure:
+            stroke = "doubt"
         if (before.isalpha() and before not in "\u00d8\u00f8\u03a6\u03c6" and not coin and not (before in "xX" and last == start - 1)) or before == "_" or (before == "/" and not stroke and (last < 0 or bool(text[last:start - 1].strip()))) \
                 or (before == "." and text[start - 2:start - 1].isdigit()):
             return end  # "A101", "A/101": a code; the 50 of "40 mm/50 mm" is a figure
         if before and before in "-\u2212\u2013\u2014+":
             behind = text[start - 2:start - 1]
+            stroke = self.behind_a_stroke(written, start - 2, end) if behind == "/" else stroke
             if text[max(0, start - 3):start] in _TOLERANCE:
                 pm = True
             elif last == start - 1 or (last >= 0 and not text[last:start - 1].strip()):
                 pass  # the other end of a range
             elif behind == "/" and ((last >= 0 and not text[last:start - 2].strip() and (self.figures[-1]["unit"] or self.figures[-1]["currency"] or text[self.figures[-1]["at"][0]] == "+"))
-                                    or self.behind_a_stroke(written, start - 2, end) == "pair"):
+                                    or stroke):
                 sign = before != "+"  # "+5 mm/-3 mm", "+50 \u00b0C /-10 \u00b0C", "50 \u00b0C max/-10 \u00b0C min"
                 start -= 1
             elif behind.isalnum() or (behind and behind in "-_./)"):
@@ -246,7 +258,7 @@ class _Sentence:
         elif ways:
             may = [w * factor for w in ways]
         if value is not None and stroke == "doubt":
-            value, reason, may = None, "behind a stroke: a figure of its own, or part of a code", [value]
+            value, reason, may = None, "behind a stroke: a figure of its own, or part of a code", [-value if sign else value]
         if value is not None and sign:
             value = -value
         end = after.end("c") if after else end
@@ -261,7 +273,7 @@ class _Sentence:
             self.unit_behind(row)
         elif row["currency"]:
             self.per_behind(row)
-        if row["unit"] is None and row["currency"] is None and factor == 1 and not doubt and "it can be the number" not in row.get("why", "") and self.no_figure(row, start, written, value, reason):
+        if row["unit"] is None and row["currency"] is None and factor == 1 and not doubt and not stroke and "it can be the number" not in row.get("why", "") and self.no_figure(row, start, written, value, reason):
             return end
         if row["kind"] in ("figure", "pressure", "reference"):
             symbol = _SYMBOL.search(text[max(0, start - 60):start])
