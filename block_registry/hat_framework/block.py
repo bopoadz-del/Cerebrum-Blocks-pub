@@ -25,6 +25,6 @@ def run(**kwargs):
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}
     envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") in ("error", "refused"):
+    if envelope.get("status") in ("error", "refused", "failed"):
         raise RuntimeError(envelope.get("error") or "hat_framework block failed")
     return envelope.get("result", envelope)

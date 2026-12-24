@@ -9,9 +9,10 @@ Ported exactly:
   audit; authenticated mutating responses are HELD until the audit row is
   persisted; a persist failure on an otherwise-2xx mutating response is
   surfaced as 503 instead of a silent success (fail_closed).
-- persist_audit_event: the block's ledger is in-process (honest: this is
-  not the donor's sqlite sessionmaker). The persist callable is injectable
-  so a failing store is observable; it raises rather than returning.
+- persist_audit_event: the ledger is kept in a file under DATA_DIR
+  (app.core.kept), in memory only where the program names no place. The
+  persist callable is injectable, sync or async; it raises rather than
+  returning.
 - Unconfigured tokens refuse authentication (donor's
   AuthTokensNotConfigured contract); missing / unknown bearer tokens
   refuse with the donor's 401/403 semantics.
@@ -19,11 +20,14 @@ Ported exactly:
 from __future__ import annotations
 
 import hmac
+import inspect
 import json
+import os
 import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
 
+from app.core.kept import kept
 from app.core.universal_base import UniversalBlock
 
 
@@ -134,13 +138,15 @@ class AuditMiddleware:
 
         persist_ok = True
         try:
-            self._persist(
+            written = self._persist(
                 actor=actor,
                 role=role,
                 method=method,
                 path=path,
                 status_code=status_code,
             )
+            if inspect.isawaitable(written):
+                await written
         except Exception as exc:  # noqa: BLE001 - the donor logs and fails closed
             persist_ok = False
             self._persist_error = str(exc)
@@ -184,10 +190,13 @@ class AuditFailClosedBlock(UniversalBlock):
         "(hmac.compare_digest), never from client x-actor/x-role headers; "
         "authenticated mutating responses are held until the audit row "
         "persists and a persist failure surfaces 503 instead of a silent "
-        "2xx. The audit ledger is in-process (the donor's sqlite "
-        "sessionmaker is not ported); unconfigured tokens refuse "
-        "authentication."
+        "2xx. The ledger is kept under DATA_DIR. 'record' writes the actor it "
+        "is given: the product says it beside the input. The two tokens are "
+        "the product's (config, or AUDIT_OPERATOR_TOKEN and "
+        "AUDIT_REVIEWER_TOKEN); without them authentication is refused."
     )
+    keeps = ("_ledger",)
+    one_call = True
     layer = 1
     tags = ["security", "audit", "asgi", "middleware", "fail-closed", "hotelops"]
     requires = []
@@ -204,10 +213,10 @@ class AuditFailClosedBlock(UniversalBlock):
         self._ledger: List[Dict[str, Any]] = []
 
     def _operator_token(self) -> str:
-        return str(self.config.get("operator_token") or "")
+        return str(self.config.get("operator_token") or os.getenv("AUDIT_OPERATOR_TOKEN") or "")
 
     def _reviewer_token(self) -> str:
-        return str(self.config.get("reviewer_token") or "")
+        return str(self.config.get("reviewer_token") or os.getenv("AUDIT_REVIEWER_TOKEN") or "")
 
     def tokens_configured(self) -> bool:
         return bool(self._operator_token().strip()) and bool(self._reviewer_token().strip())
@@ -228,10 +237,14 @@ class AuditFailClosedBlock(UniversalBlock):
         }
         self._ledger.append(row)
 
+    async def _persist_kept(self, **row) -> None:
+        async with kept(self):
+            self._persist(**row)
+
     def make_middleware(self, app, *, persist: Optional[Callable[..., None]] = None, resolve: Optional[Callable[[Optional[str]], Principal]] = None):
         return AuditMiddleware(
             app,
-            persist=persist or self._persist,
+            persist=persist or self._persist_kept,
             resolve=resolve or self._resolve,
         )
 
@@ -278,4 +291,6 @@ class AuditFailClosedBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        """The block's own envelope."""
+        answer = (await super().execute(input_data, params))["result"]
+        return answer if "block_id" in answer else _envelope("error", error=answer["error"])

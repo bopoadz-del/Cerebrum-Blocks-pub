@@ -5,7 +5,7 @@ distances, filters and price bands so a control-delete gut of ``process()``
 turns them red.
 """
 
-from app.blocks.task_listing import TaskListingBlock, CATEGORIES, PRICE_BANDS
+from app.blocks.task_listing import TaskListingBlock, CATEGORIES
 
 
 def make_block():
@@ -110,18 +110,23 @@ async def test_filter_search_by_category_keyword_and_budget():
     assert by_budget["count"] == 1  # only the 10..40 delivery task
 
 
+PRICE_BANDS = {"cleaning": {"min": 40, "max": 200, "currency": "AED", "unit": "visit", "source": "the product's price list"}}
+
+
 async def test_suggest_price_band_and_duration_scaling():
     block = make_block()
+    none_given = await block.process({"category": "cleaning"}, params={"operation": "suggest_price_band"})
+    assert none_given["status"] == "error" and "price_bands" in none_given["error"]
     band = await block.process(
-        {"category": "cleaning"}, params={"operation": "suggest_price_band"}
+        {"category": "cleaning", "price_bands": PRICE_BANDS}, params={"operation": "suggest_price_band"}
     )
     assert band["status"] == "success"
     assert band["band"]["min"] == PRICE_BANDS["cleaning"]["min"]
     assert band["band"]["max"] == PRICE_BANDS["cleaning"]["max"]
-    assert band["band"]["source"] == "embedded"
+    assert band["band"]["source"] == "the product's price list" and band["band"]["currency"] == "AED"
 
     scaled = await block.process(
-        {"category": "cleaning", "duration_hours": 2},
+        {"category": "cleaning", "duration_hours": 2, "price_bands": PRICE_BANDS},
         params={"operation": "suggest_price_band"},
     )
     assert scaled["band"]["min"] == 80

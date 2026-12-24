@@ -95,9 +95,9 @@ async def test_handle_error_high_confidence_heals_without_auto_apply():
     })
     assert env["status"] == "ok"
     body = env["result"]
-    assert body["healed"] is True
-    assert body["applied"] is False  # auto-heal default OFF
-    assert body["message"] == "Patch generated, awaiting approval"
+    assert body["healed"] is False and body["applied"] is False
+    assert body["may_apply"] is False  # auto-heal default OFF
+    assert body["message"] == "Patch awaits approval"
 
 
 @pytest.mark.asyncio
@@ -111,9 +111,8 @@ async def test_auto_heal_applies_only_when_enabled_and_requested():
         "auto_apply": True,
     })
     body = env["result"]
-    assert body["healed"] is True
-    assert body["applied"] is True
-    assert body["message"] == "Patch auto-applied"
+    assert body["may_apply"] is True
+    assert body["applied"] is False and body["healed"] is False  # this block applies nothing
     hist = await block.execute({"action": "healing_history"})
     assert hist["result"]["history"][-1]["patch_id"] == "p-3"
 
