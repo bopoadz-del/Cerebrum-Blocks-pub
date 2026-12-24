@@ -1,0 +1,46 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "1f9fdd23a2bfc60501dca18dcb449b35c23a8cc6919dc71a765a004e9135040c",
+  "files": [
+    "block_registry/database/block.py",
+    "block_registry/database/kdatabase/__init__.py",
+    "block_registry/database/kdatabase/actions.py",
+    "block_registry/database/kdatabase/columns.py",
+    "block_registry/database/kdatabase/errors.py",
+    "block_registry/database/kdatabase/opening.py",
+    "block_registry/database/kdatabase/store.py"
+  ],
+  "graded_at": "2026-12-24T04:21:20Z",
+  "graded_by": "PILOT",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "database",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "shown on SQLite and on PostgreSQL 16; on no other database",
+    "it does not change the columns of a table that is there"
+  ],
+  "needs_account": [],
+  "packages": [
+    "SQLAlchemy>=2.0.52,<2.2",
+    "psycopg[binary]>=3.2,<4"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "PILOT",
+  "testing": {
+    "not_covered": [
+      "a full disk, a network drive, Windows",
+      "a PostgreSQL server that fails in the middle of a change"
+    ],
+    "passed": 86,
+    "ran": 86
+  },
+  "verdict": "pass_with_limits"
+}
