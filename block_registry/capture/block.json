@@ -16,8 +16,9 @@
   "description": "Reads an image (whole images only, a cut file is refused) with the vision model or OCR, structures the text with the model, and stores it for search. A reading cut at the model's length limit is an error. Needs KIMI_API_KEY for the model.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "ed8e03203b406052c4de7ea76d78c533f7c8a058e7dbde7d16a9718dc7480e31",
-    "block.py": "d92c96a63046ec7dd62667eeb4291dcce52c17ca9c2af71d9514acef71a093f1"
+    "block.json": "c8486975929a404c7db0a4a37899e3e1241c176efbd1ec833959fb64717ba1e9",
+    "block.py": "d92c96a63046ec7dd62667eeb4291dcce52c17ca9c2af71d9514acef71a093f1",
+    "certificate.json": "987ffc3fc0f1f5aacd1b577c2adf7a3974aee1026ef3021ffa6e4d2e03d740a5"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/capture:latest",
@@ -170,7 +171,7 @@
   "requires": [
     "vector_search"
   ],
-  "signature": "gnuEsmC6BGobW0iz1VJaACk3/BA/ScRzeXi2Msq0Y0AZ1DoI4HqwX3I/SaHqFIGmhtwFiMvfYvgN9joOXwO1Bg==",
+  "signature": "ZTNau8NnUtNRLGlxrkWQiNkPUoRa/C/YUsDkJ/ck0Wg3wrK2vbl2+0PN1NSP3/9KF4sDDXgoonphh4XHGRlOAA==",
   "tags": [
     "capture",
     "ocr",

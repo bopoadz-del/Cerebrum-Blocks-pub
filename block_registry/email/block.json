@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "39541df37baab1f385ff7fb68f779b803a79d70f891a85e2add8336da46aa3c2",
-    "block.py": "aa761b7316fbe5a5f96db989ed800460bd412965a5aef689861767c4589e4227"
+    "block.py": "aa761b7316fbe5a5f96db989ed800460bd412965a5aef689861767c4589e4227",
+    "certificate.json": "69f957fa02c58812ed9def429f31e8669734fb264cd24d0da51d25efbc6151ff"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/email:latest",
@@ -88,7 +89,7 @@
     }
   ],
   "requires": [],
-  "signature": "b18ABQIK7lkZbeOvGoDHyjeiHtIDhq08l0dHwZ2oSOLuVZLGkM/09lOSLrI0gXGZxKeyqCswVcNZEsnGKSU7Cw==",
+  "signature": "rDr73HAwZosEHu06zn+/27FxrjRntbSbvjAj/OsR+TgfVix6nZY3Gm9vicgnFpg8e59PODuey1ROR598d5mWCA==",
   "tags": [
     "email",
     "notification",

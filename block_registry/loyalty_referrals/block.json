@@ -20,8 +20,9 @@
   "description": "Deterministic marketplace loyalty: two-sided referral credits with capped uses per referrer, sequence-based expiry, FIFO redemption against purchases, and a ledger in exact Decimal money math, kept in one file under DATA_DIR. The rewards and the currency are the product's to say, in its config or beside the input: without them nothing is granted, and a reward, a currency or a step that stands only in the request is refused, and so is a credit that only the request asks for. Two currencies are never added.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "c19f89b526fc05ce0933bcf4623f8c43d1586eb36dbfc7da8cb0c594a24fdfe0",
-    "block.py": "e95a25f3521b54277e0380310ec75a14680ef2ef24246aca80b65cb74c5a51c1"
+    "block.json": "4c73572f21debcd09f12c4bdb973a3bbe65e338a0dc2084e96182ee53b3d2e41",
+    "block.py": "e95a25f3521b54277e0380310ec75a14680ef2ef24246aca80b65cb74c5a51c1",
+    "certificate.json": "5175ad4a260ab2fda7b9ae70c2b5c6e55cf8a1f0f142b76f2e6bd9c099763bf9"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -159,7 +160,7 @@
     }
   ],
   "requires": [],
-  "signature": "6zjIzaE4Eb4QxgTgCDTRzJ4P6mctKuJAlPnJN/AIemuo5a1FAb5vOgWoeAPPrzaprq4RCiW8dWa6hzGEgsbjCg==",
+  "signature": "/ysujU3JNTzCaZO2YcAHM4/1AmWPVk7LpJ6yoxrMkPkY57xij7y9OWhpXpUf0pZp4Ea78KIAJO1Yfgc+3TF0AA==",
   "tags": [
     "domain",
     "marketplace",

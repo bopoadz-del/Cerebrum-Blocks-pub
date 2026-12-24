@@ -3,7 +3,7 @@
   "description": "Read-only cargo intelligence: weights, dimensions, limits, and handling rules grounded in project documents.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "7342b8584bf82f9a796bc74cadcac880136fac339c2e3dcacf2f34258f4afc7d",
+    "block.json": "327d30ab6d67b64f65630e7ee33b2d6d7f3937069539d18fa8d49daccc2b769d",
     "block.py": "e7276b4aff4e3e89d7e5b816765b404403d5160e4aa0005efb172fc7ab0fb9ea"
   },
   "execution": {
@@ -107,7 +107,7 @@
     "chat",
     "aviation_grounding_gate"
   ],
-  "signature": "lJ5RhtNTw3x0tRKUAqHUG9mf3Hqt6RewawVzaB964QDrlBkvfcGr44tYAfRpooAS5Epm2DLnkRPxdpngisuIDg==",
+  "signature": "O/+k1hnpTwDUrM1XV+rymIK7RbPxLCtg5JtNizfvYsPie6vTzTOpgl3xjMaC0tShirDXYdlRYMm8r0OfGICGDQ==",
   "tags": [
     "aviation",
     "cargo",

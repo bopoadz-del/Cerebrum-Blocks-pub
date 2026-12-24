@@ -15,8 +15,9 @@
   "description": "The tree of agents, agencies, MGAs/FMOs and carriers, kept in a file under DATA_DIR (without it in memory only, and the answer says so): adds or replaces a node, gives a subtree or the path to the root, and checks the whole for cycles, missing parents and roles.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "bf979ecbcc05ee2473b531229f64bfd3284828e5f7f2915ae3246dcdadfa0092",
-    "block.py": "ff5a020fefe4ee5ca76708fbd1d0e6fdbe0951fb40c5007966f32a001f7b439e"
+    "block.json": "ac31623512b3dd6ce30800d722d67b53379711b3fff02b4f29a04abdc27bca0b",
+    "block.py": "ff5a020fefe4ee5ca76708fbd1d0e6fdbe0951fb40c5007966f32a001f7b439e",
+    "certificate.json": "57a4ff8e92e3240dc8f7f30ee735454b4d120f49a94f45b93b2901852e6275b1"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/agency_hierarchy:latest",
@@ -71,7 +72,7 @@
     }
   ],
   "requires": [],
-  "signature": "l6YBmXRRCykh5b69gTsj0mOMoDU9B7pqEq1kYpI3D9XzhdzDurakFSGLv6+d1fHX9IfJauKsbM8iWJPUPbwDAw==",
+  "signature": "Ju6ilBPCim6PyD0iymvVDM7HpTEIS3ZjeLWJIAj5zEhRghEeN829lwje44Wql5w6bcTqnQ5B1Cd1ggw3NBYRAg==",
   "tags": [
     "domain",
     "insurance",

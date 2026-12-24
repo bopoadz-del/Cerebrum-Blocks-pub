@@ -26,7 +26,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "18a10756086fed06910da732f058f247b47860fc75217e29a81723f61b276596",
-    "block.py": "7ea96ebe5a7edeb37f31e8f9304b857356505d6e68c831a4a59f65bfb971293e"
+    "block.py": "7ea96ebe5a7edeb37f31e8f9304b857356505d6e68c831a4a59f65bfb971293e",
+    "certificate.json": "dc125f126af8e70adb9b3f761b63ce5b1204ce044661a15b052176f335ad1098"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -91,7 +92,7 @@
     }
   ],
   "requires": [],
-  "signature": "WjL/ucalYPHblm8zubcAbioZNu4VdNJ2+noJQJhKPQRCFbSzY91Uyth43K85ozNLSduD/VF556atZdpRr3xzBw==",
+  "signature": "v8RcgxGjuTfVOJ1D0NSMbqf0Cu0LZgMDyIDqO14VNCUammlmBbUpqPFLd84kRap/vsaHstV1XBfGhyY0wKa4BQ==",
   "tags": [
     "estate",
     "private_estate_operations",

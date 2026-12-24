@@ -12,7 +12,8 @@
   "digests": {
     "Dockerfile": "80b9a0bb64faa7566958592e7684c5c926214fdfddacdd447b320317154e79d1",
     "block.json": "0d58b5ed201ff2b11af788d664956f697d320784bec1c607e45c360ab80e8b23",
-    "block.py": "ce0a179f422489154fe836b1f95e2da8a441339c73cd85f29a88c22baf2bd710",
+    "block.py": "c25c2d838ca8460e9a2fb21dfac87d8f9ba5b24ff28fd453f07e000b617bbe20",
+    "certificate.json": "217a6f970971b8bf1f9955e3de7359e38d30d8c4236765b768b4d7fe19d41a6b",
     "kharness/LICENSE": "252880ccae4b547907accd5bc2ab7c9200ada46900af0f48efefe8e6e8361c6d",
     "kharness/__init__.py": "5baf2ec0e1f9ceb9653f5adff4575e14f2863d7abe5e36e44b90f69889c779f1",
     "kharness/__main__.py": "df5b935df54295758d38e19c962313a7e844c97f34d8bad346b9ed223147532c",
@@ -45,7 +46,7 @@
     "kharness/notebook.py": "0bae17d35b49eac4ca4d9bd8fcc7c509457f1658217633636261e18c2e70a72b",
     "kharness/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "kharness/orchestrator.py": "4d0a2dd0ac2b9e7fabde95e39429cfba56ac8aa12c71c54a2a3506c6c1aa3b06",
-    "kharness/people.py": "6818dc2a16d90000aaf3813e32ba565812d4e07de82cc7696850b02375100fa5",
+    "kharness/people.py": "846a91cfb885531d05f8cc56baacca7a3ed830115456f50a5b3c81190af2d1f1",
     "kharness/providers/__init__.py": "9aed8871ce7d1b55be894f423559a5c629814e9be5562623263d525fa761f084",
     "kharness/providers/base.py": "d399bf6d9eeb9ae92886f4d640142cd1407ae4458889738119a5518673e2675f",
     "kharness/providers/google_sheets.py": "fb346cb7ea5833637b224e32b3db7e46e34310425bc4db70417b32d6a2590b28",
@@ -173,7 +174,7 @@
     }
   ],
   "requires": [],
-  "signature": "pje2WAF1oLDcmfvSUcQx3DAXGpbReFfH/apCAbB0znUScZSqBLY1TDXe5BJutFr8u33r+AK7p7+C21e0i5m9AQ==",
+  "signature": "xo4jII5U5W22LAAcmfhcxOwvb4CKRs6FxVCBnvUxcGURsLjcCk5BYmZL7TZf3zIVB1SvHv8mgnnz581/xXfaAg==",
   "tags": [
     "ai",
     "assistant",

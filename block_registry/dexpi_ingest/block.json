@@ -10,8 +10,9 @@
   "description": "DEXPI/Proteus XML parser ported from <private-repo> ingest_dexpi.py: namespace-tolerant extraction of Sheet/Drawing, Equipment, Nozzle, Pipeline (+Component children), Instrument, BatteryLimit, DesignVolume and System into a normalized entity list. The shape catalogue is no part of the drawing and is passed over; tagged elements it does not take are counted by name under not_read. WALLS carried: full DEXPI XSD certification, Proteus schema namespaces and vendor extensions are NOT implemented.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "42a5d93c4ebecdb66ed358735bf4f53e1f9c1e9272fbd3f53516030d48a4295d",
-    "block.py": "63d4b817d482b83d2354bdf0179fadd339b833c60755ade6017bc780f3672624"
+    "block.json": "6d1eef4213af0f81387e006f4fcdacd45e2c42991bcf6e147025578f44223842",
+    "block.py": "63d4b817d482b83d2354bdf0179fadd339b833c60755ade6017bc780f3672624",
+    "certificate.json": "37fe72ffed8b723ccb988d24612f7356fe965f2d776820d37f171ee88347e1e5"
   },
   "id": "dexpi_ingest",
   "inputs": [
@@ -49,7 +50,7 @@
     }
   ],
   "requires": [],
-  "signature": "ykCGp8oyFny7NosMbp7f6ShMJeVjHFiPca+FStgf3D1JK4RZfFG0uegMkwIUgic905lPns5yJ/KhrZiVaHseDg==",
+  "signature": "mjpMBAXgIZA+txyYP1Twq0R4eEjH/Ps+/8mqGNmzfp/yTsy7Zrp9gKGCRbrum6Iu8KfLPtCQPTV0pNXvYsAXAA==",
   "tags": [
     "dexpi",
     "xml",

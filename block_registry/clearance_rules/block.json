@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "938fd6ff8e160dade854e8cb019b336eef3fa0ae02dada45538ea2942f87b7e9",
-    "block.py": "16f682594b502858842f71b7ae9fa6cc3968f1395280d0f057ed8f5d728c0055"
+    "block.py": "16f682594b502858842f71b7ae9fa6cc3968f1395280d0f057ed8f5d728c0055",
+    "certificate.json": "8b1cf31f6f0a9aa193de80ae0db22dc3e6dd37cd4ef8696721591e751c296a25"
   },
   "id": "clearance_rules",
   "inputs": [
@@ -68,7 +69,7 @@
     }
   ],
   "requires": [],
-  "signature": "q7fU0Hwd6Dia9ZesVvNdEwxPdtVLITKyoXqkSdf5YYPUTQV3kWXOFDSfGwnfu8HY/rRX4OzVTle7qUtUFptwDQ==",
+  "signature": "rOTxfmf84ewhBtwkEGht1Hq2FQ1H1ZUb+GoubSqDRjnZ+gMKOnwZlI12cuiQEaX+WHtVTO1PWrRSpiZgrJqzDg==",
   "tags": [
     "mep",
     "construction",

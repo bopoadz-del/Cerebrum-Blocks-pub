@@ -16,7 +16,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "25ba4228f4429de4cbf52db8914486f1a6ee7019e5d693bf9277a44b1dd284d4",
-    "block.py": "2b2fa0a5aae6488107c26ef010ff0827f4a6f8cff5b8859b78cf8134e191f6b8"
+    "block.py": "2b2fa0a5aae6488107c26ef010ff0827f4a6f8cff5b8859b78cf8134e191f6b8",
+    "certificate.json": "e27808300debf681b5c23f680a2b4950add383cfb990fa20c13654cd00f6244d"
   },
   "id": "distribution_analytics",
   "inputs": [
@@ -84,7 +85,7 @@
     }
   ],
   "requires": [],
-  "signature": "vcFDDgaj/VBhy1VSMLVT1w02Tay5npgYD3iNgPwoDmVLkRMSiC9NwKORUMN4b1pKsugB9Hw3soJriL3HojSGDA==",
+  "signature": "kLdzPjnT8pkxQ085mNC0Lslj1fGwXdxng9DJAkGEZDKyDNUicVA2YycFgZdKDrPJxbvmeWwjxvAXD/d2IpgRCQ==",
   "tags": [
     "insurance",
     "distribution",
