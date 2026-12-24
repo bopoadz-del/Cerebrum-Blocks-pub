@@ -4,7 +4,7 @@
   "description": "Session state shared across blocks: get, set, merge and clear the context of a session. It is kept by the memory block, for default_ttl seconds: in one file with DATA_DIR, so the next call and another process know it; without it in memory only, and the answer says so.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "0366c8b104f227ea43d52516562a3473c995cdcfcf2c15925da1b78587c05a3a",
+    "block.json": "2991429f153f64247829bce471c359da2949da474d9b34e800a06cbfa057b07e",
     "block.py": "449a29cd8fdf3a2463e091f795f1d1ac9259ff6c4bb6dfa01e51def3c934530b"
   },
   "execution": {
@@ -146,7 +146,7 @@
   "requires": [
     "memory"
   ],
-  "signature": "hs6ctHy//T9UI12my0HppCxuHpsUsMNgIxiUpZPUo5BY1OsorOoUeEFSdP6qnL0v9/r4oaax1f20WyZALhkVAg==",
+  "signature": "3T5wk8lhtKAbBzFNXRmScorUgUe0XZqC3Zt+uDHbgvCQ3jmzQ6DCBZ1Bah5CjEETQGSq/2fhKPoMKJSZuw9TDQ==",
   "tags": [
     "infrastructure",
     "memory",
