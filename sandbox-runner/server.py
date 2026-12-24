@@ -51,8 +51,11 @@ class ExecRequest(BaseModel):
 class ExecResponse(BaseModel):
     status: str
     result: Optional[Any] = None
+    result_left_out: Optional[str] = None  # why a result that was there is not given
     stdout: str
     stderr: str
+    stdout_cut_short: bool = False
+    stderr_cut_short: bool = False
     elapsed_ms: int
     exit_code: Optional[int] = None
     timed_out: bool = False
@@ -70,6 +73,8 @@ class RunBlockResponse(BaseModel):
     result: Optional[Any] = None
     stdout: str
     stderr: str
+    stdout_cut_short: bool = False
+    stderr_cut_short: bool = False
     elapsed_ms: int
     exit_code: Optional[int] = None
     timed_out: bool = False
@@ -94,6 +99,15 @@ def _rlimit(memory_mb: int = 256) -> None:
     resource.setrlimit(resource.RLIMIT_NPROC, (16, 16))
     # Stop the child receiving the parent's signals.
     os.setsid()
+
+
+def _shown(stdout: Optional[str], stderr: Optional[str]) -> Dict[str, Any]:
+    """What a program wrote, up to ``MAX_OUTPUT_BYTES`` of each, and whether that is less than it wrote."""
+    out, err = stdout or "", stderr or ""
+    return {
+        "stdout": out[:MAX_OUTPUT_BYTES], "stdout_cut_short": len(out) > MAX_OUTPUT_BYTES,
+        "stderr": err[:MAX_OUTPUT_BYTES], "stderr_cut_short": len(err) > MAX_OUTPUT_BYTES,
+    }
 
 
 @app.get("/health")
@@ -214,11 +228,9 @@ async def _spawn(*, argv, cwd: Path, timeout_s: int, started: float) -> ExecResp
             pass
         stdout, stderr = proc.communicate()
 
-    stdout = (stdout or "")[:MAX_OUTPUT_BYTES]
-    stderr = (stderr or "")[:MAX_OUTPUT_BYTES]
-
-    # Pull __SANDBOX_RESULT__ marker out of stdout for python mode.
-    result = None
+    # Pull __SANDBOX_RESULT__ marker out of stdout for python mode. It stands behind all that the program printed, so it
+    # is taken before the output is cut.
+    stdout, result, left_out = stdout or "", None, None
     marker = "__SANDBOX_RESULT__="
     if marker in stdout:
         head, _, tail = stdout.rpartition(marker)
@@ -227,13 +239,16 @@ async def _spawn(*, argv, cwd: Path, timeout_s: int, started: float) -> ExecResp
             stdout = head.rstrip("\n")
         except json.JSONDecodeError:
             pass
+        else:
+            if len(tail) > MAX_OUTPUT_BYTES:
+                result, left_out = None, f"the result is {len(tail)} characters long as JSON, over the {MAX_OUTPUT_BYTES} the runner gives back"
 
     elapsed_ms = int((time.perf_counter() - started) * 1000)
     return ExecResponse(
         status="timeout" if timed_out else ("ok" if proc.returncode == 0 else "error"),
         result=result,
-        stdout=stdout,
-        stderr=stderr,
+        result_left_out=left_out,
+        **_shown(stdout, stderr),
         elapsed_ms=elapsed_ms,
         exit_code=proc.returncode,
         timed_out=timed_out,
@@ -316,33 +331,29 @@ async def run_block_endpoint(req: RunBlockRequest) -> RunBlockResponse:
             elapsed_ms = int((time.perf_counter() - started) * 1000)
             return RunBlockResponse(
                 status="timeout",
-                stdout=(stdout or "")[:MAX_OUTPUT_BYTES],
-                stderr=(stderr or "")[:MAX_OUTPUT_BYTES],
+                **_shown(stdout, stderr),
                 elapsed_ms=elapsed_ms,
                 exit_code=proc.returncode,
                 timed_out=True,
             )
 
-        stdout = (stdout or "")[:MAX_OUTPUT_BYTES]
-        stderr = (stderr or "")[:MAX_OUTPUT_BYTES]
+        whole, shown = stdout or "", _shown(stdout, stderr)
         elapsed_ms = int((time.perf_counter() - started) * 1000)
 
         if proc.returncode != 0:
             return RunBlockResponse(
                 status="error",
-                stdout=stdout,
-                stderr=stderr or f"block exited with code {proc.returncode}",
+                **{**shown, "stderr": shown["stderr"] or f"block exited with code {proc.returncode}"},
                 elapsed_ms=elapsed_ms,
                 exit_code=proc.returncode,
             )
 
         try:
-            parsed = json.loads(stdout)
+            parsed = json.loads(whole)
         except json.JSONDecodeError:
             return RunBlockResponse(
                 status="error",
-                stdout=stdout,
-                stderr="invalid JSON output from block adapter",
+                **{**shown, "stderr": "invalid JSON output from block adapter"},
                 elapsed_ms=elapsed_ms,
                 exit_code=proc.returncode,
             )
@@ -353,16 +364,14 @@ async def run_block_endpoint(req: RunBlockRequest) -> RunBlockResponse:
             return RunBlockResponse(
                 status="ok",
                 result=parsed.get("output"),
-                stdout=stdout,
-                stderr=stderr,
+                **shown,
                 elapsed_ms=elapsed_ms,
                 exit_code=proc.returncode,
             )
         return RunBlockResponse(
             status="error",
             result=parsed.get("output"),
-            stdout=stdout,
-            stderr=parsed.get("error", "block adapter reported failure"),
+            **{**shown, "stderr": parsed.get("error", "block adapter reported failure")},
             elapsed_ms=elapsed_ms,
             exit_code=proc.returncode,
         )

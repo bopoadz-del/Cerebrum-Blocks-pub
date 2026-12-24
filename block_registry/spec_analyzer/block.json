@@ -50,7 +50,7 @@
   "never": [],
   "outputs": [
     {
-      "description": "Every figure, grade, standard, date and duration in the order written: kind, value, unit, currency, raw, the whole sentence it stands in (also over a line or a page break), page, start and end in that page, words_that_decide (\"not\", \"more than\", \"prohibited\", \"maximum\", \"per m3\") and meaning, which is always \"for the reader of the sentence\". Figures of a range, a tolerance or sides are each a fact and say what they are written together with",
+      "description": "Every figure, grade, standard, date and duration in the order written: kind, value, unit, currency, raw, the whole sentence it stands in (also over a line or a page break), page, start and end in that page, words_that_decide (\"not\", \"more than\", \"prohibited\", \"maximum\", \"per m3\") and meaning, which is always \"for the reader of the sentence\". Figures of a range, a tolerance or sides are each a fact and say what they are written together with. Two sums or sizes with a stroke between them (\"USD 1,000,000 / SAR 3,750,000\", \"40 mm/50 mm\") are two facts, each with its own currency or unit; a unit or a word under a stroke (\"SAR 500 / day\") is the per of the one before it",
       "name": "facts",
       "type": "list"
     },

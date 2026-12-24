@@ -106,12 +106,13 @@ def test_what_cannot_be_compared_is_refused_and_nothing_is_dropped(more, word):
 def test_later_corrections_are_in_the_unit_of_the_first_and_the_customer_is_kept():
     block = LearningEngineBlock()
     say = lambda **more: _run(block, {"operation": "record_correction", "correction_data": {"formula_id": "f", **more}})
-    assert say(predicted=1, actual=2, unit="m", customer="yard")["status"] == "success" and say(predicted=1000, actual=2000, unit="mm", customer="road")["status"] == "success"
-    assert [(s["predicted"], s["actual"], s["customer"]) for s in block.get_correction_history("f")] == [(1.0, 2.0, "yard"), (1.0, 2.0, "road")]
+    assert say(predicted=1, actual=2, unit="m", customer="yard")["status"] == "success" and say(predicted=1000, actual=2000, unit="mm", customer="yard")["status"] == "success"
+    assert [(s["predicted"], s["actual"], s["customer"]) for s in block.get_correction_history("f", "yard")] == [(1.0, 2.0, "yard"), (1.0, 2.0, "yard")]
     for more, word in (({"unit": "kg"}, "not compared"), ({}, "give unit"), ({"unit": "m", "currency": "SAR"}, "say no currency")):
-        out = say(predicted=1, actual=2, **more)
+        out = say(predicted=1, actual=2, customer="yard", **more)
         assert out["status"] == "error" and word in out["error"]
-    tuned = _run(block, {"operation": "tune", "formula_id": "f", "execution_history": [{"predicted": 1, "actual": 2, "actual_unit": "ft", "predicted_unit": "s"}] * 5})
+    assert say(predicted=1, actual=2, unit="kg", customer="road")["sample_count"] == 1  # another customer's formula
+    tuned = _run(block, {"operation": "tune", "customer": "yard", "formula_id": "f", "execution_history": [{"predicted": 1, "actual": 2, "actual_unit": "ft", "predicted_unit": "s"}] * 5})
     assert tuned["status"] == "error" and "no exact factor" in tuned["error"]
 
 

@@ -56,7 +56,7 @@ def _fit_coefficients(history: List[Dict[str, Any]]) -> Dict[str, float]:
     return {"multiplier": round(c, 6)}
 
 
-def _improves_holdout(coeffs, holdout, engine, formula_id) -> bool:
+def _improves_holdout(coeffs, holdout, engine, formula_id, whose=None) -> bool:
     """Returns True when the new coefficients reduce MAE on the
     holdout vs. the current coefficients. Bare-metal default: trust
     the new fit if MAE is finite (no current_coeffs available means
@@ -72,7 +72,7 @@ def _improves_holdout(coeffs, holdout, engine, formula_id) -> bool:
     new_mae = sum(new_errors) / len(new_errors) if new_errors else float("inf")
 
     if hasattr(engine, "get_coefficient_mae"):
-        current_mae = engine.get_coefficient_mae(formula_id, holdout)
+        current_mae = engine.get_coefficient_mae(formula_id, holdout, **(whose or {}))
         if current_mae is None or new_mae < current_mae:
             return True
         return False
@@ -80,10 +80,12 @@ def _improves_holdout(coeffs, holdout, engine, formula_id) -> bool:
     return new_mae < float("inf")
 
 
-def _retrain_formula_impl(formula_id: str) -> Dict[str, Any]:
+def _retrain_formula_impl(formula_id: str, customer: Optional[str] = None) -> Dict[str, Any]:
     """Synchronous core. Loads correction history from the learning
     engine's state file, fits coefficients, validates against a
-    held-out 20% slice, and persists when the new fit improves MAE."""
+    held-out 20% slice, and persists when the new fit improves MAE.
+    With a customer it is that customer's history and fit alone."""
+    whose = {"customer": customer} if customer else {}
     from app.dependencies import get_block_instance
     try:
         engine = get_block_instance("learning_engine")
@@ -92,7 +94,7 @@ def _retrain_formula_impl(formula_id: str) -> Dict[str, Any]:
         return {"status": "error", "error": str(exc), "formula_id": formula_id}
 
     try:
-        history = engine.get_correction_history(formula_id) if hasattr(engine, "get_correction_history") else []
+        history = engine.get_correction_history(formula_id, **whose) if hasattr(engine, "get_correction_history") else []
     except Exception as exc:
         logger.exception("retrain: the history cannot be read")
         return {"status": "error", "error": str(exc), "formula_id": formula_id}
@@ -117,7 +119,7 @@ def _retrain_formula_impl(formula_id: str) -> Dict[str, Any]:
         }
 
     # Validate against holdout
-    if not _improves_holdout(coeffs, holdout, engine, formula_id):
+    if not _improves_holdout(coeffs, holdout, engine, formula_id, whose):
         return {
             "status": "no_improvement",
             "formula_id": formula_id,
@@ -126,7 +128,7 @@ def _retrain_formula_impl(formula_id: str) -> Dict[str, Any]:
 
     # Persist. An engine that keeps to memory says False: the fit then holds in this process only.
     try:
-        saved = engine.set_coefficients(formula_id, coeffs) if hasattr(engine, "set_coefficients") else False
+        saved = engine.set_coefficients(formula_id, coeffs, **whose) if hasattr(engine, "set_coefficients") else False
     except Exception as exc:
         logger.exception("retrain: the new fit cannot be kept")
         return {"status": "error", "error": str(exc), "formula_id": formula_id}
@@ -136,6 +138,8 @@ def _retrain_formula_impl(formula_id: str) -> Dict[str, Any]:
         from app.core.mlflow_tracker import tracker
         with tracker.start_run(f"retrain-{formula_id}"):
             tracker.log_param("formula_id", formula_id)
+            if customer:
+                tracker.log_param("customer", customer)
             tracker.log_metric("history_size", float(len(history)))
             for k, v in coeffs.items():
                 tracker.log_metric(f"coeff_{k}", float(v))
@@ -149,22 +153,22 @@ def _retrain_formula_impl(formula_id: str) -> Dict[str, Any]:
 # Celery task wrapper
 if _celery_app is not None:
     @_celery_app.task(name="learning.retrain")
-    def retrain_formula(formula_id: str):  # type: ignore[no-redef]
-        return _retrain_formula_impl(formula_id)
+    def retrain_formula(formula_id: str, customer: Optional[str] = None):  # type: ignore[no-redef]
+        return _retrain_formula_impl(formula_id, customer)
 else:
     class _SyncTask:
         """Drop-in stand-in matching the small subset of the Celery
         Task API the rest of the codebase calls (.delay / .apply / __call__).
         Keeps the call sites identical whether or not Celery is wired."""
 
-        def delay(self, formula_id: str):
-            return _retrain_formula_impl(formula_id)
+        def delay(self, formula_id: str, customer: Optional[str] = None):
+            return _retrain_formula_impl(formula_id, customer)
 
         def apply(self, args=None, kwargs=None):
             return _retrain_formula_impl(*(args or []), **(kwargs or {}))
 
-        def __call__(self, formula_id: str):
-            return _retrain_formula_impl(formula_id)
+        def __call__(self, formula_id: str, customer: Optional[str] = None):
+            return _retrain_formula_impl(formula_id, customer)
 
     retrain_formula = _SyncTask()  # type: ignore[assignment]
 

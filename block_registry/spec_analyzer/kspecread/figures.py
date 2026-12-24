@@ -17,7 +17,7 @@ from .codes import Places, dates_in, grades_in, standards_in
 from .numbers import (
     ANY_WORD, SHORT_TIMES, TIMES_WORD, WORD_TIMES, Hand, amount, grouped_by_points, in_parts, short_times, times_behind, too_large, worded,
 )
-from .units import END, GAP, ONE_UNIT, UNIT, base_unit, number, unit_of
+from .units import END_OR_STROKE, GAP, ONE_UNIT, UNIT, base_unit, number, unit_of
 
 _FLAGS = re.IGNORECASE
 _FIGURE = re.compile(r"\d+(?:[.,'\u2019\u066b\u066c]\d+|/\d+|\^\d+)*(?:[\u00a0\u202f]\d{3}(?!\d))*(?:[.,]\d+)?|(?<![\w.])\.\d+")
@@ -35,10 +35,14 @@ _COIN_WORD = r"(?:riyals?|rials?|dirhams?|dollars?|euros?|dinars?|rupees?|francs
 _COIN = rf"(?:(?:US|A|C|HK|S|NZ)\$|[$\u20ac\u00a3\u00a5\u20b9\u20bd\u20ba\u20a9\ufdfc]|(?<![A-Za-z])(?:{'|'.join(_CODES)}|Rs|SR|Dhs?|QR|KD|BD|RO)\.?)"
 _COIN_BEFORE = re.compile(rf"(?P<c>{_COIN}|(?<![A-Za-z])(?i:{_COIN_WORD}))(?:\s*(?:/|(?i:per)\s)\s*(?P<per>(?i:{ONE_UNIT})))?[\s(:=]{{0,4}}$")
 _COIN_AFTER = re.compile(rf"\s{{0,3}}(?P<c>(?:(?:US|U\.S\.|UAE|[A-Z][a-z]{{2,10}})\s+)?(?i:{_COIN_WORD})(?![A-Za-z])|{_COIN}(?![A-Za-z]))(?P<next>\s{{0,3}}\d)?")
+#: "US dollars", "Saudi riyals": what stands before the word of a currency.
+_WHOSE = re.compile(r"(?:(?:US|U\.S\.|UAE|[A-Z][a-z]{2,10})\s+)?")
+#: "bag", "m2" and "s2" can stand under a stroke; "T16" and "DN100" are codes.
+_CAN_BE_UNDER = re.compile(r"(?:[^\W\d]|[%\-])+|[A-Za-z]{1,3}[23\u00b2\u00b3]")
 _PER = re.compile(rf"\s{{0,3}}(?:/\s?|(?:per|a|each)\s+)(?P<u>(?:(?:square|cubic|linear|running|calendar|working)\s+)?[A-Za-z][\w\u00b2\u00b3%\-]*)", _FLAGS)
 
 # ── Units ────────────────────────────────────────────────────────────────────
-_UNIT_AFTER = re.compile(rf"(?P<tie>{GAP}{{0,6}}|-|{GAP}{{0,6}}[\r\n\f]\s{{0,8}})(?P<unit>{UNIT}){END}", _FLAGS)
+_UNIT_AFTER = re.compile(rf"(?P<tie>{GAP}{{0,6}}|-|{GAP}{{0,6}}[\r\n\f]\s{{0,8}})(?P<unit>{UNIT}){END_OR_STROKE}", _FLAGS)
 _SIDE_UNIT = re.compile(r"(?P<tie>)(?P<unit>mm|cm|m)(?=[xX\u00d7]\d)")
 _NO_MORE = re.compile(r"\s+(?:more|less|later|longer|fewer|greater|other|further)\b", _FLAGS)
 _TAIL = re.compile(r"[A-Za-z][\w\u00b2\u00b3]*")
@@ -114,15 +118,18 @@ class _Sentence:
             coin = None  # the 3 of "USD per m3"
         # "USD 45-90M": the currency of the one end is the other's too
         shared = bool(self.figures and self.figures[-1]["currency"] and start - last <= 14 and _JOINING.fullmatch(text[last:start]))
-        if (before.isalpha() and before not in "\u00d8\u00f8\u03a6\u03c6" and not coin and not (before in "xX" and last == start - 1)) or before in ("_", "/") \
+        if (before.isalpha() and before not in "\u00d8\u00f8\u03a6\u03c6" and not coin and not (before in "xX" and last == start - 1)) or before == "_" or (before == "/" and last != start - 1) \
                 or (before == "." and text[start - 2:start - 1].isdigit()):
-            return end  # "A101": a code
+            return end  # "A101", "A/101": a code; the 50 of "40 mm/50 mm" is a figure
         if before and before in "-\u2212\u2013\u2014+":
             behind = text[start - 2:start - 1]
             if text[max(0, start - 3):start] in _TOLERANCE:
                 pm = True
             elif last == start - 1 or (last >= 0 and not text[last:start - 1].strip()):
                 pass  # the other end of a range
+            elif behind == "/" and last == start - 2 and (self.figures[-1]["unit"] or self.figures[-1]["currency"] or text[self.figures[-1]["at"][0]] == "+"):
+                sign = before != "+"  # "+5 mm/-3 mm"
+                start -= 1
             elif behind.isalnum() or (behind and behind in "-_./)"):
                 return end  # "A-101", "HA-2"
             elif before in "-\u2212+":
@@ -173,7 +180,7 @@ class _Sentence:
         factor, end = times_behind(text, end)
         doubt, near = "", None
         if factor == 1:
-            short = short_times(text, end)
+            short = short_times(text, end, bool(coin) or shared)
             if short:
                 letters, glued = short.group("l"), not short.group("gap")
                 known = self.coin_after(short.end())
@@ -283,6 +290,8 @@ class _Sentence:
                 why = "it can be the number of a part of a document, with its letter"
             elif written in ("mW", "mPa"):
                 why = f"{written} is a thousandth of the unit, and is often written for a million of it"
+            elif text[m.end():m.end() + 1] == "/" and not self.stands_before_a_stroke(written, m.end()):
+                return  # "5 m/s2a", "0.35 W/m2K", "0.45 W/C": listed whole, or left out as letters
             self.reach(row, m.end())
             if why:
                 row.update(value=None, unit_in_doubt=written, why=why, **({"may_be": [number(value)]} if isinstance(value, Decimal) else {}))
@@ -296,11 +305,41 @@ class _Sentence:
         if row["currency"] or row["unit"]:
             self.per_behind(row)
 
+    def stands_before_a_stroke(self, unit: str, at: int) -> bool:
+        """Whether the unit in front of the stroke at ``at`` is read as it stands: behind the stroke is a figure, a sum, a
+        unit, a word such as "bag" or a code such as "DN100". One letter before a word that is no unit is an abbreviation."""
+        per = _PER.match(self.text, at)
+        if not per or self.sum_at(per.start("u")) or unit_of(per.group("u")):
+            return True
+        return len(unit) > 1 and bool(_CAN_BE_UNDER.fullmatch(per.group("u")) or re.fullmatch(r"[A-Z]{1,3}\d+", per.group("u")))
+
+    def sum_at(self, at: int) -> bool:
+        """Whether a sum begins at ``at``: "SAR 3,750,000", "US dollars 5", "one million riyals", or a figure in words: "four
+        feet". The hundred of "SAR 40/hundred bricks" is none."""
+        if at in self.word_starts:
+            _start, end, value = self.words[self.word_starts[at]]
+            return bool(_COIN_AFTER.match(self.text, end)) or (value is not None and _TAIL.match(self.text, at).group(0).lower() not in WORD_TIMES)
+        figure = _FIGURE.search(self.text, at, at + 40)
+        starts = [figure.start()] if figure else []
+        starts += [start for start in range(at, at + 40) if start in self.word_starts][:1]
+        for start in starts:
+            front = self.text[at:start].rstrip("-\u2212+\u00b1")
+            coin = _COIN_BEFORE.search(front)
+            if coin and (coin.start() == 0 or (_WHOSE.fullmatch(front[:coin.start()]) and re.fullmatch(_COIN_WORD, coin.group("c"), _FLAGS))):
+                return True
+        return False
+
     def per_behind(self, row: Row) -> None:
         end = row["at"][1]
         per = _PER.match(self.text, end) if "per" not in row else None
         if per and self.held.free(end, per.end()):
             known, sign = unit_of(per.group("u")), self.text[end:per.end()].strip().lower()
+            if self.sum_at(per.start("u")):
+                if sign.startswith("per"):
+                    row["_per_sum"] = per.start("u")  # "SAR 100 per USD 26.67": both are sums
+                return
+            if not known and not _CAN_BE_UNDER.fullmatch(per.group("u")):
+                return  # "16 mm / T16"
             if sign.startswith(("/", "per")) or (known and known[0] in ("time", "working time", "calendar period")):
                 row["per"] = known[1] if known else per.group("u")
                 self.reach(row, per.end())
@@ -472,12 +511,18 @@ def read_figures(text: str, hand: Hand) -> list[Row]:
     for m in _VULGAR.finditer(text):
         if one.held.free(m.start(), m.end()):
             one.unit_behind(one.add(m.start(), m.end(), why=_FRACTION))
-    behind = 0
-    for m in _FIGURE.finditer(text):
-        if m.start() >= behind and one.held.free(m.start(), m.end()):
-            behind = one.figure(m)
+    at = 0
+    while m := _FIGURE.search(text, at):
+        if one.held.free(m.start(), m.end()):
+            at = max(m.end(), one.figure(m))
+        else:  # the 3600 of "25 N/mm2/3600 psi": its first digit is the unit's
+            free = one.held.taken.find(0, m.start(), m.end())
+            at = free if free > m.start() else m.end()
     one.in_words()
     one.figures.sort(key=lambda r: r["at"])
+    for row, under in zip(one.figures, one.figures[1:]):
+        if "_per_sum" in row:
+            row["per"] = _flat(text[row["_per_sum"]:under["at"][1]])  # the sum under the line is a row of its own too
     _join(text, one.figures)
     one.codes()
     one.rows.sort(key=lambda r: r["at"])
