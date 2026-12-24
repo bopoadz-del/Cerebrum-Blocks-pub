@@ -15,7 +15,7 @@
   "description": "Keeps the certificates of a contractor or provider that run out (insurance, licence, permit) per customer in a file under DATA_DIR, in memory only without one: issuer, number, insured party, kind of cover, sum and currency, first and last day, file. Registers, renews and withdraws them. On a given day it says for each cover the caller requires, with its sum, whether it is in force, missing, expired, not yet valid, withdrawn, below the required sum, in another currency or in another name; the required list comes from the contract, the law or the platform's terms and is never built in. Lists what runs out within a given number of days, and records an incident with the covers that stood on that day. Kinds are matched by name; sums are not converted or added up to reach a requirement. It does not open the file or ask the issuer.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "efce80b3571ea0d1167dc749c218729e3ff945df86098e374fe42aa27cab2969",
+    "block.json": "3777a76f4e5b2b3b99591dd9da20069d4c2bb77e4bb296f580eaaf29c7a204fa",
     "block.py": "024fb5a93715d76c404d19ed411bc56b260c72126966a1c6f521b4e630697c32",
     "certificate.json": "afffc97049334d9b8a419af17a1c2fef4eba33d66206625885bf21e7b904b7b0"
   },
@@ -265,7 +265,7 @@
     }
   ],
   "requires": [],
-  "signature": "AxQJTpbQEzFJZk8wCKABO5vLFopu8uYPphMSlffhZFg8VvTZVJU0JXpEYYQpVhj8kUyKAhLI2mmajgguRfO/DA==",
+  "signature": "KV630JAbLoE96ZOXcMsHZGOmFMRhxPUE0n4kHYdkh3wgTq+wjOfB7qBpDOIWLhtvZluPvaCt6XKAqXrWBp8GDg==",
   "tags": [
     "insurance",
     "licence",

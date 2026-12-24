@@ -15,7 +15,7 @@
   "description": "Checks any tree of codes (accounts, cost codes, a work breakdown) and gives each finding as a named fact without a grade: a code that stands twice, a parent that is missing or inactive, a loop; in the mapping from old codes to new ones an unknown or inactive code, days that overlap, leave a gap or end before they begin, an approval by nobody or by its proposer, an old code left without a mapping. Tells which of the listed reports use a changed code, themselves or through a code above it, and which new code an old one maps to on a day. Keeps versions of a tree per customer in a file under DATA_DIR (in memory only without one): proposed by one person, approved or rejected by another, one active. Who acts is as the call says it: the program names them beside the input, from its own sign-in.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "b8a23ac23fa24c01da12ad350ff958f74f05b05a1cf6ba38900935203f5870ea",
+    "block.json": "8971ba38aedc22b461f8cca9318102e02e4bfce0478702783a6f868a77c4fa22",
     "block.py": "ed4baa0ec220249ddeb5508685ead37b5f8b286f0b214c7898a584fa6444be1c",
     "certificate.json": "b8abcb1779da56e9344204ea71c5456678d278b87e4837e9b5516ac5cb26ad61"
   },
@@ -245,7 +245,7 @@
     }
   ],
   "requires": [],
-  "signature": "ECZH6Kd5VGITi9CzHGcsK3LTgVQvElz6DlM+1vzGoINXB90KC9R+bSEgYF/zzjk+U2XkMGpchQ+2nII4JzVRDw==",
+  "signature": "n0wg/A0Jqd9pga/8S3Gteccn6ROcrvzNEmS2kjzvkmBvwuWvL0ZHxFhdTpqcjWRlSr49rQhmtFPOHLc3QekHBA==",
   "tags": [
     "finance",
     "chart_of_accounts",
