@@ -80,7 +80,7 @@
       "type": "json"
     },
     {
-      "description": "aabb_overlaps: how much both boxes are widened",
+      "description": "aabb_overlaps: the gap, in metres, up to which the two boxes still count as overlapping (default 0)",
       "name": "pad",
       "required": false,
       "type": "number"

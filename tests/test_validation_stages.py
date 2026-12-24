@@ -46,12 +46,15 @@ def test_pipeline_runs_all_five_stages_on_well_formed_item():
         "syntactic", "dimensional", "physical", "empirical", "operational",
     ]
     # Each stage produces one of the expected statuses.
-    for name in ("syntactic", "dimensional", "physical", "operational"):
+    for name in ("syntactic", "dimensional", "physical"):
         assert stages[name]["status"] in ("ok", "warn"), (
             f"{name}: {stages[name]}"
         )
     # Empirical stage skipped because no historical_benchmark dep is wired.
     assert stages["empirical"]["status"] == "skipped"
+    # No budget and no project length: the operational stage had nothing to compare with, and is named.
+    assert stages["operational"]["status"] == "skipped"
+    assert out["not_checked"] == ["empirical", "operational"]
     assert out["fail_fast_stage"] is None
 
 

@@ -574,7 +574,7 @@ class ClashResolverBlock(UniversalBlock):
     )
     layer = 3
     tags = ['mep', 'construction', 'coordination', 'resolution']
-    requires = []
+    requires = ["geometry_engine"]
 
     default_config = {}
     one_call = True

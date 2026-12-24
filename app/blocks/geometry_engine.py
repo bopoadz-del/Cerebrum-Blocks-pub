@@ -133,12 +133,15 @@ def exact_backend_available() -> bool:
 def aabb_overlaps(box_a: Sequence[float], box_b: Sequence[float], pad: float = 0.0) -> bool:
     """Cheap pre-filter. Boxes are (minx,miny,minz,maxx,maxy,maxz).
 
-    ``pad`` widens both boxes by the largest clearance rule in play, so a pair
-    that is far apart in box terms cannot hide a clearance violation. Without
-    the pad this filter would discard exactly the near-miss pairs the
-    clearance check exists to find -- the pre-filter would silently defeat
-    half the engine.
+    ``pad`` is the largest clearance rule in play: boxes no further apart than
+    that along every axis still count as overlapping, so a pair that is far
+    apart in box terms cannot hide a clearance violation. Without the pad this
+    filter would discard exactly the near-miss pairs the clearance check exists
+    to find -- the pre-filter would silently defeat half the engine. A corner or
+    a pad that is no finite number is refused: compared, it would read "apart".
     """
+    if not all(math.isfinite(n) for n in (*box_a, *box_b, pad)):
+        raise ValueError("box_a, box_b and pad are finite numbers in metres")
     ax0, ay0, az0, ax1, ay1, az1 = box_a
     bx0, by0, bz0, bx1, by1, bz1 = box_b
     # bool() is not cosmetic: bounds arrive as numpy floats, so the comparison
