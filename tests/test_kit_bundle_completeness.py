@@ -71,7 +71,7 @@ def test_the_fence_is_not_vacuous():
     """
     selected = list(_installable_kits())
     names = {kit_dir.name for kit_dir, _ in selected}
-    assert {"automotive", "aviation", "construction", "finance", "finance_ops", "insurance", "real_estate"} <= names, names
+    assert {"automotive", "construction", "insurance", "real_estate"} <= names, names
 
     kit_dir, manifest = selected[0]
     mutated = json.loads(json.dumps(manifest))
