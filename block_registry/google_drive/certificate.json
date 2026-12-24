@@ -1,0 +1,55 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "9d7e6c0fdf8dd3dbc7a69f64074cc9cac3335626fb74a10d395ec27fc49e600f",
+  "files": [
+    "app/blocks/google_drive.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/places.py",
+    "app/core/universal_base.py",
+    "block_registry/google_drive/block.py",
+    "block_registry/google_drive/kgdrive/__init__.py",
+    "block_registry/google_drive/kgdrive/drive.py",
+    "block_registry/google_drive/kgdrive/files.py",
+    "block_registry/google_drive/kgdrive/onecall.py",
+    "block_registry/google_drive/kgdrive/signin.py",
+    "block_registry/google_drive/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T04:07:14Z",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "google_drive",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "An export of a Google document or sheet that arrives cut cannot be told from a whole one: Google gives no size or checksum for it",
+    "A download is held in memory; a large file is for the save call, which only the product's own code has",
+    "Without a token of the caller's own, every caller sees the one Drive that the deployment is signed in to",
+    "Google's own words for a refusal are passed on as they come: an answer that repeated the token would show it"
+  ],
+  "needs_account": [
+    "Google"
+  ],
+  "packages": [
+    "cryptography",
+    "httpx"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [
+      "a real Google account: Google was a stand-in that answers in the form of its Drive version 3",
+      "a search by name through shared drives, where Google decides which drives it looks through"
+    ],
+    "passed": 96,
+    "ran": 96
+  },
+  "verdict": "pass_with_limits"
+}
