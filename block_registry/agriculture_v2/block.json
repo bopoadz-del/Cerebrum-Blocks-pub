@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Agriculture domain analysis: deterministic document-type detection and entity extraction for the agriculture vertical.",
+  "description": "Reads an agriculture document's text by patterns: crops, varieties, fields, areas, yields, fertilizer rates, pesticides and livestock, each figure with the unit it stands with and the words around it, all of them. Computes the metrics whose inputs are given; the standard moisture and the age a weight is adjusted to are asked for, not assumed. Compliance flags, risk scores and the document type count words and say nothing of what a sentence means: that is for the product's model. Custom rules hold for the one call.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "76b7257bd4e6250bf72c59334e83d2df5504f84fcde9f1e4573d3ea7e36547b4",
@@ -25,6 +25,18 @@
       "name": "text",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "The kind of document; guessed from words when not given",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Rules of this call: a list of {id, type, pattern, message}",
+      "name": "custom_rules",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,

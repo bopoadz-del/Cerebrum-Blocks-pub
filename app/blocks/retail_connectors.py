@@ -189,6 +189,11 @@ class GenericRestMixin:
     def rest_available(self) -> bool:
         return bool(self.base_url and self.api_key)
 
+    def _without_key(self, exc: Exception) -> str:
+        """What went wrong, never with the key: some errors quote the header it stands in."""
+        key = self.api_key.strip()
+        return str(exc).replace(key, "***") if key else str(exc)
+
     async def rest_get_json(self, path: str, *, params: Optional[Dict[str, Any]] = None) -> Any:
         if not self.rest_available():
             raise mark_unavailable(ConnectorError("generic REST adapter is not configured", error_code="not_configured"))
@@ -203,7 +208,7 @@ class GenericRestMixin:
                 resp.raise_for_status()
                 return resp.json()
         except Exception as exc:  # noqa: BLE001
-            raise ConnectorError(f"generic REST request failed: {exc}", error_code="upstream_error") from exc
+            raise ConnectorError(f"generic REST request failed: {self._without_key(exc)}", error_code="upstream_error") from None
 
     async def rest_post_json(self, path: str, *, json_body: Optional[Dict[str, Any]] = None) -> Any:
         if not self.rest_available():
@@ -219,7 +224,7 @@ class GenericRestMixin:
                 resp.raise_for_status()
                 return resp.json()
         except Exception as exc:  # noqa: BLE001
-            raise ConnectorError(f"generic REST request failed: {exc}", error_code="upstream_error") from exc
+            raise ConnectorError(f"generic REST request failed: {self._without_key(exc)}", error_code="upstream_error") from None
 
 """Shared deterministic fictional reference data for mock-functional connectors.
 
@@ -1121,15 +1126,20 @@ class PowerBiConnector(RetailConnector):
 
     def _rows_for_export(self, payload: Dict[str, Any]) -> List[Dict[str, Any]]:
         rows = payload.get("rows")
-        if isinstance(rows, list) and rows:
-            return rows
-        return power_bi_kpi_rows(payload.get("cursor") or "export")
+        if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) and r for r in rows):
+            raise ConnectorError("there are no rows to export: give them in 'rows', a list of objects. None are made up", error_code="nothing_to_export")
+        return rows
+
+    @staticmethod
+    def _columns(rows: List[Dict[str, Any]]) -> List[str]:
+        """Every field of every row, in the order they come."""
+        return list(dict.fromkeys(name for row in rows for name in row))
 
     def _export_csv(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         rows = self._rows_for_export(payload)
         buf = io.StringIO()
         if rows:
-            writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
+            writer = csv.DictWriter(buf, fieldnames=self._columns(rows))
             writer.writeheader()
             writer.writerows(rows)
         return {
@@ -1149,10 +1159,12 @@ class PowerBiConnector(RetailConnector):
         ws = wb.active
         ws.title = "RetailOps KPI"
         if rows:
-            headers = list(rows[0].keys())
-            ws.append(headers)
-            for row in rows:
-                ws.append([row.get(h) for h in headers])
+            headers = self._columns(rows)
+            for r, values in enumerate([headers, *([row.get(h) for h in headers] for row in rows)], 1):
+                for c, value in enumerate(values, 1):
+                    cell = ws.cell(row=r, column=c, value=value)
+                    if isinstance(value, str):  # text stays text, also where it begins like a formula
+                        cell.data_type = "s"
         buf = io.BytesIO()
         wb.save(buf)
         return {
@@ -1434,6 +1446,7 @@ class RetailConnectorsBlock(UniversalBlock):
     requires = []
 
     default_config = {}
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "list"}', "multiline": True},
@@ -1464,6 +1477,8 @@ class RetailConnectorsBlock(UniversalBlock):
                 return _envelope("ok", {"connection": await conn.test_connection()})
             if action == "pull":
                 result = await conn.pull(cursor=payload.get("cursor"), since=payload.get("since"))
+                if result.get("source") in ("mock", "illustrative_sample"):
+                    result = {**result, "fictional": True, "note": "Made-up sample records for trying a screen. No shop's data; not for a report."}
                 return _envelope("ok", {"pull": result})
             if action == "normalize":
                 records = payload.get("records")
@@ -1479,7 +1494,8 @@ class RetailConnectorsBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        told = (await super().execute(input_data, params))["result"]
+        return told if "block_id" in told else _envelope("error", error=told.get("error"))
 
     def _resolve(self, connector_id: str):
         return _connector_classes().get(connector_id)
@@ -1496,7 +1512,14 @@ class RetailConnectorsBlock(UniversalBlock):
     async def _push(self, conn, payload: Dict[str, Any]) -> Dict[str, Any]:
         operation = str(payload.get("operation", ""))
         body = payload.get("payload") if isinstance(payload.get("payload"), dict) else {}
+        # Rows said beside the input, or beside 'payload' in it, are the rows.
+        if payload.get("rows") is not None:
+            if body.get("rows") is not None and body["rows"] != payload["rows"]:
+                return _envelope("error", error="rows are given twice and differ")
+            body = {**body, "rows": payload["rows"]}
         if not operation:
             return _envelope("error", error="push requires an 'operation'")
         result = await conn.push(operation, body)
+        if isinstance(result, dict) and result.get("ok") is False:
+            return _envelope("refused", {"push": result}, error=result.get("message") or result.get("status"))
         return _envelope("ok", {"push": result})

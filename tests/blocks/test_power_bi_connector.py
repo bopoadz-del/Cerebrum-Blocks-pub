@@ -77,7 +77,7 @@ async def test_export_csv_is_real_csv_bytes():
 
 @pytest.mark.asyncio
 async def test_export_xlsx_is_real_xlsx_bytes():
-    env = await PowerBiConnectorBlock().execute({"action": "export_xlsx", "cursor": "xlsx-1"})
+    env = await PowerBiConnectorBlock().execute({"action": "export_xlsx", "rows": power_bi_kpi_rows("xlsx-1")})
     assert env["status"] == "ok"
     body = env["result"]
     assert body["row_count"] == 14
@@ -110,11 +110,11 @@ async def test_get_embed_url_is_explicit_placeholder():
 
 
 @pytest.mark.asyncio
-async def test_test_connection_unconfigured_reports_mock():
+async def test_test_connection_unconfigured_says_nothing_was_tried():
     env = await PowerBiConnectorBlock().execute({"action": "test_connection"})
     assert env["status"] == "ok"
-    assert env["result"]["ok"] is True
-    assert env["result"]["status"] == "mock"
+    assert env["result"]["ok"] is False
+    assert env["result"]["status"] == "not_configured"
 
 
 @pytest.mark.asyncio
