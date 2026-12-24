@@ -44,7 +44,9 @@ class ConstructionBoqMixin:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
 
-        quantities = p.get("quantities", data.get("quantities", {}))
+        quantities = p.get("quantities") or data.get("quantities")
+        if not isinstance(quantities, dict) or not quantities:
+            return {"status": "error", "action": "cost_estimate", "error": "give quantities, an object of item and quantity: there is nothing to price"}
         location = p.get("location", "US National Average")
         project_type = p.get("project_type", "general_building")
 
@@ -1153,12 +1155,14 @@ class ConstructionBoqMixin:
         project_type = p.get("project_type", "general_construction")
         weights = p.get("weights", {"price": 0.30, "schedule": 0.20, "experience": 0.15, "financial": 0.15, "safety": 0.10, "quality": 0.10})
     
-        if not bids or len(bids) < 2:
-            bids = [
-                {"contractor_name": "Bid A — Al Fara Construction", "total_price": 4850000, "duration_days": 540, "experience_score": 85, "financial_stability": 88, "safety_rating": 90, "quality_score": 82},
-                {"contractor_name": "Bid B — Gulf Builders LLC", "total_price": 4620000, "duration_days": 580, "experience_score": 78, "financial_stability": 80, "safety_rating": 85, "quality_score": 79},
-                {"contractor_name": "Bid C — Precision Contracting", "total_price": 5100000, "duration_days": 510, "experience_score": 92, "financial_stability": 95, "safety_rating": 94, "quality_score": 91},
-            ]
+        if not isinstance(bids, list) or len(bids) < 2 or not all(isinstance(b, dict) for b in bids):
+            return {"status": "error", "action": "tender_bid_analysis",
+                    "error": "give bids, a list with two or more objects {contractor_name, total_price, duration_days, ...}: there is nothing to compare"}
+        unpriced = [str(b.get("contractor_name") or f"bid {at}") for at, b in enumerate(bids, 1) if b.get("total_price") is None and b.get("amount") is None]
+        if unpriced:
+            return {"status": "error", "action": "tender_bid_analysis", "error": f"no total_price is given for {', '.join(unpriced)}"}
+        # A score nobody gave is a stand-in, and each is named with its bid.
+        stand_ins = {"experience_score": 70, "financial_stability": 80, "safety_rating": 75, "quality_score": 75, "innovation_score": 60}
 
         # Normalize common aliases so callers can pass either total_price/amount
         # or duration_days/duration without KeyError crashes.
@@ -1176,17 +1180,18 @@ class ConstructionBoqMixin:
             bidder_name = bid.get("contractor_name", "Unknown")
             bid_price = bid.get("total_price", 0)
             bid_duration = bid.get("duration_days", 0)
+            given = {name: value if bid.get(name) is None else bid[name] for name, value in stand_ins.items()}
             all_prices = [b.get("total_price", 0) for b in bids]
             all_durations = [b.get("duration_days", 0) for b in bids]
         
             scores = {
                 "price": self._score_price(bid_price, all_prices),
                 "schedule": self._score_schedule(bid_duration, all_durations),
-                "experience": bid.get("experience_score", 70),
-                "financial": bid.get("financial_stability", 80),
-                "safety": bid.get("safety_rating", 75),
-                "quality": bid.get("quality_score", 75),
-                "innovation": bid.get("innovation_score", 60)
+                "experience": given["experience_score"],
+                "financial": given["financial_stability"],
+                "safety": given["safety_rating"],
+                "quality": given["quality_score"],
+                "innovation": given["innovation_score"]
             }
             weighted_score = sum(scores[k] * weights.get(k, 0.1) for k in scores)
             risks = self._assess_bidder_risk(bid, scores)
@@ -1197,6 +1202,7 @@ class ConstructionBoqMixin:
                 "duration_days": bid_duration,
                 "unit_price_analysis": self._analyze_unit_prices(bid.get("boq", [])),
                 "scores": scores,
+                "scores_not_given": {name: value for name, value in stand_ins.items() if bid.get(name) is None},
                 "weighted_score": round(weighted_score, 2),
                 "rank": 0,
                 "risk_level": risks["level"],
@@ -1692,6 +1698,10 @@ class ConstructionBoqMixin:
         manpower_data = data.get("manpower") or p.get("manpower", {})
         safety_records = data.get("safety_records") or p.get("safety_records", [])
         reporting_period = p.get("period", "annual")
+        missing = [name for name, given in (("project_data", project_data), ("boq", boq), ("manpower", manpower_data)) if not given]
+        if missing:
+            return {"status": "error", "action": "esg_sustainability_report",
+                    "error": f"no score is given without figures: {', '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing"}
     
         env_metrics = await self._calculate_environmental_metrics(boq, project_data)
         social_metrics = self._calculate_social_metrics(manpower_data, safety_records)

@@ -112,9 +112,7 @@
       "scope": "fork_context"
     }
   ],
-  "requires": [
-    "fork_context"
-  ],
+  "requires": [],
   "requires_inputs": [
     {
       "name": "fork_context",

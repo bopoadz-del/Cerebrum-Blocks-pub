@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Decides what may happen with a patch for an error: refuse it, ask a person, or let the product apply it, by its confidence, the threshold and the auto-heal switch. Threshold, switch, layer and the history of decisions are kept under DATA_DIR. It writes no patch, applies none and heals nothing: the product applies what is allowed. A threshold said beside the input holds over the request.",
+  "description": "Decides what may happen with a patch for an error: refuse it, ask a person, or let the product apply it, by its confidence, the threshold and the auto-heal switch. Threshold, switch, layer and the history of decisions are kept under DATA_DIR. It writes no patch, applies none and heals nothing: the product applies what is allowed. A threshold said with one call holds for that call and can only be above the one that is set.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "eead626648cad96b68a9512bbfaf39c06f0e0117507c212fbee5939a7cccb0ca",

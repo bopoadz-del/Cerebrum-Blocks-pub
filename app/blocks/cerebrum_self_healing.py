@@ -25,6 +25,7 @@ import math
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
+from app.core.own_envelope import own_envelope
 from app.core.universal_base import UniversalBlock
 
 
@@ -82,7 +83,8 @@ class CerebrumSelfHealingBlock(UniversalBlock):
         "and the auto-heal switch. Threshold, switch, layer and the history of "
         "decisions are kept under DATA_DIR. It writes no patch, applies none "
         "and heals nothing: the product applies what is allowed. A threshold "
-        "said beside the input holds over the request."
+        "said with one call holds for that call and can only be above the one "
+        "that is set."
     )
     keeps = ("current_layer", "_auto_heal_enabled", "_confidence_threshold", "_healing_history")
     one_call = True
@@ -160,8 +162,18 @@ class CerebrumSelfHealingBlock(UniversalBlock):
 
     async def execute(self, input_data, params=None):
         """The block's own envelope."""
-        answer = (await super().execute(input_data, params))["result"]
-        return answer if "block_id" in answer else _envelope("error", error=answer["error"])
+        return own_envelope(await super().execute(input_data, params), "cerebrum_self_healing")
+
+    def _threshold_of(self, payload: Dict[str, Any]) -> float:
+        """The threshold of this call: the one that is set, or a higher one said with the call."""
+        said = payload.get("threshold")
+        if said is None:
+            return self._confidence_threshold
+        if isinstance(said, bool) or not isinstance(said, (int, float)) or not 0 <= said <= 1:
+            raise ValueError("threshold must be a number from 0 to 1")
+        if said < self._confidence_threshold:
+            raise ValueError(f"threshold {said} is below the {self._confidence_threshold} that is set; one call cannot lower it: use set_confidence_threshold")
+        return float(said)
 
     def _move_layer(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         target = str(payload.get("to", payload.get("layer", ""))).lower()
@@ -187,7 +199,10 @@ class CerebrumSelfHealingBlock(UniversalBlock):
         if not isinstance(event, dict):
             return _envelope("error", error="error_event must be a dict")
         error_id = str(event.get("event_id", event.get("error_id", "")))
-        auto_apply = bool(payload.get("auto_apply", False))
+        auto_apply = payload.get("auto_apply", False)
+        if not isinstance(auto_apply, bool):
+            return _envelope("error", error="auto_apply must be true or false")
+        threshold = self._threshold_of(payload)
         patch = payload.get("patch")
         if patch is None:
             # SelfHealingEngine.handle_error would call the OpenAI
@@ -218,14 +233,14 @@ class CerebrumSelfHealingBlock(UniversalBlock):
                 "patch": patch,
             })
         confidence = float(patch.get("confidence", 0.0))
-        if not confidence >= self._confidence_threshold:
+        if not confidence >= threshold:
             return _envelope("ok", {
                 "error_id": error_id,
                 "healed": False,
                 "applied": False,
                 "message": (
                     f"Patch confidence {confidence} below threshold "
-                    f"{self._confidence_threshold}"
+                    f"{threshold}"
                 ),
                 "patch": patch,
             })

@@ -16,13 +16,80 @@
       "status": "failed"
     }
   ],
-  "description": "Construction domain container adapter.",
+  "description": "Actions on a building project, one a call: reads a drawing, contract, specification, bill or Primavera schedule; quantities, cost estimate, payment certificate, change order, progress, cash flow, delay, carbon, as-built against design measurements, submittals, warranties and other registers. The figures are the caller's: what the action needs and is not given is an error. Reading files and looking up rates it hands to other blocks (boq_processor, bim_extractor, primavera_parser, historical_benchmark, formula_executor_v2, document_engine and others): without them that action says they are unavailable. Checklists, work breakdowns and registers with nothing given are templates; the scores of tenders and of ESG are weights of the block's own.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ba77eb21fcbd99733435f012b07aeed786b278ea1390d5ad14970bcfcbfb6c8e",
     "block.py": "47a4cef3aa9331ba34c7ed323cd0ab15ce4aaffa1e6594f5c66e5a6d91c8bb70"
   },
   "id": "construction",
+  "inputs": [
+    {
+      "description": "the fields of the action; they may stand beside the input too",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "What to do; required, here or in the input",
+      "name": "action",
+      "options": [
+        "as_built_deviation_report",
+        "auto_pipeline",
+        "benchmark_lookup",
+        "bim_analysis",
+        "bim_clash_detection",
+        "bim_extract",
+        "boq_process",
+        "carbon_footprint_calculator",
+        "cash_flow_forecast",
+        "change_order_impact",
+        "chat",
+        "claims_builder",
+        "commissioning_checklist",
+        "daily_site_report",
+        "digital_twin_sync",
+        "drawing_qto",
+        "esg_sustainability_report",
+        "estimate_costs",
+        "extract_quantities",
+        "forensic_delay_analysis",
+        "formula_execute",
+        "generate_wbs",
+        "health_check",
+        "intelligent_workflow",
+        "jetson_dispatch",
+        "learn",
+        "om_manual_generator",
+        "orchestrate",
+        "parse_primavera_schedule",
+        "payment_certificate",
+        "primavera_parse",
+        "process_contract",
+        "process_document",
+        "process_specification_full",
+        "procurement_analysis",
+        "procurement_list_generator",
+        "procurement_optimizer",
+        "progress_tracker",
+        "qa_qc_inspection",
+        "recommend",
+        "resource_histogram",
+        "rfi_generator",
+        "risk_register_auto_populate",
+        "safety_compliance_audit",
+        "spec_analyze",
+        "submittal_log_generator",
+        "sympy_reason",
+        "tender_bid_analysis",
+        "value_engineering",
+        "variation_order_manager",
+        "warranty_maintenance_schedule"
+      ],
+      "required": true,
+      "type": "string"
+    }
+  ],
   "name": "Construction Container",
   "never": [],
   "permissions": {
@@ -61,6 +128,9 @@
       "kind": "block",
       "scope": "peer"
     }
+  ],
+  "requires": [
+    "primavera"
   ],
   "signature": "MI5Vs6okDunvcGj8CDN7btpPc8/YjZryY0uBv6Zri0x6iWIOBtEzpQCvXiZtREPNlOxWMXzaPUhSYr7025zMCw==",
   "trust_tier": "platform",

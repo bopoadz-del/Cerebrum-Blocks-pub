@@ -941,8 +941,14 @@ class LevelCertifierBlock(UniversalBlock):
             raise _CertifierRefusal(str(exc)) from exc
 
     def _scan(self, payload):
-        text = str(payload.get("text") or "")
-        canaries = [str(c) for c in (payload.get("canaries") or [])]
+        text = payload.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise _CertifierRefusal("scan_canary needs text, the answer to look through; nothing looked through is not a clean answer")
+        canaries = payload.get("canaries")
+        if canaries is None:
+            canaries = []
+        if not isinstance(canaries, (list, tuple)) or not all(isinstance(c, str) and c.strip() for c in canaries):
+            raise _CertifierRefusal("canaries is a list of the canaries to look for, each a text")
         hits = find(text, canaries)
         shaped = scan_for_any(text)
         contaminated = bool(hits or shaped)

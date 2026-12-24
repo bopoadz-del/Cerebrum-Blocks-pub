@@ -415,6 +415,12 @@ class AgentSwarmBlock(TypedBlock):
                 f"otherwise answer directly): {[t['function']['name'] for t in tool_specs]}"
                 if tool_specs else ""
             )
+            # A tool that was named and cannot be had is told, to the model and in the answer.
+            had = {*tool_block_map, *tool_block_map.values()}
+            missing = [str(item) for item in agent.get("tools") or [] if item not in had]
+            not_had = {"tools_not_available": missing} if missing else {}
+            if missing:
+                tool_hint += f"\n\nThese tools were named for you and are not available: {missing}. Say so where the task needs one."
 
             system_prompt = (
                 f"You are {agent.get('name', 'Agent')}, a {agent.get('role', 'custom')} agent.\n"
@@ -455,6 +461,7 @@ class AgentSwarmBlock(TypedBlock):
                         "provider": result.get("provider"),
                         "tool_calls": result.get("tool_calls", []),
                         "iterations": result.get("iterations", 1),
+                        **not_had,
                         **({"cut": "the model stopped at its length limit; the end is missing"} if result.get("cut") else {}),
                     },
                 }
@@ -469,7 +476,7 @@ class AgentSwarmBlock(TypedBlock):
                     "result": str(e),
                     "tokens_used": 0,
                     "execution_time_ms": int((time.time() - start) * 1000),
-                    "metadata": {"error": str(e), "error_kind": error_kind(e)},
+                    "metadata": {"error": str(e), "error_kind": error_kind(e), **not_had},
                 }
 
     # ── MCP-contract tool calling ─────────────────────────────────────────────

@@ -10,7 +10,7 @@
   "id": "safety_world_detector",
   "inputs": [
     {
-      "description": "Path to the image file to run detection on",
+      "description": "Path to the image file to run detection on. Beside the input it may be anywhere; in the input it must be inside the product's folder (files_dir beside the input, or DATA_DIR)",
       "name": "file_path",
       "required": true,
       "type": "string"

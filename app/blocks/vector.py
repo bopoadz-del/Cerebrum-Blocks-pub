@@ -318,10 +318,12 @@ class VectorBlock(UniversalBlock):
                 f"{dim}-dimensional vectors, {how} has {len(query_vec)}"
                 + ("" if raw_embedding is not None else "; search with 'embedding'")
             )
-        others = sorted({str(d.get("source")) for d in entries.values() if d.get("source")} - {query_kind, "caller"}) if query_kind != "caller" else []
+        # Where a caller's own vector comes from is not known here: it is an embedding of its own.
+        others = sorted({str(d.get("source")) for d in entries.values() if d.get("source")} - {query_kind})
         if others:
-            return self._refuse(f"collection {self.collection!r} holds texts embedded by {', '.join(others)} and the query is embedded by {query_kind}; "
-                                "their scores mean nothing together: add the texts again")
+            told = {"caller": "the caller's own embedding"}
+            return self._refuse(f"collection {self.collection!r} holds entries embedded by {', '.join(told.get(o, o) for o in others)} and the query is embedded by "
+                                f"{told.get(query_kind, query_kind)}; their scores mean nothing together: keep one collection for each embedding")
         results = []
         for doc_id, doc in entries.items():
             score = self._cosine_similarity(query_vec, doc.get("vector") or [])

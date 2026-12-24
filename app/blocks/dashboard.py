@@ -24,9 +24,10 @@ class DashboardBlock(UniversalBlock):
     description = (
         "Widgets and a layout for each user, kept in one file under DATA_DIR, and their data on demand. Data comes from the monitoring block; "
         "a widget with another source gets the answer no_data. There is no live stream: the page asks again. "
-        "The user (user_id) said beside the input is the product's and a request cannot take another's place."
+        "The user (user_id) said beside the input is the product's and a request cannot take another's place. "
+        "Widgets added without a user are everybody's to see, and only a call without a user changes them."
     )
-    keeps = ("widgets", "layouts")
+    keeps = ("widgets", "own_widgets", "layouts")
     default_config = {
         "default_layout": "grid",
         "refresh_interval": 30,  # seconds
@@ -43,7 +44,8 @@ class DashboardBlock(UniversalBlock):
     
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
-        self.widgets: Dict[str, Dict] = {}  # widget_id -> widget_config
+        self.widgets: Dict[str, Dict] = {}  # widget_id -> widget_config, those of everybody
+        self.own_widgets: Dict[str, Dict[str, Dict]] = {}  # user_id -> widget_id -> widget_config
         self.layouts: Dict[str, Dict] = {}  # user_id -> layout
         
     async def _legacy_initialize(self) -> bool:
@@ -137,7 +139,8 @@ class DashboardBlock(UniversalBlock):
         elif action == "get_metrics":
             return await self._get_metrics(input_data)
         elif action == "list_widgets":
-            return {"widgets": list(self.widgets.values()), "count": len(self.widgets)}
+            seen = self._seen_by(input_data)
+            return {"widgets": list(seen.values()), "count": len(seen)}
         elif action == "save_layout":
             return await self._save_layout(input_data)
         elif action == "get_layout":
@@ -149,19 +152,30 @@ class DashboardBlock(UniversalBlock):
             
         return {"error": f"Unknown action: {action}"}
     
+    def _seen_by(self, data: Dict) -> Dict[str, Dict]:
+        """Everybody's widgets and this user's own."""
+        user_id = data.get("user_id")
+        return {**self.widgets, **(self.own_widgets.get(str(user_id), {}) if user_id is not None else {})}
+
+    def _changed_by(self, data: Dict) -> Dict[str, Dict]:
+        """The widgets this call may change: the user's own, or everybody's where no user is said."""
+        user_id = data.get("user_id")
+        return self.widgets if user_id is None else self.own_widgets.setdefault(str(user_id), {})
+
     async def _render_dashboard(self, data: Dict) -> Dict:
         """Render dashboard for user with live data"""
         user_id = data.get("user_id", "default")
-        layout = self.layouts.get(user_id, self._get_default_layout())
+        seen = self._seen_by(data)
+        layout = self.layouts.get(user_id, self._get_default_layout(seen))
         
         # Fetch live data for each widget
         widgets_with_data = []
         absent = []
-        for widget_id in layout.get("widgets", list(self.widgets.keys())):
-            if widget_id not in self.widgets:
+        for widget_id in layout.get("widgets", list(seen)):
+            if widget_id not in seen:
                 absent.append(widget_id)
             else:
-                widget = self.widgets[widget_id].copy()
+                widget = seen[widget_id].copy()
                 widget["data"] = await self._fetch_widget_data(widget)
                 widgets_with_data.append(widget)
         
@@ -204,14 +218,17 @@ class DashboardBlock(UniversalBlock):
 
     async def _add_widget(self, data: Dict) -> Dict:
         """Add custom widget to dashboard"""
+        if not any(str(data.get(name) or "").strip() for name in ("title", "data_source")):
+            return {"error": "a widget needs a title or a data_source; nothing was added"}
         widget_id = data.get("widget_id") or f"custom_{uuid.uuid4().hex[:8]}"
-        if widget_id in self.widgets:
+        seen = self._seen_by(data)
+        if widget_id in seen:
             return {"error": f"widget {widget_id} is there already; use update_widget"}
 
-        if len(self.widgets) >= self.config.get("max_widgets", 20):
+        if len(seen) >= self.config.get("max_widgets", 20):
             return {"error": "Maximum widgets reached"}
         
-        self.widgets[widget_id] = {
+        self._changed_by(data)[widget_id] = {
             "id": widget_id,
             "type": data.get("type", "metric"),
             "title": data.get("title", "New Widget"),
@@ -222,26 +239,29 @@ class DashboardBlock(UniversalBlock):
             "created_at": datetime.utcnow().isoformat()
         }
         
-        return {"added": True, "widget_id": widget_id, "total": len(self.widgets)}
+        return {"added": True, "widget_id": widget_id, "total": len(seen) + 1}
     
     async def _remove_widget(self, data: Dict) -> Dict:
         """Remove widget from dashboard"""
         widget_id = data.get("widget_id")
-        if widget_id in self.widgets:
-            del self.widgets[widget_id]
+        if self._changed_by(data).pop(widget_id, None) is not None:
             return {"removed": True, "widget_id": widget_id}
-        return {"error": "Widget not found"}
+        return self._not_there(widget_id)
+
+    def _not_there(self, widget_id: Any) -> Dict:
+        return {"error": "This widget is everybody's; one user does not change it" if widget_id in self.widgets else "Widget not found"}
     
     async def _update_widget(self, data: Dict) -> Dict:
         """Update widget configuration"""
         widget_id = data.get("widget_id")
-        if widget_id not in self.widgets:
-            return {"error": "Widget not found"}
+        widgets = self._changed_by(data)
+        if widget_id not in widgets:
+            return self._not_there(widget_id)
         
         updates = data.get("updates")
         if not isinstance(updates, dict) or not updates or updates.get("id", widget_id) != widget_id:
             return {"error": "updates must be an object with what changes; the id does not"}
-        self.widgets[widget_id].update(updates)
+        widgets[widget_id].update(updates)
         
         return {"updated": True, "widget_id": widget_id}
     
@@ -296,16 +316,16 @@ class DashboardBlock(UniversalBlock):
         """Get user layout"""
         user_id = data.get("user_id", "default")
         return {
-            "layout": self.layouts.get(user_id, self._get_default_layout()),
+            "layout": self.layouts.get(user_id, self._get_default_layout(self._seen_by(data))),
             "user_id": user_id
         }
     
-    def _get_default_layout(self) -> Dict:
+    def _get_default_layout(self, seen: Dict[str, Dict]) -> Dict:
         """Get default layout configuration"""
         return {
             "name": "default",
             "type": self.config.get("default_layout", "grid"),
-            "widgets": list(self.widgets.keys()),
+            "widgets": list(seen),
             "columns": 4,
             "row_height": 100
         }
@@ -318,7 +338,8 @@ class DashboardBlock(UniversalBlock):
         """Get full dashboard snapshot for export"""
         user_id = data.get("user_id")
         return {
-            "widgets": self.widgets,
+            "widgets": self._seen_by(data),
+            **({"widgets_by_user": self.own_widgets} if user_id is None else {}),
             "layouts": self.layouts if user_id is None else {k: v for k, v in self.layouts.items() if k == user_id},
             "config": {name: self.config.get(name) for name in self.default_config},
             "generated_at": datetime.utcnow().isoformat()
@@ -327,7 +348,7 @@ class DashboardBlock(UniversalBlock):
     def health(self) -> Dict:
         """Dashboard health status"""
         h = {"name": self.name, "version": self.version}
-        h["widgets"] = len(self.widgets)
+        h["widgets"] = len(self.widgets) + sum(len(own) for own in self.own_widgets.values())
         h["layouts"] = len(self.layouts)
         h["theme"] = self.config.get("theme", "light")
         return h

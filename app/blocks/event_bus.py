@@ -256,7 +256,11 @@ class EventBusBlock(UniversalBlock):
         response = self._field("response", input_data, params, {})
         future = self._pending.pop(correlation_id, None)
         if future and not future.done():
-            future.set_result(response)
+            # The request may wait in another call's loop, in another thread: only through that loop is it woken.
+            try:
+                future.get_loop().call_soon_threadsafe(lambda: future.done() or future.set_result(response))
+            except RuntimeError:  # that loop has ended: nobody waits any more
+                return self._refuse("Unknown correlation_id", correlation_id=correlation_id)
             return {"status": "success", "delivered": True, "correlation_id": correlation_id}
         return self._refuse("Unknown correlation_id", correlation_id=correlation_id)
 

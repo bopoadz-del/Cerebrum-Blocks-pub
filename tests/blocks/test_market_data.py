@@ -6,6 +6,8 @@ import os
 
 os.environ.setdefault("ENV", "test")
 
+import pytest
+
 from app.blocks.market_data import (
     MarketDataBlock,
     evaluate_alert,
@@ -41,7 +43,8 @@ def test_alert_evaluation():
     assert evaluate_alert("ABOVE", 250, 251.2) is True
     assert evaluate_alert("BELOW", 250, 251.2) is False
     assert evaluate_alert("EQUALS", 250, 250.005) is True
-    assert evaluate_alert("NONSENSE", 250, 251.2) is False
+    with pytest.raises(ValueError, match="no condition"):
+        evaluate_alert("NONSENSE", 250, 251.2)
 
 
 def test_evaluate_alerts_batch():

@@ -3,6 +3,7 @@
 from datetime import date
 from typing import Any, Dict, List, Optional, Set, TypedDict
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -39,11 +40,16 @@ class AgencyHierarchyResult(TypedDict, total=False):
 
 
 class AgencyHierarchyBlock(UniversalBlock):
-    """In-memory hierarchy store for F1 agency and producer distribution."""
+    """The distribution tree of an agency: its nodes are kept in one file under DATA_DIR (or ``store_path``)."""
 
     name = "agency_hierarchy"
     version = "1.0.0"
-    description = "Insurance agency hierarchy Store block for agent, agency, MGA/FMO, and carrier distribution trees"
+    description = (
+        "The tree of agents, agencies, MGAs/FMOs and carriers, kept in a file under DATA_DIR (without it in memory only, and the "
+        "answer says so): adds or replaces a node, gives a subtree or the path to the root, and checks the whole for cycles, missing parents and roles"
+    )
+    keeps = ("_nodes",)
+    one_call = True
     layer = 3
     tags = ["domain", "insurance", "agency", "producer", "store"]
     requires: List[str] = []
@@ -83,6 +89,7 @@ class AgencyHierarchyBlock(UniversalBlock):
         super().__init__(hal_block, config)
         self._nodes: Dict[str, AgencyHierarchyNode] = {}
 
+    @only_what_is_said(keep=("metadata",))
     async def process(self, input_data: Any, params: Dict = None) -> AgencyHierarchyResult:
         """Route hierarchy Store operations."""
 
@@ -93,8 +100,9 @@ class AgencyHierarchyBlock(UniversalBlock):
             or params.get("action")
             or data.get("operation")
             or data.get("action")
-            or "validate_hierarchy"
         )
+        if not operation:
+            return self._error("", "operation is required: upsert_node, get_subtree, path_to_root or validate_hierarchy")
 
         if operation == "upsert_node":
             return self._upsert_node(data)

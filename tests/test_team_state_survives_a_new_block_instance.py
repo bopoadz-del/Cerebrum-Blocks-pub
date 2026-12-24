@@ -58,7 +58,7 @@ def test_team_is_resolvable_from_a_new_block_instance():
     assert team_id, f"create_team did not return a team_id: {created}"
 
     # A new instance is what the dispatcher hands the next action.
-    fetched = _run(TeamBlock().process({"team_id": team_id}, {"action": "get_team"}))
+    fetched = _run(TeamBlock().process({"team_id": team_id, "user_id": "u-1"}, {"action": "get_team"}))
 
     assert "error" not in fetched, (
         "a team created by one instance was not visible to the next: " f"{fetched}"
@@ -114,7 +114,7 @@ def test_the_teams_of_the_old_state_file_are_taken_over():
                                 "memberships": {}, "invitations": {}}), encoding="utf-8")
     before = path.read_bytes()
     _create(TeamBlock())
-    assert _run(TeamBlock().process({"team_id": "team_old"}, {"action": "get_team"}))["team"]["name"] == "Old"
+    assert _run(TeamBlock().process({"team_id": "team_old", "user_id": "u-1"}, {"action": "get_team"}))["team"]["name"] == "Old"
     assert path.read_bytes() == before, "the old file is read, never written"
 
 
@@ -166,5 +166,5 @@ def test_deleting_a_team_also_survives_a_new_instance():
     team_id = created["team_id"]
     _run(TeamBlock().process({"team_id": team_id, "user_id": "u-owner"},
                              {"action": "delete_team"}))
-    fetched = _run(TeamBlock().process({"team_id": team_id}, {"action": "get_team"}))
+    fetched = _run(TeamBlock().process({"team_id": team_id, "user_id": "u-owner"}, {"action": "get_team"}))
     assert fetched.get("error"), "a deleted team came back after a new instance"
