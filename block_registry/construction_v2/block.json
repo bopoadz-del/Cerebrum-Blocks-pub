@@ -11,7 +11,7 @@
     "ksitetext/deciding.py": "545f505ca10bfed0f7495a1a69d26613e9e7927603bd521ce44a9f8e7109afe4",
     "ksitetext/document.py": "8219296cf77433561c5451eb6f6a6df2eeb8bd5d07eaeee1e20651c36c751e80",
     "ksitetext/facts.py": "197417e9f8380ec59dbefe5d96e0c7b8a9348faa66e23260112fb7b5336c0caa",
-    "ksitetext/figures.py": "9fe87080fedfc9ae4aa488ff9689c15b216fd108263de4f1b571815cf023d46b",
+    "ksitetext/figures.py": "911b0396d6b318d34de5035bfcc9168823d00f18bcb72a713fe338c2555914f4",
     "ksitetext/numbers.py": "6ebd15b5e3c08d75797fc07d3b259decc2cac8b592d95e112d40f2e21924f86d",
     "ksitetext/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "ksitetext/sentences.py": "18710f090d75e7f49f431519f8c4b4c4d44d853912f6e96bc1be9cbf34841d72",
@@ -132,7 +132,7 @@
     }
   ],
   "requires": [],
-  "signature": "Zz1Y97VZt3yNjuViyuL/QAgdlF1G48ofH9RQh3OjnCCqJR1ndubMplzmw3pk+/A5W1PEt5XTg7RiMsrgfIPKDA==",
+  "signature": "JcSXDVApFQxd6bSs0uX8ihttjGkkWPOQ1/SY+cbNIF1EYwAB5JCn6zIcHcDWGh6MFbO7ktGjLWBIgtaLuF+VBQ==",
   "tags": [
     "domain",
     "construction",
