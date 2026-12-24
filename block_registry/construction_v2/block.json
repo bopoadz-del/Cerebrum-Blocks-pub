@@ -13,6 +13,16 @@
   ],
   "author": "Cerebrum Team",
   "description": "The construction actions of the Shovel, copied as they run there: a work breakdown with its programme (critical path, working week, holidays), look-ahead, people on site, procurement, inspection and information requests, payment certificate, cash flow, earned value, commissioning, claims, variations, tenders and the calculation of a named formula. The caller names the action. Rates, norms and percentages in it are the Shovel's own: each can be given by the caller, and the answer shows the one used where the Shovel shows it; the unit rates are indicative. What the Shovel has not finished stays an empty list here too (parts of the manual, the tender and the buying plan). No model, no network. Kept only when the program gives a conversation_id: the schedule of that conversation, in a file under DATA_DIR. A programme is made from rows, from the rows of a bill, or from activities written with their two dates; a brief in free words needs a model and is not taken. An action that needs the Shovel's server is refused with what it needs.",
+  "digests": {
+    "Dockerfile": "3135325e5a7fe6733df75bdacfdf8bf3580ef3a402e599840d589d7cef57a99b",
+    "block.json": "4f62ebcbb48feeb408da5a430ea36c532c31d51eee5b2317ca665f8d8099d1b6",
+    "block.py": "4c0dfa25d0a30828ecc17208c40f31bf91653eb0fd5a06d9876e7def04db052c",
+    "certificate.json": "89ecdf6cb7fd567fd2c8871029aa2532b0f296e970a2b1465170aabfd0e2c86f",
+    "kconstruction/__init__.py": "9cf0c5b67e2cb7d1bf107195dd9fbef74aaa190916ecd9e773d63dd7c0ece3c2",
+    "kconstruction/door.py": "e3b484e32055400974bc12714918b0f5656c7f61af46b9fca83b52528b2f23be",
+    "kconstruction/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
+    "requirements.txt": "053e4cf65a7f8848578bb70926d119e37a0b4ea981dd6284a544b6c2f7785788"
+  },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/construction_v2:latest",
     "type": "docker"
@@ -113,6 +123,7 @@
     }
   ],
   "requires": [],
+  "signature": "GC6mmpmtVcepowMGRy13KZJZeZFMvhuiEOBJIDfnikajQ2CnAs7gdOWxIqOqmYZspCYhS+GejqUrU1LDM1cRBw==",
   "tags": [
     "domain",
     "construction",
