@@ -548,6 +548,8 @@ def _envelope(status, result=None, error=None, detail=None):
 #: What says of what the figure is: in ``context``, or beside the figure as every other field.
 _OF_CONTEXT = ("slack_factor", "strict", "currency", "metric", "material_type")
 TAKES = ("value", "unit", "context", "claim", "span", "depth", *_OF_CONTEXT)
+#: The words of a context. Another one is refused: a limit under a wrong name would be one that nobody keeps.
+CONTEXT = (*_OF_CONTEXT, "physical_min", "physical_max", "empirical_min", "empirical_max", "duration_weeks", "available_weeks", "span", "depth")
 #: Names of one field: the Store puts a bare text under ``text``.
 SAME = (("claim", "text", "description", "input", "url"),)
 
@@ -602,16 +604,24 @@ class PintValidationBlock(UniversalBlock):
         both = [{} if place is None else dict(place) if isinstance(place, dict) else {"claim": place} for place in (input_data, params)]
         if not any(both):
             return {"status": "error", "error": "Provide {value, unit?, context?} as input"}
+        try:  # each place by itself, so that every name below is the block's own
+            both = [one_call(place, None, TAKES, SAME) for place in both]
+        except NotOneCall as exc:
+            return {"status": "error", "error": str(exc)}
         contexts = [place.pop("context", None) or {} for place in both]
         if not all(isinstance(context, dict) for context in contexts):
             return {"status": "error", "error": "context must be an object, such as {\"metric\": \"volume_m3\"}"}
+        try:
+            contexts = [one_call(context, None, CONTEXT) for context in contexts]
+        except NotOneCall as exc:
+            return {"status": "error", "error": f"context: {exc}"}
         # a range the product gives is a limit, and slack makes it wider: only the product can say how much
         asked, product = ({**{k: place[k] for k in _OF_CONTEXT if k in place}, **context} for place, context in zip(both, contexts))
         if any(product.get(k) is not None for k in ("empirical_min", "empirical_max")) and asked.get("slack_factor") is not None and product.get("slack_factor") is None:
             return {"status": "error", "error": "slack_factor would widen the range that is said beside the input; what the product says is not the request's to change"}
         try:
             data = one_call(*both, TAKES, SAME)
-            ctx = one_call(*contexts)
+            ctx = one_call(*contexts, CONTEXT)
             # one of these may stand in the context or beside the figure, and is one word in both
             ctx = one_call({k: data[k] for k in (*_OF_CONTEXT, "span", "depth") if k in data}, ctx)
         except NotOneCall as exc:
