@@ -1,7 +1,8 @@
 """The lead times a document gives for equipment.
 
 A lead time is a time the document itself calls one: it stands with the words "lead time" in a sentence that names whose
-it is, or in the column headed "Lead time" of the row that names the equipment. No other time is one, however near it
+it is, or in the column headed "Lead time" of the row that names the equipment, in the same table: an empty row, a title or
+another heading ends what that heading holds for. No other time is one, however near it
 stands to a name: not a warranty, a term of payment, a test, a date of delivery. The reading knows the ordinary ways of
 writing it and takes nothing else; what it cannot place is given back as text, for a reader to judge.
 """
@@ -81,6 +82,13 @@ _ORDERED = re.compile(r"\s*(?:supply|provide|order|procure|furnish|purchase|inst
 _BULLET = r"\s*(?:(?:\d+|[a-z])[.)]\s+|[-–—•*·▪●]\s*)?"
 
 _COLUMN = re.compile(rf"\W*(?:{_KIND}\s+)*{_LEAD}(?:\W*{_FROM})?\W*(?:in\s+)?(?P<unit>{_UNIT})?(?:\s*{_FROM})?\W*", re.I)
+#: In the column of the lead times, a word that is an answer and no heading: "TBC", "ex stock", "sixteen weeks", "as agreed".
+_ANSWER = re.compile(
+    rf"\W*(?:(?:t\.?b\.?[acd]|n\W?a|nil|none|pending|open|unknown|later|varies|ready|available|stock|delivered|ordered|included|excluded|yes|no)(?!\w)"
+    rf"|(?:in|ex|from|off|by|on|as|at|to|see|not|already|awaiting|under)\s+\w|(?:(?:\w+(?:teen|ty)|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|few|several|hundred)[\s-]+)+{_UNIT}\b)", re.I)
+#: What a time may be of, beside the lead time: in a title or a heading it says that another list begins.
+_OTHER_TIMES = re.compile(r"\b(?:warrant|guarant|pay|credit|deliver|shipping|transport|valid|maint|servic|defect|liabilit|train|install|commission|test|inspect|"
+                          r"approv|respon|storage|store|shelf|notice|handover|complet|durat|period|terms?\b|autonomy|run-?time|hold|price|cost|life)", re.I)
 _BARE_NUMBER = re.compile(rf"\W*(?:{_NUMBER}\s*(?:to|-|–|—)\s*)?(?P<number>{_NUMBER})\W*", re.I)
 
 
@@ -145,24 +153,30 @@ class LeadTimeReader:
         text = re.sub(rf"(?im)^([^\n\t|]*{_LEAD}[^\n\t|\d]*)\n(?=[ ]*{_T})", lambda m: m[0] if _COLUMN.fullmatch(m[1]) else m[1] + " ", text)
         lines = text.split("\n")
         rows: List[List[str]] = []
-        heading, under_lead_times = "", False
+        heading, under_lead_times = "", ""  # "Lead times" over a list: "begun", "rows" once it has one, "ended" by an empty line
+        spaced = empty = False  # an empty line under the heading and between all items: so the list is written, it ends nothing
         for line in [*lines, ""]:
             cells = re.split(r"\t|\s*\|\s*", line.strip(" |") if "|" in line else line)
             if len(cells) > 1:
                 rows.append(cells)
-                heading, under_lead_times = "", False
+                heading, under_lead_times = "", ""
                 continue
             if rows:
                 self._table(rows, out)
                 rows = []
             if not line.strip():
+                spaced, empty = spaced or under_lead_times == "begun", True
+                under_lead_times = "ended" if under_lead_times == "rows" and not spaced else under_lead_times
                 continue
+            spaced, empty = spaced and empty, False
             item = self.line_item.fullmatch(line) if under_lead_times else None
             if item:
-                if not self._give(item["names"], item["time"], line.strip(), out):
+                if under_lead_times == "ended" or not self._give(item["names"], item["time"], line.strip(), out):
                     out.not_placed.append(line.strip())
+                under_lead_times = "ended" if under_lead_times == "ended" else "rows"
                 continue
-            under_lead_times = bool(_COLUMN.fullmatch(line))
+            spaced = False
+            under_lead_times = "begun" if _COLUMN.fullmatch(line) else ""
             self._line(line, heading, out)
             alone = self.subject.match(line)
             heading = line if alone and not line[alone.end():].strip(" .:-–—") else ""
@@ -331,21 +345,53 @@ class LeadTimeReader:
                     self._line(" ".join(cell.split()), named[0] if len(named) == 1 and named[0] is not cell else "", out)
 
     def _rows(self, rows: List[List[str]], out: LeadTimes) -> None:
-        """The rows under a heading "Lead time"."""
+        """The rows under a heading "Lead time", up to the end of its table."""
         header: Optional[List[str]] = None
         columns: Dict[int, Optional[str]] = {}
+        # "begun": no row of figures yet; "ended": by an empty row or a title, what follows is of no heading; None: under another heading
+        state: Optional[str] = None
+        spaced = empty = False  # an empty row under the heading and between all rows: so the table is written, it ends nothing
+        groups = False  # titles between the rows ("Electrical", "Mechanical"), the first of them right under the heading
         for row in rows:
             heads = {i: match["unit"] for i, cell in enumerate(row) if (match := _COLUMN.fullmatch(cell)) and cell.strip()}
             if heads:
-                header, columns = row, heads
+                header, columns, state, groups, spaced, empty = row, heads, "begun", False, False, False
                 continue
-            if header is None or not any(cell.strip() for cell in row) or all(re.fullmatch(r"[\s:=-]*", cell) for cell in row):
+            if state is None:
                 continue
             as_text = " | ".join(" ".join(cell.split()) for cell in row if cell.strip())
+            if not as_text:
+                spaced, empty = spaced or state == "begun", True
+                state = state if state == "begun" or spaced else "ended"
+                continue
+            spaced, empty = spaced and empty, False
+            if re.fullmatch(r"[\s|:=-]*", as_text):  # the line that some draw under a heading
+                continue
+            if self._is_another_heading(header, columns, row):
+                state = None
+                continue
+            if state == "ended":
+                if any(re.search(r"\d", row[i]) for i in columns if i < len(row)):
+                    out.not_placed.append(as_text)
+                continue
             if len(row) != len(header):
                 if TIME.search(as_text):
                     out.not_placed.append(as_text)
+                else:
+                    state = "ended"
                 continue
+            if self._is_a_title(row, columns):
+                under = {i: match["unit"] for i in columns if (match := _COLUMN.fullmatch(f"lead time {row[i]}"))}
+                if state == "begun" and any(row[i].strip() for i in columns) and len(under) == len(columns):  # a second line of the heading: "(weeks)"
+                    columns = {i: under[i] or unit for i, unit in columns.items()}
+                    continue
+                groups = groups or state == "begun"
+                if not groups or _OTHER_TIMES.search(as_text) or not self._in_one_cell(row):
+                    state = "ended"
+                    if any(re.search(r"\d", row[i]) for i in columns):
+                        out.not_placed.append(as_text)
+                continue
+            state = "rows"
             said = [(row[i], self._in_cell(row[i], unit)) for i, unit in columns.items() if row[i].strip()]
             if not said:
                 continue
@@ -357,6 +403,34 @@ class LeadTimeReader:
                 continue
             for equipment in self._equipment(name):
                 out.read.append((equipment, days_of(said[0][1]), said[0][1], as_text))
+
+    def _is_another_heading(self, header: List[str], columns: Dict[int, Optional[str]], row: List[str]) -> bool:
+        """The heading of another table: it repeats a word of this one's in its place, or names another time where the lead times stood."""
+        plain = [" ".join(cell.split()).lower() for cell in row]
+        said = [plain[i] for i in columns if i < len(row) and plain[i]]
+        if self._in_one_cell(plain) or any(self._in_cell(cell, "days") for cell in said) or any(map(self._named, row)):
+            return False
+        return (any(i not in columns and cell and i < len(header) and cell == " ".join(header[i].split()).lower() for i, cell in enumerate(plain))
+                or any(_OTHER_TIMES.search(cell) and not re.search(r"\d", cell) and not _ANSWER.match(cell) for cell in said))
+
+    @staticmethod
+    def _in_one_cell(row: List[str]) -> bool:
+        return len(set(row) - {""}) == 1
+
+    def _is_a_title(self, row: List[str], columns: Dict[int, Optional[str]]) -> bool:
+        """A row of words alone that belongs to no equipment: a title, or a heading in words nobody knows."""
+        if not any(re.search(r"[^\W\d_]", cell) for cell in row):
+            return False
+        if self._in_one_cell(row) and _OTHER_TIMES.search("".join(set(row))) and not TIME.search("".join(set(row))):
+            return True
+        said = [row[i] for i in columns if row[i].strip()]
+        if any(_OTHER_TIMES.match(cell.strip()) and not _ANSWER.match(cell) for cell in said):
+            return True
+        if any(self._named(cell) for i, cell in enumerate(row) if i not in columns):
+            return False
+        if not said:
+            return self._in_one_cell(row)
+        return not any(re.search(r"\d", cell) or _ANSWER.match(cell) for cell in said)
 
     @staticmethod
     def _in_cell(cell: str, unit: Optional[str]) -> Optional[str]:

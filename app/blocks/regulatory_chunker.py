@@ -42,8 +42,28 @@ _SECTION_RE = re.compile(
     r"|(\d+[A-Z]*(?:-[A-Z]+\d*)*(?:\([0-9A-Za-z]{1,6}\))*)\.\s+[A-Z]"
     r")"
 )
-#: "Section 133 of the Ordinance", "Section 4 above" at a line's start speak of a section; none begins there.
-_SPOKEN_OF_RE = re.compile(r"[ \t]+(?:of|above|below|hereof|thereof|applies|apply)\b")
+# A page breaks its lines where they are full, so a line may begin with a section that a sentence only speaks of
+# ("as defined in / Section 3, and notification to"). No section begins there. The sentence itself tells it, on either side:
+#: what no sentence and no title ends with, so that the line above goes on;
+_GOES_ON_RE = re.compile(
+    r"(?:,|[(\[]|(?<![\w-])(?:a|(?i:an|the|this|that|these|those|such|any|each|every|said|of|in|on|at|by|for|from|to|with|without|within|under|per|via|into|"
+    r"upon|against|between|through|and|or|nor|but|than|as|if|when|where|whereas|whether|unless|until|because|while|after|before|since|see|also|both|either|"
+    r"neither|not|only|except|which|who|whose|is|are|was|were|be|been|has|have|had|shall|will|must|may|can|cannot|should|would|notwithstanding|despite|"
+    r"regarding|concerning|including|excluding)))$")
+#: the same before "3. The broker": there a comma or an "and" also ends an item of a list, so sections must have been spoken of;
+_UNIT = r"(?:section|article|clause|paragraph|subsection|rule|regulation)"
+_GOES_ON_TO_A_NUMBER_RE = re.compile(
+    rf"(?<![\w-])(?:(?:of|in|by|from|under|to|with|per|and|or|see)\s+{_UNIT}|(?:by|under|with|per|see)\s+{_UNIT}s"
+    rf"|{_UNIT}s\s+\d[^\s,;]*(?:\s*,\s*\d[^\s,;]*)*\s*(?:,|,?\s*(?:and|or|to))"
+    r"|the|of|in|by|from|under|within|per|than|see|exceeds?|exceeding)$", re.IGNORECASE)
+#: what follows a number in a sentence and in no title ("Section 44 shall be paid", "(see Section 5) and");
+_SPEAKS_RE = re.compile(
+    r"[,;]?(?:[ \t]+|[ \t]*\n[ \t]*)(?:of|above|below|hereof|thereof|applies|apply|shall|will|may|must|is|are|was|were|has|have|had|does|do|can|cannot|should|would|"
+    r"unless|but|nor|(?:and|or)(?![ \t]+\d))(?![\w-])|[ \t]*[,;]?[ \t]*\)")
+#: and a small letter, which begins a title now and then ("Section 5, duties"); "bis" and "ter" belong to the number.
+_SMALL_RE = re.compile(r"[,;]?[ \t]+(?!(?:bis|ter|quater|quinquies|sexies|septies|octies)\b)(?:a[ \t]|[a-z]{2,}(?![\w)]))")
+#: The number of a page between two lines of one sentence.
+_PAGE_NUMBER_RE = re.compile(r"\W*(?:page\s+)?\d{1,4}(?:\s+of\s+\d+)?\W*", re.IGNORECASE)
 #: After "Section 5": the line ends or a title begins. "Section 133 of the Ordinance" at a line's start is a sentence.
 _TITLE_RE = re.compile(r"[ \t.:\u2013\u2014-]*(?:[^\sa-z]|$)", re.MULTILINE)
 #: A line of a table of contents: dots that lead to a page number.
@@ -98,12 +118,49 @@ def _looks_like_main_guideline_intro(body: str) -> bool:
     return "section 133" in head or "insurance ordinance" in head
 
 
+def _above(text: str, start: int) -> tuple:
+    """The last line with words before ``start``, and whether it stands right above, without an empty line between."""
+    lines = text[max(0, start - 1000):start].split("\n")[:-1]
+    close = bool(lines and lines[-1].strip())
+    while lines and (not lines[-1].strip() or (len(lines) > 1 and _PAGE_NUMBER_RE.fullmatch(lines[-1]))):
+        lines.pop()
+    return (lines[-1].strip() if lines else ""), close
+
+
+def _is_spoken_of(text: str, match: re.Match) -> bool:
+    """Whether the line goes on with a sentence that names this section, appendix or annex: none begins there."""
+    above, _ = _above(text, match.start())
+    if match.group(4):
+        return bool(_GOES_ON_TO_A_NUMBER_RE.search(above))
+    if _GOES_ON_RE.search(above) or _SPEAKS_RE.match(text, _after_the_number(match)):
+        return True
+    if not _SMALL_RE.match(text, _after_the_number(match)):
+        return False
+    line, _, below = text[match.end():match.end() + 1000].partition("\n")  # a title stands alone, a sentence has an end or goes on
+    line = line.rstrip()
+    return line[-1:] in tuple(".;:,") or bool(_GOES_ON_RE.search(line)) or below.lstrip(" \t")[:1].islower()
+
+
+def _after_the_number(match: re.Match) -> int:
+    written = match.group(1) or match.group(2) or match.group(3)
+    return match.end() - len(written) + len(_whole(written))
+
+
+def _is_in_doubt(text: str, match: re.Match, last: Optional[re.Match]) -> bool:
+    """Whether the line above is prose that stops without an end: this heading may be a sentence that goes on."""
+    above, close = _above(text, match.start())
+    if not close or not above or above[-1] in ".;:!?)]\"'\u201d\u2019\u2026" or (last and "\n" not in text[last.start():match.start() - 1]):
+        return False  # an end, or the heading of the section before
+    small = not match.group(4) and _SMALL_RE.match(text, _after_the_number(match))
+    return bool(small) or above[0].islower() or above.split()[-1][0].islower()
+
+
 def _headings(text: str) -> List[re.Match]:
     """Where sections begin. A part (the main text, each appendix or annex) that writes its headings as "Section 5"
     numbers its lists as "1.", "2.": there such a line belongs to the section it stands in."""
     parts: List[List[re.Match]] = [[]]
     for match in _SECTION_RE.finditer(text):
-        if not match.group(4) and _SPOKEN_OF_RE.match(text, match.end()):
+        if _is_spoken_of(text, match):
             continue
         if match.group(2) or match.group(3):
             parts.append([])
@@ -136,8 +193,10 @@ def _label_for_match(doc: str, match: re.Match, *, appendix_prefix: Optional[str
     return f"{doc} s.{num}", appendix_prefix
 
 
-def chunk_regulatory_by_section(text: str, *, doc: str, skipped: Optional[List[dict]] = None) -> List[TextChunk]:
-    """One chunk for each section. Lines of contents that were set aside are put into ``skipped``."""
+def chunk_regulatory_by_section(text: str, *, doc: str, skipped: Optional[List[dict]] = None,
+                                in_doubt: Optional[List[str]] = None) -> List[TextChunk]:
+    """One chunk for each section. Lines of contents that were set aside are put into ``skipped``, and into ``in_doubt``
+    the labels of the sections that begin under a line of prose without an end."""
     text = text.strip()
     if not text:
         return []
@@ -164,6 +223,8 @@ def chunk_regulatory_by_section(text: str, *, doc: str, skipped: Optional[List[d
         if num == "1" and _looks_like_main_guideline_intro(body):
             appendix_prefix = None
         section_label, appendix_prefix = _label_for_match(doc, match, appendix_prefix=appendix_prefix)
+        if in_doubt is not None and _is_in_doubt(text, match, matches[index - 1] if index else None):
+            in_doubt.append(section_label)
         chunks.append(chunk(body, section_label))
     return chunks or [chunk(text, f"{doc} s.1")]
 
@@ -210,12 +271,15 @@ class RegulatoryChunkerBlock(UniversalBlock):
                 if not text.strip():
                     return _envelope("error", error="text must be a non-empty string")
                 skipped: List[dict] = []
-                chunks = chunk_regulatory_by_section(text, doc=str(payload.get("doc", "doc")), skipped=skipped)
+                in_doubt: List[str] = []
+                chunks = chunk_regulatory_by_section(text, doc=str(payload.get("doc", "doc")), skipped=skipped, in_doubt=in_doubt)
                 labels = [c.section for c in chunks]
                 twice = sorted({label for label in labels if labels.count(label) > 1})
                 return _envelope("ok", {"chunks": [{"text": c.text, "section": c.section, "meta": c.meta} for c in chunks], "count": len(chunks), "skipped": skipped,
                                         # a text numbered with bare numbers alone: a list inside a section looks like the next section
-                                        **({"labels_used_more_than_once": twice} if twice else {})})
+                                        **({"labels_used_more_than_once": twice} if twice else {}),
+                                        # the line above stops without an end: the sentence may go on, and no section begin here
+                                        **({"begun_under_an_unfinished_line": in_doubt} if in_doubt else {})})
             if action in ("chunk_free_text", "free_text"):
                 text = str(payload.get("text", ""))
                 if not text.strip():

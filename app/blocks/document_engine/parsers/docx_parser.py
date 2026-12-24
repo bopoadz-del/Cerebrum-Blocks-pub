@@ -39,6 +39,7 @@ class DOCXParser:
                 para = part
                 text = para.text.strip()
                 if not text:
+                    doc.text += "\n"  # an empty line parts what stands above it from what stands below
                     continue
 
                 style = para.style.name if para.style else ""

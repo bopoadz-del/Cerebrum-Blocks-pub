@@ -36,7 +36,7 @@ class DocumentEngineBlock(UniversalBlock):
                    "a result) and refuses a file that is none. A path that only the request says is opened only in the product's folder (documents_dir in the config, "
                    "DOCUMENTS_DIR, or DATA_DIR); with documents_dir or DOCUMENTS_DIR no other file is opened at all. The lead time of equipment is read "
                    "only where the document calls it one: with the words lead time in the sentence that names the equipment, or in the column of that "
-                   "name; no other time is taken for one (22 weeks beside a name, a delivery, a warranty). A lead time that could be given to no "
+                   "name, down to the end of that table (an empty row, a title, another heading); no other time is taken for one (22 weeks beside a name, a delivery, a warranty). A lead time that could be given to no "
                    "equipment stands in lead_times_not_placed. Equipment without one gets a built-in one, marked ontology_default; it goes into no "
                    "schedule, and where the document names the equipment, not_read says so with the times on its line (a month or a working day is "
                    "not converted)")

@@ -147,6 +147,33 @@ TABLES = [
 ([["Pump","Lead time"],["Pump P1","20 weeks"]],{}),
 ]
 
+# A heading "Lead time" holds for its own table alone: rows, the lead times in them, what is given back to be judged.
+E, W, G, C = ["Equipment", "Lead time"], ["Equipment", "Warranty"], ["Generator", "22 weeks"], ["Chiller", "365 days"]
+N = ["", ""]
+STACKED = [
+    ([E, G, N, W, C], {g: 154}, []),
+    ([E, G, W, C], {g: 154}, []),
+    ([E, G, ["Equipment", "Warranty (months)"], ["Chiller", "24"]], {g: 154}, []),
+    ([["Equipment", "Lead time (weeks)"], ["Generator", "22"], ["Plant", "Warranty (months)"], ["Chiller", "24"]], {g: 154}, []),
+    ([E, G, ["Equipment", "Warranty 2 years"], C], {g: 154}, []),
+    ([E, G, ["Plant", "Payment days"], ["Chiller", "45 days"]], {g: 154}, []),
+    ([E, G, ["Plant", "Buffer"], ["Chiller", "3 days"]], {g: 154}, ["Chiller | 3 days"]),
+    ([E, G, N, C], {g: 154}, ["Chiller | 365 days"]),
+    ([E, G, ["Warranties", ""], C], {g: 154}, ["Chiller | 365 days"]),
+    ([E, G, ["Payment terms", "Payment terms"], ["Chiller", "45 days"], ["UPS", "30 days"]], {g: 154}, ["Chiller | 45 days", "UPS | 30 days"]),
+    ([["Long lead items", "", ""], ["Equipment", "Supplier", "Lead time"], ["Transformer", "Acme", "30 weeks"], ["Payment", "", ""],
+      ["Equipment", "Supplier", "Payment"], ["Chiller", "Beta", "45 days"], ["UPS", "Beta", "30 days"]], {t: 210}, []),
+    ([E, G, N, ["Chiller warranty", ""], C, N, E, ["UPS", "10 weeks"]], {g: 154, u: 70}, ["Chiller | 365 days"]),
+    ([W, C, N, E, G], {g: 154}, []),
+    # what stays one table
+    ([E, N, G, ["Pump", "TBC"], ["Fan", "ex stock"], ["Chiller", "10 weeks"]], {g: 154, c: 70}, []),
+    ([E, N, G, N, ["Chiller", "10 weeks"], N, ["UPS", "9 weeks"]], {g: 154, c: 70, u: 63}, []),
+    ([E, ["Electrical", ""], G, ["Mechanical", ""], ["Chiller", "10 weeks"], ["Warranties", ""], ["UPS", "365 days"]], {g: 154, c: 70}, ["UPS | 365 days"]),
+    ([E, ["", "(weeks)"], ["Generator", "22"], ["Chiller", "20 weeks after approval"]], {g: 154, c: 140}, []),
+    ([["No", "Item", "In stock", "Lead time"], ["1", "Pump", "No", "TBC"], ["2", "Chiller", "No", "10 weeks"]], {c: 70}, []),
+    ([E, G, E, ["Chiller", "10 weeks"]], {g: 154, c: 70}, []),
+]
+
 
 def told(found):
     days = {}
@@ -168,6 +195,45 @@ def test_a_lead_time_is_the_one_the_sentence_calls_so_and_of_whom_it_names(text,
 def test_a_lead_time_in_a_table_is_the_one_of_its_column(rows, wants):
     assert told(READER.read([], [rows])) == wants
     assert told(READER.read(["\n".join("\t".join(row) for row in rows)], [])) == wants
+
+
+@pytest.mark.parametrize("rows,wants,given_back", STACKED)
+def test_a_heading_holds_for_its_own_table_alone(rows, wants, given_back):
+    found = READER.read([], [rows])
+    assert told(found) == wants and found.not_placed == given_back
+    for sign in ("\t", " | "):  # the same in a text: there a line without a sign ends the table as an empty one does
+        found = READER.read(["\n".join(sign.join(row) if any(row) else "" for row in rows)], [])
+        assert set(told(found).items()) <= set(wants.items())
+
+
+def test_the_list_under_lead_times_ends_with_an_empty_line():
+    found = READER.read(["Lead times\nGenerator: 22 weeks\n\nChiller: 365 days\nUPS: 30 days"], [])
+    assert told(found) == {g: 154} and found.not_placed == ["Chiller: 365 days", "UPS: 30 days"]
+    found = READER.read(["Lead times\n\nGenerator: 22 weeks\n\nChiller: 10 weeks\n\nWarranty\n\nUPS: 365 days"], [])
+    assert told(found) == {g: 154, c: 70}  # written with an empty line after every one
+
+
+def test_a_word_file_and_a_sheet_with_two_tables(tmp_path, monkeypatch):
+    docx, openpyxl = pytest.importorskip("docx"), pytest.importorskip("openpyxl")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    for between in ([""], ["", ""], ["Warranties"]):
+        paper = docx.Document()
+        for rows in ([E, G], [W, C]):
+            table = paper.add_table(0, 2)
+            for row in rows:
+                for cell, words in zip(table.add_row().cells, row):
+                    cell.text = words
+            for words in between:
+                paper.add_paragraph(words)
+        paper.save(tmp_path / "two.docx")
+        assert bought(file_path="two.docx")[1] == {"generator": 154}
+    book = openpyxl.Workbook()
+    for row in (E, G, [], W, C):
+        book.active.append(row)
+    book.save(tmp_path / "two.xlsx")
+    out, plan = bought(file_path="two.xlsx")
+    assert plan == {"generator": 154}
+    assert "365 days" in next(spec for spec in out["equipment_specs"] if spec["equipment"] == "Chiller")["not_read"]
 
 
 def bought(**said):
