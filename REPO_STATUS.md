@@ -42,12 +42,8 @@ Earlier hygiene pass moved root-level scripts/tests into `scripts/`, `tests/`, a
 | `finance_v2` | Composite FinanceOps reasoning block | FinanceOps kit |
 | `agency_commission_engine` | Commission calculation and chargebacks | <private-repo> kit |
 | `agency_hierarchy` | Agency/producer hierarchy management | <private-repo> kit |
-| `attrition_scorer` | Churn / attrition scoring | <private-repo> kit |
 | `bordereaux_ingest` | Insurance statement feed ingest | <private-repo> kit |
-| `channel_router` | Explainable case channel routing | <private-repo> kit |
 | `distribution_analytics` | Distribution performance analytics | <private-repo> kit |
-| `hkia_gn16_rules` | HK insurance regulatory rule evaluation | <private-repo> kit |
-| `incentive_targeting` | Incentive eligibility and recommendations | <private-repo> kit |
 | `producer_record` | Producer / agent record management | <private-repo> kit |
 
 ---

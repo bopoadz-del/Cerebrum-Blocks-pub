@@ -417,19 +417,6 @@
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
     },
     {
-      "block": "attrition_scorer",
-      "module": "app.blocks.attrition_scorer",
-      "class": "AttritionScorerBlock",
-      "method": "process",
-      "tests": [
-        "tests/insurance/test_attrition_scorer.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
       "block": "audit_chain",
       "module": "app.blocks.audit_chain",
       "class": "AuditChainBlock",
@@ -510,19 +497,6 @@
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
     },
     {
-      "block": "channel_router",
-      "module": "app.blocks.channel_router",
-      "class": "ChannelRouterBlock",
-      "method": "process",
-      "tests": [
-        "tests/insurance/test_channel_router.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
       "block": "code",
       "module": "app.blocks.code",
       "class": "CodeBlock",
@@ -549,19 +523,6 @@
         "tests/blocks/test_phase4_mechanisms.py"
       ],
       "fixture": "real files written to and read back from a tmp_path in-test",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "discovery",
-      "module": "app.blocks.discovery",
-      "class": "DiscoveryBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_discovery_vector_routing.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
       "certified": true,
       "include_in_ci": false,
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
@@ -699,38 +660,12 @@
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
     },
     {
-      "block": "hkia_gn16_rules",
-      "module": "app.blocks.hkia_gn16_rules",
-      "class": "HKIAGN16RulesBlock",
-      "method": "process",
-      "tests": [
-        "tests/insurance/test_hkia_gn16_rules.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
       "block": "inbound_webhook",
       "module": "app.blocks.inbound_webhook",
       "class": "InboundWebhookBlock",
       "method": "process",
       "tests": [
         "tests/blocks/test_inbound_webhook.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "incentive_targeting",
-      "module": "app.blocks.incentive_targeting",
-      "class": "IncentiveTargetingBlock",
-      "method": "process",
-      "tests": [
-        "tests/insurance/test_incentive_targeting.py"
       ],
       "fixture": "in-test data only - no on-disk artifact",
       "certified": true,

@@ -18,23 +18,9 @@ from app.core.source_pack_loader import (
 
 
 _EXPECTED_DOMAINS = [
-    "agriculture",
-    "automotive",
     "aviation",
     "construction",
-    "education",
     "finance",
-    "hotel_management",
-    "hr",
-    "insurance",
-    "legal",
-    "manufacturing",
-    "medical",
-    "oil_gas",
-    "pharma",
-    "real_estate",
-    "retail",
-    "supply_chain",
 ]
 
 
@@ -43,10 +29,10 @@ def test_load_shelf_returns_expected_shape():
     assert data["shelf_id"] == "source_packs"
     assert "schema_version" in data
     assert "packs" in data
-    assert len(data["packs"]) == 17
+    assert len(data["packs"]) == 3
 
 
-def test_list_domain_ids_covers_all_17_domains():
+def test_list_domain_ids_covers_every_domain_with_its_own_reader():
     domains = list_domain_ids()
     assert domains == _EXPECTED_DOMAINS
 
@@ -121,17 +107,17 @@ def test_validate_shelf_detects_missing_key(tmp_path: Path):
 def test_validate_shelf_detects_duplicate_id(tmp_path: Path):
     bad_shelf = tmp_path / "bad_shelf.json"
     pack = {
-        "id": "legal",
-        "domain": "legal",
-        "name": "Legal",
+        "id": "finance",
+        "domain": "finance",
+        "name": "Finance",
         "description": "test",
-        "expert_prompt": "You are a legal expert.",
+        "expert_prompt": "You are a finance expert.",
         "workflow": "test",
         "use_cases": ["test"],
         "example_prompts": ["test"],
         "expected_inputs": ["test"],
         "expected_outputs": ["test"],
-        "blocks": ["pdf", "ocr", "chat", "image", "legal_v2"],
+        "blocks": ["pdf", "ocr", "chat", "image", "finance_v2"],
     }
     bad_shelf.write_text(
         json.dumps(

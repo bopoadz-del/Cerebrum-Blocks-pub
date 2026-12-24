@@ -33,25 +33,14 @@ by name, and `construction` (18 blocks) has no container under
 
 Registered 2026-08-24.
 
-- agriculture :: no_composition  6 blocks; flow unauthored
-- automotive :: no_composition  6 blocks; flow unauthored
+- automotive :: no_composition  5 blocks; flow unauthored
 - aviation :: no_composition  6 blocks; flow unauthored
 - construction :: no_composition  18 blocks; largest kit, flow unauthored
-- education :: no_composition  6 blocks; flow unauthored
 - finance :: no_composition  6 blocks; flow unauthored
 - finance_ops :: no_composition  11 blocks; flow unauthored
-- hotel_management :: no_composition  6 blocks; flow unauthored
-- hr :: no_composition  6 blocks; flow unauthored
-- insurance :: no_composition  15 blocks; flow unauthored
-- legal :: no_composition  6 blocks; flow unauthored
-- manufacturing :: no_composition  6 blocks; flow unauthored
-- medical :: no_composition  6 blocks; flow unauthored
-- oil_gas :: no_composition  6 blocks; flow unauthored
-- pharma :: no_composition  6 blocks; flow unauthored
+- insurance :: no_composition  10 blocks; flow unauthored
 - private_estate_operations :: no_composition  23 blocks; flow unauthored (moved from the Factory 2026-10-04; its workflows are declared under hats.workflows, not as a block flow)
-- real_estate :: no_composition  6 blocks; flow unauthored
-- retail :: no_composition  6 blocks; flow unauthored
-- supply_chain :: no_composition  6 blocks; flow unauthored
+- real_estate :: no_composition  10 blocks; flow unauthored
 
 ## Provenance gaps
 
@@ -65,14 +54,11 @@ origin is unknown would be worse than the blank: it would make an unchecked
 number look checked, which is the exact failure this field exists to
 prevent. Each needs its actual source recorded by whoever knows it.
 
-`gn16_ruleset.json` is the worked example and is NOT registered: all 12 of
-its rules carry a `citation` naming the HKIA GL16/GN16 section they came
-from. `hkia_gn16_corpus.json` and `construction_kb.json` likewise cite per
-entry.
+`construction_kb.json` is the worked example and is NOT registered: it
+cites per entry.
 
-Insurance's six uncited data files (commission_formulas, routing_sops,
-retention_playbook, incentive_playbook, sample_bordereaux, hierarchy_model)
-were parked 2026-08-29 via `scripts/intake_formulas.py --kind
+Insurance's three uncited data files (commission_formulas,
+sample_bordereaux, hierarchy_model) were parked 2026-08-29 via `scripts/intake_formulas.py --kind
 contributor_unverified`. They are no longer declared data. The gap is
 closed by parking, not by inventing a regulator cite.
 

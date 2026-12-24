@@ -38,7 +38,7 @@ products, clients, and domain kits.
 | **Retrieval** | vector_search, knowledge |
 | **Formulas** | formula_executor, formula_executor_v2, construction_advisor (cited construction KB) |
 | **Documents** | pdf, ocr, spec_analyzer, bim_extractor |
-| **Domain analysis** | construction_v2, aviation_v2, finance_v2, medical_v2, … (domain verticals) |
+| **Domain analysis** | construction_v2, aviation_v2, finance_v2 |
 | **Workbench** | workbench (bounded coding-agent CLI editing with diff + safety gates) |
 
 ## Unregistered material (COLLECTOR rung 2 — by design)
@@ -54,7 +54,7 @@ and promote, not certified inventory:
 - **Library helpers** (`ifc_loader`, `_knowledge`, `_procedure_routing`) —
   shared modules consumed by registered blocks, not blocks themselves.
 
-Newly registered in the close-out: estate blocks, `retail_v2`,
+Newly registered in the close-out: estate blocks,
 `safety_world_detector`, `mcp_adapter`, `inbound_webhook`, `workbench`.
 Block signing is operating (publisher registry `data/publishers.json`; see
 Security below and [PARKED_BLOCKERS.md](PARKED_BLOCKERS.md)); the
@@ -63,10 +63,10 @@ manifest-contract gates run in CI.
 ## Domain kits
 
 Domain kits ship under `block_store/kits/` (construction, aviation,
-finance, medical, legal, retail, insurance, education, agriculture,
-manufacturing, oil & gas, pharma, real estate, hotel management, HR,
-supply chain, automotive, finance ops, mep coordination), plus the
-`universal_kernel` capability kits. A kit is a manifest plus a bundle;
+finance, finance ops, insurance, real estate, private estate operations,
+automotive, mep coordination), plus the `universal_kernel` capability
+kits. What an assistant has to know of a field is a teaching pack under
+`block_store/packs/`. A kit is a manifest plus a bundle;
 installs are provenance-verified (see Security model).
 
 ## Quick start

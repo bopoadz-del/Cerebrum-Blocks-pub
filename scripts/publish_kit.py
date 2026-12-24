@@ -61,22 +61,11 @@ KITS_DIR = PROJECT_ROOT / "block_store" / "kits"
 # Human-readable titles for each kit.
 _KIT_TITLES = {
     "construction": "Construction AEC Suite",
-    "medical": "Medical & Healthcare Suite",
-    "hotel_management": "Hotel Management & Hospitality Suite",
     "finance": "Finance & Investment Suite",
-    "legal": "Legal & Contracts Suite",
-    "retail": "Retail & E-commerce Suite",
-    "pharma": "Pharmaceuticals & Life Sciences Suite",
     "insurance": "Insurance & Risk Suite",
-    "supply_chain": "Supply Chain & Logistics Suite",
     "real_estate": "Real Estate & Property Suite",
     "automotive": "Automotive & Mobility Suite",
-    "education": "Education & E-learning Suite",
-    "agriculture": "Agriculture & AgriTech Suite",
-    "hr": "Human Resources & Recruitment Suite",
-    "manufacturing": "Manufacturing & Industry 4.0 Suite",
     "aviation": "Aviation & Aerospace Suite",
-    "oil_gas": "Oil & Gas Suite",
 }
 
 # Domains that need a non-standard Pascal-case class name.

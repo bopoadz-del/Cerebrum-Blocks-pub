@@ -271,12 +271,12 @@ def test_catalogue_step_after_a_differently_typed_output_is_a_valid_chain(second
 
 
 def test_step_whose_params_give_every_required_field_takes_none_of_the_flow():
-    # legal_v2 produces LegalAnalysis; finance_v2 requires 'text', which the
+    # aviation_v2 produces AviationAnalysis; finance_v2 requires 'text', which the
     # step gives itself -- it analyses that text, not the flowed analysis.
     env = _exec({"steps": [
-        {"block": "legal_v2"},
+        {"block": "aviation_v2"},
         {"block": "finance_v2", "params": {"text": "Total revenue: $9.9 million"}},
-    ], "initial_input": "This Agreement is made between Alpha Ltd and Beta LLC."},
+    ], "initial_input": "Aircraft N417QX flew 7.4 block hours per day."},
         persist_steps=False)
     assert env["status"] == "success", env
     assert env["result"]["final_output"]["financials"]["revenue"] == 9_900_000
@@ -288,8 +288,8 @@ def test_step_whose_params_give_every_required_field_takes_none_of_the_flow():
     {"block": "finance_v2"},
 ])
 def test_a_step_that_takes_the_previous_output_is_still_type_checked(second):
-    env = _exec({"steps": [{"block": "legal_v2"}, second],
-                 "initial_input": "This Agreement is made between Alpha Ltd and Beta LLC."},
+    env = _exec({"steps": [{"block": "aviation_v2"}, second],
+                 "initial_input": "Aircraft N417QX flew 7.4 block hours per day."},
                 persist_steps=False)
     assert env["status"] == "error"
     assert env["result"]["error"] == "Chain validation failed"

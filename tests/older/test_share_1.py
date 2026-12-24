@@ -292,24 +292,6 @@ def test_dispatch_knows_its_workers_and_the_product_s_operation_holds():
     assert run(input={"job_id": "j1"}, operation="match")["count"] == 1
 
 
-# ------------------------------------------------------------------ answer_quality_scorer
-
-
-def test_scorer_the_product_s_action_and_limit_hold():
-    run = adapter("answer_quality_scorer")
-    assert run(input={"text": "Please wait"}, action="is_status_line") == {"is_status_line": True}
-    assert "action" in refused("answer_quality_scorer", input={"action": "looks_truncated", "text": "x"}, action="is_status_line")
-    long_enough = {"response": "The answer is 38 kW."}
-    assert run(input=long_enough)["verdict"] == "pass"
-    assert run(input=long_enough, minimum_answer_chars=200)["verdict"] == "fail"
-
-
-def test_scorer_gives_what_it_saw_and_judges_no_silence():
-    told = adapter("answer_quality_scorer")(input={"response": "Processing your request…"})
-    assert told["facts"][0]["text"].startswith("Processing") and "product's model" in told["judged_by"]
-    assert "response is required" in refused("answer_quality_scorer", input={"answered": True})
-
-
 # ------------------------------------------------------------------ boq_processor
 
 
@@ -432,32 +414,6 @@ def test_sample_records_say_that_they_are_samples():
     assert adapter("retail_connectors")(action="pull", connector_id="pos")["pull"]["fictional"] is True
     assert "not implemented" in refused("retail_connectors", action="push", connector_id="power_bi", operation="publish_dataset").lower()
     assert adapter("power_bi_connector")(action="test_connection")["ok"] is False
-
-
-# ------------------------------------------------------------------ agriculture_v2
-
-
-def test_agriculture_a_figure_keeps_its_unit_and_all_its_digits():
-    found = adapter("agriculture_v2")(text="North: 120 acres. South: 120 hectares. West: 12,500 acres. Yield 180 bushels per acre, elsewhere 180 kg per ha.")["entities"]
-    assert [(e["value"], e["unit"]) for e in found["acreage"]] == [("120", "acres"), ("120", "hectares"), ("12,500", "acres")]
-    assert [(e["value"], e["unit"]) for e in found["yield_per_acre"]] == [("180", "bushels per acre"), ("180", "kg per ha")]
-
-
-def test_agriculture_leaves_none_out_and_keeps_no_other_customer_s_rules():
-    run = adapter("agriculture_v2")
-    text = "Harvest. " + " ".join(f"Field {i}: {i} acres." for i in range(1, 81))
-    assert len(run(input={"text": text})["entities"]["acreage"]) == 80
-    rules = [{"id": "theirs", "pattern": "harvest"}]
-    assert run(input={"text": text}, custom_rules=rules)["custom_rule_hits"]
-    assert run(input={"text": text})["custom_rule_hits"] == []
-
-
-def test_agriculture_asks_for_the_moisture_it_is_adjusted_to():
-    run = adapter("agriculture_v2")
-    given = {"yield_at_moisture": 100, "moisture_percent": 20}
-    assert "standard_moisture_percent" in run(text="Harvest", moisture_adjusted_yield=given)["metrics"]["moisture_adjusted_yield"]["error"]
-    told = run(text="Harvest", moisture_adjusted_yield={**given, "standard_moisture_percent": 14})["metrics"]["moisture_adjusted_yield"]
-    assert told["value"] == 93.02
 
 
 # ------------------------------------------------------------------ marker, ocr
@@ -633,15 +589,3 @@ def test_version_names_what_it_drops_and_what_it_does_not_know():
     assert dropped[-2:] == [["1.0.0"], ["1.0.1"]]
     for action in ("deprecate", "get_changelog", "dependency_tree"):
         assert "not found" in refused("version", action=action, block_id="b", version="9.9.9")
-
-
-def test_discovery_knows_what_was_indexed_and_makes_no_rating_up(folder):
-    run = adapter("discovery")
-    assert "index_block" in refused("discovery", action="search_blocks", query="pump")
-    profile = {"block_id": "pump_check", "name": "Pump check", "tags": ["pump"], "use_cases": ["pump tests"]}
-    assert run(input={"profile": profile}, action="index_block")["indexed"] is True
-    told = in_a_new_program("print(json.dumps(adapter('discovery')(action='search_blocks', query='pump')))", folder)
-    assert told["results"][0]["block_id"] == "pump_check" and told["results"][0]["rating"] is None
-    assert run(action="trending")["without_figures"] == ["pump_check"]
-    assert run(action="recommend_for_project", goal="paint a wall")["recommendations"] == []
-    assert "block_id" in refused("discovery", action="index_block", profile={"name": "nameless"})

@@ -234,22 +234,6 @@ def test_verified_outcome_learning_what_nobody_verified_is_not_learned():
     refused("verified_outcome_learning", "verified_by", input={**event, "verification_status": "verified"})
 
 
-# -- rule_intent_router -------------------------------------------------------
-
-def test_rule_intent_router_a_logged_message_can_be_corrected():
-    logged = run("rule_intent_router", input={"action": "log", "chat_id": 7, "raw_message": "hm", "is_fallback": True})["log_id"]
-    refused("rule_intent_router", "unknown_log_id", chat_id=8, input={"action": "correct", "log_id": logged, "corrected_intent": "news"})
-    run("rule_intent_router", chat_id=7, input={"action": "correct", "log_id": logged, "corrected_intent": "news"})
-    assert run("rule_intent_router", input={"action": "missed"})["rows"][0]["user_corrected_intent"] == "news"
-
-
-def test_rule_intent_router_a_message_it_did_not_catch_and_one_it_only_matched():
-    refused("rule_intent_router", "log_id", input={"action": "route", "text": "what is the meaning of all this, please, today?"})
-    assert run("rule_intent_router", input={"action": "missed"})["total"] == 1
-    matched = run("rule_intent_router", input={"text": "do NOT tell me when AAPL is above 200"})
-    assert "not the meaning" in matched["basis"] and matched["text"].startswith("do NOT")
-
-
 # -- prediction_accuracy_tracker ----------------------------------------------
 
 SERIES = [{"ticker": "AA", "score": 80, "price": 1}, {"ticker": "BB", "score": 80, "price": 9}, {"ticker": "AA", "score": 90, "price": 2}, {"ticker": "BB", "score": 10, "price": 3}]
@@ -416,48 +400,6 @@ def test_error_tracking_says_no_alert_that_was_not_sent_and_no_crumb_that_was_no
     assert (last["alert_due"], last["alert_sent"]) == (True, False)
     refused("error_tracking", "nothing was added", input={"action": "add_breadcrumb", "message": "m"})
     refused("error_tracking", "exception required", input={"action": "capture_exception"})
-
-
-# -- hr_v2, oil_gas_v2, hotel_v2 ----------------------------------------------
-
-def test_hr_v2_an_amount_keeps_its_currency_and_what_it_is_per():
-    text = "Salary $25,000 per month. Salary $25,000 per year. Bonus AED 1.2 million annually. Housing 40,000 SAR."
-    found = run("hr_v2", input=text)["entities"]["salary_figures"]
-    assert [(f["amount"], f["currency"], f.get("per")) for f in found] == [
-        (25000.0, "USD", "month"), (25000.0, "USD", "year"), (1200000.0, "AED", "year"), (40000.0, "SAR", None)]
-
-
-def test_oil_gas_v2_a_figure_is_whole_and_keeps_its_unit():
-    text = "Depth 10,000 ft and depth 10,000 m, 3,250.5 m TVD. Pressure 5000 psi and 5000 bar. Heat 90 °C, 90 °F. A 9 mm bit."
-    found = run("oil_gas_v2", input=text)["entities"]
-    assert [(f["amount"], f["unit"], f.get("along")) for f in found["depths"]] == [(10000.0, "ft", None), (10000.0, "m", None), (3250.5, "m", "TVD")]
-    assert [(f["amount"], f["unit"]) for f in found["pressures"]] == [(5000.0, "psi"), (5000.0, "bar")]
-    assert [f["value"] for f in found["temperatures"]] == ["90 °C", "90 °F"]
-
-
-def test_hotel_v2_names_the_currency_and_assumes_none():
-    text = "Revenue report June 2026\nTotal revenue: AED 2,000,000\nRoom revenue: AED 1,500,000\nRooms sold: 3,000\nAvailable room nights: 5,000\n"
-    found = run("hotel_v2", input=text)
-    assert found["financials"]["total_revenue"] == 2000000.0 and found["financials"]["currency"] == "AED"
-    assert (found["metrics"]["revpar"]["value"], found["metrics"]["revpar"]["unit"]) == (300.0, "AED")
-    bare = run("hotel_v2", input=text.replace("AED ", ""))
-    assert bare["metrics"]["revpar"]["unit"] == "not stated" and bare["financials"]["currency"] == "not stated"
-    assert run("hotel_v2", input=text.replace("AED ", ""), currency="OMR")["metrics"]["adr"]["unit"] == "OMR"
-
-
-def test_hotel_v2_works_out_no_margin_from_two_currencies():
-    text = "Revenue report\nTotal revenue: AED 2,000,000\nGross operating profit: USD 500,000\n"
-    found = run("hotel_v2", input=text)
-    assert found["metrics"]["gop_margin"]["value"] is None
-
-
-@pytest.mark.parametrize("block,line,kind", [
-    ("hr_v2", "Salary ${n},000 per month.\n", "salary_figures"), ("oil_gas_v2", "Depth {n} m.\n", "depths"), ("hotel_v2", "Room {n} clean.\n", "room_numbers")])
-def test_the_v2_readers_leave_none_out_and_keep_no_rules_of_another(block, line, kind):
-    text = "".join(line.replace("{n}", str(n)) for n in range(100, 180))
-    first = run(block, input=text, custom_rules=[{"id": "mine", "type": "keyword", "keywords": ["100"], "pattern": "100"}])
-    assert len(first["entities"][kind]) == 80 and first["custom_rule_hits"]
-    assert run(block, input=text)["custom_rule_hits"] == []
 
 
 # -- document_engine ----------------------------------------------------------

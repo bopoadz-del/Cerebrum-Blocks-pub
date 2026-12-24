@@ -321,46 +321,6 @@ async def test_construction_container():
         log_test("construction", "extract_measurements", False, str(e))
 
 @pytest.mark.asyncio
-async def test_medical_container():
-    """Test Medical Container"""
-    print("\n🏥 Testing Medical Container...")
-    start = time.time()
-    
-    try:
-        from app.containers.medical import MedicalContainer
-        container = MedicalContainer()
-        
-        result = await container.process({}, {"action": "process_dicom"})
-        
-        if result.get("status") == "success":
-            log_test("medical", "process_dicom", True, duration_ms=(time.time()-start)*1000)
-        else:
-            log_test("medical", "process_dicom", False, result.get("error"))
-            
-    except Exception as e:
-        log_test("medical", "process_dicom", False, str(e))
-
-@pytest.mark.asyncio
-async def test_legal_container():
-    """Test Legal Container"""
-    print("\n⚖️ Testing Legal Container...")
-    start = time.time()
-    
-    try:
-        from app.containers.legal import LegalContainer
-        container = LegalContainer()
-        
-        result = await container.process({}, {"action": "process_contract"})
-        
-        if result.get("status") == "success":
-            log_test("legal", "process_contract", True, duration_ms=(time.time()-start)*1000)
-        else:
-            log_test("legal", "process_contract", False, result.get("error"))
-            
-    except Exception as e:
-        log_test("legal", "process_contract", False, str(e))
-
-@pytest.mark.asyncio
 async def test_finance_container():
     """Test Finance Container"""
     print("\n💰 Testing Finance Container...")
@@ -521,8 +481,6 @@ async def run_all_tests():
     
     # Domain Containers
     await test_construction_container()
-    await test_medical_container()
-    await test_legal_container()
     await test_finance_container()
     await test_security_container()
     await test_ai_core_container()

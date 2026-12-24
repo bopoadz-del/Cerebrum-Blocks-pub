@@ -1,4 +1,4 @@
-"""Regression checks for the insurance kit v2 manifest."""
+"""Regression checks for the insurance kit's manifest."""
 
 from __future__ import annotations
 
@@ -16,15 +16,10 @@ REQUIRED_BLOCKS = {
     "ocr",
     "chat",
     "image",
-    "insurance_v2",
     "formula_executor_v2",
     "agency_hierarchy",
     "producer_record",
     "agency_commission_engine",
-    "channel_router",
-    "attrition_scorer",
-    "incentive_targeting",
-    "hkia_gn16_rules",
     "bordereaux_ingest",
     "distribution_analytics",
 }
@@ -43,9 +38,7 @@ UNSUPPORTED_PLATFORM_BLOCKS = {
 }
 
 REQUIRED_PLAYBOOKS = {
-    "app/playbooks/distribution.json",
     "app/playbooks/compensation.json",
-    "app/playbooks/compliance.json",
     "app/playbooks/analytics.json",
 }
 
@@ -54,22 +47,23 @@ def _manifest() -> dict:
     return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
 
 
-def test_insurance_manifest_is_v2_available_suite():
+def test_insurance_manifest_is_the_available_suite():
     manifest = _manifest()
 
     assert manifest["id"] == "insurance"
-    assert manifest["version"] == "2.0.0"
+    assert manifest["version"] == "3.0.0"
     assert manifest["name"] == "Insurance Distribution & Agency Suite"
     assert manifest["status"] == "available"
     assert manifest["source"]["publish_script"] == "scripts/publish_insurance_kit.py"
 
 
-def test_insurance_manifest_has_required_v2_blocks():
+def test_insurance_manifest_has_the_blocks_that_hold_facts():
     manifest = _manifest()
     advertised = set(manifest["blocks"])
 
     assert REQUIRED_BLOCKS.issubset(advertised)
     assert advertised.isdisjoint(UNSUPPORTED_PLATFORM_BLOCKS)
+    assert "container" not in manifest
 
 
 def test_insurance_manifest_playbooks_exist_with_triads():

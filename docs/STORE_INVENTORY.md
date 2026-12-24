@@ -25,7 +25,7 @@ sweep. Every claim below is from the files themselves, not from memory.
   mirror of store blocks; the factory consumes this inventory like any
   other client.
 
-### Teaching packs — 18 fields
+### Teaching packs — 22
 
 `block_store/packs/teaching_<field>`: what an assistant for a field has to know, as teaching.
 The `kernel_harness` block loads a pack; the model reads the methods and reasons with them,
@@ -38,6 +38,15 @@ and the shared engine), which were taken out on 2026-12-24 so that no field stan
 as code and once as teaching. The aviation kits for bookings, revenue, loyalty, cargo and
 passenger service were one wrapper five times over; only the cargo one stays.
 
+On the same day blocks that judged by keywords, points and bands went the same way: the readers of
+fourteen kinds of papers (`<field>_v2`), `channel_router`, `attrition_scorer`, `incentive_targeting`,
+`hkia_gn16_rules` and `evidence_classifier`. Their method is in the four packs marked with a star;
+code there works out sums and nothing else. `answer_quality_scorer`, `rule_intent_router` and
+`discovery` were taken out without a pack: judging an answer, a message or a choice of blocks is
+the model's own work, and `kernel_harness` checks what can be checked. `smart_orchestrator` (the
+construction container calls it) and `skills` (the Store's own `/skills` routes) judge by keywords
+too and stay for now.
+
 Whether a pack was tested and graded is its own `certificate.json`'s to say.
 
 | Pack | Field | Methods | Formulas |
@@ -47,39 +56,40 @@ Whether a pack was tested and graded is its own `certificate.json`'s to say.
 | `teaching_architecture` | architecture practice | 8 | 6 |
 | `teaching_aviation_ops` | airline and airport operations | 8 | 6 |
 | `teaching_datacentre` | data centres | 8 | 6 |
+| `teaching_business_documents` * | reading contracts, policies, accounts, leases, reports | 13 | 12 |
 | `teaching_dental` | dental clinics | 9 | 9 |
+| `teaching_evidence_against_a_rule` * | holding evidence against a written rule | 4 | 4 |
 | `teaching_fire_protection` | fire protection | 7 | 6 |
 | `teaching_fitout` | interior fit-out | 8 | 6 |
 | `teaching_fm` | facilities management | 8 | 6 |
 | `teaching_heritage` | historic buildings | 7 | 6 |
+| `teaching_money_month` * | closing one month of money | 5 | 6 |
 | `teaching_offshore_marine` | offshore marine works | 8 | 6 |
 | `teaching_og_construction` | oil and gas construction | 7 | 6 |
 | `teaching_og_operations` | oil and gas operations | 8 | 6 |
 | `teaching_ports_marine` | ports and marine terminals | 6 | 6 |
 | `teaching_pump_station` | pumping stations | 8 | 6 |
 | `teaching_rail` | railway and metro construction | 8 | 6 |
+| `teaching_selling_through_agents` * | selling through agents, brokers and partners | 6 | 6 |
 | `teaching_stadium_venue` | stadiums and venues | 8 | 6 |
 | `teaching_water_treatment` | water treatment | 8 | 6 |
 
 ## Vertical readiness
 
-### Ready — build and test these nine
+### Ready — build and test these six
 
 | Vertical | Kit | Domain blocks (beyond the generic core) |
 |---|---|---|
-| hotels | hotel_management | hotel_v2 |
-| insurance | insurance | insurance_v2, agency_hierarchy, producer_record, agency_commission_engine, channel_router, attrition_scorer, incentive_targeting, hkia_gn16_rules, bordereaux_ingest, distribution_analytics |
+| insurance | insurance | agency_hierarchy, producer_record, agency_commission_engine, bordereaux_ingest, distribution_analytics |
 | construction | construction | construction_v2, boq_processor, spec_analyzer, sympy_reasoning, drawing_qto, primavera_parser, smart_orchestrator, jetson_gateway, bim_extractor, bim, learning_engine, recommendation_template, project_reasoner |
 | finance | finance, finance_ops | finance_v2, finance_canonical_model, finance_import, finance_data_quality, finance_reconciliation, finance_coa_governance, finance_saas_metrics |
-| retail | retail | retail_v2 |
 | real estate | real_estate | estate_registry, estate_maintenance, evidence_verifier, readiness_engine, portfolio_rollup (real since `main` `9b8d781f`) |
-| legal | legal | legal_v2, legal_knowledge (compliance flags, risk keywords, custom rules) |
 | mep coordination | mep_coordination | geometry_engine, clearance_rules, clash_triage, clash_resolver, bcf_export, version_diff, model_clone (registered 2026-09-19; signing parked) |
 | marketplaces | marketplace_ops (domain pack) | transaction_state_machine, payment_escrow, task_listing, offer_bidding, review_reputation, task_messaging, dispatch_matching, geolocation_tracking, pricing_surge, dispute_resolution, insurance_compliance, loyalty_referrals, vendor_catalog (certified; signing parked; pack domain-approved 2026-09-23) |
 
-Legal is declared with the honest note: the knowledge layer is
-rules-based (compliance flags / risk keywords / custom rules), not an
-authoritative legal corpus.
+Hotels, retail and legal have no kit any more: theirs held nothing but a
+reader that matched words. An assistant for them is built from the general
+blocks and the teaching packs.
 
 mep_coordination carries a measured acceptance run in the kit
 (schependomlaan IFC 49.3MB: 1,437 elements, 14 hard clashes, 399
@@ -93,43 +103,34 @@ time (2b).
 
 ### Excluded — no testing (declared)
 
-medical, veterinary, pharma. Drafts for these verticals carry the
-honest note: no authoritative domain content; domain logic would be
-fabricated. (Legal was removed from this list on 2026-09-19: `legal_v2`
-is registered, real, and tested.)
+medical, veterinary, pharma. The Store holds no kit and no reader for
+them; `medical_ehr_connector` only fetches records.
 
 ### Unverified — kit exists, not on the ready list
 
-agriculture, automotive, aviation, education, hr, manufacturing,
-oil_gas, supply_chain. Their kits exist in the Store; depth is not
-guaranteed until each is declared ready.
+automotive (a list of official sources, schemas and a prompt; nothing
+harvested), aviation. Depth is not guaranteed until each is declared ready.
 
-## Full kit list (21)
+## Full kit list (11)
 
-_template (empty) · agriculture · automotive · aviation · construction ·
-education · finance · finance_ops · hotel_management · hr · insurance ·
-legal · manufacturing · medical · mep_coordination (geometry_engine,
+_template (empty) · automotive · aviation · construction · finance ·
+finance_ops · insurance · mep_coordination (geometry_engine,
 clearance_rules, clash_triage, clash_resolver, bcf_export, version_diff,
-model_clone) · oil_gas · pharma · real_estate · retail · supply_chain ·
-universal_kernel (identity, authorization_policy, scope_guard,
+model_clone) · private_estate_operations · real_estate · universal_kernel (identity, authorization_policy, scope_guard,
 rate_limit_guard, audit_evidence, provenance_verification,
 secure_ingestion, document_parsing, durable_jobs, embedding_provider,
 vector_store, hybrid_retrieval, llm_provider, grounded_answer, xlsx_export,
 pdf_export, json_audit_export, health, monitoring, structured_outcomes,
 billing_entitlement, notification_mailer, approval_action, block_runner)
 
-19 domain kits + `universal_kernel` + `_template`. The previously listed
+9 domain kits + `universal_kernel` + `_template`. The previously listed
 `universal_business` kit does not exist in `block_store/kits/` and is
 removed from this inventory.
 
-## Registry blocks (198) — categories
+## Registry blocks (188) — categories
 
-- **Registered `*_v2` domain blocks (20)**: agriculture_v2, automotive_v2,
-  aviation_v2, construction_v2, education_v2, finance_v2,
-  formula_executor_v2, hotel_v2, hr_v2, insurance_v2, legal_v2,
-  manufacturing_v2, medical_v2, ocr_v2, oil_gas_v2, pdf_v2, pharma_v2,
-  real_estate_v2, retail_v2, supply_chain_v2 — every vertical v2 now
-  registered; signing parked (the remaining ones were registered 2026-09-20).
+- **Registered `*_v2` blocks (6)**: aviation_v2, construction_v2,
+  finance_v2, formula_executor_v2, ocr_v2, pdf_v2.
 - **Unregistered modules (4, by design)**: `document_engine_block` (alias
   shim for the registered `document_engine` package), and the library
   helpers `ifc_loader`, `_knowledge`, `_procedure_routing` — helpers, not
@@ -145,16 +146,15 @@ removed from this inventory.
   (SHA-256 chain — REAL), provenance_verification (digest/root-hash — REAL).
 - **Capture/parsing**: drawing_qto, bim_extractor, bordereaux_ingest,
   primavera_parser, spec_analyzer, ocr(_v2), pdf(_v2), image,
-  video_metadata_ingest, hkia_gn16_rules.
+  video_metadata_ingest.
 - **Estate (real)**: estate_registry, estate_maintenance,
   evidence_verifier, readiness_engine, portfolio_rollup.
 - **Wave-2 clones (from The_Fork / Steward / FinanceOps / <private-repo>
   donors)**: vdc_clash_detection, vdc_bcf_export, estate_bearer_auth,
   user_auth, multi_tenant_rbac, procore_cde_client.
 - **Specialist**: jetson_gateway, sympy_reasoning, learning_engine,
-  recommendation_template, project_reasoner, attrition_scorer,
-  incentive_targeting, distribution_analytics, agency_commission_engine,
-  producer_record, channel_router, finance_canonical_model and the
+  recommendation_template, project_reasoner, distribution_analytics,
+  agency_commission_engine, producer_record, finance_canonical_model and the
   finance_ops quality set, mep_coordination clash stack.
 
 ## Known defects (tracked, not hidden)
@@ -169,5 +169,5 @@ removed from this inventory.
 - The factory inventory declaration (`app.factory.inventory`) — ready
   verticals and kit domain sets are mirrored there and enforced at draft
   and plan time.
-- Build/test planning: only the eight ready verticals are tested until
+- Build/test planning: only the ready verticals are tested until
   more kits are declared ready.

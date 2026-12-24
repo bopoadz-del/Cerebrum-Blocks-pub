@@ -69,8 +69,7 @@ STORE_BLOCKS: Tuple[str, ...] = (
     "monitoring", "notification", "orchestrator", "queue", "skills",
     "storage", "traffic_manager", "vector", "vector_search", "workflow",
     "pdf", "ocr", "formula_executor_v2", "knowledge", "image", "finance_v2",
-    "hotel_v2", "retail_v2", "legal_v2", "medical_v2",
-    "medical_ehr_connector", "pharma_v2", "aviation_v2", "education_v2",
+    "medical_ehr_connector", "aviation_v2",
 )
 
 # -- static scan vocabulary -------------------------------------------------

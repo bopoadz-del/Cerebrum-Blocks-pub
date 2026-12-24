@@ -284,8 +284,8 @@ class TestStoreCatalog:
         """A catalog entry promising a block nothing has ever heard of.
 
         Deliberately not checked against BLOCK_REGISTRY: at test time that is
-        the virgin registry, so `agriculture_v2` is legitimately absent until
-        the agriculture kit is enabled. Asserting against it would call every
+        the virgin registry, so `estate_registry` is legitimately absent until
+        the real estate kit is enabled. Asserting against it would call every
         kit-specific block in the store unresolvable, which says nothing.
 
         What must hold regardless of which kits are switched on is that the

@@ -18,23 +18,9 @@ from app.core.virgin_shelf import (
 
 
 _EXPECTED_DOMAINS = [
-    "agriculture",
-    "automotive",
     "aviation",
     "construction",
-    "education",
     "finance",
-    "hotel_management",
-    "hr",
-    "insurance",
-    "legal",
-    "manufacturing",
-    "medical",
-    "oil_gas",
-    "pharma",
-    "real_estate",
-    "retail",
-    "supply_chain",
 ]
 
 
@@ -43,10 +29,10 @@ def test_load_shelf_returns_expected_shape():
     assert data["shelf_id"] == "virgin_domains"
     assert "schema_version" in data
     assert "editions" in data
-    assert len(data["editions"]) == 17
+    assert len(data["editions"]) == 3
 
 
-def test_list_domain_ids_covers_all_17_domains():
+def test_list_domain_ids_covers_every_domain_with_its_own_reader():
     domains = list_domain_ids()
     assert domains == _EXPECTED_DOMAINS
 
@@ -122,13 +108,13 @@ def test_validate_shelf_detects_missing_base_block(tmp_path: Path):
 def test_validate_shelf_detects_duplicate_id(tmp_path: Path):
     bad_shelf = tmp_path / "bad_shelf.json"
     edition = {
-        "id": "legal",
-        "name": "Legal",
-        "domain": "legal",
+        "id": "finance",
+        "name": "Finance",
+        "domain": "finance",
         "version": "1.0.0",
-        "container_class": "app.containers.legal.LegalContainer",
-        "blocks": ["pdf", "ocr", "chat", "image", "legal_v2"],
-        "source_kit": "block_store/kits/legal/manifest.json",
+        "container_class": "app.containers.finance.FinanceContainer",
+        "blocks": ["pdf", "ocr", "chat", "image", "finance_v2"],
+        "source_kit": "block_store/kits/finance/manifest.json",
         "description": "dup",
     }
     bad_shelf.write_text(

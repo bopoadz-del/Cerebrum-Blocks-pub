@@ -18,23 +18,9 @@ from app.core.rag_pack_loader import (
 
 
 _EXPECTED_DOMAINS = [
-    "agriculture",
-    "automotive",
     "aviation",
     "construction",
-    "education",
     "finance",
-    "hotel_management",
-    "hr",
-    "insurance",
-    "legal",
-    "manufacturing",
-    "medical",
-    "oil_gas",
-    "pharma",
-    "real_estate",
-    "retail",
-    "supply_chain",
 ]
 
 
@@ -43,10 +29,10 @@ def test_load_shelf_returns_expected_shape():
     assert data["shelf_id"] == "rag_packs"
     assert "schema_version" in data
     assert "packs" in data
-    assert len(data["packs"]) == 17
+    assert len(data["packs"]) == 3
 
 
-def test_list_domain_ids_covers_all_17_domains():
+def test_list_domain_ids_covers_every_domain_with_its_own_reader():
     domains = list_domain_ids()
     assert domains == _EXPECTED_DOMAINS
 
@@ -114,9 +100,9 @@ def test_each_pack_has_source_policy():
         assert "unknown_license" in precluded
 
 
-def test_legal_core_rag_has_expected_new_shape():
-    pack = get_pack("legal")
-    assert pack.id == "legal_core_rag"
+def test_finance_core_rag_has_expected_new_shape():
+    pack = get_pack("finance")
+    assert pack.id == "finance_core_rag"
     assert pack.source_policy["requires_source_record"] is True
     assert pack.ingestion_status["state"] == "not_ingested"
     assert pack.ingestion_status["documents_total"] == 0
@@ -197,10 +183,10 @@ def test_pack_collection_ids_are_unique():
     assert len(collection_ids) == len(set(collection_ids))
 
 
-def test_get_pack_for_legal_returns_legal_core_rag():
-    pack = get_pack("legal")
-    assert pack.id == "legal_core_rag"
-    assert pack.domain == "legal"
+def test_get_pack_for_finance_returns_finance_core_rag():
+    pack = get_pack("finance")
+    assert pack.id == "finance_core_rag"
+    assert pack.domain == "finance"
 
 
 def test_get_pack_missing_raises():

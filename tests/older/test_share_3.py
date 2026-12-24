@@ -444,28 +444,3 @@ def test_clash_triage_an_overlap_is_measured_in_millimetres_and_json_is_read(tmp
     (tmp_path / "p.csv").write_text("zone,planned_install_date\nz,2026-01-01\n")
     assert "outside the folder" in refused("clash_triage", {"action": "programme", "csv_path": str(tmp_path / "p.csv")})
     assert run("clash_triage", {"action": "programme"}, csv_path=str(tmp_path / "p.csv")) == {"z": "2026-01-01"}
-
-
-@pytest.mark.parametrize("block,kind,text,expected", [
-    ("automotive_v2", "mileage", "Odometer 45,000 miles, then 45,000 km and 1,145,000 km.", [("45,000", "miles"), ("45,000", "km"), ("1,145,000", "km")]),
-    ("manufacturing_v2", "quantities", "Ship 12 kg and 12 meters, 1,250 pcs, 12.5 kg.", [("12", "kg"), ("12", "meters"), ("1,250", "pcs"), ("12.5", "kg")]),
-    ("education_v2", "credit_hours", "She has 30 quarter hours and 30 semester hours.", [("30", "quarter hours"), ("30", "semester hours")]),
-])
-def test_v2_a_quantity_keeps_its_unit(block, kind, text, expected):
-    assert [(e["value"], e["unit"]) for e in run(block, {"text": text})["entities"][kind]] == expected
-
-
-@pytest.mark.parametrize("block,kind,text", [
-    ("education_v2", "student_ids", "Student ID {}"), ("automotive_v2", "parts_numbers", "Part number {}"), ("manufacturing_v2", "batch_numbers", "Batch {}"),
-])
-def test_v2_no_entry_is_left_out_and_no_rule_stays_for_the_next_caller(block, kind, text):
-    document = ".\n".join(text.format(700000 + i) for i in range(80)) + "."
-    rule = [{"id": "mine", "type": "keyword", "pattern": "700001"}]
-    first = run(block, {"text": document}, custom_rules=rule)
-    assert len(first["entities"][kind]) == 80 and first["custom_rule_hits"][0]["rule_id"] == "mine"
-    assert run(block, {"text": document})["custom_rule_hits"] == []
-
-
-def test_v2_a_counted_word_comes_with_its_sentence():
-    said = run("automotive_v2", {"text": "All is well. There was no missed recall this year."})["metadata"]["risk_words_said"]
-    assert {"word": "missed recall", "sentence": "There was no missed recall this year."} in said
