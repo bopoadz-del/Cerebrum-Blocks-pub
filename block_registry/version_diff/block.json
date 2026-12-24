@@ -29,6 +29,30 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "diff: the findings of the first run: element_a, element_b, kind (clash, clearance, clear, unjudged)",
+      "name": "findings_v1",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "diff: the findings of the second run",
+      "name": "findings_v2",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "score: the proposals, each with its clash_id",
+      "name": "proposals",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "score: the result of diff",
+      "name": "diff",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,

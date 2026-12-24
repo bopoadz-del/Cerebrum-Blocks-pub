@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Insurance producer record Store block for licenses, agency assignment, status, and carrier appointments",
+  "description": "Insurance producer records with licenses, agency, status and carrier appointments, kept in one file under DATA_DIR. The status of a producer and of each license has to be said; none is taken to be active. An upsert replaces the whole record.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e10fca2d456eabf5de4278ca801ae8d3e124dd54e93b7d3c2ce1b343559ecf10",
@@ -56,7 +56,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

@@ -22,7 +22,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Maintenance work orders: create(title, due), list sorted by due date, and complete(id); unknown work-order ids fail.",
+  "description": "Maintenance work orders: create(title, due), list sorted by due date, and complete(id); unknown work-order ids fail. The orders are kept in one file under DATA_DIR; without it the answer says that they are in memory only.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "7d2b1f177b508c571b47d299c1281c4cf123b9edd3b680c230fbe698f6365680",
@@ -77,7 +77,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

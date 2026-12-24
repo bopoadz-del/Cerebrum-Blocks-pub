@@ -7,13 +7,16 @@ Features:
 - Dependency health aggregation
 """
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
 from datetime import datetime
+from urllib.parse import urlparse
 import time
 import asyncio
 import logging
 from app.core.http_errors import error_kind
+from app.core.url_guard import validate_public_url
 
 
 class HealthCheckBlock(UniversalBlock):
@@ -26,6 +29,12 @@ class HealthCheckBlock(UniversalBlock):
     requires = ["database", "memory", "config"]
     layer = 1
     tags = ["observability", "infra", "reliability", "health"]
+    description = (
+        "Health on demand: disk space, the database and memory blocks where they are wired, the external addresses in the product's config, and probes. "
+        "A probe (http or tcp) is kept in one file under DATA_DIR and really asked at each check. What was not checked is listed and never called healthy. "
+        "Nothing runs on its own: the product calls deep_check on its own timer. A probe address that stands only in the request must be a public one."
+    )
+    keeps = ("probes", "check_history")
     
     default_config = {
         "check_interval": 30,  # seconds
@@ -46,7 +55,6 @@ class HealthCheckBlock(UniversalBlock):
         super().__init__(hal_block, config)
         self.probes: Dict[str, Dict] = {}  # probe_id -> probe config
         self.check_history: List[Dict] = []  # Recent check results
-        self.dependency_health: Dict[str, Dict] = {}  # Component health cache
         
     async def _legacy_initialize(self) -> bool:
         """Initialize health checker"""
@@ -54,18 +62,15 @@ class HealthCheckBlock(UniversalBlock):
         print(f"   Check interval: {self.config['check_interval']}s")
         print(f"   Deep check interval: {self.config['deep_check_interval']}s")
         
-        # Register default probes
-        self._register_default_probes()
-        
-        # Start background checker
-        asyncio.create_task(self._background_checker())
-        
         self.initialized = True
         return True
         
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute health check actions"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        beside = params or {}
+        data = one_call(input_data, beside)
+        data["_target_is_the_product_s"] = beside.get("target") is not None
+        action = data.get("action")
         
         actions = {
             "ping": self._ping,
@@ -79,7 +84,7 @@ class HealthCheckBlock(UniversalBlock):
         }
         
         if action in actions:
-            return await actions[action](input_data)
+            return await actions[action](data)
             
         return {"error": f"Unknown action: {action}", "available": list(actions.keys())}
         
@@ -114,7 +119,8 @@ class HealthCheckBlock(UniversalBlock):
         checks["disk"] = await self._check_disk()
         
         # Overall health
-        failed = [k for k, v in checks.items() if not v.get("healthy")]
+        not_checked = [k for k, v in checks.items() if v.get("simulated") or v.get("healthy") is None]
+        failed = [k for k, v in checks.items() if k not in not_checked and not v.get("healthy")]
         all_healthy = len(failed) == 0
         
         result = {
@@ -123,6 +129,7 @@ class HealthCheckBlock(UniversalBlock):
             "response_time_ms": round((time.time() - start_time) * 1000, 2),
             "checks": checks,
             "failed_checks": failed,
+            "not_checked": not_checked,
             "status": "healthy" if all_healthy else "degraded"
         }
         
@@ -162,9 +169,14 @@ class HealthCheckBlock(UniversalBlock):
         check_type = data.get("check_type", "http")  # http, tcp, custom
         target = data.get("target")
         timeout = data.get("timeout", self.config["timeout_per_check"])
-        
+
         if not probe_id or not target:
             return {"error": "probe_id and target required"}
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 30:
+            return {"error": "timeout must be a number of seconds, at most 30"}
+        wrong = self._unfit(check_type, str(target), data["_target_is_the_product_s"])
+        if wrong:
+            return {"error": wrong}
             
         probe = {
             "id": probe_id,
@@ -172,6 +184,7 @@ class HealthCheckBlock(UniversalBlock):
             "type": check_type,
             "target": target,
             "timeout": timeout,
+            "public_only": not data["_target_is_the_product_s"],
             "registered_at": datetime.utcnow().isoformat(),
             "last_check": None,
             "consecutive_failures": 0
@@ -203,9 +216,11 @@ class HealthCheckBlock(UniversalBlock):
         quick = data.get("quick", True)
         
         if quick:
-            # Just ping and basic checks
+            # Nothing is asked here: the last deep check is what is known
+            last = self.check_history[-1] if self.check_history else None
             return {
-                "healthy": True,
+                "healthy": last["healthy"] if last else None,
+                "last_deep_check": last["timestamp"] if last else None,
                 "timestamp": datetime.utcnow().isoformat(),
                 "mode": "quick",
                 "registered_probes": len(self.probes)
@@ -224,52 +239,28 @@ class HealthCheckBlock(UniversalBlock):
         }
         
     async def _simulate_failure(self, data: Dict) -> Dict:
-        """Simulate a failure for testing"""
-        component = data.get("component")
-        duration = data.get("duration", 60)  # seconds
-        
-        # This would be used in testing scenarios
-        return {
-            "simulated": True,
-            "component": component,
-            "duration": duration,
-            "note": "Use for testing alert mechanisms"
-        }
-        
+        """This block can make nothing fail, and says so."""
+        return {"error": "nothing was simulated: this block cannot make a component fail"}
+
     # Helper methods
-    def _register_default_probes(self):
-        """Register default system probes"""
-        default_probes = [
-            {
-                "id": "kimi_api",
-                "name": "Kimi (Moonshot) API",
-                "type": "http",
-                "target": "https://api.moonshot.ai/v1/models",
-                "timeout": 5
-            },
-            {
-                "id": "internal_api",
-                "name": "Internal API",
-                "type": "http",
-                "target": "http://localhost:8000/health",
-                "timeout": 2
-            }
-        ]
-        
-        for probe in default_probes:
-            self.probes[probe["id"]] = probe
-            
-    async def _background_checker(self):
-        """Background task for periodic health checks"""
-        while True:
-            try:
-                # Deep check every N intervals
-                await self._deep_check({})
-            except Exception as e:
-                print(f"Health check error: {e}")
-                
-            await asyncio.sleep(self.config["deep_check_interval"])
-            
+    @staticmethod
+    def _unfit(check_type: Any, target: str, by_the_product: bool) -> Optional[str]:
+        """Why this probe cannot be asked, or None."""
+        if check_type not in ("http", "tcp"):
+            return f"check_type {str(check_type)[:40]!r} cannot be asked; it takes http or tcp"
+        address = target if check_type == "http" else f"http://{target}"
+        if not address.startswith(("http://", "https://")):
+            return "the target of an http probe is an address that starts with http:// or https://"
+        try:
+            port = urlparse(address).port
+            if check_type == "tcp" and not port:
+                return "the target of a tcp probe is host:port"
+            if not by_the_product:
+                validate_public_url(address)
+        except ValueError as exc:
+            return f"the target cannot be used: {exc}"
+        return None
+
     async def _check_database(self) -> Dict:
         """Check database connectivity"""
         start = time.time()
@@ -282,14 +273,14 @@ class HealthCheckBlock(UniversalBlock):
                 })
                 
                 return {
-                    "healthy": result.get("healthy", True),
+                    "healthy": result.get("healthy", result.get("status") == "success"),
                     "response_time_ms": round((time.time() - start) * 1000, 2),
                     "component": "database"
                 }
             else:
                 return {
-                    "healthy": True,
-                    "note": "Database block not connected",
+                    "healthy": None,
+                    "note": "not checked: no database block is wired",
                     "component": "database"
                 }
         except Exception as e:
@@ -308,14 +299,14 @@ class HealthCheckBlock(UniversalBlock):
                 })
                 
                 return {
-                    "healthy": True,
+                    "healthy": result.get("status") != "error",
                     "stats": result,
                     "component": "memory"
                 }
             else:
                 return {
-                    "healthy": True,
-                    "note": "Memory block not connected",
+                    "healthy": None,
+                    "note": "not checked: no memory block is wired",
                     "component": "memory"
                 }
         except Exception as e:
@@ -360,17 +351,28 @@ class HealthCheckBlock(UniversalBlock):
         logger = logging.getLogger("cerebrum.blocks.health_check")
 
         def _get() -> int:
+            import urllib.error
             import urllib.request
+
+            class _NoRedirect(urllib.request.HTTPRedirectHandler):
+                """The address that was allowed is the one that is asked."""
+
+                def redirect_request(self, *args, **kwargs):
+                    return None
+
             req = urllib.request.Request(url, method="GET")
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                return int(resp.status)
+            try:
+                with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as resp:
+                    return int(resp.status)
+            except urllib.error.HTTPError as answered:
+                return int(answered.code)
 
         try:
             status = await asyncio.wait_for(asyncio.to_thread(_get), timeout=timeout + 1)
         except Exception as exc:
             logger.warning(
-                "external api probe failed name=%s url=%s error=%s",
-                name, url, exc,
+                "external api probe failed name=%s error=%s",
+                name, type(exc).__name__,
             )
             return {
                 "healthy": False,
@@ -418,39 +420,44 @@ class HealthCheckBlock(UniversalBlock):
         start = time.time()
         
         try:
-            # Simulate probe check based on type
+            wrong = self._unfit(probe["type"], probe["target"], not probe.get("public_only", True))
+            if wrong:
+                raise ValueError(wrong)
             if probe["type"] == "http":
-                # Would do actual HTTP request
-                healthy = True
-            elif probe["type"] == "tcp":
-                # Would do TCP connect
-                healthy = True
+                answer = await self._probe_http(probe["name"], probe["target"], probe["timeout"])
             else:
-                healthy = True
-                
+                host, _, port = probe["target"].rpartition(":")
+                _, writer = await asyncio.wait_for(asyncio.open_connection(host.strip("[]"), int(port)), probe["timeout"])
+                writer.close()
+                answer = {"healthy": True}
             probe["last_check"] = datetime.utcnow().isoformat()
-            probe["consecutive_failures"] = 0
-            
+            probe["consecutive_failures"] = 0 if answer["healthy"] else probe["consecutive_failures"] + 1
+
             return {
-                "healthy": healthy,
+                "status": "checked",  # the probe was asked; healthy says what it found
+                "healthy": answer["healthy"],
+                "http_status": answer.get("status"),
+                "failure": answer.get("error"),
+                "consecutive_failures": probe["consecutive_failures"],
                 "response_time_ms": round((time.time() - start) * 1000, 2),
                 "probe_id": probe["id"]
             }
-            
+
         except Exception as e:
             probe["consecutive_failures"] += 1
             
             return {
+                "status": "checked",
                 "healthy": False,
-                "error": str(e), "error_kind": error_kind(e),
+                "failure": str(e) or type(e).__name__, "error_kind": error_kind(e),
                 "consecutive_failures": probe["consecutive_failures"],
                 "probe_id": probe["id"]
             }
             
-    def _calculate_uptime(self) -> float:
-        """Calculate uptime percentage from history"""
+    def _calculate_uptime(self) -> Optional[float]:
+        """Share of the kept checks that were healthy; None when there were none"""
         if not self.check_history:
-            return 100.0
+            return None
             
         healthy_count = sum(1 for h in self.check_history if h.get("healthy"))
         return round((healthy_count / len(self.check_history)) * 100, 2)

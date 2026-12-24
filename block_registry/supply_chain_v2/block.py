@@ -25,6 +25,9 @@ def run(**kwargs):
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}
     envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        raise RuntimeError(envelope.get("error") or "supply_chain_v2 block failed")
+    if envelope.get("status") in ("error", "refused"):
+        inner = envelope.get("result")
+        message = inner.get("error") if isinstance(inner, dict) else inner
+        raise RuntimeError(message or envelope.get("error") or "supply_chain_v2 block failed")
+
     return envelope.get("result", envelope)

@@ -3,6 +3,7 @@
 from datetime import date
 from typing import Any, Dict, List, Optional, TypedDict
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 
 
@@ -44,11 +45,14 @@ class ProducerRecordResult(TypedDict, total=False):
 
 
 class ProducerRecordBlock(UniversalBlock):
-    """In-memory producer Store block for F1 distribution workflows."""
+    """Producer records, kept in one file under DATA_DIR."""
 
     name = "producer_record"
     version = "1.0.0"
-    description = "Insurance producer record Store block for licenses, agency assignment, status, and carrier appointments"
+    description = (
+        "Insurance producer records with licenses, agency, status and carrier appointments, kept in one file under DATA_DIR. "
+        "The status of a producer and of each license has to be said; none is taken to be active. An upsert replaces the whole record."
+    )
     layer = 3
     tags = ["domain", "insurance", "producer", "licensing", "store"]
     requires: List[str] = []
@@ -57,6 +61,7 @@ class ProducerRecordBlock(UniversalBlock):
         "active_producer_statuses": ["active", "appointed"],
         "active_license_statuses": ["active", "valid"],
     }
+    keeps = ("_producers",)
 
     ui_schema = {
         "input": {
@@ -85,15 +90,8 @@ class ProducerRecordBlock(UniversalBlock):
     async def process(self, input_data: Any, params: Dict = None) -> ProducerRecordResult:
         """Route producer Store operations."""
 
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        operation = (
-            params.get("operation")
-            or params.get("action")
-            or data.get("operation")
-            or data.get("action")
-            or "get"
-        )
+        data = params = one_call(input_data, params, same=(("operation", "action"), ("producer_id", "id")))
+        operation = data.get("operation") or "get"
 
         if operation == "upsert":
             return self._upsert(data)
@@ -112,6 +110,9 @@ class ProducerRecordBlock(UniversalBlock):
 
     def _upsert(self, data: Dict[str, Any]) -> ProducerRecordResult:
         raw_producer = data.get("producer") if isinstance(data.get("producer"), dict) else data
+        given = raw_producer.get("licenses")
+        if given is not None and (not isinstance(given, list) or not all(isinstance(item, dict) for item in given)):
+            return self._error("upsert", "licenses must be a list of objects")
         producer = self._normalize_producer(raw_producer)
         errors = self._validate_producer(producer)
         if errors:
@@ -119,6 +120,7 @@ class ProducerRecordBlock(UniversalBlock):
                 "status": "error",
                 "operation": "upsert",
                 "producer": producer,
+                "error": "; ".join(errors),
                 "errors": errors,
             }
 
@@ -237,7 +239,7 @@ class ProducerRecordBlock(UniversalBlock):
             "name": str(raw_producer.get("name", "")).strip(),
             "licenses": [self._normalize_license(item) for item in raw_licenses if isinstance(item, dict)],
             "agency_id": str(raw_producer.get("agency_id", "")).strip(),
-            "status": str(raw_producer.get("status", "active")).strip().lower(),
+            "status": str(raw_producer.get("status") or "").strip().lower(),
             "appointed_carriers": [str(carrier) for carrier in raw_carriers if str(carrier)],
         }
 
@@ -245,7 +247,7 @@ class ProducerRecordBlock(UniversalBlock):
         return {
             "jurisdiction": str(raw_license.get("jurisdiction", "")).strip().upper(),
             "number": str(raw_license.get("number", "")).strip(),
-            "status": str(raw_license.get("status", "active")).strip().lower(),
+            "status": str(raw_license.get("status") or "").strip().lower(),
             "expires": self._normalize_date_value(raw_license.get("expires")),
         }
 

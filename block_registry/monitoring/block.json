@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Records the calls made to providers and ranks them by failures and latency, with a formula of its own. Providers and the last 1,000 calls of each are kept in one file under DATA_DIR. A provider without a recorded call has no score and is not recommended. It reroutes nothing itself.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "1ff9d2d06a0f1f05e472dec6d046bf270d077031de8351d58bf865f92dece05e",
@@ -86,7 +86,7 @@
       "config",
       "memory"
     ],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

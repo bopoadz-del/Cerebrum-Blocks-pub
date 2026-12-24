@@ -803,6 +803,7 @@ def contamination_note(hits: tuple[str, ...]) -> str:
 # ---------------------------------------------------------------------------
 # Store adapter
 # ---------------------------------------------------------------------------
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 
 
@@ -814,6 +815,10 @@ def _envelope(status, result=None, error=None, detail=None):
         "error": error,
         "detail": detail,
     }
+
+
+#: What a caller may set of the gate. One not given has the value the answer shows, and is named in it.
+_THRESHOLDS = ("core_pass_rate", "trap_pass_rate", "max_sev1", "max_unscored", "waived")
 
 
 class LevelCertifierBlock(UniversalBlock):
@@ -830,7 +835,9 @@ class LevelCertifierBlock(UniversalBlock):
         "grader identity == target fingerprint, content-stable canary "
         "minting/detection (a canary hit voids the run), and the 11-class "
         "failure taxonomy. Scorer implementations and the harness runner "
-        "are not ported; the gate action takes explicit counts."
+        "are not ported; the gate action takes explicit counts, each of them "
+        "given. A threshold said beside the input is the product's and a request "
+        "cannot lower it; the answer shows every threshold and names those nobody gave."
     )
     layer = 3
     tags = ["evaluation", "certification", "grading", "gates", "taxonomy", "the-level"]
@@ -848,7 +855,7 @@ class LevelCertifierBlock(UniversalBlock):
     }
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = one_call(input_data, params)
         action = str(payload.get("action", "")).lower()
         try:
             if action == "gate":
@@ -877,21 +884,23 @@ class LevelCertifierBlock(UniversalBlock):
                 "gate math needs counted_total - certifying nothing is not a "
                 "verdict, it is an absence of one"
             )
-        config_payload = payload.get("config") or {}
-        config = GateConfig.from_dict(config_payload) if config_payload else GateConfig()
-        gate = config.evaluate(
-            counted_pass=int(payload.get("counted_pass") or 0),
-            counted_total=int(payload["counted_total"]),
-            trap_pass=int(payload.get("trap_pass") or 0),
-            trap_total=int(payload.get("trap_total") or 0),
-            sev1_count=int(payload.get("sev1_count") or 0),
-            unscored=int(payload.get("unscored") or 0),
-            contaminated=bool(payload.get("contaminated")),
-        )
+        counts = {}
+        for name in ("counted_pass", "counted_total", "trap_pass", "trap_total", "sev1_count", "unscored"):
+            value = payload.get(name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise _CertifierRefusal(f"gate math needs {name} as a whole number, 0 or more; a count that nobody gave is not taken as 0")
+            counts[name] = value
+        for part, whole in (("counted_pass", "counted_total"), ("trap_pass", "trap_total")):
+            if counts[part] > counts[whole]:
+                raise _CertifierRefusal(f"{part} ({counts[part]}) is more than {whole} ({counts[whole]})")
+        # A threshold may stand in config or by its own name; said twice and differently the call is refused.
+        thresholds = one_call(payload.get("config"), {n: payload[n] for n in _THRESHOLDS if n in payload}, takes=_THRESHOLDS)
+        config = GateConfig.from_dict(thresholds)
+        gate = config.evaluate(**counts, contaminated=bool(payload.get("contaminated")))
         # The donor certifier's contract: the certifier's job is to reach a
         # verdict, and NOT_CERTIFIED (or VOID) is a verdict reached
         # successfully. The tier itself is the loud part.
-        return _envelope("ok", {"gate": gate.to_dict(), "config": config.to_dict()})
+        return _envelope("ok", {"gate": gate.to_dict(), "config": config.to_dict(), "thresholds_not_given": sorted(set(_THRESHOLDS) - set(thresholds))})
 
     # -- independence -----------------------------------------------------
     def _independence(self, payload):

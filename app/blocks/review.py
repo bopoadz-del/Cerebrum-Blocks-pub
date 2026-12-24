@@ -4,6 +4,8 @@ Community-driven quality assurance with moderation,
 verified purchases, and aggregate ratings.
 """
 
+from app.core.kept import place
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
 from datetime import datetime
@@ -16,6 +18,11 @@ class ReviewBlock(UniversalBlock):
     Ratings, reviews, and quality assurance for Block Store.
     Community-driven block vetting.
     """
+    description = (
+        "Ratings and reviews with moderation, kept in one file under DATA_DIR. A review needs a purchase on the billing block's ledger unless the product sets "
+        "require_verified to false. Who is asking (user_id), whether they are an admin (is_admin) and the settings are the product's to say, beside the input: "
+        "an is_admin or a setting that stands only in the request is refused. The spam check looks for fixed patterns and only holds a review back for a person."
+    )
     name = "review"
     version = "1.0.0"
     requires = ["database", "auth", "team", "billing"]
@@ -30,11 +37,17 @@ class ReviewBlock(UniversalBlock):
         "auto_moderate": True,
         "flag_threshold": 3  # Flags before manual review
     }
+    #: Settings the product may give for one call, beside the input.
+    call_config_keys = tuple(default_config)
+    keeps = ("reviews", "ratings", "user_reviews", "flags", "verified_purchases")
+    ACTIONS = ("submit_review", "get_rating", "get_reviews", "flag_review", "verify_purchase", "moderate",
+               "update_review", "delete_review", "get_user_reviews", "get_pending_moderation")
+    ADMIN_ACTIONS = ("moderate", "get_pending_moderation")
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'Review item id and metadata', 'multiline': True},
         'output': {'type': 'json', 'fields': [{'name': 'result', 'type': 'json', 'label': 'Result'}]},
-        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['approve', 'reject', 'hide'], 'default': 'approve'}],
+        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': list(ACTIONS)}],
         'quick_actions': [],
     }
     
@@ -60,16 +73,17 @@ class ReviewBlock(UniversalBlock):
         print(f"   Min reviews for public: {self.config['min_reviews_for_public']}")
         print(f"   Auto-moderate: {self.config['auto_moderate']}")
         
-        # No database tables exist for reviews: they live in this process's
-        # memory and are lost on restart. Stated in health(), never implied.
-        self.persistent = False
-
         self.initialized = True
         return True
         
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute review actions"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        beside = params or {}
+        data = one_call(input_data, beside)
+        for name in ("is_admin", *self.call_config_keys):
+            if name in data and beside.get(name) is None:
+                return {"error": f"{name} is said only in the input; it is the product's to say, beside it"}
+        action = data.get("action")
         
         actions = {
             "submit_review": self._submit_review,
@@ -84,8 +98,10 @@ class ReviewBlock(UniversalBlock):
             "get_pending_moderation": self._get_pending_moderation
         }
         
+        if action in self.ADMIN_ACTIONS and data.get("is_admin") is not True:
+            return {"error": f"{action} is for an admin: the product says is_admin beside the input"}
         if action in actions:
-            return await actions[action](input_data)
+            return await actions[action](data)
             
         return {"error": f"Unknown action: {action}", "available": list(actions.keys())}
         
@@ -100,11 +116,9 @@ class ReviewBlock(UniversalBlock):
         if not block_id or not user_id or rating is None:
             return {"error": "block_id, user_id, and rating required"}
             
-        if not (1 <= rating <= 5):
-            return {"error": "Rating must be 1-5"}
-            
-        if len(review_text) > self.config["max_review_length"]:
-            return {"error": f"Review too long (max {self.config['max_review_length']} chars)"}
+        wrong = self._unfit(rating, review_text)
+        if wrong:
+            return {"error": wrong}
             
         # Check for existing review
         existing = self._get_user_review_for_block(user_id, block_id)
@@ -155,8 +169,6 @@ class ReviewBlock(UniversalBlock):
         
         # Update aggregate rating
         await self._update_aggregate_rating(block_id)
-        
-        print(f"   ✓ Review submitted: {review_id[:8]}... (rating: {rating})")
         
         return {
             "submitted": True,
@@ -221,11 +233,11 @@ class ReviewBlock(UniversalBlock):
                 reverse=True
             )
             
-        paginated = reviews[offset:offset + limit]
-        
-        # Sanitize user IDs (show partial only)
-        for r in paginated:
-            r["user_display"] = self._anonymize_user(r["user_id"])
+        # A reader sees no user id, only a name made from it.
+        paginated = [
+            {**{k: v for k, v in r.items() if k != "user_id"}, "user_display": self._anonymize_user(r["user_id"])}
+            for r in reviews[offset:offset + limit]
+        ]
             
         return {
             "block_id": block_id,
@@ -270,7 +282,7 @@ class ReviewBlock(UniversalBlock):
         # Auto-hide if threshold reached
         if len(self.flags[review_id]) >= self.config["flag_threshold"]:
             review["status"] = "under_review"
-            print(f"   ⚠️ Review {review_id[:8]}... auto-flagged for moderation")
+            await self._update_aggregate_rating(review["block_id"])
             
         return {
             "flagged": True,
@@ -290,7 +302,7 @@ class ReviewBlock(UniversalBlock):
         if not user_id or not block_id:
             return {"verified": False, "error": "user_id and block_id required"}
 
-        billing = self.get_dep("billing")
+        billing = self.resolve_block("billing")
         if billing is None:
             return {
                 "verified": False,
@@ -299,11 +311,11 @@ class ReviewBlock(UniversalBlock):
                 "error": "billing block not wired — cannot verify purchase",
             }
 
-        check = await billing.process(
+        check = (await billing.execute(
             {"api_key": user_id, "block_id": block_id},
-            params={"action": "check_purchase"},
-        )
-        if not (check or {}).get("purchased"):
+            {"action": "check_purchase"},
+        )).get("result")
+        if not isinstance(check, dict) or not check.get("purchased"):
             return {
                 "verified": False,
                 "user_id": user_id,
@@ -369,6 +381,10 @@ class ReviewBlock(UniversalBlock):
         if review["user_id"] != user_id:
             return {"error": "Can only update your own reviews"}
             
+        wrong = self._unfit(rating, review_text)
+        if wrong:
+            return {"error": wrong}
+
         # Update fields
         if rating is not None:
             review["rating"] = rating
@@ -413,8 +429,9 @@ class ReviewBlock(UniversalBlock):
         ]
         
         # Remove from user reviews
-        self.user_reviews[user_id] = [
-            rid for rid in self.user_reviews.get(user_id, [])
+        owner = review["user_id"]  # an admin may be the one who deletes
+        self.user_reviews[owner] = [
+            rid for rid in self.user_reviews.get(owner, [])
             if rid != review_id
         ]
         
@@ -462,6 +479,15 @@ class ReviewBlock(UniversalBlock):
         }
         
     # Helper methods
+    def _unfit(self, rating: Any, review_text: Any) -> Optional[str]:
+        if rating is not None and (isinstance(rating, bool) or not isinstance(rating, (int, float)) or rating not in (1, 2, 3, 4, 5)):
+            return "Rating must be 1-5"
+        if review_text is not None and not isinstance(review_text, str):
+            return "review_text must be text"
+        if review_text and len(review_text) > self.config["max_review_length"]:
+            return f"Review too long (max {self.config['max_review_length']} chars)"
+        return None
+
     def _check_spam(self, text: str) -> tuple:
         """Check if review contains spam"""
         if not text:
@@ -540,11 +566,11 @@ class ReviewBlock(UniversalBlock):
         h = {"name": self.name, "version": self.version}
         h["total_reviews"] = sum(len(r) for r in self.reviews.values())
         h["blocks_reviewed"] = len(self.reviews)
-        persistent = getattr(self, "persistent", False)
+        persistent = place(self) is not None
         h["persistent"] = persistent
         h["storage"] = (
-            "database" if persistent
-            else "in-memory: reviews are not saved to a database and are lost on restart"
+            "file" if persistent
+            else "in-memory: reviews are lost on restart; set DATA_DIR"
         )
         h["verified_purchases"] = len(self.verified_purchases)
         h["pending_moderation"] = sum(
