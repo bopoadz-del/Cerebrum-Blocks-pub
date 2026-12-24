@@ -11,7 +11,7 @@ Two ways to use this:
 """
 
 import logging
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
 from app.core.universal_base import UniversalBlock
 
@@ -35,35 +35,54 @@ class MCPAdapterBlock(UniversalBlock):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
+        if input_data is not None and not isinstance(input_data, dict):
+            return {"status": "error", "error": f"input must be an object with an action (got {type(input_data).__name__})"}
         action = params.get("action")
         if not action and isinstance(input_data, dict):
             action = input_data.get("action")
         action = action or "list_tools"
 
         if action == "list_tools":
-            return {"status": "success", "tools": self._build_tool_catalog()}
+            tools, not_loaded = self._catalog()
+            if not tools:
+                return {"status": "error", "error": f"none of the {len(not_loaded)} registered blocks could be loaded here: there is no tool to list", "not_loaded": not_loaded}
+            return {"status": "success", "tools": tools, "count": len(tools), "not_loaded": not_loaded}
 
         if action == "describe":
             tool = params.get("tool") or (input_data or {}).get("tool")
-            cat = {t["name"]: t for t in self._build_tool_catalog()}
-            entry = cat.get(tool)
+            tools, not_loaded = self._catalog()
+            entry = {t["name"]: t for t in tools}.get(tool)
+            if isinstance(tool, str) and tool in not_loaded:
+                return {"status": "error", "error": f"{tool} is registered and could not be loaded here: {not_loaded[tool]}"}
             if not entry:
                 return {"status": "error", "error": f"Unknown tool: {tool}"}
             return {"status": "success", "tool": entry}
 
         return {"status": "error", "error": f"Unknown action: {action}"}
 
+    @classmethod
+    def _build_tool_catalog(cls) -> list:
+        """The tools alone, without those that could not be loaded."""
+        return cls._catalog()[0]
+
     @staticmethod
-    def _build_tool_catalog() -> list:
+    def _catalog() -> Tuple[list, Dict[str, str]]:
         """Synthesize an MCP-style tool description from every registered block.
 
-        We deliberately import lazily to avoid circular imports at module load.
+        The second part names each block that could not be loaded, and why: the
+        registry's own ``items()`` passes over those without a word. We deliberately import lazily to avoid circular imports at module load.
         """
         from app.blocks import BLOCK_REGISTRY  # noqa: WPS433
 
         tools = []
-        for name, block_class in BLOCK_REGISTRY.items():
+        not_loaded: Dict[str, str] = {}
+        for name in list(BLOCK_REGISTRY.keys()):
             if name == "mcp_adapter":  # don't expose ourselves
+                continue
+            try:
+                block_class = BLOCK_REGISTRY[name]
+            except Exception as exc:  # noqa: BLE001 - one block that does not load hides no other
+                not_loaded[name] = f"{type(exc).__name__}: {exc}"[:200]
                 continue
             description = getattr(block_class, "description", "") or f"Block: {name}"
             ui = getattr(block_class, "ui_schema", {}) or {}
@@ -98,4 +117,4 @@ class MCPAdapterBlock(UniversalBlock):
                 "inputSchema": {"type": "object", "properties": properties},
                 "ui_hint": ui,
             })
-        return tools
+        return tools, not_loaded

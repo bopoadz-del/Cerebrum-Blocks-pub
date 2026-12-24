@@ -115,6 +115,17 @@ class Track(BaseModel):
             raise ValueError(f"{n} weeks listed, length_weeks={self.length_weeks}")
         return self
 
+    def at(self, week_no: int) -> tuple[Term, Week]:
+        """The term and the week that stand at program week ``week_no``, counted from 1 through terms of any length."""
+        if isinstance(week_no, bool) or not isinstance(week_no, int) or not 1 <= week_no <= self.length_weeks:
+            raise ValueError(f"week {week_no!r} is not one of the program: it has weeks 1 to {self.length_weeks}")
+        left = week_no
+        for term in self.terms:
+            if left <= len(term.weeks):
+                return term, term.weeks[left - 1]
+            left -= len(term.weeks)
+        raise ValueError(f"week {week_no} stands in no term")
+
 
 def load_track(path: Path) -> Track:
     """Load one track.v1 document.

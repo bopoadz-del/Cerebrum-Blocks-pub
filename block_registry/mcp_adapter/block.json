@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Exposes every registered Cerebrum block as MCP-style tool descriptions to MCP-aware agents. Read-only catalog: list_tools and describe only \u2014 it never executes a block on behalf of a client.",
+  "description": "Exposes every registered Cerebrum block as MCP-style tool descriptions to MCP-aware agents. A block that cannot be loaded where it runs is named with the reason (not_loaded); where none can, the call is an error, so its use is beside the Store's blocks. Read-only catalog: list_tools and describe only \u2014 it never executes a block on behalf of a client.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "130882c0c6382faacfabf3fdcc808485befea97aeae0905de223ec8f2c69a7cb",
