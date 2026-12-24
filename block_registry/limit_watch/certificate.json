@@ -1,0 +1,60 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "cccd27160ddd3b0a29e2b0ac9fdc570e551e08649f28c80326e9f475d8b667e3",
+  "files": [
+    "app/blocks/limit_watch.py",
+    "app/blocks/notification.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/metric_utils.py",
+    "app/core/one_call.py",
+    "app/core/product_says.py",
+    "app/core/said.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "app/core/url_guard.py",
+    "block_registry/limit_watch/block.py",
+    "block_registry/notification/block.py"
+  ],
+  "graded_at": "2026-12-24T11:49:14Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "limit_watch",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A receiver that takes the message but answers too late gets it more than once: three times in the first check and again at the next one, because the limit waits again. Every copy carries the same alarm_id, so a receiver can tell a repeat.",
+    "When an address has moved, the message is not sent on to the new one. The limit waits, the answer gives the HTTP code, and every later check tries the old address again until somebody changes it.",
+    "An e-mail address with a line break in it is accepted when the limit is saved. At the check nothing is sent, and the limit stays 'unsure' until somebody settles it.",
+    "The new whatsapp channel of notification cannot be chosen here.",
+    "The block has no clock and fetches no figures: the program must start every check and bring the readings. Units are not converted.",
+    "Without DATA_DIR or store_path the limits live in memory only, and the answer says so."
+  ],
+  "needs_account": [
+    "SendGrid, for the email channel (or a mail server instead)",
+    "Slack, for the slack channel",
+    "a mail server, for the smtp channel",
+    "a web address that takes the message, for the webhook channel"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "a real SendGrid account and a real Slack address",
+      "the email and slack channels; webhook and smtp were tried with local receivers",
+      "a person's own web address on the real internet",
+      "PostgreSQL: the block keeps its limits in a SQLite file only"
+    ],
+    "passed": 51,
+    "ran": 51
+  },
+  "verdict": "pass_with_limits"
+}

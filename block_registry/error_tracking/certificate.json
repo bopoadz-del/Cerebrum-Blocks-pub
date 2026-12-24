@@ -1,0 +1,57 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "cb1345496b74bf3523ed829ef225f1175a5b946cd59ce7625f1dce72d25400ba",
+  "files": [
+    "app/blocks/error_tracking.py",
+    "app/blocks/notification.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/metric_utils.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "app/core/url_guard.py",
+    "block_registry/error_tracking/block.py",
+    "block_registry/notification/block.py"
+  ],
+  "graded_at": "2026-12-24T11:49:13Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "error_tracking",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "In a text, a secret that stands as a list or as bytes stays in the record, although its name is there: password=['abc'] becomes password=(left out)'abc']. A web form printed into an error message looks like this. The same holds for the value of an inner object, for password => abc, and for a value with a space in it, of which only the first word is left out. In fields of the context these are left out properly.",
+    "Names it does not know as secret are kept: pin, pw, otp, iban, and a card number without a name. A secret put into request_id, user_id, method, exc_type or exc_code is kept as it came.",
+    "An ordinary figure with a secret-like name is left out too, such as prompt_tokens or tokens_used; the record shows '(left out)'.",
+    "A web framework's own HTTPException (a 404, for example) is answered as 500 unless the product lists it in known_errors.",
+    "An error is refused, and so not recorded, when its context holds a number that is none (NaN) or when the error cannot give its own words. The refusal of a NaN names the field.",
+    "The last 10,000 events of all customers together are kept, so a busy customer pushes out the events of the others. The count of each issue goes on.",
+    "Without DATA_DIR or store_path the records live in memory only, and the answer says so."
+  ],
+  "needs_account": [
+    "only for alerts: the account or address of the notification channel the product chooses"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "errors of a real PostgreSQL driver and of Prisma or Zod: only their codes and names are known to the block; one PostgreSQL code (23505) was tried as text",
+      "an alert by mail, Slack or WhatsApp: only the webhook channel was tried",
+      "running inside the Store's server, where an unsigned notification block is left out",
+      "PostgreSQL as its store: it keeps its records in a SQLite file only"
+    ],
+    "passed": 76,
+    "ran": 76
+  },
+  "verdict": "pass_with_limits"
+}
