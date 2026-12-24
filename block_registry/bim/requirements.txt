@@ -1,2 +1,2 @@
 # Reading an IFC model and its shapes. The drawing_qto block has its own list, needed when PDF drawings are read (process_pdf).
-ifcopenshell>=0.8.5,<0.10
+ifcopenshell>=0.9.0,<0.10

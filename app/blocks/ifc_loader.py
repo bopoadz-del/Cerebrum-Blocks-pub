@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -88,6 +89,23 @@ class Element:
         return self.system in ("drainage_storm", "drainage_foul")
 
 
+class IncompleteModel(ValueError):
+    """The file is no whole IFC model. Judged all the same, what it has lost would read as free of clashes."""
+
+
+def require_whole(path: str | Path) -> None:
+    """Refuse a file that is no IFC model, or one that is cut short, before the library opens it.
+
+    Some versions of ifcopenshell end the whole process on a cut file (a segmentation fault, which no ``except`` holds);
+    the others read the elements that are left and say nothing of the rest."""
+    with open(path, "rb") as fh:
+        if b"ISO-10303-21" not in fh.read(4096):
+            raise IncompleteModel("The file could not be read as an IFC model: it does not begin as one.")
+        fh.seek(max(0, os.path.getsize(path) - 4096))
+        if b"END-ISO-10303-21" not in fh.read():  # every STEP file ends with this mark
+            raise IncompleteModel("The model is cut short: its end is missing, so elements of it are missing too. Export or copy it again.")
+
+
 def model_sha256(path: str | Path) -> str:
     """Content hash of the model. Used as the mesh-cache key and, separately,
     as the proof that a full run left the original file untouched."""
@@ -133,7 +151,10 @@ def load_elements(
 ) -> Iterator[Element]:
     """Yield meshed elements. Elements that will not mesh are logged and
     skipped -- and the caller must surface that count, because an element the
-    parser could not read is not an element that was found clean."""
+    parser could not read is not an element that was found clean.
+
+    A file that is not a whole model raises :class:`IncompleteModel`."""
+    require_whole(ifc_path)
     import ifcopenshell
     import ifcopenshell.geom as geom
     import numpy as np
