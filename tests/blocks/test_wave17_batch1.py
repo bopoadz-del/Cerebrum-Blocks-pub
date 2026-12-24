@@ -1,9 +1,7 @@
-"""Wave 1.7 batch-1 regression tests.
-
-commission engine resolution.
-"""
+"""Hospital records as they are sent (camelCase), and commissions in several currencies."""
 
 from app.blocks.agency_commission_engine import AgencyCommissionEngineBlock
+from app.core.connector_events import Observation, Patient
 
 
 def test_fhir_camelcase_payloads_validate():
