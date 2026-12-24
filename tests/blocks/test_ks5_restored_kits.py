@@ -25,7 +25,7 @@ RULES = {
         ("rating belongs to a tested assembly",),
         ("current flow test for this building",),
         ("Do not carry the answer to another building",),
-        ("0.02 to 1.5 gpm/ft2", "not a design li"),
+        ("0.02 to 1.5 gpm/ft2", "not a design limit"),
         ("above 4 hours", "not a limit"),
     ],
     "offshore_marine": [
