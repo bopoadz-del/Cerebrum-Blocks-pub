@@ -227,3 +227,23 @@ def test_a_sum_in_two_currencies_with_a_stroke_keeps_both(block, text):
 
     facts = asyncio.run(get_block(block)().process({"text": text}, {}))["facts"]
     assert [(f["value"], f["currency"]) for f in facts] == [(5000, "USD"), (18750, "SAR")]
+
+
+@pytest.mark.parametrize("block", ["spec_analyzer", "construction_v2"])
+@pytest.mark.parametrize(("text", "figures", "codes"), [
+    ("The bond is 1.5 million USD net/5.625 million SAR net.", [(1500000, "USD"), (5625000, "SAR")], []),
+    ("Fee 5,000 USD (net) /18,750 SAR.", [(5000, "USD"), (18750, "SAR")], []),
+    ("Clear cover 50 mm max/25 mm min.", [(50, "mm"), (25, "mm")], []),
+    ("Range +50 \u00b0C /-10 \u00b0C.", [(50, "\u00b0C"), (-10, "\u00b0C")], []),
+    ("Range 50 \u00b0C max/-10 \u00b0C min.", [(50, "\u00b0C"), (-10, "\u00b0C")], []),
+    ("See A/101 and INV/2024 USD 500.", [(500, "USD")], ["A/101", "INV/2024"]),
+    ("Drawing A/101 no changes.", [], ["A/101"]),
+])
+def test_a_figure_behind_a_stroke_is_read_by_its_own_unit_and_a_code_stays_a_code(block, text, figures, codes):
+    import asyncio
+
+    from app.blocks import get_block
+
+    facts = asyncio.run(get_block(block)().process({"text": text}, {}))["facts"]
+    assert [(f["value"], f["currency"] or f["unit"]) for f in facts if f["kind"] != "code"] == figures
+    assert [f["raw"] for f in facts if f["kind"] == "code"] == codes

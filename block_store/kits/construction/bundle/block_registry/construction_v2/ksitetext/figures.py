@@ -105,6 +105,25 @@ class _Sentence:
         after = _COIN_AFTER.match(self.text, end)
         return after if after and self.held.free(end, after.end("c")) else None
 
+    def stands_alone(self, written: str, stroke: int, end: int) -> bool:
+        """Whether the figure behind a stroke has a currency or unit of its own ("5,000 USD net/18,750 SAR net", "50 mm
+        max/25 mm min"), and so is no part of a code ("A/101", "INV/2024"). Behind capitals or a digit more is asked."""
+        text = self.text
+        ahead = re.search(r"\S*$", text[max(0, stroke - 40):stroke]).group(0)
+        code = any(c.isdigit() for c in ahead) or (ahead.isupper() and any(c.isalpha() for c in ahead))
+        factor, behind = times_behind(text, end)
+        if factor == 1:
+            short = short_times(text, end, True)
+            known = self.coin_after(short.end()) if short else None
+            if known and not known.group("next"):
+                return True
+        coin = self.coin_after(behind)
+        if coin and not coin.group("next"):
+            return not code or factor > 1 or not written.isdigit()
+        m = _UNIT_AFTER.match(text, behind)
+        unit = unit_of(m.group("unit")) if m and not any(c in "\r\n\f" for c in m.group("tie")) else None
+        return bool(unit) and unit[0] != "count" and (not code or len(m.group("unit")) > 1)
+
     # ── one figure ───────────────────────────────────────────────────────────
 
     def figure(self, m: re.Match[str]) -> int:
@@ -118,7 +137,7 @@ class _Sentence:
             coin = None  # the 3 of "USD per m3"
         # "USD 45-90M": the currency of the one end is the other's too
         shared = bool(self.figures and self.figures[-1]["currency"] and start - last <= 14 and _JOINING.fullmatch(text[last:start]))
-        if (before.isalpha() and before not in "\u00d8\u00f8\u03a6\u03c6" and not coin and not (before in "xX" and last == start - 1)) or before == "_" or (before == "/" and (last < 0 or bool(text[last:start - 1].strip()))) \
+        if (before.isalpha() and before not in "\u00d8\u00f8\u03a6\u03c6" and not coin and not (before in "xX" and last == start - 1)) or before == "_" or (before == "/" and (last < 0 or bool(text[last:start - 1].strip())) and not self.stands_alone(written, start - 1, end)) \
                 or (before == "." and text[start - 2:start - 1].isdigit()):
             return end  # "A101", "A/101": a code; the 50 of "40 mm/50 mm" is a figure
         if before and before in "-\u2212\u2013\u2014+":
@@ -127,8 +146,9 @@ class _Sentence:
                 pm = True
             elif last == start - 1 or (last >= 0 and not text[last:start - 1].strip()):
                 pass  # the other end of a range
-            elif behind == "/" and last == start - 2 and (self.figures[-1]["unit"] or self.figures[-1]["currency"] or text[self.figures[-1]["at"][0]] == "+"):
-                sign = before != "+"  # "+5 mm/-3 mm"
+            elif behind == "/" and ((last >= 0 and not text[last:start - 2].strip() and (self.figures[-1]["unit"] or self.figures[-1]["currency"] or text[self.figures[-1]["at"][0]] == "+"))
+                                    or self.stands_alone(written, start - 2, end)):
+                sign = before != "+"  # "+5 mm/-3 mm", "+50 \u00b0C /-10 \u00b0C", "50 \u00b0C max/-10 \u00b0C min"
                 start -= 1
             elif behind.isalnum() or (behind and behind in "-_./)"):
                 return end  # "A-101", "HA-2"
