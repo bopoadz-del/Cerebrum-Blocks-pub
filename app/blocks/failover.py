@@ -59,7 +59,7 @@ class FailoverBlock(UniversalBlock):
             {'name': 'payload', 'type': 'json', 'required': False,
              'label': 'Input passed to whichever block in the chain runs'},
             {'name': 'params', 'type': 'json', 'required': False,
-             'label': 'Params passed to every block in the chain'},
+             'label': 'Said beside the input of every block in the chain; from the request they are fields of the payload'},
             {'name': 'timeout_ms', 'type': 'number', 'required': False,
              'label': 'Per-attempt timeout in milliseconds (default 10000)'},
         ],
@@ -117,6 +117,8 @@ class FailoverBlock(UniversalBlock):
         asked = input_data.get("chain") if isinstance(input_data.get("chain"), list) else []
         if named and any(n not in named for n in (input_data.get("block"), *asked) if n):
             return self._refuse("the blocks to run are named beside the input; the request cannot add another")
+        # What the request calls params is a part of its input: beside a block stands only what the product says there.
+        asked_params = input_data.get("params") or {}
         input_data = one_call(input_data, {k: v for k, v in beside.items() if k != "input"})
         block_name = input_data.get("block")
         if block_name is not None and (not isinstance(block_name, str) or not block_name.strip()):
@@ -146,9 +148,18 @@ class FailoverBlock(UniversalBlock):
             return self._refuse(problem)
 
         payload = input_data.get("payload", {})
-        step_params = input_data.get("params") or {}
-        if not isinstance(step_params, dict):
+        step_params = beside.get("params") or {}
+        if not isinstance(step_params, dict) or not isinstance(asked_params, dict):
             return self._refuse("params must be an object")
+        inside = {name: value for name, value in asked_params.items() if name not in step_params}
+        if inside:
+            if not isinstance(payload, dict) and payload is not None:
+                return self._refuse("params from the request go into the payload, and the payload is no object")
+            payload = payload or {}
+            twice = next((name for name, value in inside.items() if name in payload and payload[name] != value), None)
+            if twice is not None:
+                return self._refuse(f"{str(twice)[:60]} is said in the payload and differently in params")
+            payload = {**payload, **inside}
         owner = block_name.strip() if block_name else chain[0]
         registered = self.chains.get(owner, {})
         timeout_ms = input_data.get("timeout_ms", registered.get("timeout_ms", self.DEFAULT_TIMEOUT_MS))
