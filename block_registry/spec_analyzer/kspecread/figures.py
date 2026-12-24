@@ -314,9 +314,11 @@ class _Sentence:
         return len(unit) > 1 and bool(_CAN_BE_UNDER.fullmatch(per.group("u")) or re.fullmatch(r"[A-Z]{1,3}\d+", per.group("u")))
 
     def sum_at(self, at: int) -> bool:
-        """Whether a sum begins at ``at``: "SAR 3,750,000", "US dollars 5", "one million riyals"; "hundred bricks" is none."""
+        """Whether a sum begins at ``at``: "SAR 3,750,000", "US dollars 5", "one million riyals", or a figure in words: "four
+        feet". The hundred of "SAR 40/hundred bricks" is none."""
         if at in self.word_starts:
-            return bool(_COIN_AFTER.match(self.text, self.words[self.word_starts[at]][1]))
+            _start, end, value = self.words[self.word_starts[at]]
+            return bool(_COIN_AFTER.match(self.text, end)) or (value is not None and _TAIL.match(self.text, at).group(0).lower() not in WORD_TIMES)
         figure = _FIGURE.search(self.text, at, at + 40)
         starts = [figure.start()] if figure else []
         starts += [start for start in range(at, at + 40) if start in self.word_starts][:1]

@@ -63,6 +63,7 @@ def test_what_is_written_as_a_per_stays_one(text, facts):
     ("Strength 25 N/mm2/3600 psi", [(25, "MPa", None), (3600, "psi", None)]), ("Supply 230 V/50 Hz", [(230, "V", None), (50, "Hz", None)]),
     ("Tolerance +5 mm/-3 mm", [(5, "mm", None), (-3, "mm", None)]), ("Between 28 days/7 days", [(28, "day", None), (7, "day", None)]),
     ("Pipe 100 mm/DN100", [(100, "mm", None), ("DN100", None, None)]), ("Bars 16 mm / T16", [(16, "mm", None), ("T16", None, None)]),
+    ("Boards six foot/four foot", [(6, "ft", None), (4, "ft", None)]), ("Fee SAR 500 per two days", [(500, "SAR", "two days"), (2, "day", None)]),
     ("At 5 m/s2a", [(5, None, None), ("m/s2a", None, None)]), ("Codes A/101 and 12/-3", [("A/101", None, None), (12, None, None), ("3", None, None)]),
 ])
 def test_a_figure_behind_a_stroke_is_a_figure_and_the_first_keeps_its_unit(text, facts):
