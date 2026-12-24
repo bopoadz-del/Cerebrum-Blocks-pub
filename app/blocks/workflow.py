@@ -128,7 +128,8 @@ class WorkflowBlock(TypedBlock):
         ],
     }
 
-    _PLACEHOLDER = re.compile(r"\{\{\s*([\w.\[\]-]+)\s*\}\}")
+    # Whatever stands in double braces is a reference: one that cannot be read does not resolve, and is refused as such.
+    _PLACEHOLDER = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 
     async def execute(self, input_data: Any, params: Dict = None) -> Dict:
         """The shared base stands around the call; the book is opened inside it (see _Book)."""
@@ -443,6 +444,7 @@ class WorkflowBlock(TypedBlock):
         known_as = self._plain({k: v for k, v in definition.items() if k != "action"})
         next_at = time.time()  # the first run is due at once
         async with kept(self._book) as in_a_file:
+            before = self._book.schedules.get(pipeline_id)
             self._book.pipelines[pipeline_id] = known_as
             self._book.schedules[pipeline_id] = {"definition": known_as, "every": every, "next_at": next_at}
 
@@ -456,6 +458,7 @@ class WorkflowBlock(TypedBlock):
             "cron": cron,
             "interval_seconds": interval,
             "next_run_at": datetime.fromtimestamp(next_at, timezone.utc).isoformat(),
+            **({"replaced": {"steps": [self._step_block(s) for s in before["definition"].get("steps") or []], "every_seconds": before["every"]}} if before else {}),
             "note": "it runs by itself only while this program stays alive; otherwise when run_due is called",
         }, in_a_file)
 
@@ -588,6 +591,8 @@ class WorkflowBlock(TypedBlock):
         """Resolve a dotted path like steps.design.result.text (list indexes
         as .0 or [0])."""
         current: Any = context
+        if not path.strip(".[]"):
+            raise KeyError(f"'{{{{{path}}}}}' names nothing")
         for part in re.split(r"\.|\[|\]", path):
             if part == "":
                 continue
