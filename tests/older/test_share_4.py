@@ -668,3 +668,50 @@ def test_a_model_that_did_not_answer_is_no_empty_finding(the_model, monkeypatch,
     if what == "no key":
         monkeypatch.delenv("KIMI_API_KEY")
     refuses(says, "llm_enhancer", input={"text": "" if what == "no text" else "t"}, action="enhance_rfis")
+
+
+# ---- figures of a document -------------------------------------------------------------------------------------------
+
+def of(answer, kind):
+    return [(e["value"], e.get("currency") or e.get("unit")) for e in answer["entities"][kind]]
+
+
+def test_a_rent_and_a_deposit_keep_currency_and_time():
+    text = ("Lease. Rent: $5,000 a month. The rent was $5,000 a year. Base rent AED 60,000 per annum; EUR 900 monthly.\n"
+            "Security deposit: AED 10,000. A second security deposit of $10,000 and a bond of 7,500. Lease term: 24 months")
+    answer = run("real_estate_v2", input=text)
+    assert of(answer, "rent_amounts") == [("$5,000 a month", "USD"), ("$5,000 a year", "USD"), ("AED 60,000 per annum", "AED"), ("EUR 900 monthly", "EUR")]
+    assert of(answer, "security_deposits") == [("AED 10,000", "AED"), ("$10,000", "USD"), ("7,500", "not stated")]
+    assert [t["value"] for t in answer["entities"]["lease_terms"]] == ["24 months"]
+
+
+def test_a_price_and_a_quantity_keep_currency_and_unit():
+    text = "PO. USD 25.00 each, EUR 25.00 each. Unit price: SAR 30. 1,200 units, 120 pallets and 120 units."
+    answer = run("retail_v2", input=text)
+    assert of(answer, "prices") == [("USD 25.00 each", "USD"), ("EUR 25.00 each", "EUR"), ("SAR 30", "SAR")]
+    assert of(answer, "quantities") == [("1,200 units", "units"), ("120 pallets", "pallets"), ("120 units", "units")]
+
+
+def test_two_currencies_are_not_divided_by_each_other():
+    text = "Net sales: AED 1,000,000\nCost of goods sold: USD 400,000\nAverage inventory: AED 100,000\nOrders: 500"
+    metrics = run("retail_v2", input=text)["metrics"]
+    assert metrics["inventory_turnover"]["value"] is None and "more than one currency" in metrics["inventory_turnover"]["error"]
+    assert metrics["aov"]["value"] == 2000 and metrics["aov"]["currency"] == "AED"
+
+
+@pytest.mark.parametrize("block,kind,line", [
+    ("real_estate_v2", "rent_amounts", "Rent: ${n},000 per month."), ("real_estate_v2", "security_deposits", "Security deposit: AED {n},000."),
+    ("retail_v2", "skus", "SKU: ABC-10{n}."), ("retail_v2", "quantities", "{n} pallets."),
+])
+def test_none_of_a_long_list_is_left_out(block, kind, line):
+    answer = run(block, input="\n".join(line.format(n=n) for n in range(100, 180)))
+    assert len(answer["entities"][kind]) == 80
+
+
+@pytest.mark.parametrize("block", ["real_estate_v2", "retail_v2"])
+def test_one_callers_rules_are_not_the_next_ones(block):
+    rules = [{"id": "secret", "type": "keyword", "pattern": "falcon"}]
+    assert [h["rule_id"] for h in run(block, input="the falcon deal", custom_rules=rules)["custom_rule_hits"]] == ["secret"]
+    assert run(block, input="the falcon deal")["custom_rule_hits"] == []
+    assert run(block, text="the falcon deal")["custom_rule_hits"] == []
+    refuses("No text", block, input="")

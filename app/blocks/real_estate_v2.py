@@ -18,6 +18,8 @@ from app.core.real_estate_types import RiskScore
 
 from app.core.real_estate_knowledge import RealEstateKnowledge, COMPLIANCE_KEYWORDS
 from app.core.http_errors import error_kind
+from app.core.labelled_amounts import amounts
+from app.core.stated_amounts import every_one
 
 _rk = RealEstateKnowledge()
 
@@ -32,7 +34,9 @@ class RealEstateBlockV2(DomainBlockV2):
 
     name = "real_estate_v2"
     version = "2.0"
-    description = "RealEstate document analysis with typed input/output"
+    description = ("Reads addresses, parties, rents, deposits and terms out of a property document: each figure as stated, with its currency "
+                   "or unit, and none left out. Its flags and scores count fixed words; what a sentence means is for the product's model")
+    one_call = True
     layer = 3
     tags = ["domain", "real_estate", "v2"]
     requires = []
@@ -82,13 +86,13 @@ class RealEstateBlockV2(DomainBlockV2):
         """Main entry point - analyze real_estate document text."""
         params = params or {}
 
-        text = self._extract_text(input_data)
+        text = self._extract_text(input_data) or self._extract_text(params)
         if not text:
             return self._empty_analysis("No text provided")
 
         custom_rules = params.get("custom_rules") or params.get("rules")
-        if custom_rules:
-            _rk.set_custom_rules(custom_rules)
+        # this call's rules: the next caller has none of them
+        params = {**params, "custom_rules": custom_rules or []}
 
         document_type = params.get("document_type") or params.get("analysis_type") or self._detect_document_type(text)
 
@@ -241,7 +245,7 @@ class RealEstateBlockV2(DomainBlockV2):
             "financial_risk": self._score_financial_risk(text),
             "overall_risk": self._compute_overall_risk(text),
         }
-        custom_rule_hits = _rk.check_custom_rules(text)
+        custom_rule_hits = RealEstateKnowledge(params["custom_rules"]).check_custom_rules(text)
 
         return {
             "document_type": "unknown",
@@ -271,6 +275,10 @@ class RealEstateBlockV2(DomainBlockV2):
     # ------------------------------------------------------------------
     # ENTITY EXTRACTION (private)
     # ------------------------------------------------------------------
+
+    def _deduplicate_entities(self, items: List[Dict]) -> List[Dict]:
+        """Each statement once, and all of them."""
+        return every_one(items)
 
     def _extract_property_addresses(self, text: str) -> List[Dict]:
         """Extract property addresses from text."""
@@ -315,23 +323,15 @@ class RealEstateBlockV2(DomainBlockV2):
         return self._deduplicate_entities(found)
 
     def _extract_rent_amounts(self, text: str) -> List[Dict]:
-        """Extract rent amounts from text."""
-        found = []
-        for match in re.finditer(r"(?:\$)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:per month|monthly|annual rent|base rent|/mo)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "rent_amounts",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Rents with their currency and the time they are for."""
+        return amounts(text, "rent_amounts", before=r"(?:monthly|annual|yearly|base|gross|net)?\s*rent(?:al)?",
+                       after=r"monthly|annually|yearly|quarterly|weekly|per annum|p\.a\.|annual rent|base rent|pcm|/\s*(?:mo|yr)",
+                       per=r"months?|mo|years?|yr|annum|weeks?|quarters?|nights?|days?")
 
     def _extract_lease_terms(self, text: str) -> List[Dict]:
         """Extract lease terms from text."""
         found = []
-        for match in re.finditer(r"(\d+)\s*(month|year|months|years)\s*(?:term|lease term|commencement)", text, re.IGNORECASE):
+        for match in re.finditer(r"(\d+\s*-?\s*(?:months?|years?))[\s-]*(?:term|lease term|commencement)|(?:lease term|term of|term)\s*[:\-]?\s*(\d+\s*(?:months?|years?))", text, re.IGNORECASE):
             value = next((g for g in match.groups() if g is not None), None)
             if value:
                 found.append({
@@ -343,18 +343,9 @@ class RealEstateBlockV2(DomainBlockV2):
         return self._deduplicate_entities(found)
 
     def _extract_security_deposits(self, text: str) -> List[Dict]:
-        """Extract security deposits from text."""
-        found = []
-        for match in re.finditer(r"(?:security deposit|bond|bank guarantee)\s*[\-:]?\s*(?:\$)?\s*([\d,]+(?:\.\d{1,2})?)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "security_deposits",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        """Deposits with their currency."""
+        return amounts(text, "security_deposits", before=r"(?:security |refundable |tenancy )?deposit|\bbond|bank guarantee",
+                       after=r"(?:as (?:a )?)?(?:refundable )?(?:security deposit|bank guarantee)")
 
     def _extract_agents(self, text: str) -> List[Dict]:
         """Extract agents from text."""
