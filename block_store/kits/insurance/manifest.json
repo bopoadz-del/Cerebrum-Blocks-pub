@@ -2,15 +2,16 @@
   "learning_engine_enabled": false,
   "id": "insurance",
   "name": "Insurance Distribution & Agency Suite",
-  "version": "2.0.0",
-  "description": "Distribution and agency suite for insurance carriers, MGAs, brokers, and agencies. Keeps insurance_v2 as the Layer-1 document analysis block while adding producer records, hierarchy management, commissions, routing, retention, incentives, HKIA GN16 checks, and distribution analytics.",
+  "version": "3.0.0",
+  "description": "Distribution and agency suite for insurance sellers: producer records, agency hierarchy, commissions, distribution figures. Choosing a channel, reading the signs that an agent may leave, incentives and fair selling are taught by teaching_selling_through_agents; holding a file against a rule by teaching_evidence_against_a_rule; reading a policy by teaching_business_documents.",
   "status": "available",
-  "serves_verticals": ["insurance"],
+  "serves_verticals": [
+    "insurance"
+  ],
   "build_ready": true,
   "author": "bopoadz-del",
   "tags": [
     "domain",
-    "insurance",
     "distribution",
     "agency"
   ],
@@ -24,48 +25,27 @@
     "ocr",
     "chat",
     "image",
-    "insurance_v2",
     "formula_executor_v2",
     "agency_hierarchy",
     "producer_record",
     "agency_commission_engine",
-    "channel_router",
-    "attrition_scorer",
-    "incentive_targeting",
-    "hkia_gn16_rules",
     "distribution_analytics"
   ],
   "prompts": [
     "app/prompts/codegen_system.py"
   ],
-  "data": [
-    "app/data/gn16_ruleset.json",
-    "app/knowledge/hkia_gn16_corpus.json"
-  ],
+  "data": [],
   "playbooks": [
-    "app/playbooks/distribution.json",
     "app/playbooks/compensation.json",
-    "app/playbooks/compliance.json",
     "app/playbooks/analytics.json"
   ],
   "core_modules": [
-    "app/core/insurance_knowledge.py",
-    "app/core/insurance_types.py",
-    "app/core/confidence.py",
-    "app/core/schema_registry.py",
-    "app/core/domain_block_v2.py",
     "app/core/document_facts.py",
-    "app/core/metric_utils.py",
-    "app/core/typed_block.py",
     "app/core/one_call.py",
     "app/core/universal_base.py",
     "app/core/sandbox.py"
   ],
   "artifacts": [
-    {
-      "src": "app/blocks/insurance_v2.py",
-      "dest": "app/blocks/insurance_v2.py"
-    },
     {
       "src": "app/blocks/formula_executor_v2.py",
       "dest": "app/blocks/formula_executor_v2.py"
@@ -83,56 +63,12 @@
       "dest": "app/blocks/agency_commission_engine.py"
     },
     {
-      "src": "app/blocks/channel_router.py",
-      "dest": "app/blocks/channel_router.py"
-    },
-    {
-      "src": "app/blocks/attrition_scorer.py",
-      "dest": "app/blocks/attrition_scorer.py"
-    },
-    {
-      "src": "app/blocks/incentive_targeting.py",
-      "dest": "app/blocks/incentive_targeting.py"
-    },
-    {
-      "src": "app/blocks/hkia_gn16_rules.py",
-      "dest": "app/blocks/hkia_gn16_rules.py"
-    },
-    {
       "src": "app/blocks/distribution_analytics.py",
       "dest": "app/blocks/distribution_analytics.py"
     },
     {
-      "src": "app/core/insurance_knowledge.py",
-      "dest": "app/core/insurance_knowledge.py"
-    },
-    {
-      "src": "app/core/insurance_types.py",
-      "dest": "app/core/insurance_types.py"
-    },
-    {
-      "src": "app/core/confidence.py",
-      "dest": "app/core/confidence.py"
-    },
-    {
-      "src": "app/core/schema_registry.py",
-      "dest": "app/core/schema_registry.py"
-    },
-    {
-      "src": "app/core/domain_block_v2.py",
-      "dest": "app/core/domain_block_v2.py"
-    },
-    {
       "src": "app/core/document_facts.py",
       "dest": "app/core/document_facts.py"
-    },
-    {
-      "src": "app/core/metric_utils.py",
-      "dest": "app/core/metric_utils.py"
-    },
-    {
-      "src": "app/core/typed_block.py",
-      "dest": "app/core/typed_block.py"
     },
     {
       "src": "app/core/universal_base.py",
@@ -151,24 +87,8 @@
       "dest": "app/prompts/codegen_system.py"
     },
     {
-      "src": "app/data/gn16_ruleset.json",
-      "dest": "app/data/gn16_ruleset.json"
-    },
-    {
-      "src": "app/knowledge/hkia_gn16_corpus.json",
-      "dest": "app/knowledge/hkia_gn16_corpus.json"
-    },
-    {
-      "src": "app/playbooks/distribution.json",
-      "dest": "app/playbooks/distribution.json"
-    },
-    {
       "src": "app/playbooks/compensation.json",
       "dest": "app/playbooks/compensation.json"
-    },
-    {
-      "src": "app/playbooks/compliance.json",
-      "dest": "app/playbooks/compliance.json"
     },
     {
       "src": "app/playbooks/analytics.json",

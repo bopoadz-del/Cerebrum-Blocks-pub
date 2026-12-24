@@ -273,17 +273,6 @@ def test_input_fields_are_declared_only_when_the_code_reads_them(tmp_path, monke
     assert [w["name"] for w in derived["ui_schema"]] == [i["name"] for i in derived["inputs"]]
 
 
-
-
-@pytest.mark.parametrize("block_id", V2_DOMAIN)
-def test_v2_manifest_declares_no_schema_field_the_code_never_reads(block_id):
-    """TextContent lists 'source' and 'metadata'; no v2 block reads either
-    from its input, so neither is a declared input. 'text' is."""
-    inputs = {i["name"]: i for i in _manifest(block_id)["inputs"]}
-    assert "source" not in inputs and "metadata" not in inputs
-    assert inputs["text"]["required"] is True
-
-
 def test_optional_schema_fields_follow_the_codes_reads(tmp_path, monkeypatch):
     import importlib.util
     import sys as _sys

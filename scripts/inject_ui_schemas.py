@@ -63,10 +63,6 @@ def _schema() -> dict:
             ["query", "insert", "update", "delete", "create_table", "list_tables"],
             output_fields=[{"name": "rows", "type": "json", "label": "Rows"}],
         ),
-        "discovery": action_ui_schema(
-            ["recommend_for_project", "find_alternative", "search_blocks", "trending", "get_compatible", "index_block", "get_categories", "smart_stack"],
-            placeholder="Project goal, block query, or indexing payload",
-        ),
         "documentation": action_ui_schema(
             ["generate_docs", "extract_signature", "create_playground", "search_docs", "add_example", "get_examples", "render_markdown", "validate_docs"],
         ),

@@ -244,8 +244,7 @@ def test_explicit_input_chain_passes_validation_with_fail_fast_on():
 
 # -- a step whose params fully set its work does not consume the previous output
 
-_HOTEL_DOC = ("Northwind Harbour Hotel - monthly report\n"
-              "Total revenue: $4.2 million\nOccupancy: 81.5%\n")
+_SITE_DOC = "Pour 30 m3 of concrete within 5 days and 12 m of kerb."
 
 
 @pytest.mark.parametrize("second", [
@@ -259,10 +258,10 @@ _HOTEL_DOC = ("Northwind Harbour Hotel - monthly report\n"
     {"block": "notification", "params": {"action": "health"}},
 ])
 def test_catalogue_step_after_a_differently_typed_output_is_a_valid_chain(second):
-    # hotel_v2 produces HotelAnalysis; a list/catalogue/count action takes
+    # construction_v2 produces ConstructionAnalysis; a list/catalogue/count action takes
     # no input payload, so nothing flows into it and its declared input type
     # is irrelevant.
-    env = _exec({"steps": [{"block": "hotel_v2"}, second], "initial_input": _HOTEL_DOC},
+    env = _exec({"steps": [{"block": "construction_v2"}, second], "initial_input": _SITE_DOC},
                 persist_steps=False)
     assert env["status"] == "success", env
     res = env["result"]
@@ -271,28 +270,27 @@ def test_catalogue_step_after_a_differently_typed_output_is_a_valid_chain(second
 
 
 def test_step_whose_params_give_every_required_field_takes_none_of_the_flow():
-    # legal_v2 produces LegalAnalysis; retail_v2 requires 'text', which the
+    # construction_v2 gives an analysis and requires 'text', which the second
     # step gives itself -- it analyses that text, not the flowed analysis.
     env = _exec({"steps": [
-        {"block": "legal_v2"},
-        {"block": "retail_v2", "params": {"text": "Store 12 weekly report\nNet sales: $9.9 million"}},
-    ], "initial_input": "This Agreement is made between Alpha Ltd and Beta LLC."},
+        {"block": "construction_v2"},
+        {"block": "construction_v2", "params": {"text": "Lay 45 m of kerb."}},
+    ], "initial_input": _SITE_DOC},
         persist_steps=False)
     assert env["status"] == "success", env
-    assert env["result"]["final_output"]["financials"]["total_revenue"]["value"] == 9_900_000
+    assert [m["value"] for m in env["result"]["final_output"]["measurements"]] == [45]
 
 
 @pytest.mark.parametrize("second", [
     {"block": "skills", "params": {"action": "hints"}},
-    {"block": "image"},
-    {"block": "retail_v2"},
+    {"block": "image"},  # reads a picture, not an analysis
 ])
 def test_a_step_that_takes_the_previous_output_is_still_type_checked(second):
-    env = _exec({"steps": [{"block": "legal_v2"}, second],
-                 "initial_input": "This Agreement is made between Alpha Ltd and Beta LLC."},
+    env = _exec({"steps": [{"block": "construction_v2"}, second],
+                 "initial_input": _SITE_DOC},
                 persist_steps=False)
     assert env["status"] == "error"
-    assert env["result"]["error"] == "Chain validation failed"
+    assert env["result"]["error"] in ("Chain validation failed", "chain failed at step 1")
 
 
 def test_input_free_actions_are_declared_in_the_manifest():

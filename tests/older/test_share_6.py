@@ -248,26 +248,6 @@ def test_a_request_grants_no_credit_of_its_own():
     refused("loyalty_referrals", "already_used", input=friend, action="referral", currency="USD", referrer_reward=3, referee_reward=1)
 
 
-# -- supply_chain_v2 -----------------------------------------------------------
-
-def test_every_container_is_read_and_rules_stay_with_their_caller():
-    text = "Bill of lading. " + " ".join(f"ABCU{n:07d}" for n in range(80)) + ". No embargo applies to this cargo."
-    rule = [{"id": "mine", "type": "keyword", "pattern": "cargo"}]
-    first = run("supply_chain_v2", input={"text": text, "custom_rules": rule})
-    assert len(first["entities"]["container_numbers"]) == 80 and first["custom_rule_hits"]
-    second = run("supply_chain_v2", input={"text": text})
-    assert second["custom_rule_hits"] == []
-    assert second["compliance_flags"]["sanctions"]["sentences"] == ["No embargo applies to this cargo."] and "detected" not in second["compliance_flags"]["sanctions"]
-
-
-def test_a_landed_cost_keeps_its_currency_and_needs_every_part():
-    parts = {"unit_cost": 10, "freight": 2, "insurance": 1, "duty": 0, "handling": 0}
-    said = run("supply_chain_v2", input={"text": "invoice"}, landed_cost={**parts, "currency": "AED"})["metrics"]["landed_cost"]
-    assert (said["value"], said["currency"]) == (13, "AED")
-    said = run("supply_chain_v2", input={"text": "invoice", "landed_cost": {"unit_cost": 10}})["metrics"]["landed_cost"]
-    assert said["value"] is None and "freight" in said["error"] and said["currency"] is None
-
-
 # -- translate -----------------------------------------------------------------
 
 @pytest.fixture

@@ -54,7 +54,7 @@ INDEPENDENT = "independent"
 SOURCE_KINDS = ("regulator", "spc", "internal_protocol", "contributor_unverified")
 
 # Accepted spellings of a provenance record. "citation" predates this audit
-# (gn16_ruleset.json carries one on all 12 of its rules) and is accepted for
+# (a rule set may carry one on each of its rules) and is accepted for
 # the same reason "waves" is.
 PROVENANCE_KEYS = ("provenance", "source", "citation")
 
@@ -130,11 +130,11 @@ _SOURCE_COLLECTIONS = frozenset({"sources", "references", "citations", "bibliogr
 
 
 def _every_item_cited(data):
-    """gn16_ruleset.json records provenance per rule rather than per file.
+    """A rule set may record provenance per rule rather than per file.
 
     EVERY collection of mappings must be fully cited, not merely one of them.
     An earlier version passed a file if any single collection was cited,
-    which let hkia_gn16_corpus.json through on its 8/8 section_summaries
+    which let a corpus through on its 8/8 section summaries
     while its sources collection was 0/2 -- a document can always be made to
     pass by adding one well-cited list beside the uncited figures.
 

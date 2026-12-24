@@ -178,9 +178,6 @@ INSURANCE = REPO / "block_store" / "kits" / "insurance"
 PARKED_INSURANCE = (
     "commission_formulas.json",
     "hierarchy_model.json",
-    "incentive_playbook.json",
-    "retention_playbook.json",
-    "routing_sops.json",
     "sample_bordereaux.json",
 )
 
@@ -212,18 +209,6 @@ def test_insurance_uncited_files_were_parked_through_intake():
         assert not (INSURANCE / "bundle" / "app" / "data" / name).exists(), (
             f"{name} is still in the shipped bundle"
         )
-
-
-def test_insurance_gn16_ruleset_stays_shipped_on_its_own_citations():
-    """The cited file is not parked. Per-rule HKIA cites already satisfy
-    the composition audit; inventing a second file-level cite is not needed.
-    """
-    ruleset = INSURANCE / "bundle" / "app" / "data" / "gn16_ruleset.json"
-    data = json.loads(ruleset.read_text(encoding="utf-8"))
-    assert all(rule.get("citation") for rule in data["rules"])
-    manifest = json.loads((INSURANCE / "manifest.json").read_text(encoding="utf-8"))
-    assert "app/data/gn16_ruleset.json" in manifest["data"]
-    assert not (INSURANCE / "parked" / "gn16_ruleset.json").exists()
 
 
 def test_insurance_no_longer_ships_uncited_declared_data():

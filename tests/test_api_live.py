@@ -54,7 +54,7 @@ async def test_blocks_list():
                     
                     # Check for domain containers
                     blocks = [b['name'] for b in data.get('blocks', [])]
-                    key_blocks = ['construction', 'medical', 'legal', 'finance', 'security', 'ai_core']
+                    key_blocks = ['construction', 'finance', 'security', 'ai_core']
                     for block in key_blocks:
                         log("blocks", f"has_{block}", block in blocks)
                 else:

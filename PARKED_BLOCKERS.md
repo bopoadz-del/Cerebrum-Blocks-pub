@@ -8,6 +8,5 @@
   not Ed25519-signed).
 - `CEREBRUM_DOMAIN_KITS=insurance` capability declaration warning for
   `insurance_v2`: **resolved** by adding
-  `block_registry/insurance_v2/block.json`.
 - Starlette pytest filter: **resolved** in `pytest.ini` (use
   `ignore::DeprecationWarning:starlette`).

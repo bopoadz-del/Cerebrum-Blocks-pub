@@ -278,7 +278,7 @@ def test_a_top_level_provenance_record_satisfies_the_check(tmp_path):
 
 
 def test_per_item_citation_satisfies_the_check(tmp_path):
-    """gn16_ruleset.json records provenance per rule, not per file."""
+    """A rule set may record provenance per rule, not per file."""
     _data_kit(tmp_path, "demo", {"rules.json": {
         "rules": [{"rule_id": "r1", "citation": "GN16 s1.2"},
                   {"rule_id": "r2", "citation": "GN16 s3.2"}],
@@ -295,7 +295,7 @@ def test_one_uncited_item_fails_the_whole_document(tmp_path):
 
 def test_a_cited_collection_cannot_cover_for_an_uncited_one(tmp_path):
     """Regression: an earlier rule passed a file if ANY collection was fully
-    cited, so hkia_gn16_corpus.json passed on its 8/8 section_summaries while
+    cited, so a corpus passed on its 8/8 section summaries while
     its figures went uncited. Adding one well-cited list must not launder the
     rest of the document."""
     _data_kit(tmp_path, "demo", {"mixed.json": {
@@ -354,16 +354,6 @@ def test_a_declared_directory_is_satisfied_by_the_directory(tmp_path):
     d = _data_kit(tmp_path, "demo", {}, declared=["schemas/"])
     (d / "schemas").mkdir()
     assert _pcodes(tmp_path, "demo") == []
-
-
-def test_the_gn16_ruleset_still_passes_on_its_own_citations(monkeypatch):
-    """The worked example for provenance, as universal_kernel is for flow."""
-    monkeypatch.chdir(REPO)
-    data = json.loads(Path(
-        "block_store/kits/insurance/bundle/app/data/gn16_ruleset.json"
-    ).read_text(encoding="utf-8"))
-    assert audit._every_item_cited(data)
-    assert all(r.get("citation") for r in data["rules"])
 
 
 def test_declaring_blocks_independent_is_accepted(tmp_path):

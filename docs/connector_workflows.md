@@ -136,8 +136,9 @@ Environment:
 |--------------|-------------------------------------------------|---------------------------------------|
 | law          | `pacer_connector`, `caselaw_connector`          | `PACER_*`, `CASELAW_*`                |
 | maintenance  | `cmms_connector`, `iot_sensor_connector`        | `CMMS_*`, `IOT_*`                     |
-| hotel        | `opera_connector`, `hotel_trigger`              | Opera PMS credentials (stub)          |
-| medical      | `medical_ehr_connector`, `clinical_trigger`     | `FHIR_*`                              |
+
+The Opera connector (`app/blocks/core/opera_connector.py`, `POST /v1/connectors/hotel/opera`) and the
+FHIR connector (`medical_ehr_connector`) belong to no kit.
 
 Install skeleton kits from the Block Store (`POST /store/containers/{kit_id}/install`).
 

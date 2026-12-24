@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Publish the insurance distribution kit bundle.
 
-Copies the insurance v2/distribution block implementations from ``app/blocks``
-into ``block_store/kits/insurance/bundle/app/blocks`` and verifies bundled
-data, knowledge, and playbook resources that live only inside the kit bundle.
+Copies the insurance distribution block implementations from ``app/blocks``
+into ``block_store/kits/insurance/bundle/app/blocks`` and verifies the bundled
+playbooks, which live only inside the kit.
 """
 
 from __future__ import annotations
@@ -16,32 +16,22 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 KIT_ID = "insurance"
-KIT_VERSION = "2.0.0"
+KIT_VERSION = "3.0.0"
 KIT_DIR = PROJECT_ROOT / "block_store" / "kits" / KIT_ID
 MANIFEST_PATH = KIT_DIR / "manifest.json"
 BUNDLE_DIR = KIT_DIR / "bundle"
 
 INSURANCE_BLOCKS = [
-    "insurance_v2",
     "formula_executor_v2",
     "agency_hierarchy",
     "producer_record",
     "agency_commission_engine",
-    "channel_router",
-    "attrition_scorer",
-    "incentive_targeting",
-    "hkia_gn16_rules",
     "distribution_analytics",
 ]
 
 ROOT_ARTIFACTS = [
-    "app/core/insurance_knowledge.py",
-    "app/core/insurance_types.py",
-    "app/core/confidence.py",
-    "app/core/schema_registry.py",
-    "app/core/domain_block_v2.py",
-    "app/core/metric_utils.py",
-    "app/core/typed_block.py",
+    "app/core/document_facts.py",
+    "app/core/one_call.py",
     "app/core/universal_base.py",
     "app/core/sandbox.py",
     "app/prompts/codegen_system.py",
@@ -49,11 +39,7 @@ ROOT_ARTIFACTS = [
 ]
 
 BUNDLE_RESOURCES = [
-    "app/data/gn16_ruleset.json",
-    "app/knowledge/hkia_gn16_corpus.json",
-    "app/playbooks/distribution.json",
     "app/playbooks/compensation.json",
-    "app/playbooks/compliance.json",
     "app/playbooks/analytics.json",
 ]
 
@@ -128,7 +114,7 @@ def _verify_manifest_artifacts(manifest: dict[str, object]) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Publish insurance kit v2 bundle")
+    parser = argparse.ArgumentParser(description="Publish the insurance kit bundle")
     parser.add_argument("--dry-run", action="store_true", help="Print actions only")
     args = parser.parse_args()
 
@@ -153,7 +139,7 @@ def main() -> int:
             print(f"  - {rel_path}", file=sys.stderr)
 
     if missing_resources:
-        print("\nMissing bundle data/knowledge/playbooks:", file=sys.stderr)
+        print("\nMissing bundled playbooks:", file=sys.stderr)
         for rel_path in missing_resources:
             print(f"  - {rel_path}", file=sys.stderr)
 

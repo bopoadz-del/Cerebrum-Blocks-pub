@@ -106,46 +106,35 @@ class TestVirginBoot:
         assert is_virgin_boot() is True
 
 
-class TestMedicalKitInstall:
-    def test_install_medical_registers_the_kit(self, tmp_install_target):
+class TestKitInstall:
+    def test_install_registers_the_kit(self, tmp_install_target):
         """Install writes the kit into the target's registry.
 
-        This used to also assert that install copied
-        app/blocks/medical_ehr_connector.py into the target. It never did,
-        for any kit: no bundle in block_store ships a connector, because
-        connectors are app-level blocks that domain_kit_loader activates when
-        the kit is enabled (see app/core/domain_kit_loader.py). The test was
-        asserting a distribution mechanism that does not exist, so it was
-        deselected instead of corrected. The connector half is asserted
-        against the real mechanism in
-        test_the_medical_connector_is_reachable_once_the_kit_is_enabled.
+        A kit without a container of its own installs like any other: its
+        blocks are what it brings. That they can be reached is asserted in
+        test_a_kits_block_is_reachable_once_the_kit_is_enabled.
         """
         from app.core.container_kit_store import install_kit
 
         target = tmp_install_target
         target.mkdir(parents=True)
-        result = install_kit("medical", target_root=target, force=True)
+        result = install_kit("insurance", target_root=target, force=True)
         assert result["status"] == "success"
         assert result.get("install_mode") in ("skeleton", "bundle")
 
         registry_path = target / "data" / "domain_kit_registry.json"
         assert registry_path.exists(), f"install wrote no registry: {result}"
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
-        assert "medical" in registry.get("kits", {})
+        assert "agency_hierarchy" in registry["kits"]["insurance"]["blocks"]
 
-    def test_the_medical_connector_is_reachable_once_the_kit_is_enabled(self):
-        """The property the copy-assertion was reaching for.
-
-        Enabling the kit must make its connector resolvable, because that is
-        what "installing the medical kit gets you an EHR connector" means on
-        the mechanism this repo actually uses.
-        """
-        os.environ["CEREBRUM_VIRGIN"] = "0"
-        os.environ["CEREBRUM_DOMAIN_KITS"] = "medical"
+    def test_a_kits_block_is_reachable_once_the_kit_is_enabled(self):
+        """What installing a kit gets you, on the mechanism this repo uses."""
+        os.environ["CEREBRUM_VIRGIN"] = "1"
+        os.environ["CEREBRUM_DOMAIN_KITS"] = "insurance"
         registry = _reload_registry()
 
-        assert "medical_ehr_connector" in registry, (
-            "enabling the medical kit did not make its connector resolvable: "
+        assert "agency_hierarchy" in registry, (
+            "enabling the insurance kit did not make its blocks resolvable: "
             f"{sorted(registry)[:20]}"
         )
 
@@ -284,8 +273,8 @@ class TestStoreCatalog:
         """A catalog entry promising a block nothing has ever heard of.
 
         Deliberately not checked against BLOCK_REGISTRY: at test time that is
-        the virgin registry, so `agriculture_v2` is legitimately absent until
-        the agriculture kit is enabled. Asserting against it would call every
+        the virgin registry, so `estate_registry` is legitimately absent until
+        the real estate kit is enabled. Asserting against it would call every
         kit-specific block in the store unresolvable, which says nothing.
 
         What must hold regardless of which kits are switched on is that the

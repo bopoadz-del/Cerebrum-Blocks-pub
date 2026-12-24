@@ -143,7 +143,7 @@ def test_an_unread_confidence_is_reported_not_swallowed(monkeypatch, tmp_path, e
     assert len(errors) == 1 and str(err) in errors[0]
 
 
-# -- review / discovery / error_tracking: state is stated -----------------------------------
+# -- review / error_tracking: state is stated -----------------------------------
 
 
 @pytest.mark.parametrize("persistent, storage_word", [(False, "in-memory"), (True, "file")])
@@ -162,18 +162,6 @@ def test_review_health_after_initialize_is_not_persistent(monkeypatch):
     block = ReviewBlock()
     assert asyncio.run(block._legacy_initialize()) is True
     assert block.health()["persistent"] is False
-
-
-@pytest.mark.parametrize("source, expected", [
-    (None, "not loaded: no analytics source is implemented"),
-    ("analytics:warehouse", "analytics:warehouse"),
-])
-def test_discovery_health_reads_the_usage_patterns_source(source, expected):
-    from app.blocks.discovery import DiscoveryBlock
-
-    block = DiscoveryBlock()
-    block.usage_patterns_source = source
-    assert block.health()["usage_patterns_source"] == expected
 
 
 @pytest.mark.parametrize("exc", [ValueError("boom"), KeyError("missing")])

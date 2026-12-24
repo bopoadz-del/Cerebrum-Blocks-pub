@@ -1,4 +1,4 @@
-"""Hotel cluster: real Opera connector (fail-closed) + hotel product endpoints."""
+"""The Opera connector (fail-closed) and its endpoint."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import asyncio
 from fastapi.testclient import TestClient
 
 from app.core.connector_events import ConnectorEvent
-from block_store.kits.hotel_management.blocks.opera_connector import OperaConnectorBlock
+from app.blocks.core.opera_connector import OperaConnectorBlock
 
 
 def _run(block, action="fetch", **data):
@@ -69,29 +69,6 @@ def test_normaliser_passes_refusal_envelope_through():
 
 
 # -- endpoints -------------------------------------------------------------
-
-REVENUE_TEXT = (
-    "Hotel Monthly Revenue Report\n"
-    "Total room revenue: 450000 USD\n"
-    "Rooms sold: 3000\n"
-    "Rooms available: 4000\n"
-    "Gross operating profit: 150000 USD\n"
-)
-
-
-def test_hotel_analyze_endpoint_runs_hotel_v2():
-    from app.main import app
-
-    client = TestClient(app)
-    resp = client.post(
-        "/v1/connectors/hotel/analyze",
-        json={"text": REVENUE_TEXT},
-        headers={"Authorization": "Bearer cb_dev_key"},
-    )
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
-    # hotel_v2 analysis is deterministic: some extraction ran, no LLM.
-    assert isinstance(body, dict)
 
 
 def test_hotel_opera_endpoint_fails_closed_without_live_config():

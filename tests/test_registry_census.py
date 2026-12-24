@@ -178,6 +178,7 @@ def test_ci_runs_the_census_and_does_not_allow_it_to_fail():
 
 
 # -- ST-2 B2: the code-less-looking entry (construction) resolves to
+# -- ST-2 B2: the code-less-looking entries (construction) resolve to
 # the existing container code, and the gate goes red if that link breaks. ----
 
 _CONTAINER_ENTRIES = {

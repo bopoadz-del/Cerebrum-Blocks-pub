@@ -1,0 +1,335 @@
+{
+  "formulas": [
+    {
+      "name": "evidence_against_a_rule_share_percent",
+      "quantity": "evidence_against_a_rule_share_percent",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "part",
+          "unit": "count",
+          "min": 0
+        },
+        {
+          "name": "whole",
+          "unit": "count, all that apply",
+          "min": 1
+        }
+      ],
+      "expression": "part / whole * 100 / (part <= whole)",
+      "tests": [
+        {
+          "inputs": {
+            "part": 8,
+            "whole": 10
+          },
+          "expected": 80
+        }
+      ],
+      "source": "Percentage by definition. It refuses a part above the whole, by a division by zero."
+    },
+    {
+      "name": "evidence_against_a_rule_left_open",
+      "quantity": "evidence_against_a_rule_left_open",
+      "unit": "count",
+      "inputs": [
+        {
+          "name": "applicable",
+          "unit": "count of rules that apply",
+          "min": 0
+        },
+        {
+          "name": "met",
+          "unit": "count",
+          "min": 0
+        },
+        {
+          "name": "not_met",
+          "unit": "count",
+          "min": 0
+        }
+      ],
+      "expression": "(applicable - met - not_met) / (met + not_met <= applicable)",
+      "tests": [
+        {
+          "inputs": {
+            "applicable": 10,
+            "met": 7,
+            "not_met": 1
+          },
+          "expected": 2
+        },
+        {
+          "inputs": {
+            "applicable": 5,
+            "met": 5,
+            "not_met": 0
+          },
+          "expected": 0
+        }
+      ],
+      "source": "What is left is the rules whose evidence is missing. It refuses more findings than rules, by a division by zero."
+    },
+    {
+      "name": "evidence_against_a_rule_margin",
+      "quantity": "evidence_against_a_rule_margin",
+      "unit": "the unit of the two inputs",
+      "inputs": [
+        {
+          "name": "found",
+          "unit": "any unit, same as limit"
+        },
+        {
+          "name": "limit",
+          "unit": "any unit, same as found"
+        }
+      ],
+      "expression": "found - limit",
+      "tests": [
+        {
+          "inputs": {
+            "found": 105,
+            "limit": 100
+          },
+          "expected": 5
+        },
+        {
+          "inputs": {
+            "found": 8,
+            "limit": 10
+          },
+          "expected": -2
+        }
+      ],
+      "source": "Subtraction by definition. Whether above or below the limit is right stands in the rule."
+    },
+    {
+      "name": "evidence_against_a_rule_days_between",
+      "quantity": "evidence_against_a_rule_days_between",
+      "unit": "day",
+      "inputs": [
+        {
+          "name": "earlier_year",
+          "unit": "year",
+          "min": 1900,
+          "max": 2200
+        },
+        {
+          "name": "earlier_month",
+          "unit": "month",
+          "min": 1,
+          "max": 12
+        },
+        {
+          "name": "earlier_day",
+          "unit": "day of month",
+          "min": 1,
+          "max": 31
+        },
+        {
+          "name": "later_year",
+          "unit": "year",
+          "min": 1900,
+          "max": 2200
+        },
+        {
+          "name": "later_month",
+          "unit": "month",
+          "min": 1,
+          "max": 12
+        },
+        {
+          "name": "later_day",
+          "unit": "day of month",
+          "min": 1,
+          "max": 31
+        }
+      ],
+      "expression": "((365 * (later_year - ((later_month + 9) % 12) // 10) + (later_year - ((later_month + 9) % 12) // 10) // 4 - (later_year - ((later_month + 9) % 12) // 10) // 100 + (later_year - ((later_month + 9) % 12) // 10) // 400 + (((later_month + 9) % 12) * 306 + 5) // 10 + later_day) - (365 * (earlier_year - ((earlier_month + 9) % 12) // 10) + (earlier_year - ((earlier_month + 9) % 12) // 10) // 4 - (earlier_year - ((earlier_month + 9) % 12) // 10) // 100 + (earlier_year - ((earlier_month + 9) % 12) // 10) // 400 + (((earlier_month + 9) % 12) * 306 + 5) // 10 + earlier_day)) / (((365 * (later_year - ((later_month + 9) % 12) // 10) + (later_year - ((later_month + 9) % 12) // 10) // 4 - (later_year - ((later_month + 9) % 12) // 10) // 100 + (later_year - ((later_month + 9) % 12) // 10) // 400 + (((later_month + 9) % 12) * 306 + 5) // 10 + later_day) - (365 * (earlier_year - ((earlier_month + 9) % 12) // 10) + (earlier_year - ((earlier_month + 9) % 12) // 10) // 4 - (earlier_year - ((earlier_month + 9) % 12) // 10) // 100 + (earlier_year - ((earlier_month + 9) % 12) // 10) // 400 + (((earlier_month + 9) % 12) * 306 + 5) // 10 + earlier_day)) >= 0)",
+      "tests": [
+        {
+          "inputs": {
+            "earlier_year": 2025,
+            "earlier_month": 3,
+            "earlier_day": 4,
+            "later_year": 2026,
+            "later_month": 3,
+            "later_day": 4
+          },
+          "expected": 365
+        },
+        {
+          "inputs": {
+            "earlier_year": 2028,
+            "earlier_month": 2,
+            "earlier_day": 28,
+            "later_year": 2028,
+            "later_month": 3,
+            "later_day": 1
+          },
+          "expected": 2
+        },
+        {
+          "inputs": {
+            "earlier_year": 2026,
+            "earlier_month": 1,
+            "earlier_day": 1,
+            "later_year": 2026,
+            "later_month": 1,
+            "later_day": 1
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Calendar days counted from both dates in the Gregorian calendar. It refuses a later date that lies before the earlier one, by a division by zero."
+    }
+  ],
+  "kernels": [
+    {
+      "name": "evidence_against_a_rule_rule_by_rule",
+      "purpose": "Holding a file, a site or a process against a written rule: rule by rule met, not met or evidence missing, each with the passage relied on",
+      "when_to_use": "When someone asks whether something complies, whether a file is complete, or what is missing before a submission, an audit or a handover.",
+      "steps": [
+        "Get the rule's own text first: law, standard, contract clause or company rule, with issuer, edition and date. Then the evidence. Without the text there is nothing to hold the evidence against.",
+        "Split the rule into its single demands, in its own words. \"Tested yearly by a competent person and recorded\" is three demands: the interval, the person, the record. Keep must and should apart.",
+        "For each demand settle first whether it applies here: to this kind of thing, person, place, date. Give the fact that decides it. If that fact is missing or unreadable (an age written as \"68 years\" is readable; a blank is not), the demand stays open. It does not drop out of the list.",
+        "Then one of three findings. Met: a passage or record shows it, quoted with its place. Not met: a passage or record shows the opposite. Evidence missing: nothing was found, or what was found does not prove it. Missing is not a no, and it is never counted as met.",
+        "The evidence must say it, not only use the same words. \"No training was given\" holds the word training. A policy that promises a check does not show that the check was done; a record of the check does.",
+        "What the file itself denies cannot be met: a failed test in the annex outweighs \"all tests passed\" on the cover. Show both.",
+        "For each open or unmet demand say what would settle it and who has it. Do not write the missing document yourself, and do not suggest a wording that makes it look settled.",
+        "Sum up by counts: met, not met, open out of those that apply (enterprise.evidence_against_a_rule_share_percent and enterprise.evidence_against_a_rule_left_open). No weights and no mark: one unmet demand can be the one that matters, so name it.",
+        "The assistant does not declare compliance. The responsible person, the auditor or the authority does.",
+        "Worked case, with made-up numbers. Rule 4 of a company's site rules (edition of January): each lifting sling has a tag, was inspected within 6 months by a named inspector, and is listed. Evidence for one sling: photo of a tag \"S-17\"; list with S-17; inspection sheet of 2 February, signature unreadable; today is 10 May. Demands that apply: 4. Calls: left open with 4 applicable, 3 met, 0 not met gives 1; share of 3 in 4 gives 75. Answer: \"3 of 4 demands are met [tag photo; list, row 9; inspection of 2 February, within 6 months]. One is open: the inspector's name cannot be read. The site office can tell who signed. Whether the sling may be used until then, the lifting supervisor decides.\"",
+        "A good answer when something is missing: \"The checklist is ticked, but there is no record behind items 5 and 6. A tick is a statement that it was done, not evidence of it. I have put both as evidence missing.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.evidence_against_a_rule_left_open",
+          "inputs": {
+            "applicable": 4,
+            "met": 3,
+            "not_met": 0
+          },
+          "expected": 1
+        },
+        {
+          "formula": "enterprise.evidence_against_a_rule_share_percent",
+          "inputs": {
+            "part": 3,
+            "whole": 4
+          },
+          "expected": 75
+        }
+      ],
+      "source": "General practice of checking and commissioning; the rule in force, read in its own text, governs. Every worked number is made up."
+    },
+    {
+      "name": "evidence_against_a_rule_when_the_rule_is_absent",
+      "purpose": "What to say when the rule itself is not at hand, is an older edition, or is only quoted by somebody: no conclusion, and what can still be told",
+      "when_to_use": "When someone asks for compliance with a law, a guideline or a standard whose text is not in the files, or when editions differ.",
+      "steps": [
+        "Look which rule is meant: name, issuer, number, edition, place where it applies. Similar numbers belong to different rules, and a guideline may exist beside a law of the same subject.",
+        "Not in the files: say so and give no finding of met or not met. Memory of what such rules usually ask for is not the rule; it may be told only as a general remark, called that, and never with a clause number.",
+        "An older edition: work with it only if asked, and say on every finding which edition it was held against. Name what may have changed as unknown.",
+        "A summary, a training slide or a letter that quotes the rule is a second-hand source. It can show what to look for; the finding waits for the text.",
+        "Which edition governs is decided by date: the one in force when the thing was done, built or sold, unless the rule says older things must follow the new one.",
+        "Two rules for one thing: law before contract, contract before company rule, but a stricter lower rule may still bind. Give both and ask the responsible person if the order is not written down.",
+        "What can still be told: which facts the evidence shows, where the gaps are, who issues the text and who in the company should hold it.",
+        "Rule texts belong to their issuers. Quote the few words that decide and give the clause; do not copy the rule out.",
+        "Worked case, with made-up numbers. Question: \"Does our sales file meet the regulator's new guideline?\" Read: the file holds the 2024 edition; a trade letter says a new edition applies from 1 January 2026; the sale is of 15 February 2026. Call: days between 1 January and 15 February 2026 gives 45. Answer: \"I cannot say. The sale was made 45 days after the new edition came into force [trade letter; contract], and only the 2024 edition is in the file. Against that older edition I can go through it if it helps, as a preparation and not as a finding. Compliance can get the text in force from the regulator.\"",
+        "A good answer when nothing is known: \"No fire rule for this building is in the files, so I cannot call the door compliant or not. What the files show is a door with a label of 60 minutes and a closer that was removed.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.evidence_against_a_rule_days_between",
+          "inputs": {
+            "earlier_year": 2026,
+            "earlier_month": 1,
+            "earlier_day": 1,
+            "later_year": 2026,
+            "later_month": 2,
+            "later_day": 15
+          },
+          "expected": 45
+        }
+      ],
+      "source": "General practice of checking and commissioning; the rule in force, read in its own text, governs. Every worked number is made up."
+    },
+    {
+      "name": "evidence_against_a_rule_is_the_proof_still_proof",
+      "purpose": "When a signed certificate still proves nothing: wrong test method, wrong state, wrong thing, too old, or a part tested in place of the whole",
+      "when_to_use": "When a certificate, a test report, a photo or a sign-off is offered as evidence that something works or complies.",
+      "steps": [
+        "Read what the paper says was done, not only its result. Then hold it against what must be proved.",
+        "Method: did the test create the condition that counts? Water pumped round into its own tank does not show that the pump delivers at the far outlet; a door closed by hand does not show that it closes in a fire.",
+        "Physical state: was the thing as it will be used? Covers, clips, wrapping, temporary power or a bypass left in place change what was tested, and may hide the plate that names it.",
+        "Settings: does the paper show the settings of today? A certificate of the first setting does not cover a change made later. Compare the values, one by one.",
+        "Part for whole: each part passing does not show that the chain works. An alarm that sounds and a fan that runs do not prove that the alarm starts the fan. Only a test through the whole chain does.",
+        "Identity: is it this one? Serial number on the certificate against the plate and the register, letter by letter. A mismatch may be a typing error or another machine; until settled the certificate is for something else.",
+        "Age and witness: when, by whom, who watched, on site or in the factory. Work out the age with enterprise.evidence_against_a_rule_days_between and hold it against the interval in the rule or contract. Without such an interval say the age and ask; do not put in a usual one. A test in the factory does not show what transport and installation did.",
+        "Independence: a maker's data sheet tells what the product is meant to do. It never proves the one that is installed.",
+        "State the finding as: proves it, proves the opposite, or does not prove either way, with the reason in one line, and the smallest test or record that would settle it. A paper that does not prove a thing does not show the thing is bad.",
+        "What to do meanwhile (stop, watch, go on) and whether the paper is accepted is for the engineer responsible or the authority.",
+        "Worked case, with made-up numbers. Question: \"The fire pump has its certificate, can we close the item?\" Read: factory test of 4 March 2025, serial FP-2081; plate on site FP-2018; nobody of the client was present; the contract asks for a witnessed test on site not older than 180 days at handover, which is on 4 March 2026. Calls: days between gives 365; margin 365 less 180 gives 185. Answer: \"No. The certificate does not prove this pump: the serial numbers differ, 2081 against 2018 [certificate; photo of the plate]. Even if that is a typing error, the test is 365 days old, 185 more than the contract allows, and was made in the factory without a witness [contract, section 9]. A witnessed flow test on site settles all of it. The commissioning manager decides whether handover waits.\"",
+        "A good answer when something is missing: \"The alarm test and the damper test both passed. Nothing in the file shows them working together. That is unproven, not failed; one joint test with a witness would settle it.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.evidence_against_a_rule_days_between",
+          "inputs": {
+            "earlier_year": 2025,
+            "earlier_month": 3,
+            "earlier_day": 4,
+            "later_year": 2026,
+            "later_month": 3,
+            "later_day": 4
+          },
+          "expected": 365
+        },
+        {
+          "formula": "enterprise.evidence_against_a_rule_margin",
+          "inputs": {
+            "found": 365,
+            "limit": 180
+          },
+          "expected": 185
+        }
+      ],
+      "source": "General practice of checking and commissioning; the rule in force, read in its own text, governs. Every worked number is made up."
+    },
+    {
+      "name": "evidence_against_a_rule_evidence_that_disagrees",
+      "purpose": "When two pieces of evidence disagree, or one looks altered: what to show, what to ask, and what not to say about people",
+      "when_to_use": "When a record contradicts another, dates do not fit, a photo does not match, or somebody hints at a false paper.",
+      "steps": [
+        "Put the two side by side: what each says, who made it, when, from what (seen, measured, told, copied). The one made at the time by someone who was there weighs more than one written later from memory; an original more than a copy.",
+        "Do not take the average and do not take the convenient one. If the rule or contract ranks its records, follow that and say so. If not, both stand and the point is open.",
+        "Look for a harmless reason before a bad one: different units, another shift, a mistyped digit, an old version. Say which reason would explain it and how to check.",
+        "Oddities are described, not judged: \"the same photo stands in two reports with different dates\". Not: \"the report is forged\". No name is given as the one to blame.",
+        "Keep the papers as they are. Do not correct, rename or merge them; note where each came from.",
+        "Where safety or money hangs on it, tell the responsible person now and go on with the other points. A suspicion of fraud goes only to the person the company names for it.",
+        "Worked case, with made-up numbers. Read: the log shows a room at 21.0 degrees at 14:00, the inspector's sheet 24.5 at 14:05; the limit in the contract is 22. Call: margin 24.5 less 22 gives 2.5; 21.0 less 22 gives -1. Answer: \"The two do not agree. By the inspector's sheet the room was 2.5 degrees above the limit, by the log 1 degree below it, five minutes apart [sheet, line 4; log, 14:00]. The probe of the log may hang elsewhere; reading both at one spot settles it. Until then the condition is open.\"",
+        "A good answer when something is missing: \"I can show that the two dates cannot both be right. I cannot say why, and the file does not tell who filled in the second one.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.evidence_against_a_rule_margin",
+          "inputs": {
+            "found": 24.5,
+            "limit": 22
+          },
+          "expected": 2.5
+        },
+        {
+          "formula": "enterprise.evidence_against_a_rule_margin",
+          "inputs": {
+            "found": 21,
+            "limit": 22
+          },
+          "expected": -1
+        }
+      ],
+      "source": "General practice of checking and commissioning; the rule in force, read in its own text, governs. Every worked number is made up."
+    }
+  ]
+}

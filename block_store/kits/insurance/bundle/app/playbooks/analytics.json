@@ -6,7 +6,7 @@
     "steps": [
       "Give distribution_analytics the carrier's CSV or JSON rows; it reads policy, producer, channel, period, premium, and commission from them and names the rows it refuses.",
       "Run distribution_analytics for summary, benchmark, and trend views across GWP, commission ratio, productivity, and retention proxy.",
-      "Use attrition_scorer and incentive_targeting when producer productivity or retention signals require follow-up action.",
+      "Where productivity or retention figures call for action, the account manager looks into them by the methods of teaching_selling_through_agents.",
       "Publish metric assumptions, rejected row counts, benchmark deltas, and recommended workflow next steps."
     ],
     "controls": [
@@ -18,7 +18,7 @@
     "triggers": [
       "Rejected bordereaux rows exceed tolerance.",
       "Commission ratio, retention proxy, or productivity materially misses benchmark.",
-      "Attrition or incentive output conflicts with compliance or compensation controls."
+      "A proposed incentive conflicts with compliance or compensation controls."
     ],
     "path": [
       "Distribution analytics owner",
@@ -35,7 +35,7 @@
     ],
     "retrieve": [
       "Prior periods for the same producer, agency, channel, and product line",
-      "Active retention and incentive playbook thresholds"
+      "The company's own incentive scheme in force"
     ],
     "redact": [
       "Customer identifiers not needed for aggregate analytics",
