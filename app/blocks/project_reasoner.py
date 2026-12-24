@@ -52,12 +52,28 @@ def _build_sources_from_excerpts(excerpts: list) -> list:
     return out
 
 from app.core.one_call import NotOneCall, one_call
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 from app.core.plan_executor import PlanExecutor
 from app.prompts.reasoner_system import build_reasoner_prompt
 from app.schemas.execution_plan import ExecutionPlan
 from app.schemas.project_session import ProjectSession
-from app.core.http_errors import mark_unavailable
+from app.core.http_errors import error_kind, mark_unavailable
+
+
+class _Cut(str):
+    """A reply that ended at the model's length limit and not at its own end."""
+
+
+#: Said with an answer that ends in the middle.
+_CUT = "the model's reply was cut at its length limit: the answer does not end where it should"
+
+
+def _not_asked(exc: BaseException) -> Dict[str, Any]:
+    """The model gave no reply at all: an error by its name, never an answer. Only a
+    message of this block's own is repeated; another one may hold an address or a key."""
+    own = getattr(exc, "error_kind", None) is not None
+    return {"status": "error", "error": str(exc) if own else f"the model could not be asked: {type(exc).__name__}", "error_kind": error_kind(exc)}
 
 
 def _extract_json(text: str) -> dict:
@@ -160,18 +176,20 @@ class ProjectReasonerBlock(UniversalBlock):
                       "temperature": 0.2},
             )
             if resp.status_code != 200:
-                raise RuntimeError(
+                raise mark_unavailable(RuntimeError(
                     f"{cfg['provider']} API error (HTTP {resp.status_code})"
-                )
-            return resp.json()["choices"][0]["message"]["content"]
+                ))
+            choice = resp.json()["choices"][0]
+            text = choice["message"]["content"]
+            return _Cut(text) if text and choice.get("finish_reason") == "length" else text
 
     async def _fallback_answer(self, request: str, excerpts: list) -> tuple:
         """Direct answer used when the planner can't produce a JSON plan.
 
         With project excerpts, answer grounded in them and return their
         sources. Without context, return a controlled message and no sources.
-        Never raises and never exposes planner internals or raw LLM/tool
-        output to the caller.
+        Never exposes planner internals or raw LLM/tool output to the caller;
+        raises when the model could not be asked.
         """
         if not excerpts:
             return _NO_PLAN_NO_CONTEXT_MESSAGE, []
@@ -190,26 +208,17 @@ class ProjectReasonerBlock(UniversalBlock):
             f"QUESTION:\n{request}\n\n"
             f"DOCUMENT EXCERPTS:\n{excerpt_block}"
         )
-        try:
-            answer = await self._call_llm(prompt)
-        except Exception as e:                              # noqa: BLE001
-            logger.warning(
-                "project_reasoner: fallback answer call failed: %s", e
-            )
-            return _NO_PLAN_NO_CONTEXT_MESSAGE, []
-
-        answer = (answer or "").strip()
-        if not answer:
+        answer = await self._call_llm(prompt)
+        if not (answer or "").strip():
             return _NO_PLAN_NO_CONTEXT_MESSAGE, []
         return answer, _build_sources_from_excerpts(excerpts)
 
     server_words = ()  # a word it does not know is refused, the server's too
     takes = ("request", "session", "project_id", "document_excerpts", "text", "input", "url")
 
+    @only_what_is_said(bare="request")
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
-        if input_data is not None and not isinstance(input_data, dict):
-            input_data = {"request": str(input_data)}
         try:
             data = one_call(input_data, params, self.takes, (("request", "text", "input", "url"),))
         except NotOneCall as exc:
@@ -239,6 +248,10 @@ class ProjectReasonerBlock(UniversalBlock):
             plan_reply = await self._call_llm(
                 build_reasoner_prompt(session, request, excerpts)
             )
+        except Exception as e:                              # noqa: BLE001
+            logger.warning("project_reasoner: the model could not be asked: %s", e)
+            return _not_asked(e)
+        try:
             plan = ExecutionPlan.model_validate(_extract_json(plan_reply))
         except Exception as e:                              # noqa: BLE001
             # Small models often answer general/conversational questions in
@@ -250,7 +263,12 @@ class ProjectReasonerBlock(UniversalBlock):
                 "project_reasoner: plan build failed, degrading to direct "
                 "answer: %s", e,
             )
-            answer, sources = await self._fallback_answer(request, excerpts)
+            try:
+                reply, sources = await self._fallback_answer(request, excerpts)
+            except Exception as failed:                     # noqa: BLE001
+                logger.warning("project_reasoner: fallback answer call failed: %s", failed)
+                return _not_asked(failed)
+            answer = reply.strip()
             session.add_message("assistant", answer)
             return {
                 "status": "success",
@@ -260,6 +278,7 @@ class ProjectReasonerBlock(UniversalBlock):
                 "execution": None,
                 "sources": sources,
                 "degraded": True,
+                **({"incomplete": _CUT} if isinstance(reply, _Cut) else {}),
             }
 
         # ── EXECUTE ──────────────────────────────────────────────────────
@@ -280,10 +299,12 @@ class ProjectReasonerBlock(UniversalBlock):
         )
         deliver_sources: list = []
         try:
-            answer = (await self._call_llm(deliver_prompt) or "").strip()
+            reply = await self._call_llm(deliver_prompt) or ""
         except Exception as e:                              # noqa: BLE001
             logger.warning("project_reasoner: deliver step failed: %s", e)
-            answer = ""
+            reply = ""
+        answer = reply.strip()
+        written = bool(answer)
         if not answer:
             # The plan built and executed, but writing the final answer failed
             # (LLM error or empty reply). Never surface the raw exception or a
@@ -302,4 +323,6 @@ class ProjectReasonerBlock(UniversalBlock):
             "plan": plan.model_dump(mode="json"),
             "execution": run.model_dump(mode="json"),
             "sources": deliver_sources,
+            **({"incomplete": _CUT} if isinstance(reply, _Cut) else {}),
+            **({} if written else {"degraded": True}),
         }

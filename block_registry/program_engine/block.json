@@ -1,6 +1,6 @@
 {
   "acceptance": [],
-  "description": "Runs any structured program: tracks, terms, weeks, sessions, rubric grading, calendar, faculty prompts. Pure engine: all track content comes from the caller's track.v1 document, given in the call or as a file the product names or keeps in its folder.",
+  "description": "Runs any structured program: tracks, terms of any length, weeks, sessions, rubric grading, calendar, faculty prompts. Pure engine: all track content comes from the caller's track.v1 document, given in the call or as a file the product names or keeps in its folder.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "00eec748d6a0bd721bb9aa23d2cd66fccc5129679e6c9af9e3287b480b979cde",
@@ -9,7 +9,7 @@
   "id": "program_engine",
   "inputs": [
     {
-      "description": "Engine operation payload (operation + arguments)",
+      "description": "Engine operation payload: operation and its arguments. load_track {path}; session_prompt {track, week, session}; defense_prompt {track, week}; jury_prompt {track}; calendar {track, start, today}; average {track, memo_totals, defense_results, capstone_status}; markdown {track, state}; restore {text}",
       "name": "input",
       "required": true,
       "type": "json"

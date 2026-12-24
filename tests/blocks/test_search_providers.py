@@ -54,8 +54,8 @@ class _FakeDDGS:
     def __exit__(self, *exc):
         return False
 
-    def text(self, query, max_results=None):
-        type(self).calls.append({"query": query, "max_results": max_results})
+    def text(self, query, max_results=None, backend=None):
+        type(self).calls.append({"query": query, "max_results": max_results, "backend": backend})
         return list(type(self).rows)
 
 
@@ -228,7 +228,7 @@ async def test_duckduckgo_is_selected_when_no_api_key_is_set(fake_ddgs):
     out = await SearchBlock().process("  asyncio  ", {"num_results": 4})
 
     assert out["provider"] == "duckduckgo"
-    assert fake_ddgs.calls == [{"query": "asyncio", "max_results": 4}], (
+    assert fake_ddgs.calls == [{"query": "asyncio", "max_results": 4, "backend": "duckduckgo"}], (
         "the query is stripped before it reaches the provider"
     )
     row = out["results"][0]
@@ -239,17 +239,31 @@ async def test_duckduckgo_is_selected_when_no_api_key_is_set(fake_ddgs):
     assert out["total"] == 1
 
 
-async def test_duckduckgo_failure_names_the_provider(fake_ddgs, monkeypatch):
-    def boom(self, query, max_results=None):
+async def test_a_failure_names_every_engine_that_was_asked(fake_ddgs, monkeypatch):
+    def boom(self, query, max_results=None, backend=None):
         raise RuntimeError("rate limited")
 
     monkeypatch.setattr(_FakeDDGS, "text", boom)
 
-    out = await SearchBlock().process("anything", {})
+    out = await SearchBlock(config={"engines": ["duckduckgo", "yahoo"]}).process("anything", {})
 
     assert out["status"] == "error"
-    assert out["provider"] == "duckduckgo"
-    assert "rate limited" in out["error"]
+    assert out["engines_asked"] == ["duckduckgo", "yahoo"]
+    assert "duckduckgo: rate limited" in out["error"] and "yahoo: rate limited" in out["error"]
+
+
+async def test_a_result_is_named_after_the_engine_it_came_from(fake_ddgs, monkeypatch):
+    def only_yahoo(self, query, max_results=None, backend=None):
+        if backend != "yahoo":
+            raise RuntimeError("No results found.")
+        return [{"title": "t", "href": "https://a.example/", "body": "b"}]
+
+    monkeypatch.setattr(_FakeDDGS, "text", only_yahoo)
+
+    out = await SearchBlock(config={"engines": ["duckduckgo", "yahoo"]}).process("anything", {})
+
+    assert out["provider"] == "yahoo" and out["results"][0]["source"] == "yahoo"
+    assert out["engines_asked"] == ["duckduckgo", "yahoo"]
 
 
 # -- Input shapes --------------------------------------------------------------

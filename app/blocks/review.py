@@ -6,6 +6,7 @@ verified purchases, and aggregate ratings.
 
 from app.core.kept import place
 from app.core.one_call import one_call
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
 from datetime import datetime
@@ -43,6 +44,16 @@ class ReviewBlock(UniversalBlock):
     ACTIONS = ("submit_review", "get_rating", "get_reviews", "flag_review", "verify_purchase", "moderate",
                "update_review", "delete_review", "get_user_reviews", "get_pending_moderation")
     ADMIN_ACTIONS = ("moderate", "get_pending_moderation")
+    #: Without these an action is done for nobody, or to nothing.
+    NEEDS = {
+        "get_rating": ("block_id",),
+        "get_reviews": ("block_id",),
+        "flag_review": ("review_id", "user_id"),
+        "update_review": ("review_id", "user_id"),
+        "delete_review": ("review_id",),
+        "get_user_reviews": ("user_id",),
+        "moderate": ("review_id",),
+    }
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'Review item id and metadata', 'multiline': True},
@@ -76,6 +87,7 @@ class ReviewBlock(UniversalBlock):
         self.initialized = True
         return True
         
+    @only_what_is_said(keep=("review_text",))  # an empty text takes the old one away
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute review actions"""
         beside = params or {}
@@ -100,6 +112,9 @@ class ReviewBlock(UniversalBlock):
         
         if action in self.ADMIN_ACTIONS and data.get("is_admin") is not True:
             return {"error": f"{action} is for an admin: the product says is_admin beside the input"}
+        missing = [name for name in self.NEEDS.get(action, ()) if data.get(name) is None or not str(data[name]).strip()]
+        if missing:
+            return {"error": f"{' and '.join(missing)} required"}
         if action in actions:
             return await actions[action](data)
             
@@ -380,7 +395,10 @@ class ReviewBlock(UniversalBlock):
             
         if review["user_id"] != user_id:
             return {"error": "Can only update your own reviews"}
-            
+
+        if rating is None and review_text is None:
+            return {"error": "Nothing to update: give a rating or a review_text"}
+
         wrong = self._unfit(rating, review_text)
         if wrong:
             return {"error": wrong}

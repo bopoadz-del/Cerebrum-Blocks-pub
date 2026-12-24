@@ -116,7 +116,9 @@
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "geometry_engine"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -132,7 +134,9 @@
       "scope": "local.read"
     }
   ],
-  "requires": [],
+  "requires": [
+    "geometry_engine"
+  ],
   "signature": "pMvu6hyQu1cc1u0A7d4grnRLRER3xV5vl3Gf52Z5FqVmTMZ2zIPe+6KNr1fyd4q9xLkiegwSDV7cEKmmxBfiAA==",
   "tags": [
     "mep",

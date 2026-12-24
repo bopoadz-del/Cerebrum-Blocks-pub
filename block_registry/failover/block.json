@@ -44,7 +44,7 @@
       "type": "json"
     },
     {
-      "description": "Params passed to every block in the chain",
+      "description": "Said beside the input of every block in the chain; from the request they are fields of the payload",
       "name": "params",
       "required": false,
       "type": "json"

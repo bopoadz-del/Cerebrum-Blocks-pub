@@ -46,6 +46,24 @@ LIVE_ENV_KEYS = ("maximo_base_url", "maximo_api_key")
 
 KNOWN_RESOURCES = ("assets", "workorders")
 
+#: The field of an event, and the names a record may give it: the event's own,
+#: then Maximo's (attributes of its ASSET and WORKORDER objects). An answer of
+#: the OSLC interface writes Maximo's names with "spi:" before them.
+ASSET_ID = ("asset_id", "id", "assetnum")
+WORK_ORDER = ("wo", "id", "wonum")
+ASSET_TYPE = ("asset_type", "assettype")
+SERIAL_NUMBER = ("serial_number", "serialnum")
+
+
+def _said(row: Dict[str, Any], names: tuple) -> Any:
+    return next((row[n] for name in names for n in (name, f"spi:{name}") if row.get(n) not in (None, "")), None)
+
+
+def _site(row: Dict[str, Any]) -> Dict[str, Any]:
+    """An assetnum or a wonum is one of its kind within its site only."""
+    site = _said(row, ("siteid",))
+    return {} if site is None else {"siteid": site}
+
 
 class IbmMaximoConnectorBlock(UniversalBlock):
     """IBM Maximo CMMS ingest connector — real port, fail-closed without live env."""
@@ -194,7 +212,7 @@ class IbmMaximoConnectorBlock(UniversalBlock):
             raw = next((raw[k] for k in ("records", "member", "rdfs:member") if k in raw), [raw])
         if not isinstance(raw, list) or not raw or not all(isinstance(r, dict) for r in raw):
             return _envelope("error", error="raw data must be a list of objects or {records: [...]}, with at least one")
-        nameless = [i for i, r in enumerate(raw) if not any(r.get(n) for n in needs)]
+        nameless = [i for i, r in enumerate(raw) if _said(r, needs) is None]
         if nameless:
             return _envelope("error", error=f"{len(nameless)} of {len(raw)} records carry none of {', '.join(needs)}: nothing was emitted", detail={"records": nameless[:20]})
         return raw
@@ -230,7 +248,7 @@ class IbmMaximoConnectorBlock(UniversalBlock):
                 detail={"resource": resource},
             )
         if resource == "assets":
-            records = self._records(raw, ("asset_id", "id"))
+            records = self._records(raw, ASSET_ID)
             if isinstance(records, dict):
                 return records
             for row in records:
@@ -239,8 +257,8 @@ class IbmMaximoConnectorBlock(UniversalBlock):
                     # Ported from maximo.py normalise out-of-scope guard.
                     return _envelope(
                         "refused",
-                        error=f"Asset {row.get('asset_id')} source {src} is out of scope",
-                        detail={"asset_id": row.get("asset_id"), "source_system": src},
+                        error=f"Asset {_said(row, ASSET_ID)} source {src} is out of scope",
+                        detail={"asset_id": _said(row, ASSET_ID), "source_system": src},
                     )
             events = [
                 {
@@ -248,10 +266,11 @@ class IbmMaximoConnectorBlock(UniversalBlock):
                     "surface": "ops",
                     "source": "maximo_cmms",
                     "payload": {
-                        "asset_id": row.get("asset_id") or row.get("id"),
-                        "asset_type": row.get("asset_type"),
-                        "serial_number": row.get("serial_number"),
-                        "location": row.get("location"),
+                        "asset_id": _said(row, ASSET_ID),
+                        "asset_type": _said(row, ASSET_TYPE),
+                        "serial_number": _said(row, SERIAL_NUMBER),
+                        "location": _said(row, ("location",)),
+                        **_site(row),
                         "evidence_class": row.get("evidence_class"),
                         "statutory_flag": row.get("statutory_flag", False),
                         "source_system": row.get("source_system", "maximo"),
@@ -261,7 +280,7 @@ class IbmMaximoConnectorBlock(UniversalBlock):
                 for row in records
             ]
         else:
-            records = self._records(raw, ("wo", "id"))
+            records = self._records(raw, WORK_ORDER)
             if isinstance(records, dict):
                 return records
             events = [
@@ -270,9 +289,10 @@ class IbmMaximoConnectorBlock(UniversalBlock):
                     "surface": "ops",
                     "source": "maximo_cmms",
                     "payload": {
-                        "wo": row.get("wo") or row.get("id"),
-                        "asset_id": row.get("asset_id"),
-                        "status": row.get("status"),
+                        "wo": _said(row, WORK_ORDER),
+                        "asset_id": _said(row, ("asset_id", "assetnum")),
+                        "status": _said(row, ("status",)),
+                        **_site(row),
                     },
                 }
                 for row in records

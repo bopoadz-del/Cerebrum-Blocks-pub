@@ -8,7 +8,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "metrics",
-  "description": "Records figures of the product over time (track_event) and reports on them: usage per metric, raw figures, cost per provider, the trend of a provider's latency against a threshold the caller gives. Prices (cost_per_1k_requests, USD for 1,000 requests) are the product's, beside the input; a provider without one has an unknown cost and there is then no total and no winner. Events are kept in one file (store_path or DATA_DIR) for retention_hours, at most 10,000 of a metric; what was dropped is counted. The leaderboard needs a wired monitoring block.",
+  "description": "Records figures of the product over time (track_event) and reports on them: usage per metric, raw figures, cost per provider (the values of its metric <provider>_requests, each value a number of requests), the trend of a provider's latency against a threshold the caller gives. Prices (cost_per_1k_requests, USD for 1,000 requests) are the product's, beside the input; a provider without one has an unknown cost and there is then no total and no winner. Events are kept in one file (store_path or DATA_DIR) for retention_hours, at most 10,000 of a metric; what was dropped is counted. The leaderboard needs a wired monitoring block.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "7ffc6c85559949a240e355420a1b1887a926d43bad367b8953539e83063092cf",

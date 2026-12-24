@@ -22,7 +22,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Reads assets and work orders from an IBM Maximo service at <address>/os/<resource> and gives them as events. The address and the key are the program's: maximo_base_url and maximo_api_key beside the input, or MAXIMO_BASE_URL and MAXIMO_API_KEY. Without them fetch and ingest refuse: no records are made up. ingest and normalise also take records given in raw. A list that Maximo gives in pages is marked not complete with its next page. Records without an id, and assets from Aconex, Procore or BIM, are refused.",
+  "description": "Reads assets and work orders from an IBM Maximo service at <address>/os/<resource> and gives them as events. The address and the key are the program's: maximo_base_url and maximo_api_key beside the input, or MAXIMO_BASE_URL and MAXIMO_API_KEY. Without them fetch and ingest refuse: no records are made up. ingest and normalise also take records given in raw, with Maximo's own field names (assetnum, wonum, siteid) or as asset_id and wo. A list that Maximo gives in pages is marked not complete with its next page. Records without an id, and assets from Aconex, Procore or BIM, are refused.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "ba9a6e6af680d8ddf393d473987d7093621c1e02a537742d3efdbdde3e5a07e4",
