@@ -18,7 +18,7 @@ def _run(coro):
 
 
 def _p(b, payload):
-    return _run(b.process(payload))
+    return _run(b.process({"tenant_id": "t1", **payload}))
 
 
 def _mk_run(b, run_type="actuals_vs_budget", tenant="t1"):
