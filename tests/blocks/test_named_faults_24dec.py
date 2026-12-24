@@ -152,6 +152,17 @@ def test_a_unit_is_the_same_however_it_is_written(answer, source, verdict):
         assert "2000 widgets" in str(out["figure_checks"]) or verdict == "block"
 
 
+def test_a_count_nobody_gave_is_not_nobody(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    said = {"source_id": "nvr", "camera_id": "hall-1", "zones": [{"zone_id": "hall", "occupancy_pct": 64}, {"zone_id": "yard", "count": 0}],
+            "queues": [{"queue_id": "till", "avg_wait_seconds": 95}], "anomalies": [{"anomaly_type": "crowding"}]}
+    out = run("video_metadata_ingest", said, auto_trigger=False)
+    assert any("confidence" in name for name in out["not_given"]) and any("severity" in name for name in out["not_given"])
+    kept = run("video_metadata_ingest", {}, action="list", camera_id="hall-1")["events"][0]
+    assert [zone["count"] for zone in kept["zones"]] == [None, 0]
+    assert (kept["queues"][0]["length"], kept["queues"][0]["threshold_exceeded"]) == (None, None)
+
+
 def test_a_request_does_not_stand_in_for_somebody_else():
     run("billing", {"block": "chat"}, action="record_usage", user_id="alice")
     assert refused(run("billing", {"api_key": "alice"}, action="check_quota", user_id="carol"))
