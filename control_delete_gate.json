@@ -974,6 +974,30 @@
       "include_in_ci": true
     },
     {
+      "block": "money_compare",
+      "module": "app.blocks.money_compare",
+      "class": "MoneyCompareBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_money_compare.py"
+      ],
+      "fixture": "in-test records of a ledger, a budget, a bank and two companies; assertions are on matches, differences, totals and the state of a kept run.",
+      "certified": true,
+      "include_in_ci": false
+    },
+    {
+      "block": "money_records",
+      "module": "app.blocks.money_records",
+      "class": "MoneyRecordsBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_money_records.py"
+      ],
+      "fixture": "CSV and XLSX files written to a tmp folder in-test and read back; assertions are on records, refused rows, sums, conversions and findings.",
+      "certified": true,
+      "include_in_ci": false
+    },
+    {
       "block": "offer_bidding",
       "module": "app.blocks.offer_bidding",
       "class": "OfferBiddingBlock",

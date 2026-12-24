@@ -321,4 +321,4 @@ def test_publisher_carries_no_owner_handle_and_manifest_matches_the_repo():
     text = (ROOT / "scripts/publish_kit.py").read_text(encoding="utf-8")
     manifest = json.loads((ROOT / "block_store/kits/automotive/manifest.json").read_text(encoding="utf-8"))
     assert '"author": "' not in text and "github.com/" + manifest["author"] not in text
-    assert manifest["source"]["repo"] == "https://github.com/" + manifest["author"] + "/Cerebrum-Blocks-pub"
+    assert manifest["source"]["repo"] == "https://github.com/" + manifest["author"] + "/Cerebrum-Blocks"
