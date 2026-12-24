@@ -1,8 +1,9 @@
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
 import time
 import statistics
-from collections import deque, defaultdict
+from collections import deque
 from datetime import datetime, timedelta, timezone
 import json
 
@@ -10,8 +11,12 @@ class MonitoringBlock(UniversalBlock):
     """
     Provider leaderboard. Providers are registered, never assumed.
     Call add_provider. No vendor is built in.
-    Scores live in process memory and are lost on restart.
     """
+    description = (
+        "Records the calls made to providers and ranks them by failures and latency, with a formula of its own. Providers and the last 1,000 calls of each are kept "
+        "in one file under DATA_DIR. A provider without a recorded call has no score and is not recommended. It reroutes nothing itself."
+    )
+    keeps = ("providers", "latency_history", "error_history", "uptime_history", "reliability_scores")
     
     name = "monitoring"
     version = "1.0.0"
@@ -49,11 +54,12 @@ class MonitoringBlock(UniversalBlock):
         # Empty until add_provider or track_providers supplies ids. No vendor default.
         self.providers = {}
         
-        self.latency_history = defaultdict(lambda: deque(maxlen=self.MAX_HISTORY))
-        self.error_history = defaultdict(lambda: deque(maxlen=self.MAX_HISTORY))
-        self.uptime_history = defaultdict(lambda: deque(maxlen=self.MAX_HISTORY))
-        
-        # Reliability scores (0-100)
+        # provider -> its last calls
+        self.latency_history = {}
+        self.error_history = {}
+        self.uptime_history = {}
+
+        # Reliability scores (0-100); None until a call is recorded
         self.reliability_scores = {}
         self._register_tracked()
         
@@ -81,7 +87,7 @@ class MonitoringBlock(UniversalBlock):
         return max(1, min(size, self.MAX_HISTORY))
 
     def _window(self, history) -> List:
-        items = list(history)
+        items = list(history or ())
         return items[-self.metrics_window:]
 
     def _register_tracked(self) -> Optional[str]:
@@ -115,13 +121,15 @@ class MonitoringBlock(UniversalBlock):
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Monitoring operations"""
         params = params if isinstance(params, dict) else {}
-        if input_data is None:
-            input_data = {}
-        if not isinstance(input_data, dict):
+        if input_data is not None and not isinstance(input_data, dict):
             return self._refuse(
                 f"input must be an object (got {type(input_data).__name__})"
             )
-        action = params.get("action") or input_data.get("action")
+        input_data = one_call(input_data, params)
+        for name in self.call_config_keys:
+            if name in input_data and params.get(name) is None:
+                return self._refuse(f"{name} is said only in the input; it is the product's to say, beside it")
+        action = input_data.get("action")
         if action not in self.ACTIONS:
             return self._refuse(
                 f"Unknown action: {action!r}. Valid actions: {', '.join(self.ACTIONS)}"
@@ -158,15 +166,15 @@ class MonitoringBlock(UniversalBlock):
                 if key in info and info[key]:
                     meta[key] = info[key]
         self.providers[provider_id] = meta
-        self.reliability_scores.setdefault(provider_id, 100.0)
+        self.reliability_scores.setdefault(provider_id, None)
         self.leaderboard_cache = None
         return {"status": "ok", "provider": provider_id}
     
     async def _record_call(self, data: Dict) -> Dict:
         """Record API call metrics"""
         provider = data.get("provider")
-        latency_ms = data.get("latency_ms", 0)
-        success = data.get("success", True)
+        latency_ms = data.get("latency_ms")
+        success = data.get("success")
         error_type = data.get("error_type")
         timestamp = time.time()
         
@@ -196,9 +204,8 @@ class MonitoringBlock(UniversalBlock):
             })
         
         # Update in-memory windows
-        self.latency_history[provider].append(latency_ms)
-        self.error_history[provider].append(0 if success else 1)
-        self.uptime_history[provider].append(1 if success else 0)
+        for history, value in ((self.latency_history, latency_ms), (self.error_history, 0 if success else 1), (self.uptime_history, 1 if success else 0)):
+            history.setdefault(provider, deque(maxlen=self.MAX_HISTORY)).append(value)
         
         # Recalculate reliability score
         await self._calculate_reliability(provider)
@@ -207,11 +214,11 @@ class MonitoringBlock(UniversalBlock):
     
     async def _calculate_reliability(self, provider: str):
         """Calculate provider reliability score (0-100)"""
-        errors = self._window(self.error_history[provider])
+        errors = self._window(self.error_history.get(provider))
         if not errors:
             return
-        latencies = self._window(self.latency_history[provider])
-        uptime = self._window(self.uptime_history[provider])
+        latencies = self._window(self.latency_history.get(provider))
+        uptime = self._window(self.uptime_history.get(provider))
         
         # Error rate (weight: 50%)
         error_rate = sum(errors) / len(errors)
@@ -241,11 +248,14 @@ class MonitoringBlock(UniversalBlock):
         for provider_id, info in self.providers.items():
             await self._calculate_reliability(provider_id)
             score = self.reliability_scores[provider_id]
-            latencies = self._window(self.latency_history[provider_id])
-            errors = self._window(self.error_history[provider_id])
+            latencies = self._window(self.latency_history.get(provider_id))
+            errors = self._window(self.error_history.get(provider_id))
             
             # Determine status
-            if score >= 90:
+            if score is None:
+                status = "no_calls"
+                color = "grey"
+            elif score >= 90:
                 status = "excellent"
                 color = "green"
             elif score >= 70:
@@ -265,16 +275,16 @@ class MonitoringBlock(UniversalBlock):
                 "type": info["type"],
                 "region": info["region"],
                 "reliability_score": score,
-                "avg_latency_ms": round(statistics.mean(latencies), 2) if latencies else 0,
-                "error_rate_percent": round(sum(errors) / len(errors) * 100, 2) if errors else 0,
+                "avg_latency_ms": round(statistics.mean(latencies), 2) if latencies else None,
+                "error_rate_percent": round(sum(errors) / len(errors) * 100, 2) if errors else None,
                 "total_calls": len(latencies),
                 "status": status,
                 "color": color,
-                "recommendation": "use" if score >= 70 else "avoid" if score >= 40 else "emergency_only"
+                "recommendation": "no_calls_recorded" if score is None else "use" if score >= 70 else "avoid" if score >= 40 else "emergency_only"
             })
         
         # Sort by reliability score (descending)
-        leaderboard.sort(key=lambda x: x["reliability_score"], reverse=True)
+        leaderboard.sort(key=lambda x: -1 if x["reliability_score"] is None else x["reliability_score"], reverse=True)
         
         # Assign ranks
         for i, entry in enumerate(leaderboard):
@@ -284,15 +294,15 @@ class MonitoringBlock(UniversalBlock):
         self.leaderboard_cache = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "leaderboard": leaderboard,
-            "top_provider": leaderboard[0]["provider"] if leaderboard else None,
-            "auto_route_enabled": True
+            "top_provider": leaderboard[0]["provider"] if leaderboard and leaderboard[0]["total_calls"] else None,
+            "auto_route_enabled": False
         }
         self.last_leaderboard_update = time.time()
         
         return self.leaderboard_cache
     
     async def _recommend_provider(self) -> Dict:
-        """AI-powered provider recommendation based on current conditions"""
+        """The provider with the best score among those with recorded calls"""
         leaderboard = (await self._get_leaderboard())["leaderboard"]
         
         if not leaderboard:
@@ -314,13 +324,14 @@ class MonitoringBlock(UniversalBlock):
                     "fallback_sequence": [e["provider"] for e in leaderboard if e["recommendation"] in ["use", "avoid"]]
                 }
         
-        # If all degraded, use local
+        why = ("no provider meets the use threshold" if any(e["total_calls"] for e in leaderboard)
+               else "no call to any provider is recorded")
         return {
             "recommended": None,
             "confidence": None,
             "status": "error",
-            "error": "no provider meets the use threshold",
-            "reason": "no provider meets the use threshold",
+            "error": why,
+            "reason": why,
         }
     
     async def _predictive_analysis(self) -> Dict:
@@ -329,8 +340,8 @@ class MonitoringBlock(UniversalBlock):
         threshold = float(self.config.get("prediction_threshold"))
         
         for provider in self.providers:
-            latencies = self._window(self.latency_history[provider])
-            errors = self._window(self.error_history[provider])
+            latencies = self._window(self.latency_history.get(provider))
+            errors = self._window(self.error_history.get(provider))
             
             if len(latencies) >= 10:
                 # Check for degrading trend (increasing latency)
@@ -414,8 +425,8 @@ class MonitoringBlock(UniversalBlock):
             "provider": provider,
             "reliability_score": self.reliability_scores[provider],
             "metrics": {
-                "latency_history": self._window(self.latency_history[provider])[-10:],
-                "error_history": self._window(self.error_history[provider])[-10:]
+                "latency_history": self._window(self.latency_history.get(provider))[-10:],
+                "error_history": self._window(self.error_history.get(provider))[-10:]
             }
         }
     
@@ -423,5 +434,5 @@ class MonitoringBlock(UniversalBlock):
         h = {"name": self.name, "version": self.version}
         h["providers_tracked"] = len(self.providers)
         h["metrics_retention"] = f"{self.metrics_window} calls per provider"
-        h["auto_route_enabled"] = True
+        h["auto_route_enabled"] = False
         return h

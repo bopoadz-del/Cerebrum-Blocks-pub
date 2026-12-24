@@ -350,3 +350,145 @@ def test_the_product_s_picture_is_read_and_none_outside_its_folder(reader, folde
     Image.effect_noise((300, 300), 90).save(noise)
     noise.write_bytes(noise.read_bytes()[:9000])
     refused("ocr_v2", "whole", input={"file_path": "half.jpg"}, preprocess=False)
+
+
+# -- records that the next call knows ------------------------------------------
+
+def test_evidence_is_there_at_the_next_call_and_an_empty_chain_is_not_intact():
+    refused("evidence_chain", "no record", action="verify")
+    record = {"action_type": "post", "principal_id": "u", "payload": {"a": 1}, "result": {}}
+    first = run("evidence_chain", input=record, action="record", tenant_id="t1")["record"]
+    run("evidence_chain", input=record, action="record", tenant_id="t2")
+    said = in_another_program("evidence_chain", action="verify")
+    assert said["intact"] is True and said["walked"] == 2
+    assert run("evidence_chain", action="get_latest", tenant_id="t1")["record"] == first
+    refused("evidence_chain", "expected_count", action="verify", expected_count=3)
+
+
+def test_evidence_that_was_changed_in_the_file_is_found(folder):
+    import sqlite3
+
+    for tenant in ("t1", "t2"):
+        run("evidence_chain", action="record", tenant_id=tenant, action_type="post", principal_id="u")
+    db = sqlite3.connect(folder / "kept" / "evidence_chain.db")
+    with db:
+        db.execute("UPDATE kept SET value = replace(value, '\"tenant_id\":\"t1\"', '\"tenant_id\":\"t9\"')")
+    db.close()
+    refused("evidence_chain", "tampered", action="verify")
+
+
+def test_state_is_synced_for_the_next_call_and_all_or_nothing():
+    room = {"key": "room", "value": 204, "origin": "a", "vector_clock": {"a": 1}}
+    refused("agent_state_sync", "delta 2", action="apply", deltas=[room, {"key": "no clock"}])
+    assert run("agent_state_sync", action="get", key="room")["value"] is None
+    assert run("agent_state_sync", input={"deltas": [room]}, action="apply")["applied"] == 1
+    assert run("agent_state_sync", action="get", key="room")["value"]["value"] == 204
+    again = run("agent_state_sync", action="apply", deltas=[room, {**room, "value": 1, "vector_clock": {"a": 0}}])
+    assert (again["applied"], again["conflicted"], again["stale"], again["already_there"]) == (0, 0, 1, 1)
+
+
+def test_a_producer_is_there_at_the_next_call_and_no_license_is_active_unsaid():
+    who = {"producer_id": "p1", "name": "One", "agency_id": "a", "status": "active", "licenses": [{"jurisdiction": "TX", "number": "1", "status": "active"}]}
+    refused("producer_record", "status", action="upsert", producer={**who, "licenses": [{"jurisdiction": "TX", "number": "1"}]})
+    run("producer_record", input={"producer": who}, action="upsert")
+    assert run("producer_record", action="license_status", producer_id="p1")["license_status"] == "active"
+    refused("producer_record", "producer_id", input={"producer_id": "p2"}, action="get", id="p1")
+
+
+def test_work_orders_are_there_in_the_next_program_and_a_list_creates_none():
+    made = run("estate_maintenance", input={"title": "Roof"}, action="create")
+    assert "kept" not in made
+    refused("estate_maintenance", "action", input={"action": "create", "title": "x"}, action="list")
+    assert [o["title"] for o in in_another_program("estate_maintenance", action="list")["orders"]] == ["Roof"]
+    assert run("estate_maintenance", action="complete", id=made["id"])["status"] == "completed"
+
+
+def test_without_a_folder_the_answer_says_in_memory_only(monkeypatch):
+    monkeypatch.delenv("DATA_DIR")
+    assert "in memory only" in run("estate_maintenance", action="create", title="Roof")["kept"]
+
+
+def test_a_dashboard_keeps_widgets_and_layouts_and_claims_no_stream():
+    run("dashboard", action="add_widget", widget_id="w1", title="One", data_source="billing")
+    run("dashboard", input={"layout": {"widgets": ["w1", "gone"]}}, action="save_layout", user_id="u1")
+    shown = run("dashboard", action="render", user_id="u1")
+    assert [w["id"] for w in shown["widgets"]] == ["w1"] and shown["widgets_not_there"] == ["gone"]
+    assert shown["widgets"][0]["data"]["status"] == "no_data"
+    refused("dashboard", "user_id", input={"user_id": "u1"}, action="get_layout", user_id="u2")
+    refused("dashboard", "stream", action="subscribe_stream")
+    assert list(run("dashboard", action="get_snapshot", user_id="u2")["layouts"]) == []
+
+
+# -- health_check --------------------------------------------------------------
+
+@pytest.fixture
+def place():
+    """A small server on this machine: /ok answers, everything else is broken."""
+    import http.server
+    import threading
+
+    class Answer(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200 if self.path == "/ok" else 503)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    there = http.server.HTTPServer(("127.0.0.1", 0), Answer)
+    threading.Thread(target=there.serve_forever, daemon=True).start()
+    yield f"127.0.0.1:{there.server_port}"
+    there.shutdown()
+    there.server_close()
+
+
+def test_a_probe_is_kept_and_really_asked(place):
+    run("health_check", action="register_probe", probe_id="good", target=f"http://{place}/ok")
+    run("health_check", action="register_probe", probe_id="bad", target=f"http://{place}/broken")
+    run("health_check", action="register_probe", probe_id="port", target=place, check_type="tcp")
+    assert run("health_check", action="check_dependency", dependency="good")["healthy"] is True
+    assert run("health_check", action="check_dependency", dependency="port")["healthy"] is True
+    said = run("health_check", action="check_dependency", dependency="bad")
+    assert said["healthy"] is False and said["http_status"] == 503
+    assert run("health_check", action="check_dependency", dependency="bad")["consecutive_failures"] == 2
+
+
+def test_what_was_not_checked_is_not_healthy(place):
+    refused("health_check", "public", input={"probe_id": "in", "target": f"http://{place}/ok"}, action="register_probe")
+    refused("health_check", "nothing was simulated", action="simulate_failure", component="x")
+    assert run("health_check", action="get_status")["healthy"] is None and run("health_check", action="get_history")["uptime_percentage"] is None
+    said = run("health_check", action="deep_check")
+    assert set(said["not_checked"]) == {"database", "memory", "external_apis"} and run("health_check", action="get_history")["total_checks"] == 1
+
+
+# -- monitoring ----------------------------------------------------------------
+
+def test_failed_calls_are_known_at_the_next_call():
+    run("monitoring", action="add_provider", provider="p")
+    assert run("monitoring", action="provider_status", provider="p")["reliability_score"] is None
+    refused("monitoring", "no call", action="recommend")
+    refused("monitoring", "latency_ms", action="record_call", provider="p", success=True)
+    for _ in range(3):
+        run("monitoring", input={"provider": "p", "latency_ms": 100, "success": False}, action="record_call")
+    assert run("monitoring", action="provider_status", provider="p")["reliability_score"] < 40
+    refused("monitoring", "threshold", action="recommend")
+
+
+# -- rate_limiter --------------------------------------------------------------
+
+@pytest.mark.parametrize("strategy", ["sliding_window", "token_bucket", "fixed_window"])
+def test_a_limit_holds_from_call_to_call(strategy):
+    run("rate_limiter", action="set_custom_limit", key="u1", limit=2, window=3600)
+    said = [run("rate_limiter", input={"key": "u1"}, action="check_limit", strategy=strategy)["allowed"] for _ in range(4)]
+    assert said == [True, True, False, False]
+    assert run("rate_limiter", action="get_limit_info", key="u1", strategy=strategy)["current_status"]["allowed"] is False
+    assert run("rate_limiter", input={"key": "u1:x"}, action="check_limit", strategy=strategy)["allowed"] is True
+
+
+def test_a_request_does_not_change_its_own_limit():
+    run("rate_limiter", action="set_custom_limit", key="u1", limit=0)
+    assert run("rate_limiter", input={"key": "u1"}, action="check_limit")["allowed"] is False
+    refused("rate_limiter", input={"action": "set_custom_limit", "key": "u1", "limit": 99})
+    refused("rate_limiter", "reset_limit", input={"action": "reset_limit", "key": "u1"})
+    refused("rate_limiter", "cost", input={"key": "u2", "cost": -5}, action="check_limit")
+    refused("rate_limiter", "default_limit", input={"key": "u2", "default_limit": 10**9}, action="check_limit")
