@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. The whole code is in the block's folder; it needs the ifcopenshell package. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. A model that is cut short or damaged is refused before anything is counted: each entity is written as the format has it, there once, names only entities that are there and of a type its schema allows, and stands on none but others. An entity that is lost whole and that no other names leaves no more trace than a number that is not there, which many programs leave too: file_numbering says how many. The whole code is in the block's folder; it needs the ifcopenshell package. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "8ea6d4aa1cd82f65391f25033152e247b1a2e54c92d5642d81a04036529f9395",
     "block.json": "f10a2beeffbfe89d976bf4bbdba11804d8546fbcd45576a7e0108b90554f834f",
@@ -122,6 +122,12 @@
       "description": "Without rooms, zones and storeys, and with the elements of types without a category",
       "name": "building_element_count",
       "type": "number"
+    },
+    {
+      "description": "How the file numbers its entities: how many there are, the first and the last number, and how many numbers between them are not there",
+      "name": "file_numbering",
+      "required": false,
+      "type": "json"
     },
     {
       "description": "What the counts do not say: that the model holds no building element, or none of the type or place asked for",
