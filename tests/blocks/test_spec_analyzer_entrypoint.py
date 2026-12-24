@@ -269,3 +269,18 @@ def test_a_measured_figure_behind_a_stroke_that_can_be_a_code_is_told_and_not_gi
     assert [f["value"] for f in r["facts"] if f["kind"] != "code"] == sure
     assert len(r["not_read"]) == len(told)
     assert all(n in row["raw"] for n, row in zip(told, r["not_read"]))
+
+
+def test_no_number_behind_a_stroke_is_lost_or_made_up():
+    import itertools
+
+    from block_registry.spec_analyzer.block import run
+
+    second = [("7", [7]), ("-7", [-7]), ("25-30", [25, 30]), ("10 to 15", [10, 15]), ("-10 to -5", [-10, -5]), ("300x300", [300, 300]), ("3 375", [3375]), ("3,375.50", [3375.5])]
+    between = ["", " ", " max", " max.", " (net)", " (excl. VAT)", " net of tax", " to the outer face of the wall"]
+    for word, stroke, (written, values), unit in itertools.product(between, ("/", "/ "), second, ("mm", "\u00b0C", "SAR")):
+        text = f"Value 50 mm{word}{stroke}{written} {unit} min."
+        r = run(input=text)
+        sure = [f["value"] for f in r["facts"] if f["kind"] != "code" and f["value"] is not None]
+        told = [n for row in r["not_read"] for n in row.get("may_be") or []]
+        assert sorted(sure + told) == sorted([50, *values]), text
