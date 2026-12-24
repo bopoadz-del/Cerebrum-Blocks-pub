@@ -1,11 +1,18 @@
-"""Medical EHR connector — FHIR R4 fetch via httpx with env-based auth."""
+"""Medical EHR connector — FHIR R4 fetch via httpx with env-based auth.
+
+Whose records are asked for is said once: by ``patient_id``, by the id of a Patient, or by ``subject`` or ``patient`` in a
+query. What the product says beside the input is not the input's to change, by any of these ways. When a patient is named,
+every record of the answer has to be of that patient; one that is not, or does not say whose it is, and nothing is given.
+"""
 
 from __future__ import annotations
 
 import os
 import re
 import time
-from typing import Any, Dict, List, Optional
+from collections import Counter
+from dataclasses import dataclass
+from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 
 import httpx
 
@@ -17,10 +24,25 @@ from app.core.connector_events import (
     Patient,
 )
 from app.core.http_errors import mark_unavailable, UNAVAILABLE
+from app.core.one_call import NotOneCall, one_call
 
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class _Ask:
+    """One request to the server: a resource by its id, or a search; and whose records may come back, when that is said."""
+
+    resource: str
+    resource_id: Optional[str] = None
+    query: Optional[Dict[str, str]] = None
+    patients: Optional[FrozenSet[str]] = None
+
+
+class _Refused(ValueError):
+    """Why the request is not made, or its answer not given."""
 
 
 class MedicalEHRConnectorBlock(BaseConnector):
@@ -30,6 +52,11 @@ class MedicalEHRConnectorBlock(BaseConnector):
     layer = 2
     tags = ["connector", "medical", "fhir", "ehr", "healthcare"]
     connector_source = "medical_ehr"
+
+    server_words = ()  # a word it does not know is refused, the server's too
+    TAKES = ("action", "resource", "resource_id", "patient_id", "query", "limit")
+    #: Names of one field.
+    SAME = (("resource", "resource_type"), ("resource_id", "id"))
 
     default_config = {
         "fhir_base_url": os.getenv("FHIR_BASE_URL", ""),
@@ -49,7 +76,11 @@ class MedicalEHRConnectorBlock(BaseConnector):
     #: does not consume the previous step's output).
     INPUT_FREE_ACTIONS = ('auth', 'health')
     # FHIR R4 logical id: [A-Za-z0-9\-\.]{1,64}
-    _FHIR_ID = re.compile(r"^[A-Za-z0-9\-.]{1,64}$")
+    _FHIR_ID = re.compile(r"(?!\.+$)[A-Za-z0-9\-.]{1,64}")
+    #: How a record names the patient it is of: "Patient/123", with the server's address before it or a version behind it.
+    _PATIENT = re.compile(r"(?:(?P<server>https?://.+)/)?Patient/(?P<id>[A-Za-z0-9\-.]{1,64})(?:/_history/[A-Za-z0-9\-.]{1,64})?")
+    #: The search parameters that say whose records are asked for.
+    _WHOSE = ("subject", "patient")
     MAX_LIMIT = 1000
 
     _RESOURCE_MODELS = {
@@ -91,7 +122,6 @@ class MedicalEHRConnectorBlock(BaseConnector):
                 "type": "select",
                 "label": "Resource type (alias)",
                 "options": ["Patient", "Observation", "MedicationRequest"],
-                "default": "Observation",
             },
             {
                 "name": "patient_id",
@@ -245,63 +275,98 @@ class MedicalEHRConnectorBlock(BaseConnector):
                     "missing": ["FHIR_ACCESS_TOKEN or FHIR_CLIENT_ID+FHIR_CLIENT_SECRET"]}
         return {**report, "status": "healthy", "healthy": True}
 
-    def _request(self, input_data: Any, params: Dict):
-        """(resource, resource_id, query, None) or (None, None, None, problem)."""
-        data = input_data if isinstance(input_data, dict) else {}
-        resource = (
-            params.get("resource")
-            or params.get("resource_type")
-            or data.get("resource")
-            or data.get("resource_type")
-            or "Patient"
-        )
+    def _request(self, input_data: Any, params: Dict) -> _Ask:
+        """What is asked of the server. ``params`` is what the product says, ``input_data`` may be what a request sent."""
+        given = one_call(input_data, params, self.TAKES, self.SAME)
+        resource = given.get("resource") or "Patient"
         if resource not in self._RESOURCE_MODELS:
-            return None, None, None, (
-                f"resource must be one of {', '.join(self._RESOURCE_MODELS)} (got {resource!r})"
-            )
-        ids = {}
-        for key in ("resource_id", "id", "patient_id"):
-            value = data.get(key) if data.get(key) is not None else params.get(key)
-            if value is None:
-                continue
-            if not isinstance(value, str) or not self._FHIR_ID.match(value):
-                return None, None, None, f"{key} must be a FHIR id ([A-Za-z0-9-.], 1-64 chars)"
-            ids[key] = value
-        query = data.get("query") if data.get("query") is not None else params.get("query")
+            raise _Refused(f"resource must be one of {', '.join(self._RESOURCE_MODELS)} (got {resource!r})")
+        for key in ("resource_id", "patient_id"):
+            value = given.get(key)
+            if value is not None and (not isinstance(value, str) or not self._FHIR_ID.fullmatch(value)):
+                raise _Refused(f"{key} must be a FHIR id ([A-Za-z0-9-.], 1-64 chars)")
+        query = given.get("query")
         if query is not None:
             if not isinstance(query, dict) or not all(
                 isinstance(k, str) and isinstance(v, (str, int, float)) and not isinstance(v, bool)
                 for k, v in query.items()
             ):
-                return None, None, None, "query must be an object of FHIR search parameters (string -> scalar)"
+                raise _Refused("query must be an object of FHIR search parameters (string -> scalar)")
             query = {k: str(v) for k, v in query.items()}
-        limit = params.get("limit") if params.get("limit") is not None else data.get("limit")
+        limit = given.get("limit")
         if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int)
                                   or not 1 <= limit <= self.MAX_LIMIT):
-            return None, None, None, f"limit must be an integer between 1 and {self.MAX_LIMIT}"
+            raise _Refused(f"limit must be an integer between 1 and {self.MAX_LIMIT}")
 
-        resource_id = ids.get("resource_id") or ids.get("id")
-        if not resource_id and resource == "Patient":
-            resource_id = ids.get("patient_id")
+        patient, resource_id = given.get("patient_id"), given.get("resource_id")
+        if resource == "Patient":
+            if patient and resource_id and patient != resource_id:
+                raise _Refused("patient_id and resource_id name two patients: give one")
+            patient = resource_id = resource_id or patient
         if resource_id:
-            return resource, resource_id, None, None
-        query = dict(query or {})
-        if ids.get("patient_id") and resource != "Patient":
-            query.setdefault("subject", f"Patient/{ids['patient_id']}")
+            if query:
+                raise _Refused("an id names one record and a query searches for records: give one of the two")
+            return _Ask(resource, resource_id, None, frozenset({patient}) if patient else None)
+        query, patients = self._whose_records(resource, query or {}, patient)
         if limit is not None:
+            if query.get("_count", str(limit)) != str(limit):
+                raise _Refused("limit and the query's _count are given and differ: give one")
             query["_count"] = str(limit)
-        return resource, None, query or None, None
+        return _Ask(resource, None, query or None, patients)
+
+    def _whose_records(self, resource: str, query: Dict[str, str], patient: Optional[str]) -> Tuple[Dict[str, str], Optional[FrozenSet[str]]]:
+        """(the query, with the patient in it; the patients whose records may come back, None when nobody is named)."""
+        if resource == "Patient":
+            ids = query.get("_id")
+            return query, frozenset(ids.split(",")) if ids else None
+        named = {key: value for key, value in query.items() if re.split(r"[:.]", key.strip().lower())[0] in self._WHOSE}
+        asked: List[Optional[str]] = []
+        for key, value in named.items():
+            plain = key in (*self._WHOSE, *(f"{name}:Patient" for name in self._WHOSE))
+            asked += [self._patient_of(one if "/" in one else f"Patient/{one}") if plain else None for one in value.split(",")]
+        if patient:
+            if set(asked) - {patient}:
+                raise _Refused("patient_id says whose records are asked for, and the query asks for others: leave the patient out of the query")
+            return {**{k: v for k, v in query.items() if k not in named}, "subject": f"Patient/{patient}"}, frozenset({patient})
+        # a search by something else of the patient, such as subject.name, names nobody whose records could be told apart
+        return query, frozenset(asked) if asked and None not in asked else None
+
+    def _patient_of(self, reference: Any) -> Optional[str]:
+        """The id of the patient a reference names; None when it names none of this server."""
+        found = self._PATIENT.fullmatch(reference) if isinstance(reference, str) else None
+        if found is None or (found["server"] and found["server"].rstrip("/").lower() != self._base_url().lower()):
+            return None
+        return found["id"]
+
+    def _not_what_was_asked(self, raw: Dict[str, Any], ask: _Ask) -> str:
+        """Why nothing of the server's answer can be given, or ""."""
+        if ask.resource_id and [held.get("id") for held in _records(raw) if held.get("resourceType") == ask.resource] != [ask.resource_id]:
+            return f"the server answered with another record than the {ask.resource} asked for, so nothing of it is given"
+        if ask.patients is None:
+            return ""
+        for held in _records(raw):
+            if held.get("resourceType") == "Patient":
+                whose = [held.get("id")]
+            elif held.get("resourceType") == ask.resource:
+                said = held.get("subject")
+                whose = [self._patient_of(said.get("reference") if isinstance(said, dict) else None)]
+            else:  # what came along with the records, as a query may ask: it may name no other patient, wherever in it
+                whose = [self._patient_of(name) or name for name in _references(held) if "Patient/" in name]
+            if None in whose:
+                return "the server answered with a record that does not say it is of the patient asked for, so nothing of it is given"
+            if set(whose) - ask.patients:
+                return "the server answered with a record of another patient than the one asked for, so nothing of it is given"
+        return ""
 
     async def fetch_raw(self, input_data: Any, params: Dict) -> Any:
-        resource, resource_id, query, problem = self._request(input_data, params)
-        if problem:
-            raise ValueError(problem)
+        return await self._get(self._request(input_data, params))
 
+    async def _get(self, ask: _Ask) -> Any:
         base = self._base_url()
         if not base:
             raise mark_unavailable(ValueError("FHIR_BASE_URL not configured"))
 
-        url = f"{base}/{resource}/{resource_id}" if resource_id else f"{base}/{resource}"
+        url = f"{base}/{ask.resource}/{ask.resource_id}" if ask.resource_id else f"{base}/{ask.resource}"
         headers = {"Accept": "application/fhir+json"}
         token = self._token()
         if token:
@@ -309,7 +374,7 @@ class MedicalEHRConnectorBlock(BaseConnector):
 
         timeout = float(self.config.get("timeout_seconds", 30))
         async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.get(url, headers=headers, params=query)
+            resp = await client.get(url, headers=headers, params=ask.query)
             resp.raise_for_status()
             return resp.json()
 
@@ -318,8 +383,10 @@ class MedicalEHRConnectorBlock(BaseConnector):
         if input_data is not None and not isinstance(input_data, dict):
             return {"status": "error",
                     "error": f"input must be an object (got {type(input_data).__name__})"}
-        data = input_data or {}
-        action = params.get("action") or data.get("action") or "fetch"
+        try:
+            action = one_call(input_data, params, self.TAKES, self.SAME).get("action") or "fetch"
+        except NotOneCall as e:
+            return {"status": "error", "error": str(e)}
         if action not in self.ACTIONS:
             return {"status": "error", "error": f"Unknown action: {action}",
                     "valid_actions": list(self.ACTIONS)}
@@ -332,15 +399,17 @@ class MedicalEHRConnectorBlock(BaseConnector):
                         "error_kind": auth.get("error_kind"), "auth": auth}
             return {"status": "success", "auth": auth}
 
-        resource, _, _, problem = self._request(data, params)
-        if problem:
-            return {"status": "error", "error": problem}
+        try:
+            ask = self._request(input_data, params)
+        except _Refused as e:
+            return {"status": "error", "error": str(e)}
+        resource = ask.resource
         auth = await self.authenticate()
         if not auth.get("authenticated"):
             return {"status": "error", "error": auth.get("error", "Authentication failed"),
                     "error_kind": auth.get("error_kind"), "auth": auth}
         try:
-            raw = await self.fetch_raw(data, params)
+            raw = await self._get(ask)
         except httpx.HTTPStatusError as e:
             return {"status": "error", "http_status": e.response.status_code,
                     "error": f"FHIR server answered HTTP {e.response.status_code}"}
@@ -358,7 +427,9 @@ class MedicalEHRConnectorBlock(BaseConnector):
                 detail = f": {first.get('diagnostics') or first.get('code') or ''}".rstrip(": ")
             return {"status": "error",
                     "error": f"FHIR server answered {kind or 'a non-FHIR body'}, not {resource}{detail}"}
-        event = self.normalize(raw, {**params, "resource": resource}, data)
+        if wrong := self._not_what_was_asked(raw, ask):
+            return {"status": "error", "error": wrong}
+        event = self.normalize(raw, {"resource": resource})
         return {
             "status": "success",
             "event": event.model_dump(mode="json"),
@@ -375,7 +446,7 @@ class MedicalEHRConnectorBlock(BaseConnector):
             or data.get("resource")
             or data.get("resource_type", "Patient")
         )
-        parsed = self._parse_fhir_bundle(raw, resource)
+        parsed, said = self._parse_fhir_bundle(raw, resource)
         return ConnectorEvent(
             source=self.connector_source,
             event_type=f"fhir.{resource.lower()}.fetched",
@@ -384,31 +455,85 @@ class MedicalEHRConnectorBlock(BaseConnector):
                 "resource": resource,
                 "count": len(parsed),
                 "resources": [r.model_dump(mode="json") for r in parsed],
+                **said,
             },
             tags=["medical", "fhir", resource.lower()],
         )
 
-    def _parse_fhir_bundle(self, raw: Any, resource: str) -> List[Any]:
+    def _parse_fhir_bundle(self, raw: Any, resource: str) -> Tuple[List[Any], Dict[str, Any]]:
+        """(the records of the resource, what the records do not show: each that could not be read, what else came, and
+        whether the server has more). The whole answer stands in the event's payload."""
         model = self._RESOURCE_MODELS.get(resource, Patient)
-        if not isinstance(raw, dict):
-            return []
-        if raw.get("resourceType") == "Bundle":
-            entries = raw.get("entry", [])
-            results = []
-            for entry in entries:
-                res = entry.get("resource") if isinstance(entry, dict) else None
-                if res and res.get("resourceType") == resource:
-                    try:
-                        results.append(model.model_validate(res))
-                    except Exception as e:
-                        logger.warning("medical_ehr_connector: skipped a %s entry that does not "
-                                       "validate: %s", resource, e)
-            return results
-        if raw.get("resourceType") == resource:
+        results: List[Any] = []
+        not_read: List[Dict[str, Any]] = []
+        empty: List[str] = []
+        elsewhere: set = set()
+        others: Counter = Counter()
+        records = _records(raw)
+        for place, held in enumerate(records, 1):
+            if held.get("resourceType") != resource:
+                others[str(held.get("resourceType") or "without a type")[:60]] += 1
+                continue
+            name = f"{resource}/{held['id']}" if held.get("id") else f"record {place}"
             try:
-                return [model.model_validate(raw)]
-            except Exception as e:
-                logger.warning("medical_ehr_connector: the %s resource does not validate: %s",
-                               resource, e)
-                return []
+                results.append(model.model_validate(_without_nulls(held, name, empty)))
+            except ValueError as e:
+                fields = sorted({".".join(map(str, fault["loc"])) for fault in e.errors()}) if hasattr(e, "errors") else []
+                not_read.append({"record": name, "fields": fields})
+                logger.warning("medical_ehr_connector: a %s does not validate: %s", resource, ", ".join(fields))  # no value of a patient in a log
+                continue
+            shown = {field.alias or key for key, field in model.model_fields.items()} | {"resourceType", "meta"}
+            elsewhere |= {key for key in held if key not in shown and not key.startswith("_")}
+        said: Dict[str, Any] = {}
+        if not_read:
+            said["not_read"] = not_read
+        if empty:
+            said["held_back_by_the_server"] = empty
+        if others:
+            said["other_entries"] = dict(others)
+        if elsewhere:
+            said["only_in_payload"] = sorted(elsewhere)
+        if isinstance(raw, dict) and raw.get("resourceType") == "Bundle":
+            said.update(_more(raw, len(results) + len(not_read)))
+        return results, said
+
+
+def _records(raw: Any) -> List[Dict[str, Any]]:
+    """Every record of an answer: those of a bundle, or the one it is."""
+    if not isinstance(raw, dict):
         return []
+    if raw.get("resourceType") != "Bundle":
+        return [raw]
+    entries = raw.get("entry")
+    held = [entry.get("resource") if isinstance(entry, dict) else None for entry in (entries if isinstance(entries, list) else [])]
+    return [one if isinstance(one, dict) else {} for one in held]
+
+
+def _references(held: Any) -> List[str]:
+    """Every reference in a record, however deep."""
+    if isinstance(held, dict):
+        own = [held["reference"]] if isinstance(held.get("reference"), str) else []
+        return own + [name for value in held.values() for name in _references(value)]
+    return [name for value in held for name in _references(value)] if isinstance(held, list) else []
+
+
+def _without_nulls(held: Any, where: str, empty: List[str]) -> Any:
+    """The record without its nulls. FHIR puts one in a list for a value that is held back, as a first name that is masked:
+    each such place is added to ``empty``."""
+    if isinstance(held, dict):
+        return {key: _without_nulls(value, f"{where}.{key}", empty) for key, value in held.items() if value is not None and not key.startswith("_")}
+    if isinstance(held, list):
+        empty += [f"{where}[{at}]" for at, value in enumerate(held) if value is None]
+        return [_without_nulls(value, f"{where}[{at}]", empty) for at, value in enumerate(held) if value is not None]
+    return held
+
+
+def _more(raw: Dict[str, Any], here: int) -> Dict[str, Any]:
+    """Whether the server has more records than the page it sent. It may give no total, and only a link to the next page."""
+    links, total = raw.get("link"), raw.get("total")
+    total = total if isinstance(total, int) and not isinstance(total, bool) else None
+    following = any(isinstance(link, dict) and link.get("relation") == "next" for link in (links if isinstance(links, list) else []))
+    more = following or (total is not None and total > here)
+    note = {"note": f"The server has more than these: {here} of {total if total is not None else 'an unknown number'} are here. "
+                    "Ask for more with limit, or for fewer with the query."} if more else {}
+    return {"total_on_server": total, "more_on_server": more, **note}
