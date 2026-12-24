@@ -40,7 +40,6 @@ advanced/secondary extractors below are deferred and must NOT return faked data.
 The universal_kernel kit ships neutral provider templates; the `hash` embedding
 provider is the real default. The main app runtime does handler security via
 `app/core/block_validation.py` (AST scan + signature), not this kit runner.
-- block_store/kits/universal_kernel/wave1/rate_limit_guard/code.py :: reset  — test/reset helper.
 - block_store/kits/universal_kernel/wave2/embedding_provider/code.py :: embed  — OpenAI provider stub; raises NotImplementedError honestly. Default is HashEmbeddingProvider.
 - block_store/kits/universal_kernel/wave4/block_runner/code.py :: _check_handler_security  — neutral-kit runner hook; the shipping runtime validates handlers in app/core/block_validation.py.
 

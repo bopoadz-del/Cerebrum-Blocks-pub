@@ -171,10 +171,9 @@ def _parse_pdf(content_bytes: bytes, filename: str) -> Document:
 
 
 def _shows_pictures(page: Any) -> bool:
-    try:
-        return any(part.get_object().get("/Subtype") == "/Image" for part in page["/Resources"]["/XObject"].get_object().values())
-    except (KeyError, AttributeError, TypeError):
-        return False
+    resources = page.get("/Resources")
+    drawn = resources.get_object().get("/XObject") if resources is not None else None
+    return drawn is not None and any(part.get_object().get("/Subtype") == "/Image" for part in drawn.get_object().values())
 
 
 _PARSER_MAP = {
