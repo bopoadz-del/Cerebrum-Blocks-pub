@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic insurance distribution analytics for GWP, commission, productivity, and retention proxy metrics.",
+  "description": "Deterministic insurance distribution analytics from input datasets. Each currency by itself, nothing converted; a benchmark is compared only with the targets the program gives",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "cf9ad08ef31a59c1081fbd822de71a50519c084ef2d78686a052494cd6331140",
@@ -35,6 +35,18 @@
         "benchmark",
         "trend"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The targets to compare with; benchmark needs them, none are built in",
+      "name": "benchmarks",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Currency of the rows that state none",
+      "name": "currency",
       "required": false,
       "type": "string"
     }
@@ -95,6 +107,16 @@
         "trend"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Benchmarks",
+      "name": "benchmarks",
+      "widget": "json"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
     }
   ],
   "version": "1.0.0",

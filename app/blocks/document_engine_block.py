@@ -14,6 +14,8 @@ Integrates with platform blocks:
 
 import os
 import tempfile
+from contextvars import ContextVar
+from pathlib import Path
 from typing import Any, Dict, Optional
 from app.core.universal_base import UniversalBlock
 
@@ -27,19 +29,21 @@ class DocumentEngineBlock(UniversalBlock):
     """
 
     name = "document_engine"
-    version = "1.0.0"
-    description = "Parse → Reason → Map pipeline for technical document intelligence"
+    version = "1.1.0"
+    description = ("Reads PDF, DOCX and XLSX and gives the text, tables, requirements, constraints and dates in them; a cell comes with the "
+                   "currency or unit of its format. It says what is missing (a damaged file, a page that is a picture, a formula without "
+                   "a result) and refuses a file that is none. With documents_dir in the config, or DOCUMENTS_DIR, it opens only files in that folder")
     layer = 3
     tags = ["domain", "construction", "documents", "reasoning", "scheduling"]
     requires = ["pdf", "ocr"]
 
     default_config = {
-        "extract_tables": True,
-        "extract_glossary": True,
-        "output_format": "yaml",
         "use_platform_pdf": True,
         "use_platform_ocr": True,
+        "documents_dir": None,
     }
+    call_config_keys = ("use_platform_pdf", "use_platform_ocr")
+    one_call = True
 
     ui_schema = {
         "input": {
@@ -98,11 +102,12 @@ class DocumentEngineBlock(UniversalBlock):
             raw_path = data.get("text") or data.get("input") or ""
             # Handle uploaded bytes per type
             for key, ext in [("pdf", ".pdf"), ("docx", ".docx"), ("xlsx", ".xlsx")]:
-                file_bytes = data.get(key) or data.get(f"{key}_bytes") or data.get("bytes")
+                file_bytes = data.get(key) or data.get(f"{key}_bytes") or (data.get("bytes") if self._kind_of(data.get("bytes")) == key else None)
                 if isinstance(file_bytes, bytes):
                     with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as f:
                         f.write(file_bytes)
                         data[f"{key}_path"] = f.name
+                    self._came_as_bytes.set((*self._came_as_bytes.get(), f.name))
 
         # Also accept a generic file_path and infer type from extension
         generic_path = data.get("file_path") or data.get("path") or params.get("file_path")
@@ -127,8 +132,36 @@ class DocumentEngineBlock(UniversalBlock):
         }
         return file_paths
 
+    @staticmethod
+    def _kind_of(content: Any) -> Optional[str]:
+        """Which of the three these bytes are."""
+        if not isinstance(content, bytes):
+            return None
+        if b"xl/workbook" in content:
+            return "xlsx"
+        return "docx" if b"word/document" in content else "pdf"
+
+    def _may_open(self, path: str) -> bool:
+        """With a folder named by the program, only what is in it, and the bytes that came with the call."""
+        folder = self.config.get("documents_dir") or os.environ.get("DOCUMENTS_DIR")
+        if not folder or path in self._came_as_bytes.get():
+            return True
+        return Path(str(folder)).resolve() in Path(path).resolve().parents
+
+    #: Files made of the bytes of this call; gone when it ends.
+    _came_as_bytes: ContextVar[tuple] = ContextVar("cerebrum_document_bytes", default=())
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Main entry point — run the 3-layer pipeline."""
+        held = self._came_as_bytes.set(())
+        try:
+            return await self._read(dict(input_data) if isinstance(input_data, dict) else input_data, params)
+        finally:
+            for path in self._came_as_bytes.get():
+                Path(path).unlink(missing_ok=True)
+            self._came_as_bytes.reset(held)
+
+    async def _read(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
 
         file_paths = self._resolve_path(input_data, params)
@@ -152,6 +185,8 @@ class DocumentEngineBlock(UniversalBlock):
 
         # Validate paths exist
         for ftype, fpath in file_paths.items():
+            if fpath and not self._may_open(fpath):
+                return {"status": "error", "error": f"{ftype.upper()} file is not in the folder the program named"}
             if fpath and not os.path.exists(fpath):
                 return {"status": "error", "error": f"{ftype.upper()} file not found: {fpath}"}
 
@@ -196,6 +231,11 @@ class DocumentEngineBlock(UniversalBlock):
             with open_plaintext(pdf_path) as pdf_plain:
                 pdf_path = pdf_plain
                 pdf_text = None
+                from app.blocks.document_engine.parsers.pdf_parser import pdf_warnings
+                try:
+                    missing = pdf_warnings(pdf_path)
+                except ValueError as exc:
+                    return {"status": "error", "error": str(exc)}
                 if self.config.get("use_platform_pdf", True):
                     pdf_text = await self._parse_with_platform_pdf(pdf_path)
 
@@ -213,7 +253,7 @@ class DocumentEngineBlock(UniversalBlock):
                 if pdf_text is not None:
                     try:
                         from app.blocks.document_engine.parsers.pdf_parser import PDFDocument
-                        doc = PDFDocument(source=pdf_path, text=pdf_text)
+                        doc = PDFDocument(source=pdf_path, text=pdf_text, warnings=missing)
                         documents.append(doc)
                     except ImportError as e:
                         parse_errors.append(f"PDFDocument class import failed: {e}")
@@ -263,7 +303,7 @@ class DocumentEngineBlock(UniversalBlock):
             except ImportError as e:
                 parse_errors.append(f"PDFDocument class import failed: {e}")
 
-        if not documents and parse_errors:
+        if parse_errors:  # one of the files could not be read: the rest is not the whole
             return {
                 "status": "error",
                 "error": "; ".join(parse_errors),
@@ -323,12 +363,15 @@ class DocumentEngineBlock(UniversalBlock):
             joined = "\n\n".join(raw_chunks)
             result["raw_text"] = joined[:50000]
             result["raw_text_truncated"] = len(joined) > 50000
+            result["raw_text_total_chars"] = len(joined)
 
         result["platform_blocks_used"] = []
         if self.config.get("use_platform_pdf") and self.get_dep("pdf"):
             result["platform_blocks_used"].append("pdf")
         if self.config.get("use_platform_ocr") and self.get_dep("ocr"):
             result["platform_blocks_used"].append("ocr")
-        if parse_errors:
-            result["parse_warnings"] = parse_errors
+        warnings = [w for doc in documents for w in getattr(doc, "warnings", [])]
+        result["complete"] = not warnings
+        if warnings:
+            result["parse_warnings"] = warnings
         return result

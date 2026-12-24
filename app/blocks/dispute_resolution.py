@@ -3,8 +3,9 @@
 The marketplace trust layer: parties open disputes with evidence references
 (digests owned by the evidence blocks - declared in requires), platform
 resolves them with a recorded outcome, and every step lands in an auditable
-history. Sequence-based deadlines (no wall clock): an unresolved dispute
-auto-escalates after the caller-supplied step window.
+history, kept in a file under DATA_DIR. Sequence-based deadlines (no wall
+clock, no timer): an unresolved dispute can be escalated after the step window
+the program set, when it asks for it.
 
 Fail-closed: only the task parties may open or add evidence, only the
 platform may resolve, resolutions must name a reason, and evidence entries
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -31,8 +33,10 @@ class DisputeResolutionBlock(UniversalBlock):
     description = (
         "Deterministic marketplace dispute lifecycle: party-gated opening "
         "and evidence submission by digest, platform-only resolution with "
-        "recorded reasoning, sequence-based auto-escalation deadlines, and "
-        "an auditable history."
+        "recorded reasoning, escalation after a window of steps when the program "
+        "asks for it (no timer runs), and an auditable history. Kept in a file "
+        "under DATA_DIR. Who a party or the platform is, the program says "
+        "beside the input."
     )
     layer = 3
     tags = ["domain", "marketplace", "dispute", "trust", "deterministic"]
@@ -41,6 +45,7 @@ class DisputeResolutionBlock(UniversalBlock):
     default_config: Dict[str, Any] = {
         "escalate_after_steps": 100,
     }
+    keeps = ("disputes",)
     ui_schema = {
         "input": {"type": "json"},
         "output": {"type": "json"},
@@ -55,10 +60,10 @@ class DisputeResolutionBlock(UniversalBlock):
 
     # ------------------------------------------------------------------ api
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        merged = {**params, **data}
-        operation = merged.get("operation") or merged.get("action") or "open"
+        merged = one_call(input_data, params, same=(("operation", "action"),))
+        operation = merged.get("operation") or "open"
+        window = (params or {}).get("escalate_after_steps")  # the program's, never the request's
+        window = int(self.config.get("escalate_after_steps") if window is None else window)
 
         try:
             if operation == "open":
@@ -66,7 +71,7 @@ class DisputeResolutionBlock(UniversalBlock):
             if operation == "add_evidence":
                 return self._add_evidence(merged)
             if operation == "escalate":
-                return self._escalate(merged)
+                return self._escalate(merged, window)
             if operation == "resolve":
                 return self._resolve(merged)
             if operation == "status":
@@ -103,7 +108,9 @@ class DisputeResolutionBlock(UniversalBlock):
             return {"status": "error", "error": "claimant_not_a_party"}
         existing = self.disputes.get(data["dispute_id"])
         if existing is not None:
-            return {**existing["public"], "idempotent": True}
+            if any(existing[k] != data[k] for k in ("task_id", "claimant", "claim_type", "parties")):
+                return {"status": "error", "error": "dispute_id_in_use: another dispute has this id"}
+            return {**existing["public"], "state": existing["state"], "idempotent": True}
         record = {
             "dispute_id": data["dispute_id"],
             "task_id": data["task_id"],
@@ -155,7 +162,7 @@ class DisputeResolutionBlock(UniversalBlock):
             "evidence_count": len(record["evidence"]),
         }
 
-    def _escalate(self, data: Dict[str, Any]) -> Dict[str, Any]:
+    def _escalate(self, data: Dict[str, Any], window: int) -> Dict[str, Any]:
         missing = self._require(data, ["dispute_id"])
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
@@ -164,7 +171,6 @@ class DisputeResolutionBlock(UniversalBlock):
             return {"status": "error", "error": "dispute_not_found"}
         if record["state"] != "open":
             return {"status": "error", "error": f"cannot_escalate: state={record['state']}"}
-        window = int(self.config.get("escalate_after_steps") or 100)
         step = data.get("step")
         elapsed = None
         if step is not None:

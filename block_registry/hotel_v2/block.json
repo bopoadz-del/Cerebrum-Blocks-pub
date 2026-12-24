@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Hotel domain analysis: keyword-based document-type detection across 8 hotel document types with ADR/RevPAR/GOPPAR/risk extraction.",
+  "description": "Reads guests, rooms, revenue and rates out of a hotel document, each amount in the currency the document states; an amount without one says so. Its flags and scores count fixed words; what a sentence means is for the product's model",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "c751faaa2ea9c6b51db7e570480d775fb5e8bc6ecfc407f822a6e8406cfed421",
@@ -53,6 +53,12 @@
       "name": "confidence_threshold",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "Per-call option read by the block: currency",
+      "name": "currency",
+      "required": false,
+      "type": "json"
     },
     {
       "description": "Per-call option read by the block: custom_rules",
@@ -262,6 +268,11 @@
       "label": "Confidence Threshold",
       "name": "confidence_threshold",
       "widget": "number"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "json"
     },
     {
       "label": "Custom Rules",

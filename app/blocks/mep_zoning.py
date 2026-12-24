@@ -265,6 +265,7 @@ def neighbours_of(
 from types import SimpleNamespace
 from typing import Dict
 
+from app.core.own_envelope import own_envelope
 from app.core.universal_base import UniversalBlock
 
 
@@ -311,7 +312,8 @@ class MepZoningBlock(UniversalBlock):
         'app/agents/zoning.py (plan_zones / buffer_gids / neighbours_of) with '
         'zone_key ported from the vendored mep_coordination kit '
         'vendor/mep_coordination/ifc_loader.py. Deterministic cell merging '
-        'under an element ceiling, riser/shaft and corridor dedicated zones, '
+        'under an element ceiling (a single cell above it stays one zone and is '
+        'named in over_limit), riser/shaft and corridor dedicated zones, '
         'bbox buffers and buffer-owner neighbour maps. Elements are JSON dicts '
         '(global_id/name/level/system/bbox).'
     )
@@ -320,6 +322,7 @@ class MepZoningBlock(UniversalBlock):
     requires = []
 
     default_config = {}
+    one_call = True
 
     ui_schema = {
         'input': {'type': 'json', 'placeholder': '{"action": "plan_zones", "elements": [{"global_id": "g1", "name": "duct", "level": "L1", "system": "vent", "bbox": [0,0,0,1,1,1]}]}', 'multiline': True},
@@ -346,7 +349,7 @@ class MepZoningBlock(UniversalBlock):
             return _envelope('error', error=str(exc), detail={'type': type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return own_envelope(await super().execute(input_data, params), "mep_zoning")
 
     # -- internals ---------------------------------------------------------
 
@@ -360,8 +363,14 @@ class MepZoningBlock(UniversalBlock):
             cell_m = float(payload.get('cell_m', 6.0))
         except (TypeError, ValueError):
             return _envelope('error', error='max_elements/cell_m must be numeric')
+        if max_elements < 1 or not cell_m > 0:
+            return _envelope('error', error='max_elements and cell_m must be above zero')
         plans = plan_zones(elements, max_elements=max_elements, cell_m=cell_m)
-        return _envelope('ok', {'zones': [_plan_dict(p) for p in plans], 'count': len(plans)})
+        over = [p.zone_key for p in plans if p.element_count > max_elements]
+        result = {'zones': [_plan_dict(p) for p in plans], 'count': len(plans), 'elements': len(raw), 'max_elements': max_elements, 'over_limit': over}
+        if over:
+            result['note'] = 'a zone is never cut through a cell, a riser or a corridor: those in over_limit hold more than max_elements; a smaller cell_m may part the cells'
+        return _envelope('ok', result)
 
     def _buffer_gids(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         plan_raw = payload.get('plan')

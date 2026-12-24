@@ -22,8 +22,9 @@ the donor's resolver lives by:
    with a neighbouring zone; the proposal is handed to the coordinator
    with ``handed_to_coordinator=True`` and no commit record.
 
-In-process: commits are recorded on the block instance, monitor verdicts
-arrive in the payload as the caller's monitor set.
+Commits are kept in a file under DATA_DIR. Monitor verdicts arrive in the
+payload; which monitors must pass is the program's to say, beside the input or
+in the config: a request may ask for more, never for fewer.
 """
 from __future__ import annotations
 
@@ -92,13 +93,15 @@ class ZoneResolverBlock(UniversalBlock):
         "escalating with named objections, and boundary-owned clashes handed to "
         "the coordinator, never committed on this zone's branch. The monitors "
         "themselves are the product's; this block enforces the resolver "
-        "contract. In-process."
+        "contract. What it commits is a record kept under DATA_DIR; no model is "
+        "changed. A request cannot leave out a monitor."
     )
     layer = 3
     tags = ["bim", "coordination", "resolver", "multi-zone", "bim-manager"]
     requires = []
 
-    default_config = {}
+    default_config = {"monitors": DEFAULT_MONITORS, "max_attempts": 3}
+    keeps = ("_committed",)
 
     ui_schema = {
         "input": {
@@ -114,7 +117,16 @@ class ZoneResolverBlock(UniversalBlock):
         self._committed: List[Dict[str, Any]] = []
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        inside = input_data if isinstance(input_data, dict) else {}
+        beside = {k: v for k, v in (params or {}).items() if k != "input" and v is not None}
+        payload = {**inside, **beside}
+        must = [str(m) for m in (beside.get("monitors") or self.config.get("monitors"))]
+        asked = [str(m) for m in (inside.get("monitors") or [])]
+        if asked and not set(must) <= set(asked):
+            return _envelope("refused", error=f"a request cannot leave out a monitor; missing: {sorted(set(must) - set(asked))}")
+        payload["monitors"] = asked or must
+        most = int(beside["max_attempts"] if "max_attempts" in beside else self.config.get("max_attempts"))
+        payload["max_attempts"] = min(most, int(inside.get("max_attempts", most)))
         action = str(payload.get("action", "")).lower()
         try:
             if action == "resolve":
@@ -122,9 +134,9 @@ class ZoneResolverBlock(UniversalBlock):
             if action == "run":
                 return self._run(payload)
             if action == "committed":
-                return _envelope(
-                    "ok", {"committed": list(self._committed), "count": len(self._committed)}
-                )
+                zone = payload.get("zone_key")
+                shown = [c for c in self._committed if zone is None or c["zone_key"] == str(zone)]
+                return _envelope("ok", {"committed": shown, "count": len(shown)})
             return _envelope(
                 "error", error=f"unknown action: {action or '(none)'}",
                 detail={"known": ["resolve", "run", "committed"]},
@@ -273,7 +285,7 @@ class ZoneResolverBlock(UniversalBlock):
                     error=f"candidate vector must be exactly three numbers: {exc}",
                     detail={"candidate": cand.get("move_type")},
                 )
-        max_attempts = int(payload.get("max_attempts", 3) or 3)
+        max_attempts = int(payload.get("max_attempts", 3))
 
         elements = payload.get("elements") or {}
         movable_gid, element = self._pick_movable(clash, elements)
@@ -450,11 +462,13 @@ class ZoneResolverBlock(UniversalBlock):
             "handed_to_coordinator": 0,
             "outcomes": [],
         }
+        before = len(self._committed)
         for clash in self._order_clashes(clashes, order):
             outcome_env = self._resolve({"clash": clash, **{
                 k: v for k, v in payload.items() if k not in ("clashes", "order", "action")
             }})
             if outcome_env["status"] != "ok":
+                del self._committed[before:]  # a refused run leaves nothing committed
                 return outcome_env
             outcome = outcome_env["result"]
             result["outcomes"].append(outcome)

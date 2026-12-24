@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Governed FinanceOps dimensions, fact types, normalization, and validation.",
+  "description": "Canonical FinanceOps dimensions, fact types, normalization, and deterministic record validation for ERP, CRM, HCM, planning, and project-cost data.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3c9d660385fd9f536e395d22dc886921506497562a8a5596211ceef9aeeee1f1",

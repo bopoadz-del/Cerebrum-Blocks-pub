@@ -12,6 +12,7 @@ import hashlib
 import time
 from typing import Any, Dict
 
+from app.core.own_envelope import own_envelope
 from app.core.universal_base import UniversalBlock
 
 
@@ -32,13 +33,17 @@ class ScimProvisioningBlock(UniversalBlock):
         "SCIM 2.0 provider registry ported from Cerebrum enterprise/scim.py: "
         "auth_type bearer/oauth, provider tokens stored as SHA-256 hashes (the "
         "donor's plaintext column is deliberately not ported), sync status "
-        "tracking, user upsert attribute mapping. Store is in-process."
+        "tracking, user upsert attribute mapping. Providers and users are kept in "
+        "a file under DATA_DIR, each customer's (tenant_id) apart. It keeps the "
+        "register; it calls no directory and syncs nobody by itself."
     )
     layer = 3
     tags = ["scim", "enterprise", "auth", "directory-sync", "cerebrum"]
     requires = []
 
     default_config = {}
+    keeps = ("_providers", "_users")
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "register", "provider": {"name": "azure", "auth_type": "bearer_token", "bearer_token": "...", "scim_base_url": "https://..."}}', "multiline": True},
@@ -53,6 +58,8 @@ class ScimProvisioningBlock(UniversalBlock):
     async def process(self, input_data, params=None):
         payload = input_data if isinstance(input_data, dict) else {}
         action = str(payload.get("action", "register")).lower()
+        tenant = str(payload.get("tenant_id") or "")
+        providers, users = self._providers.get(tenant, {}), self._users.get(tenant, {})
         try:
             if action == "register":
                 provider = payload.get("provider") or {}
@@ -76,14 +83,16 @@ class ScimProvisioningBlock(UniversalBlock):
                     rec["token_hash"] = _hash_token(token)
                 else:
                     return _envelope("refused", error=f"auth_type {auth_type} is not implemented in the store port")
-                self._providers[name] = rec
+                self._providers.setdefault(tenant, {})[name] = rec
                 return _envelope("ok", {"provider": {k: v for k, v in rec.items() if k != "token_hash"}})
             if action == "record_sync":
                 name = str(payload.get("name", ""))
-                rec = self._providers.get(name)
+                rec = providers.get(name)
                 if rec is None:
                     return _envelope("error", error="provider not found")
-                rec["last_sync_status"] = str(payload.get("status", "ok"))
+                if not payload.get("status"):
+                    return _envelope("refused", error="status is required: what became of the sync")
+                rec["last_sync_status"] = str(payload["status"])
                 rec["last_sync_error"] = payload.get("error")
                 rec["last_sync_at"] = time.time()
                 return _envelope("ok", {"provider": {k: v for k, v in rec.items() if k != "token_hash"}})
@@ -91,13 +100,14 @@ class ScimProvisioningBlock(UniversalBlock):
                 external_id = str(payload.get("external_id", ""))
                 if not external_id:
                     return _envelope("refused", error="external_id is required")
-                self._users[external_id] = {"external_id": external_id, "attributes": payload.get("attributes") or {}, "updated_at": time.time()}
-                return _envelope("ok", {"user": self._users[external_id]})
+                user = {"external_id": external_id, "attributes": payload.get("attributes") or {}, "updated_at": time.time()}
+                self._users.setdefault(tenant, {})[external_id] = user
+                return _envelope("ok", {"user": user})
             if action == "list":
-                return _envelope("ok", {"providers": [{k: v for k, v in p.items() if k != "token_hash"} for p in self._providers.values()], "users": len(self._users)})
+                return _envelope("ok", {"providers": [{k: v for k, v in p.items() if k != "token_hash"} for p in providers.values()], "users": len(users)})
             return _envelope("error", error=f"unknown action: {action}", detail={"known": ["register", "record_sync", "upsert_user", "list"]})
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return own_envelope(await super().execute(input_data, params), "scim_provisioning")

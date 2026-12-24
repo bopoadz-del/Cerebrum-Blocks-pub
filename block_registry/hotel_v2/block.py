@@ -26,5 +26,8 @@ def run(**kwargs):
     params = {k: v for k, v in kwargs.items() if k != "input"}
     envelope = _run_async(instance.execute(input_data, params))
     if envelope.get("status") == "error":
-        raise RuntimeError(envelope.get("error") or "hotel_v2 block failed")
+        inner = envelope.get("result") if isinstance(envelope.get("result"), dict) else {}
+        why = envelope.get("error") or inner.get("error") or "hotel_v2 block failed"
+        detail = envelope.get("detail") or inner.get("detail")
+        raise RuntimeError(f"{why} {detail}" if detail else why)
     return envelope.get("result", envelope)

@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Verified outcome learning ported from <client> retailops/learning/engine.py: per-module payload validation, verified-only profile updates (unverified events are stored but never applied), deterministic deduplication keys, tenant scoping. Store is in-process.",
+  "description": "Verified outcome learning ported from <client> retailops/learning/engine.py: per-module payload validation, verified-only profile updates (unverified events are stored but never applied), deterministic deduplication keys, tenant scoping. Kept in a file under DATA_DIR. A profile is the list of a tenant's verified events by module: nothing is computed from them, and no model is trained.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "1231d8685bbe5d5c95481095189125d6fb0ef67f8b4f0ffa0ba1f0fb8fd9855a",
@@ -31,6 +31,12 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "The customer whose records these are; the program says it beside the input",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -45,7 +51,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -54,6 +60,10 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
@@ -70,6 +80,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

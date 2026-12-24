@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "SCIM 2.0 provider registry ported from Cerebrum enterprise/scim.py: auth_type bearer/oauth, provider tokens stored as SHA-256 hashes (the donor's plaintext column is deliberately not ported), sync status tracking, user upsert attribute mapping. Store is in-process.",
+  "description": "SCIM 2.0 provider registry ported from Cerebrum enterprise/scim.py: auth_type bearer/oauth, provider tokens stored as SHA-256 hashes (the donor's plaintext column is deliberately not ported), sync status tracking, user upsert attribute mapping. Providers and users are kept in a file under DATA_DIR, each customer's (tenant_id) apart. It keeps the register; it calls no directory and syncs nobody by itself.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "3ccfa790a0131f5a08eaa720b1679d1701a41867c07b5bd4688f61dea66fec7d",
@@ -31,6 +31,12 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "The customer whose records these are; the program says it beside the input",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -45,7 +51,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -54,6 +60,10 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
@@ -71,6 +81,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

@@ -155,7 +155,7 @@ def test_unsupported_backend_is_an_error(block):
 def test_data_dir_is_not_caller_settable(block, tmp_path):
     elsewhere = tmp_path / "elsewhere"
     env = _exec(block, {"content": "x"}, action="store", data_dir=str(elsewhere))
-    assert env["status"] == "success"
+    assert env["status"] == "error" and "data_dir" in env["result"]["error"]  # said, not left out in silence
     assert not elsewhere.exists()
 
 

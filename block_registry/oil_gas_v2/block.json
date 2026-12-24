@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Oil & gas domain analysis: deterministic document-type detection and entity extraction for the oil & gas vertical.",
+  "description": "Reads wells, names, depths, pressures and temperatures out of an oil and gas document: each figure whole and with its unit, and none left out. Its flags and scores count fixed words; what a sentence means is for the product's model",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "8d4000a0205dae28ec88f817db314776cf0500704eb3d2f5a45f6bf9afc7753e",
@@ -25,6 +25,12 @@
       "name": "text",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Extra rules for this call alone",
+      "name": "custom_rules",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -58,7 +64,7 @@
     "oil_gas"
   ],
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "version": "2.0",
   "writes": [
     {
       "kind": "caller",
