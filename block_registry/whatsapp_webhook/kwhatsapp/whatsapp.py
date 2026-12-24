@@ -313,8 +313,12 @@ class WhatsApp:
 
     def _why(self, answer: Any) -> str:
         error = self._error(answer)
-        words = f"the service answered {answer.status_code}" + (f" ({problem(error)})" if error else "")
-        return words.replace(self.settings.access_token, "***")
+        return f"the service answered {answer.status_code}" + (f" ({problem(error, self._hide)})" if error else "")
+
+    def _hide(self, words: str) -> str:
+        for secret in sorted((self.settings.access_token, self.settings.app_secret), key=len, reverse=True):
+            words = words.replace(secret, "***") if secret else words
+        return words
 
 
 def _safe(url: str) -> str:

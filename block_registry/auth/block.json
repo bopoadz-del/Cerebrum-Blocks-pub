@@ -54,6 +54,7 @@
   "layer": 1,
   "name": "Auth",
   "never": [],
+  "operator_only": true,
   "outputs": [
     {
       "description": "The block's result payload",

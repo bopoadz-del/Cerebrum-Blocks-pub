@@ -1,16 +1,21 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Reads what a construction text states. Each quantity with its unit, its multiplier (2.5 million m3), its direction (do not place more than 50 m3 is at most 50 m3) and the words it belongs to; the materials it names; of a contract the sum, retention, clauses and duties, of a schedule the activities. A figure that can be read more than one way, is written in words or has letters behind it that are no unit is listed as not read, with the reason; a limit whose direction is open is marked unsure. It estimates nothing and adds nothing up. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Gives the facts of a construction text: every figure, grade, standard, date and duration with its unit or currency and the whole sentence it stands in, none left out. How a product uses it: the list is given to the product's own language model with the sentences; the model says what each means and quotes the sentence. Without a model a person reads the list. The block never says that a thing is required, forbidden, a maximum, a minimum, the contract value or an obligation. A multiplier is taken in where it stands beside its figure (2.5 million m3); one that stands at the other end of a range is not, and the figure is listed as not read. It works nothing out and adds nothing up. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "45f76a6698fe101e9556c4623539e9b32a7b9e90eb3388b0ad264ab75a43feb6",
-    "block.json": "85404c870eb2007349370ca6b7fa7c520806c8b2a1bdcaa593d0af007db1a6bf",
-    "block.py": "032e67a2aeb4099a9663d80dc1995f0cd458c8c536ba4d8b1d0a6677c2397c7e",
-    "ksitetext/__init__.py": "0b26cac8a2d7b134b76279f1a9fbdbdbf6963e59c221733a3fa9e93c1655cc96",
-    "ksitetext/document.py": "0d75bae7ec3f0d2f1133fc3f3d28256c80ede8eb8183e3ccc15062070b15031a",
-    "ksitetext/money.py": "52580082c6b279859aaca69ecf98c0a606aad0ffb7b795cff5ac1a3374635e9a",
-    "ksitetext/quantities.py": "4bff805fe137670b365f31ee384413de8a5cfcac8b8da041a03c16a405bc2fd0",
-    "ksitetext/wording.py": "e4e295f88812a4ee9370e82563ea2deb5c0fb9d0bf014aa97d675f416e96260b",
+    "block.json": "397c7d13a604e06ac0197b1eb0c71836c1961ba2a5ae2b123b5c6c6ea54bcdae",
+    "block.py": "d0b3b2768501c2e7f366a4b39b2cdf7f979c077537b338c7c2497cad6a859dce",
+    "ksitetext/__init__.py": "79d8c741c6129beaeb3eb6f3f963ae492c108a9170d1c15fa2c63198bf4b6589",
+    "ksitetext/codes.py": "68fa37ee55d2731867c0f88e83bfc08173b5efe0d1fcb8b6e3d1a5d3df8a3ac8",
+    "ksitetext/deciding.py": "545f505ca10bfed0f7495a1a69d26613e9e7927603bd521ce44a9f8e7109afe4",
+    "ksitetext/document.py": "8219296cf77433561c5451eb6f6a6df2eeb8bd5d07eaeee1e20651c36c751e80",
+    "ksitetext/facts.py": "197417e9f8380ec59dbefe5d96e0c7b8a9348faa66e23260112fb7b5336c0caa",
+    "ksitetext/figures.py": "3e0ee3383ecbf9e46ac66d2a6def81a4c7719072fcf75f4986a5f1e89bdc3292",
+    "ksitetext/numbers.py": "9348232b826e6c5458679219d5d8a4c752592a0af0c3b81c69212f973f99eebc",
+    "ksitetext/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "ksitetext/sentences.py": "18710f090d75e7f49f431519f8c4b4c4d44d853912f6e96bc1be9cbf34841d72",
+    "ksitetext/units.py": "600b495559fb5d494b6d0686dde0cdce047c6dba9577906f364b2948669567dd",
     "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "execution": {
@@ -27,21 +32,21 @@
     },
     {
       "default": true,
-      "description": "Configuration parameter: extract_measurements",
+      "description": "Whether to give measurements",
       "name": "extract_measurements",
       "required": false,
       "type": "boolean"
     },
     {
       "default": true,
-      "description": "Configuration parameter: extract_quantities",
+      "description": "Whether to give quantities",
       "name": "extract_quantities",
       "required": false,
       "type": "boolean"
     },
     {
       "default": true,
-      "description": "Configuration parameter: extract_materials",
+      "description": "Whether to give materials",
       "name": "extract_materials",
       "required": false,
       "type": "boolean"
@@ -54,7 +59,7 @@
     },
     {
       "default": 1000,
-      "description": "The most quantities to give; how many were left out is said",
+      "description": "The most measurements to give; how many were left out is said. facts is always whole",
       "name": "max_measurements",
       "required": false,
       "type": "number"
@@ -65,12 +70,27 @@
   "never": [],
   "outputs": [
     {
-      "description": "Every quantity in the order written: type, value or low and high, unit, item, raw, context; bound (at_least, at_most, more_than, less_than, about) or bound_unsure; negated",
+      "description": "Every figure, grade, standard, date and duration in the order written: kind, value, unit, currency, raw, the whole sentence it stands in (also over a line or a page break), page, start and end in that page, words_that_decide (\"not\", \"more than\", \"prohibited\", \"maximum\", \"per m3\") and meaning, which is always \"for the reader of the sentence\". Figures of a range, a tolerance or sides are each a fact and say what they are written together with",
+      "name": "facts",
+      "type": "list"
+    },
+    {
+      "description": "Figures and dates that can be read in more than one way, with the reason, the sentence and, where it can be told, the numbers they may be",
+      "name": "not_read",
+      "type": "list"
+    },
+    {
+      "description": "Materials, papers, checks, clauses and parties that a sentence names, with the sentence; not whether they are asked for",
+      "name": "named",
+      "type": "list"
+    },
+    {
+      "description": "Those of the facts that carry a unit, with their kind as type",
       "name": "measurements",
       "type": "array"
     },
     {
-      "description": "The same quantities by kind (volume, area, length, mass, count ...); of a contract also contract_value as written, contract_value_amount, its currency and bound, and retention",
+      "description": "The same by kind (volume, area, length, mass, count, time ...): value, unit, raw",
       "name": "quantities",
       "type": "object"
     },
@@ -80,39 +100,19 @@
       "type": "array"
     },
     {
-      "description": "Figures that can be read more than one way, are written in words, or have an unknown unit, with the reason",
-      "name": "not_read",
-      "type": "array"
-    },
-    {
-      "description": "Figures that carry no unit, with the words beside them",
-      "name": "figures_without_unit",
-      "type": "array"
-    },
-    {
-      "description": "The share of the text's figures that were read with a unit; it does not say that the text is right",
-      "name": "confidence",
-      "type": "percentage"
-    },
-    {
-      "description": "Of a contract: payment terms, liquidated damages, retention, termination; how often, and whether the text says they do not apply",
-      "name": "clauses",
-      "type": "array"
-    },
-    {
-      "description": "Of a contract: the sentences with what a party shall do, and what it shall not do, apart",
-      "name": "obligations",
-      "type": "array"
-    },
-    {
-      "description": "Of a schedule: id, name, duration and its unit",
+      "description": "Of a schedule: each line with an activity's id, and every length of time and date written in it. Which one is its duration is for the reader",
       "name": "activities",
       "type": "array"
     },
     {
-      "description": "Activities without a duration that could be read",
-      "name": "activities_not_read",
-      "type": "array"
+      "description": "The share of the text's figures and codes that could be read in one way; it does not say that the text is right",
+      "name": "confidence",
+      "type": "percentage"
+    },
+    {
+      "description": "One line for whoever is handed the list",
+      "name": "how_to_use",
+      "type": "string"
     }
   ],
   "package": "ksitetext",
@@ -132,7 +132,7 @@
     }
   ],
   "requires": [],
-  "signature": "RSkUiw8vOHKE5ugsfuoIiEZ/62i9HS+skkSas+EaggDI8uziE3ktP6mi5PHfp7GK6IaSlLmqtiNYDeKCL4OuDw==",
+  "signature": "X70g6yQpT7MrYMWnvjh0VhQA/MYGqSED8EFXlyCDhM7b/SQVoOXTUCXf4MyWC33glusu/IdZL8PsScLphEKPDw==",
   "tags": [
     "domain",
     "construction",
@@ -162,7 +162,7 @@
       "widget": "toggle"
     }
   ],
-  "version": "2.0",
+  "version": "3.0",
   "writes": [
     {
       "kind": "caller",

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.blocks.as_the_program import by_the_program
 from app.blocks.cpm_engine import CpmEngineBlock
 from app.blocks.primavera_parser import PrimaveraParserBlock
 from tests.blocks.primavera_files import (
@@ -37,7 +38,7 @@ def engine(**given):
 def parse(tmp_path, text, name="plan.xer", **given):
     path = tmp_path / name
     path.write_text(text, encoding="utf-8", newline="")
-    return asyncio.run(PrimaveraParserBlock().process({"file_path": str(path), **given}))
+    return asyncio.run(PrimaveraParserBlock().process(by_the_program({"file_path": str(path), **given})))
 
 
 def test_there_is_one_kernel():
@@ -98,7 +99,7 @@ def test_the_level_of_a_wbs_is_its_depth(tmp_path):
 
 @pytest.mark.parametrize("given", [12345, None, {}, "   ", {"file_path": 3}, {"file_path": "none.xer"}, {"file_path": "."}])
 def test_no_file_is_refused(given):
-    out = asyncio.run(PrimaveraParserBlock().process(given))
+    out = asyncio.run(PrimaveraParserBlock().process(by_the_program(given)))
     assert out["status"] == "error" and out["error"]
 
 
@@ -111,7 +112,7 @@ def test_the_construction_container_reads_through_it(tmp_path):
         paths[-1].write_text(text, encoding="utf-8")
     container = ConstructionContainer()
     container.wire("primavera_parser", PrimaveraParserBlock())
-    out = asyncio.run(container.parse_primavera_schedule({"file_path": str(paths[1])}, {"baseline_file": str(paths[0])}))
+    out = asyncio.run(container.parse_primavera_schedule({}, {"file_path": str(paths[1]), "baseline_file": str(paths[0])}))
     assert out["status"] == "success", out
     assert out["delay_analysis"]["total_delay_days"] == 2
     wbs = asyncio.run(container.generate_wbs({"brief": "a warehouse"}, {"target_count": 40}))
@@ -200,7 +201,7 @@ def test_the_two_blocks_run_beside_the_primavera_folder_and_nothing_else(tmp_pat
     (tmp_path / "plan.xer").write_text(yard_xer(), encoding="utf-8")
     calls = {
         "cpm_engine": ("run(activities=[{'id': 'a', 'duration': 2}, {'id': 'b', 'duration': 3, 'predecessors': ['a']}])['result']['project_duration']", "5"),
-        "primavera_parser": ("run(input={'file_path': 'plan.xer'})['critical_path']", "['A1000', 'A1010', 'A1020', 'M9000']"),
+        "primavera_parser": ("run(file_path='plan.xer')['critical_path']", "['A1000', 'A1010', 'A1020', 'M9000']"),
     }
     for name, (call, result) in calls.items():
         for place in ("vendor", "alone"):

@@ -3,10 +3,11 @@
   "description": "Writes clashes as a BCF 2.1 zip: for each a topic with title, author and figures, its severity as the priority, and a camera that looks at the clash. A clash without a severity is written without a priority and named in the answer. A snapshot is written only when a PNG is given. Nothing is written for an empty list or for a clash without a place. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "6ded24d87bb11fbb5fc7401a26e300b5ea955635959a436c18f9ef30cac1dacd",
-    "bcfwrite/__init__.py": "0a1465d34ffb878a1176309b8c553b1c78c5704c269d7c8287efb79c2546c16e",
-    "bcfwrite/bcf.py": "972668aed868709f5e1f2cce1e57dfe9074e942e00129ddf97d4e3bb1e975e4a",
-    "block.json": "e5b363e49745d7fe38d8f5b8796a66134f8d96c909055c4d1402fdb652ee6b2c",
-    "block.py": "5f26ca0c1cb616cfe596550d5713c94522aaf17aec95d2384446d7a91be633fb"
+    "bcfwrite/__init__.py": "54c291954fc3d939ade51b55358da37c851d34d832f330d460c4c206c86df271",
+    "bcfwrite/bcf.py": "ebdca1440b7a48bb43616dab07216c5259b181f3777f6d1f0aa3b8ed16185c17",
+    "bcfwrite/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "block.json": "0073c44c2d87f06e95b07ef4f656ba0112609707d9e42d2270c1e5918687ab82",
+    "block.py": "a0f05a6e6b4cf5ea750c0466c41681a4afdfe0d8577f742ac32a5b6039864a81"
   },
   "id": "vdc_bcf_export",
   "inputs": [
@@ -17,7 +18,13 @@
       "type": "array"
     },
     {
-      "description": "Path of the .bcfzip file to write",
+      "description": "True when a file that stands there already may be written over; without it that file stays. Only beside the input",
+      "name": "overwrite",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Path of the .bcfzip file to write. Only beside the input: a request cannot name a file here",
       "name": "output_path",
       "required": true,
       "type": "string"
@@ -96,7 +103,7 @@
     }
   ],
   "requires": [],
-  "signature": "3mfpLdiE3JoGYbNWP0YnLLNkfcxgRlvZO80C9+jNFwB9xk5RtTuKEthOCx5QkGB6EnhOY6tmlX61V0Z+TtDbDQ==",
+  "signature": "9GxDc4DMYbKvrM1MUA9PKz+I/TsduAxdFtxeauzHJpHK9YSp9X5HS447NTRN6dRyb0KEEuPj1pqMKXSI472EAQ==",
   "trust_tier": "platform",
   "version": "1.2.0",
   "writes": [

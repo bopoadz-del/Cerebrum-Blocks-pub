@@ -535,3 +535,34 @@ def test_a_folder_that_cannot_be_written_gets_a_plain_answer(block, environment,
     for action, more in (("status", {}), ("window", {"to": "+61400000001"}), ("send_template", {"to": "+61400000001", "name": "a", "language": "en"})):
         out = block.run(action=action, **more)
         assert out["status"] == "error" and "cannot be used" in out["reason"] and out["sent"] is False
+
+
+PRODUCT = {"catalog_id": "44", "product_retailer_id": "SKU-9"}
+
+
+@pytest.mark.parametrize("more,where", [
+    ({"type": "text", "text": {"body": "How much is this?"}, "context": {"from": "61400000009", "id": "wamid.1", "referred_product": PRODUCT}}, {"context": {"referred_product": PRODUCT}}),
+    ({"type": "text", "text": {"body": "Hi"}, "context": {"forwarded": True}}, {"context": {"forwarded": True}}),
+    ({"type": "text", "text": {"body": "Hi"}, "referral": {"source_url": "https://ad.test/1"}}, {"referral": {"source_url": "https://ad.test/1"}}),
+    ({"type": "audio", "audio": {"id": "5", "mime_type": "audio/ogg", "sha256": "x", "voice": True}}, {"audio": {"voice": True}}),
+    ({"type": "interactive", "interactive": {"type": "list_reply", "list_reply": {"id": "r1", "title": "Tomorrow", "description": "8 to 10"}}}, {"interactive": {"list_reply": {"description": "8 to 10"}}}),
+    ({"type": "interactive", "interactive": {"type": "nfm_reply", "nfm_reply": {"response_json": "{}"}}}, {"interactive": {"type": "nfm_reply", "nfm_reply": {"response_json": "{}"}}}),
+    ({"type": "text", "text": {"body": "Hi"}, "context": {"from": "61400000009", "id": "wamid.1"}}, {}),
+    ({"type": "image", "image": {"id": "5", "mime_type": "image/png", "sha256": "x", "caption": "here"}}, {}),
+])
+def test_what_a_message_holds_beside_its_text_is_given(number, more, where):
+    """A question about a product of the catalogue came without the product, and nothing said that it was left out."""
+    w, _service = number()
+    (got,) = w.receive(*_delivery([_message("m1", **more)])).messages
+    assert got.other == where
+
+
+@pytest.mark.parametrize("before", [0, 262, 280])
+def test_a_token_at_the_cut_of_a_long_refusal_is_not_shown(block, number, before):
+    token = "EAAGtoken0123456789abcdefghij"
+    for words in ({"code": 1, "message": "x" * before + " " + token}, "y" * before + token):
+        w, _service = number(httpx.Response(400, json={"error": words}), access_token=token)
+        w.receive(*_delivery([_message("m1")]), then=lambda _d: None)
+        with pytest.raises(block.NotSent) as why:
+            w.send_text("+61400000001", "Hi")
+        assert "EAA" not in str(why.value)

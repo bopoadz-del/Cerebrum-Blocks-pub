@@ -243,3 +243,13 @@ def test_what_is_not_a_confirmation_is_not_a_write(answer):
 def test_a_confirmation_is_a_write(answer):
     _, res = _commit(answer)
     assert res["status"] == "ok" and res["data"]["written"] == 2 and res["data"]["provider_response"] == answer
+
+
+@pytest.mark.parametrize("answer,fine", [
+    ({"ok": True, "status": "partial"}, False), ({"ok": True, "status": "failed"}, False), ({"updatedCells": 2, "status": "Error"}, False), ({"ok": True, "state": "pending"}, False),
+    ({"ok": True, "status": 207}, False), ({"ok": True, "status_code": "500"}, False), ({"ok": True, "success": False}, False), ({"ok": True, "failed": ["r-1"]}, False), ({"ok": True, "status": False}, False),
+    ({"ok": True, "status": "OK"}, True), ({"updatedCells": 2, "status": 200}, True), ({"ok": True, "failed": [], "status": "completed"}, True), ({"ok": True, "status": None, "success": True}, True)])
+def test_ok_beside_a_status_that_says_otherwise_is_no_written_sheet(answer, fine):
+    from app.blocks.connector_sheet_write import _confirmed
+
+    assert _confirmed(answer, 2) is fine

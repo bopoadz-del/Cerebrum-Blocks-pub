@@ -11,6 +11,7 @@ from app.core.universal_base import UniversalBlock
 from block_registry.drawing_qto.drawtakeoff import (
     ACTIONS,
     PATHS,
+    PLACES,
     TAKES,
     Refused,
     fields_from_text,
@@ -31,6 +32,7 @@ class DrawingQTOBlock(UniversalBlock):
     requires = []
     server_words = ()  # a word it does not know is refused, the server's too
     takes = (*TAKES, *PATHS)
+    places = dict.fromkeys(PATHS, PLACES["file_path"])
 
     default_config = {"unit_scale": 1.0, "area_layer_filter": [], "min_area_m2": 0.01}
 

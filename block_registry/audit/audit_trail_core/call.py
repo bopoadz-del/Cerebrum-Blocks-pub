@@ -79,7 +79,7 @@ def the_fields(name: str, act: Act, beside: dict[str, Any], inside: dict[str, An
     if named and CUSTOMER in alone and not rights_checked:
         raise Refused(f"{CUSTOMER} (the customer) stands only in the input; say it beside the input, as {act.who[0]} is said")
     chosen = sorted(alone & set(place))
-    if chosen and (named or CUSTOMER in beside or set(place) & beside.keys()):
+    if chosen:  # a database and a folder are places, and none of them is a request's to name
         raise Refused(f"{', '.join(chosen)} stands only in the input; where this works is for the program to say, beside the input")
 
     fields = {**inside, **beside}

@@ -25,9 +25,9 @@
   "description": "34 checked formulas run by name: concrete, excavation, backfill, reinforcement and finishes quantities; cost build-ups, line totals, interim payments, break-even, returns; earned value; productivity and material wastage; dates; unit conversion; one arithmetic step with units. Each input is converted to its unit and held to its range; what is missing, of the wrong unit or in mixed currencies is refused in words. Figures are worked on exact decimals and rounded half up. The answer carries units, the conversions and defaults it used, what it assumed and how to change that, what was given and not used, and how it was worked. No rate, price or currency is built in. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "653a39ef2d4af075acca4788b174ba94c32616114d3e5364f46b66c3c3278c8b",
-    "block.json": "fec29ff95b16208558f81d72537a5d5122e4ceb5612262fa91df8daa37e27e64",
-    "block.py": "4b2222e00d8da5368ac8693d1731ff6963f073d5d4b1b715260c9d4f9f8a7b56",
-    "kformulas/__init__.py": "6d424d2d2230b4dd08a43989b267c7462e14ddfb251eb0a4a0f38873e43daba3",
+    "block.json": "0512f587d084c10e5164e0ebd70397c275d9762475ef9da2a1999f14caa626e2",
+    "block.py": "831d43753c20356ad3c3275dd4a53648e4634195332bb127d7faf0cb26b1d69a",
+    "kformulas/__init__.py": "ab74191274c22873c534ddf2b0c55b4202f7c0e5683c716eafafe0e74793170d",
     "kformulas/base/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "kformulas/base/arithmetic.py": "76c522006bd37a4ccb43f0675b6e8be39bc33c5142ff33be5c7934392380744b",
     "kformulas/base/calendar_dates.py": "c32bf6b5659a45395560be03a50c2b03bbffc7fe8324b7cc899f1ddb72099b04",
@@ -46,13 +46,14 @@
     "kformulas/commercial/returns.py": "f1fef565405c55091e4676b538e61f8a20e146f8abf35820b26898160afa4daa",
     "kformulas/currencies.py": "21e6bf6284877470bae9e37cce87e030d33588158f110abb735d552d2b82f0f9",
     "kformulas/exact.py": "bc0be75f55ee594ee29465945570353d4271de5fa83cfaa331314b8efd984fa8",
+    "kformulas/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
     "kformulas/quantities/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "kformulas/quantities/cost_buildups.py": "60ebdba2b1ea86e8b521ed090c1099ab7a804afae89abbb97d4fa4c075380103",
     "kformulas/quantities/earthwork.py": "58e4b797ebf23dacdb6ed84cc0a3028d9b307f00958a77775539949a4e5081ac",
     "kformulas/quantities/materials.py": "d9db0d393aafad3f3faade98c105729b1dc786f5a0ddbf5e429a7b57822aca16",
     "kformulas/quantities/takeoff.py": "07b9b205e3de5cc745568ba6aa0bde259bea07e9868dc8f948245e5aa59b1d57",
     "kformulas/registry.py": "d88919eead7602e3412e284d29c25fa1ee6aec9a3c6e28287d07255e79f4d2d7",
-    "kformulas/runner.py": "deaebe9ff597879b8ea2e7a904cb15b40a3a775affa48c2851936b6458fe8a3e",
+    "kformulas/runner.py": "b94087cc87698db5ae2c55727ab12b385558ebf3263615a85e836255e83686c6",
     "requirements.txt": "c8367815e4e4d8cdc00baeb3098ebe799b58c63d10edfb0e7bfcd447933a744c"
   },
   "execution": {
@@ -84,6 +85,7 @@
   "layer": 3,
   "name": "Formula Executor",
   "never": [],
+  "operator_only": true,
   "outputs": [
     {
       "description": "success or error",
@@ -235,7 +237,7 @@
     }
   ],
   "requires": [],
-  "signature": "ajBaODFv/0ERHnqWH75Ldh0LJTej8Ml5KRYv9ln4iG6iDJmk9XjZLyCkH1IEWc4OO69K5FOthHUmPUrFwb4oBw==",
+  "signature": "oz5XirC4CRlif/5cvAmCtSKh5CULp4DBT4xQ0W9ZZwug5YN9QHrDBzhMJlew83Vpefh/welNTUW8FzuY/oiBCw==",
   "tags": [
     "domain",
     "construction",

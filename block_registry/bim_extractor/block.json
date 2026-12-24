@@ -4,11 +4,12 @@
   "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. The whole code is in the block's folder; it needs the ifcopenshell package. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "8ea6d4aa1cd82f65391f25033152e247b1a2e54c92d5642d81a04036529f9395",
-    "block.json": "97d77e363282ea7eb7dd8f2c5f47c19cbae67a8ba76b05e41d545914761529bb",
-    "block.py": "91a84c3632e2f598e5ad2149fbad2a01f80d681746db7933bf8b261b8c81218d",
-    "ifcread/__init__.py": "0e2176be72a989c9a0b182b7d01fb03f454c931d3994ca3733c4ca2af36a40c2",
-    "ifcread/extract.py": "5d3582f7e69cfe38ec5b12ec06b4ead6d9e25a8e3cf22fc3841286264c0d37ec",
+    "block.json": "3dcb4f9f6b9d84fbfe8c0cbd23ae29760e32b585aee3f29ac703729892983236",
+    "block.py": "49a2862956f2e4966da667cfbdd3a6c55ff7265839599a4916b86dc3c8f797ff",
+    "ifcread/__init__.py": "10ba0bff3be0e14b219f1b3a01b9a2435c4a38c0fe79be2de02c2c12b9f4877b",
+    "ifcread/extract.py": "09a7735ae79b221fa7b228acfe6887aebd348f2805b578907d0b3a5cb3449ba0",
     "ifcread/model.py": "a8b605204001c8db13f8a120cf4ba55405b1359c6ecf254e2ef0da2644681cbf",
+    "ifcread/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
     "requirements.txt": "80227bebe99a9af2db8a2bb8c23a76807a731c7e6cf286dbdc0a9801b4a6edb0"
   },
   "execution": {
@@ -18,7 +19,7 @@
   "id": "bim_extractor",
   "inputs": [
     {
-      "description": "Path of an IFC model (.ifc), or its bytes",
+      "description": "An IFC model's bytes; its path only from the program, as file_path beside the input or as a pathlib.Path",
       "name": "input",
       "required": true,
       "type": "file"
@@ -164,7 +165,7 @@
     }
   ],
   "requires": [],
-  "signature": "ArKt39lKVSdkwFCHKWGCH5BXIgPMxI+A0XxO7HEkZ+81xZ+zAmBqYaF3NajLQ8sxJ1ZzFUQbtYtUdf4fc9mjDA==",
+  "signature": "iQadLg59Bic0ptlMN/EF0caGJkJ0wA3OlLLTDWRCmYgUvWKtjsmH+1udQ91fJOg2UHlYZTwylpIbs1R8e0qQBw==",
   "tags": [
     "domain",
     "construction",

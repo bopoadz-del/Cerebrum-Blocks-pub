@@ -396,3 +396,22 @@ def test_the_version_may_be_a_number(block, sap, server, version):
 def test_a_version_that_is_none_is_refused(block, sap, server, version):
     out = block.act(sap, "read", {"service": "sap/buying", "entity": "Orders", "version": version})
     assert out["status"] == "refused" and "2 or 4" in out["reason"] and server.asked == []
+
+
+@pytest.mark.parametrize("before", [0, 275, 290])
+@pytest.mark.parametrize("code", [200, 400])
+@pytest.mark.parametrize("sign_in", [{"token": "tok-0123456789-abcdefghij"}, {"token": lambda: "tok-0123456789-abcdefghij"}, {"username": "u", "password": "tok-0123456789-abcdefghij"}])
+def test_a_secret_at_the_cut_of_a_long_refusal_is_not_shown(before, code, sign_in):
+    from block_registry.sap_odata_connector.kodata import OData, ServiceError
+
+    class Client:
+        def get(self, url, headers, timeout):
+            sent = headers["Authorization"].partition(" ")[2]
+            words = "x" * before + ("tok-0123456789-abcdefghij " if before % 2 else sent)
+            return type("Answer", (), {"status_code": code, "headers": {}, "text": json.dumps({"error": {"message": {"value": words}}})})()
+
+    service = OData("https://sap.test", client=Client(), version="4", **sign_in)
+    with pytest.raises(ServiceError) as why:
+        service.read("s", "E")
+    sent = service._headers()["Authorization"].partition(" ")[2]
+    assert "tok-" not in str(why.value) and sent[:6] not in str(why.value)

@@ -16,18 +16,23 @@ from typing import Any
 
 from . import files
 from .errors import MigrationError, NotSetUp, Refused, StepFailed
-from .steps import NAME, TEMPLATES, Step, read
+from .steps import NAME, TEMPLATES, Step, passed_over, read
 
 _COLUMNS = ("number", "name", "checksum", "applied_at", "ran")
 _NOT_IN_A_STEP = (sqlite3.SQLITE_TRANSACTION, sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH)
 _TOGETHER = "a step may not begin, commit or roll back, nor attach another file: all steps stand or fall together"
+#: A PRAGMA with a value that works inside a transaction. Any other says it is done and does nothing there, or holds for
+#: this one connection: a step of it would be recorded as applied, and the database would be as before.
+_WORKS_IN_A_STEP = {"user_version", "application_id", "schema_version", "writable_schema", "defer_foreign_keys", "legacy_alter_table", "ignore_check_constraints",
+                    "recursive_triggers", "case_sensitive_like", "optimize", "table_info", "table_xinfo", "table_list", "index_list", "index_info", "index_xinfo",
+                    "foreign_key_list", "foreign_key_check", "integrity_check", "quick_check"}
 _NOTHING_TO_COPY = "the database held nothing yet, so there was nothing to copy"
 
 
 class Migrations:
     """``database`` is a SQLite file; it is made when it is not there. ``steps`` is the folder of numbered files.
     ``copies`` is where copies go: ``backups`` beside the database when not given. Many databases may share it, also of
-    one name: each holds a mark of its own in a small table, and only its own copies are offered to it. ``table`` holds
+    one name: each holds the marks of the copies made of it in a small table, and only its own copies are offered to it. ``table`` holds
     the record."""
 
     def __init__(self, database: str | Path, steps: str | Path, copies: str | Path | None = None, table: str = "schema_migrations",
@@ -53,27 +58,38 @@ class Migrations:
 
     # ---------- telling ----------
     def status(self) -> dict[str, Any]:
-        """What is applied and what waits, by number. It changes nothing."""
+        """What is applied and what waits, by number. ``problems`` is why the next step would not be applied, and
+        ``passed_over`` names files that look like steps and are none. It changes nothing."""
         steps, applied = read(self.folder), self._applied()
         return {"applied": applied, "waiting": [{"number": s.number, "name": s.name} for s in steps if s.number not in {a["number"] for a in applied}],
-                "current": max((a["number"] for a in applied), default=None), "problems": self._problems(steps, applied)}
+                "current": max((a["number"] for a in applied), default=None), "problems": self._problems(steps, applied) + self._faults(steps, applied), "passed_over": passed_over(self.folder)}
+
+    def damage(self) -> str:
+        """Why the database is damaged, after every page of it was read; "" when it is whole or not there yet."""
+        if not self.path.is_file():
+            return ""
+        try:
+            files.check(self.path)
+        except MigrationError as exc:
+            return str(exc)
+        return ""
 
     def copies(self) -> list[str]:
-        """The names of this database's own copies, oldest first. When it is gone, or holds nothing: of the copies that
-        were taken where it stood."""
+        """The names of this database's own copies, oldest first. While it is gone: the copies that were taken where it
+        stood."""
         return self._copies()[0]
 
     def other_copies(self) -> list[str]:
         """Copies of a database of the same name that are not known to be of this one: it stood elsewhere, was made anew,
-        or a first step failed. They are never put back here."""
+        or no change followed the copy. They are never put back here."""
         return self._copies()[1]
 
     def _copies(self) -> tuple[list[str], list[str]]:
-        mark, holds = None, False
-        if self.path.is_file():
+        marks, there = set(), self.path.is_file()
+        if there:
             with closing(files.connect(self.path, self._timeout)) as connection:
-                mark, holds = files.mark_of(connection), _holds_something(connection)
-        return files.copies_of(self.path, self.copies_folder, mark, any_mark=not holds)
+                marks = files.marks_of(connection)
+        return files.copies_of(self.path, self.copies_folder, marks, any_mark=not there)
 
     def _applied(self, connection: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
         if connection is None:
@@ -105,11 +121,19 @@ class Migrations:
                 out.append(f"step {step} was changed after it was applied: put the change in a new step")
         return out + [f"step {s} waits and is numbered before {last}, which is applied: give it a higher number" for s in by_number.values() if s.number < last]
 
+    @staticmethod
+    def _faults(steps: list[Step], applied: list[dict[str, Any]]) -> list[str]:
+        """Which of the steps that wait could not run as they stand."""
+        done = {a["number"] for a in applied}
+        return [s.fault for s in steps if s.fault and s.number not in done]
+
     # ---------- applying ----------
     def migrate(self, to: int | None = None, try_only: bool = False) -> dict[str, Any]:
         """Apply every step that waits, or those up to number ``to``. With ``try_only`` they run on a copy that is thrown
         away. ``copy`` is the copy made first; without one, ``why_no_copy`` says why."""
         steps = self._up_to(to)
+        if not self.path.is_file():
+            self._can_run(steps, [])  # before a file is made
         if try_only and not self.path.is_file():
             with files.held(":memory:", self._timeout) as connection:
                 return self._try(connection, steps)
@@ -119,6 +143,7 @@ class Migrations:
                 raise Refused("; ".join(problems))
             done = {a["number"] for a in applied}
             waiting = [s for s in steps if s.number not in done]
+            self._can_run(waiting, applied)
             if not waiting:
                 return {"applied": [], "copy": None, "why_no_copy": "no step waited, so nothing was changed", "tried_only": try_only}
             if try_only:  # the database stays held, so a step that opens it by its path cannot change it either
@@ -132,13 +157,13 @@ class Migrations:
                 before, whole = files.changes(monitor), f"s{secrets.token_hex(8)}"
                 connection.execute(f"SAVEPOINT {whole}")  # gone as soon as anything has ended the transaction
                 try:
-                    files.write_mark(connection, mark)
                     self._apply(connection, waiting)
+                    files.add_marks(connection, {mark})
                     connection.execute("COMMIT")
                 except BaseException as exc:
                     ended = _ended(connection, whole)
                     connection.close()  # SQLite takes back what was not committed
-                    told = self._put_right(copy, mark, {s.number for s in waiting}, lambda: ended and files.changes(monitor) != before)
+                    told = self._put_right(copy, {s.number for s in waiting}, lambda: ended and files.changes(monitor) != before)
                     if isinstance(exc, _Stopped):
                         raise StepFailed(f"{exc}. {told['words']}", exc.step.number, copy.name if copy else None, told["kept"], told["as_it_was"]) from exc.__cause__
                     if isinstance(exc, sqlite3.Error):
@@ -146,6 +171,10 @@ class Migrations:
                     exc.add_note(told["words"])
                     raise
             return {"applied": _named(waiting), **_told(copy), "tried_only": False}
+
+    def _can_run(self, waiting: list[Step], applied: list[dict[str, Any]]) -> None:
+        if faults := self._faults(waiting, applied):
+            raise Refused("; ".join(faults))
 
     def _try(self, connection: sqlite3.Connection, waiting: list[Step]) -> dict[str, Any]:
         try:
@@ -155,8 +184,10 @@ class Migrations:
         return {"applied": _named(waiting), "copy": None, "why_no_copy": "the steps were only tried, and the database was not touched", "tried_only": True}
 
     def _copied(self, connection: sqlite3.Connection, why: str) -> tuple[str, Path | None]:
-        """The database's mark, a new one when it has none yet, and a checked copy of it when it holds something."""
-        mark = files.mark_of(connection) or files.new_mark()
+        """A new mark, and under it a checked copy of the database when it holds something. The mark is written with the
+        change that follows: a copy that no change followed is not known to be of this database."""
+        files.marks_of(connection)  # a table of that name that is another's is left alone
+        mark = files.new_mark()
         return mark, files.make_copy(self.path, self.copies_folder, mark, why, self._timeout)[0] if _holds_something(connection) else None
 
     def _apply(self, connection: sqlite3.Connection, waiting: list[Step]) -> None:
@@ -179,13 +210,15 @@ class Migrations:
     def _run(connection: sqlite3.Connection, step: Step) -> None:
         """Run one step inside a savepoint whose name it does not know. When that is gone afterwards, the step has ended the
         common transaction, by whatever way: through SQLite's own rules (INSERT OR ROLLBACK), or by lifting the guard."""
-        point, tried = f"s{secrets.token_hex(8)}", []  # type: str, list[int]
+        point, tried, vain = f"s{secrets.token_hex(8)}", [], []  # type: str, list[int], list[str]
         connection.execute(f"SAVEPOINT {point}")
         try:
-            connection.set_authorizer(_guard(tried))
+            connection.set_authorizer(_guard(tried, vain))
             step.run(connection)
         except (Exception, SystemExit) as exc:
-            raise MigrationError(_TOGETHER if tried else str(exc) or type(exc).__name__) from exc
+            raise MigrationError(_TOGETHER if tried else _in_vain(vain) if vain else str(exc) or type(exc).__name__) from exc
+        if vain:
+            raise MigrationError(_in_vain(vain))
         connection.set_authorizer(None)
         connection.row_factory, connection.text_factory = None, str
         try:
@@ -193,7 +226,7 @@ class Migrations:
         except sqlite3.Error as exc:
             raise MigrationError(_TOGETHER if "no such savepoint" in str(exc) else str(exc)) from exc
 
-    def _put_right(self, copy: Path | None, mark: str, tried: set[int], changed: Callable[[], bool]) -> dict[str, Any]:
+    def _put_right(self, copy: Path | None, tried: set[int], changed: Callable[[], bool]) -> dict[str, Any]:
         """After a failure, with everything taken back that was not committed: make sure that the database is as it was, and
         say so only then. A step that ended the transaction by itself may have saved something; then the copy is put back,
         and what stood there is kept beside it, since others may have saved something too. While the transaction held,
@@ -208,7 +241,7 @@ class Migrations:
             return {"words": "The database is as it was before", "kept": None, "as_it_was": True}
         kept = None
         try:
-            kept = files.make_copy(self.path, self.copies_folder, mark, "after-a-failed-step", self._timeout)[0].name
+            kept = files.make_copy(self.path, self.copies_folder, files.new_mark(), "after-a-failed-step", self._timeout)[0].name
         except MigrationError:
             pass  # it is damaged: there is nothing whole to keep, and it is said below
         aside = f"; what stood there just before is kept as {kept}" if kept else "; what stood there just before could not be kept"
@@ -246,20 +279,25 @@ class Migrations:
         own, others = self._copies()
         if not isinstance(copy, str) or copy not in own:
             if copy in others:
-                raise Refused(f"{copy} is not known to be of this database: it stood elsewhere, was made anew, or its first step failed. To use it all the "
+                raise Refused(f"{copy} is not known to be of this database: it stood elsewhere, was made anew, or no change followed the copy. To use it all the "
                               "same, stop the product and put that file in the database's place")
             raise Refused(f"there is no copy {copy!r}; there are: {', '.join(own) or 'none'}")
         before, kept, mark = {}, None, files.mark_in(copy)
+        marks = {mark}
         if self.path.is_file():
             with closing(files.connect(self.path, self._timeout)) as connection:
                 holds = _holds_something(connection)
+                marks |= files.marks_of(connection)
             if holds:
-                kept, before = files.make_copy(self.path, self.copies_folder, mark, "before-going-back", self._timeout)
+                fresh = files.new_mark()
+                kept, before = files.make_copy(self.path, self.copies_folder, fresh, "before-going-back", self._timeout)
+                marks.add(fresh)
+        else:  # it was gone: the copies made after this one hold its mark
+            marks |= {files.mark_in(other) for other in own if mark in files.marks_held(self.copies_folder / other)}
         after = files.put_back(self.copies_folder / copy, self.path, self._timeout)
-        with files.held(self.path, self._timeout) as connection:  # a copy from before the first step has no mark in it
-            if files.mark_of(connection) != mark:
-                files.write_mark(connection, mark)
-                connection.execute("COMMIT")
+        with files.held(self.path, self._timeout) as connection:  # what the copy holds is from before it was made
+            files.add_marks(connection, marks)
+            connection.execute("COMMIT")
         return {"copy": copy, "kept": kept.name if kept else None, **({} if kept else {"why_not_kept": _NOTHING_TO_COPY}), "rows_before": before, "rows_after": after}
 
     def adopt(self, to: int) -> dict[str, Any]:
@@ -277,11 +315,12 @@ class Migrations:
             added = [s for s in steps if s.number not in {a["number"] for a in applied}]
             if problems := self._problems(read(self.folder), [*applied, *({"number": s.number, "name": s.name, "checksum": s.checksum} for s in added)]):
                 raise Refused("; ".join(problems))
+            self._can_run(added, applied)
             if not added:
                 return {"adopted": [], "copy": None, "why_no_copy": "every one of them is recorded already, so nothing was changed"}
             mark, copy = self._copied(connection, "before-adopting")
             try:
-                files.write_mark(connection, mark)
+                files.add_marks(connection, {mark})
                 self._make_record(connection)
                 for step in added:
                     self._record(connection, step, ran=False)
@@ -291,7 +330,7 @@ class Migrations:
         return {"adopted": _named(added), **_told(copy)}
 
     def new_step(self, name: str, kind: str = "sql") -> Path:
-        """Start the next numbered file. It is refused until something is written in it."""
+        """Start the next numbered file. Until something is written in it, no step is applied that waits with it."""
         if not isinstance(name, str) or not NAME.fullmatch(name):
             raise Refused("the step's name is needed: letters, digits and _")
         if not isinstance(kind, str) or kind not in TEMPLATES:
@@ -338,14 +377,28 @@ def _holds_something(connection: sqlite3.Connection) -> bool:
         raise MigrationError(f"the database cannot be read: {exc}") from None
 
 
-def _guard(tried: list[int]) -> Callable[..., int]:
-    def allow(action: int, *_: Any) -> int:
+def _guard(tried: list[int], vain: list[str]) -> Callable[..., int]:
+    keys_off = False  # the steps run with it off, and the keys are checked after each: a step may say off, and then on again
+
+    def allow(action: int, name: str | None = None, value: str | None = None, *_: Any) -> int:
+        nonlocal keys_off
         if action in _NOT_IN_A_STEP:
             tried.append(action)
             return sqlite3.SQLITE_DENY
+        if action == sqlite3.SQLITE_PRAGMA and value is not None and (name or "").lower() not in _WORKS_IN_A_STEP:
+            off = str(value).lower() in ("0", "off", "false", "no")
+            if name.lower() == "foreign_keys" and (off or keys_off):
+                keys_off = True
+            else:
+                vain.append(f"PRAGMA {name} = {value}")
+                return sqlite3.SQLITE_DENY
         return sqlite3.SQLITE_OK
 
     return allow
+
+
+def _in_vain(said: list[str]) -> str:
+    return f"{said[0]} changes nothing in a step: all steps are one transaction, where it is passed over, or it holds for this connection only. Set it where the product opens the database"
 
 
 def _loose_keys(connection: sqlite3.Connection) -> Counter[tuple[Any, ...]] | None:

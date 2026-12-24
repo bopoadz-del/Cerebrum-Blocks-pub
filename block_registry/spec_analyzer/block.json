@@ -1,16 +1,22 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Reads a specification, a text or a PDF with a text layer: strengths with their unit and direction (f'c, fy, MPa, psi, ksi, N/mm2, kg/cm2), grades and classes, the standards it names with part and year, materials and duties. What a sentence rules out (shall not be Grade 40) is listed apart and never among what is asked for; what can be read two ways is listed as not read, with the reason. What a grade or a standard means is given for the common ones only. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Gives the facts of a specification, a text or a PDF with a text layer: every figure, grade, standard, date and duration with its unit and the whole sentence it stands in, none left out. How a product uses it: the list is given to the product's own language model with the sentences; the model says what each means and quotes the sentence. Without a model a person reads the list. The block never says that a thing is required, forbidden, a maximum, a minimum, the contract value or an obligation. The fields of the first version that said what is asked for (grade_requirements, material_specs, compliance_flags) are null. What a grade or a standard is by its own standard is added for the common ones only. A file is named by the product's own code only, beside the input; a path in the input, which a request can send, is refused. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1ecba21547d6cf03a2c3f346923c24e7edb65f1476d08c16eeab138e563110be",
-    "block.json": "ca23051d3d48ee9888bb4edaacd780c3629b1bc6ad5f02897dea8326b128bd9c",
-    "block.py": "95a9336e89170868e359464d6d9cb1915e27fb5e512927056a0952cf9c40baa1",
-    "kspecread/__init__.py": "da091e75f0101eb5634d7a06b307c621fa591cecabde535f41a71abb5cc52de9",
+    "block.json": "721ac28b33b23ba22e0e27a55e97d2171be148f667c0cf5fbb3bef898b792f9b",
+    "block.py": "b1e3f6c4bef9b8aea0bfb3b27da5ab01655efc98cf2a55e3c1f8153608d566c7",
+    "kspecread/__init__.py": "9d389f953e6713d15ed574160778589bbc5a168956c07242a0dc09463af242e5",
+    "kspecread/codes.py": "68fa37ee55d2731867c0f88e83bfc08173b5efe0d1fcb8b6e3d1a5d3df8a3ac8",
+    "kspecread/deciding.py": "545f505ca10bfed0f7495a1a69d26613e9e7927603bd521ce44a9f8e7109afe4",
+    "kspecread/facts.py": "197417e9f8380ec59dbefe5d96e0c7b8a9348faa66e23260112fb7b5336c0caa",
+    "kspecread/figures.py": "3e0ee3383ecbf9e46ac66d2a6def81a4c7719072fcf75f4986a5f1e89bdc3292",
     "kspecread/grades.py": "4684c840a9878dad00ebe9ca43113f8cd7505014dcf2a8444bf5516a1edd5f10",
-    "kspecread/quantities.py": "4bff805fe137670b365f31ee384413de8a5cfcac8b8da041a03c16a405bc2fd0",
-    "kspecread/spec.py": "48391a138e49ca2b020d7447eb21052a45cbe6b16c470d50f947ccfb941371fa",
-    "kspecread/wording.py": "e4e295f88812a4ee9370e82563ea2deb5c0fb9d0bf014aa97d675f416e96260b",
+    "kspecread/numbers.py": "9348232b826e6c5458679219d5d8a4c752592a0af0c3b81c69212f973f99eebc",
+    "kspecread/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "kspecread/sentences.py": "18710f090d75e7f49f431519f8c4b4c4d44d853912f6e96bc1be9cbf34841d72",
+    "kspecread/spec.py": "0dfa879043622da2236335f59f5f8df0ee2d5da6c7fe07ddff2c47642608123f",
+    "kspecread/units.py": "600b495559fb5d494b6d0686dde0cdce047c6dba9577906f364b2948669567dd",
     "requirements.txt": "f30b9336f12918a1b23124f6d7adbdff4ffe0595be679af93e245c81cc6d817f"
   },
   "execution": {
@@ -20,13 +26,13 @@
   "id": "spec_analyzer",
   "inputs": [
     {
-      "description": "The text of a specification, or a record with text or file_path",
+      "description": "The text of a specification, or a record with text",
       "name": "input",
       "required": false,
       "type": "string"
     },
     {
-      "description": "The path of a PDF",
+      "description": "A PDF, named by the product's own code beside the input; in the input a path is refused, for a request could name any file here",
       "name": "file_path",
       "required": false,
       "type": "file"
@@ -44,48 +50,23 @@
   "never": [],
   "outputs": [
     {
-      "description": "Every strength (value, amount, unit, mpa, bound), grade and standard that is asked for, with its sentence",
-      "name": "grade_requirements",
+      "description": "Every figure, grade, standard, date and duration in the order written: kind, value, unit, currency, raw, the whole sentence it stands in (also over a line or a page break), page, start and end in that page, words_that_decide (\"not\", \"more than\", \"prohibited\", \"maximum\", \"per m3\") and meaning, which is always \"for the reader of the sentence\". Figures of a range, a tolerance or sides are each a fact and say what they are written together with",
+      "name": "facts",
       "type": "list"
     },
     {
-      "description": "The standards alone, once each, with what they cover where it is known",
-      "name": "standards_referenced",
-      "type": "list"
-    },
-    {
-      "description": "What the text says of each material",
-      "name": "material_specs",
-      "type": "list"
-    },
-    {
-      "description": "Duties: conform to, approval, submittal, certificate ..., each with its sentence",
-      "name": "compliance_flags",
-      "type": "list"
-    },
-    {
-      "description": "Grades, strengths and standards that the text says shall not be",
-      "name": "excluded",
-      "type": "list"
-    },
-    {
-      "description": "What shall not be done with a material",
-      "name": "material_prohibitions",
-      "type": "list"
-    },
-    {
-      "description": "Duties the text says are not required, or leaves unsure",
-      "name": "compliance_not_asked_for",
-      "type": "list"
-    },
-    {
-      "description": "Figures and codes with more than one reading, with the reason",
+      "description": "Figures and dates that can be read in more than one way, with the reason, the sentence and, where it can be told, the numbers they may be",
       "name": "not_read",
       "type": "list"
     },
     {
-      "description": "Every other quantity of the text with its unit and direction",
-      "name": "quantities",
+      "description": "Materials, papers, checks, clauses and parties that a sentence names, with the sentence; not whether they are asked for",
+      "name": "named",
+      "type": "list"
+    },
+    {
+      "description": "The standards the text names, once each, how often, and what they cover where it is known; not whether they apply",
+      "name": "standards_referenced",
       "type": "list"
     },
     {
@@ -96,6 +77,16 @@
     {
       "description": "Pages of a PDF that hold no text and were not read",
       "name": "pages_without_text",
+      "type": "list"
+    },
+    {
+      "description": "One line for whoever is handed the list",
+      "name": "how_to_use",
+      "type": "string"
+    },
+    {
+      "description": "Always null since version 2.0.0, and so are material_specs and compliance_flags: what is asked for is for the reader of the sentence",
+      "name": "grade_requirements",
       "type": "list"
     }
   ],
@@ -121,7 +112,7 @@
     }
   ],
   "requires": [],
-  "signature": "tLjlDd5pqeIe+DdK7BB+P5eEVmeByONQl+y8cgOrc/mgiopUNXBeOAB8fIFPT9+fboEMpEjzBFzghohIpEYpBA==",
+  "signature": "aCHGqjgJqIGRq+dnd6ZG+LUhxx9AkJLKK0uKw4gmeEaQVGFcbRu/Rs+N+Y03zWmCnVOLeeD7QZDIjXZVNCPGBA==",
   "tags": [
     "domain",
     "construction",
@@ -136,19 +127,9 @@
       "label": "Specification text",
       "name": "input",
       "widget": "text"
-    },
-    {
-      "label": "PDF file",
-      "name": "file_path",
-      "widget": "file"
-    },
-    {
-      "label": "Max Pages",
-      "name": "max_pages",
-      "widget": "number"
     }
   ],
-  "version": "1.0.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",

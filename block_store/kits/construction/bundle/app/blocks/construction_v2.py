@@ -1,4 +1,4 @@
-"""Construction Block v2 - reads what a construction text states.
+"""Construction Block v2 - the facts of a construction text, each with its sentence.
 
 The whole code is the block's own folder, ``block_registry/construction_v2/ksitetext``, which is what a product copies.
 This class gives it the Store's way of being called: TextContent (from pdf_v2, ocr_v2 ...) or plain text in,
@@ -17,19 +17,20 @@ class ConstructionBlockV2(TypedBlock):
     """
     Input: TextContent (extracted document text) or a plain string.
     Output: ConstructionAnalysis:
-      measurements          every quantity in the order written: type, value (or low and high), unit, item,
-                            raw, context, and bound (at_most, at_least ...) where the text sets a limit
-      quantities            the same ones by kind: {"volume": [{"item": "soil", "value": 120, "unit": "m3"}]}
+      facts                 every figure, grade, standard, date and duration in the order written: kind, value, unit, currency,
+                            raw, its whole sentence, page, place, words_that_decide, and meaning "for the reader of the sentence"
+      not_read              figures that can be read more than one way, with the reason and what they may be
+      named                 materials, papers, clauses and parties the sentences name
+      measurements          those of the facts that carry a unit, with their kind as type
+      quantities            the same by kind: {"volume": [{"value": 120, "unit": "m3", "raw": "120 m3"}]}
       materials             the materials the text names
-      not_read              figures that can be read more than one way, with the reason
-      figures_without_unit  figures that carry no unit, with the words beside them
-    and what the kind of document adds: clauses, obligations and the contract sum; methods and qa_qc; activities and
-    milestones, with the activities whose duration was not read.
+    and of a schedule its activities, each with the times written in its line. What a sentence means (asked for, forbidden, a
+    limit, the contract sum) is not said: a product's language model or a person reads it from the sentence.
     """
     
     name = "construction_v2"
-    version = "2.0"
-    description = "Reads the quantities of a construction text, each with its unit and the words it belongs to, and the materials and terms it names"
+    version = "3.0"
+    description = "Gives every figure, grade, standard, date and duration of a construction text with its unit, its sentence and the words that decide what it means; the meaning is for the reader"
     layer = 3
     tags = ["domain", "construction", "aec", "v2"]
     requires = []
@@ -62,12 +63,12 @@ class ConstructionBlockV2(TypedBlock):
         "output": {
             "type": "table",
             "fields": [
+                {"name": "facts", "type": "array", "label": "Facts, each with its sentence"},
                 {"name": "measurements", "type": "array", "label": "Quantities as written"},
                 {"name": "quantities", "type": "object", "label": "Quantities by kind"},
                 {"name": "materials", "type": "array", "label": "Materials named"},
                 {"name": "not_read", "type": "array", "label": "Figures not read, with the reason"},
-                {"name": "figures_without_unit", "type": "array", "label": "Figures without a unit"},
-                {"name": "confidence", "type": "percentage", "label": "Share of the figures that were read"}
+                {"name": "confidence", "type": "percentage", "label": "Share of the figures that can be read in one way"}
             ]
         },
         "quick_actions": [

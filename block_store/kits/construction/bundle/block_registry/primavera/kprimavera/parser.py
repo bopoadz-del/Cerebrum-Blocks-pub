@@ -16,7 +16,9 @@ from .programme import Programme, decode, open_schedule
 DEFAULTS = {"include_resources": True, "critical_float_days": 0}
 #: The path goes by several names: a Store that is handed a bare text puts it under ``text``.
 PATHS = ("file_path", "text", "input", "url")
-TAKES = ("file_path", "project", "hours_per_day", "near_critical_band_days", *DEFAULTS, *DATES, "max_activities", "max_low_float_activities",
+#: What only the program can say, and what a request sends in its stead.
+PLACES = {"file_path": "; send the file's own text as content instead"}
+TAKES = ("file_path", "content", "project", "hours_per_day", "near_critical_band_days", *DEFAULTS, *DATES, "max_activities", "max_low_float_activities",
          "max_milestones", "max_wbs", "max_resources")
 
 
@@ -36,23 +38,29 @@ def answer(input_data: Any, params: Mapping[str, Any] | None = None, config: Any
     differ the call is refused."""
     config = config if config is not None else DEFAULTS
     try:
-        call = one_call({"file_path": input_data} if isinstance(input_data, str) else input_data, params, TAKES, (PATHS,))
+        call = one_call({"file_path": input_data} if isinstance(input_data, (str, os.PathLike)) else input_data, params, TAKES, (PATHS,), PLACES)
     except NotOneCall as exc:
         return _error(str(exc))
-    file_path = call.get("file_path")
-    if not file_path:
+    file_path, content = call.get("file_path"), call.get("content")
+    if content is not None:
+        if file_path:
+            return _error("give file_path or content, not both")
+        if not isinstance(content, (str, bytes, bytearray)):
+            return _error("content must be the text of a .xer file")
+        file_path = "the content that was sent"
+    elif not file_path:
         return _error("No file_path provided — requires a Primavera P6 .xer file")
-    if not isinstance(file_path, str):
+    elif not isinstance(file_path, str):
         return _error(f"file_path is {file_path!r}; give the path of a .xer file")
-    if not os.path.isfile(file_path):
+    elif not os.path.isfile(file_path):
         return _error(f"File not found: {file_path}")
-    if not file_path.lower().endswith(".xer"):
+    elif not file_path.lower().endswith(".xer"):
         return _error("File must be a .xer Primavera export")
 
     given = call.get
 
     try:
-        text = decode(read(file_path))
+        text = content if isinstance(content, str) else decode(bytes(content) if content is not None else read(file_path))
         if not text.strip():
             return _error(f"the file is empty: {file_path}")
         schedule = open_schedule(text, given("project"), given("hours_per_day"))

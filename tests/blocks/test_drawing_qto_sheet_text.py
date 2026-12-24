@@ -22,7 +22,7 @@ W, H = 842.0, 595.0
 
 
 def ask(path, **settings):
-    out = asyncio.run(DrawingQTOBlock().process({"file_path": str(path)}, settings))
+    out = asyncio.run(DrawingQTOBlock().process(None, {**settings, "file_path": str(path)}))
     json.dumps(out)
     return out
 
@@ -277,8 +277,8 @@ def test_the_folder_alone_works_in_an_empty_place_and_again_after_a_restart(tmp_
         "block = importlib.util.module_from_spec(spec); spec.loader.exec_module(block)\n"
         "doc = ezdxf.new(); doc.units = 6; doc.modelspace().add_lwpolyline([(0, 0, 1), (2, 0, 1)], format='xyb', close=True); doc.saveas('a.dxf')\n"
         "pdf = fitz.open(); page = pdf.new_page(); page.insert_text((300, 800), 'DRAWING NO: Z-9'); page.draw_rect((10, 10, 60, 30)); pdf.save('a.pdf')\n"
-        "print(json.dumps({'area': block.take_off('a.dxf')['total_area_m2'], 'run': block.run(input='a.pdf', action='title_block')['drawing_number'],\n"
-        "  'points': block.run(input={'file_path': 'a.pdf'}, action='measure')['areas'][0]['area_pt2'], 'nothing': block.run()['error'],\n"
+        "print(json.dumps({'area': block.take_off('a.dxf')['total_area_m2'], 'run': block.run(file_path='a.pdf', action='title_block')['drawing_number'],\n"
+        "  'points': block.run(file_path='a.pdf', action='measure')['areas'][0]['area_pt2'], 'nothing': block.run()['error'],\n"
         "  'store': sorted(m for m in sys.modules if m.split('.')[0] in ('app', 'block_registry'))}))\n", encoding="utf-8")
     for _ in range(2):
         done = subprocess.run([sys.executable, "use.py", str(here / "block.py")], cwd=tmp_path, capture_output=True, text=True, env=_clean_env(), check=False)

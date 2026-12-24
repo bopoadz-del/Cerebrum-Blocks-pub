@@ -155,7 +155,7 @@ def test_lookahead_bad_window_is_refused():
 def test_write_excel_round_trips(tmp_path):
     b = CpmEngineBlock()
     out = tmp_path / "schedule.xlsx"
-    r = _run(b.process({"action": "write_excel", "activities": _linear(), "path": str(out)}))
+    r = _run(b.process({"action": "write_excel", "activities": _linear()}, {"path": str(out)}))
     assert r["status"] == "ok"
     assert out.exists() and out.stat().st_size > 0
 

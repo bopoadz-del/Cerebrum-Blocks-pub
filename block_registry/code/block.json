@@ -10,7 +10,7 @@
   "description": "Runs a caller's Python or JavaScript in the separate sandbox runner (SANDBOX_RUNNER_URL, Python only), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither it refuses and says so. The runner has Python's own library only. With operation analyze it reads Python for issues and runs nothing. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "e95c1339ed46728d3c8c57b61bc2542035b085976e5ebcab36e73d2d2512afde",
+    "block.json": "2457bc592aeaff6d2340a34b54a139bb0a2c069b60a3e643770e77d3053cacfb",
     "block.py": "9d181ddba7cd8a98564a907d5caf555980d7298c86576f4734e3da137e9814ea"
   },
   "execution": {
@@ -50,6 +50,7 @@
   "layer": 3,
   "name": "Code",
   "never": [],
+  "operator_only": true,
   "outputs": [
     {
       "description": "Result",
@@ -98,7 +99,7 @@
     }
   ],
   "requires": [],
-  "signature": "aptz6MIn3HnI9gtZOPeL54eAXKeOm530trYLt/MmSaGP9YI4cfKMQkMCxQjNFg7Ac+ybXnnp+HUWNOU2oyHaAQ==",
+  "signature": "z84wwQ4HZkCdNmXg9Mk9o2HFcfZF4MC45fnMORAEzD/W0BX300uxfdlR/aF5ZOKDoN1w3r4/r+YaWx7TNQHYDQ==",
   "tags": [
     "domain",
     "code",

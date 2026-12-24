@@ -7,7 +7,7 @@ to it, and opens files the Store keeps encrypted.
 from typing import Any, ClassVar
 
 from app.core.universal_base import UniversalBlock
-from block_registry.primavera.kprimavera.parser import DEFAULTS, PATHS, TAKES, answer
+from block_registry.primavera.kprimavera.parser import DEFAULTS, PATHS, PLACES, TAKES, answer
 
 
 class PrimaveraParserBlock(UniversalBlock):
@@ -20,6 +20,7 @@ class PrimaveraParserBlock(UniversalBlock):
     requires: ClassVar[list[str]] = ["primavera"]
     server_words: ClassVar[tuple[str, ...]] = ()  # a word it does not know is refused, the server's too
     takes: ClassVar[tuple[str, ...]] = (*TAKES, *PATHS)
+    places: ClassVar[dict[str, str]] = dict.fromkeys(PATHS, PLACES["file_path"])
 
     default_config: ClassVar[dict[str, Any]] = dict(DEFAULTS)
 

@@ -115,6 +115,18 @@ class DataTransformer:
         if "summary" in data:
             text_parts.append(f"Summary: {data['summary']}")
         
+        # The facts with their sentences: a figure alone does not say whether it is asked for, forbidden or a limit.
+        facts = [f for f in (*(data.get("facts") or ()), *(data.get("not_read") or ())) if isinstance(f, dict) and f.get("sentence")]
+        if facts:
+            by_sentence: Dict[str, List[str]] = {}
+            for fact in facts:
+                by_sentence.setdefault(fact["sentence"], []).append(fact["raw"] + (" (can be read in more than one way)" if fact.get("value") is None else ""))
+            text_parts.append("Facts, each with its sentence. What a sentence means is for its reader:")
+            text_parts.extend(f'  - {"; ".join(raws)} in: "{sentence}"' for sentence, raws in list(by_sentence.items())[:200])
+            if len(by_sentence) > 200:
+                text_parts.append(f"  and {len(by_sentence) - 200} more sentences with figures that are not listed here")
+            data = {k: v for k, v in data.items() if k not in ("measurements", "quantities")}
+
         # Add measurements
         if "measurements" in data and data["measurements"]:
             text_parts.append(f"Measurements found: {len(data['measurements'])}")

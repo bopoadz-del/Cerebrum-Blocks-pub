@@ -8,13 +8,13 @@ import inspect
 import re
 import sqlite3
 import types
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .errors import Refused
 
 NAME = re.compile(r"[A-Za-z0-9]\w*", re.ASCII)
-_FILE = re.compile(r"(\d{1,14})_([A-Za-z0-9]\w*)\.(sql|py)", re.ASCII)
+_FILE = re.compile(r"(\d{1,14})_([A-Za-z0-9]\w*)\.(sql|py)", re.ASCII | re.IGNORECASE)  # an ending in capitals is the same ending
 _COMMENT = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
 TEMPLATES = {
     "sql": "-- Step {number}, {name}: write its statements here, each ended with ;\n",
@@ -30,12 +30,13 @@ class Step:
     file: Path
     text: str
     checksum: str
+    fault: str = ""  # why it cannot run as it stands; "" when it can
 
     def __str__(self) -> str:
         return f"{self.number} ({self.name})"
 
     def run(self, connection: sqlite3.Connection) -> None:
-        if self.file.suffix == ".sql":
+        if _kind(self.file) == ".sql":
             for statement in statements(self.text):
                 connection.execute(statement)
             return
@@ -45,6 +46,10 @@ class Step:
         left = module.up(connection)
         if inspect.isgenerator(left) or inspect.isawaitable(left):
             raise Refused("up(connection) did not run: it has a yield or is async, and has to be a plain function")
+
+
+def _kind(file: Path) -> str:
+    return file.suffix.lower()
 
 
 def statements(text: str) -> list[str]:
@@ -63,12 +68,13 @@ def statements(text: str) -> list[str]:
 
 
 def read(folder: Path) -> list[Step]:
-    """Every step of the folder, lowest number first. One that could not run is refused here, before anything is touched."""
+    """Every step of the folder, lowest number first. One that could not run, such as one that was started and not written
+    yet, says so in its ``fault``: it stops what would run it, and not a question about the others."""
     if not folder.is_dir():
         raise Refused(f"there is no folder of steps at {folder}")
     steps: dict[int, Step] = {}
     for file in sorted(folder.iterdir()):
-        if file.suffix not in (".sql", ".py") or file.name == "__init__.py":
+        if _kind(file) not in (".sql", ".py") or file.name == "__init__.py":
             continue
         named = _FILE.fullmatch(file.name)
         if not named:
@@ -80,24 +86,27 @@ def read(folder: Path) -> list[Step]:
         step = Step(int(named[1]), named[2], file, text, hashlib.sha256(text.encode()).hexdigest())
         if step.number in steps:
             raise Refused(f"{file.name} and {steps[step.number].file.name} have the same number")
-        _check(step)
-        steps[step.number] = step
+        steps[step.number] = replace(step, fault=_fault(step))
     if not steps:
         raise Refused(f"the folder {folder} holds no step")
     return [steps[n] for n in sorted(steps)]
 
 
-def _check(step: Step) -> None:
-    if step.file.suffix == ".sql":
+def passed_over(folder: Path) -> list[str]:
+    """Files that begin with a number as a step does and are none, by their ending: 0003_x.sql.bak, 0003_x.txt."""
+    return sorted(f.name for f in folder.iterdir() if f.name[:1].isdigit() and _kind(f) not in (".sql", ".py") and f.is_file()) if folder.is_dir() else []
+
+
+def _fault(step: Step) -> str:
+    if _kind(step.file) == ".sql":
         try:
-            if not statements(step.text):
-                raise Refused("it holds no statement")
+            return "" if statements(step.text) else f"{step.file.name}: it holds no statement"
         except Refused as exc:
-            raise Refused(f"{step.file.name}: {exc}") from None
-        return
+            return f"{step.file.name}: {exc}"
     try:
         body = ast.parse(step.text).body
     except (SyntaxError, ValueError) as exc:
-        raise Refused(f"{step.file.name} is no Python: {exc}") from None
+        return f"{step.file.name} is no Python: {exc}"
     if not any(isinstance(part, ast.FunctionDef) and part.name == "up" and len(part.args.args) == 1 for part in body):
-        raise Refused(f"{step.file.name} has no plain function up(connection)")
+        return f"{step.file.name} has no plain function up(connection)"
+    return ""

@@ -10,20 +10,21 @@
   "description": "Reads a construction drawing, DXF or PDF, and gives facts with their units. measure: lengths, areas and a count of placed blocks by name and layer in metres from a DXF, with arcs, holes in hatches and everything inside placed blocks; from a PDF the lines and closed shapes in page points and the room sizes it writes. sheet: a PDF page's texts and shapes with their places, its printed scale checked against its own dimensions, and square metres only when they agree. title_block: number, title, revision, scale, date and names by their labels; what no label tells is null, with the texts it could be beside it. tables: ruled schedules cell by cell, with a hint of their kind. markups: review comments with their author; they are not measured and not among the notes. read: all of these but sheet in one answer, and every text written on the sheet in one place of it: a field, a note, a dimension, a tag, a table, or a list of what was not placed. What cannot be measured or read is listed with the reason. A DWG is refused: export DXF or PDF. A scan is read only where the tesseract program is installed, and its answer says that it was read from a picture. No key is needed. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "65cbf29d6dea054547e152643cbba7fbecd2d5897006776b583bce1208477ec2",
-    "block.json": "5945ba308a9418b9f4ffbfb4fce879182db697a6335c69e237583682a1b3c198",
-    "block.py": "0c7ec17b2791f639fa1571bdc680f98b2a8e18ac228b611d8625df85ad7ecb7e",
-    "drawtakeoff/__init__.py": "a6f26e778d75ba5c062b8887e0876547d6a3a56c60f61b0301a6959cf6bc55d7",
+    "block.json": "e4a5e5280764d893da6088d3ae3dae5305b28e8c4bfd85cb2c8c3d90e00acf98",
+    "block.py": "0fea13a958bf0ec7f96bf3904f5597431797d9ad005b41a2f7e213013982cc6d",
+    "drawtakeoff/__init__.py": "c79a9976ff3c2a1f79be3e5a8ef14c3bf83743e9b8fa7e8cf80e9266e0439199",
     "drawtakeoff/cells.py": "6763c1a7b33f6c17084c0187dd748da357318dda7ef55d17d511457b3559d5cf",
     "drawtakeoff/checks.py": "025d6b300e564eaeda141a9dd562f616a29c8a13d9cfd5cf5f5b000b468c84ef",
     "drawtakeoff/dxf.py": "209567297f08cd7c47ad3d251839e0ae5f961493be059f46570e1c089357cc8f",
     "drawtakeoff/dxftext.py": "8ce43a41e358658540f2105fffd95f05ef5bd8a8061fc8042406a51eb7f3d966",
     "drawtakeoff/labels.py": "42fbca706e1e85b3faf7e4b9de1f012dc7c94510cb6beeb8533a09375e318e94",
+    "drawtakeoff/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
     "drawtakeoff/outline.py": "06f13197dc2decbd6d268e06c3975ea8aea5cc7506218634cf3ce7ba0d0e8db3",
-    "drawtakeoff/pdf.py": "28f33a781b675b32981a15f16354799b59828b5d9a6f2891096566c87e7940ea",
-    "drawtakeoff/references.py": "a7dd27ae408483f4ad31e6b8d08987a07a8fac68426c87ea42dbe1c0bf1d65fc",
-    "drawtakeoff/scan.py": "f1468d1f61cbb97dadebd8ef07b0851b37d54fb711c4e7633ad4c661ce715b4c",
+    "drawtakeoff/pdf.py": "e8f3cbe709e0899350d76ebe1630c02531c76a15ddd1b880476399887b651580",
+    "drawtakeoff/references.py": "72b1fce3436bd3a5e0b59d563ca321c53329551bf7984d7316cf141d1cb96007",
+    "drawtakeoff/scan.py": "5eeef45fef5a0f20e3abbeb75c2cff10e6c5fd792ace7b57e837d4260f891653",
     "drawtakeoff/sheet.py": "380721428c66ab04cf3097fde01be5463de33369df624abf395cb506fad93f47",
-    "drawtakeoff/tables.py": "6397d91429d51007836960fdfe26dfb4f0ab5e08ef8d552d9ce045575f4dd1e7",
+    "drawtakeoff/tables.py": "73b7627f218e9013ff142ab909d0281a00bd7987b473f09a7bede299aa90b506",
     "drawtakeoff/titleblock.py": "8756c85a1b7ac827942d30993d336af3b3ed9fa9ed36f343eeec247f9861b4da",
     "requirements.txt": "99e3c65ce9ce538bd66f36585542db49a4eebaf3bf69c6e886d16bdf748c6e45"
   },
@@ -34,7 +35,7 @@
   "id": "drawing_qto",
   "inputs": [
     {
-      "description": "Path of the drawing, .dxf or .pdf",
+      "description": "Path of the drawing, .dxf or .pdf, given as file_path beside the input by the program, or as a pathlib.Path: a request cannot name a file here",
       "name": "input",
       "required": true,
       "type": "file"
@@ -322,7 +323,7 @@
     }
   ],
   "requires": [],
-  "signature": "WvEuwtZLgX79dV+uRaGTcQd37MZ2Fuo/32J59+04FaDuxbhd2JCAAvjx/G60RiF4WFnwZ8Eck07TwpYMPn/tAA==",
+  "signature": "zUhh4TzT/tZR47/wDe/EfNkujMuY11zBcnRvoBE6oiYzzcYEA5aiLWg6Eli7QfKTt4q9NhrNnxHb083bu3IiCg==",
   "tags": [
     "domain",
     "construction",

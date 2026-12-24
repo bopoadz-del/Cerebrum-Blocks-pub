@@ -232,3 +232,28 @@ def test_the_block_runs_from_its_own_folder_alone(tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("PROCORE_")}
     done = subprocess.run([sys.executable, "-I", "-c", code], cwd=tmp_path, capture_output=True, text=True, check=True, env=env)
     assert done.stdout.splitlines() == ["procore not configured", "5 1", "error error"]
+
+
+def _paged(pages):
+    def http_get(url, _token):
+        n = int(parse_qs(urlsplit(url).query)["page"][0])
+        return 200, [{"id": i} for i in (pages[n - 1] if n <= len(pages) else [])]
+
+    return ProcoreCdeClientBlock(None, {"base_url": BASE, "token": "t", "http_get": http_get})
+
+
+@pytest.mark.parametrize("pages,total,named", [
+    ([range(100), range(100), range(100, 150)], 150, "page 2"), ([range(5), range(5), range(3), range(5, 9)], 9, "page 2, 3"), ([range(5), range(4, 9), range(9, 11)], 11, None),
+    ([range(100), range(100, 200), range(100, 200)], 200, "page 3")])
+def test_a_page_that_repeats_the_one_before_it_does_not_end_the_list(pages, total, named):
+    """When page 2 only repeated page 1, the 50 documents of page 3 were lost and nothing said so."""
+    out = _paged(pages).list_documents("7")
+    assert out["status"] == "ok" and out["total"] == total
+    assert (named in out["problems"][0] and "may" in out["problems"][0]) if named else out["problems"] == []
+
+
+@pytest.mark.parametrize("rows,told", [(100, True), (99, False)])
+def test_a_service_that_gives_one_page_for_ever_is_only_whole_when_the_page_is_not_full(rows, told):
+    block = ProcoreCdeClientBlock(None, {"base_url": BASE, "token": "t", "http_get": lambda _u, _t: (200, [{"id": n} for n in range(rows)])})
+    out = block.list_mail("7")
+    assert out["total"] == rows and bool(out["problems"]) is told and (not told or "there may be more" in out["problems"][0])

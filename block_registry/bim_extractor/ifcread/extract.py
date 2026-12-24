@@ -60,6 +60,8 @@ SETTINGS: dict[str, Any] = {
 }
 
 
+#: What only the program can say. The bytes of a model are no place, and can be given.
+ONLY_BESIDE = {"file_path": ""}
 #: The model goes by several names: a Store that is handed a bare text puts it under ``text``.
 MODELS = ("file_path", "file", "bytes", "path", "text", "input", "url")
 TAKES = ("file_path", *SETTINGS, "element_types", "location")
@@ -71,7 +73,7 @@ def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
     if inside is not None and not isinstance(inside, dict):
         inside = {"file_path": inside}
     try:
-        given = one_call(inside, beside, TAKES, (MODELS,))
+        given = one_call(inside, beside, TAKES, (MODELS,), ONLY_BESIDE)
     except NotOneCall as exc:
         raise ModelError(f"{exc}.") from None
     return given.pop("file_path", None), given

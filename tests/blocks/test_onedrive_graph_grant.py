@@ -44,6 +44,7 @@ class _FakeResponse:
         self._body = body if body is not None else {}
         self.content = content
         self.text = text or ""
+        self.headers = {}
 
     def json(self):
         return self._body
@@ -301,11 +302,11 @@ async def test_graph_http_error_is_reported_as_a_list_failure(monkeypatch, trans
 async def test_download_returns_the_exact_bytes_base64_encoded(monkeypatch, transport):
     monkeypatch.setenv("ONEDRIVE_ACCESS_TOKEN", "direct-token-9")
     raw = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\nbinary-body"
-    transport.get_response = _FakeResponse(200, {}, content=raw)
+    transport.get_response = _FakeResponse(200, {"id": "01ITEMID", "size": len(raw)}, content=raw)
 
     out = await OneDriveBlock().process("01ITEMID", {"operation": "download"})
 
-    assert transport.gets[0]["url"] == (
+    assert transport.gets[-1]["url"] == (
         "https://graph.microsoft.com/v1.0/me/drive/items/01ITEMID/content"
     )
     assert out["file_id"] == "01ITEMID"
@@ -381,6 +382,7 @@ async def test_unknown_operation_names_the_supported_ones(monkeypatch):
 async def test_operation_may_arrive_in_the_input_dict(monkeypatch, transport):
     """Chained callers pass operation inside input_data, not params."""
     monkeypatch.setenv("ONEDRIVE_ACCESS_TOKEN", "direct-token-9")
+    transport.get_response = _FakeResponse(200, {"id": "01XYZ"})
 
     out = await OneDriveBlock().process({"operation": "download", "query": "01XYZ"}, {})
 

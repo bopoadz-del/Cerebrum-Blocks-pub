@@ -66,8 +66,11 @@ def _header(sheet, row: int, titles: list[str]) -> None:
         sheet.cell(row=row, column=column).alignment = Alignment(horizontal="center")
 
 
-def save(book: Workbook, path: Any) -> str:
-    """Save under a path that ends in .xlsx, in a folder that exists."""
+def save(book: Workbook, path: Any, overwrite: Any = None) -> str:
+    """Save under a path that ends in .xlsx, in a folder that exists. A file that stands there stays, unless the program
+    says ``overwrite``."""
+    if overwrite is not None and not isinstance(overwrite, bool):
+        raise Refused(f"overwrite is true or false, not {overwrite!r}")
     if not isinstance(path, (str, Path)) or not str(path).strip():
         raise Refused(f"output_path is {path!r}; give the path of the .xlsx file to write")
     where = Path(path)
@@ -76,7 +79,11 @@ def save(book: Workbook, path: Any) -> str:
     if not where.parent.is_dir():
         raise Refused(f"there is no folder {str(where.parent)!r}")
     try:
+        if not overwrite:
+            where.open("xb").close()  # takes the name, and fails when another has it
         book.save(where)
+    except FileExistsError:
+        raise Refused(f"there is a file at {str(path)!r} already, and it was left as it is: give another path, or overwrite=True beside the input") from None
     except OSError as exc:
         raise Refused(f"{str(path)!r} cannot be written: {exc.strerror or exc}") from None
     return str(where)
@@ -84,7 +91,7 @@ def save(book: Workbook, path: Any) -> str:
 
 # ---------- simple ----------
 def write_schedule_excel(output: CPMOutput, path: str, histogram: ResourceHistogram | None = None,
-                         calendar: WorkCalendar | None = None, warning: str = "") -> str:
+                         calendar: WorkCalendar | None = None, warning: str = "", overwrite: Any = None) -> str:
     """A 'Schedule' sheet (the activities and a bar for each over the working days) and, with a histogram, a
     'Manpower' sheet. The finish shown is the last day worked."""
     book = Workbook()
@@ -113,7 +120,7 @@ def write_schedule_excel(output: CPMOutput, path: str, histogram: ResourceHistog
         for row, p in enumerate(histogram.periods, start=2):
             for column, value in enumerate((p.label, p.peak_persons, p.man_days), start=1):
                 _put(people, row, column, value)
-    return save(book, path)
+    return save(book, path, overwrite)
 
 
 # ---------- cost loaded ----------

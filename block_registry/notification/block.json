@@ -118,6 +118,7 @@
   "layer": 2,
   "name": "Notification",
   "never": [],
+  "operator_sign_in": [],
   "outputs": [
     {
       "description": "Status",

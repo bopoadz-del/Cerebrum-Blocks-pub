@@ -4,7 +4,7 @@ gives it the Store's way of being called."""
 from __future__ import annotations
 
 from app.core.universal_base import UniversalBlock
-from block_registry.vdc_bcf_export.bcfwrite import TAKES, ask, export
+from block_registry.vdc_bcf_export.bcfwrite import PLACES, TAKES, ask, export
 
 
 class VdcBcfExportBlock(UniversalBlock):
@@ -19,6 +19,7 @@ class VdcBcfExportBlock(UniversalBlock):
     default_config = {}
     server_words = ()  # a word it does not know is refused, the server's too
     takes = TAKES
+    places = PLACES
     ui_schema = {
         "input": {"type": "json"},
         "output": {"type": "json"},

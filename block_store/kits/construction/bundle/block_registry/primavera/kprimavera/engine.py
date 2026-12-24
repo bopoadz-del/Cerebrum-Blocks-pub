@@ -44,7 +44,7 @@ def answer(inside: Any, beside: Any = None) -> dict[str, Any]:
     ``inside`` is the input, which may be what a request sent; ``beside`` is what the product says. Where they differ the
     call is refused, and so is a field that its action does not take."""
     try:
-        given = one_call(inside, beside)
+        given = one_call(inside, beside, ("action", *dict.fromkeys(name for names in TAKES.values() for name in names)), places=PLACES)
     except NotOneCall as exc:
         return _envelope("refused", error=str(exc))
     action = str(given.get("action") or "compute").lower()
@@ -185,7 +185,7 @@ def _write_excel(given: Mapping[str, Any]) -> dict[str, Any]:
     if not given.get("path"):
         raise Refused("write_excel needs an output path")
     network, said = _network(given)
-    return {"path": excel.write_schedule_excel(compute_cpm(network), str(given["path"]), calendar=network.calendar), "notes": said}
+    return {"path": excel.write_schedule_excel(compute_cpm(network), str(given["path"]), calendar=network.calendar, overwrite=given.get("overwrite")), "notes": said}
 
 
 def _number(text: Any, notes: list[str]) -> Any:
@@ -209,5 +209,7 @@ _FILE = ("text", "project", "hours_per_day", "data_date")
 TAKES = {
     "compute": (*_NETWORK, *_FILE), "histogram": (*_NETWORK, "period_unit", "task_resources", "hours_per_day"), "gantt": _NETWORK,
     "compress": (*_NETWORK, "reductions"), "parse_xer": _FILE[:3], "parse_xer_full": _FILE[:3],
-    "lookahead": ("activities", "as_of", "window_days"), "write_excel": (*_NETWORK, "path"),
+    "lookahead": ("activities", "as_of", "window_days"), "write_excel": (*_NETWORK, "path", "overwrite"),
 }
+#: What only the program can say: where a file is written, and that one which stands there may go.
+PLACES = {"path": "", "overwrite": ""}

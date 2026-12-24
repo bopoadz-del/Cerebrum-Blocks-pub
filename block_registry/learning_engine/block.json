@@ -15,11 +15,12 @@
   "description": "Learns from corrections to a formula's results: records what was predicted and what it turned out to be, fits the correction (scale and bias), and promotes a formula from bronze to platinum only with enough runs and an error under the limit, saying what holds it back. It notes drift. The product hands it the storage, a file or a store of its own; callers on one file take turns and lose nothing, in one process or several. Without a storage it keeps to memory, each call through run() to its own, and says that nothing is saved. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "7adcc32e3e4a85bf10987e7a21774cc631655942f05d3d6d8ba8a8f6cbdc3da2",
-    "block.json": "97e0ef658cb1a119d3d21137790357346e324045c85984db55d4e4292b148a2a",
-    "block.py": "a2cf0b143d1ef3e85b5549987becf112384a2af1e7048263e7e7252a40b0598a",
+    "block.json": "7b2518702e9dc3082d5c515369997b39f18a95b92a030aeda16eb6f3606237f9",
+    "block.py": "ea5e22ed883dc98b4e48845401edd3d4f7d02e87952e1200296daea9d25241d8",
     "learning_core/__init__.py": "42fc45ed7c02bdc5dc8da8ac792cf636a6cea29115c5db2bc5572890216bcf91",
     "learning_core/credibility.py": "0bf00f18a2bb07b75d7ae353c3392848da8619c047b36d9cb8988b0b0248e7f3",
-    "learning_core/engine.py": "d01dfeb3f67926028c1e47073383dce6954afe8de9fd04fc72e251b902733fbd",
+    "learning_core/engine.py": "ad636f6b4bb6e61c020618ebfd3f6a5892989384d8eb9b7bf73def6e95e22a3d",
+    "learning_core/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
     "learning_core/stores.py": "c5dd5475a14ff79ca661180256dfa04ad09ca4cc90678bd5c3fde590d5eddbcc",
     "requirements.txt": "0bab3fb52127d08790409fbcfef6049b3256c478850d0112b8ca5a0278e8b653"
   },
@@ -30,7 +31,7 @@
   "id": "learning_engine",
   "inputs": [
     {
-      "description": "{\"operation\": \"record_correction\", \"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}}; operation is record_correction, tune, promote, status or reset, and may be given as action; tune, promote and reset take a formula_id",
+      "description": "{\"operation\": \"record_correction\", \"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}}; operation is record_correction, tune, promote, status or reset, and may be given as action; tune, promote and reset take a formula_id, and with one status tells of that formula alone. A correction can also say unit and currency (or predicted_unit, actual_unit, predicted_currency, actual_currency) and customer: two units of one kind are brought to one by their exact factor, two others or two currencies are refused, the customer is kept with the correction, and any other word is refused by its name",
       "name": "input",
       "required": true,
       "type": "json"
@@ -134,7 +135,7 @@
     }
   ],
   "requires": [],
-  "signature": "RQ7wuFv1GgceUPAtwyHX9jjZDvXGAcVPo5ci6n+gDbk6z9ay4K3se9ZKFOn9GvjR0LxhHkag7kuIKqrsO6aYCA==",
+  "signature": "iYNbco8Ep/h4WFqnmC67mVlUeXysA6WpVbg2Ovsz4/K6r3htIZG0qiPegjE2EiTYai3PyzOCpsE385Lu9J2RDg==",
   "tags": [
     "domain",
     "construction",
@@ -146,7 +147,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"operation\": \"record_correction\", \"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}}; operation is record_correction, tune, promote, status or reset, and may be given as action; tune, promote and reset take a formula_id",
+      "label": "{\"operation\": \"record_correction\", \"correction_data\": {\"formula_id\": \"concrete_cost\", \"predicted\": 125000, \"actual\": 118000}}; operation is record_correction, tune, promote, status or reset, and may be given as action; tune, promote and reset take a formula_id, and with one status tells of that formula alone",
       "name": "input",
       "widget": "json"
     },

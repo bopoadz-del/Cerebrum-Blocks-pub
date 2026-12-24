@@ -77,7 +77,7 @@ async def test_b6_construction_document_extraction(tmp_path):
         encoding="utf-8",
     )
     container = ConstructionContainer()
-    out = await container.route("process_document", {"file_path": str(doc)}, {})
+    out = await container.route("process_document", {}, {"file_path": str(doc)})
     assert out.get("status") == "success", out
     # The container auto-classifies and routes (drawing / contract / spec / ...);
     # whichever path runs must return a real structured envelope, not a shrug.

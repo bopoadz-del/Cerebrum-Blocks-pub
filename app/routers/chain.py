@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from app.blocks import BLOCK_REGISTRY
 from app.dependencies import require_api_key
 from app.dependencies import block_instances, _create_block_instance
-from app.core.security import enforce_block_access
+from app.core.security import enforce_block_access, refuse_what_is_not_the_requests
 
 router = APIRouter()
 
@@ -50,6 +50,8 @@ async def chain_execute(request: ChainRequest, auth: dict = Depends(require_api_
     for step in request.steps:
         if step.block in BLOCK_REGISTRY:
             enforce_block_access(step.block, auth)
+    sent = {"steps": [step.model_dump(exclude_unset=True) for step in request.steps], "input": request.initial_input}
+    refuse_what_is_not_the_requests(sent, auth)
 
     try:
         if "orchestrator" not in block_instances:

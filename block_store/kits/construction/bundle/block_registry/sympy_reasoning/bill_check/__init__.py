@@ -169,13 +169,16 @@ def _compare(data: Dict, params: Dict) -> Dict:
             drawn.setdefault(on_drawing, []).append((place, key, item))
         if on_benchmark is None and on_drawing is None:
             not_compared.append({"item_key": key, "reason": "no benchmark and no drawing quantity is given for it"})
+        elif on_drawing is None and drawings:
+            not_compared.append({"item_key": key, "reason": "it is in the bill and not on the drawings"})
+    not_compared.extend({"item_key": str(name), "reason": f"it is on the drawings{_shown_there(drawings[name])} and not in the bill"} for name in drawings if name not in drawn)
     quantities: List[Dict] = []
     for name, lines in drawn.items():
         row, reason = _quantity_variance(lines, drawings[name], threshold)
         quantities.extend([row] if row else [])
         not_compared.extend([{"item_key": lines[0][1], "reason": reason}] if reason else [])
     if not costs and not quantities:
-        why = "; ".join(f"{n['item_key']}: {n['reason']}" for n in not_compared[:5])
+        why = "; ".join(f"{n['item_key']}: {n['reason']}" for n in not_compared[:5]) + (f"; and {len(not_compared) - 5} more" if len(not_compared) > 5 else "")
         raise _Refused(f"nothing to compare with: {why}")
 
     costs.sort(key=lambda v: abs(v["variance_pct"]), reverse=True)
@@ -203,6 +206,14 @@ def _compare(data: Dict, params: Dict) -> Dict:
                          "one step up when the z-score is past 2"),
         },
     }
+
+
+def _shown_there(drawing: Any) -> str:
+    """ " (500 t)": the quantity on the drawings as it is given, for whoever has to look for it in the bill."""
+    held = drawing if isinstance(drawing, dict) else {"qty": drawing}
+    figure = held.get("qty") if held.get("qty") is not None else held.get("quantity")
+    said = " ".join(str(v)[:40] for v in (figure, held.get("unit")) if v not in (None, ""))
+    return f" ({said})" if said else ""
 
 
 def _matches(item: Dict, place: int, benchmarks: Dict, drawings: Dict) -> Tuple[str, Optional[str], Optional[str]]:

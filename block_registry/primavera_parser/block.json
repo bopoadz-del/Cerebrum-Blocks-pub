@@ -20,8 +20,8 @@
   "description": "Parse Primavera P6 .xer schedule files: critical path, low-float activities, milestones, resource definitions. Days are those of each activity's own calendar. The critical path is worked out the way Primavera does, with calendars, constraints and progress, and set against Primavera's own finish and float in the file; where they do not agree the answer says so first. It runs on the primavera block's code: take the folders of both blocks and keep them side by side. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1361beab85d89282ea2f06cfa3e83486b758abc081f2a815b7a2107b942ae815",
-    "block.json": "7d28191d01af4b46a680803f6b1fa29d332ebe56d9044976383d4bf7c7aa11fc",
-    "block.py": "c541fc00d572ca05728ab50fbc7ee27a6200ba50bed1449975710972e96a1fec",
+    "block.json": "740c496d28e040965cd957f835cdb43d21bd85f62526b267fb68a54398a9c806",
+    "block.py": "ccf0913632129e27c883e6e159a7084bfff1342c9957c695c6ef5df26435e261",
     "requirements.txt": "178fa95abd3a19fd73b9500c992f6dc80759bfb2445b32c709d9c056494a4b48"
   },
   "execution": {
@@ -31,10 +31,16 @@
   "id": "primavera_parser",
   "inputs": [
     {
-      "description": "Upload Primavera P6 .xer schedule file...",
+      "description": "An object with content, the text of the .xer; the file's path only from the program, as file_path beside the input or as a pathlib.Path: a request cannot name a file here",
       "name": "input",
       "required": false,
       "type": "file"
+    },
+    {
+      "description": "The text of the .xer file, in place of its path",
+      "name": "content",
+      "required": false,
+      "type": "string"
     },
     {
       "default": true,
@@ -165,7 +171,7 @@
   "requires": [
     "primavera"
   ],
-  "signature": "Oukm11MaILT5l18HhRD0YIuK/8r68KlpiXdanJQrQICvthkK42GcQxhKQ/9w6Z3aRdsrtkIJpf1iY/4Fv+m4Cw==",
+  "signature": "PaEOOYsFdUISGCrDXJtJZMb7rDTuNcB3+wU1UGEFfKrXa2ZbAmG/dihicsT4s9vNHgfqlkbUFn/jqNHxeEQADA==",
   "tags": [
     "domain",
     "construction",

@@ -316,6 +316,12 @@ class InboundTurn:
     timestamp: Optional[str]
     body: str
     attachments: List[Dict[str, Any]] = field(default_factory=list)
+    #: The place that was sent: latitude and longitude as the provider wrote them, with its name and address when given.
+    place: Dict[str, str] = field(default_factory=dict)
+    #: The button or the row of a list that was chosen: its label, and the product's own id of it.
+    choice: Dict[str, str] = field(default_factory=dict)
+    #: The provider's other fields, by name: what they hold is not in this turn.
+    not_read: List[str] = field(default_factory=list)
     #: What is said of the attachments and does not agree with those that are here.
     incomplete: Optional[str] = None
 
@@ -326,6 +332,9 @@ class InboundTurn:
             "timestamp": self.timestamp,
             "body": self.body,
             "attachments": list(self.attachments),
+            **({"place": dict(self.place)} if self.place else {}),
+            **({"choice": dict(self.choice)} if self.choice else {}),
+            **({"not_read": list(self.not_read)} if self.not_read else {}),
         }
 
 
@@ -411,6 +420,20 @@ def _media_count(value: Any) -> Optional[int]:
     raise ValueError("NumMedia must be a whole number of attachments")
 
 
+def _of(payload: Dict[str, Any], names: Dict[str, Tuple[str, ...]]) -> Dict[str, str]:
+    """The fields that hold something, by this block's own names. A number is written as text: a place may come as one."""
+    out = {}
+    for ours, theirs in names.items():
+        value = next((payload[n] for n in theirs if payload.get(n) not in (None, "")), None)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            value = str(value)
+        if value is not None and not isinstance(value, str):
+            raise ValueError("%s must be text, not %s" % (theirs[0], type(value).__name__))
+        if value:
+            out[ours] = value
+    return out
+
+
 class WhatsAppAdapter(ProviderAdapter):
     """First adapter. Parses a WhatsApp-style (Twilio-shaped) inbound webhook
     and shapes an outbound request. Reads only documented form fields; it does
@@ -418,6 +441,11 @@ class WhatsAppAdapter(ProviderAdapter):
     reference for a downstream document block."""
 
     name = "whatsapp"
+    _PLACE = {"latitude": ("Latitude",), "longitude": ("Longitude",), "name": ("Label",), "address": ("Address",)}
+    _CHOICE = {"text": ("ButtonText", "ListTitle"), "id": ("ButtonPayload", "ListId")}
+    _READ = {"MessageSid", "SmsMessageSid", "From", "Body", "timestamp", "NumMedia", *(n for names in (_PLACE, _CHOICE) for each in names.values() for n in each)}
+    #: Of the account and the delivery, and nothing the person sent.
+    _OF_THE_DELIVERY = {"AccountSid", "ApiVersion", "SmsSid", "SmsStatus", "MessageStatus", "NumSegments", "To", "WaId", "MessagingServiceSid", "ProfileName", "ChannelMetadata", "MessageType"}
 
     def parse_inbound(self, payload: Dict[str, Any]) -> InboundTurn:
         message_id = _text(payload, "MessageSid", "SmsMessageSid").strip()
@@ -451,8 +479,16 @@ class WhatsAppAdapter(ProviderAdapter):
             incomplete = "the provider states %d attachments and gives the address of %d" % (stated, len(attachments))
         elif stated is None and attachments:
             incomplete = "the provider does not say how many attachments there are; it gives the address of %d" % len(attachments)
+        place, choice = _of(payload, self._PLACE), _of(payload, self._CHOICE)
+        not_read = sorted(str(k)[:60] for k, v in payload.items() if v not in (None, "", [], {}) and k not in self._READ | self._OF_THE_DELIVERY
+                          and not re.fullmatch(r"Media(Url|ContentType)[0-9]{1,6}", str(k)))
+        if incomplete is None and not (body.strip() or attachments or place or choice):
+            incomplete = "the message holds nothing that this block reads" + (": see not_read" if not_read else "")
         return InboundTurn(
             incomplete=incomplete,
+            place=place,
+            choice=choice,
+            not_read=not_read,
             message_id=message_id,
             sender=sender,
             timestamp=timestamp,

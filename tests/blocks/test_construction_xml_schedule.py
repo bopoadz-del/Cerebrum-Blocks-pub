@@ -34,7 +34,7 @@ def _with_floats(xml: bytes, **floats) -> bytes:
 
 
 def _ask(container, path, **params):
-    return asyncio.run(container.parse_primavera_schedule({"file_path": path}, params))
+    return asyncio.run(container.parse_primavera_schedule({}, {**params, "file_path": path}))
 
 
 def test_the_activities_of_the_file_are_there(container, tmp_path):

@@ -1,13 +1,14 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Judges measured rows and lists the findings, the gravest first: cost against a benchmark (variance_pct), delay_days, test_result, risk_level and carbon_kgco2e. Each finding names the limit it is past; the limits are the block's own, from no standard, and list_rules gives them. What to do is said by your rules file (RECOMMENDATION_RULES_PATH), for its own findings and for the built-in ones, or left to a person: no step is built in. A row without a figure is named as not judged, and a rules file that is missing or cannot be applied is told. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Judges measured rows and lists the findings, the gravest first: cost against a benchmark (variance_pct), delay_days, test_result, risk_level and carbon_kgco2e. Each finding names the limit it is past; the limits are the block's own, from no standard, and list_rules gives them. What to do is said by your rules file (RECOMMENDATION_RULES_PATH), for its own findings and for the built-in ones, or left to a person: no step is built in. A figure is one figure however it is written (90 and 90.0), and a severity is read whatever its capitals. Where the product says a currency, a row of the input in another one is refused. A row without a figure is named as not judged, and a rules file that is missing or cannot be applied is told. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "7a23ba30702767164e150257938996b3d16b3711b078f98da8cbdbe3e93d1073",
-    "block.json": "8bb04a394cf28831c39f388d9dc0802af27a86c935ba0714a739b77ef8b1b712",
-    "block.py": "87cc7a70449d20b3bf3e8923fd9f99dbede75a228711c6bfae4f12256b539aaf",
-    "kadvise/__init__.py": "7042b382b4c7492404de00d4babb11b4313ff314c59000dcd6feff847cbf8e65",
-    "kadvise/advise.py": "0dfed1708f4138f143179ec215bbe578a1342d4432a29b5c41c5ed268d7c34b9",
+    "block.json": "3aea455b862cdd20493a3d004b99ddd10e75bd961204285de1bce9b77667c9a2",
+    "block.py": "0d5a6f9a6e75ac0a9206c7fd38f9651700d85662a77d1f643800c6e766d9d568",
+    "kadvise/__init__.py": "c495b77ee440a5dd6f2409781fff05e7289ee1203a85e19ab4c89ccde5afd0ad",
+    "kadvise/advise.py": "43a54f2e7c0a006470f2360990fb95b139ad2fe8b850230fb9c5802c591fec16",
+    "kadvise/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
     "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "execution": {
@@ -122,7 +123,7 @@
     }
   ],
   "requires": [],
-  "signature": "0ySfa4yOon/jbQyyrK34ZfZel6hmRONivERbC41CDLHb6P3BcYHzPkO5fwB/yo1KqTpZoeeLQTA8JqojnOxaBQ==",
+  "signature": "+E6hHwaRNRCATkeeSX8Aa4defOY9YVQlG+2prDMzhUhc4SP8g1i8TinEfOO9E/JBpLIemv6W3k2Pav6yamw0DA==",
   "tags": [
     "domain",
     "construction",

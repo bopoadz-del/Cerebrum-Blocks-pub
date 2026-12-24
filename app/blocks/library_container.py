@@ -259,7 +259,11 @@ class LibraryContainerBlock(UniversalBlock):
         except NotOneCall as exc:
             return {"status": "error", "error": str(exc)}
 
-        action = data.get("action") or "list_backends"
+        # what there is to work out is worked out, or refused: a list of the backends would be no answer to it
+        given = sorted(set(data) - {"action"})
+        action = data.get("action") or ("evaluate" if given else "list_backends")
+        if given and action in ("status", "health", "list_backends", "formula_catalogue"):
+            return {"status": "error", "error": f"{action} does not take {', '.join(given)}"}
         # Health check used by the platform's wake-up probe.
         if action in ("status", "health"):
             return {"status": "success", "ready": True}

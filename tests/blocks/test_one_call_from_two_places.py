@@ -19,6 +19,7 @@ import pytest
 
 from app.blocks import get_block
 from app.core.one_call import NotOneCall, one_call
+from tests.blocks.as_the_program import by_the_program
 from tests.blocks.primavera_files import yard_xer
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,13 +46,13 @@ def a_dxf(place: Path, name: str, side: float) -> str:
     return str(place / name)
 
 
-def a_pdf(place: Path, name: str, grade: str) -> str:
+def a_pdf(place: Path, name: str, grade: str) -> Path:
     fitz = pytest.importorskip("fitz")
     doc = fitz.open()
     for n in range(3):
         doc.new_page().insert_text((50, 100), f"{n + 1}.1 Concrete shall be grade {grade} to BS EN 206 in every foundation of part {n + 1}.")
     doc.save(place / name)
-    return str(place / name)
+    return place / name  # spec_analyzer takes no path in text, for a request can send one
 
 
 def a_xer(place: Path, name: str, **more) -> str:
@@ -200,7 +201,7 @@ class Doors:
         rest = {k: v for k, v in need.items() if k not in inside and k not in beside}
         if self.block in ("audit", "audit_chain", "multi_tenant_rbac"):  # who and for which customer are only ever the product's
             beside = {**{k: rest.pop(k) for k in ("tenant_id", "user_id") if k in rest}, **beside}
-        inside = {**rest, **inside, **(also or {})}
+        inside = by_the_program({**rest, **inside, **(also or {})})  # a place in text is no request's: test_places_are_the_programs
         self.set.chdir(place)
         if self.door == "class":
             config = {"database": steps(place)["database"], "migrations_dir": steps(place)["steps"]} if self.block == "migration" else {}

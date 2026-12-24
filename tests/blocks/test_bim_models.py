@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.blocks.as_the_program import by_the_program
 from app.blocks.bim import BIMBlock
 from app.blocks.bim_extractor import BIMExtractorBlock
 from app.blocks.drawing_qto import DrawingQTOBlock
@@ -23,7 +24,7 @@ OFFICE, OFFICE_2X3 = FIXTURES / "sample_office.ifc", FIXTURES / "sample_office_2
 
 
 def extract(path, **params):
-    out = asyncio.run(BIMExtractorBlock().process({"file_path": str(path)}, params))
+    out = asyncio.run(BIMExtractorBlock().process({"file_path": Path(path)}, params))
     json.dumps(out)
     return out
 
@@ -31,7 +32,7 @@ def extract(path, **params):
 def bim(action, **data):
     block = BIMBlock()
     block.wire("drawing_qto", DrawingQTOBlock())
-    out = asyncio.run(block.process({k: str(v) if isinstance(v, Path) else v for k, v in data.items()}, {"action": action}))
+    out = asyncio.run(block.process(by_the_program(data), {"action": action}))
     json.dumps(out)
     return out
 
@@ -264,7 +265,7 @@ def test_bim_gives_a_pdf_drawing_to_the_drawings_block():
     ({"file_path": __file__}, "must be an .ifc"), ({"bytes": b"no model"}, "could not be read"),
 ])
 def test_the_extractor_never_answers_without_a_model(given, said):
-    out = asyncio.run(BIMExtractorBlock().process(given))
+    out = asyncio.run(BIMExtractorBlock().process(by_the_program(given)))
     assert out["status"] == "error" and said in out["error"] and "building_elements" not in out
 
 
@@ -302,7 +303,7 @@ def test_bim_refuses_in_plain_words(action, data, said):
 
 @pytest.mark.parametrize("given", [5, [], True, 3.5])
 def test_bim_refuses_what_is_no_object(given):
-    out = asyncio.run(BIMBlock().process(given, {"action": "parse_ifc"}))
+    out = asyncio.run(BIMBlock().process(by_the_program(given), {"action": "parse_ifc"}))
     assert out["status"] == "error" and "must be a model's path" in out["error"]
 
 

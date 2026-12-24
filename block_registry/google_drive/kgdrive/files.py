@@ -40,6 +40,7 @@ _ID = re.compile(r"[A-Za-z0-9_-]+")
 _NOT_IN_A_NAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 _PAGE = 1000  # the most files.list gives at once
 _PIECE = 1024 * 1024
+_MOST_ABOVE = 200  # folders asked for on the way up from a file
 _SHARED = {"supportsAllDrives": "true"}
 
 
@@ -114,8 +115,12 @@ async def _facts(client: httpx.AsyncClient, path: str, params: dict[str, Any]) -
     except ValueError:
         answer = None
     if not isinstance(answer, dict):
-        raise DriveError("what answered is not Google Drive: the network may ask for a sign-in of its own", error_kind="unavailable")
+        raise _not_google()
     return answer
+
+
+def _not_google() -> DriveError:
+    return DriveError("what answered is not Google Drive: the network may ask for a sign-in of its own", error_kind="unavailable")
 
 
 async def _list(client: httpx.AsyncClient, query: str, limit: int | None) -> tuple[list[dict[str, Any]], bool]:
@@ -128,7 +133,10 @@ async def _list(client: httpx.AsyncClient, query: str, limit: int | None) -> tup
         if page:
             params["pageToken"] = page
         answer = await _facts(client, "/files", params)
-        files.extend(answer.get("files") or [])
+        found = answer.get("files")
+        if not isinstance(found, list) or not all(isinstance(f, dict) and isinstance(f.get("id"), str) for f in found):
+            raise _not_google()  # Google names the list also when it is empty
+        files.extend(found)
         page = answer.get("nextPageToken")
         if not page:
             return files, False
@@ -189,6 +197,8 @@ async def _file(client: httpx.AsyncClient, file_id: str) -> dict[str, Any]:
     while True:
         seen.add(file_id)
         about = await _facts(client, f"/files/{file_id}", {"fields": _FIELDS})
+        if not isinstance(about.get("mimeType"), str):
+            raise _not_google()
         about["id"] = file_id
         name = about.get("name") or file_id
         if about.get("mimeType") == FOLDER:
@@ -200,6 +210,28 @@ async def _file(client: httpx.AsyncClient, file_id: str) -> dict[str, Any]:
         if not target or target in seen:
             raise DriveError(f"'{name}' is a shortcut that leads to no file; the file may have been deleted", name=name)
         file_id = check_id(target)
+
+
+async def _inside(client: httpx.AsyncClient, about: dict[str, Any], folder_id: str) -> None:
+    """The file lies in the folder, or in one below it: by the folders above it, one after another. DriveError when not."""
+    if folder_id == "root":  # another name of a folder that has an id of its own
+        folder_id = str((await _facts(client, "/files/root", {"fields": "id"})).get("id") or "root")
+    waiting, seen = list(about.get("parents") or []), set()
+    while waiting:
+        here = waiting.pop(0)
+        if here == folder_id:
+            return
+        if here in seen:
+            continue
+        seen.add(here)
+        if len(seen) > _MOST_ABOVE:
+            break
+        try:
+            waiting += (await _facts(client, f"/files/{check_id(here)}", {"fields": "id,parents"})).get("parents") or []
+        except DriveError as exc:
+            if exc.fields.get("http_status") not in (403, 404):
+                raise  # a folder above that this account may not see ends the way up; anything else is no answer
+    raise DriveError("this file is not in the folder that was named, nor in one below it", folder_id=folder_id, error_kind="input")
 
 
 def _source(about: dict[str, Any]) -> tuple[str, dict[str, str], str | None]:
@@ -223,8 +255,15 @@ def _described(about: dict[str, Any], extension: str | None, size: int) -> dict[
 
 
 def _not_a_page(response: httpx.Response, mime: str) -> None:
-    """A page where a file was asked for is the sign-in of the network in between, and not the file."""
-    if "html" in response.headers.get("content-type", "").lower() and "html" not in mime.lower():
+    """A page or a message where a file was asked for is the sign-in of the network in between, and not the file."""
+    kind = response.headers.get("content-type", "").lower()
+    if any(sign in kind and sign not in mime.lower() for sign in ("html", "json")):
+        raise DriveError("what answered is a web page or a message and not the file: the network may ask for a sign-in of its own", error_kind="unavailable")
+
+
+def _begins_as_a_page(content: bytes, mime: str) -> None:
+    """The same for an answer that does not say what it is."""
+    if "html" not in mime.lower() and content[:300].lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith((b"<!doctype html", b"<html")):
         raise DriveError("what answered is a web page and not the file: the network may ask for a sign-in of its own", error_kind="unavailable")
 
 
@@ -237,14 +276,19 @@ def _whole(about: dict[str, Any], extension: str | None, size: int, md5: str) ->
         raise DriveError("the file that arrived is not the one Google Drive holds: download it again", error_kind="unavailable")
 
 
-async def read_file(token: str, file_id: str) -> tuple[bytes, dict[str, Any]]:
-    """(the file's bytes, what they are). Held in memory: use ``save_file`` for a large one."""
+async def read_file(token: str, file_id: str, folder_id: str | None = None) -> tuple[bytes, dict[str, Any]]:
+    """(the file's bytes, what they are). Held in memory: use ``save_file`` for a large one. With ``folder_id`` only a file
+    in that folder or below it; of a shortcut it is the file it leads to that has to lie there."""
     async with _client(token, 60) as client:
         about = await _file(client, check_id(file_id))
+        if folder_id is not None:
+            await _inside(client, about, check_id(folder_id, "folder_id"))
         path, params, extension = _source(about)
         response = await _get(client, path, params)
-    _not_a_page(response, params.get("mimeType") or about.get("mimeType") or "")
+    mime = params.get("mimeType") or about["mimeType"]
+    _not_a_page(response, mime)
     content = response.content
+    _begins_as_a_page(content, mime)
     _whole(about, extension, len(content), hashlib.md5(content, usedforsecurity=False).hexdigest())
     return content, _described(about, extension, len(content))
 
@@ -265,9 +309,12 @@ async def save_file(token: str, file_id: str, path: str | os.PathLike[str]) -> d
             async with client.stream("GET", f"{API}{address}", params={**params, **_SHARED}) as response:
                 if response.status_code != 200:
                     raise _refusal(response.status_code, await response.aread())
-                _not_a_page(response, params.get("mimeType") or about.get("mimeType") or "")
+                mime = params.get("mimeType") or about["mimeType"]
+                _not_a_page(response, mime)
                 with open(part, "wb") as out:  # noqa: ASYNC230 - one piece at a time
                     async for piece in response.aiter_bytes(_PIECE):
+                        if not size:
+                            _begins_as_a_page(piece, mime)
                         out.write(piece)
                         sha256.update(piece)
                         md5.update(piece)

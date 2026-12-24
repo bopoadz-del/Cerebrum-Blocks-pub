@@ -11,6 +11,7 @@ from xml.etree import ElementTree as ET
 
 import pytest
 
+from tests.blocks.as_the_program import by_the_program
 from app.blocks.vdc_bcf_export import VdcBcfExportBlock
 from app.blocks.vdc_clash_detection import VdcClashDetectionBlock
 
@@ -24,7 +25,7 @@ def detect(given, **params):
 
 
 def export(given, **params):
-    return asyncio.run(VdcBcfExportBlock().process(given, params))
+    return asyncio.run(VdcBcfExportBlock().process(by_the_program(given), params))
 
 
 # a column 0.4 x 0.4 x 3 that stands 0.1 m into a wall 5 x 0.2 x 3: they share 0.4 x 0.1 x 3 = 0.12 m3, 0.1 m deep

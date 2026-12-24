@@ -177,3 +177,17 @@ def test_block_is_registered_in_registry():
     assert instance.layer == 4
     assert "library" in instance.tags
     assert "formula" in instance.tags
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("given,why", [("   ", "must be an object"), (5, "must be an object"), ([], "must be an object"), ({"text": "  "}, "'text'"), ({"expression": "a + b"}, "backend"),
+                                       ({"backend": "sympy"}, "expression"), ({"action": "list_backends", "expression": "a + b"}, "does not take expression"), ({"action": "status", "variables": {"a": 1}}, "variables")])
+async def test_what_cannot_be_worked_out_is_no_success(block, given, why):
+    """It was answered with the list of backends, and success."""
+    res = await block.process(given)
+    assert res["status"] == "error" and why in res["error"]
+
+
+@pytest.mark.asyncio
+async def test_a_sum_without_an_action_is_worked_out(block):
+    assert (await block.process({"backend": "sympy", "expression": "a + 2", "variables": {"a": 1}}))["result"] == 3

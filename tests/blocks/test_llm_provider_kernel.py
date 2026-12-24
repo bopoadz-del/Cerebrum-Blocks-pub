@@ -301,3 +301,40 @@ def test_a_key_at_the_edge_of_a_long_error_is_hidden_whole(llm, service, before)
     with pytest.raises(llm.LLMServiceError) as why:
         llm.OpenAIStyleProvider(server.address, "m", "K", api_key=key).complete("Hello")
     assert "sk-" not in str(why.value)
+
+
+@pytest.mark.parametrize("code,name", [(503, "a busy service"), (200, "an answer"), (429, "too many")])
+def test_a_reply_that_is_cut_short_sends_the_question_to_the_second_service(llm, service, code, name):
+    """The connection ended before the end of a refusal, and that crashed: the second service was not asked."""
+
+    class Cut(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            return None
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(code)
+            self.send_header("Content-Length", "500")
+            self.end_headers()
+            self.wfile.write(b'{"error": {"mess')
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Cut)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        second = service()
+        first = llm.OpenAIStyleProvider(f"http://127.0.0.1:{server.server_port}/v1", "one", timeout_s=5)
+        assert llm.FallbackProvider(first, llm.OpenAIStyleProvider(second.address, "two")).complete("Hello").text == "HELLO", name
+        with pytest.raises(llm.LLMServiceError) as why:
+            first.complete("Hello")
+        assert why.value.busy
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize("code", [200, 503])
+def test_a_reply_nested_too_deep_is_no_crash(llm, service, code):
+    deep = service((code, b"[" * 200000))
+    with pytest.raises(llm.LLMServiceError) as why:
+        llm.OpenAIStyleProvider(deep.address, "one").complete("Hello")
+    assert why.value.busy

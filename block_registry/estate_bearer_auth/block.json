@@ -7,8 +7,65 @@
     "block.py": "e377838a1035934977285e1360ae8f054a525df52d81ab0b08fd020f2c9f11eb"
   },
   "id": "estate_bearer_auth",
+  "inputs": [
+    {
+      "description": "issue | resolve | authorize",
+      "name": "action",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The program's secret; beside the input only",
+      "name": "pepper",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Who the token is for",
+      "name": "principal_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Tenant",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Estate",
+      "name": "estate_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Role of the principal; viewer when not given",
+      "name": "role",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Role in the estate; viewer when not given",
+      "name": "estate_role",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Bearer <token>, for resolve and authorize",
+      "name": "authorization",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "authorize: only a curator or an admin",
+      "name": "require_curator",
+      "required": false,
+      "type": "boolean"
+    }
+  ],
   "name": "Estate Bearer Auth",
   "never": [],
+  "operator_only": true,
   "permissions": {
     "blocks": [],
     "filesystem": true,
@@ -41,62 +98,6 @@
     {
       "kind": "file",
       "scope": "local.write"
-    }
-  ],
-  "inputs": [
-    {
-      "name": "action",
-      "type": "string",
-      "required": false,
-      "description": "issue | resolve | authorize"
-    },
-    {
-      "name": "pepper",
-      "type": "string",
-      "required": false,
-      "description": "The program's secret; beside the input only"
-    },
-    {
-      "name": "principal_id",
-      "type": "string",
-      "required": false,
-      "description": "Who the token is for"
-    },
-    {
-      "name": "tenant_id",
-      "type": "string",
-      "required": false,
-      "description": "Tenant"
-    },
-    {
-      "name": "estate_id",
-      "type": "string",
-      "required": false,
-      "description": "Estate"
-    },
-    {
-      "name": "role",
-      "type": "string",
-      "required": false,
-      "description": "Role of the principal; viewer when not given"
-    },
-    {
-      "name": "estate_role",
-      "type": "string",
-      "required": false,
-      "description": "Role in the estate; viewer when not given"
-    },
-    {
-      "name": "authorization",
-      "type": "string",
-      "required": false,
-      "description": "Bearer <token>, for resolve and authorize"
-    },
-    {
-      "name": "require_curator",
-      "type": "boolean",
-      "required": false,
-      "description": "authorize: only a curator or an admin"
     }
   ]
 }

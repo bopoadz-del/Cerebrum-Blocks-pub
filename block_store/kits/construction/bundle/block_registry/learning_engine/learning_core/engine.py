@@ -13,11 +13,13 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
+from fractions import Fraction
 from typing import Any, Dict, List, Optional
 
 from .credibility import CredibilityRecord, CredibilityScorer, CredibilityTier
 from .onecall import NotOneCall, one_call
 from .stores import MemoryLearningStore
+from .units import factor
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +44,9 @@ _IN_MEMORY = ("held in memory only: it is gone when this engine is. Hand the eng
               "(storage_backend, or store_path when it is run as a part of its own)")
 
 _OPERATIONS = ("record_correction", "tune", "promote", "status", "reset")
-TAKES = ("operation", "text", "correction_data", "formula_id", "predicted", "actual", "execution_history", *SETTINGS)
+#: The words of one correction. ``unit`` and ``currency`` are of both figures; another word is refused by its name.
+CORRECTION = ("formula_id", "predicted", "actual", "unit", "predicted_unit", "actual_unit", "currency", "predicted_currency", "actual_currency", "customer")
+TAKES = ("operation", "text", "correction_data", "execution_history", *CORRECTION, *SETTINGS)
 #: Names of one field: every other block calls its operation an action, and a Store that is handed a bare text puts it under ``text``.
 SAME = (("operation", "action"), ("text", "input", "url"))
 
@@ -59,6 +63,50 @@ def _number(value: Any) -> Optional[float]:
         logger.debug("learning: %.40r is not a number", value)
         return None
     return number if math.isfinite(number) else None
+
+
+def read_correction(given: Dict[str, Any], what: str = "the correction") -> Dict[str, Any]:
+    """``{"predicted", "actual", "unit", "currency", "customer"}`` of one correction, both figures in the unit of the first.
+    ValueError with the reason when they cannot be compared: a unit left out in silence is learned as a fault of the formula."""
+    out: Dict[str, Any] = {}
+    for key in ("predicted", "actual"):
+        number = _number(given.get(key))
+        if number is None:
+            raise ValueError(f"{key} must be a number (got {str(given.get(key))[:40]!r})")
+        if abs(number) > _LARGEST:
+            raise ValueError(f"{key} is too large to learn from")
+        out[key] = number
+    for word in ("unit", "currency"):
+        said = {}
+        for key in ("predicted", "actual"):
+            own, both = given.get(f"{key}_{word}"), given.get(word)
+            for value in (own, both):
+                if value is not None and (not isinstance(value, str) or not value.strip()):
+                    raise ValueError(f"the {word} of {what} must be text, such as {'m3' if word == 'unit' else 'EUR'!r}")
+            if own is not None and both is not None and own.strip() != both.strip():
+                raise ValueError(f"{word} is {both.strip()!r} and {key}_{word} is {own.strip()!r}: give one")
+            said[key] = (own or both or "").strip()
+        if not all(said.values()) and any(said.values()):
+            raise ValueError(f"only one of the two figures has a {word}: give {word} for both, or predicted_{word} and actual_{word}")
+        if word == "currency" and said["predicted"].casefold() != said["actual"].casefold():
+            raise ValueError(f"predicted is in {said['predicted']} and actual in {said['actual']}: two currencies are not compared, for no rate between them is held")
+        if said["predicted"]:
+            out[word] = said["predicted"].upper() if word == "currency" else said["predicted"]
+        if word == "unit" and said["predicted"] != said["actual"]:
+            by = factor(said["actual"], said["predicted"])
+            if by is None:
+                raise ValueError(f"predicted is in {said['predicted']} and actual in {said['actual']}: no exact factor is held between the two, so they are not compared")
+            out["actual"] = _times(out["actual"], by)
+    customer = given.get("customer")
+    if customer is not None:
+        if not isinstance(customer, str) or not customer.strip():
+            raise ValueError("customer must be text: who the correction is of")
+        out["customer"] = customer.strip()
+    return out
+
+
+def _times(number: float, by: Fraction) -> float:
+    return float(Fraction(str(number)) * by)
 
 
 def _first(*values: Any) -> Any:
@@ -301,7 +349,7 @@ class LearningEngine:
             data = one_call({"text": input_data} if isinstance(input_data, str) else input_data, params, TAKES, SAME)
             correction = data.get("correction_data")
             if isinstance(correction, dict):  # a figure of the correction may stand in it or beside it, and is one figure
-                data["correction_data"] = one_call(correction, {k: data[k] for k in ("formula_id", "predicted", "actual") if k in data})
+                data["correction_data"] = one_call(correction, {k: data[k] for k in CORRECTION if k in data}, CORRECTION)
         except NotOneCall as exc:
             return _error(str(exc))
         params = data
@@ -326,7 +374,7 @@ class LearningEngine:
                 if not self._loaded:
                     return _error(self._unread())
                 if operation == "status":
-                    return self._get_status()
+                    return self._get_status(formula_id.strip() if formula_id else None)
                 if operation == "reset":
                     result = self._reset_formula(formula_id)
                 elif operation == "record_correction":
@@ -348,30 +396,47 @@ class LearningEngine:
             logger.exception("learning: the storage could not be reached")
             return _error(f"the storage could not be reached: {exc}; nothing was read and nothing was changed", saved=False)
 
+    def _as_the_formula(self, formula_id: str, read: Dict[str, Any]) -> Dict[str, Any]:
+        """The correction in the unit that the formula's earlier ones are in: a fit over two units is a fit of neither."""
+        formula = self._state["formulas"].get(formula_id) or {}
+        if not formula.get("samples"):
+            return read
+        for word in ("unit", "currency"):
+            held, new = formula.get(word), read.get(word)
+            if (held is None) != (new is None):
+                raise ValueError(f"the corrections of {formula_id!r} so far {f'are in {held}: give {word} with this one' if held else f'say no {word}: leave it out here too, or reset the formula and begin with it'}")
+            if held is None or held == new:
+                continue
+            by = factor(new, held) if word == "unit" else None
+            if by is None:
+                raise ValueError(f"the corrections of {formula_id!r} so far are in {held}, and this one is in {new}: they are not compared")
+            read = {**read, "predicted": _times(read["predicted"], by), "actual": _times(read["actual"], by), word: held}
+        return read
+
     async def _record_correction(self, data: Dict, params: Dict) -> Dict:
         correction = data.get("correction_data") or {}
         if not isinstance(correction, dict):
             return _error("correction_data must be an object with formula_id, predicted and actual")
         formula_id = correction.get("formula_id") or data.get("formula_id") or params.get("formula_id")
-        given = {key: _first(correction.get(key), data.get(key)) for key in ("predicted", "actual")}
+        given = {key: _first(correction.get(key), data.get(key)) for key in CORRECTION}
 
         if not formula_id:
             return _error("formula_id required")
         if not isinstance(formula_id, str) or not formula_id.strip():
             return _error("formula_id must be the formula's name")
-        if None in given.values():
+        if given["predicted"] is None or given["actual"] is None:
             return _error("predicted and actual values required")
-        for key, value in given.items():
-            if _number(value) is None:
-                return _error(f"{key} must be a number (got {str(value)[:40]!r})")
-            if abs(_number(value)) > _LARGEST:
-                return _error(f"{key} is too large to learn from")
-        predicted, actual = _number(given["predicted"]), _number(given["actual"])
         formula_id = formula_id.strip()
+        try:
+            read = self._as_the_formula(formula_id, read_correction(given))
+        except ValueError as why:
+            return _error(str(why))
+        kept = {k: v for k, v in read.items() if k not in ("unit", "currency")}
         limit, least = self._limits(params)
 
         formula = self._state["formulas"].setdefault(formula_id, _new_formula())
-        formula["samples"].append({"predicted": predicted, "actual": actual, "ts": time.time()})
+        formula.update({k: read[k] for k in ("unit", "currency") if k in read})
+        formula["samples"].append({**kept, "ts": time.time()})
         formula["executions"] += 1
 
         # Auto-tune if enough samples
@@ -502,13 +567,16 @@ class LearningEngine:
             isinstance(h, dict) and None not in (_number(h.get("predicted")), _number(h.get("actual"))) for h in execution_history
         ):
             return _error("execution_history must be a list of objects, each with a predicted and an actual number")
-        execution_history = [{"predicted": _number(h["predicted"]), "actual": _number(h["actual"])} for h in execution_history]
 
         unknown = self._not_recorded(formula_id)
         if unknown:
             return unknown
-        if any(abs(n) > _LARGEST for h in execution_history for n in h.values()):
-            return _error("a figure in execution_history is too large to learn from")
+        try:
+            execution_history = [read_correction(one_call(h, None, (*CORRECTION, "ts")), "execution_history") for h in execution_history]
+            if formula_id:
+                execution_history = [self._as_the_formula(formula_id, h) for h in execution_history]
+        except ValueError as why:
+            return _error(f"execution_history: {why}")
         targets = [formula_id] if formula_id else list(self._state["formulas"].keys())
         if execution_history and len(targets) > 1:
             return _error(f"give formula_id: the execution_history is of one formula, and {len(targets)} are recorded")
@@ -592,10 +660,12 @@ class LearningEngine:
             return _error(f"no correction is recorded for {formula_id!r}")
         return None if self._state["formulas"] else _error("no correction is recorded yet")
 
-    def _get_status(self) -> Dict:
+    def _get_status(self, only: Optional[str] = None) -> Dict:
+        """Of every formula, or of the one that was named: whoever was given one formula does not see the others."""
+        formulas = {fid: f for fid, f in self._state["formulas"].items() if only in (None, fid)}
         summary = {}
         credibility_dist: Dict[str, int] = {}
-        for fid, formula in self._state["formulas"].items():
+        for fid, formula in formulas.items():
             cred = formula.get("credibility") or {}
             summary[fid] = {
                 "tier": formula["tier"],
@@ -603,18 +673,19 @@ class LearningEngine:
                 "samples": len(formula["samples"]),
                 "coefficients": formula["coefficients"],
                 "last_mae": formula.get("last_mae"),
+                **{word: formula[word] for word in ("unit", "currency") if formula.get(word)},
                 "credibility": cred,
             }
             cred_name = cred.get("tier_name")
             if cred_name:
                 credibility_dist[cred_name] = credibility_dist.get(cred_name, 0) + 1
         tier_dist: Dict[str, int] = {}
-        for f in self._state["formulas"].values():
+        for f in formulas.values():
             t = f["tier"]
             tier_dist[t] = tier_dist.get(t, 0) + 1
         return {
             "status": "success",
-            "total_formulas": len(self._state["formulas"]),
+            "total_formulas": len(formulas),
             "tier_distribution": tier_dist,
             "credibility_distribution": credibility_dist,
             "formula_summary": summary,

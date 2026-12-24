@@ -12,6 +12,7 @@ import os
 from typing import Any, Dict
 
 from app.core.universal_base import UniversalBlock
+from block_registry.learning_engine.learning_core.engine import CORRECTION
 from block_registry.historical_benchmark.kunitrates import (
     SAME,
     TAKES,
@@ -24,7 +25,7 @@ from block_registry.historical_benchmark.kunitrates import (
 __all__ = ["HistoricalBenchmarkBlock", "load_location_factors"]
 #: The settings and the figures that ``record`` hands on to the learning_engine block.
 _SETTINGS = ("promotion_mae_threshold", "min_samples_for_training")
-_RECORD = ("correction_data", "formula_id", "predicted", "actual", *_SETTINGS)
+_RECORD = ("correction_data", *CORRECTION, *_SETTINGS)
 
 
 class HistoricalBenchmarkBlock(UniversalBlock):
@@ -57,10 +58,11 @@ class HistoricalBenchmarkBlock(UniversalBlock):
         if refusal:
             return {"status": "error", "error": refusal}
         try:
-            given = one_call(input_data, params, (*TAKES, *_RECORD), SAME)
+            given = one_call(input_data, params, tuple(dict.fromkeys((*TAKES, *_RECORD))), SAME)
             correction = given.get("correction_data", {})
             if isinstance(correction, dict):  # a figure of the sample may stand in it or beside it, and is one figure
-                correction = one_call(correction, {k: given[k] for k in ("formula_id", "predicted", "actual") if k in given})
+                sample = [k for k in CORRECTION if k in given and not (k == "unit" and given.get("action", "lookup") == "lookup")]
+                correction = one_call(correction, {k: given[k] for k in sample}, CORRECTION)
         except NotOneCall as exc:
             return {"status": "error", "error": str(exc)}
         action = given.get("action", "lookup")
@@ -96,9 +98,7 @@ class HistoricalBenchmarkBlock(UniversalBlock):
                     {
                         "operation": "record_correction",
                         "correction_data": {
-                            "formula_id": formula_id,
-                            "predicted": predicted,
-                            "actual": actual,
+                            **correction,
                         },
                     },
                     {name: given[name] for name in _SETTINGS if name in given},

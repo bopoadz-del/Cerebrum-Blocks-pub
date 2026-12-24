@@ -194,6 +194,35 @@ def test_a_value_that_a_rule_cannot_compare_is_refused(tmp_path, monkeypatch):
     assert _ask([{"item": "mix", "slump_mm": 180}])["recommendation_text"].endswith("mix (batch not given)")
 
 
+@pytest.mark.parametrize("value,given,hit", [(90, 90.0, True), (90, "90.00", True), ("90", 90, True), (90.0, "90", True), (0.5, ".5", True), (90, 90.1, False), ("007", 7, False), (1, True, False),
+                                             ("Open", "open ", True), ("open", "closed", False)])
+def test_a_rule_for_a_figure_meets_it_however_it_is_written(tmp_path, monkeypatch, value, given, hit):
+    _rules(monkeypatch, tmp_path, {"mine": {"condition": {"field": "score", "value": value}, "severity": "high", "template": "{item}"}})
+    out = _ask([{"item": "x", "score": given}])
+    assert ([r["rule_key"] for r in out["all_recommendations"]] == ["mine"]) is hit
+
+
+def test_a_severity_is_read_whatever_its_capitals(tmp_path, monkeypatch):
+    """"Critical" with a capital was sorted behind everything else."""
+    _rules(monkeypatch, tmp_path, {"mine": {"condition": {"field": "leak", "value": "yes"}, "severity": " CRITICAL", "template": "leak"}})
+    out = _ask([{"item": "a", "delay_days": 3}, {"item": "b", "leak": "yes"}, {"item": "c", "variance_pct": 12}])
+    assert (out["severity"], [r["severity"] for r in out["all_recommendations"]]) == ("critical", ["critical", "high", "medium"])
+    assert _ask(None, operation="list_rules")["rule_library"]["mine"]["severity"] == "critical"
+    _rules(monkeypatch, tmp_path, {"mine": {"condition": {"field": "leak", "value": "yes"}, "severity": "urgent", "template": "leak"}})
+    assert "severity 'urgent'" in _ask([{"delay_days": 3}])["rules_problem"]
+
+
+@pytest.mark.parametrize("row", [{"cost_impact": 42000, "currency": "SAR"}, {"cost_impact_usd": 42000}])
+def test_the_currency_that_the_product_says_stands(row):
+    """The product said EUR, a row of the request SAR, and "42,000 SAR" was printed."""
+    rows = [{"item": "x", "variance_pct": 12, **row}]
+    out = _ask(rows, {"currency": "EUR"})
+    assert out["status"] == "error" and "the product says currency EUR" in out["error"] and "not the request's to change" in out["error"]
+    assert _ask(rows)["status"] == _ask(None, {"currency": "EUR", "variance_data": rows})["status"] == "success"  # each row's own, where one voice says both
+    assert "42,000 EUR" in _ask([{"variance_pct": 12, "cost_impact": 42000}], {"currency": "EUR"})["recommendation_text"]
+    assert "42,000 EUR" in _ask([{"variance_pct": 12, "cost_impact": 42000, "currency": "eur"}], {"currency": "EUR"})["recommendation_text"].replace("eur", "EUR")
+
+
 def test_the_block_runs_from_its_own_folder_alone(tmp_path):
     shutil.copytree(ROOT / "block_registry/recommendation_template", tmp_path / "part", ignore=shutil.ignore_patterns("__pycache__"))
     (tmp_path / "rules.json").write_text('{"auto_schedule_high": {"action_items": ["Call the planner"]}}', encoding="utf-8")

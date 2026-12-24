@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
@@ -14,14 +15,14 @@ _DATE = re.compile(r"/Date\((-?\d+)([+-]\d{1,4})?\)/", re.ASCII)
 _NEXT = ("__next", "@odata.nextLink", "@nextLink")
 
 
-def page(text: str) -> tuple[list[dict[str, Any]], str | None]:
-    """The rows of one page, and the link to the next one."""
+def page(text: str, hide: Callable[[str], str] = str) -> tuple[list[dict[str, Any]], str | None]:
+    """The rows of one page, and the link to the next one. ``hide`` takes out of the service's words what may not be shown."""
     try:
         data = json.loads(text, parse_float=Decimal, parse_constant=_no_number)
     except ValueError:
         raise ServiceError("the service's answer is no JSON; it may be a sign-in page") from None
     if isinstance(data, dict) and "error" in data:
-        raise ServiceError(f"the service answered: {reason(text)}")
+        raise ServiceError(f"the service answered: {reason(text, hide)}")
     inner = data.get("d") if isinstance(data, dict) and "d" in data else data
     rows, link = inner, None
     if isinstance(inner, dict):
@@ -35,13 +36,14 @@ def _no_number(word: str) -> None:
     raise ValueError(f"{word} is no JSON")
 
 
-def reason(text: str) -> str:
-    """The service's own words for what went wrong, or nothing."""
+def reason(text: str, hide: Callable[[str], str] = str) -> str:
+    """The service's own words for what went wrong, or nothing. What may not be shown is taken out before they are cut: a
+    secret at the cut would show its first part."""
     try:
         message = json.loads(text)["error"]["message"]
     except (ValueError, KeyError, TypeError):
         return ""
-    return str(message.get("value", "") if isinstance(message, dict) else message)[:300]
+    return hide(str(message.get("value", "") if isinstance(message, dict) else message))[:300]
 
 
 def clean(value: Any) -> Any:

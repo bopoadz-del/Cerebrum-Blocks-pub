@@ -11,6 +11,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from tests.blocks.as_the_program import by_the_program
 from app.blocks.cpm_engine import CpmEngineBlock
 from app.blocks.primavera_parser import PrimaveraParserBlock
 from block_registry.primavera.kprimavera import answer, critical
@@ -59,13 +60,13 @@ def dates(a):
 
 
 def engine(**given):
-    return asyncio.run(CpmEngineBlock().process(given))
+    return asyncio.run(CpmEngineBlock().process(by_the_program(given)))
 
 
 def parse(tmp_path, content, **given):
     path = tmp_path / "plan.xer"
     path.write_text(content, encoding="utf-8")
-    return asyncio.run(PrimaveraParserBlock().process({"file_path": str(path), **given}))
+    return asyncio.run(PrimaveraParserBlock().process(by_the_program({"file_path": str(path), **given})))
 
 
 # ---------- work under way ----------

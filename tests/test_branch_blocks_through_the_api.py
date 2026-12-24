@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 import app.blocks as store
 import app.dependencies as server
 import app.routers.execute as route
+from app.core.auth import key_id
 from app.core.trust_scope import enforce_trust_scope, server_scope, words_taken_by
 from app.core.universal_base import UniversalBlock
 from app.main import app
@@ -76,6 +77,9 @@ def api(tmp_path, monkeypatch):
     client = TestClient(app, headers={"Authorization": "Bearer cb_dev_key"})
 
     def post(block, given, params=None):
+        # where a file is stands beside the input, also for the operator's key
+        params = {**(params or {}), **{k: v for k, v in given.items() if k == "file_path"}}
+        given = {k: v for k, v in given.items() if k != "file_path"}
         answer = client.post("/execute", json={"block": block, "input": given, "params": params or {}})
         assert answer.status_code == 200, answer.text[:600]
         return answer.json()
@@ -124,7 +128,7 @@ def test_a_strict_block_answers_through_its_adapter_too(api, block, monkeypatch)
 
 
 def test_a_block_that_takes_the_words_gets_the_servers_and_not_the_requests(api):
-    mine = server_scope({"id": "anonymous"})
+    mine = server_scope({"id": key_id("cb_dev_key")})
     api("audit", {"action": "log", "event": "opened", "tenant_id": "another", "user_id": "someone"}, {"tenant_id": "another"})
     found = api("audit", {"action": "query", "tenant_id": "another"})["result"]
     assert "another" not in json.dumps(found) and "someone" not in json.dumps(found)

@@ -3,12 +3,14 @@ this class gives it the Store's way of being called."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from app.core.file_crypto import open_plaintext
 from app.core.universal_base import UniversalBlock
 from block_registry.bim.ifcmodels import (
     ACTIONS,
+    PLACES,
     SAME,
     SUPPORTED_FORMATS,
     TAKES,
@@ -34,6 +36,7 @@ class BIMBlock(UniversalBlock):
     server_words = ()  # a word it does not know is refused, the server's too
     takes = ("action", *(name for names in (*TAKES.values(), *SAME) for name in names))
 
+    places = {**PLACES, **dict.fromkeys(SAME[0], "")}
     ACTIONS = ACTIONS
     SUPPORTED_FORMATS = SUPPORTED_FORMATS
 
@@ -58,4 +61,4 @@ class BIMBlock(UniversalBlock):
             return {"status": "error", "error": "A PDF drawing is read by the drawing_qto block, which is not switched on here."}
         asked: list[Any] = []
         refused = answer(action, data, read_drawing=lambda path: asked.append(path) or {})
-        return await reader.process({"file_path": asked[0]}, {"action": "read"}) if asked else refused
+        return await reader.process(None, {"action": "read", "file_path": Path(asked[0]) if isinstance(asked[0], str) else asked[0]}) if asked else refused
