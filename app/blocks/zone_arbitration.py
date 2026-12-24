@@ -6,7 +6,7 @@ The monitor machinery is the product's; this block enforces the contract:
 a proposal whose element is shared between zones commits ONLY when every
 owning zone's monitor passes. A single pass — one zone happy, the other
 never asked — is refused, because that is exactly the failure zoning
-introduced and this step exists to close. In-process.
+introduced and this step exists to close. What was committed is kept.
 """
 from __future__ import annotations
 
@@ -31,13 +31,15 @@ class ZoneArbitrationBlock(UniversalBlock):
         "zone's monitor passes (double pass). A single pass is refused — one "
         "zone happy and the other unasked is the failure zoning introduced. "
         "The monitors themselves are the product's; this block enforces the "
-        "double-pass contract. In-process."
+        "double-pass contract and keeps what was committed."
     )
     layer = 3
     tags = ["bim", "coordination", "arbitration", "multi-zone", "bim-manager"]
     requires = []
 
     default_config = {}
+    keeps = ("_committed",)
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "arbitrate", "clash_id": "c1", "zones": [{"zone_key": "z1", "verdict": "pass"}, {"zone_key": "z2", "verdict": "pass"}], "has_proposal": true}', "multiline": True},
@@ -61,7 +63,13 @@ class ZoneArbitrationBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        # the shared base reads and writes what is kept; this block's consumers read its own envelope
+        answer = (await super().execute(input_data, params))["result"]
+        if "block_id" not in answer:
+            return _envelope("error", error=answer["error"])
+        if "kept" in answer and isinstance(answer["result"], dict):
+            answer["result"] = {**answer["result"], "kept": answer["kept"]}
+        return answer
 
     def _arbitrate(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         clash_id = str(payload.get("clash_id", ""))
@@ -70,6 +78,11 @@ class ZoneArbitrationBlock(UniversalBlock):
         if not payload.get("has_proposal", False):
             return _envelope("refused", error="no proposal to arbitrate", detail={"clash_id": clash_id})
         zones = payload.get("zones") or []
+        if not isinstance(zones, list) or not all(isinstance(z, dict) and z.get("zone_key") for z in zones):
+            return _envelope("error", error="zones must be a list of {zone_key, verdict}")
+        twice = sorted({str(z["zone_key"]) for z in zones if sum(str(o["zone_key"]) == str(z["zone_key"]) for o in zones) > 1})
+        if twice:
+            return _envelope("refused", error="a zone is named twice; every owning zone is asked once", detail={"zones_twice": twice})
         if len(zones) < 2:
             return _envelope("refused", error="clash is not actually shared between two zones", detail={"zones_checked": [z.get("zone_key") for z in zones]})
         verdicts = {str(z.get("zone_key")): str(z.get("verdict", "unasked")).lower() for z in zones}
