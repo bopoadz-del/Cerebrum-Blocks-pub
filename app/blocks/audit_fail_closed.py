@@ -275,7 +275,7 @@ class AuditFailClosedBlock(UniversalBlock):
             if action == "record":
                 if payload.get("persist_error"):
                     raise RuntimeError("injected persist failure")
-                missing = [name for name in ("method", "path", "status_code") if payload.get(name) is None]
+                missing = [name for name in ("path", "status_code") if payload.get(name) is None]
                 if missing:
                     return _envelope("refused", error=f"an audit row needs {', '.join(missing)}", detail={"action": action})
                 self._persist(
@@ -300,7 +300,7 @@ class AuditFailClosedBlock(UniversalBlock):
         answer = (await super().execute(input_data, params))["result"]
         if "block_id" not in answer:
             return _envelope("error", error=answer["error"])
-        note, said = answer.pop("kept", None), answer["result"]
+        note, said = answer.get("kept"), answer["result"]
         if note and isinstance(said, dict) and "recorded" in said:  # a row was written, and only to memory
             answer["result"] = {**said, "kept": note}
         return answer

@@ -378,7 +378,7 @@ def test_dispute_resolution_an_opened_dispute_is_there_later():
     run("dispute_resolution", input={"operation": "open", **DISPUTE})
     assert run("dispute_resolution", input={"operation": "add_evidence", "dispute_id": "d1", "party": "b", "digest": "x"})["evidence_count"] == 1
     refused("dispute_resolution", "escalate_too_early", escalate_after_steps=10, input={"operation": "escalate", "dispute_id": "d1", "step": 5})
-    run("dispute_resolution", input={"operation": "resolve", "dispute_id": "d1", "platform": "platform", "resolution": "released", "reason": "r"})
+    run("dispute_resolution", input={"operation": "resolve", "dispute_id": "d1", "resolution": "released", "reason": "r"}, platform="platform")
     assert run("dispute_resolution", input={"operation": "open", **DISPUTE})["state"] == "resolved"
     refused("dispute_resolution", "dispute_id_in_use", input={"operation": "open", **DISPUTE, "task_id": "t2"})
     refused("dispute_resolution", "two names", operation="status", input={"action": "resolve", "dispute_id": "d1"})

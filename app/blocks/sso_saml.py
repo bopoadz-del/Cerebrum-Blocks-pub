@@ -13,6 +13,7 @@ import time
 from typing import Any, Dict
 
 from app.core.own_answer import own_answer
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -22,11 +23,13 @@ def _envelope(status, result=None, error=None, detail=None):
 
 def _validate_provider(p: Dict[str, Any]) -> str:
     for field in ("name", "idp_entity_id", "idp_sso_url", "idp_x509_cert", "sp_entity_id", "sp_acs_url"):
-        if not str(p.get(field, "")).strip():
+        value = p.get(field)
+        if value is None or value == "":
             return f"{field} is required"
-    for field in ("idp_sso_url", "sp_acs_url"):
-        url = str(p.get(field, ""))
-        if not url.startswith("https://"):
+        if not isinstance(value, str):
+            return f"{field} must be a text, not {type(value).__name__}"
+    for field in (name for name in p if str(name).endswith("_url")):  # sign-on, sign-off and any other address
+        if not str(p[field]).startswith("https://"):
             return f"{field} must be HTTPS"
     return ""
 
@@ -58,8 +61,9 @@ class SsoSamlBlock(UniversalBlock):
         super().__init__(hal_block=hal_block, config=config)
         self._providers: Dict[str, Dict[str, Any]] = {}
 
+    @only_what_is_said
     async def process(self, input_data, params=None):
-        payload = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
+        payload = {**input_data, **{k: v for k, v in (params or {}).items() if v is not None}}
         action = str(payload.get("action", "register")).lower()
         try:
             if action == "register":

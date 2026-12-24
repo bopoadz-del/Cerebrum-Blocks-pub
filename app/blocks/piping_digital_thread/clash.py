@@ -21,7 +21,8 @@ from typing import Any, Optional
 
 from .graph import TopologyGraph
 from .models import ArtefactDescriptor, ArtefactKind
-from .routing import bore_to_mm, ensure_routes
+from .routing import ensure_routes
+from .tables import outside_radius_m
 
 Point3 = tuple[float, float, float]
 
@@ -143,7 +144,7 @@ def capsule_cylinder(
 
 def _route_segments(route: dict[str, Any]) -> list[tuple[Point3, Point3, float]]:
     pts = [(p["x"], p["y"], p["z"]) for p in route.get("points") or []]
-    r = bore_to_mm(route.get("nominal_bore")) / 2000.0  # approx OD/2 from NB
+    r = outside_radius_m(route.get("nominal_bore"))
     segs = []
     for a, b in zip(pts, pts[1:]):
         segs.append((a, b, r))
@@ -203,6 +204,7 @@ def clash_check(
         if r.get("geometry_source") == "fabricated"
     ]
     active = [r for r in routes if r.get("geometry_source") != "fabricated"]
+    no_bore = [r.get("line_number") or r.get("line_id") for r in active if not r.get("nominal_bore")]
 
     clashes: list[dict[str, Any]] = []
     skipped_shared = 0
@@ -250,6 +252,7 @@ def clash_check(
         "clearance_m": clearance,
         "excluded_fabricated": excluded_fabricated,
         "skipped_shared_connection_pairs": skipped_shared,
+        **({"no_bore_given_read_as_4_inch": no_bore} if no_bore else {}),
     }
 
 
