@@ -7,8 +7,9 @@ block_registry/; this file records the candidates judged not portable.
 ## insurance cluster (6 of 6 skipped — already registered in the Store)
 
 All six insurance-cluster candidates are the Store's own blocks; the survey's
-own recommendation for each is `None` and each is already present and signed
-in `block_registry/` (verified with Test-Path before porting). There is no
+own recommendation for each is `None` and each was already present and signed
+in `block_registry/` (verified with Test-Path before porting); `insurance` has
+since been deleted. There is no
 donor code to clone — cloning them would mean copying the Store onto itself.
 
 - `insurance` — an empty wrapper of `insurance_v2`; deleted on 2026-12-24.
