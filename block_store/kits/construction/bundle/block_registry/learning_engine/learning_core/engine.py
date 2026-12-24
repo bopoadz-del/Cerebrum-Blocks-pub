@@ -326,7 +326,7 @@ class LearningEngine:
                 if not self._loaded:
                     return _error(self._unread())
                 if operation == "status":
-                    return self._get_status()
+                    return self._get_status(formula_id.strip() if formula_id else None)
                 if operation == "reset":
                     result = self._reset_formula(formula_id)
                 elif operation == "record_correction":
@@ -592,10 +592,12 @@ class LearningEngine:
             return _error(f"no correction is recorded for {formula_id!r}")
         return None if self._state["formulas"] else _error("no correction is recorded yet")
 
-    def _get_status(self) -> Dict:
+    def _get_status(self, only: Optional[str] = None) -> Dict:
+        """Of every formula, or of the one that was named: whoever was given one formula does not see the others."""
+        formulas = {fid: f for fid, f in self._state["formulas"].items() if only in (None, fid)}
         summary = {}
         credibility_dist: Dict[str, int] = {}
-        for fid, formula in self._state["formulas"].items():
+        for fid, formula in formulas.items():
             cred = formula.get("credibility") or {}
             summary[fid] = {
                 "tier": formula["tier"],
@@ -609,12 +611,12 @@ class LearningEngine:
             if cred_name:
                 credibility_dist[cred_name] = credibility_dist.get(cred_name, 0) + 1
         tier_dist: Dict[str, int] = {}
-        for f in self._state["formulas"].values():
+        for f in formulas.values():
             t = f["tier"]
             tier_dist[t] = tier_dist.get(t, 0) + 1
         return {
             "status": "success",
-            "total_formulas": len(self._state["formulas"]),
+            "total_formulas": len(formulas),
             "tier_distribution": tier_dist,
             "credibility_distribution": credibility_dist,
             "formula_summary": summary,
