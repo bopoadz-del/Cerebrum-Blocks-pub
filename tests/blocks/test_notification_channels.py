@@ -25,11 +25,9 @@ async def test_mcp_channel_survives_a_missing_dependencies_module(monkeypatch):
         {
             "channel": "mcp",
             "message": "attention",
-            "block": "analytics",
             "payload": {"metric": "probe", "value": 1},
-            "params": {"action": "track_event"},
         },
-        {"action": "send"},
+        {"action": "send", "block": "analytics", "params": {"action": "track_event"}},
     )
     result = envelope.get("result", envelope)
     assert result.get("status") == "success", result

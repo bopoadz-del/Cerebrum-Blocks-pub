@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "PPM + licensing compliance resolver ported from <private-repo> reasoning/ppm_resolver.py + licensing.py + market_router.py + guard.py (real): UAE + generic only (KSA refused), Aconex/Procore/BIM sources refused, authoritative generic frequency tables refused, unnamed operator SOP refused (frequencies are never estimated from the sheet), three-valued FAIL > UNPROVABLE > PASS fold over the prerequisite graph with a computed master pacer. Domain data vendored from donor domain_kit licensing/ppm JSON with Class B evidence metadata.",
+  "description": "PPM + licensing compliance resolver ported from <private-repo> reasoning/ppm_resolver.py + licensing.py + market_router.py + guard.py: UAE + generic only (KSA refused), Aconex/Procore/BIM sources refused, generic frequency tables refused as authority, unnamed operator SOP refused (frequencies are never estimated from the sheet), and a three-valued FAIL > UNPROVABLE > PASS fold over the real prerequisite graph with a computed master pacer. Real; domain data vendored from the donor's domain_kit licensing/ppm JSON (Class B evidence metadata).",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "5678ebfedc34a47521bb71beb15e5f455f193080e7baca48b6e76113968dc399",
@@ -26,7 +26,8 @@
   "id": "ppm_licensing_resolver",
   "inputs": [
     {
-      "description": "resolve_ppm | evaluate_licensing | guard | normalize_market",
+      "default": "resolve_ppm",
+      "description": "What the block does; one of: resolve_ppm, evaluate_licensing, guard, normalize_market",
       "name": "action",
       "options": [
         "resolve_ppm",
@@ -36,6 +37,60 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "The market",
+      "name": "market",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "resolve_ppm",
+      "name": "asset_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "resolve_ppm: the operator's named procedure",
+      "name": "operator_sop",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "resolve_ppm",
+      "name": "task_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "evaluate_licensing: id -> PASS, FAIL or UNPROVABLE",
+      "name": "satisfied",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "guard",
+      "name": "source_system",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "guard",
+      "name": "asset_sources",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "guard",
+      "name": "construction_pm",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "guard, normalize_market",
+      "name": "demo_only",
+      "required": false,
+      "type": "boolean"
     }
   ],
   "layer": 3,

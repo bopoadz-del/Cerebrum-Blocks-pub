@@ -29,6 +29,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from app.core.own_answer import own_answer
 from app.core.universal_base import UniversalBlock
 
 
@@ -582,6 +583,7 @@ class PpmLicensingResolverBlock(UniversalBlock):
     requires = []
 
     default_config = {}
+    one_call = True
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "resolve_ppm", "market": "uae", "asset_type": "fire_pump", "operator_sop": "Operator ABC SOP v3"}', "multiline": True},
@@ -595,7 +597,7 @@ class PpmLicensingResolverBlock(UniversalBlock):
         self.licensing = LicensingEngine()
 
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
         action = str(payload.get("action", "resolve_ppm")).lower()
         try:
             if action == "resolve_ppm":
@@ -635,4 +637,4 @@ class PpmLicensingResolverBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
-        return await self.process(input_data, params)
+        return await own_answer(self, input_data, params)

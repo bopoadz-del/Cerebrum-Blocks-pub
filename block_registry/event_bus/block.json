@@ -8,7 +8,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "events",
-  "description": "Event bus for synchronous and asynchronous block communication",
+  "description": "Event bus inside one program: publish to functions that subscribed in it, request and response with a timeout. Subscriptions are in memory and end with the program; an event nobody hears is not kept for later.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "9e4f8a9affedcd9d773ab3abbde2315ef5b3637358a30fcb9b431e295eafc81c",

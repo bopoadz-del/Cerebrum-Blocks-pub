@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Proposes collision-free moves for clash items, preserving fall direction; batch verification against zone elements.",
+  "description": "Proposes collision-free moves for clash items, preserving fall direction; batch verification against zone elements. Elements come as objects or as JSON with a mesh in metres. Each move says its required gap, the margin that was given (none is added by itself), what it was checked against, and what stays nearer than the gap; without geometry it is not a proposal.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "4d7e74a53d7d8a5115ba91929bc12d726442402e084916228c1baa1783b1a441",
@@ -21,13 +21,86 @@
   "id": "clash_resolver",
   "inputs": [
     {
-      "description": "resolve | candidates | verify",
+      "default": "resolve",
+      "description": "What the block does; one of: resolve, candidates, verify",
       "name": "action",
       "options": [
         "resolve",
         "candidates",
         "verify"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The clash: {clash_id}",
+      "name": "item",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The element to move: {global_id, discipline, is_gravity, mesh: {vertices, faces}}, in metres",
+      "name": "element",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The elements around it, in the same form",
+      "name": "neighbours",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The gap the clause asks for",
+      "name": "required_gap_mm",
+      "required": true,
+      "type": "number"
+    },
+    {
+      "description": "An installation tolerance on top; none is added by itself",
+      "name": "margin_mm",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The rules behind the gap",
+      "name": "rule_ids",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Their text",
+      "name": "clause_text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "candidates: how many distances",
+      "name": "steps",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "verify: the moves to apply together",
+      "name": "proposals",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "verify: every element of the zone",
+      "name": "zone_elements",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "verify: the same by global_id; found from the zone when left out",
+      "name": "elements_by_id",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "verify: a name for the zone",
+      "name": "zone_key",
       "required": false,
       "type": "string"
     }
@@ -44,7 +117,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": true,
+    "filesystem": false,
     "imports": [],
     "network": false
   },

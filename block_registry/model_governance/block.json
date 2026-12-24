@@ -22,7 +22,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real: AI use-case risk-tier register and model validation records ported from <private-repo> backend/app/governance/service.py (create_ai_use_case, list_ai_use_cases, create_model_governance_record, approve_model). Validates risk_tier against {low,medium,high} and validation_status against {pending,approved,failed}; records may only reference existing use cases. In-process store (SQLAlchemy not ported).",
+  "description": "real: AI use-case risk-tier register and model validation records ported from <private-repo> backend/app/governance/service.py (create_ai_use_case, list_ai_use_cases, create_model_governance_record, approve_model). risk_tier is validated against {low, medium, high}, validation_status against {pending, approved, failed}, and records may only reference existing use cases. Invalid inputs fail loud. Kept in a file under DATA_DIR, per tenant (SQLAlchemy not ported).",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "b2eb5da799525286c59781212fdd909952b818402ac45ae49ae9980dfd67a5f2",
@@ -31,9 +31,106 @@
   "id": "model_governance",
   "inputs": [
     {
-      "description": "action + tenant_id + fields",
-      "name": "input",
-      "type": "json"
+      "default": "create_ai_use_case",
+      "description": "What the block does; one of: create_ai_use_case, list_ai_use_cases, get_ai_use_case, create_model_governance_record, approve_model, list_model_governance_records",
+      "name": "action",
+      "options": [
+        "create_ai_use_case",
+        "list_ai_use_cases",
+        "get_ai_use_case",
+        "create_model_governance_record",
+        "approve_model",
+        "list_model_governance_records"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Whose records; every action needs it",
+      "name": "tenant_id",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "create_ai_use_case",
+      "name": "use_case_name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_ai_use_case",
+      "name": "model_name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_ai_use_case",
+      "name": "risk_tier",
+      "options": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_ai_use_case",
+      "name": "status",
+      "options": [
+        "draft",
+        "active",
+        "retired"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "get_ai_use_case",
+      "name": "use_case_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_model_governance_record",
+      "name": "ai_use_case_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_model_governance_record",
+      "name": "model_version",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_model_governance_record",
+      "name": "validation_status",
+      "options": [
+        "pending",
+        "approved",
+        "failed"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_model_governance_record",
+      "name": "validation_notes",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "approve_model",
+      "name": "record_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "approve_model",
+      "name": "notes",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -48,7 +145,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

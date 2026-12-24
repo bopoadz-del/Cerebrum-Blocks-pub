@@ -1,10 +1,9 @@
-"""Adaptive Router Block - ML-based provider selection
+"""Adaptive Router Block - picks a provider by what was recorded of it
 
-Features:
-- Learns from historical performance
-- Time-based pattern recognition
-- Provider scoring and selection
-- A/B testing and exploration
+It keeps the results it is told (``record_result``) in a file under DATA_DIR (or ``store_path``), scores each provider on its
+success rate, latency and cost, weighs the hour of the week, and now and then tries another one. Arithmetic, no model. What
+nobody recorded it does not state: without records an estimate is null. A cost keeps its currency, and costs of two
+currencies are never averaged or weighed against each other.
 """
 
 from app.core.universal_base import UniversalBlock
@@ -13,27 +12,30 @@ from collections import deque, defaultdict
 from datetime import datetime
 import time
 import random
-import asyncio
 
 
 class AdaptiveRouterBlock(UniversalBlock):
     """
-    ML-based routing/scoring over request history (single provider: Kimi).
+    Routing and scoring over the results recorded with it.
     """
     name = "adaptive_router"
     version = "1.0.0"
-    requires = ["analytics", "monitoring", "failover"]
+    description = (
+        "Picks a provider by the results recorded with it: success rate, latency and cost, by hour of the week. Records are kept in a "
+        "file under DATA_DIR. Without records it says so and gives no estimate; costs keep their currency."
+    )
+    requires = []
     layer = 2  # Core layer
     tags = ["ai", "optimization", "smart", "routing"]
     
     default_config = {
-        "learning_enabled": True,
         "history_window": 100,  # last N requests to learn from
         "exploration_rate": 0.1,  # 10% try new providers
         "min_samples": 10,  # Min samples before trusting score
         "time_aware": True,  # Consider time of day
-        "quality_threshold": 0.8  # Min quality score to select
     }
+    keeps = ("history", "provider_scores", "time_patterns", "ab_assignments")
+    one_call = True
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'Task, quality tier, budget, provider constraints...', 'multiline': True},
@@ -53,26 +55,10 @@ class AdaptiveRouterBlock(UniversalBlock):
         # A/B test assignments
         self.ab_assignments: Dict[str, str] = {}
         
-    async def _legacy_initialize(self) -> bool:
-        """Initialize adaptive router"""
-        print("🧠 Adaptive Router Block initializing...")
-        print(f"   Learning: {self.config['learning_enabled']}")
-        print(f"   Exploration: {self.config['exploration_rate']}")
-        print(f"   History window: {self.config['history_window']}")
-        
-        # Load historical data from analytics
-        await self._load_historical_data()
-        
-        # Start background learning
-        if self.config["learning_enabled"]:
-            asyncio.create_task(self._background_learning())
-            
-        self.initialized = True
-        return True
-        
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute adaptive routing actions"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        input_data = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
+        action = input_data.get("action")
         
         actions = {
             "select_provider": self._select_provider,
@@ -97,8 +83,10 @@ class AdaptiveRouterBlock(UniversalBlock):
         budget = data.get("budget_cents")  # Cost constraint
         exclude = data.get("exclude", [])  # Providers to exclude
         
-        # Get available providers for task
-        providers = self._get_providers_for_task(task_type)
+        # The product's list; without one, those recorded for the task and the platform's own
+        providers = data.get("providers") or self._get_providers_for_task(task_type)
+        if not isinstance(providers, list) or not all(isinstance(p, str) and p for p in providers):
+            return {"error": "providers must be a list of names"}
         providers = [p for p in providers if p not in exclude]
         
         if not providers:
@@ -115,7 +103,7 @@ class AdaptiveRouterBlock(UniversalBlock):
             
             for provider in providers:
                 score_data = self._calculate_provider_score(
-                    provider, task_type, required_quality, budget
+                    provider, task_type, required_quality, budget, data.get("currency")
                 )
                 scores.append((provider, score_data))
                 
@@ -133,9 +121,12 @@ class AdaptiveRouterBlock(UniversalBlock):
             "selected_provider": selected,
             "confidence": round(confidence, 2),
             "reason": reason,
-            "estimated_latency_ms": estimates.get("latency"),
-            "estimated_cost_per_1k": estimates.get("cost"),
-            "quality_score": estimates.get("quality"),
+            "samples": estimates["samples"],
+            "estimated_latency_ms": estimates["latency"],
+            # As it was recorded, per recorded result: this block does not know the size of a request.
+            "estimated_cost": estimates["cost"],
+            "cost_currency": estimates["currency"],
+            **({"note": estimates["note"]} if estimates["note"] else {}),
             "fallback_recommended": self._get_fallback(selected, providers)
         }
         
@@ -143,14 +134,19 @@ class AdaptiveRouterBlock(UniversalBlock):
         """Record result for learning feedback loop"""
         provider = data.get("provider")
         task_type = data.get("task_type")
-        success = data.get("success", True)
+        success = data.get("success")
         latency_ms = data.get("latency_ms")
         cost = data.get("cost")
         error = data.get("error")
         
-        if not provider:
+        if not isinstance(provider, str) or not provider:
             return {"error": "provider required"}
-            
+        if not isinstance(success, bool):
+            return {"error": "success required: true or false; what became of the call is not assumed"}
+        for name, value in (("latency_ms", latency_ms), ("cost", cost)):
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value < float("inf")):
+                return {"error": f"{name} must be a number, zero or more"}
+
         # Create result record
         result = {
             "timestamp": time.time(),
@@ -159,6 +155,7 @@ class AdaptiveRouterBlock(UniversalBlock):
             "success": success,
             "latency_ms": latency_ms,
             "cost": cost,
+            "currency": str(data["currency"]).strip().upper() if data.get("currency") else None,
             "error": error,
             "hour": datetime.utcnow().hour,
             "day": datetime.utcnow().weekday()
@@ -190,6 +187,8 @@ class AdaptiveRouterBlock(UniversalBlock):
         task_type = data.get("task")
         
         selection = await self._select_provider(data)
+        if "error" in selection:
+            return selection
         explanation = await self._explain_choice({
             "provider": selection["selected_provider"],
             "task": task_type
@@ -222,13 +221,14 @@ class AdaptiveRouterBlock(UniversalBlock):
             
             if time_matches:
                 failure_rate = sum(1 for h in time_matches if not h["success"]) / len(time_matches)
-                avg_latency = sum(h["latency_ms"] for h in time_matches if h["latency_ms"]) / len(time_matches)
+                known = [h["latency_ms"] for h in time_matches if h["latency_ms"] is not None]
+                avg_latency = sum(known) / len(known) if known else 0
                 
                 if failure_rate > 0.1 or avg_latency > 2000:
                     predictions.append({
                         "provider": provider,
                         "predicted_failure_rate": round(failure_rate, 2),
-                        "predicted_latency_ms": round(avg_latency, 0),
+                        "predicted_latency_ms": round(avg_latency, 0) if known else None,
                         "risk_level": "high" if failure_rate > 0.3 else "medium",
                         "confidence": min(len(time_matches) / 20, 1.0)
                     })
@@ -237,8 +237,10 @@ class AdaptiveRouterBlock(UniversalBlock):
         
         return {
             "forecast_time": f"+{hours_ahead}h",
-            "predictions": predictions[:5],
-            "recommendation": "Consider fallback providers" if predictions else "No issues predicted"
+            "predictions": predictions,
+            "recommendation": "Consider fallback providers" if predictions
+            else "No issues seen in the records" if any(len(h) >= self.config["min_samples"] for h in self.history.values())
+            else f"Nothing can be said: no provider has {self.config['min_samples']} records",
         }
         
     async def _get_scores(self, data: Dict) -> Dict:
@@ -267,19 +269,24 @@ class AdaptiveRouterBlock(UniversalBlock):
         provider = data.get("provider")
         
         if provider:
-            self.provider_scores[provider] = {}
-            self.history[provider] = []
+            self.provider_scores.pop(provider, None)
+            self.history.pop(provider, None)
+            for pattern in self.time_patterns.values():
+                pattern.pop(provider, None)
             return {"reset": True, "provider": provider}
         else:
             self.provider_scores = {}
             self.history = defaultdict(list)
+            self.time_patterns = {}
             return {"reset": True, "all": True}
             
     async def _ab_test(self, data: Dict) -> Dict:
         """A/B test provider assignment"""
         user_id = data.get("user_id")
         test_name = data.get("test_name", "default")
-        variants = data.get("variants", ["A", "B"])
+        variants = data.get("variants") or ["A", "B"]
+        if not isinstance(variants, list):
+            return {"error": "variants must be a list of names"}
         
         # Consistent assignment based on user_id hash
         if user_id:
@@ -290,7 +297,8 @@ class AdaptiveRouterBlock(UniversalBlock):
             variant = random.choice(variants)
             
         assignment_id = f"{test_name}:{variant}"
-        self.ab_assignments[user_id or "anonymous"] = assignment_id
+        if user_id:
+            self.ab_assignments[f"{test_name}:{user_id}"] = assignment_id
         
         return {
             "assigned_variant": variant,
@@ -315,14 +323,12 @@ class AdaptiveRouterBlock(UniversalBlock):
         # Build explanation
         factors = []
         
-        if score_data.get("success_rate", 1.0) > 0.95:
+        metrics = score_data.get("metrics") or {}
+        if metrics.get("success_rate", 0) > 0.95:
             factors.append("High reliability (95%+ success rate)")
             
-        if score_data.get("avg_latency", 9999) < 500:
+        if metrics.get("avg_latency_ms") is not None and metrics["avg_latency_ms"] < 500:
             factors.append("Low latency (<500ms average)")
-            
-        if score_data.get("cost_efficiency", 0) > 0.8:
-            factors.append("Cost efficient")
             
         # Time pattern
         hour = datetime.utcnow().hour
@@ -350,14 +356,16 @@ class AdaptiveRouterBlock(UniversalBlock):
             "image": ["stability"]
         }
 
-        return providers.get(task_type, ["kimi"])
+        recorded = [p for p, h in self.history.items() if any(r["task_type"] == task_type for r in h)]
+        return list(dict.fromkeys(providers.get(task_type, [] if recorded else ["kimi"]) + recorded))
         
     def _calculate_provider_score(
         self, 
         provider: str, 
         task_type: str, 
         quality: str, 
-        budget: Optional[float]
+        budget: Optional[float],
+        currency: Optional[str] = None
     ) -> Dict:
         """Calculate composite score for provider"""
         history = self.history.get(provider, [])
@@ -371,24 +379,21 @@ class AdaptiveRouterBlock(UniversalBlock):
             
         # Calculate metrics
         success_rate = sum(1 for h in history if h["success"]) / len(history)
-        latencies = [h["latency_ms"] for h in history if h["latency_ms"]]
-        avg_latency = sum(latencies) / len(latencies) if latencies else 9999
-        
-        # Cost efficiency (normalized)
-        costs = [h["cost"] for h in history if h["cost"]]
-        avg_cost = sum(costs) / len(costs) if costs else 0.01
+        latencies = [h["latency_ms"] for h in history if h["latency_ms"] is not None]
+        avg_latency = sum(latencies) / len(latencies) if latencies else None
+        avg_cost, cost_currency, _ = self._cost(history)
         
         # Base score from success rate
         score = success_rate * 0.5
         
         # Adjust for latency (lower is better)
-        latency_score = max(0, 1 - (avg_latency / 5000))  # 5s = 0 score
+        latency_score = max(0, 1 - (avg_latency / 5000)) if avg_latency is not None else 0  # 5s = 0 score
         score += latency_score * 0.3
         
-        # Adjust for cost if budget constrained
-        if budget:
-            cost_score = max(0, 1 - (avg_cost / (budget / 1000)))
-            score += cost_score * 0.2
+        # Adjust for cost if budget constrained: the budget is in cents, so only for a cost in a currency that was said
+        weighed = bool(budget) and avg_cost is not None and cost_currency is not None and currency in (None, cost_currency)
+        if weighed:
+            score += max(0, 1 - avg_cost * 100 / budget) * 0.2
             
         # Time-based adjustment
         if self.config["time_aware"]:
@@ -406,11 +411,13 @@ class AdaptiveRouterBlock(UniversalBlock):
         return {
             "score": round(score, 3),
             "confidence": min(len(history) / 100, 1.0),
-            "reason": f"success_rate={success_rate:.2f}, latency={avg_latency:.0f}ms",
+            "reason": f"success_rate={success_rate:.2f}, latency={'not recorded' if avg_latency is None else f'{avg_latency:.0f}ms'}"
+                      + ("" if weighed or not budget else ", budget not weighed: no cost in its currency is recorded"),
             "metrics": {
                 "success_rate": round(success_rate, 2),
-                "avg_latency_ms": round(avg_latency, 0),
-                "avg_cost": round(avg_cost, 4)
+                "avg_latency_ms": None if avg_latency is None else round(avg_latency, 0),
+                "avg_cost": avg_cost,
+                "cost_currency": cost_currency
             }
         }
         
@@ -434,7 +441,9 @@ class AdaptiveRouterBlock(UniversalBlock):
             
         # Calculate multiplier (1.0 = normal, <1.0 = worse)
         if result["success"]:
-            latency_factor = max(0.5, 1 - (result.get("latency_ms", 1000) / 2000))
+            if result["latency_ms"] is None:
+                return  # nothing measured, nothing learned of the hour
+            latency_factor = max(0.5, 1 - (result["latency_ms"] / 2000))
             self.time_patterns[key][provider] = (
                 self.time_patterns[key].get(provider, 1.0) * 0.9 + latency_factor * 0.1
             )
@@ -445,21 +454,29 @@ class AdaptiveRouterBlock(UniversalBlock):
             )
             
     def _estimate_metrics(self, provider: str, task_type: str) -> Dict:
-        """Estimate metrics for provider"""
+        """The averages of what was recorded; null where nothing was."""
         history = self.history.get(provider, [])
-        
-        if not history:
-            return {"latency": 500, "cost": 0.001, "quality": 0.8}
-            
-        latencies = [h["latency_ms"] for h in history if h["latency_ms"]]
-        costs = [h["cost"] for h in history if h["cost"]]
-        
+        latencies = [h["latency_ms"] for h in history if h["latency_ms"] is not None]
+        cost, currency, note = self._cost(history)
         return {
-            "latency": round(sum(latencies) / len(latencies), 0) if latencies else 500,
-            "cost": round(sum(costs) / len(costs), 4) if costs else 0.001,
-            "quality": 0.95 if provider == "kimi" else 0.85
+            "samples": len(history),
+            "latency": round(sum(latencies) / len(latencies), 0) if latencies else None,
+            "cost": cost,
+            "currency": currency,
+            "note": note if history else "nothing is recorded of this provider: no estimate",
         }
-        
+
+    @staticmethod
+    def _cost(history: List[Dict]) -> tuple:
+        """(average cost, its currency, why there is none)."""
+        costs = [(h["cost"], h.get("currency")) for h in history if h["cost"] is not None]
+        currencies = {c for _, c in costs}
+        if len(currencies) > 1:
+            return None, None, f"costs are recorded in {', '.join(sorted(str(c or 'no currency') for c in currencies))}: they are not averaged"
+        if not costs:
+            return None, None, "no cost is recorded"
+        return round(sum(v for v, _ in costs) / len(costs), 6), costs[0][1], None if costs[0][1] else "the cost was recorded without a currency"
+
     def _get_fallback(self, primary: str, providers: List[str]) -> Optional[str]:
         """Get recommended fallback provider"""
         others = [p for p in providers if p != primary]
@@ -472,27 +489,9 @@ class AdaptiveRouterBlock(UniversalBlock):
         
         return scores[0][0] if scores else None
         
-    async def _load_historical_data(self):
-        """Load historical data from analytics"""
-        if hasattr(self, 'analytics_block') and self.analytics_block:
-            # No analytics backend is wired in the store build; routing
-            # decisions use current-request signals only. Honest about it.
-            return None
-            
-    async def _background_learning(self):
-        """Background learning task"""
-        while True:
-            await asyncio.sleep(60)  # Every minute
-            
-            if self.config["learning_enabled"]:
-                # Recalculate all scores
-                for provider in self.history:
-                    self._update_provider_score(provider)
-                    
     def health(self) -> Dict:
         h = {"name": self.name, "version": self.version}
         h["providers_tracked"] = len(self.history)
         h["total_samples"] = sum(len(v) for v in self.history.values())
         h["time_patterns_learned"] = len(self.time_patterns)
-        h["learning_enabled"] = self.config["learning_enabled"]
         return h

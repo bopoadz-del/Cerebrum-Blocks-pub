@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Picks a provider by the results recorded with it: success rate, latency and cost, by hour of the week. Records are kept in a file under DATA_DIR. Without records it says so and gives no estimate; costs keep their currency.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "fd0587f6e5ed8a8877b57676542c4fd109ba6d424435eef6679482a91cd5c487",
@@ -20,14 +20,7 @@
   "id": "adaptive_router",
   "inputs": [
     {
-      "description": "Task, quality tier, budget, provider constraints...",
-      "name": "input",
-      "required": false,
-      "type": "json"
-    },
-    {
-      "default": "select_provider",
-      "description": "Action",
+      "description": "What the block does; one of: select_provider, record_result, get_recommendation, forecast_issues, get_scores, reset_scores, ab_test, explain_choice",
       "name": "action",
       "options": [
         "select_provider",
@@ -43,44 +36,56 @@
       "type": "string"
     },
     {
-      "default": true,
-      "description": "Configuration parameter: learning_enabled",
-      "name": "learning_enabled",
+      "description": "The providers to choose from; without it those recorded for the task and the platform's own",
+      "name": "providers",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The task type to choose for",
+      "name": "task",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Hundredths of the currency's unit; weighed only against costs recorded in a currency",
+      "name": "budget_cents",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Of the cost, or of the budget",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "record_result, get_scores, reset_scores, explain_choice: which",
+      "name": "provider",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "record_result: of which task",
+      "name": "task_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "record_result: whether it worked; not assumed",
+      "name": "success",
       "required": false,
       "type": "boolean"
     },
     {
-      "default": 100,
-      "description": "Configuration parameter: history_window",
-      "name": "history_window",
+      "description": "record_result: as measured",
+      "name": "latency_ms",
       "required": false,
       "type": "number"
     },
     {
-      "default": 0.1,
-      "description": "Configuration parameter: exploration_rate",
-      "name": "exploration_rate",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 10,
-      "description": "Configuration parameter: min_samples",
-      "name": "min_samples",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: time_aware",
-      "name": "time_aware",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": 0.8,
-      "description": "Configuration parameter: quality_threshold",
-      "name": "quality_threshold",
+      "description": "record_result: in the currency's main unit",
+      "name": "cost",
       "required": false,
       "type": "number"
     }
@@ -97,7 +102,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -116,11 +121,7 @@
       "scope": "provider"
     }
   ],
-  "requires": [
-    "analytics",
-    "monitoring",
-    "failover"
-  ],
+  "requires": [],
   "signature": "3JW/yiIpKjaHMv2PwYjkg3Pzjn/8uzxbcOMxqLN6twO0Pv+Q/fPzDn8y93rGn3iRSnprCQKEmXdy65Thtk83Bg==",
   "tags": [
     "ai",
@@ -130,11 +131,6 @@
   ],
   "trust_tier": "platform",
   "ui_schema": [
-    {
-      "label": "Task, quality tier, budget, provider constraints...",
-      "name": "input",
-      "widget": "json"
-    },
     {
       "label": "Action",
       "name": "action",
@@ -151,33 +147,48 @@
       "widget": "select"
     },
     {
-      "label": "Learning Enabled",
-      "name": "learning_enabled",
+      "label": "Providers",
+      "name": "providers",
+      "widget": "json"
+    },
+    {
+      "label": "Task",
+      "name": "task",
+      "widget": "text"
+    },
+    {
+      "label": "Budget Cents",
+      "name": "budget_cents",
+      "widget": "number"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
+    },
+    {
+      "label": "Provider",
+      "name": "provider",
+      "widget": "text"
+    },
+    {
+      "label": "Task Type",
+      "name": "task_type",
+      "widget": "text"
+    },
+    {
+      "label": "Success",
+      "name": "success",
       "widget": "toggle"
     },
     {
-      "label": "History Window",
-      "name": "history_window",
+      "label": "Latency Ms",
+      "name": "latency_ms",
       "widget": "number"
     },
     {
-      "label": "Exploration Rate",
-      "name": "exploration_rate",
-      "widget": "number"
-    },
-    {
-      "label": "Min Samples",
-      "name": "min_samples",
-      "widget": "number"
-    },
-    {
-      "label": "Time Aware",
-      "name": "time_aware",
-      "widget": "toggle"
-    },
-    {
-      "label": "Quality Threshold",
-      "name": "quality_threshold",
+      "label": "Cost",
+      "name": "cost",
       "widget": "number"
     }
   ],

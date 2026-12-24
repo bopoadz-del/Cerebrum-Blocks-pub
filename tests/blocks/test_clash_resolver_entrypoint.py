@@ -8,7 +8,8 @@ none of it constructed ``ClashResolverBlock`` anyway.
 
 This file covers the dispatcher the registry advertises and does it without a
 geometry backend, deliberately: every element here carries ``mesh=None``, so
-``_would_create_new_clash`` returns before it imports geometry_engine. What is
+``_would_create_new_clash`` returns before it imports geometry_engine, and the
+move is ``not_checked``: nothing was compared, so nothing is proposed. What is
 under test is the part of the block that is pure decision -- which axes a
 gravity run may move along, how far, and whether an unsourced number is
 allowed to be called a proposal -- plus the two refusals
@@ -29,8 +30,7 @@ from app.blocks.clash_resolver import (
     MOVE_ELEVATION,
     MOVE_OFFSET,
     MOVE_SLEEVE,
-    STATUS_FLAGGED,
-    STATUS_PROPOSED,
+    STATUS_NOT_CHECKED,
     ClashResolverBlock,
 )
 
@@ -70,7 +70,7 @@ async def test_process_resolve_proposes_a_sourced_move_of_the_distance_the_rule_
     assert env["error"] is None
     proposal = env["result"]
 
-    assert proposal.status == STATUS_PROPOSED
+    assert proposal.status == STATUS_NOT_CHECKED
     assert proposal.clash_id == "CL-001"
     assert proposal.element == "DRAIN-9"
     assert proposal.rule_ids == ["SBC-501-X"]
@@ -82,7 +82,8 @@ async def test_process_resolve_proposes_a_sourced_move_of_the_distance_the_rule_
     )
     assert proposal.attempts == 1
     assert proposal.rejected == []
-    assert proposal.note is None
+    assert "no usable geometry" in proposal.note
+    assert (proposal.required_gap_mm, proposal.margin_mm, proposal.checked_against) == (100.0, 0.0, 0)
 
 
 async def test_process_resolve_never_takes_a_gravity_run_vertical():
@@ -99,7 +100,7 @@ async def test_process_resolve_never_takes_a_gravity_run_vertical():
     })
 
     proposal = env["result"]
-    assert proposal.status == STATUS_PROPOSED
+    assert proposal.status == STATUS_NOT_CHECKED
     assert proposal.move_vector_mm[2] == 0.0
     assert proposal.move_type == MOVE_OFFSET
     # Still a full-size move -- laterally.
@@ -121,7 +122,7 @@ async def test_process_resolve_flags_an_unsourced_move_instead_of_proposing_it()
     })
 
     proposal = env["result"]
-    assert proposal.status == STATUS_FLAGGED
+    assert proposal.status == STATUS_NOT_CHECKED
     assert proposal.rule_ids == []
     assert proposal.clause_text is None
     assert "no clause authorises the clearance" in proposal.note
@@ -243,7 +244,7 @@ async def test_execute_returns_the_process_envelope_unchanged():
     assert env["block_id"] == "clash_resolver"
     assert env["status"] == "ok"
     assert env["result"].clash_id == "CL-777"
-    assert env["result"].status == STATUS_PROPOSED
+    assert env["result"].status == STATUS_NOT_CHECKED
     assert _magnitude(env["result"].move_vector_mm) == pytest.approx(
         50.0 + DEFAULT_MARGIN_MM, abs=0.01
     )

@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Decimal-safe grouped reconciliation with exception evidence.",
+  "description": "Compares two sets of finance records by group in exact decimals: matched, variances, on one side only. Amounts of two currencies are never added; each currency has its own totals. A record without an amount is refused, not counted as zero.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "c0956dd5004300e4907dff4696f8d5d57455d3901d1f3d866a3d1f2fc5852123",
@@ -10,10 +10,34 @@
   "id": "finance_reconciliation",
   "inputs": [
     {
-      "description": "FinanceOps payload",
-      "name": "input",
+      "description": "One side: records with the group fields and the amount",
+      "name": "left_records",
+      "required": true,
+      "type": "array"
+    },
+    {
+      "description": "The other side",
+      "name": "right_records",
+      "required": true,
+      "type": "array"
+    },
+    {
+      "description": "The fields that make a group; entity_id, account_id, period, currency when left out. currency_code is read as currency",
+      "name": "group_by",
       "required": false,
-      "type": "json"
+      "type": "array"
+    },
+    {
+      "description": "The difference that still matches; 0.01 when left out",
+      "name": "tolerance",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "amount when left out",
+      "name": "amount_field",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
