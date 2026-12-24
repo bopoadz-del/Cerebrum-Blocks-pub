@@ -1,0 +1,55 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "6d3f21831c525397318ddd1fe730c0c91be00874b1fe16f63bc1f0d4c45d8733",
+  "files": [
+    "app/blocks/money_compare.py",
+    "app/blocks/money_records.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/money_rows.py",
+    "app/core/money_steps.py",
+    "app/core/one_call.py",
+    "app/core/product_says.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/money_compare/block.py",
+    "block_registry/money_records/block.py"
+  ],
+  "graded_at": "2026-12-24T09:07:17Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "money_compare",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "One line repaired by the checker in the shared reader app/core/money_rows.py: 0,500 is refused, not read as 500.",
+    "It compares sums of groups, not single entries: errors that cancel inside a group agree. Matches whose record counts differ are named; those with equal counts are not.",
+    "Saved sets need money_records beside it, with its records in the same DATA_DIR; without it the block says so and still compares lists.",
+    "One record that cannot be read stops the whole comparison, with the record named.",
+    "The person who closes a difference may be named by the request; the record says whether the program or the request named the person.",
+    "Without DATA_DIR or store_path the runs are in memory only, and the answer says so.",
+    "The card has no signature yet."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "PostgreSQL: runs live in one SQLite file, the block has no other store",
+      "The running server with saved sets: money_records is unsigned, so the live registry leaves it out",
+      "Two separate programs closing at the same moment: eight callers were tried as threads of one program",
+      "The reading of a figure with commas, repaired by the checker, is left out of the count"
+    ],
+    "passed": 48,
+    "ran": 48
+  },
+  "verdict": "pass_with_limits"
+}

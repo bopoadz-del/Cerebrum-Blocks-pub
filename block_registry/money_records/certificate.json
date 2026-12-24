@@ -1,0 +1,55 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "de72dd093c06d58e97b51d79b654a0e75b86f3e72f048e4056f54676766702b0",
+  "files": [
+    "app/blocks/money_records.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/money_rows.py",
+    "app/core/money_steps.py",
+    "app/core/one_call.py",
+    "app/core/product_says.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/money_records/block.py"
+  ],
+  "graded_at": "2026-12-24T09:07:17Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "money_records",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "One line repaired by the checker: how a figure with commas is read (0,500 is refused, not read as 500).",
+    "One place repaired by the checker: a stated rate written with a comma is refused.",
+    "One place repaired by the checker: the journal check keeps the periods apart.",
+    "The journal check adds each currency by itself, not the amounts in the books' currency: a journal in two currencies that balances in the books is reported under both.",
+    "An amount like 1,500 or 1.500 is read by decimal_sign, a point unless said; the answer shows which sign was used.",
+    "20,000 rows and 20 MB a batch unless the program sets more; a larger list is refused, not cut.",
+    "A row without an id is known by all its cells: the same row under renamed headings counts as new.",
+    "Without DATA_DIR or store_path the records are in memory only, and the answer says so.",
+    "The card has no signature yet."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "PostgreSQL: the records live in one SQLite file, the block has no other store",
+      "The running server: the card is unsigned, so the live registry leaves the block out",
+      "Two separate programs writing at the same moment: eight callers were tried as threads of one program, and a second program only read after the first had written",
+      "The three parts the checker repaired are left out of the count; another person should certify them"
+    ],
+    "passed": 60,
+    "ran": 60
+  },
+  "verdict": "pass_with_limits"
+}
