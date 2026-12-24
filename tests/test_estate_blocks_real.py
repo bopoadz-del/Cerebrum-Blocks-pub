@@ -133,7 +133,8 @@ class TestReadinessEngine:
         )
         assert out["status"] == "ok"
         assert out["result"]["ready"] is True
-        assert out["result"]["satisfied"] == ["plumbing", "heating"]
+        assert out["result"]["satisfied"] == ["plumbing"]
+        assert out["result"]["optional_not_met"] == ["heating"]  # nobody said it is met
 
 
 class TestEstateMaintenance:

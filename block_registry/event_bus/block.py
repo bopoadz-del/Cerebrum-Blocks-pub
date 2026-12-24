@@ -7,6 +7,9 @@ Wraps app.blocks.event_bus into a synchronous run() function.
 import asyncio
 from app.blocks import get_block
 
+# One bus for this program: a subscription of one call is there for the next.
+_BUS = None
+
 
 def _run_async(coro):
     try:
@@ -25,8 +28,10 @@ def run(**kwargs):
     Accepts keyword args matching the block's inputs/params.
     Returns the standardized block result payload.
     """
-    block_cls = get_block("event_bus")
-    instance = block_cls()
+    global _BUS
+    if _BUS is None:
+        _BUS = get_block("event_bus")()
+    instance = _BUS
 
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}

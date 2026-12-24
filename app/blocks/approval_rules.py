@@ -14,8 +14,8 @@ will eventually ask about a rule is not "is it approved" but "who approved
 it, when, and against what text", and only the ledger can answer that.
 
 The donor writes its ledger rows through a SQLAlchemy session
-(``app/ledger.record``). This block keeps approvals in-process with the
-donor's exact semantics: everything arrives pending, decisions are one at a
+(``app/ledger.record``). This block keeps the sets and the ledger in a file
+under DATA_DIR (or ``store_path``), with the donor's exact semantics: everything arrives pending, decisions are one at a
 time by id with a named reviewer, an anonymous approval is refused, and
 every decision appends a ledger row with actor, states and clause text.
 """
@@ -53,14 +53,16 @@ class ApprovalRulesBlock(UniversalBlock):
         "them one at a time by id - no approve_all, no approval by count; an "
         "anonymous approval is refused and every decision is a ledger row "
         "(who, when, against what text). approved_rules() only returns what a "
-        "person individually approved, in the kit loader's shape. Ledger kept "
-        "in-process; the donor's SQLAlchemy session is not ported."
+        "person individually approved, in the kit loader's shape. Sets and "
+        "ledger are kept in a file under DATA_DIR."
     )
     layer = 3
     tags = ["bim", "approval", "rules", "governance", "bim-manager"]
     requires = []
 
     default_config = {}
+    keeps = ("_sets", "_ledger")
+    one_call = True
 
     ui_schema = {
         "input": {
@@ -157,6 +159,7 @@ class ApprovalRulesBlock(UniversalBlock):
         if candidate is None:
             raise _KeyError(rule_id)
 
+        before = candidate["status"]
         candidate["status"] = STATUS_APPROVED if approve else STATUS_REJECTED
         candidate["decided_by"] = reviewer.strip()
         candidate["decided_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -166,7 +169,7 @@ class ApprovalRulesBlock(UniversalBlock):
             {
                 "entity": "rule_candidate",
                 "entity_id": rule_id[:32],
-                "from_state": STATUS_PENDING,
+                "from_state": before,
                 "to_state": candidate["status"],
                 "actor": candidate["decided_by"],
                 "payload": {
@@ -184,7 +187,7 @@ class ApprovalRulesBlock(UniversalBlock):
 
     # -- block surface ----------------------------------------------------
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
         action = str(payload.get("action", "")).lower()
         try:
             if action == "ingest":
@@ -196,7 +199,8 @@ class ApprovalRulesBlock(UniversalBlock):
             if action == "list":
                 return self._list(payload)
             if action == "ledger":
-                return _envelope("ok", {"ledger": list(self._ledger), "count": len(self._ledger)})
+                rows = [r for r in self._ledger if payload.get("project_id") in (None, "", r["payload"]["project_id"])]
+                return _envelope("ok", {"ledger": rows, "count": len(rows)})
             return _envelope(
                 "error", error=f"unknown action: {action or '(none)'}",
                 detail={"known": ["ingest", "decide", "approved", "list", "ledger"]},
@@ -222,7 +226,14 @@ class ApprovalRulesBlock(UniversalBlock):
                 error="ingest needs a project_id and a source_doc; a candidate "
                 "set without a source document has no text to approve against",
             )
+        if not isinstance(extracted, list) or not extracted or not all(isinstance(r, dict) and r for r in extracted):
+            return _envelope("refused", error="ingest needs extracted: a list of candidate rules that is not empty")
         candidates = self._from_extraction(project_id, source_doc, extracted)
+        ids = [c["rule_id"] for c in candidates]
+        twice = sorted({i for i in ids if ids.count(i) > 1})
+        if twice:
+            return _envelope("refused", error=f"rule_id given more than once: {', '.join(twice)}; a decision is on one rule by its id")
+        replaced = [self._as_dict(c) for c in self._sets.get((project_id, source_doc), []) if c["status"] != STATUS_PENDING]
         self._sets[(project_id, source_doc)] = candidates
         return _envelope(
             "ok",
@@ -230,6 +241,8 @@ class ApprovalRulesBlock(UniversalBlock):
                 "project_id": project_id,
                 "source_doc": source_doc,
                 "candidates": [self._as_dict(c) for c in candidates],
+                # A new text is decided anew. The earlier decisions stay in the ledger.
+                **({"decisions_set_aside": replaced} if replaced else {}),
             },
         )
 
@@ -246,10 +259,12 @@ class ApprovalRulesBlock(UniversalBlock):
             )
         if not rule_id:
             return _envelope("refused", error="a decision must name the rule_id being decided")
+        if not isinstance(payload.get("approve"), bool):
+            return _envelope("refused", error="a decision must say approve: true or false")
         candidate = self._decide(
             candidates,
             rule_id,
-            bool(payload.get("approve")),
+            payload["approve"],
             str(payload.get("reviewer") or ""),
             project_id,
             source_doc,

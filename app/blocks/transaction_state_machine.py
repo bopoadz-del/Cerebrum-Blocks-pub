@@ -3,8 +3,8 @@
 A typed, fail-closed state machine for gig-economy entities (tasks, orders,
 trips, transactions). Vertical presets encode the lifecycle of Airtasker-like
 task marketplaces, food delivery orders, rideshare trips, and Sharetribe-like
-marketplace transactions. Pure Python: no network, no filesystem, no side
-effects. Actor guards, idempotent transition replay, and a full audit trail.
+marketplace transactions. Actor guards, idempotent transition replay, and a
+full audit trail, kept in a file under DATA_DIR (or ``store_path``).
 
 Design contract:
 - Every transition is `{state} --event(actor)--> {next_state}`.
@@ -120,13 +120,16 @@ class TransactionStateMachineBlock(UniversalBlock):
     description = (
         "Deterministic fail-closed lifecycle state machine for marketplace "
         "entities (task, order, trip, transaction verticals) with actor "
-        "guards, idempotent replay and a per-entity audit trail."
+        "guards, idempotent replay and a per-entity audit trail, kept in a "
+        "file under DATA_DIR. Who acts is always said, never assumed."
     )
     layer = 3
     tags = ["domain", "marketplace", "state-machine", "deterministic", "core-spine"]
     requires: List[str] = []
     author = "Cerebrum Team"
     default_config: Dict[str, Any] = {}
+    keeps = ("entities", "replayed")
+    one_call = True
     ui_schema = {
         "input": {"type": "json"},
         "output": {"type": "json"},
@@ -143,9 +146,7 @@ class TransactionStateMachineBlock(UniversalBlock):
 
     # ------------------------------------------------------------------ api
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        merged = {**params, **data}
+        merged = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
         operation = merged.get("operation") or merged.get("action") or "transition"
 
         try:
@@ -200,7 +201,7 @@ class TransactionStateMachineBlock(UniversalBlock):
 
     # ----------------------------------------------------------- operations
     def _transition(self, data: Dict[str, Any]) -> Dict[str, Any]:
-        missing = self._require(data, ["entity_id", "vertical", "event"])
+        missing = self._require(data, ["entity_id", "vertical", "event", "actor"])
         if missing:
             return {
                 "status": "error",
@@ -211,17 +212,26 @@ class TransactionStateMachineBlock(UniversalBlock):
         entity_id = data["entity_id"]
         vertical = data["vertical"]
         event = data["event"]
-        actor = data.get("actor") or "system"
+        actor = data["actor"]
         transition_id = data.get("transition_id")
 
+        known = entity_id in self.entities
         try:
             entity = self._ensure_entity(entity_id, vertical)
         except ValueError as exc:
             return {"status": "error", "error": str(exc), "error_kind": error_kind(exc)}
+        answer = self._step(entity, entity_id, vertical, event, actor, transition_id, data.get("timestamp"))
+        if not known and answer["status"] == "error":  # a refused first event begins nothing
+            self.entities.pop(entity_id), self.replayed.pop(entity_id, None)
+        return answer
 
+    def _step(self, entity: Dict, entity_id: str, vertical: str, event: str, actor: str, transition_id: Any, timestamp: Any) -> Dict[str, Any]:
         # Idempotent replay: same transition id returns the recorded outcome.
         if transition_id:
             prior = self.replayed[entity_id].get(transition_id)
+            if prior is not None and (prior["event"], prior["actor"]) != (event, actor):
+                return {"status": "error", "error": f"transition_id {transition_id} was used for {prior['event']} by {prior['actor']}; this is another event",
+                        "entity_id": entity_id, "current_state": entity["state"]}
             if prior is not None:
                 return {**prior, "idempotent": True}
 
@@ -251,7 +261,7 @@ class TransactionStateMachineBlock(UniversalBlock):
             "from": state,
             "to": next_state,
             "transition_id": transition_id,
-            "timestamp": data.get("timestamp"),
+            "timestamp": timestamp,
         }
         entity["state"] = next_state
         entity["history"].append(entry)
@@ -278,13 +288,17 @@ class TransactionStateMachineBlock(UniversalBlock):
         missing = self._require(data, ["entity_id", "vertical"])
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
+        known = data["entity_id"] in self.entities
         try:
             entity = self._ensure_entity(data["entity_id"], data["vertical"])
         except ValueError as exc:
             return {"status": "error", "error": str(exc), "error_kind": error_kind(exc)}
+        if not known:  # a question begins nothing
+            self.entities.pop(data["entity_id"]), self.replayed.pop(data["entity_id"], None)
         return {
             "status": "success",
             "operation": "allowed",
+            "known": known,
             "entity_id": data["entity_id"],
             "current_state": entity["state"],
             "allowed_events": self._legal_events(entity),
@@ -337,18 +351,19 @@ class TransactionStateMachineBlock(UniversalBlock):
                         "entity_id": scratch_id,
                         "vertical": vertical,
                         "event": step.get("event"),
-                        "actor": step.get("actor") or "system",
+                        "actor": step.get("actor"),
                         "transition_id": step.get("transition_id"),
                     }
                 )
             )
-        last = results[-1] if results else {}
+        reached = self.entities.pop(scratch_id, None) or {}
+        self.replayed.pop(scratch_id, None)
         return {
             "status": "success",
             "operation": "replay",
             "vertical": vertical,
             "steps": len(results),
-            "final_state": last.get("to_state"),
+            "final_state": reached.get("state"),
             "failed": any(r.get("status") == "error" for r in results),
             "results": results,
         }

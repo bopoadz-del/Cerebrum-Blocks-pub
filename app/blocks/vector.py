@@ -13,12 +13,14 @@ class VectorBlock(UniversalBlock):
     """
     Vector Block - similarity search over embedded documents.
 
-    Backends: ``local`` (this instance's in-process index, the default) and
+    Backends: ``local`` (this block's own index, the default, kept in a file
+    under DATA_DIR or ``store_path``, else in memory only) and
     ``memory`` (entries kept in the memory block, shared by every caller of
     that memory block). Embeddings come from the sentence-transformers model
     named by ``embedding_model`` when the server loaded it at start-up;
     otherwise a deterministic hash embedding is used, and every result says
-    which (``embedding``) -- hash scores are not semantic similarity.
+    which (``embedding``) -- hash scores are not semantic similarity. Vectors of
+    two embeddings are not compared with each other: such a search is refused.
     """
     
     name = "vector"
@@ -32,6 +34,8 @@ class VectorBlock(UniversalBlock):
         "collection": "default",
     }
     call_config_keys = ("backend", "collection")
+    keeps = ("_index",)
+    one_call = True
     ACTIONS = ("add", "search", "delete", "get", "count")
     #: Actions that take no input payload: their work is set by the block's
     #: own state and the call's options (an orchestrated step selecting one
@@ -162,7 +166,21 @@ class VectorBlock(UniversalBlock):
         return out
 
     # -- actions ------------------------------------------------------------
-    
+
+    async def execute(self, input_data: Any, params: Dict = None) -> Dict:
+        """``collection`` and ``backend`` hold wherever they are said. One the product set in the block's config is not the input's to change."""
+        params = dict(params or {})
+        for key in self.call_config_keys:
+            asked = input_data.get(key) if isinstance(input_data, dict) else None
+            if asked is None or params.get(key) is not None:
+                continue
+            own = dict.get(self.config, key)
+            if own != self.default_config[key] and own != asked:
+                params[key] = own  # the base refuses the two that differ
+            else:
+                params[key] = asked
+        return await super().execute(input_data, params)
+
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Vector operations"""
         params = params if isinstance(params, dict) else {}
@@ -295,6 +313,10 @@ class VectorBlock(UniversalBlock):
                 f"{dim}-dimensional vectors, {how} has {len(query_vec)}"
                 + ("" if raw_embedding is not None else "; search with 'embedding'")
             )
+        others = sorted({str(d.get("source")) for d in entries.values() if d.get("source")} - {query_kind, "caller"}) if query_kind != "caller" else []
+        if others:
+            return self._refuse(f"collection {self.collection!r} holds texts embedded by {', '.join(others)} and the query is embedded by {query_kind}; "
+                                "their scores mean nothing together: add the texts again")
         results = []
         for doc_id, doc in entries.items():
             score = self._cosine_similarity(query_vec, doc.get("vector") or [])
@@ -305,11 +327,13 @@ class VectorBlock(UniversalBlock):
                     "score": score,
                     "text": text if len(text) <= 200 else text[:200] + "...",
                     "metadata": doc.get("metadata", {}),
+                    **({"text_cut": f"the first 200 of {len(text)} characters; get gives the whole"} if len(text) > 200 else {}),
                 })
         results.sort(key=lambda x: x["score"], reverse=True)
         out = {
             "results": results[:top_k],
             "total_found": len(results),
+            "shown": min(top_k, len(results)),
             "collection": self.collection,
             "embedding": query_kind,
         }
