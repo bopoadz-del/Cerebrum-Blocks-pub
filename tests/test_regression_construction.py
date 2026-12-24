@@ -189,20 +189,18 @@ async def test_auto_pipeline_emits_placeholder_hints_when_no_doc_match(container
 
 
 @pytest.mark.asyncio
-async def test_auto_pipeline_records_warning_on_panel_failure(container):
+async def test_auto_pipeline_records_warning_on_panel_failure(container, monkeypatch):
     """When a downstream action throws, pipeline_warnings should record
-    the panel name + error, instead of swallowing silently."""
-    # process_contract crashes on Path(None) when file_path missing AND
-    # doc_type detected as contract — exercise that path.
-    res = await container.auto_pipeline(
-        {"extracted_text": "Contract value: USD 5,000,000. Contractor shall maintain works."},
-        {"doc_type": "auto"},
-    )
-    panel_names = {w["panel"] for w in res["pipeline_warnings"]}
-    # Either contract was attempted and crashed (warning), or it was
-    # skipped (placeholder hint emitted) — both acceptable, but a real
-    # contract panel + zero warnings would mean the bug regressed
-    # silently.
-    assert ("contract" in panel_names) or any(
-        p["type"] == "contract_hint" for p in res["panels"]
-    )
+    the panel name + error, instead of swallowing silently. A contract given
+    as text is read, and is a panel."""
+    asked = ({"extracted_text": "Contract value: USD 5,000,000. Contractor shall maintain works."}, {"doc_type": "auto"})
+    res = await container.auto_pipeline(*asked)
+    assert "contract" in {p["type"] for p in res["panels"]} and res["pipeline_warnings"] == []
+
+    async def broken(*args, **kwargs):
+        raise RuntimeError("the reader broke")
+
+    monkeypatch.setattr(container, "process_contract", broken)
+    res = await container.auto_pipeline(*asked)
+    assert "contract" not in {p["type"] for p in res["panels"]}
+    assert [w["panel"] for w in res["pipeline_warnings"]] == ["contract"] and "the reader broke" in str(res["pipeline_warnings"])
