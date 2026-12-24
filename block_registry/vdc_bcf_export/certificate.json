@@ -1,15 +1,17 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "aa32d4b3d3c418009683999690edbed3d45dc3d3a7616980e7eac511eecd2017",
+  "content_hash": "29109bff1870231b31c614b7bad481de926cde2ca314d8ed43d8495bcf763406",
   "files": [
     "app/blocks/vdc_bcf_export.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
     "app/core/universal_base.py",
     "block_registry/vdc_bcf_export/bcfwrite/__init__.py",
     "block_registry/vdc_bcf_export/bcfwrite/bcf.py",
     "block_registry/vdc_bcf_export/bcfwrite/onecall.py",
     "block_registry/vdc_bcf_export/block.py"
   ],
-  "graded_at": "2026-12-24T03:33:21Z",
+  "graded_at": "2026-12-24T04:08:22Z",
   "graded_by": "NWIRE",
   "grading": {
     "does_its_job": "pass",

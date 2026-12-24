@@ -1,9 +1,11 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "af369320365426d00d4146a3f8f7388eb81a5b05d92750b7379b9eb4cd9c8700",
+  "content_hash": "f4b4c753ca63d4fac163b75298271d1fb97fa55905fb083e831f6fab7e573e22",
   "files": [
     "app/blocks/audit.py",
     "app/blocks/audit_chain.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
     "app/core/universal_base.py",
     "block_registry/audit/audit_trail_core/__init__.py",
     "block_registry/audit/audit_trail_core/answers.py",
@@ -18,7 +20,7 @@
     "block_registry/audit_chain/block.py",
     "block_registry/audit_chain/requirements.txt"
   ],
-  "graded_at": "2026-12-24T03:33:21Z",
+  "graded_at": "2026-12-24T04:08:22Z",
   "graded_by": "NWIRE",
   "grading": {
     "does_its_job": "pass",

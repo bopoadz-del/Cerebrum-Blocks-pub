@@ -1,9 +1,11 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "078c62f366a5d1620f161cba9e3cdc48801bafb6ca86e421df6d96b79dcad9ac",
+  "content_hash": "7d57d7ec054b1324ea0763facfad6fd34df0401fa28200c0230a52fe57b33daf",
   "files": [
     "app/blocks/drawing_qto.py",
     "app/core/file_crypto.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
     "app/core/universal_base.py",
     "block_registry/drawing_qto/block.py",
     "block_registry/drawing_qto/drawtakeoff/__init__.py",
@@ -22,7 +24,7 @@
     "block_registry/drawing_qto/drawtakeoff/titleblock.py",
     "block_registry/drawing_qto/requirements.txt"
   ],
-  "graded_at": "2026-12-24T03:33:21Z",
+  "graded_at": "2026-12-24T04:08:22Z",
   "graded_by": "NWIRE",
   "grading": {
     "does_its_job": "pass",

@@ -1,8 +1,10 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "b21e43a2df02c1a7f8f0462b1408825375eac432ddc89798c7f1dfc668595d43",
+  "content_hash": "258761f175a015f7ef1ac2a57fef7c88dc447e486d527bfa28517a50e2c2511f",
   "files": [
     "app/blocks/multi_tenant_rbac.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
     "app/core/universal_base.py",
     "block_registry/multi_tenant_rbac/block.py",
     "block_registry/multi_tenant_rbac/requirements.txt",
@@ -12,7 +14,7 @@
     "block_registry/multi_tenant_rbac/tenant_access_core/call.py",
     "block_registry/multi_tenant_rbac/tenant_access_core/store.py"
   ],
-  "graded_at": "2026-12-24T03:33:21Z",
+  "graded_at": "2026-12-24T04:08:22Z",
   "graded_by": "NWIRE",
   "grading": {
     "does_its_job": "pass",

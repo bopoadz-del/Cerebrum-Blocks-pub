@@ -1,8 +1,10 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "94f5ba1b3cd87404cc02556a29473ecb979e844db75531faf65d65f3a7346a8e",
+  "content_hash": "529dc6f5125ed3e921174222d9a0a3d174786e4b06080113bc432f52c69c3d89",
   "files": [
     "app/blocks/vdc_clash_detection.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
     "app/core/universal_base.py",
     "block_registry/vdc_clash_detection/block.py",
     "block_registry/vdc_clash_detection/boxclash/__init__.py",
@@ -11,7 +13,7 @@
     "block_registry/vdc_clash_detection/boxclash/ifc_classes.json",
     "block_registry/vdc_clash_detection/boxclash/onecall.py"
   ],
-  "graded_at": "2026-12-24T03:33:21Z",
+  "graded_at": "2026-12-24T04:08:22Z",
   "graded_by": "NWIRE",
   "grading": {
     "does_its_job": "pass",
