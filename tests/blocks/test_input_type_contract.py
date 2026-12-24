@@ -22,7 +22,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 GOLDEN_BATCH = (
     "auth", "aviation_v2", "chat", "config", "context_broker", "education_v2",
-    "event_bus", "failover", "finance_v2", "formula_executor_v2", "hotel_v2",
+    "event_bus", "failover", "formula_executor_v2", "hotel_v2",
     "image", "knowledge", "legal_v2", "medical_ehr_connector", "medical_v2",
     "monitoring", "notification", "ocr", "orchestrator", "pdf", "pharma_v2",
     "queue", "retail_v2", "skills", "storage", "traffic_manager", "vector",
@@ -78,7 +78,7 @@ def test_object_input_block_refuses_a_bare_string_in_the_envelope(block_id):
     assert env["status"] == "error", (block_id, env)
 
 
-V2_DOMAIN = ("finance_v2", "hotel_v2", "retail_v2", "legal_v2", "medical_v2",
+V2_DOMAIN = ("hotel_v2", "retail_v2", "legal_v2", "medical_v2",
              "pharma_v2", "aviation_v2", "education_v2")
 
 

@@ -51,7 +51,6 @@ async def test_imports():
         ("app.containers.construction", "ConstructionContainer"),
         ("app.containers.medical", "MedicalContainer"),
         ("app.containers.legal", "LegalContainer"),
-        ("app.containers.finance", "FinanceContainer"),
         ("app.containers.security", "SecurityContainer"),
         ("app.containers.ai_core", "AICoreContainer"),
         ("app.containers.store", "StoreContainer"),

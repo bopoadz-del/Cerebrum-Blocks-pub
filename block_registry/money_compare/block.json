@@ -1,0 +1,305 @@
+{
+  "acceptance": [],
+  "author": "Cerebrum Team",
+  "description": "Compares two lists of money records, or two sets saved in money_records, by the caller's own group fields: actual against budget, bank against ledger, one company against another. The period, the company and the currency are always part of the group. Exact decimals; the tolerance is the caller's, or zero. Says what matches, what differs, what is on one side only and what has no group, with the records behind each. A run keeps its differences open until a named person closes each with a reason. It gives no cause and no severity. One customer (tenant_id) never sees another's runs.",
+  "execution": {
+    "entrypoint": "block.py",
+    "image": "ghcr.io/cerebrum-blocks/money_compare:latest",
+    "type": "python"
+  },
+  "id": "money_compare",
+  "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Whose records these are; said by the program. Needed for saved sets and for runs",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "A list of records, or a saved set: {kind, source, batch_id, where} as money_records takes them",
+      "name": "left",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The other side, the same way; the plan or the statement that the left is held against",
+      "name": "right",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The fields that make a group, beside period, entity_id and currency, which always do",
+      "name": "group_by",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "What a side calls a field: {\"right\": {\"entity_id\": \"counterparty_id\", \"amount\": \"books_amount\"}}",
+      "name": "names",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "What the records of a side do not say: {\"left\": {\"entity_id\": \"E1\"}}",
+      "name": "fill",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The side whose amounts are written the other way round",
+      "name": "turn_sign",
+      "options": [
+        "left",
+        "right"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What two sums may differ: an amount, or {currency: amount}; nothing unless said",
+      "name": "tolerance",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The same as a part of the right side; where both are said, both must hold",
+      "name": "tolerance_percent",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "What the caller calls the run",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "One run",
+      "name": "run_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "One difference of the run",
+      "name": "difference_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Which differences are shown; all unless said",
+      "name": "state",
+      "options": [
+        "open",
+        "closed"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Who closes the difference; the program names the person, from its own sign-in",
+      "name": "person",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Why it is closed",
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "How many entries of a list are shown, 200 unless said",
+      "name": "limit",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "How many entries are passed over first",
+      "name": "offset",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "What the block does; one of: compare, open_run, runs, differences, close",
+      "name": "operation",
+      "options": [
+        "compare",
+        "open_run",
+        "runs",
+        "differences",
+        "close"
+      ],
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "layer": 3,
+  "name": "Money Compare",
+  "never": [],
+  "outputs": [
+    {
+      "description": "What the operation gives: matches and differences, runs, a closed difference",
+      "name": "result",
+      "required": false,
+      "type": "json"
+    }
+  ],
+  "permissions": {
+    "blocks": [
+      "money_records"
+    ],
+    "filesystem": true,
+    "imports": [
+      "typing"
+    ],
+    "network": false
+  },
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "config",
+      "scope": "runtime"
+    }
+  ],
+  "requires": [
+    "money_records"
+  ],
+  "tags": [
+    "domain",
+    "finance",
+    "reconciliation",
+    "compare",
+    "records",
+    "deterministic"
+  ],
+  "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Left",
+      "name": "left",
+      "widget": "json"
+    },
+    {
+      "label": "Right",
+      "name": "right",
+      "widget": "json"
+    },
+    {
+      "label": "Group By",
+      "name": "group_by",
+      "widget": "json"
+    },
+    {
+      "label": "Names",
+      "name": "names",
+      "widget": "json"
+    },
+    {
+      "label": "Fill",
+      "name": "fill",
+      "widget": "json"
+    },
+    {
+      "label": "Turn Sign",
+      "name": "turn_sign",
+      "options": [
+        "left",
+        "right"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Tolerance",
+      "name": "tolerance",
+      "widget": "json"
+    },
+    {
+      "label": "Tolerance Percent",
+      "name": "tolerance_percent",
+      "widget": "number"
+    },
+    {
+      "label": "Name",
+      "name": "name",
+      "widget": "text"
+    },
+    {
+      "label": "Run Id",
+      "name": "run_id",
+      "widget": "text"
+    },
+    {
+      "label": "Difference Id",
+      "name": "difference_id",
+      "widget": "text"
+    },
+    {
+      "label": "State",
+      "name": "state",
+      "options": [
+        "open",
+        "closed"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Person",
+      "name": "person",
+      "widget": "text"
+    },
+    {
+      "label": "Reason",
+      "name": "reason",
+      "widget": "text"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "number"
+    },
+    {
+      "label": "Offset",
+      "name": "offset",
+      "widget": "number"
+    },
+    {
+      "label": "Operation",
+      "name": "operation",
+      "options": [
+        "compare",
+        "open_run",
+        "runs",
+        "differences",
+        "close"
+      ],
+      "widget": "select"
+    }
+  ],
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    }
+  ]
+}

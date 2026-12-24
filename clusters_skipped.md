@@ -75,7 +75,7 @@ in this package as `model_governance`.
 | pint_validation | The_Fork app/blocks/validation_pipeline.py + config/empirical_ranges.json | real |
 | microsoft_365 | Cerebrum backend/app/integrations/microsoft_365.py | real |
 | model_governance | <private-repo> backend/app/governance/service.py | real |
-| finance_reconciliation_workflow | <private-repo> backend/app/reconciliation/service.py | real |
+| money_compare (in place of the first port) | <private-repo> backend/app/reconciliation/service.py | real |
 | mep_zoning | <private-repo> app/agents/zoning.py (+ vendored kit ifc_loader.py zone_key) | real |
 | mep_review_ledger | <private-repo> app/review.py + review_package.py + monitors/base.py | real |
 | piping_digital_thread | <private-repo> src/<private-repo>/ (package core + exporters) | real |

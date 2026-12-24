@@ -153,7 +153,7 @@ RETURN_ALLOWLIST: dict[str, str] = {
     "scripts/check_lockfile_consistency.py:99": "baseline 2026-09-11",
     "scripts/lane2_conformance.py:178": "baseline 2026-09-11",
     "scripts/lane2_conformance.py:349": "baseline 2026-09-11",
-    "scripts/measure_brief_scope.py:174": "baseline 2026-09-11",
+    "scripts/measure_brief_scope.py:173": "baseline 2026-09-11",
     "scripts/pipeline_kit.py:92": "baseline 2026-09-11",
     "scripts/regenerate_safe_adapters.py:90": "baseline 2026-09-11",
     "scripts/review_kit.py:78": "baseline 2026-09-11",

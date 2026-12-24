@@ -55,16 +55,6 @@
       "description": "Syllabus, accreditation, and learning material analysis."
     },
     {
-      "id": "finance",
-      "name": "Finance Virgin Edition",
-      "domain": "finance",
-      "version": "1.0.0",
-      "container_class": "app.containers.finance.FinanceContainer",
-      "blocks": ["pdf", "ocr", "chat", "image", "finance_v2"],
-      "source_kit": "block_store/kits/finance/manifest.json",
-      "description": "Financial document analysis and risk flagging."
-    },
-    {
       "id": "hotel_management",
       "name": "Hotel Management Virgin Edition",
       "domain": "hotel_management",

@@ -1,0 +1,500 @@
+{
+  "acceptance": [],
+  "author": "Cerebrum Team",
+  "description": "Takes rows of money (a ledger, a budget, costs, sales, a bank statement) from a CSV or XLSX file or a list into records that are kept: the batch, its rows as they came, each refused row with its reasons, each record with its batch and row. The caller says what the columns mean (field_map); debit and credit are read with empty cells; amounts are exact in the decimals of their currency; another currency is converted only with a stated rate, its source and date, and both amounts are kept. The same record counts once, a rerun replaces its own. Checks for missing, repeated and unlisted values and for journals that do not balance name the rows and give no score. One customer (tenant_id) never sees another's records.",
+  "execution": {
+    "entrypoint": "block.py",
+    "image": "ghcr.io/cerebrum-blocks/money_records:latest",
+    "type": "python"
+  },
+  "id": "money_records",
+  "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Whose records these are; said by the program. Needed wherever records are kept or read",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The system the rows come from, the same word every time: a record counts once for each source and kind",
+      "name": "source",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What the rows are, in the caller's own word, such as ledger, budget or bank",
+      "name": "kind",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "A .csv or .xlsx file in the program's folder",
+      "name": "file_path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The folder files are opened in; the program's to say, beside the input",
+      "name": "files_dir",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The sheet of a workbook; needed where several have rows",
+      "name": "sheet",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The row that holds the headings, 1 unless said",
+      "name": "heading_row",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "What parts the cells of a .csv, a comma unless said",
+      "name": "delimiter",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "How the letters of a .csv are written, UTF-8 unless said",
+      "name": "encoding",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Rows given as objects of heading and cell, in place of a file",
+      "name": "rows",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Column heading to field: {\"Net\": \"amount\"}. A heading that is a field's own name needs no entry",
+      "name": "field_map",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Field to value, for rows that do not say it: {\"currency\": \"AED\"}",
+      "name": "fill",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Field to {code in the file: your code}; a row whose code has no entry is refused",
+      "name": "value_map",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The fields that together name one record, record_id unless said",
+      "name": "id_fields",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Fields a row must have beside its amount and currency; for check, the fields looked for",
+      "name": "required",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Row number to reason, for rows that are no records, such as a total line",
+      "name": "leave_out",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "What stands before the decimals, a point unless said",
+      "name": "decimal_sign",
+      "options": [
+        ".",
+        ","
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The order of a date written in figures",
+      "name": "date_order",
+      "options": [
+        "DMY",
+        "MDY",
+        "YMD"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What the amounts are counted in: 1000 where the file says thousands",
+      "name": "scale",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The currency of the books; an amount in another one needs a stated rate",
+      "name": "books_currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Company to the currency of its books, where they differ",
+      "name": "entity_currencies",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Stated rates: {from, to, rate, source, date or period}; 1 of from is rate of to",
+      "name": "rates",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The batch whose records this one takes the place of",
+      "name": "replaces",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "One batch",
+      "name": "batch_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Who withdraws a batch",
+      "name": "person",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Why a batch is withdrawn",
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Field to the value, or the values, the records must have",
+      "name": "where",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The record or row to trace, as an answer names it",
+      "name": "ref",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Check: fields that no two records may share together",
+      "name": "unique",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Check: field to the values there are",
+      "name": "lists",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Check: whether each journal adds to zero",
+      "name": "journals",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Check: what a journal may differ from zero, nothing unless said",
+      "name": "tolerance",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "How many entries of a list are shown, 200 unless said",
+      "name": "limit",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "How many entries are passed over first",
+      "name": "offset",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "What the block does; one of: columns, read, take, rerun, withdraw, records, trace, batches, rows_left_out, check",
+      "name": "operation",
+      "options": [
+        "columns",
+        "read",
+        "take",
+        "rerun",
+        "withdraw",
+        "records",
+        "trace",
+        "batches",
+        "rows_left_out",
+        "check"
+      ],
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "layer": 3,
+  "name": "Money Records",
+  "never": [],
+  "outputs": [
+    {
+      "description": "What the operation gives: columns, taken and refused rows, records, a trace, findings",
+      "name": "result",
+      "required": false,
+      "type": "json"
+    }
+  ],
+  "permissions": {
+    "blocks": [],
+    "filesystem": true,
+    "imports": [
+      "typing"
+    ],
+    "network": false
+  },
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "config",
+      "scope": "runtime"
+    }
+  ],
+  "requires": [],
+  "tags": [
+    "domain",
+    "finance",
+    "ledger",
+    "import",
+    "records",
+    "deterministic"
+  ],
+  "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Source",
+      "name": "source",
+      "widget": "text"
+    },
+    {
+      "label": "Kind",
+      "name": "kind",
+      "widget": "text"
+    },
+    {
+      "label": "File Path",
+      "name": "file_path",
+      "widget": "text"
+    },
+    {
+      "label": "Files Dir",
+      "name": "files_dir",
+      "widget": "text"
+    },
+    {
+      "label": "Sheet",
+      "name": "sheet",
+      "widget": "text"
+    },
+    {
+      "label": "Heading Row",
+      "name": "heading_row",
+      "widget": "number"
+    },
+    {
+      "label": "Delimiter",
+      "name": "delimiter",
+      "widget": "text"
+    },
+    {
+      "label": "Encoding",
+      "name": "encoding",
+      "widget": "text"
+    },
+    {
+      "label": "Rows",
+      "name": "rows",
+      "widget": "json"
+    },
+    {
+      "label": "Field Map",
+      "name": "field_map",
+      "widget": "json"
+    },
+    {
+      "label": "Fill",
+      "name": "fill",
+      "widget": "json"
+    },
+    {
+      "label": "Value Map",
+      "name": "value_map",
+      "widget": "json"
+    },
+    {
+      "label": "Id Fields",
+      "name": "id_fields",
+      "widget": "json"
+    },
+    {
+      "label": "Required",
+      "name": "required",
+      "widget": "json"
+    },
+    {
+      "label": "Leave Out",
+      "name": "leave_out",
+      "widget": "json"
+    },
+    {
+      "label": "Decimal Sign",
+      "name": "decimal_sign",
+      "options": [
+        ".",
+        ","
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Date Order",
+      "name": "date_order",
+      "options": [
+        "DMY",
+        "MDY",
+        "YMD"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Scale",
+      "name": "scale",
+      "widget": "number"
+    },
+    {
+      "label": "Books Currency",
+      "name": "books_currency",
+      "widget": "text"
+    },
+    {
+      "label": "Entity Currencies",
+      "name": "entity_currencies",
+      "widget": "json"
+    },
+    {
+      "label": "Rates",
+      "name": "rates",
+      "widget": "json"
+    },
+    {
+      "label": "Replaces",
+      "name": "replaces",
+      "widget": "text"
+    },
+    {
+      "label": "Batch Id",
+      "name": "batch_id",
+      "widget": "text"
+    },
+    {
+      "label": "Person",
+      "name": "person",
+      "widget": "text"
+    },
+    {
+      "label": "Reason",
+      "name": "reason",
+      "widget": "text"
+    },
+    {
+      "label": "Where",
+      "name": "where",
+      "widget": "json"
+    },
+    {
+      "label": "Ref",
+      "name": "ref",
+      "widget": "text"
+    },
+    {
+      "label": "Unique",
+      "name": "unique",
+      "widget": "json"
+    },
+    {
+      "label": "Lists",
+      "name": "lists",
+      "widget": "json"
+    },
+    {
+      "label": "Journals",
+      "name": "journals",
+      "widget": "toggle"
+    },
+    {
+      "label": "Tolerance",
+      "name": "tolerance",
+      "widget": "number"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "number"
+    },
+    {
+      "label": "Offset",
+      "name": "offset",
+      "widget": "number"
+    },
+    {
+      "label": "Operation",
+      "name": "operation",
+      "options": [
+        "columns",
+        "read",
+        "take",
+        "rerun",
+        "withdraw",
+        "records",
+        "trace",
+        "batches",
+        "rows_left_out",
+        "check"
+      ],
+      "widget": "select"
+    }
+  ],
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    }
+  ]
+}

@@ -290,63 +290,6 @@
       }
     },
     {
-      "id": "finance_core_rag",
-      "domain": "finance",
-      "name": "Finance Core RAG Pack",
-      "status": "metadata_only",
-      "description": "Prebuilt finance knowledge collection metadata for financial reports, market data, regulatory guidance, and investment reference materials.",
-      "collection_id": "prebuilt_finance_core",
-      "visibility": "platform_prebuilt",
-      "data_class": "public_or_licensed_reference",
-      "enterprise_specific": false,
-      "requires_blocks": [
-        "knowledge",
-        "vector_search"
-      ],
-      "recommended_with_blocks": [
-        "finance_v2",
-        "formula_executor_v2"
-      ],
-      "source_types": [
-        "statutes",
-        "regulations",
-        "templates",
-        "guidance",
-        "domain_reference"
-      ],
-      "expected_queries": [],
-      "expected_outputs": [],
-      "fetch_mode": "metadata_only",
-      "ingestion_status": {
-        "state": "not_ingested",
-        "documents_total": 0,
-        "documents_indexed": 0,
-        "chunks_total": 0,
-        "last_ingested_at": null,
-        "last_error": null
-      },
-      "notes": [],
-      "source_policy": {
-        "allowed_source_classes": [
-          "public_domain",
-          "open_license",
-          "official_statute_or_regulation",
-          "official_guidance",
-          "platform_curated_template"
-        ],
-        "precluded_source_classes": [
-          "private_enterprise_data",
-          "confidential_client_data",
-          "copyrighted_commercial_content_without_license",
-          "user_uploaded_project_records",
-          "unknown_license"
-        ],
-        "requires_source_record": true,
-        "requires_license_review": true,
-        "requires_authority_rating": true
-      }
-    },
-    {
       "id": "hotel_management_core_rag",
       "domain": "hotel_management",
       "name": "Hotel Management Core RAG Pack",

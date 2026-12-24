@@ -23,7 +23,6 @@ _EXPECTED_DOMAINS = [
     "aviation",
     "construction",
     "education",
-    "finance",
     "hotel_management",
     "hr",
     "legal",
