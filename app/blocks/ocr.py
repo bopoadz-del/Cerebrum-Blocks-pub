@@ -424,12 +424,9 @@ class OCRBlock(TypedBlock):
     
     @staticmethod
     def _pages_without_layer(file_path: str) -> list:
-        try:
-            import fitz
-            with fitz.open(file_path) as doc:
-                return [n for n, page in enumerate(doc, 1) if not page.get_text().strip()]
-        except Exception:
-            return []
+        import fitz  # the text just came through it
+        with fitz.open(file_path) as doc:
+            return [n for n, page in enumerate(doc, 1) if not page.get_text().strip()]
 
     def _extract_pdf_text(self, file_path: str, errors: list | None = None) -> str:
         """Extract text from a PDF using PyMuPDF (fallback when OCR is unavailable).
