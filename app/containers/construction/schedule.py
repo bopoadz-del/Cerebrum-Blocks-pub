@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from . import sheet_schedule
-from .helpers import handed_on, one_call
+from .helpers import handed_on, months_after, needs, one_call
 
 logger = logging.getLogger(__name__)
 
@@ -441,74 +441,89 @@ class ConstructionScheduleMixin:
             ) if overall_known else [],
             **({} if overall_known else {"note": "planned_percent and actual_percent of the whole were not given: only the activities are told"}),
         }
+    @needs(("systems", "equipment"), say="a warranty is of a system that is there: give systems, a list of objects with name, type and warranty_months, and handover_date")
     async def warranty_maintenance_schedule(self, input_data: Any, params: Dict) -> Dict:
         """Generate warranty and planned maintenance schedule for installed systems."""
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
 
-        systems = p.get("systems") or data.get("systems") or data.get("equipment", [])
+        systems = [{"name": one} if isinstance(one, str) else one for one in p.get("systems") or data.get("systems") or p.get("equipment") or data.get("equipment")]
         project_name = p.get("project_name", data.get("project_name", "Project"))
-        handover_date = p.get("handover_date") or data.get("handover_date", datetime.now(timezone.utc).strftime("%Y-%m-%d"))
-        defects_liability_months = int(p.get("defects_liability_months", data.get("defects_liability_months", 12)))
+        handover = p.get("handover_date") or data.get("handover_date")
+        dlp = next((place["defects_liability_months"] for place in (p, data) if place.get("defects_liability_months") is not None), None)
+        try:
+            handed_over = datetime.strptime(str(handover)[:10], "%Y-%m-%d") if handover else None
+        except ValueError:
+            return {"status": "error", "action": "warranty_maintenance_schedule", "error": f"handover_date {str(handover)[:40]!r} is no date: write it as 2026-01-31"}
 
-        # Standard system warranties if none provided
-        if not systems:
-            systems = [
-                {"name": "HVAC System", "type": "mechanical", "supplier": "TBD"},
-                {"name": "Electrical Distribution", "type": "electrical", "supplier": "TBD"},
-                {"name": "Plumbing & Drainage", "type": "plumbing", "supplier": "TBD"},
-                {"name": "Lifts / Elevators", "type": "vertical_transport", "supplier": "TBD"},
-                {"name": "Fire Suppression", "type": "fire_protection", "supplier": "TBD"},
-                {"name": "Building Facade", "type": "architectural", "supplier": "TBD"},
-                {"name": "Roof Waterproofing", "type": "waterproofing", "supplier": "TBD"},
-            ]
-
-        warranty_register = []
-        maintenance_tasks = []
-
-        warranty_periods = {
+        #: The usual months of each type, for a system whose own are not given: each such row says so.
+        usual = {
             "mechanical": 24, "electrical": 12, "plumbing": 12,
             "vertical_transport": 24, "fire_protection": 12,
             "architectural": 12, "waterproofing": 60, "structural": 120,
         }
+        every = {"monthly": 1, "quarterly": 3, "annually": 12, "5_yearly": 60}
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-        from datetime import timedelta
-        try:
-            ho_date = datetime.strptime(handover_date[:10], "%Y-%m-%d")
-        except Exception:
-            ho_date = datetime.now(timezone.utc)
+        def after(months: float) -> Optional[str]:
+            if handed_over is None:
+                return None
+            whole = int(months)
+            day = months_after(handed_over, whole) + timedelta(days=round((months - whole) * 30))
+            return day.strftime("%Y-%m-%d")
 
+        def months_of(system: Dict, name: str) -> Optional[float]:
+            for field, per in (("warranty_months", 1), ("warranty_period_months", 1), ("warranty_years", 12)):
+                if system.get(field) is not None:
+                    months = float(system[field]) * per if not isinstance(system[field], bool) else -1
+                    if not 0 <= months < 12000:
+                        raise ValueError(f"{field} of {name} is {system[field]!r}: it is a number of months or years")
+                    return int(months) if months == int(months) else months
+            return None
+
+        warranty_register = []
+        maintenance_tasks = []
         for system in systems:
             sys_type = system.get("type", "general")
-            warranty_months = warranty_periods.get(sys_type, 12)
-            expiry = (ho_date + timedelta(days=warranty_months * 30)).strftime("%Y-%m-%d")
-            dlp_expiry = (ho_date + timedelta(days=defects_liability_months * 30)).strftime("%Y-%m-%d")
-
+            name = system.get("name", system.get("description", "Unknown"))
+            try:
+                own = months_of(system, name)
+            except (TypeError, ValueError) as why:
+                return {"status": "error", "action": "warranty_maintenance_schedule", "error": str(why)}
+            warranty_months = own if own is not None else usual.get(sys_type, 12)
+            expiry = after(warranty_months)
             warranty_register.append({
-                "system": system.get("name", system.get("description", "Unknown")),
+                "system": name,
                 "type": sys_type,
                 "supplier": system.get("supplier", "TBD"),
-                "handover_date": handover_date,
+                "handover_date": handover,
                 "warranty_months": warranty_months,
+                "warranty_months_from": "given" if own is not None else "assumed: usual for the type, not given",
                 "warranty_expiry": expiry,
-                "dlp_expiry": dlp_expiry,
-                "status": "Active",
+                "dlp_expiry": after(dlp if dlp is not None else 12),
+                "status": "no handover date" if expiry is None else "Active" if expiry >= today else "Expired",
             })
-
             for freq, task in self._get_maintenance_tasks(sys_type):
                 maintenance_tasks.append({
-                    "system": system.get("name", "Unknown"),
+                    "system": name,
                     "task": task,
                     "frequency": freq,
-                    "next_due": (ho_date + timedelta(days=30)).strftime("%Y-%m-%d"),
+                    "next_due": after(every[freq]),
                 })
 
+        not_given = [text for text, there in (
+            ("handover_date: no date is worked out", handed_over is None),
+            ("defects_liability_months: 12 are assumed", dlp is None),
+            ("warranty_months of " + ", ".join(w["system"] for w in warranty_register if w["warranty_months_from"] != "given") + ": those usual for the type are assumed",
+             any(w["warranty_months_from"] != "given" for w in warranty_register)),
+        ) if there]
         return {
             "status": "success",
             "action": "warranty_maintenance_schedule",
             "project": project_name,
-            "handover_date": handover_date,
-            "defects_liability_period_months": defects_liability_months,
+            "handover_date": handover,
+            "defects_liability_period_months": dlp if dlp is not None else 12,
+            "not_given": not_given,
             "total_systems": len(warranty_register),
             "warranty_register": warranty_register,
             "maintenance_schedule": maintenance_tasks,
@@ -518,9 +533,10 @@ class ConstructionScheduleMixin:
             "recommendations": [
                 "Register all warranties with suppliers within 30 days of handover",
                 "Set calendar reminders 60 days before warranty expiry for inspection",
-                f"Defects liability period expires {warranty_register[0]['dlp_expiry'] if warranty_register else 'TBD'} — conduct final inspection 30 days prior",
+                *([f"Defects liability period expires {warranty_register[0]['dlp_expiry']} — conduct final inspection 30 days prior"] if handed_over else []),
             ],
         }
+    @needs(("voice_files", "photos"), say="there is nothing to report: name voice_files or photos of the day beside the input")
     async def daily_site_report(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -583,7 +599,7 @@ class ConstructionScheduleMixin:
         activities = self._extract_activities_from_voice(transcriptions)
         issues = self._extract_issues_from_voice(transcriptions)
         rfis_generated = [i for i in issues if i.get("type") == "clarification_needed"]
-        manpower = self._extract_manpower_from_voice(transcriptions)
+        manpower = p.get("manpower") or data.get("manpower") or {}
         equipment = self._extract_equipment_from_photos(photo_analysis)
         narrative = self._generate_daily_narrative(date, activities, issues, weather, manpower)
     
@@ -598,9 +614,10 @@ class ConstructionScheduleMixin:
                 "weather_conditions": weather
             },
             "manpower": {
-                "total_present": manpower.get("total", 0),
+                "total_present": manpower.get("total"),
                 "by_trade": manpower.get("by_trade", {}),
-                "absentees": manpower.get("absent", 0)
+                "absentees": manpower.get("absent"),
+                **({} if manpower else {"note": "nobody was counted: give manpower, {total, by_trade, absent}"}),
             },
             "equipment": equipment,
             "work_completed": activities,
@@ -617,12 +634,13 @@ class ConstructionScheduleMixin:
             "next_day_plan": self._generate_next_day_plan(activities, issues),
             "distribution_list": ["Project Manager", "Site Engineer", "QS", "HSE Officer"]
         }
+    @needs(("systems",), say="give systems, a list of what is to be commissioned: electrical, hvac, fire, plumbing, lift, facade, bms")
     async def commissioning_checklist(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
         data.get("spec_file") or p.get("spec_file")
         equipment_list = data.get("equipment_list") or p.get("equipment_list", [])
-        systems = p.get("systems") or data.get("systems", ["electrical", "mechanical", "fire", "lift", "facade"])
+        systems = p.get("systems") or data.get("systems")
         substantial_completion = p.get("substantial_completion_date") or data.get("substantial_completion_date")
     
         checklists = {}
@@ -1963,6 +1981,7 @@ class ConstructionScheduleMixin:
             })
         return procurement + activities
 
+    @needs(("brief", "project_type"), say="give brief, what is to be built in words, or project_type")
     async def generate_wbs(self, input_data: Any, params: Dict) -> Dict:
         """Generate a CPM-ready Work Breakdown Structure from a project brief.
 
@@ -1982,7 +2001,7 @@ class ConstructionScheduleMixin:
         brief: str = (
             data.get("brief")
             or p.get("brief")
-            or "Generic data-center construction project."
+            or ""
         )
         # Clamp target_count to [20, 1000] BEFORE template scaling.
         try:

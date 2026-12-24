@@ -208,6 +208,47 @@ def test_a_column_of_a_bill_is_what_its_words_say(tmp_path, header, row, wants):
     assert (wants[0] is None) == any("no column of quantities" in told for told in out["warnings"])
 
 
+def build(action, said=None, **beside):
+    from app.containers.construction import ConstructionContainer
+
+    return asyncio.run(ConstructionContainer().process(said or {}, {"action": action, **beside}))
+
+
+def test_no_action_of_construction_gives_something_for_nothing():
+    import json
+    from pathlib import Path
+
+    card = json.loads((Path(__file__).resolve().parents[2] / "block_registry/construction/block.json").read_text(encoding="utf-8"))
+    actions = next(field for field in card["inputs"] if field["name"] == "action")["options"]
+    gives = [action for action in actions for said in ({}, {"project_name": "Tower"}) if not refused(build(action, said))]
+    assert set(gives) == {"health_check"}
+    for action, field in (("warranty_maintenance_schedule", "systems"), ("change_order_impact", "direct_cost"), ("value_engineering", "boq"),
+                          ("risk_register_auto_populate", "risks"), ("om_manual_generator", "equipment_list")):
+        assert field in build(action)["error"]
+    assert refused(build("risk_register_auto_populate", {"risks": []})) and refused(build("intelligent_workflow", {"goal": "value engineering"}))
+    assert build("rfi_generator", {"issues": []})["rfis"] == []  # looked through, and nothing to ask
+
+
+def test_a_warranty_is_of_the_months_given_from_the_day_given():
+    chiller = {"name": "Chiller", "type": "mechanical", "warranty_months": 12}
+    out = build("warranty_maintenance_schedule", {"systems": [chiller, {"name": "Roof", "type": "waterproofing"}]}, handover_date="2026-01-01")
+    own, usual = out["warranty_register"]
+    assert (own["warranty_months"], own["warranty_expiry"], own["dlp_expiry"]) == (12, "2027-01-01", "2027-01-01")
+    assert (usual["warranty_expiry"], usual["warranty_months_from"][:7]) == ("2031-01-01", "assumed") and any("Roof" in said for said in out["not_given"])
+    assert {t["frequency"]: t["next_due"] for t in out["maintenance_schedule"]} == {"monthly": "2026-02-01", "quarterly": "2026-04-01", "annually": "2027-01-01", "5_yearly": "2031-01-01"}
+    short = build("warranty_maintenance_schedule", {"systems": [{**chiller, "warranty_months": 1}]}, handover_date="2026-01-31")["warranty_register"][0]
+    assert short["warranty_expiry"] == "2026-02-28"
+    undated = build("warranty_maintenance_schedule", {"systems": [chiller]})
+    assert undated["warranty_register"][0]["warranty_expiry"] is None and any("handover_date" in said for said in undated["not_given"])
+    for wrong in ({"handover_date": "soon", "systems": [chiller]}, {"systems": [{**chiller, "warranty_months": "a year"}]}, {"systems": [{**chiller, "warranty_months": -3}]}):
+        assert refused(build("warranty_maintenance_schedule", wrong))
+
+
+def test_the_saving_told_is_of_the_bill_that_was_given():
+    out = build("value_engineering", {"boq": [{"id": 1, "material_type": "steel", "quantity": 1, "total_cost": 1000}, {"id": 2, "material_type": "formwork", "total_cost": 1000}]})
+    assert (out["current_project_cost"], out["impact_summary"]["cost_savings"], out["impact_summary"]["cost_savings_percent"]) == (2000, 200, 10)
+
+
 def test_a_request_does_not_stand_in_for_somebody_else():
     run("billing", {"block": "chat"}, action="record_usage", user_id="alice")
     assert refused(run("billing", {"api_key": "alice"}, action="check_quota", user_id="carol"))
