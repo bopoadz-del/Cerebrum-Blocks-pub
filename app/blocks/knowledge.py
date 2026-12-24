@@ -40,7 +40,8 @@ class KnowledgeBlock(TypedBlock):
     version = "2.0.0"
     description = (
         "Ask questions across stored captures and swarm runs using RAG. The collection or project named beside the "
-        "input is the only one read; without one the block's default collections are read. A project is searched by meaning "
+        "input is the only one read; without one the block's default collections are read. "
+        "With a customer named only a project of his is read, never a collection. A project is searched by meaning "
         "and by words, a collection by words alone, and the answer says which"
     )
     layer = 3
@@ -142,6 +143,13 @@ class KnowledgeBlock(TypedBlock):
         # Options may arrive in params or in the input object; None is absent.
         input_data = opts = agree(input_data, beside, same=[self.QUERY_FIELDS])
         action = opts.get("action") or "ask"
+        # A collection holds the texts of every customer and none of its rows says whose it is: with a customer
+        # named, no collection is read, neither one that is named nor the block's own.
+        if opts.get("tenant_id") and action in self.ACTIONS:
+            if action == "summarize":
+                return {"status": "error", "error": "summarize reads a collection, and a collection belongs to no customer; with tenant_id use ask or search and name a project_id"}
+            if opts.get("project_id") in (None, ""):
+                return {"status": "error", "error": "a collection belongs to no customer, so with tenant_id a project_id is needed: name the customer's project"}
         if action == "summarize" and opts.get("project_id") and not opts.get("collection"):
             return {"status": "error", "error": "summarize reads a collection, not a project; name one in 'collection'"}
         if action == "summarize" and beside.get("collections") and not beside.get("collection"):
@@ -157,6 +165,8 @@ class KnowledgeBlock(TypedBlock):
         problem = self._check_options(opts, action)
         if problem:
             return {"status": "error", "error": problem}
+        if "project_id" in opts:
+            opts["project_id"] = str(opts["project_id"])  # a project numbered 0 is a project too
 
         if action == "ask":
             return await self._ask(input_data or {}, opts)
