@@ -18,6 +18,12 @@
   ],
   "author": "Cerebrum Team",
   "description": "A person saves a limit on a figure (subject, above or below, figure with unit, how old a figure may be) and is told once, through the notification block, when the figure is at it or past it. The program supplies the figures with every check and starts the checks; the block fetches nothing and has no clock of its own. A figure that is missing, stale, in another unit or no number never counts as reached and is named. A limit is closed only when the message was really sent; if the program stops in between it is not sent twice but shown as unsure. Kept in a file under DATA_DIR (in memory only without one).",
+  "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "4649b7d1a7d3070050334171b4660c49be37fac7e516f949d05d3ed3242341f8",
+    "block.py": "7b7bf4b22f83a3243c7f14c092c946604e5b929d313637802056d5f59592bfe5",
+    "certificate.json": "aaaf1950981f973c2474a9943067c5c2793b00e91dd747a7e9c1e2f84d221270"
+  },
   "execution": {
     "entrypoint": "block.py",
     "image": "ghcr.io/cerebrum-blocks/limit_watch:latest",
@@ -220,6 +226,7 @@
   "requires": [
     "notification"
   ],
+  "signature": "XbYwMLjjeMN8aZFBV1txBFRjIdAljkrZJ4/dXsNSoqii70dPcbi6vDrKnicz2gdwvc2XlPhEMYylOoeq/TcIDQ==",
   "tags": [
     "monitoring",
     "alert",

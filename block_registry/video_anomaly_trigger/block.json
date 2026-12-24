@@ -5,8 +5,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "8d7e1ccc751c9dcd9b1a805a92739460fd52edeb2f363b62dea18a6ffcee24f7",
-    "block.py": "1f1cfebdf24a5a0e9c61845323f37a3d147c33be81ec7a3e97912e03db78846d",
-    "certificate.json": "4a1723d12da15611a43f47ee50150079275fb49c45dc089788a9742bd80ca077"
+    "block.py": "1f1cfebdf24a5a0e9c61845323f37a3d147c33be81ec7a3e97912e03db78846d"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/video_anomaly_trigger:latest",
@@ -147,7 +146,7 @@
   "requires": [
     "notification"
   ],
-  "signature": "4C6cpXYxOxgHNgTONxNkYkh+SZ/oRABKfjKrG0S5yQQlaDDwXH6OpfZsPOZFSiQTBnuZZpF+hGHvkNL+wt76CA==",
+  "signature": "ncQ3xpy4hVeAL2+dBV8+3bJ/Iw8swwS3ZiCxnP6jKcUbn5WkSriet2c35u3auWZNH8pE4QSHQXo+QhHksT/9CA==",
   "tags": [
     "connector",
     "video",

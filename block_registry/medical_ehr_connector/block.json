@@ -10,8 +10,9 @@
   "description": "Fetch FHIR Patient, Observation, and MedicationRequest resources from an EHR. A patient is named by patient_id, by the id of a Patient, or by subject or patient in a query; what the product says beside input is not the input's to change by any of these, and a call where they differ is refused, as is a field the block does not have. When a patient is named every record of the answer has to be of that patient, or nothing is given. Beside the records the event says whether the server has more than this page, which records could not be read, which values the server held back, what else came along, and which fields stand only in its payload. Without a patient the search is over all of them.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "0c75bf7b6bec3455654eb6d6c48e13159d0f789ffc5cfb338f6f2296585cd6e1",
-    "block.py": "438796091e07e5ac31ce45574167bb2b67614a15a46e84b0b0113e8106dfdc6a"
+    "block.json": "a52bcd05fda464882ef65a26e6a43f0bd4c383532d18091100c85bea36dd6807",
+    "block.py": "438796091e07e5ac31ce45574167bb2b67614a15a46e84b0b0113e8106dfdc6a",
+    "certificate.json": "9402ff04f084c822a6959116858495fa69859d1a0ccf98866003437d69d8dea6"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/medical_ehr_connector:latest",
@@ -120,7 +121,7 @@
     }
   ],
   "requires": [],
-  "signature": "aiyJa7rL56ufUwgRX6nCo4UPG5tp00VqzHvTQjlapfyxW1w02Ln7oOwLiwVlbf48tUbYg7MGDieoj/iXe3bJCQ==",
+  "signature": "yuhLMbXo+mT/+Z57GUTQkhmfbWl8Oxsxngbui4YAouuzRG2JueJFWCMkB4kO9vqZU3fSHFPUtWEeFb9p/zFXDg==",
   "tags": [
     "connector",
     "medical",

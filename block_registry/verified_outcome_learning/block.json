@@ -20,9 +20,9 @@
   "description": "Keeps outcomes with who verified them and from which document, and works out a profile for each project and item again from all verified ones: delay, on time, fill rate, on time in full, rejected, damaged, forecast difference, change against a baseline, each with the number of cases it comes from and what was not counted. An outcome nobody verified is stored and counts nowhere. No grades, no advice, no model is trained. Kept in a file under DATA_DIR, for each customer apart.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "a4d33db84c1ff2e339b41c6e6e49285cbe3a1c2fc8f10df853d179b52dfc812b",
+    "block.json": "f527ffbaa65549f65b42e493d08d39e0c383a99c04a067113da0b00c92ddfe88",
     "block.py": "ba41c1e5153b955167755f0a4f1d25be04a6f403e4bc92a9facaacf64175f07e",
-    "certificate.json": "6b4cb36249a1ffab5ba9b7988c68f921a8d1d5b997fa5170fb3df3da786825fe"
+    "certificate.json": "0b30d88624283b9bbbbaf24a1ca3caa9abaaa4a4509a5187ead1daec378838f5"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/verified_outcome_learning:latest",
@@ -138,7 +138,7 @@
     }
   ],
   "requires": [],
-  "signature": "jczqYvgpkAbE6ZX6rmRR3exvkSonM/GG0IEueeqN+sOdIddHSEB5mNunmNbUxUdnSEUomAJ27cyFWqtDBZQGDg==",
+  "signature": "FmSjAjXLqC2WGdi9fjCTVbd8xey3uwv8H/Q8ubPp6k4GSE9cVTytjFAQLyznoTvpiXUYeZf7dqcK2zDcCP+kCQ==",
   "tags": [
     "learning",
     "verified-outcome",

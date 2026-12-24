@@ -33,13 +33,14 @@
     "Dockerfile": "1e44d10e1e6272a6dcfe75e9ac2ac6ec350832a04739d0a1909c98a23249f55d",
     "block.json": "494d8ffb693d65cd1f48607c59371eadfb9bb5d91de742c03a13ae7223014ef8",
     "block.py": "af06d5a23827faddc7f79f0eedd39a266d318f1b643d819e80484a68c660f197",
+    "certificate.json": "c1aa404a0c3035cdfdd14bed0a5f3ffdcd0f6aa516a6d6502fb03020e17cdd46",
     "kwhatsapp/__init__.py": "5ab4a4015d0ba356a642da256a0ab9019de605d9f4dcec22d90ec57c0c005daf",
-    "kwhatsapp/actions.py": "003046f28a3c4c11c83a74dc030919c776322d72f10202cf948bac499bbeb2a2",
+    "kwhatsapp/actions.py": "588992726b8e6a5b6e7f4c5a07db0ad117ea410e1364639242ef2585dcba0620",
     "kwhatsapp/errors.py": "ddb94cc3a8f652eb87dd1e5a8d378ea19f18e8736c76e1628f1124f9f9022515",
     "kwhatsapp/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "kwhatsapp/records.py": "e7722a88e970fcc340eecb92ead517c79acf9665bd4bed858380e40c097306a7",
     "kwhatsapp/seen.py": "41d57cb7ded6b66d14079a861d47ae8602173838b05e2d7c26603c7f0117c36e",
-    "kwhatsapp/whatsapp.py": "c4ba5f66aaccbd96a331acb7444eae1ea8e60cedf78906ebbff40a44636efb15",
+    "kwhatsapp/whatsapp.py": "bbcecbb826f591dfccec087618bb0e284c4bd88e6cadb6f09407eee88a0f1d2a",
     "requirements.txt": "43b9398d036e77316c762d68ca5df0d8e0822d4d19a517c2bb64b342faa76ff2"
   },
   "id": "whatsapp_webhook",
@@ -312,7 +313,7 @@
     }
   ],
   "requires": [],
-  "signature": "/4U8GWJLwo9iEG6ycN34MViULlfSkCpNbMakt9tEPyAMhXyea3LLRiN897/FrMS7TMg+uyk+cwfmO31o2vzMDQ==",
+  "signature": "QeclGsOyfmZ4qapV1Uu1igjeA/21foeD8InqbbpLTY0E3kPdBkmH5Lu+4IcSN2abdUTCzmTHI/8VdmqGerv1CQ==",
   "tags": [
     "whatsapp",
     "webhook",

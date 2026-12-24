@@ -10,8 +10,9 @@
   "description": "Runs a caller's Python or JavaScript in the separate sandbox runner (SANDBOX_RUNNER_URL, Python only), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither it refuses and says so. The runner has Python's own library only. With operation analyze it reads Python for issues and runs nothing. It then names every module of every import line and every function, async ones too. An output that is too long is given in part and output_cut_short says so. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "2457bc592aeaff6d2340a34b54a139bb0a2c069b60a3e643770e77d3053cacfb",
-    "block.py": "9d181ddba7cd8a98564a907d5caf555980d7298c86576f4734e3da137e9814ea"
+    "block.json": "5ae8f316c5f18d0382bc7e225b2f62715ca90240f23bb654a2e5c940078bc848",
+    "block.py": "9d181ddba7cd8a98564a907d5caf555980d7298c86576f4734e3da137e9814ea",
+    "certificate.json": "24407796ff5938504271d5af95a487ee814c0ba1ec133f1d8abae6074868e4a9"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/code:latest",
@@ -119,7 +120,7 @@
     }
   ],
   "requires": [],
-  "signature": "z84wwQ4HZkCdNmXg9Mk9o2HFcfZF4MC45fnMORAEzD/W0BX300uxfdlR/aF5ZOKDoN1w3r4/r+YaWx7TNQHYDQ==",
+  "signature": "/dRnaFdAkJ/d/ZYbctMSgv0kUoTKYdc7TRZAghiVgapqLQPa35QXOjbGwojaLAjcXWVFCH69fPfylNRCEcJkBQ==",
   "tags": [
     "domain",
     "code",

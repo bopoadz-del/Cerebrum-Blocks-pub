@@ -32,8 +32,9 @@
     "Dockerfile": "c07043d8759eb1ade68e3b720eea7d5bfcca6f1a4b78e79a03b319ec0fcfec0a",
     "block.json": "db23805fd57b8d13c7aaf1cd6dbd35397c19a8fda2b97758aa3d19cf210f41e6",
     "block.py": "a73df008cce8ef7ec6df1ff26eef51033c6a66f1ee5a7bea508db85c602eb2f9",
+    "certificate.json": "d35da23deae4fa322772221cb46560a50d84e2369877a81b8ca5047ee290ca58",
     "kmigration/__init__.py": "8fdee9b8057bdde4919bf657799837f5a05ac80d0f9e711ed320f0019e06f1ff",
-    "kmigration/actions.py": "606861c26b23f979e94b39f76caffa523d32ed1b4e68a051ff057c0f56c4fa44",
+    "kmigration/actions.py": "47f31fe3c12cbed657476d74d79b02a2798cded2e290fb33a6e858ac04b69204",
     "kmigration/errors.py": "27aafd281b117ad5896ccf46c3df5968c219c91a5cfea387b69aab9777490f77",
     "kmigration/files.py": "40e5f62ba2d163d012a64289db6cd3ffa016f12bb426cc925b935c7360d2a71c",
     "kmigration/migrations.py": "86e341a17e32c2ac95497d2651483292f51eaef2412612d0509e10844b21b1b2",
@@ -269,7 +270,7 @@
     }
   ],
   "requires": [],
-  "signature": "tauvgtDyVLamjXpr7lGq+7g0l0oEhnqjjhWibAcIZc828/sVNok+UTpIPHxrWfk6UaNfj1Yxfidp/vCGa1tTAg==",
+  "signature": "1jRC0p9RSARzrYRKYCurGjxn9492GvTiB9F3MbEfUc4wXm7r0B11fd5ulL3Bdcbwj7x0EkQQDOKZPRNAO+tyCA==",
   "tags": [
     "infra",
     "database",

@@ -20,9 +20,9 @@
   "description": "Fail-closed approval gate: an action passes only when the newest request for (tenant, action_type, target_id) is approved by somebody other than who asked for it, and is still in time. A request can need several approvers, end after a time, count for one use, and be rejected with a reason; only a pending one can change, a new one may follow it, and all of them stay listed. Kept in a file under DATA_DIR. Who asks and who decides is as the call says it: the program names both beside the input, from its own sign-in. It does not know who may approve what: anybody but the requester can.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "879eb21e35f8c96ca99d50f55ab1b16819a4ad505488d069fb87f8a9e1249da7",
+    "block.json": "ea475e34efefa27901b7e99dca46e3d49ef64ab975ec8a9ded6908b533ed4cfe",
     "block.py": "666cb97ee331bcec1f1a25d4eb0cd80c1443803544165e8e5566df969fc49285",
-    "certificate.json": "802ea2d0ed27a97e9893b8e4d2bcaeb75842c04d778ac2f2d6c4df9dc922405f"
+    "certificate.json": "ce2cb7ffff3dd5b1f3cc36fa7a9393ba3e1191703a563e48c37fba604a8d5f58"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/governance_gate:latest",
@@ -200,7 +200,7 @@
     }
   ],
   "requires": [],
-  "signature": "VBi7dbCT7AtKRX3hcsXxVFp+n/EiiiFoKBNQY8ey8xWMUpCq6DfQtR1DP8EvVuWm88ltImgiRb02qIrzNBZUAg==",
+  "signature": "6VgP1VZA9PAqSfF9QbtlYr4OYlTiVWYWHodyMlo67goRy+drUmOB25bs/lvqflOuQJpQXtzfrooVL5vgm+s5AQ==",
   "tags": [
     "governance",
     "approval",

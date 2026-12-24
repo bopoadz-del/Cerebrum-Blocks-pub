@@ -26,9 +26,9 @@
   "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation. Content that holds a number bears a figure, unless is_figure says it does not. What a model proposes to remember waits until the person confirms it, rejects it or its time is over; confirm and reject, and who does it, are said beside the input. An item with a key takes the place of the earlier one, which stays as history.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "5124c0630b598cfefc0b1dcf78fdb9e4db2dfaa12a1f8b4b4dbbf99c5560a1b4",
+    "block.json": "d2a8a9b6df1b3dafec17b45f1e273bde8fbef09760bc587af3d63791de9b9236",
     "block.py": "463edbadc0958dc99ad5ab7fd33ed5db947d4178254fcf78d9a32b3ff1a22303",
-    "certificate.json": "e91d4c075a1a3dae3526a22ac3b48ddec8112c902bdd5088474718fab7c40a56"
+    "certificate.json": "68b3fc290dc40e9497313ba1fd92260a762f21798914a11af372f79a8d6447b2"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/memory_thread:latest",
@@ -255,7 +255,7 @@
       "why": "memory is thread-scoped; every write, read and list names its thread"
     }
   ],
-  "signature": "Q53yGyywgKyyHAaeVPHq9d726dGWv0aa0noodas48Wbn0CuGzo3be23J5PO44diTaQ/EIXoeYhRaE0NjBZscCQ==",
+  "signature": "dgBJvIgOl/BWU8mIUpIVqReJ3HavfGbe8Smmr4oFqdP53lMO48C0mvTm0XqLrpZ6WDibVqWopenCkf2aNdNzDQ==",
   "tags": [
     "memory",
     "thread",

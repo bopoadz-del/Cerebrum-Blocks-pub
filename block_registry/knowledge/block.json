@@ -15,9 +15,9 @@
   "description": "Ask questions across stored captures and swarm runs using RAG. The collection or project named beside the input is the only one read; without one the block's default collections are read. With a customer named only a project of his is read, never a collection. A project is searched by meaning and by words, a collection by words alone, and the answer says which",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "b5d9f5c1a40d0a09f26359be1ea70dabf3c228e5adc0edd7addc821e6e063b54",
+    "block.json": "92de4f5503600d69c6ec497001c42899ecc05d1b10d6a5d3091dfaa59008c286",
     "block.py": "d1dea88780e5c8a02184b6d4c55fa88fb63fed4d3656466bb76e31b66bc7192c",
-    "certificate.json": "c28ea2c6e16c12a2423b61f9a511d2d6fd99a585abef721548c080c057fd9ab5"
+    "certificate.json": "0ad4ae0b64d782f78a00944165822e7ffc6d2450156ad53ef2c94f758d63d209"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/knowledge:latest",
@@ -300,7 +300,7 @@
   "requires": [
     "vector_search"
   ],
-  "signature": "UIVbjp3SBuwCCIMAlyT9rcTUYyI97I7ca7RaewiiPtWEk24d9sbH8YJIzLhTjcPe8EzqqjHDH7ThS5Lmbjz0DQ==",
+  "signature": "lj1nhT0cnFIV3DQuT6/7YRfYTZObFMt2zaidmkKEfq6Xd+sGpBTU4kDULuRXcVO3kpUtH+QZh7boijkYqxaNCw==",
   "tags": [
     "knowledge",
     "rag",
