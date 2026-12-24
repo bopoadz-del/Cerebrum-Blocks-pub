@@ -18,8 +18,18 @@
     "block.json": "b1c4512178d589e4f72ab47d50f0c5b31ad9fa7df7d54283603d4fafed6207a8",
     "block.py": "01a6f879bd08394775483cf0b8eada26873542a4396c462bb590156f6b45a423"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/prediction_accuracy_tracker:latest",
+    "type": "docker"
+  },
   "id": "prediction_accuracy_tracker",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "description": "market | ticker | context",
       "name": "action",
@@ -39,6 +49,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -65,6 +76,23 @@
     "<private-repo>"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "market",
+        "ticker",
+        "context"
+      ],
+      "widget": "select"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {
