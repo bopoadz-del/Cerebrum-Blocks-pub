@@ -161,53 +161,6 @@ def test_memory_thread_the_thread_said_beside_holds():
     assert run("memory_thread", {}, action="list", thread_id="A")["data"]["count"] == 1
 
 
-# ---- money ----------------------------------------------------------------------------------------------------------
-
-
-def row(currency_field, currency, amount="100", **more):
-    return {"entity_id": "E", "account_id": "4000", "period": "2026-01", currency_field: currency, "amount": amount, **more}
-
-
-def test_finance_reconciliation_two_currencies_never_match_and_are_never_added():
-    apart = run("finance_reconciliation", {"left_records": [row("currency_code", "AED")], "right_records": [row("currency_code", "USD")]})
-    assert apart["reconciliation_status"] == "exceptions" and apart["control_totals"]["left_total"] is None
-    assert {t["currency"]: t["left_total"] for t in apart["control_totals"]["by_currency"]} == {"AED": "100.0000", "USD": "0.0000"}
-    assert "not added" in refused("finance_reconciliation", {"left_records": [row("currency", "AED"), row("currency", "USD")], "right_records": [], "group_by": ["account_id"]})
-    assert run("finance_reconciliation", {"left_records": [row("currency_code", "aed")], "right_records": [row("currency", "AED")]})["reconciliation_status"] == "reconciled"
-
-
-def test_finance_reconciliation_the_products_tolerance_holds_and_no_amount_is_not_zero():
-    sides = {"left_records": [row("currency", "AED", "100")], "right_records": [row("currency", "AED", "900")]}
-    assert "tolerance" in refused("finance_reconciliation", {**sides, "tolerance": "1000"}, tolerance="0.01")
-    assert run("finance_reconciliation", sides, tolerance="1000")["reconciliation_status"] == "reconciled"
-    assert "left_records[0] has no amount" in refused("finance_reconciliation", {"left_records": [row("currency", "AED", None)], "right_records": []})
-
-
-def wf(action, tenant="t1", **fields):
-    return run("finance_reconciliation_workflow", {"action": action, **fields}, tenant_id=tenant)
-
-
-def test_finance_reconciliation_workflow_a_run_is_there_for_its_own_tenant():
-    first = wf("create_run", run_type="actuals_vs_budget", source_period="2026-01")["run"]["id"]
-    assert wf("create_run", tenant="t2", run_type="actuals_vs_budget", source_period="2026-01")["run"]["id"] != first
-    assert wf("get_run", run_id=first)["run"]["status"] == "pending"
-    for action in ("get_run", "process_run", "list_exceptions"):
-        assert "not found" in refused("finance_reconciliation_workflow", {"action": action, "run_id": first}, tenant_id="t2")
-    assert "tenant_id" in refused("finance_reconciliation_workflow", {"action": "list_runs"})
-
-
-def test_finance_reconciliation_workflow_keeps_currencies_apart_and_leaves_no_record_out():
-    def rec(currency, amount):
-        return {"account_id": "4000", "period": "2026-01", "currency_code": currency, "amount": amount}
-
-    run_id = wf("create_run", run_type="actuals_vs_budget", source_period="2026-01")["run"]["id"]
-    assert "actuals[1]" in refused("finance_reconciliation_workflow", {"action": "process_run", "run_id": run_id, "actuals": [rec("AED", "1"), rec("AED", "n/a")], "plans": []}, tenant_id="t1")
-    done = wf("process_run", run_id=run_id, actuals=[rec("AED", "150"), rec("USD", "150")], plans=[rec("AED", "100"), rec("USD", "100")])
-    assert [t["source_actuals_total"] for t in done["run"]["totals_by_currency"]] == ["150", "150"]
-    assert sorted(e["currency_code"] for e in done["exceptions"]) == ["AED", "USD"]
-    assert "no actuals/plans" in refused("finance_reconciliation_workflow", {"action": "process_run", "run_id": wf("create_run", run_type="actuals_vs_budget", source_period="2")["run"]["id"]}, tenant_id="t1")
-
-
 def test_vendor_catalog_is_kept_and_the_products_operation_and_the_currency_hold():
     vendor = {"vendor_id": "v1", "name": "V", "categories": ["food"]}
     assert "operation" in refused("vendor_catalog", {**vendor, "operation": "register_vendor"}, operation="status")

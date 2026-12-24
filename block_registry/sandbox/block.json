@@ -31,7 +31,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "4e2c489bedd140e421e5711ea735f5948d04fbefed4ad75e7cb73bf65cbeb2d0",
     "block.py": "a9242fc174eb2f177d836019405304fd3b16906d850eca4bdbf6079c2da0a9fe",
-    "certificate.json": "57b48ed66af46d02aeb532f2b603bd3a33c70e3ca4ed55074da842f71472bf38"
+    "certificate.json": "d4ed72017d266a6977eecd8ebee1a0009b9383b83430444ecd780d7c9efa29bf"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/sandbox:latest",
@@ -133,7 +133,7 @@
     "memory",
     "config"
   ],
-  "signature": "uk3YKchnxfcrQPU+7tUMe9A/h4f2OO8G/Md5bINBUPVhG+WVLVnt5dSHyprja30gFQfj9qzwzFHrmDQcS/Z/Bw==",
+  "signature": "IiJFet6szi4DKYHKq8EYSxTDLIeLxB8N6tO/T1Pqf5NeI0o0bbd5+ALyNTEOldzWt8qzmdW8viMrdtswudfqAg==",
   "tags": [
     "security",
     "isolation",

@@ -12,7 +12,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "5d1befa76defbebc025d1f8e06971c011b04ac104a67f01769afc381926516d7",
     "block.py": "f6d2faaa39f84003babae3705d465471c59855a733813ff73dd6df42d94bd476",
-    "certificate.json": "fee6f2f9b2edd14b2cb11e7a938be640d61965e81e7e06f1b33c2120e78bb1ec"
+    "certificate.json": "3cecc242821280e2702b5ac97ad72a1fcc24d455775c3cf63e69c911fc132289"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/evidence_or_refuse:latest",
@@ -61,7 +61,7 @@
     }
   ],
   "requires": [],
-  "signature": "RI6Cr0+8og2H2z2WIlwtIRZcc8KBsMFpiLM7lQ4ZrlEHhFakHnRclQrdsWv2obSkIC1QMJswOaaFmp6t/8fZDQ==",
+  "signature": "Y+ia6ef7G9bPHAeSLR1UodGM/UCaNOco+baZUDwEAcUQJufea/SNeErOy7ULn55Vzaz4TODO4fgw1nJ76CLiDg==",
   "tags": [
     "evidence",
     "grounding",

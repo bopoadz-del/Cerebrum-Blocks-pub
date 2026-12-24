@@ -18,7 +18,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e3d9e6bd956fa0b86fe14135e50f4ab3ac024ba234dc52a67b9ec99585855c81",
     "block.py": "54b89f6527312074e29a1c5504bd0a6cc437dabd7f78b437c38baf4896c4fd4e",
-    "certificate.json": "4b4fe3405e7443a6ace01739935816b3ea95fbdcc3ba0323677551bc5152260a"
+    "certificate.json": "b89f38e37d1497f342db503ae6d959214afecbe815512ad96305bf56761257cb"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/notification:latest",
@@ -278,7 +278,7 @@
     }
   ],
   "requires": [],
-  "signature": "G89WFR2jw9dgkgQiNzZNoOfEnzSpNzxZBmE3iIOHbCPj87nS3WsZj5db1nhVs/KdqF6w3CEcqeRaDdNfIDb6Dg==",
+  "signature": "WhF/sIwlygT1gbNdhGE4H56DBHlr9revGCYugCJlKZSgNZQQL7ZurA8piYozzrqg9rZ9dXJPiCskPmugNnefCw==",
   "tags": [
     "notification",
     "messaging",

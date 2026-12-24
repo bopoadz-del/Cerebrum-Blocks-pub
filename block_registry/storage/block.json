@@ -6,7 +6,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "cbaa6e3611c4bbe0135a8f7eb0bc6d652706b6058dc00cbf49ff0fce7dfa4bc1",
     "block.py": "c1c629e04d0806e0b80fa7e4d586b7c52a67c24776b14d89e2935bfe98559e56",
-    "certificate.json": "7323d122f1de9c4c1c2d751af97b772948719390ca2aced7aaddcaf35ea90763"
+    "certificate.json": "808588c26653f693a1f0224fbee7f561597120c6745ab91eb9f8e23ba737bb02"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/storage:latest",
@@ -102,7 +102,7 @@
   "requires": [
     "config"
   ],
-  "signature": "nvolVPjjg7r5nDdKHpVY7MrFd1EJzNXVCIpQWAsHojPqA6Utw4OankkUBaL5E9IaOxp67r6DfKWJiTuMFPZsDA==",
+  "signature": "StvevIiNQqcBgyLkS8iadXP4p/nXmQiPzAOX8Spnnk9hHDaAvy5XjeDeo0uv17WMcH0wTKpZNNDRrCw9F71NBg==",
   "tags": [
     "storage",
     "files",

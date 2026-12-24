@@ -1,0 +1,386 @@
+{
+  "acceptance": [
+    {
+      "check": "codes with a missing parent, a loop or a code twice are not saved",
+      "id": "no_tree_is_not_saved",
+      "status": "refused"
+    },
+    {
+      "check": "a version is not approved by who proposed it",
+      "id": "not_by_the_proposer",
+      "status": "refused"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "description": "Checks any tree of codes (accounts, cost codes, a work breakdown) and gives each finding as a named fact without a grade: a code that stands twice, a parent that is missing or inactive, a loop; in the mapping from old codes to new ones an unknown or inactive code, days that overlap, leave a gap or end before they begin, an approval by nobody or by its proposer, an old code left without a mapping. Tells which of the listed reports use a changed code, themselves or through a code above it, and which new code an old one maps to on a day. Keeps versions of a tree per customer in a file under DATA_DIR (in memory only without one): proposed by one person, approved or rejected by another, one active. Who acts is as the call says it: the program names them beside the input, from its own sign-in.",
+  "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "8971ba38aedc22b461f8cca9318102e02e4bfce0478702783a6f868a77c4fa22",
+    "block.py": "ed4baa0ec220249ddeb5508685ead37b5f8b286f0b214c7898a584fa6444be1c",
+    "certificate.json": "b8abcb1779da56e9344204ea71c5456678d278b87e4837e9b5516ac5cb26ad61"
+  },
+  "execution": {
+    "entrypoint": "block.py",
+    "image": "ghcr.io/cerebrum-blocks/code_tree_check:latest",
+    "type": "python"
+  },
+  "id": "code_tree_check",
+  "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The customer whose trees these are; the program says it beside the input",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "A saved tree; its active version stands for before where none is given",
+      "name": "tree_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Which version of the saved tree; the active one when none is said",
+      "name": "version",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The tree: rows of code, parent, name, active, type, normal_side (debit or credit), note, and more (an object with anything else)",
+      "name": "codes",
+      "required": false,
+      "required_for": [
+        "check",
+        "propose"
+      ],
+      "type": "array"
+    },
+    {
+      "actions": [
+        "check",
+        "where_used"
+      ],
+      "description": "The tree as it was, in the same rows",
+      "name": "before",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "check",
+        "resolve",
+        "propose"
+      ],
+      "description": "From old to new: rows of from, to, valid_from, valid_to (both days included), source_system, status (proposed, approved, rejected), proposed_by, approved_by, note",
+      "name": "mappings",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "check"
+      ],
+      "description": "The first day an old code needs a mapping, YYYY-MM-DD",
+      "name": "needed_from",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "check"
+      ],
+      "description": "The last day an old code needs a mapping",
+      "name": "needed_to",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "where_used"
+      ],
+      "description": "The changed codes; when none is said, what differs between before and codes",
+      "name": "changed",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Rows of report (its name) and codes (the codes it uses)",
+      "name": "reports",
+      "required": false,
+      "required_for": [
+        "where_used"
+      ],
+      "type": "array"
+    },
+    {
+      "description": "The old code",
+      "name": "code",
+      "required": false,
+      "required_for": [
+        "resolve"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The day, YYYY-MM-DD",
+      "name": "on",
+      "required": false,
+      "required_for": [
+        "resolve"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "resolve"
+      ],
+      "description": "Where the old code comes from",
+      "name": "source_system",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "propose"
+      ],
+      "description": "What the version is called",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Who proposes the version",
+      "name": "proposed_by",
+      "required": false,
+      "required_for": [
+        "propose"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Who approves it; not its proposer",
+      "name": "approved_by",
+      "required": false,
+      "required_for": [
+        "approve"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Who rejects it",
+      "name": "rejected_by",
+      "required": false,
+      "required_for": [
+        "reject"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Why it is rejected",
+      "name": "reason",
+      "required": false,
+      "required_for": [
+        "reject"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "propose",
+        "approve"
+      ],
+      "description": "Kept with the version",
+      "name": "note",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What the block does; one of: check, where_used, resolve, propose, approve, reject, get, list",
+      "name": "action",
+      "options": [
+        "check",
+        "where_used",
+        "resolve",
+        "propose",
+        "approve",
+        "reject",
+        "get",
+        "list"
+      ],
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "layer": 3,
+  "name": "Code Tree Check",
+  "never": [],
+  "outputs": [
+    {
+      "description": "What was done or found, with status; an error says why",
+      "name": "result",
+      "required": true,
+      "type": "json"
+    }
+  ],
+  "permissions": {
+    "blocks": [],
+    "filesystem": true,
+    "imports": [],
+    "network": false
+  },
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
+    }
+  ],
+  "requires": [],
+  "signature": "n0wg/A0Jqd9pga/8S3Gteccn6ROcrvzNEmS2kjzvkmBvwuWvL0ZHxFhdTpqcjWRlSr49rQhmtFPOHLc3QekHBA==",
+  "tags": [
+    "finance",
+    "chart_of_accounts",
+    "cost_codes",
+    "wbs",
+    "master_data",
+    "approval"
+  ],
+  "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Tree Id",
+      "name": "tree_id",
+      "widget": "text"
+    },
+    {
+      "label": "Version",
+      "name": "version",
+      "widget": "number"
+    },
+    {
+      "label": "Codes",
+      "name": "codes",
+      "widget": "json"
+    },
+    {
+      "label": "Before",
+      "name": "before",
+      "widget": "json"
+    },
+    {
+      "label": "Mappings",
+      "name": "mappings",
+      "widget": "json"
+    },
+    {
+      "label": "Needed From",
+      "name": "needed_from",
+      "widget": "text"
+    },
+    {
+      "label": "Needed To",
+      "name": "needed_to",
+      "widget": "text"
+    },
+    {
+      "label": "Changed",
+      "name": "changed",
+      "widget": "json"
+    },
+    {
+      "label": "Reports",
+      "name": "reports",
+      "widget": "json"
+    },
+    {
+      "label": "Code",
+      "name": "code",
+      "widget": "text"
+    },
+    {
+      "label": "On",
+      "name": "on",
+      "widget": "text"
+    },
+    {
+      "label": "Source System",
+      "name": "source_system",
+      "widget": "text"
+    },
+    {
+      "label": "Name",
+      "name": "name",
+      "widget": "text"
+    },
+    {
+      "label": "Proposed By",
+      "name": "proposed_by",
+      "widget": "text"
+    },
+    {
+      "label": "Approved By",
+      "name": "approved_by",
+      "widget": "text"
+    },
+    {
+      "label": "Rejected By",
+      "name": "rejected_by",
+      "widget": "text"
+    },
+    {
+      "label": "Reason",
+      "name": "reason",
+      "widget": "text"
+    },
+    {
+      "label": "Note",
+      "name": "note",
+      "widget": "text"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "check",
+        "where_used",
+        "resolve",
+        "propose",
+        "approve",
+        "reject",
+        "get",
+        "list"
+      ],
+      "widget": "select"
+    }
+  ],
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
+    }
+  ]
+}

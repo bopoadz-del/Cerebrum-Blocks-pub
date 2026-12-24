@@ -312,6 +312,51 @@ def test_approval_missing_is_approval_required():
     assert out.approval["minimum_approvals"] == 1
 
 
+def test_two_named_approvers_are_both_needed():
+    """One of the two is not enough, and the same approver twice is one."""
+    engine = ApprovalMatrixEngine(
+        [
+            ApprovalPolicySpec(
+                action="plant.take_out_of_service",
+                version="1.0.0",
+                risk_tier="high",
+                requester_roles=["project_team"],
+                approver_roles=["plant_manager", "approving_authority"],
+                minimum_approvals=2,
+                self_approval="prohibited",
+                payload_binding="required",
+                expiry_seconds=300,
+                replay_prevention="required",
+            )
+        ]
+    )
+    payload = {"plant_id": "P-1"}
+
+    def token(who, role):
+        return {
+            "token": engine.issue(
+                "plant.take_out_of_service",
+                approver={"id": who, "role": role, "requester_id": "u-1"},
+                payload=payload,
+            ),
+            "requester_id": "u-1",
+        }
+
+    def check(approvals):
+        return engine.check(
+            "plant.take_out_of_service",
+            requester={"id": "u-1", "role": "project_team"},
+            payload=payload,
+            approvals=approvals,
+        )
+
+    alone = check([token("pm-1", "plant_manager"), token("pm-1", "plant_manager")])
+    assert alone.status is ReasoningStatus.APPROVAL_REQUIRED
+    assert alone.approval["valid_approvals"] == 1
+    both = check([token("pm-1", "plant_manager"), token("aa-1", "approving_authority")])
+    assert both.status is ReasoningStatus.SUCCESS
+
+
 def test_self_approval_is_refused_at_issue():
     engine = _approval_engine()
     with pytest.raises(Exception, match="self-approval prohibited"):

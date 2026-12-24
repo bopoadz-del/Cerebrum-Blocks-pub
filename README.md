@@ -38,7 +38,7 @@ products, clients, and domain kits.
 | **Retrieval** | vector_search, knowledge |
 | **Formulas** | formula_executor, formula_executor_v2, construction_advisor (cited construction KB) |
 | **Documents** | pdf, ocr, spec_analyzer, bim_extractor |
-| **Domain analysis** | construction_v2, aviation_v2, finance_v2, medical_v2, … (domain verticals) |
+| **Domain analysis** | construction_v2, aviation_v2, medical_v2, … (domain verticals) |
 | **Workbench** | workbench (bounded coding-agent CLI editing with diff + safety gates) |
 
 ## Unregistered material (COLLECTOR rung 2 — by design)

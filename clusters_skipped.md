@@ -7,27 +7,22 @@ block_registry/; this file records the candidates judged not portable.
 ## insurance cluster (6 of 6 skipped — already registered in the Store)
 
 All six insurance-cluster candidates are the Store's own blocks; the survey's
-own recommendation for each is `None` and each is already present and signed
-in `block_registry/` (verified with Test-Path before porting). There is no
+own recommendation for each is `None` and each was already present and signed
+in `block_registry/` (verified with Test-Path before porting); `insurance` has
+since been deleted. There is no
 donor code to clone — cloning them would mean copying the Store onto itself.
 
-- `insurance` — already registered (`block_registry/insurance`). Thin routing
-  DomainContainer by design (survey: "Recommendation None").
+- `insurance` — an empty wrapper of `insurance_v2`; deleted on 2026-12-24.
 - `insurance_v2` — already registered (`block_registry/insurance_v2`). The
   survey verified it as real; byte-identical to <private-repo>' vendored copy.
 - `agency_hierarchy` — already registered (`block_registry/agency_hierarchy`).
-- `bordereaux_ingest` — already registered (`block_registry/bordereaux_ingest`).
-  Honest simulated-feed parser; no live-carrier donor exists anywhere.
+- The reader of insurers' premium lists — was registered then; taken out on 2026-12-24.
 - `incentive_targeting` — already registered (`block_registry/incentive_targeting`).
 - `distribution_analytics` — already registered (`block_registry/distribution_analytics`).
 
 ## finance cluster (1 of 3 skipped — already ported in an earlier wave)
 
-- `finance_planning` — already ported on the base branch in wave-2 batch 7
-  (commit 13421c8a, `wave-2 batch 7 (clone): finance_planning ported from
-  <private-repo> planning/service.py (immutable locked budgets,
-  approval-gated lock, allocation remainder routing)`).
-  `block_registry/finance_planning` exists and is signed. Not re-cloned.
+- The budget block — was ported in an earlier wave; since 2026-12-24 `budget_control` stands in its place.
 
 Note: the third finance candidate ("approval-gated governance workflow") was
 split across two existing/ported blocks: `governance_gate` (wave-2 batch 1
@@ -75,7 +70,7 @@ in this package as `model_governance`.
 | pint_validation | The_Fork app/blocks/validation_pipeline.py + config/empirical_ranges.json | real |
 | microsoft_365 | Cerebrum backend/app/integrations/microsoft_365.py | real |
 | model_governance | <private-repo> backend/app/governance/service.py | real |
-| finance_reconciliation_workflow | <private-repo> backend/app/reconciliation/service.py | real |
+| money_compare (in place of the first port) | <private-repo> backend/app/reconciliation/service.py | real |
 | mep_zoning | <private-repo> app/agents/zoning.py (+ vendored kit ifc_loader.py zone_key) | real |
 | mep_review_ledger | <private-repo> app/review.py + review_package.py + monitors/base.py | real |
 | piping_digital_thread | <private-repo> src/<private-repo>/ (package core + exporters) | real |

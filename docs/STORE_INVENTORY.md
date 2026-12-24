@@ -37,6 +37,9 @@ They replace the declarative reasoning kits of 2026-09-24 (`<field>_kit`, their 
 and the shared engine), which were taken out on 2026-12-24 so that no field stands twice, once
 as code and once as teaching. The aviation kits for bookings, revenue, loyalty, cargo and
 passenger service were one wrapper five times over; only the cargo one stays.
+The domain pack `data_centre_construction` went the same day: every rule, table and formula of it
+stands in `teaching_datacentre`. So did the block `insurance`, an empty wrapper of `insurance_v2`: the
+insurance kit has no container, and its blocks are used by their own names.
 
 Whether a pack was tested and graded is its own `certificate.json`'s to say.
 
@@ -68,14 +71,14 @@ Whether a pack was tested and graded is its own `certificate.json`'s to say.
 | Vertical | Kit | Domain blocks (beyond the generic core) |
 |---|---|---|
 | hotels | hotel_management | hotel_v2 |
-| insurance | insurance | insurance_v2, agency_hierarchy, producer_record, agency_commission_engine, channel_router, attrition_scorer, incentive_targeting, hkia_gn16_rules, bordereaux_ingest, distribution_analytics |
+| insurance | insurance | insurance_v2, agency_hierarchy, producer_record, agency_commission_engine, channel_router, attrition_scorer, incentive_targeting, hkia_gn16_rules, distribution_analytics |
 | construction | construction | construction_v2, boq_processor, spec_analyzer, sympy_reasoning, drawing_qto, primavera_parser, smart_orchestrator, jetson_gateway, bim_extractor, bim, learning_engine, recommendation_template, project_reasoner |
-| finance | finance, finance_ops | finance_v2, finance_canonical_model, finance_import, finance_data_quality, finance_reconciliation, finance_coa_governance, finance_saas_metrics |
+| finance | none | money_records, money_compare, budget_control, code_tree_check |
 | retail | retail | retail_v2 |
 | real estate | real_estate | estate_registry, estate_maintenance, evidence_verifier, readiness_engine, portfolio_rollup (real since `main` `9b8d781f`) |
 | legal | legal | legal_v2, legal_knowledge (compliance flags, risk keywords, custom rules) |
 | mep coordination | mep_coordination | geometry_engine, clearance_rules, clash_triage, clash_resolver, bcf_export, version_diff, model_clone (registered 2026-09-19; signing parked) |
-| marketplaces | marketplace_ops (domain pack) | transaction_state_machine, payment_escrow, task_listing, offer_bidding, review_reputation, task_messaging, dispatch_matching, geolocation_tracking, pricing_surge, dispute_resolution, insurance_compliance, loyalty_referrals, vendor_catalog (certified; signing parked; pack domain-approved 2026-09-23) |
+| marketplaces | marketplace_ops (domain pack) | transaction_state_machine, payment_escrow, task_listing, offer_bidding, review_reputation, task_messaging, dispatch_matching, geolocation_tracking, pricing_surge, dispute_resolution, cover_check, loyalty_referrals, vendor_catalog (certified; signing parked; pack domain-approved 2026-09-23) |
 
 Legal is declared with the honest note: the knowledge layer is
 rules-based (compliance flags / risk keywords / custom rules), not an
@@ -104,10 +107,10 @@ agriculture, automotive, aviation, education, hr, manufacturing,
 oil_gas, supply_chain. Their kits exist in the Store; depth is not
 guaranteed until each is declared ready.
 
-## Full kit list (21)
+## Full kit list (19)
 
 _template (empty) · agriculture · automotive · aviation · construction ·
-education · finance · finance_ops · hotel_management · hr · insurance ·
+education · hotel_management · hr · insurance ·
 legal · manufacturing · medical · mep_coordination (geometry_engine,
 clearance_rules, clash_triage, clash_resolver, bcf_export, version_diff,
 model_clone) · oil_gas · pharma · real_estate · retail · supply_chain ·
@@ -118,14 +121,14 @@ vector_store, hybrid_retrieval, llm_provider, grounded_answer, xlsx_export,
 pdf_export, json_audit_export, health, monitoring, structured_outcomes,
 billing_entitlement, notification_mailer, approval_action, block_runner)
 
-19 domain kits + `universal_kernel` + `_template`. The previously listed
+17 domain kits + `universal_kernel` + `_template`. The previously listed
 `universal_business` kit does not exist in `block_store/kits/` and is
 removed from this inventory.
 
 ## Registry blocks (198) — categories
 
-- **Registered `*_v2` domain blocks (20)**: agriculture_v2, automotive_v2,
-  aviation_v2, construction_v2, education_v2, finance_v2,
+- **Registered `*_v2` domain blocks (19)**: agriculture_v2, automotive_v2,
+  aviation_v2, construction_v2, education_v2,
   formula_executor_v2, hotel_v2, hr_v2, insurance_v2, legal_v2,
   manufacturing_v2, medical_v2, ocr_v2, oil_gas_v2, pdf_v2, pharma_v2,
   real_estate_v2, retail_v2, supply_chain_v2 — every vertical v2 now
@@ -143,7 +146,7 @@ removed from this inventory.
 - **Governance & security** (universal_kernel): identity,
   authorization_policy, scope_guard, rate_limit_guard, audit_evidence
   (SHA-256 chain — REAL), provenance_verification (digest/root-hash — REAL).
-- **Capture/parsing**: drawing_qto, bim_extractor, bordereaux_ingest,
+- **Capture/parsing**: drawing_qto, bim_extractor,
   primavera_parser, spec_analyzer, ocr(_v2), pdf(_v2), image,
   video_metadata_ingest, hkia_gn16_rules.
 - **Estate (real)**: estate_registry, estate_maintenance,
@@ -154,8 +157,9 @@ removed from this inventory.
 - **Specialist**: jetson_gateway, sympy_reasoning, learning_engine,
   recommendation_template, project_reasoner, attrition_scorer,
   incentive_targeting, distribution_analytics, agency_commission_engine,
-  producer_record, channel_router, finance_canonical_model and the
-  finance_ops quality set, mep_coordination clash stack.
+  producer_record, channel_router, mep_coordination clash stack.
+- **Money**: money_records (rows of money kept and traced to their source),
+  money_compare (two sets compared, differences open until a person closes them).
 
 ## Known defects (tracked, not hidden)
 

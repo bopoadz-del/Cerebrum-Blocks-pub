@@ -6,7 +6,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "0ea5ac97cd28bd2aa057e4b1fe29e159529863ea66467dcb301f4fd40e7427f7",
     "block.py": "9d6423edfc64da54155092e4bacc995ec4bcdd2c1608304f1d00d3aac790f0ab",
-    "certificate.json": "e1c49dd6aac598769bdb230beb0c59be44253dba254247bea5c44fbc84ab23f5"
+    "certificate.json": "03a6a037d8accf000f5a4a01403e7934cb1ce521a0200711c7398c93c4dee042"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/image:latest",
@@ -90,7 +90,7 @@
     }
   ],
   "requires": [],
-  "signature": "5cPqAtm0oynkKxJJc49ZgMeMh6s7MELTcrZM1IMTf5Q5/VzynXS+5E4bnrSS0unQHyyInVfbQysEfAnjuP4KAQ==",
+  "signature": "8lkp/agtTM1FyInC4YwQu0CGDL8BLf75X63iCKbz+9kjo4gnVbLvWZtNZMCqhKxzoZZV7x9ivdfNW504HxJHCA==",
   "tags": [
     "domain",
     "vision",

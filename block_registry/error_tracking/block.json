@@ -12,7 +12,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "9ea0c9d2b87f9696f360ba844e06787b53e60d0c031ae93e810fd43906064e55",
     "block.py": "b837d813ad93a58638525af586e836e4be1b170ca5a41f23961c3dd38f0e568b",
-    "certificate.json": "f7811cb2f5cb476042c31bb2a8128419801ed07b174283875f3126cfd21e9c4f"
+    "certificate.json": "3ad41a024800df1f82677b88fdccbb3868b1616d865e1e17e5314075ed0195f8"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/error_tracking:latest",
@@ -108,7 +108,7 @@
     "database",
     "notification"
   ],
-  "signature": "5D3YJzK9nPrEhbwFv1szwt85t96zKorCj7UPYWNMFbvbxNRy7a1ojgyW5evZlsl/6MzKmEdp/muVqXb3T1l0Dg==",
+  "signature": "5k6Kdjp+1aXTpuaE4AdOChtobkIQh7oxweMuMxRIyA78dFoTSYXFnzKoWrXyY8PMtixlNyxfLEJB+yqDAXmHBw==",
   "tags": [
     "observability",
     "debugging",

@@ -1,0 +1,51 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "c224682fe0d960df568fe8716e174daa610dd3c75002a38d4bea06e01250adac",
+  "files": [
+    "app/blocks/budget_control.py",
+    "app/core/asked.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/money_steps.py",
+    "app/core/one_call.py",
+    "app/core/product_says.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/budget_control/block.py"
+  ],
+  "graded_at": "2026-12-24T09:07:17Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "budget_control",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "One line repaired by the checker: how many places a split has when none is said (JPY none, KWD three).",
+    "A few lines repaired by the checker: the revision counts on over the versions, so a change based on an older reading is refused.",
+    "Who acts (by, approved_by) is taken as the call says it; the program must name them from its own sign-in, beside the input.",
+    "A named budget amount finer than its currency goes (100.5 JPY) is taken as said.",
+    "Currencies are never converted. Away from the Store there is no governance_gate, so a lock needs an approval record handed over beside the input.",
+    "A changed note or name is not listed among the changes."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "No PostgreSQL: the block keeps its records in an SQLite file and cannot use one.",
+      "Several callers were threads of one process, each with its own instance and connection; several processes at once were not tried by the checker.",
+      "The two repaired parts were rerun by the checker who repaired them; somebody else has not judged them."
+    ],
+    "passed": 77,
+    "ran": 77
+  },
+  "verdict": "pass_with_limits"
+}

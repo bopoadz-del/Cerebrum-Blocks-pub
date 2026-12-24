@@ -13,7 +13,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "9b6fbb4576f35a64505bb373cf904b9328c8492a4ddbbb50a4a785028510576c",
     "block.py": "f06ad42e2d9dc04a0de160c8faa54086eabdbcd21f6a2dc5a5cf1328528e032d",
-    "certificate.json": "911d6c3c8e4831eeeef43a837245ae19481c18d9e36391e9222506821fadc66a"
+    "certificate.json": "179a62c46dca153467fe1046f8edfbeeb40a841812615281309887981b5be448"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/team:latest",
@@ -149,7 +149,7 @@
     }
   ],
   "requires": [],
-  "signature": "WTOfDSY6QbFQQk1/Dw/mhHISotovJaoiqjI6SSIPb+jXRHF01Nv0FsK6K2RyIht3gKKFYqGG8idSU7ohV0Q2AA==",
+  "signature": "ygBRf5es2w32+W+dGnTtxseiYgkRHEKhBs3TfubSqTJe1IQmxznnv6/Y2zHT6s0AUp7cRafMXF28XX2eMT3dCg==",
   "tags": [
     "platform",
     "multi-tenant",

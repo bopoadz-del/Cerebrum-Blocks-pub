@@ -17,7 +17,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "97bc82a7fcdca51ab1c329c490114c44637a0e59a3deb33adde5dd4e187aeb30",
     "block.py": "01a6f879bd08394775483cf0b8eada26873542a4396c462bb590156f6b45a423",
-    "certificate.json": "b13589799d8424f64b08c85cdb4c646631fe3fb42511d992f490a4ba2895c1bf"
+    "certificate.json": "b6c106f0a60b219bfc52bca8e3dada3145456e710fcbcf66dde2fe170090b5f5"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/prediction_accuracy_tracker:latest",
@@ -68,7 +68,7 @@
     }
   ],
   "requires": [],
-  "signature": "RQoJ/7KkTUHhrAcqPioM3JY/ZDf3zDyjGM1/ZJr3BmW1d3Fxvd3cLxWC+dbYY4EqUE38hO68H6kF2Y9efBQOBA==",
+  "signature": "hy/bkICnTypsROCAcDphLMFx9Mtja5ThmVRsiBgRP3o2xWiMv2ydlkiqQ7iXnIzPihhRt+7C+sQrt7B70UCSCA==",
   "tags": [
     "finance",
     "analytics",

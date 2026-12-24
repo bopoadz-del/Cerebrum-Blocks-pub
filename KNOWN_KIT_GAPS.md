@@ -26,10 +26,8 @@ strength of their containers would be the same error as inventing a
 sequence: a confident claim standing in for the author's decision. The
 declaration is now available and the checker accepts it.
 
-Two kits are not bundles and need a real answer:
-`finance_ops` declares six finance blocks in `requires` and resolves them
-by name, and `construction` (18 blocks) has no container under
-`app/containers/` to read.
+One kit is not a bundle and needs a real answer: `construction` (18 blocks)
+has no container under `app/containers/` to read.
 
 Registered 2026-08-24.
 
@@ -38,8 +36,6 @@ Registered 2026-08-24.
 - aviation :: no_composition  6 blocks; flow unauthored
 - construction :: no_composition  18 blocks; largest kit, flow unauthored
 - education :: no_composition  6 blocks; flow unauthored
-- finance :: no_composition  6 blocks; flow unauthored
-- finance_ops :: no_composition  11 blocks; flow unauthored
 - hotel_management :: no_composition  6 blocks; flow unauthored
 - hr :: no_composition  6 blocks; flow unauthored
 - insurance :: no_composition  15 blocks; flow unauthored

@@ -12,7 +12,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "cb39f9572d163a8347c71a47ca7ee46f489524a0b07d8e10a96deaa6062485b8",
     "block.py": "8fcd5aab23db85e34e9beadcf65a0dfd5c8ff0d29fa79bc04aacdd8b0268a537",
-    "certificate.json": "901a8b35e4fe1910e6f5c72d0ab9f8e1bf12755e38ca069161d8439d01ca07df"
+    "certificate.json": "c00c5d7c7d102d845041fb9899a32ec2f9a2b62afedc02e03b9c07617f91058b"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/pdf:latest",
@@ -144,7 +144,7 @@
     }
   ],
   "requires": [],
-  "signature": "4EBIBHtQGkOv/OvSKdeIeKTpriWrp4QWCOjABAXTHvNgX+CVt/yA6DUi/3A3ir9Io6WyF2j8vOnutot6vQjVAA==",
+  "signature": "Q2sdeERCLDxlnjJ7tnagdXyL1/eT+T/U28OweSaUKb3p4ioUqQ6AUu2S4xrvTs97bG+UOJTC0OclQQ9IRfKjAA==",
   "tags": [
     "domain",
     "documents",

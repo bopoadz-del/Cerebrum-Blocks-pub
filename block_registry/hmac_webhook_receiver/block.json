@@ -37,7 +37,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "846de06eb96ae7468ac42c6ea900e60b43d3ad383a862e42c0d8da525ceaa3a2",
     "block.py": "c0154a4d67f4bd38c5342fa868ef75a5b82a05f9b39be1636c776e83c4daaa0c",
-    "certificate.json": "c4b60bbc0ad693a3ba5d43ca9e5a72d4ebdab9bbac536fba2444c986151192c2"
+    "certificate.json": "75ddd15627cc9e6c41e35529356ac5e7799e89c7153f5592e940553b71706c56"
   },
   "id": "hmac_webhook_receiver",
   "inputs": [
@@ -121,7 +121,7 @@
     }
   ],
   "requires": [],
-  "signature": "qDumqL330G1LOelAGYy6DoDqXlELX4Klxc7Lppjm2+GuwdWFkUfN9hsx6Rp8gGIL6rofSCDtP7ub4TLwt5JmDg==",
+  "signature": "Lu1LOsVjneSZ+cUbBqlisMadyWQdcUZYrE3Ebx8Qp+ksLQhNjy5WgMfTd3d9e3WLh2ZM+9DRLHd2UVW1dfIIAg==",
   "tags": [
     "webhook",
     "security",

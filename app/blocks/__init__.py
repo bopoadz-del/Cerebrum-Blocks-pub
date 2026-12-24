@@ -121,7 +121,6 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "bcf_export": ("app.blocks.bcf_export", "BcfExportBlock"),
     "version_diff": ("app.blocks.version_diff", "VersionDiffBlock"),
     "model_clone": ("app.blocks.model_clone", "ModelCloneBlock"),
-    "finance_reconciliation_workflow": ("app.blocks.finance_reconciliation_workflow", "FinanceReconciliationWorkflowBlock"),
     "mep_review_ledger": ("app.blocks.mep_review_ledger", "MepReviewLedgerBlock"),
     "mep_zoning": ("app.blocks.mep_zoning", "MepZoningBlock"),
     "microsoft_365": ("app.blocks.microsoft_365", "Microsoft365Block"),
@@ -159,7 +158,7 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "answer_quality_scorer": ("app.blocks.answer_quality_scorer", "AnswerQualityScorerBlock"),
     "hat_framework": ("app.blocks.hat_framework", "HatFrameworkBlock"),
     "verified_outcome_learning": ("app.blocks.verified_outcome_learning", "VerifiedOutcomeLearningBlock"),
-    "finance_planning": ("app.blocks.finance_planning", "FinancePlanningBlock"),
+    "budget_control": ("app.blocks.budget_control", "BudgetControlBlock"),
     "scim_provisioning": ("app.blocks.scim_provisioning", "ScimProvisioningBlock"),
     "sso_saml": ("app.blocks.sso_saml", "SsoSamlBlock"),
     "evidence_or_refuse": ("app.blocks.evidence_or_refuse", "EvidenceOrRefuseBlock"),
@@ -175,6 +174,8 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "transaction_state_machine": ("app.blocks.transaction_state_machine", "TransactionStateMachineBlock"),
     "payment_escrow": ("app.blocks.payment_escrow", "PaymentEscrowBlock"),
     "task_listing": ("app.blocks.task_listing", "TaskListingBlock"),
+    "money_compare": ("app.blocks.money_compare", "MoneyCompareBlock"),
+    "money_records": ("app.blocks.money_records", "MoneyRecordsBlock"),
     "offer_bidding": ("app.blocks.offer_bidding", "OfferBiddingBlock"),
     "review_reputation": ("app.blocks.review_reputation", "ReviewReputationBlock"),
     "task_messaging": ("app.blocks.task_messaging", "TaskMessagingBlock"),
@@ -186,7 +187,7 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "geolocation_tracking": ("app.blocks.geolocation_tracking", "GeolocationTrackingBlock"),
     "pricing_surge": ("app.blocks.pricing_surge", "PricingSurgeBlock"),
     "dispute_resolution": ("app.blocks.dispute_resolution", "DisputeResolutionBlock"),
-    "insurance_compliance": ("app.blocks.insurance_compliance", "InsuranceComplianceBlock"),
+    "cover_check": ("app.blocks.cover_check", "CoverCheckBlock"),
     "loyalty_referrals": ("app.blocks.loyalty_referrals", "LoyaltyReferralsBlock"),
     "vendor_catalog": ("app.blocks.vendor_catalog", "VendorCatalogBlock"),
     # ---- advertised in block_registry but previously unreachable -------------
@@ -205,19 +206,12 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     #
     # Module and class are taken from control_delete_gate.json where the block
     # is certified -- an authoritative mapping the control-delete already
-    # exercises -- not from guesswork. All sixteen import (finance_v2 only under
-    # an environment with sympy installed, which CI has).
+    # exercises -- not from guesswork.
     "agency_commission_engine": ("app.blocks.agency_commission_engine", "AgencyCommissionEngineBlock"),
     "agency_hierarchy": ("app.blocks.agency_hierarchy", "AgencyHierarchyBlock"),
     "attrition_scorer": ("app.blocks.attrition_scorer", "AttritionScorerBlock"),
     "channel_router": ("app.blocks.channel_router", "ChannelRouterBlock"),
-    "finance_canonical_model": ("app.blocks.finance_canonical_model", "FinanceCanonicalModelBlock"),
-    "finance_coa_governance": ("app.blocks.finance_coa_governance", "FinanceCoAGovernanceBlock"),
-    "finance_data_quality": ("app.blocks.finance_data_quality", "FinanceDataQualityBlock"),
-    "finance_import": ("app.blocks.finance_import", "FinanceImportBlock"),
-    "finance_reconciliation": ("app.blocks.finance_reconciliation", "FinanceReconciliationBlock"),
-    "finance_saas_metrics": ("app.blocks.finance_saas_metrics", "FinanceSaaSMetricsBlock"),
-    "finance_v2": ("app.blocks.finance_v2", "FinanceBlockV2"),
+    "code_tree_check": ("app.blocks.code_tree_check", "CodeTreeCheckBlock"),
     "hkia_gn16_rules": ("app.blocks.hkia_gn16_rules", "HKIAGN16RulesBlock"),
     "incentive_targeting": ("app.blocks.incentive_targeting", "IncentiveTargetingBlock"),
     "legal_v2": ("app.blocks.legal_v2", "LegalBlockV2"),
@@ -530,7 +524,7 @@ def _resolve_module_block(name: str):
     if not name.isidentifier():
         return None
     # A domain container (app/containers/<name>) is a block too: the registry
-    # publishes construction and insurance, and their per-block image runs
+    # publishes construction, and its per-block image runs
     # the same adapter.
     for package in ("app.blocks", "app.containers"):
         module_name = f"{package}.{name}"

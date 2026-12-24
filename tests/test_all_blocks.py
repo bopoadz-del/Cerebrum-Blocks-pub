@@ -361,26 +361,6 @@ async def test_legal_container():
         log_test("legal", "process_contract", False, str(e))
 
 @pytest.mark.asyncio
-async def test_finance_container():
-    """Test Finance Container"""
-    print("\n💰 Testing Finance Container...")
-    start = time.time()
-    
-    try:
-        from app.containers.finance import FinanceContainer
-        container = FinanceContainer()
-        
-        result = await container.process({}, {"action": "process_trades"})
-        
-        if result.get("status") == "success":
-            log_test("finance", "process_trades", True, duration_ms=(time.time()-start)*1000)
-        else:
-            log_test("finance", "process_trades", False, result.get("error"))
-            
-    except Exception as e:
-        log_test("finance", "process_trades", False, str(e))
-
-@pytest.mark.asyncio
 async def test_security_container():
     """Test Security Container"""
     print("\n🔐 Testing Security Container...")
@@ -523,7 +503,6 @@ async def run_all_tests():
     await test_construction_container()
     await test_medical_container()
     await test_legal_container()
-    await test_finance_container()
     await test_security_container()
     await test_ai_core_container()
     await test_store_container()

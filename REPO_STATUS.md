@@ -11,7 +11,7 @@
 ## Summary
 
 Recent merges brought in:
-- **FinanceOps foundation blocks** (PR #41): 7 new finance transformation blocks plus container and kit bundle.
+- **Money blocks**: `money_records` and `money_compare`, in place of the finance blocks of PR #41, their container and their kits.
 - **Generic action-contract runtime** (PR #40): domain-neutral action discovery, registry, and execution engine under `app/blocks/core/action_contract/`.
 - **Store registry update** (PR #42): registered `action_contract` in `block_registry/`.
 
@@ -33,17 +33,12 @@ Earlier hygiene pass moved root-level scripts/tests into `scripts/`, `tests/`, a
 | Block | Purpose | Source | Tier |
 |-------|---------|--------|------|
 | `universal_kernel` | Product-neutral 24-capability kernel kit (trust, intelligence, operations, frontier) | Mixed (Fork + Factory + new) | **premium** |
-| `finance_canonical_model` | Canonical chart-of-accounts and financial data model | FinanceOps kit |
-| `finance_coa_governance` | COA governance rules and validation | FinanceOps kit |
-| `finance_data_quality` | Financial data quality checks | FinanceOps kit |
-| `finance_import` | General ledger and sub-ledger import transforms | FinanceOps kit |
-| `finance_reconciliation` | Account reconciliation engine | FinanceOps kit |
-| `finance_saas_metrics` | SaaS / subscription KPI calculations | FinanceOps kit |
-| `finance_v2` | Composite FinanceOps reasoning block | FinanceOps kit |
+| `money_records` | Rows of money kept as records, each traced to its batch and row; checks that name the rows | Ported |
+| `money_compare` | Two sets of money compared by the caller's group fields; differences open until a person closes them | Ported |
+| `code_tree_check` | Facts about a tree of codes and its mapping; approved versions | FinanceOps kit |
 | `agency_commission_engine` | Commission calculation and chargebacks | <private-repo> kit |
 | `agency_hierarchy` | Agency/producer hierarchy management | <private-repo> kit |
 | `attrition_scorer` | Churn / attrition scoring | <private-repo> kit |
-| `bordereaux_ingest` | Insurance statement feed ingest | <private-repo> kit |
 | `channel_router` | Explainable case channel routing | <private-repo> kit |
 | `distribution_analytics` | Distribution performance analytics | <private-repo> kit |
 | `hkia_gn16_rules` | HK insurance regulatory rule evaluation | <private-repo> kit |
@@ -114,4 +109,4 @@ optional-dependency collection errors (`test_vector_search.py`,
 - **Start:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - **MCP Server:** Mounted at `/mcp`
 
-> Retired from `block_registry/` 2026-09-26: `action_contract` (a library package, `app/blocks/core/action_contract/`, imported directly — it has no block class) and `finance_ops` (a container, `app/containers/finance_ops.py`). Both were manifest-only entries with no runtime the Factory could attach; the code is unchanged.
+> Retired from `block_registry/` 2026-09-26: `action_contract` (a library package, `app/blocks/core/action_contract/`, imported directly — it has no block class); a manifest-only entry with no runtime the Factory could attach; the code is unchanged.

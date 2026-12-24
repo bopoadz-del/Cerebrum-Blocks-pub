@@ -17,14 +17,11 @@ consumers:
 
   - product: FinanceOps
     repo: bopoadz-del/FinanceOps
-    kits:
-      - finance_ops
+    kits: []
     blocks:
       - shared_generics
       - pdf
-      - finance_v2
-      - finance_import
-    notes: "Finance platform assembled from store kits"
+    notes: "Carries its own copy of the finance blocks of July; here money_records and money_compare stand in their place"
 
   - product: <private-repo>
     repo: bopoadz-del/<private-repo>

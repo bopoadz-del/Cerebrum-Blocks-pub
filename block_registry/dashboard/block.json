@@ -13,7 +13,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "c7d10447ededde69af7a4f5252f60c432b5b2db8da9326e094db058159ef55b5",
     "block.py": "0ce849faca61cb5c9bb12fa1a3250f73ce0ccc19c53a2fe67f0e54ec27784349",
-    "certificate.json": "6697184993d5a0dfbe8b5c3452181ea1292877121107b83041b8abf547103792"
+    "certificate.json": "f031ed594cc7ed35c0fd30d6e08f7248465eabe3d9f87fc14adf87f3b9a5d336"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/dashboard:latest",
@@ -105,7 +105,7 @@
     "auth",
     "monitoring"
   ],
-  "signature": "cNPqfzNj9X4Nv8h6CGp6jUqVDS+gNOOoXZBiodN98GoWOvnRynODxlr4X5VYW/AVRdA8jkv84/yh3WA2e5kYDw==",
+  "signature": "0kEofPlm2t9YJDWBnp1p2b/8WqvNWOHflS1+b8ktg40zpaZ5WDHdvozJSADSSdrIW6KEtRAYNDsz9xTFfsMYCQ==",
   "tags": [
     "ui",
     "platform",

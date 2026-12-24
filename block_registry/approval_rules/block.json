@@ -27,7 +27,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "66f3ba142f4a1a5c50a38042f2f923ba54bc8404af90953c862bc62a3f169c72",
     "block.py": "7f1b77b7e3a9ac603cce08682ba53b191acbdd33f758949467769755d04a372e",
-    "certificate.json": "c9478e0d95453889a48f4a2b3ebe6b85e6cf0574ed28d882a8442486f3b5f8ed"
+    "certificate.json": "cd63e7fd446393c4679819fb93d6db750aff8d9da5a75d75ef9a97eb54f9645f"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/approval_rules:latest",
@@ -122,7 +122,7 @@
     }
   ],
   "requires": [],
-  "signature": "6EMpoKDre12E1ojnpS4ctAOmMXhAw0rGLtkTBTDEavtRhz/oj+QbnqZ/GYtj/LOHnL/39IKssyYox2J/e3maDg==",
+  "signature": "29dlg7KDgELEyNGDmUMDYphwRjy8yE86OiVxH4BIpZH91oqgqqTURC0kc+D61R17p4aJRS7LVnFSd4pV8R/jCA==",
   "tags": [
     "bim",
     "approval",

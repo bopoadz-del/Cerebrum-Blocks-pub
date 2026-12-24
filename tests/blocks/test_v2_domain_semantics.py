@@ -1,4 +1,4 @@
-"""Domain semantics of the v2 document blocks (hotel, aviation, finance,
+"""Domain semantics of the v2 document blocks (hotel, aviation,
 medical) and the shared document reader.
 
 Each test reads a document written for it (invented entities and figures,
@@ -11,7 +11,7 @@ definition of the quantity:
 * extracted names stop at the end of the entity;
 * clinical facts stated in prose are read, negations are respected, and
   units are converted before a calculator uses them;
-* the conditions an audit or inspection report raises are returned as
+* the conditions an inspection report raises are returned as
   structured findings, not only as context text.
 """
 
@@ -22,7 +22,6 @@ import logging
 import pytest
 
 from app.blocks.aviation_v2 import AviationBlockV2
-from app.blocks.finance_v2 import FinanceBlockV2
 from app.blocks.hotel_v2 import HotelBlockV2
 from app.blocks.medical_v2 import MedicalBlockV2
 from app.core import document_facts as df
@@ -215,101 +214,6 @@ def test_aviation_audit_findings_are_structured():
     assert findings[0]["fields"]["corrective_action_due"] == "3 May 2027"
     assert findings[1]["statement"].startswith("Shelf-life items")
     assert "level_1_finding" in r["conclusion"]["flags"]
-
-
-# ---------------------------------------------------------------------------
-# finance: ratios from statements, stated KPIs, audit findings
-# ---------------------------------------------------------------------------
-
-FINANCE_STATEMENTS = """TOLLGATE PRECISION COMPONENTS PLC
-CONSOLIDATED INCOME STATEMENT
-For the year ended 31 December 2027
-(in thousands of USD)
-
-                                    2027          2026
-Revenue                          240,000       200,000
-Cost of sales                   (150,000)     (128,000)
-Gross profit                      90,000        72,000
-Operating profit                  36,000        28,000
-Profit for the year               24,000        18,000
-
-CONSOLIDATED BALANCE SHEET (extract)
-                                    2027          2026
-Total assets                     300,000       260,000
-Borrowings                        60,000        70,000
-Total equity                     150,000       130,000
-"""
-
-
-def test_finance_ratios_use_standard_definitions():
-    r = run(FinanceBlockV2(), FINANCE_STATEMENTS)
-    assert r["document_type"] == "profit_loss"  # the first statement's title
-    assert value(r, "operating_margin") == pytest.approx(15.0, abs=0.01)
-    assert value(r, "revenue_growth") == pytest.approx(20.0, abs=0.01)
-    assert value(r, "net_margin") == pytest.approx(10.0, abs=0.01)
-    roe = r["metrics"]["return_on_equity"]
-    assert roe["value"] == pytest.approx(24_000 / 140_000 * 100, abs=0.01)  # average equity
-    assert roe["inputs"]["denominator_basis"] == "average"
-    assert value(r, "return_on_assets") == pytest.approx(24_000 / 280_000 * 100, abs=0.01)
-    assert value(r, "debt_to_equity") == pytest.approx(60_000 / 150_000, abs=0.0001)
-
-
-def test_finance_kpis_stated_in_common_wordings():
-    text = """H1 2027 TRADING UPDATE - Marrowfield Foods Group
-Net sales were down 3.6% against the prior half, at $96.2 million.
-Adj. EBITDA margin: 14.9%
-ROE of 11.2% on a trailing basis.
-Net debt / EBITDA        2.4x
-D/E ratio                0.81x
-Net debt: $41.0 million
-"""
-    r = run(FinanceBlockV2(), text)
-    assert value(r, "revenue_growth") == -3.6
-    assert value(r, "ebitda_margin") == 14.9
-    assert value(r, "return_on_equity") == 11.2
-    assert value(r, "net_debt_to_ebitda") == 2.4
-    assert value(r, "debt_to_equity") == 0.81
-    assert value(r, "total_debt") is None  # net debt is not gross debt
-    assert value(r, "net_debt") == 41_000_000
-
-
-FINANCE_AUDIT = """INDEPENDENT AUDITOR'S REPORT
-To the members of Bramwell Coastal Holdings Ltd
-
-Qualified opinion
-We have audited the financial statements of Bramwell Coastal Holdings Ltd. In our opinion, except for the possible effects of the matter described in the Basis for qualified opinion section, the financial statements give a true and fair view.
-
-Basis for qualified opinion
-We were unable to observe the counting of physical inventories at 31 March 2027, carried at $6.4 million, and could not satisfy ourselves by alternative means.
-
-Key audit matters
-Valuation of investment property
-The Group's investment property of $88.0 million is measured at fair value using unobservable inputs.
-
-Recoverability of trade receivables
-Receivables over 120 days past due increased to $3.1 million during the year.
-
-Other matter - internal controls
-In the course of our audit we identified a material weakness in controls over revenue cut-off.
-"""
-
-
-def test_finance_audit_conditions_become_structured_findings():
-    r = run(FinanceBlockV2(), FINANCE_AUDIT)
-    c = r["conclusion"]
-    for flag in ("basis_for_modification", "scope_limitation", "key_audit_matters", "material_weakness"):
-        assert flag in c["flags"], flag
-    kams = [f for f in c["findings"] if f["category"] == "key_audit_matters"]
-    assert [f["title"] for f in kams] == ["Valuation of investment property", "Recoverability of trade receivables"]
-    assert any(f["category"] == "material_weakness" and "revenue cut-off" in f["statement"] for f in c["findings"])
-    basis = next(f for f in c["findings"] if f["category"] == "basis_for_modification")
-    assert basis["statement"].startswith("We were unable to observe")
-
-
-def test_clean_audit_raises_no_weakness():
-    text = ("INDEPENDENT AUDITOR'S REPORT\nOpinion\nIn our opinion the financial statements present fairly.\n"
-            "During our audit we did not identify any material weakness in internal control.\n")
-    assert "material_weakness" not in run(FinanceBlockV2(), text)["conclusion"]["flags"]
 
 
 # ---------------------------------------------------------------------------

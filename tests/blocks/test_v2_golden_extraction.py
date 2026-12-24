@@ -1,11 +1,9 @@
 """Golden-batch extraction gaps of the v2 domain blocks, closed at the source.
 
-* ``conclusion`` is declared by all eight blocks and is now always returned:
+* ``conclusion`` is declared by all seven blocks and is now always returned:
   ``stated`` says whether the document states one, and a conclusion stated in
   the document's own words ("Decision: ...", a "CONCLUSION" heading, a
   concluding sentence) is read even when no domain rule names it;
-* audit conditions carry the passage behind them (emphasis of matter, going
-  concern), not just a flag name;
 * identifiers cited in running text (a lot, a deviation, a work order, a
   licence, an N-number, a course code), tax registrations in digit groups and
   rate codes are read;
@@ -28,7 +26,6 @@ import pytest
 
 from app.blocks.aviation_v2 import AviationBlockV2
 from app.blocks.education_v2 import EducationBlockV2
-from app.blocks.finance_v2 import FinanceBlockV2
 from app.blocks.hotel_v2 import HotelBlockV2
 from app.blocks.legal_v2 import LegalBlockV2
 from app.blocks.medical_v2 import MedicalBlockV2
@@ -36,7 +33,7 @@ from app.blocks.pharma_v2 import PharmaBlockV2
 from app.blocks.retail_v2 import RetailBlockV2
 from app.core import document_facts as df
 
-BLOCKS = {"finance_v2": FinanceBlockV2, "hotel_v2": HotelBlockV2, "retail_v2": RetailBlockV2,
+BLOCKS = {"hotel_v2": HotelBlockV2, "retail_v2": RetailBlockV2,
           "legal_v2": LegalBlockV2, "medical_v2": MedicalBlockV2, "pharma_v2": PharmaBlockV2,
           "aviation_v2": AviationBlockV2, "education_v2": EducationBlockV2}
 
@@ -60,22 +57,6 @@ def metric(result, name, field="metrics"):
 def labels(result):
     return [f["label"] for f in result["key_figures"]]
 
-
-FINANCE_AUDIT = """INDEPENDENT AUDITOR'S REPORT
-To the Shareholders of Calderwood Industries plc
-
-Opinion
-We have audited the financial statements of Calderwood Industries plc (the "Company"), which comprise the statement of financial position as at 31 December 2024. In our opinion, the financial statements give a true and fair view of the financial position of the Company as at 31 December 2024.
-
-Emphasis of Matter
-We draw attention to Note 18 to the financial statements, which describes the uncertainty related to the outcome of the lawsuit filed against the Company by a former distributor. Our opinion is not modified in respect of this matter.
-
-Material Uncertainty Related to Going Concern
-We draw attention to Note 2, which indicates that the Company incurred a net loss of £3.4 million during the year ended 31 December 2024 and, as of that date, the Company's current liabilities exceeded its total assets by £1.1 million. These events or conditions indicate that a material uncertainty exists that may cast significant doubt on the Company's ability to continue as a going concern.
-
-Hartley & Webb LLP, Chartered Accountants, Statutory Auditor
-London, 28 March 2025
-"""
 
 PHARMA_BATCH = """Batch Manufacturing Record - Summary
 Product: Cefuroxime Axetil 250 mg film-coated tablets
@@ -301,55 +282,12 @@ def test_classify_conclusion_polarity_reads_negation_first():
 
 
 # ---------------------------------------------------------------------------
-# finance: audit conditions with their passages; auditor; dates are not figures
+# dates are not figures
 # ---------------------------------------------------------------------------
 
-def test_audit_report_flags_carry_the_matter_they_describe():
-    r = run(FinanceBlockV2(), FINANCE_AUDIT)
-    c = r["conclusion"]
-    assert c["category"] == "unmodified" and c["stated"] is True
-    assert set(c["flags"]) == {"going_concern", "emphasis_of_matter"}
-    matters = {m["flag"]: m for m in c["matters"]}
-    eom = matters["emphasis_of_matter"]
-    assert eom["heading"] == "Emphasis of Matter"
-    assert "Note 18" in eom["statement"]
-    assert eom["subject"].startswith("the uncertainty related to the outcome of the lawsuit")
-    gc = matters["going_concern"]
-    assert "£3.4 million" in gc["subject"] and "exceeded its total assets by £1.1 million" in gc["subject"]
-
-
-def test_emphasis_of_matter_is_read_from_its_standard_sentence_without_a_heading():
-    text = ("INDEPENDENT AUDITOR'S REPORT\nIn our opinion, the financial statements give a true and fair view of "
-            "the financial position of Brackwater Mills Ltd as at 30 June 2025.\nWe draw attention to Note 9, "
-            "which describes the effects of a fire at the Leeds warehouse. Our opinion is not modified in "
-            "respect of this matter.")
-    r = run(FinanceBlockV2(), text)
-    assert "emphasis_of_matter" in r["conclusion"]["flags"]
-    assert r["conclusion"]["category"] == "unmodified"
-
-
-def test_auditor_signature_with_qualifications_is_the_auditor():
-    r = run(FinanceBlockV2(), FINANCE_AUDIT)
-    roles = {p["name"]: p["role"] for p in r["parties"]}
-    assert roles["Hartley & Webb LLP"] == "auditor"
-
-
 def test_a_day_of_the_month_is_not_a_figure():
-    r = run(FinanceBlockV2(), FINANCE_AUDIT)
-    assert 31.0 not in [f["value"] for f in r["key_figures"]]
     accred = run(EducationBlockV2(), EDUCATION_ACCRED)
     assert "meeting" not in labels(accred)
-
-
-def test_finance_entities_are_codes_not_capitalised_words():
-    stmt = """Calderwood Industries plc
-Operating profit (EBIT)  2,114
-Basic EPS (pence)        (6.8)
-The Company's ISIN is GB00B03MLX29 and its LEI is 213800D1EI4B9WTWWD28. It trades as LSE: CDW.
-"""
-    r = run(FinanceBlockV2(), stmt)
-    assert [e["value"] for e in r["entities"]["isins"]] == ["GB00B03MLX29"]  # not a slice of the LEI
-    assert [e["value"] for e in r["entities"]["tickers"]] == ["CDW"]  # not EBIT, EPS, LEI
 
 
 # ---------------------------------------------------------------------------

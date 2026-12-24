@@ -164,54 +164,6 @@ def test_pricing_surge_the_products_fares_and_cap():
     assert "surge_tiers" in refused("pricing_surge", {**trip, "demand_supply_ratio": 9}, **FARES)
 
 
-def contract(**more):
-    return {"id": "c1", "customer": "k", "contract": "n", "start": "2026-01-01", "currency": "AED", "mrr": "100", **more}
-
-
-def test_finance_import_a_record_is_taken_in_once():
-    batch = {"operation": "ingest", "source_type": "crm_contract", "rows": [contract()]}
-    assert run("finance_import", batch)["accepted"] == 1
-    assert run("finance_import", batch)["already_ingested"] is True
-    both = run("finance_import", {**batch, "rows": [contract(), contract(id="c2")]})
-    assert (both["accepted"], both["duplicates"]) == (1, 1)
-    assert run("finance_import", {**batch, "rows": [contract(mrr="999"), contract(id="c3")]})["changed"] == ["c1"]
-    assert "nothing was taken in" in refused("finance_import", {**batch, "rows": [{"id": "z"}]})
-    # rows without an id of their own are not taken for the rows of another batch that stood in their place
-    line = {"entity_id": "e", "account_id": "a", "period": "2026-01", "currency": "AED", "net_amount": "1"}
-    for amount in ("1", "2"):
-        assert run("finance_import", {"operation": "ingest", "source_type": "gl", "rows": [{**line, "net_amount": amount}]})["accepted"] == 1
-
-
-def test_finance_import_a_cut_file_says_so_and_another_folder_is_closed(folder, tmp_path):
-    text = "id,customer,contract,start,currency,mrr\nc1,k,n,2026-01-01,AED,100\nc2,k,n,2026-0"
-    (folder / "a.csv").write_text(text)
-    (tmp_path / "b.csv").write_text(text)
-    call = {"operation": "parse_file", "source_type": "crm_contract"}
-    answer = run("finance_import", {**call, "file_path": "a.csv"})
-    assert answer["stats"]["accepted_rows"] == 1 and "line 3 has 4 cells" in answer["incomplete"][0]
-    assert "outside the folder" in refused("finance_import", {**call, "file_path": str(tmp_path / "b.csv")})
-    from openpyxl import Workbook
-    book = Workbook()
-    book.active.append(list(contract()))
-    book.active.append(list(contract().values()))
-    book.create_sheet("2027")
-    book.save(tmp_path / "c.xlsx")
-    assert "2027" in run("finance_import", call, file_path=str(tmp_path / "c.xlsx"))["incomplete"][0]
-
-
-def policy(number, **more):
-    return {"policy_no": number, "producer_code": "a", "lob": "x", "period": "2026-01", **more}
-
-
-def test_bordereaux_ingest_an_amount_keeps_its_currency():
-    answer = run("bordereaux_ingest", {"rows": [policy("1", premium="1,000", currency="AED"), policy("2", premium="USD 1,000"),
-                                                policy("3", **{"Premium (SAR)": "1000"}), policy("4", premium=1000)]})
-    assert [r.get("currency") for r in answer["normalized_records"]] == ["AED", "USD", "SAR", None]
-    assert answer["currency_not_stated"] == ["4"]
-    assert run("bordereaux_ingest", [policy("1", premium=5)], currency="AED")["normalized_records"][0]["currency"] == "AED"
-    assert "more than one currency" in refused("bordereaux_ingest", {"rows": [policy("1", premium="AED 5", commission="USD 1")]})
-    assert "must be a number" in refused("bordereaux_ingest", {"rows": [policy("1", premium="1.000,50")]})
-    assert "may be cut" in refused("bordereaux_ingest", "policy_no,producer_code,lob,period,premium,commission\n1,a,x,2026-01,5,1\n2,a,x,2026-01,5")
 
 
 def test_portfolio_rollup_two_currencies_are_never_added():

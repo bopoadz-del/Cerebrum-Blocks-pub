@@ -5,7 +5,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "7a96438399e7a46a0b832de3e09f7c7ea7632f1807c9e5d68af08b566a5ba595",
     "block.py": "aaef1a79cf248ccb127873a88872b0b4b717915ba196f2964ae9c1d822faf6c6",
-    "certificate.json": "2be231a322fa3afcf1a7e014436d4fc971385c27629820d42b302f6c7716bb87"
+    "certificate.json": "cf7c2f5e9ca707808701846566699b0a260291b7a157969b0b7723574421d7b1"
   },
   "id": "estate_bearer_auth",
   "inputs": [
@@ -88,7 +88,7 @@
       "scope": "local.read"
     }
   ],
-  "signature": "lgmfGKIkyKE9wwMyti+V/U0bWyz6NMQ0Sg+3Rq/MR5U57TFj3HukJSofosWfaSvvtlPzAg6Imld6ejWqs6JTAg==",
+  "signature": "/RvX4E0pM5lPhHDNs69/lW5UBeTPkeLNzfb7m5L5rrsalu/F5XY83RItVXgpz2RGzcGeBIqkL8CLmNcY/sDOCg==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": [

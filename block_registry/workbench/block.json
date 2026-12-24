@@ -6,7 +6,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "45af3a40d29999ab2a2595ca76ce3bfd0d10d1f5630af919885dc3ba053b4047",
     "block.py": "6eb618303831cd625586e414815fadbd7e83f8efff27fbcc39d22afa9395d006",
-    "certificate.json": "393648765bd98d24d602b25c03c1d323a6d7706f7b5f939228486295e374a6ba"
+    "certificate.json": "953226bccc0874ea4419b8aed6ad4825b2703654b52481a2227d0b3b38207faa"
   },
   "id": "workbench",
   "inputs": [
@@ -73,7 +73,7 @@
     }
   ],
   "requires": [],
-  "signature": "rszgcziJ5QjpRaDDUBsZiL4TDWYlFVdVTxEr/d/KclRhYymeChwPjqKTNTJnMD1ipm9nbbCSUDNn8a937hV9DQ==",
+  "signature": "XQupPn/xIndbQpqnm3IMKZP+dESi0aWvfYi6KLXvAqYlJRGzqoOFiuML86v5676x3bpDkvdmzkSWBq9WMrBPCw==",
   "tags": [
     "workbench",
     "agent",

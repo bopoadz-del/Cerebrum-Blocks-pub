@@ -1,0 +1,48 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "3cc1496e00e3a430deea6f50ec0f9ef9e7d3480e328f82ed892802b9d66fc511",
+  "files": [
+    "app/blocks/code_tree_check.py",
+    "app/core/asked.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/code_tree_check/block.py"
+  ],
+  "graded_at": "2026-12-24T09:07:17Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "code_tree_check",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Two lines repaired by the checker: a gap in a mapping ends with the last needed day.",
+    "Which reports use a code is seen only from the reports and codes the caller lists.",
+    "A mapping approved by its proposer or by nobody is named as a fact by check, and resolve still follows it when its status is approved.",
+    "Days are compared within one source system; a mapping without a system and one with a system are not compared.",
+    "Who proposes and approves is taken as the call says it; the program must name them beside the input."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "No PostgreSQL: the block keeps its records in an SQLite file and cannot use one.",
+      "Several callers were threads of one process; several processes at once were not tried by the checker.",
+      "The repaired part was rerun by the checker who repaired it; somebody else has not judged it."
+    ],
+    "passed": 60,
+    "ran": 60
+  },
+  "verdict": "pass_with_limits"
+}

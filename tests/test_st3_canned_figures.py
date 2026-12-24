@@ -252,12 +252,11 @@ def test_resolver_source_has_no_emirate_list_or_uae_branch():
 # -- one generic publisher -------------------------------------------------------------------
 
 
-def test_finance_ops_is_published_by_the_generic_publisher():
-    manifest = json.loads((ROOT / "block_store/kits/finance_ops/manifest.json").read_text(encoding="utf-8"))
+def test_a_domain_kit_is_published_by_the_generic_publisher():
+    manifest = json.loads((ROOT / "block_store/kits/automotive/manifest.json").read_text(encoding="utf-8"))
     script = manifest["source"]["publish_script"]
     assert script == "scripts/publish_kit.py"
-    assert not (ROOT / "scripts" / "publish_finance_ops_kit.py").exists()
-    run = subprocess.run([sys.executable, str(ROOT / script), "--domain", "finance_ops", "--check"],
+    run = subprocess.run([sys.executable, str(ROOT / script), "--domain", "automotive", "--check"],
                          capture_output=True, text=True, cwd=ROOT, timeout=120)
     assert run.returncode == 0, run.stdout + run.stderr
 
@@ -269,7 +268,7 @@ def test_publisher_identity_comes_from_the_repository_not_a_literal(slug):
 
     ident = publish_kit.repo_identity({"GITHUB_REPOSITORY": slug})
     assert ident == {"owner": slug.split("/")[0], "repo": f"https://github.com/{slug}"}
-    m = publish_kit._build_manifest("finance_ops", ident)
+    m = publish_kit._build_manifest("automotive", ident)
     assert m["author"] == slug.split("/")[0] and m["source"]["repo"] == ident["repo"]
 
 
@@ -309,7 +308,7 @@ def test_stamp_identity_regenerates_author_and_repo(tmp_path, slug):
     import publish_kit
 
     m = tmp_path / "manifest.json"
-    m.write_text((ROOT / "block_store/kits/finance_ops/manifest.json").read_text(encoding="utf-8"), encoding="utf-8")
+    m.write_text((ROOT / "block_store/kits/automotive/manifest.json").read_text(encoding="utf-8"), encoding="utf-8")
     out = publish_kit.stamp_identity(m, publish_kit.repo_identity({"GITHUB_REPOSITORY": slug}))
     on_disk = json.loads(m.read_text(encoding="utf-8"))
     assert on_disk == out
@@ -320,6 +319,6 @@ def test_stamp_identity_regenerates_author_and_repo(tmp_path, slug):
 
 def test_publisher_carries_no_owner_handle_and_manifest_matches_the_repo():
     text = (ROOT / "scripts/publish_kit.py").read_text(encoding="utf-8")
-    manifest = json.loads((ROOT / "block_store/kits/finance_ops/manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((ROOT / "block_store/kits/automotive/manifest.json").read_text(encoding="utf-8"))
     assert '"author": "' not in text and "github.com/" + manifest["author"] not in text
-    assert manifest["source"]["repo"] == "https://github.com/" + manifest["author"] + "/Cerebrum-Blocks-pub"
+    assert manifest["source"]["repo"] == "https://github.com/" + manifest["author"] + "/Cerebrum-Blocks"

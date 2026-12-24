@@ -12,7 +12,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "faf6149d70e9f1761146a681f07df0452f2ae1948f23c902455bfe3302b63334",
     "block.py": "1aae2391b657ce8e2f104f4707108aab2144084eef6d24d8f406eacf4c01d6ba",
-    "certificate.json": "3f1555af98b402dcdafa3f26fc6d46f7b86a07b4dbd87155ec12838fcf781b16"
+    "certificate.json": "849ed5d8e0e62a6ca0bee6e507da0e1d20fd1524795792e5a4e49a8a626934a9"
   },
   "id": "openbox_scoring",
   "inputs": [
@@ -80,7 +80,7 @@
     }
   ],
   "requires": [],
-  "signature": "KApeuRdpPoHprx6r+BVEG5o2bHAOlXluO355L4tTgAA9S275IORKFr/xlhnGaSm5L9uJ13iz3K2/dtTNP1q3CQ==",
+  "signature": "lr0dY8EuINuy27IFFw90ToIZbbR7VOgKbUtLULDa2a2YQ6vCioQict9C6aBrMxc5sFNN07YJt3Mt0EyZFBboAA==",
   "tags": [
     "finance",
     "scoring",

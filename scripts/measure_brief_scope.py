@@ -91,8 +91,6 @@ _NEVER_PATTERNS: List[Tuple[str, str, str]] = [
 _SOURCE_OVERRIDES: Dict[str, List[Path]] = {
     "action_contract": [APP_BLOCKS / "core" / "action_contract"],
     "construction": [ROOT / "app" / "containers" / "construction"],
-    "finance_ops": [ROOT / "app" / "containers" / "finance_ops.py"],
-    "insurance": [ROOT / "app" / "containers" / "insurance.py"],
     "document_engine": [
         APP_BLOCKS / "document_engine_block.py",
         APP_BLOCKS / "document_engine.py",
@@ -270,7 +268,7 @@ def apply_measurement(measurement: Dict[str, Any]) -> None:
         json.dumps(manifest, indent=2, ensure_ascii=True) + "\n",
         encoding="utf-8",
     )
-    # Keep finance_ops kit twins in sync when they are byte-identical copies
+    # Keep kit twins in sync when they are byte-identical copies
     # of the store id (same id field). Other kit copies are left alone.
     for twin in ROOT.glob(
         f"block_store/kits/*/bundle/block_registry/{measurement['id']}/block.json"

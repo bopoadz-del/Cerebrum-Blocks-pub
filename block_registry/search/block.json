@@ -12,7 +12,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "d94b8358be395c7d932738ff23cd8cd0235f470b5da0a8c5a4993a98544a46bb",
     "block.py": "88f9d04e94b93619c1c4585a99226b78cb5835c820e903e2fc2f7fd060b2794c",
-    "certificate.json": "9ddbed595f1703e421ff3a92ec6a110af720bab4650d51ac5d640905c37461a2"
+    "certificate.json": "b0276e7835efeb684bcb8fcd4767f2a42e2fae4b501e51800bc02548d0be70c3"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/search:latest",
@@ -88,7 +88,7 @@
     }
   ],
   "requires": [],
-  "signature": "GQi9Ik6FjtU2kup2JcEqMIn7ZqhbzU8qSPbhihfEoZGR45VT918TGEXUC45+1Iv4n1S1DyBWO+LbdF7zBNiIBg==",
+  "signature": "C3iV1UHnoD0IeWg2v78dIU07BPymQzofdsVbhNwNvUO2BLVMSmFRfBDMcU3hm1ccWPQ7AalXuObtrPbd9HwsDQ==",
   "tags": [
     "domain",
     "search",

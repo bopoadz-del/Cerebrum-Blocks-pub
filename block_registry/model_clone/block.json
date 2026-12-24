@@ -17,7 +17,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "80462c502b74a16eb0dcc28f6339fcddfbc8ce34d47501393e8a77c5e6d1765b",
     "block.py": "d8c38f5720d239e1114bcea3cfcab89240ba461dd1b1a83b4e22bbc84cef510b",
-    "certificate.json": "c5bf6aac867a8f0a6cd712b1c3020dd84032cbe7fa68bc82e2607e9bc423a86a"
+    "certificate.json": "8cf1185ccd97eb856383a0383ffb50dd68a4ccaf3edd3ff33c3999473f71bcd7"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/model_clone:latest",
@@ -107,7 +107,7 @@
     }
   ],
   "requires": [],
-  "signature": "02GhOChTn8py2T5gOyVxK5XPuZ2MmWiQ2CrEfLbN9shSiuYwfKLkJprpt/LD7o555Ccfhr+Z8vHBz3D+s9TUBg==",
+  "signature": "LnuUeiBXRZsMD/SzSQ4GixCfKifdupgqZibBR3ZvkSuIhrzQwynWb3NNkT3Of47IDzcNy11cifUpuAjZErXeBw==",
   "tags": [
     "mep",
     "construction",

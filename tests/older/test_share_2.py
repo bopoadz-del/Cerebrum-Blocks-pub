@@ -158,24 +158,6 @@ def test_scim_provisioning_knows_its_providers_each_customers_apart():
     refused("scim_provisioning", "tenant_id", tenant_id="a", input={"action": "list", "tenant_id": "b"})
 
 
-# -- finance_planning ---------------------------------------------------------
-
-def test_finance_planning_a_budget_can_be_locked_later():
-    made = run("finance_planning", tenant_id="t1", input={"action": "create_budget", "amount": "1000.00", "currency_code": "AED"})["budget"]
-    assert run("finance_planning", tenant_id="t1", approved=True, input={"action": "lock_budget", "budget_id": made["id"]})["budget"]["status"] == "locked"
-    new = run("finance_planning", tenant_id="t1", input={"action": "update_budget", "budget_id": made["id"], "amount": "1200"})["budget"]
-    assert (new["version"], new["currency_code"], new["id"] != made["id"]) == (2, "AED", True)
-
-
-def test_finance_planning_no_request_approves_itself_or_sees_anothers():
-    made = run("finance_planning", tenant_id="t1", input={"action": "create_budget", "amount": "5", "currency_code": "USD"})["budget"]
-    refused("finance_planning", "a request cannot", tenant_id="t1", input={"action": "lock_budget", "budget_id": made["id"], "approved": True})
-    refused("finance_planning", "not found", tenant_id="t2", approved=True, input={"action": "lock_budget", "budget_id": made["id"]})
-    refused("finance_planning", "currency_code", tenant_id="t1", input={"action": "create_budget", "amount": "5"})
-    refused("finance_planning", "decimal", tenant_id="t1", input={"action": "update_budget", "budget_id": made["id"], "amount": "much"})
-    assert run("finance_planning", tenant_id="t2", input={"action": "list_budgets"})["count"] == 0
-
-
 # -- governance_gate ----------------------------------------------------------
 
 def test_governance_gate_a_request_can_be_approved_later():
@@ -311,36 +293,6 @@ def test_distribution_analytics_asks_for_its_targets_and_reads_no_multiplier_as_
     assert found["comparisons"]["retention_proxy"]["benchmark"] is None and found["metrics"]["currency"] == "AED"
     bad = run("distribution_analytics", input={"rows": [row(1000), row("1.2m"), row("AED 5", currency="USD")]})
     assert (bad["record_count"], bad["skipped_count"], bad["metrics"]["currency"]) == (1, 2, "not stated")
-
-
-# -- finance_saas_metrics, finance_canonical_model ----------------------------
-
-def contract(number, currency, **more):
-    return {"contract_id": f"C{number}", "customer_id": "A", "start_date": "2026-01-01", "term_months": 12, "mrr": "100", "currency": currency, **more}
-
-
-def test_finance_saas_metrics_does_what_the_program_said():
-    refused("finance_saas_metrics", "operation", operation="calculate", input={"operation": "bridge", "opening_arr": 5})
-    refused("finance_saas_metrics", "one field by two names", action="calculate", input={"operation": "bridge", "opening_arr": 5})
-    assert run("finance_saas_metrics", action="bridge", input={"opening_arr": 5, "currency": "aed"})["currency"] == "AED"
-    refused("finance_saas_metrics", "Unknown operation", operation="other", input={})
-
-
-def test_finance_saas_metrics_adds_no_two_currencies_and_assumes_no_term():
-    two = [contract(1, "USD"), contract(2, "AED")]
-    refused("finance_saas_metrics", "Multiple currencies", input={"contracts": two, "as_of": "2026-07-01"})
-    found = run("finance_saas_metrics", allow_multi_currency_native=True, input={"contracts": two, "as_of": "2026-07-01"})
-    assert found["totals"] is None and found["totals_by_currency"]["AED"]["mrr"] == "100.0000"
-    unsaid = run("finance_saas_metrics", input={"contracts": [contract(1, "USD", term_months=None), contract(2, "USD", mrr=None, amount=50)], "as_of": "2026-07-01"})
-    assert [e["message"] for e in unsaid["errors"]] == ["end_date or term_months is required", "billing_frequency is required with a recurring_amount"]
-
-
-def test_finance_canonical_model_does_what_the_program_said():
-    record = {"record_type": "gl_entry", "record_id": "1"}
-    refused("finance_canonical_model", "operation", operation="validate_record", input={"operation": "schema", "record": record})
-    refused("finance_canonical_model", "two names", action="validate_record", input={"operation": "schema", "record": record})
-    assert run("finance_canonical_model", action="validate_record", input={"record": record})["valid"] is False
-    refused("finance_canonical_model", "nothing was validated", operation="validate_dataset", input={"records": []})
 
 
 # -- cache_manager ------------------------------------------------------------

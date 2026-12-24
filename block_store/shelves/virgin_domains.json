@@ -55,16 +55,6 @@
       "description": "Syllabus, accreditation, and learning material analysis."
     },
     {
-      "id": "finance",
-      "name": "Finance Virgin Edition",
-      "domain": "finance",
-      "version": "1.0.0",
-      "container_class": "app.containers.finance.FinanceContainer",
-      "blocks": ["pdf", "ocr", "chat", "image", "finance_v2"],
-      "source_kit": "block_store/kits/finance/manifest.json",
-      "description": "Financial document analysis and risk flagging."
-    },
-    {
       "id": "hotel_management",
       "name": "Hotel Management Virgin Edition",
       "domain": "hotel_management",
@@ -83,16 +73,6 @@
       "blocks": ["pdf", "ocr", "chat", "image", "hr_v2"],
       "source_kit": "block_store/kits/hr/manifest.json",
       "description": "Resumes, policies, and workforce document analysis."
-    },
-    {
-      "id": "insurance",
-      "name": "Insurance Virgin Edition",
-      "domain": "insurance",
-      "version": "1.0.0",
-      "container_class": "app.containers.insurance.InsuranceContainer",
-      "blocks": ["pdf", "ocr", "chat", "image", "insurance_v2"],
-      "source_kit": "block_store/kits/insurance/manifest.json",
-      "description": "Policies, claims, and underwriting document analysis."
     },
     {
       "id": "legal",

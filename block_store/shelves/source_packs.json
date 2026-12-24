@@ -201,45 +201,6 @@
       ]
     },
     {
-      "id": "finance",
-      "domain": "finance",
-      "name": "Finance Source Pack",
-      "description": "Financial statements, investment research, credit memos, regulatory filings, and risk reports for finance teams.",
-      "expert_prompt": "You are a Finance & Investment domain expert. You analyse financial statements, investment research, credit memos, regulatory filings, and risk reports. Always flag revenue decline, margin compression, debt covenant risk, abnormal working-capital movement, and compliance issues. Quantify findings where the document provides numbers.",
-      "workflow": "1) Ingest financial documents via pdf/ocr/document_engine. 2) Retrieve relevant financial context. 3) Run finance_v2 analysis for revenue, margin, debt, and working-capital flags. 4) Present results through chat. Optionally use formula_executor_v2 for deterministic calculations.",
-      "use_cases": [
-        "Analyse earnings reports",
-        "Review credit memos",
-        "Check debt covenant compliance",
-        "Summarise regulatory filings"
-      ],
-      "example_prompts": [
-        "Flag revenue decline and margin compression in this earnings report.",
-        "Does this credit memo show covenant risk?",
-        "Summarise the key risks in this 10-K."
-      ],
-      "expected_inputs": [
-        "financial statements",
-        "earnings reports",
-        "credit memos",
-        "filings"
-      ],
-      "expected_outputs": [
-        "revenue flags",
-        "margin alerts",
-        "debt risks",
-        "summaries"
-      ],
-      "blocks": [
-        "pdf",
-        "ocr",
-        "chat",
-        "image",
-        "finance_v2",
-        "formula_executor_v2"
-      ]
-    },
-    {
       "id": "hotel_management",
       "domain": "hotel_management",
       "name": "Hotel Management Source Pack",
