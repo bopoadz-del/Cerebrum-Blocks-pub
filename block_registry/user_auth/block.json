@@ -47,6 +47,7 @@
     "Dockerfile": "de0f4f2a147faad4409ec6b0634346aa750788e4722ef3a830cda5cfc685e12a",
     "block.json": "74c8998e11ffddb428f01229658ac6f70808af24876999138d53af20e346f425",
     "block.py": "35111588a6f07ed8c2d35239809590a8a7058defbcfd81f6428a1fd486dfa673",
+    "certificate.json": "c1befc13f54f74104498caa8f87f28d427693eefa922ad86d7b429aaab9a3c3a",
     "kaccounts/__init__.py": "7e769140ae97f7ff843deeae8d9ad9754b1e4e539ad89ae89ba2a7219940b5d3",
     "kaccounts/accounts.py": "dddb63904f0f6dbca9844571db83974b65fe5957702dd8cfbde4efed4def8ffe",
     "kaccounts/actions.py": "1fc8cce762db7ea8c3bc3b4e13746c8bfa638a25f0db24909aa8d5afaf82e8dd",
@@ -384,7 +385,7 @@
     }
   ],
   "requires": [],
-  "signature": "mxYFMz2NgwDw6iNEOOCJb4I0qx3gRIl/2ywD4fVWXUPuRPbCF3cbmpaH6eVybHvp4n3pvKOnNME0MA58C8I8Dg==",
+  "signature": "m4W9qPtbRQHufLl677n1LNi8hLbAV1thPlpHv4RqtUGY//2aRDqIr8E8U5gF0k/1m4/YweW7PKdaCIooO0c4Cg==",
   "tags": [
     "auth",
     "sign-in",
