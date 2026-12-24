@@ -158,6 +158,7 @@
       "scope": "a change through the query action"
     }
   ],
+  "operator_only": true,
   "outputs": [
     {
       "description": "ok or error",

@@ -37,6 +37,7 @@
   "layer": 3,
   "name": "scim_provisioning",
   "never": [],
+  "operator_only": true,
   "outputs": [
     {
       "description": "Capability result",

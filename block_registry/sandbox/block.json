@@ -81,6 +81,7 @@
   "layer": 1,
   "name": "Sandbox",
   "never": [],
+  "operator_only": true,
   "outputs": [
     {
       "description": "Execution result",

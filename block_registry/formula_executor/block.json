@@ -84,6 +84,7 @@
   "layer": 3,
   "name": "Formula Executor",
   "never": [],
+  "operator_only": true,
   "outputs": [
     {
       "description": "success or error",

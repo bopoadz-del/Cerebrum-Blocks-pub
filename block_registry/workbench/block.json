@@ -35,6 +35,7 @@
       "scope": "outbound"
     }
   ],
+  "operator_only": true,
   "outputs": {
     "result": {
       "description": "status, diff, changed_paths, gate_report",

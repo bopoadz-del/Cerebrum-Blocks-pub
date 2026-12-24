@@ -192,6 +192,7 @@
   "layer": 1,
   "name": "User Auth",
   "never": [],
+  "operator_only": true,
   "outputs": [
     {
       "description": "ok or error",

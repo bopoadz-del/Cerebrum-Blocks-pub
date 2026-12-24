@@ -153,6 +153,7 @@
       "scope": "the text of a message"
     }
   ],
+  "operator_only": true,
   "outputs": [
     {
       "description": "ok, refused, unavailable, error, or unknown when nobody can tell whether a message went out",

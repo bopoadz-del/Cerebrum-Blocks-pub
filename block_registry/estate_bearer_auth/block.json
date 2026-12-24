@@ -9,6 +9,7 @@
   "id": "estate_bearer_auth",
   "name": "Estate Bearer Auth",
   "never": [],
+  "operator_only": true,
   "permissions": {
     "blocks": [],
     "filesystem": false,

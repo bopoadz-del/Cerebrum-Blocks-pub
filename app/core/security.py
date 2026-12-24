@@ -7,9 +7,12 @@ The audit found that a single API key reaches every registered block via
 traversal / vault-read primitives. Combined with the public-tier API
 key shipped in the SPA bundle, that's a server-compromise vector.
 
-This module defines the set of blocks that require the `unlimited` tier
-(master / dev keys only) and the helper `enforce_block_access` used by
-the route handlers.
+Which blocks need the `unlimited` tier (master / dev keys only) is decided
+in one place, `is_restricted`. A block says it of itself: its card holds
+`"operator_only": true` when it works on people's accounts, on a database of
+the operator's, on files of the server, or runs code. The set below is the
+floor, which no card can take away. `enforce_block_access` is what the route
+handlers ask.
 
 Override at runtime by setting `CEREBRUM_RESTRICTED_BLOCKS` to a
 comma-separated list. To open a normally-restricted block to standard
@@ -21,9 +24,12 @@ tier, prefix with `-`:
 from __future__ import annotations
 
 import contextvars
+import json
 import logging
 import os
-from typing import Any, Dict, Optional, Set
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Dict, Iterator, Optional, Set
 
 from fastapi import HTTPException
 
@@ -106,14 +112,8 @@ def _parse_env_overrides() -> Set[str]:
     Each entry is a block name. Prefix with `-` to remove an existing entry.
     Whitespace is stripped. Empty entries are ignored.
     """
-    raw = os.getenv("CEREBRUM_RESTRICTED_BLOCKS", "").strip()
     restricted: Set[str] = set(_DEFAULT_RESTRICTED_BLOCKS)
-    if not raw:
-        return restricted
-    for token in raw.split(","):
-        token = token.strip()
-        if not token:
-            continue
+    for token in _env_tokens():
         if token.startswith("-"):
             restricted.discard(token[1:])
         else:
@@ -121,18 +121,57 @@ def _parse_env_overrides() -> Set[str]:
     return restricted
 
 
+def _env_tokens() -> list:
+    return [t.strip() for t in os.getenv("CEREBRUM_RESTRICTED_BLOCKS", "").split(",") if t.strip()]
+
+
 # Resolve once at import time. Reload would require a process restart,
 # which matches the operational model for changing security policy.
 RESTRICTED_BLOCKS: Set[str] = _parse_env_overrides()
+#: What the operator has opened to every key, whatever a card says.
+_OPENED: Set[str] = {t[1:] for t in _env_tokens() if t.startswith("-")} - RESTRICTED_BLOCKS
 logger.info(
-    "security: %d restricted block(s) — unlimited-tier only: %s",
+    "security: %d restricted block(s) beside those whose card says so — unlimited-tier only: %s",
     len(RESTRICTED_BLOCKS),
     ", ".join(sorted(RESTRICTED_BLOCKS)) or "(none)",
 )
 
+#: The word on a block's card; see manifest_contract.OPERATOR_ONLY.
+_OPERATOR_ONLY = "operator_only"
+_CARDS = Path(__file__).resolve().parents[2] / "block_registry"
+
+
+def card_says_operator_only(block_name: str) -> bool:
+    """Whether the block's own card keeps it to the operator. A card that is there and cannot be read, or that says
+    anything but true or false, keeps it closed."""
+    if not isinstance(block_name, str) or not block_name.isidentifier():
+        return False
+    card = _CARDS / block_name / "block.json"
+    try:
+        said = json.loads(card.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
+    return not isinstance(said, dict) or said.get(_OPERATOR_ONLY, False) is not False
+
 
 def is_restricted(block_name: str) -> bool:
-    return block_name in RESTRICTED_BLOCKS
+    """The one answer to whether only the operator's own keys reach a block."""
+    if block_name in RESTRICTED_BLOCKS:
+        return True
+    return block_name not in _OPENED and card_says_operator_only(block_name)
+
+
+@contextmanager
+def as_the_server() -> Iterator[None]:
+    """For what the server itself needs from an operator's block while it serves a request of anybody, such as the check
+    of an API key. Never around anything a request has named."""
+    token = _in_request.set(False)
+    try:
+        yield
+    finally:
+        _in_request.reset(token)
 
 
 def enforce_restricted_resolution(block_name: str) -> None:
@@ -154,7 +193,7 @@ def enforce_restricted_resolution(block_name: str) -> None:
       - No request context at all (boot, registry validation, warm-up) →
         permissive, so start-up and internal resolution never break.
     """
-    if block_name not in RESTRICTED_BLOCKS:
+    if not is_restricted(block_name):
         return
     tier = (_current_auth.get() or {}).get("tier")
     if tier == "unlimited":
@@ -180,14 +219,14 @@ def enforce_restricted_resolution(block_name: str) -> None:
 def enforce_block_access(block_name: str, auth: Dict[str, Any]) -> None:
     """Raise HTTPException(403) if `auth` lacks access to `block_name`.
 
-    The check is permissive by default: only blocks in `RESTRICTED_BLOCKS`
+    The check is permissive by default: only the blocks of `is_restricted`
     require `tier == "unlimited"`. Everything else is reachable by any
     valid API key.
 
     Call this AFTER `require_api_key` in the route handler — `auth` is
     the dict it returns.
     """
-    if block_name not in RESTRICTED_BLOCKS:
+    if not is_restricted(block_name):
         return
     tier = (auth or {}).get("tier")
     if tier == "unlimited":

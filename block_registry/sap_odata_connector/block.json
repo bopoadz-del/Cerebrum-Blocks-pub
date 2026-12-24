@@ -113,6 +113,7 @@
       "scope": "a request that changes anything in SAP"
     }
   ],
+  "operator_only": true,
   "outputs": [
     {
       "description": "ok, refused, unavailable when a setting is missing, or error",

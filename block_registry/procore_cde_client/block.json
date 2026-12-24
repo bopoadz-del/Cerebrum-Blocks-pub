@@ -37,6 +37,7 @@
       "scope": "a change in Procore"
     }
   ],
+  "operator_only": true,
   "outputs": [
     {
       "description": "id, title, filename and revision of each document",

@@ -36,6 +36,7 @@
   "layer": 3,
   "name": "sso_saml",
   "never": [],
+  "operator_only": true,
   "outputs": [
     {
       "description": "Capability result",

@@ -50,6 +50,7 @@
   "layer": 3,
   "name": "Code",
   "never": [],
+  "operator_only": true,
   "outputs": [
     {
       "description": "Result",

@@ -128,6 +128,7 @@
       "scope": "a change without a checked copy of a database that holds something"
     }
   ],
+  "operator_only": true,
   "outputs": [
     {
       "description": "ok, refused, unavailable when a setting is missing, or error",
