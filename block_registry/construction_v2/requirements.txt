@@ -2,5 +2,6 @@ cryptography>=43
 httpx>=0.27
 pydantic>=2.12
 sympy>=1.13
+RestrictedPython>=8.3
 # Only for process_contract, which reads a PDF. PyMuPDF is under the AGPL: a product that is sold needs its licence.
 PyMuPDF>=1.23,<2

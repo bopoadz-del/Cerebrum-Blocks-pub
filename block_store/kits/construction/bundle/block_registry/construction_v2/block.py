@@ -4,8 +4,8 @@
     out = run(action="payment_certificate", contract_value=1000000, work_done_percent=40, retention_percent=5)
     out["payment"]["net_due_this_period"]
 
-The code is the Shovel's own, copied by ``scripts/copy_from_shovel.py`` into ``shovel/`` beside this file; ``kconstruction/`` is the
-door to it. ``run()`` without an action names every action that is offered, and those that are not with what each needs.
+The code is the Shovel's own, copied by ``scripts/copy_from_shovel.py`` into ``shovel/`` beside this file; ``shovel/kconstruction/`` is
+the door to it. ``run()`` without an action names every action that is offered, and those that are not with what each needs.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from kconstruction import NOT_OFFERED, OFFERED, ask  # noqa: E402
+from shovel.kconstruction import NOT_OFFERED, OFFERED, ask  # noqa: E402
 
 __all__ = ["NOT_OFFERED", "OFFERED", "ask", "run"]
 
