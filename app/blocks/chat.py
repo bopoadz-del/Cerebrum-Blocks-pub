@@ -128,6 +128,13 @@ class ChatBlock(TypedBlock):
         message, problem = self._prompt(input_data)
         if problem:
             return self._refuse(problem)
+        # What the program asks beside the input stands before what came in.
+        asked = next((params[f] for f in self.PROMPT_FIELDS if isinstance(params.get(f), str) and params[f].strip()), None)
+        if asked and asked != message:
+            message = f"{asked}\n\n{message}"
+        # A setting said inside the input counts where the program said none; the base refused it where they differ.
+        inside = input_data if isinstance(input_data, dict) else {}
+        params = {**{k: inside[k] for k in ("max_tokens", "temperature", "stream", "model", "rag_k") if inside.get(k) is not None}, **params}
 
         max_tokens = params.get("max_tokens", self.config.get("max_tokens", 2048))
         temperature = params.get("temperature", self.config.get("temperature", 0.7))
@@ -139,7 +146,13 @@ class ChatBlock(TypedBlock):
         stream = params.get("stream", False)
         model = params.get("model")  # None -> use Kimi default from llm_config
 
-        system_prompt_text = self._resolve_system_prompt(input_data, params)
+        ours = {k: params[k] for k in self.INSTRUCTION_FIELDS if params.get(k)}
+        theirs = {k: inside[k] for k in self.INSTRUCTION_FIELDS if inside.get(k)}
+        if ours and any(ours.get(k) != v for k, v in theirs.items()):
+            return self._refuse("the program gives the system prompt; the request may not give another")
+        system_prompt_text = self._resolve_system_prompt(ours or theirs)
+        if (ours or theirs) and not system_prompt_text:
+            return self._refuse("the system prompt could not be read; the question was not sent without it")
 
         use_rag = bool(
             params.get("use_rag")
@@ -149,11 +162,15 @@ class ChatBlock(TypedBlock):
             params.get("project_id")
             or (isinstance(input_data, dict) and input_data.get("project_id"))
         )
+        rag_note = {}
+        if use_rag and not rag_project_id:
+            return self._refuse("use_rag needs a project_id")
         if use_rag and rag_project_id:
             try:
                 from app.core.rag.retriever import retrieve as _retrieve
                 rag_k = int(params.get("rag_k", 5))
                 chunks = await _retrieve(message, str(rag_project_id), k=rag_k)
+                rag_note = {"context_passages": len(chunks or [])}
                 if chunks:
                     context = "\n\n".join(
                         f"[{c.doc_id}#{c.chunk_index}] {c.text}" for c in chunks
@@ -167,6 +184,7 @@ class ChatBlock(TypedBlock):
                 _logging.warning(
                     "RAG retrieval failed for project %s: %s", rag_project_id, exc
                 )
+                rag_note = {"context_passages": 0, "warning_context": f"answered without the project's documents: they could not be read ({type(exc).__name__})"}
 
         from app.core.llm_config import _llm_config  # local import: avoid cycle at module load
         cfg = _llm_config()  # Kimi (Moonshot)
@@ -181,7 +199,7 @@ class ChatBlock(TypedBlock):
                 **extra_kwargs,
             )
             if result.get("status") == "success":
-                return result
+                return {**result, **rag_note}
             primary_error = result.get("error", "Kimi call failed")
         else:
             primary_error = f"{cfg['env_key']} not configured"
@@ -196,22 +214,15 @@ class ChatBlock(TypedBlock):
         msgs.append({"role": "user", "content": message})
         return msgs
 
-    def _resolve_system_prompt(
-        self, input_data: Any, params: Dict
-    ) -> Optional[str]:
-        literal = None
-        if isinstance(input_data, dict):
-            literal = input_data.get("system_prompt")
-        if not literal:
-            literal = params.get("system_prompt")
+    #: The two ways of giving the model its instructions. Whoever gives one gives both: they are one decision.
+    INSTRUCTION_FIELDS = ("system_prompt", "system_prompt_file")
+
+    def _resolve_system_prompt(self, said: Dict[str, Any]) -> Optional[str]:
+        literal = said.get("system_prompt")
         if isinstance(literal, str) and literal.strip():
             return literal
 
-        fname = None
-        if isinstance(input_data, dict):
-            fname = input_data.get("system_prompt_file")
-        if not fname:
-            fname = params.get("system_prompt_file")
+        fname = said.get("system_prompt_file")
         if not fname:
             return None
         if not isinstance(fname, str):
@@ -247,6 +258,11 @@ class ChatBlock(TypedBlock):
                 "system_prompt_file %r failed to read: %s", fname, exc,
             )
             return None
+
+    @staticmethod
+    def _cut_note(finish: str) -> str:
+        return ("The answer is not whole: it was cut at the length limit (max_tokens)." if finish == "length"
+                else f"The answer may not be whole: the model stopped for {finish!r}.")
 
     async def _call_cloud(
         self,
@@ -288,6 +304,7 @@ class ChatBlock(TypedBlock):
                                 "message": f"{provider_name} error {response.status_code}: {err[:200]}",
                             })
                             return
+                        finish = None
                         async for line in response.aiter_lines():
                             if not line.startswith("data: "):
                                 continue
@@ -296,11 +313,14 @@ class ChatBlock(TypedBlock):
                                 continue
                             try:
                                 chunk = json.loads(data)
+                                finish = chunk["choices"][0].get("finish_reason") or finish
                                 content = chunk["choices"][0].get("delta", {}).get("content", "")
                                 if content:
                                     yield content
                             except Exception:
                                 continue
+                        if finish and finish != "stop":
+                            yield f"\n\n[{self._cut_note(finish)}]"
 
             return {
                 "status": "success",
@@ -328,12 +348,20 @@ class ChatBlock(TypedBlock):
                         "error": f"{provider_name} API error (HTTP {response.status_code}): {response.text[:200]}",
                     }
                 data = response.json()
+                choice = data["choices"][0]
+                text, finish = choice["message"].get("content"), choice.get("finish_reason")
+                if not isinstance(text, str) or not text.strip():
+                    return {"status": "error", "error": f"{provider_name} gave no answer (finish_reason: {finish})"}
+                cut_short = bool(finish) and finish != "stop"
                 return {
                     "status": "success",
-                    "text": data["choices"][0]["message"]["content"],
+                    "text": text,
                     "provider": provider_name,
                     "model": model,
                     "tokens": data.get("usage", {}),
+                    "finish_reason": finish,
+                    "truncated": cut_short,
+                    **({"warning": self._cut_note(finish)} if cut_short else {}),
                 }
         except httpx.TimeoutException:
             return {"status": "error", "error": f"{provider_name} request timed out"}

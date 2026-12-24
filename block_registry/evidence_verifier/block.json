@@ -22,7 +22,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "SHA-256 tamper evidence: hashes content into chained integrity records (store) and verifies them, failing on tampered content (verify).",
+  "description": "SHA-256 tamper evidence: hashes content into chained integrity records (store), verifies them and lists them. verify fails when the content, the record or its place in the chain was changed. The records, with their content, are kept in one file (store_path or DATA_DIR), so a new process knows them; without either in memory only and the answer says so. A fingerprint proves that a text is the same as the one stored, not that it is true.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "0d13691c29ec2aa9bfc78a7fd8a68c27b323610b3dbf7e74272b10fa39aa85a7",
@@ -71,7 +71,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -84,6 +84,10 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
@@ -121,6 +125,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

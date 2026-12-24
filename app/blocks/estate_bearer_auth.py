@@ -5,12 +5,16 @@ Ported: hash_token (HMAC-SHA256 + pepper), bearer parse, estate scope check,
 curator role gate.
 Left behind: SQLAlchemy, FastAPI, demo-bypass admin (that path is refused).
 Classification: verified_executable.
-Token store is in-process only and is lost on restart.
+Principals, access and tokens (as peppered hashes, never as tokens) are kept by the
+shared base in one file (``store_path`` or DATA_DIR); without either in memory only.
+The pepper is the program's: from its config, from ``run(pepper=...)`` beside the
+input, or from ESTATE_BEARER_PEPPER. One inside a request is not read.
 """
 from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple
@@ -33,7 +37,7 @@ def parse_bearer(authorization: Optional[str]) -> Optional[str]:
 
 
 class EstateBearerAuthBlock(UniversalBlock):
-    """In-process estate bearer tokens. No demo bypass. No database."""
+    """Estate bearer tokens. No demo bypass."""
 
     name = "estate_bearer_auth"
     version = "1.0.0"
@@ -41,7 +45,9 @@ class EstateBearerAuthBlock(UniversalBlock):
     requires = []
     layer = 1
     tags = ["auth", "estate", "rbac"]
-    default_config = {"persistence": "in_process"}
+    default_config = {}
+    keeps = ("principals", "tokens", "access")
+    one_call = True
     ui_schema = {"input": {"type": "json"}, "output": {"type": "json"}, "params": [], "quick_actions": []}
 
     def __init__(self, hal_block=None, config=None):
@@ -51,7 +57,7 @@ class EstateBearerAuthBlock(UniversalBlock):
         self.access = {}
 
     def _pepper(self) -> Optional[str]:
-        pepper = (self.config or {}).get("pepper")
+        pepper = (self.config or {}).get("pepper") or os.environ.get("ESTATE_BEARER_PEPPER")
         if not isinstance(pepper, str) or not pepper:
             return None
         return pepper
@@ -139,7 +145,12 @@ class EstateBearerAuthBlock(UniversalBlock):
         if action == "resolve":
             return self.resolve(data)
         if action == "authorize":
-            resolved = data.get("principal")
+            if data.get("authorization"):  # the token says who it is, not the request
+                resolved = self.resolve(data)
+                if resolved["status"] != "ok":
+                    return resolved
+            else:
+                resolved = data.get("principal")
             if not isinstance(resolved, dict):
                 return {"status": "error", "error": "principal required"}
             return self.authorize(resolved, data.get("tenant_id") or "", data.get("estate_id") or "", bool(data.get("require_curator")))

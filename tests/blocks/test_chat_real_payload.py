@@ -156,11 +156,11 @@ async def test_system_prompt_file_on_disk_is_loaded_into_the_conversation(
     assert echoed[1]["content"] == "Summarise the handover procedure."
 
 
-async def test_system_prompt_file_outside_the_prompts_dir_is_dropped(
+async def test_system_prompt_file_outside_the_prompts_dir_is_refused(
     monkeypatch, cloud_env
 ):
-    """Traversal is refused: the conversation goes out with no system turn."""
-    _double_provider(
+    """Traversal is refused, and the question is not sent without the instructions it was meant to carry."""
+    sent = _double_provider(
         monkeypatch,
         lambda body: _completion(json.dumps(body["messages"])),
     )
@@ -170,9 +170,8 @@ async def test_system_prompt_file_outside_the_prompts_dir_is_dropped(
         {"system_prompt_file": "../core/llm_config.py"},
     )
 
-    echoed = json.loads(result["text"])
-    assert [m["role"] for m in echoed] == ["user"]
-    assert "KIMI_BASE_URL" not in result["text"], "prompt file content leaked"
+    assert result["status"] == "error" and sent == []
+    assert "KIMI_BASE_URL" not in json.dumps(result), "prompt file content leaked"
 
 
 async def test_retrieved_chunks_are_folded_into_the_user_turn(monkeypatch, cloud_env):

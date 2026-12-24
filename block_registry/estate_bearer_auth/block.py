@@ -20,7 +20,9 @@ def _run_async(coro):
 
 
 def run(**kwargs):
-    instance = EstateBearerAuthBlock()
+    # The program's own secret: beside the input, never inside a request and never echoed.
+    config = {k: kwargs.pop(k) for k in ("pepper", "store_path") if k in kwargs}
+    instance = EstateBearerAuthBlock(config=config)
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}
     envelope = _run_async(instance.execute(input_data, params))

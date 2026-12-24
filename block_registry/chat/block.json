@@ -8,7 +8,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "conversation",
-  "description": "AI chat completions \u2014 DeepSeek primary, local LLM fallback",
+  "description": "AI chat completions with Kimi (Moonshot). With no key or no reachable model there is no answer and the block says so. The program's system prompt, given beside the input, holds: a request that gives another is refused. An answer cut at the length limit carries truncated: true, the model's finish_reason and a warning.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3f3a192d4bf28bb0301b906cf5110b34041dff059de93e68dc0dc9fbc5d47490",

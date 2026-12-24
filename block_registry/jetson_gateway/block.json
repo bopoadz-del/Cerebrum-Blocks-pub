@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Edge computing gateway: dispatch construction actions to NVIDIA Jetson fleet with OTA, health monitoring, parallel execution",
+  "description": "Edge gateway: sends construction actions to the devices of an NVIDIA Jetson fleet, asks for their health and deploys a named version. Where no device answers, an action runs on this machine only if the product names it in local_actions, in the construction container only, with files only from the product's folder. A request cannot choose a block to run.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "c4d33db7187c19ff9069c48547ff60ac2ddcf26fe1ea90e9499f05ab00760c30",
@@ -34,25 +34,17 @@
       "type": "number"
     },
     {
-      "default": 2,
-      "description": "Configuration parameter: retry_count",
-      "name": "retry_count",
+      "default": [],
+      "description": "The product's list of construction actions that may run on this machine when no device answers. Read beside the input only.",
+      "name": "local_actions",
       "required": false,
-      "type": "number"
+      "type": "json"
     },
     {
-      "default": "JETSON_FLEET_REGISTRY",
-      "description": "Configuration parameter: fleet_registry_env",
-      "name": "fleet_registry_env",
+      "description": "The one folder a local action may read a file from; DATA_DIR when not given. Read beside the input only.",
+      "name": "files_folder",
       "required": false,
       "type": "string"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: fallback_local",
-      "name": "fallback_local",
-      "required": false,
-      "type": "boolean"
     }
   ],
   "layer": 2,
@@ -81,10 +73,12 @@
     }
   ],
   "permissions": {
-    "blocks": [],
-    "filesystem": false,
+    "blocks": [
+      "construction"
+    ],
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -103,6 +97,10 @@
     {
       "kind": "network",
       "scope": "http.outbound"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
@@ -131,21 +129,6 @@
       "label": "Max Parallel",
       "name": "max_parallel",
       "widget": "number"
-    },
-    {
-      "label": "Retry Count",
-      "name": "retry_count",
-      "widget": "number"
-    },
-    {
-      "label": "Fleet Registry Env",
-      "name": "fleet_registry_env",
-      "widget": "text"
-    },
-    {
-      "label": "Fallback Local",
-      "name": "fallback_local",
-      "widget": "toggle"
     }
   ],
   "version": "1.0.0",
