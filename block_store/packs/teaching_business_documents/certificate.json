@@ -1,0 +1,45 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "205275d886174c98356850bd89e6709ae74cf582b41a879c4dcb4ea832603f51",
+  "files": [
+    "block_store/packs/teaching_business_documents/README.md",
+    "block_store/packs/teaching_business_documents/manifest.json",
+    "block_store/packs/teaching_business_documents/teaching.json"
+  ],
+  "graded_at": "2026-12-24T09:53:38Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "teaching_business_documents",
+  "kind": "pack",
+  "level": "pilot",
+  "limits": [
+    "No answer of a real model was tried; the question chain used a stand-in model.",
+    "The IRR search depends on where it begins. For 1000 out and 500, 625, 390.625 back, a first guess of 0 or 60 gives 25 %, and a guess of 300 is refused though the rate exists. From a guess of 5, 13 of 300 rates I had built were refused. In a second set of 300, every one was found from 5 or from -50, and no answer that came back in the first set was wrong. The teaching says to try another guess, but not to begin low.",
+    "IRR takes one payment at the start and at most ten receipts. A return below -99 % is refused.",
+    "There is no formula for days between two dates: nights, lead time and notice days need teaching_evidence_against_a_rule.",
+    "The method on ratios names no person who decides what is good or bad; it says to ask what to compare with.",
+    "Results are not rounded to a currency's smallest coin, and two currencies given as the same 'any unit' are not noticed by the code; the teaching tells the model to watch for both.",
+    "Refusal of odd input is enforced by the kernel_harness block, which every pack shares.",
+    "My first run had two more tries that did not come out as I expected: the IRR from a guess of 300 (above), and six separate assistants opening one folder at once, where 3 of 6 got a PermissionError from kernel_harness on Windows. The 50 are the run after that, with six callers sharing one assistant."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "an answer of a real model",
+      "PostgreSQL and a restart on Linux (tried on Windows only)"
+    ],
+    "passed": 50,
+    "ran": 50
+  },
+  "verdict": "pass_with_limits"
+}

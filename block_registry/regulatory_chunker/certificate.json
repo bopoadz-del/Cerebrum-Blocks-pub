@@ -1,0 +1,47 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "4b145d4bd42dcbb6c94036c4b8f8a9399f07a548d488453f11d3bddb33a03dcd",
+  "files": [
+    "app/blocks/regulatory_chunker.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/regulatory_chunker/block.py"
+  ],
+  "graded_at": "2026-12-24T09:53:38Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "regulatory_chunker",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Only headings written Section, SECTION, Appendix, Annex or a bare number with a full stop begin a section. An act that writes 'SEC. 2.' comes back as one piece labelled s.1, and nothing says so (seen on two US federal acts). Article, Schedule, the § sign and an indented 'Section' begin none either. This was so before the repair.",
+    "A list of contents without dots and page numbers gives each section twice; this is said in labels_used_more_than_once.",
+    "A section that is only a title ending in a small word ('Section 3 Who this Act applies to') takes the next heading with it when no text stands between, as in a list of contents without dots. No word is lost, but the answer does not say so.",
+    "Where the line above is prose without an end, the section is still cut and its label is named in begun_under_an_unfinished_line. This also names true sections, for instance after a list item without a full stop.",
+    "It keeps nothing itself; the caller stores the pieces."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "PostgreSQL: the block keeps nothing and uses no database",
+      "Money: the block has none",
+      "A second real law with 'Section' headings: the two other acts at hand write 'SEC.'",
+      "The Store's own test suite was not run"
+    ],
+    "passed": 79,
+    "ran": 79
+  },
+  "verdict": "pass_with_limits"
+}

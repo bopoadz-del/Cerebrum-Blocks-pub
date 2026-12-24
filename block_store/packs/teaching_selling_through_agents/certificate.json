@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "9ebf1085dcf109c419e9fffc8c0b04f06cffab4d12c133a6717da7b266eb9949",
+  "files": [
+    "block_store/packs/teaching_selling_through_agents/README.md",
+    "block_store/packs/teaching_selling_through_agents/manifest.json",
+    "block_store/packs/teaching_selling_through_agents/teaching.json"
+  ],
+  "graded_at": "2026-12-24T09:53:38Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "teaching_selling_through_agents",
+  "kind": "pack",
+  "level": "pilot",
+  "limits": [
+    "No answer of a real model was tried; the question chain used a stand-in model.",
+    "The bonus formula always needs a cap; a scheme without one cannot be worked out with it as it stands.",
+    "Results are not rounded to a currency's smallest coin: 3 % of JPY 1,234,567 comes back as 37,037.01.",
+    "Refusal of odd input is enforced by the kernel_harness block, which every pack shares."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "an answer of a real model",
+      "PostgreSQL and a restart on Linux (tried on Windows only)"
+    ],
+    "passed": 38,
+    "ran": 38
+  },
+  "verdict": "pass_with_limits"
+}
