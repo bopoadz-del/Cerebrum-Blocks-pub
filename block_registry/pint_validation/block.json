@@ -31,7 +31,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "4fe0da9526febfbc719b49d4166601f4ada8d8a0a49a04cc4a330696a6b60acd",
-    "block.py": "a666b790945fea7018e01f1bfbce0dfbc9bff393cf7eee6fcea6e5ce0c9853a1"
+    "block.py": "a666b790945fea7018e01f1bfbce0dfbc9bff393cf7eee6fcea6e5ce0c9853a1",
+    "certificate.json": "2e724d98f086c8410e5707161ea844fb1036fca7c18776a7c83eeab3b66ecede"
   },
   "id": "pint_validation",
   "inputs": [
@@ -102,7 +103,7 @@
     }
   ],
   "requires": [],
-  "signature": "AR7+owAmcSRJa6ipEa+6WgLRdst1Wkdbihr15SVYTDCcUQCg9+igfcHrSIsSn4Wb8FjhvnaIOxjuPDeZx9JYAA==",
+  "signature": "2HLaq6r7CqQecKfIiKzEtzs+bg0Zcz4BHtQEjuJbR/xkdwBFJ+1jOB/KIK+UuIIIbhtJaUWjXwuHWjRclFD5CQ==",
   "tags": [
     "validation",
     "pint",
