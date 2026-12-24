@@ -26,7 +26,7 @@
   "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation. Content that holds a number bears a figure, unless is_figure says it does not. What a model proposes to remember waits until the person confirms it, rejects it or its time is over; confirm and reject, and who does it, are said beside the input. An item with a key takes the place of the earlier one, which stays as history.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "d2a8a9b6df1b3dafec17b45f1e273bde8fbef09760bc587af3d63791de9b9236",
+    "block.json": "f1ce01606c0459f8146425bc63c4c4f25d886ccbbd5639ba7e78b69134868e9e",
     "block.py": "463edbadc0958dc99ad5ab7fd33ed5db947d4178254fcf78d9a32b3ff1a22303",
     "certificate.json": "68b3fc290dc40e9497313ba1fd92260a762f21798914a11af372f79a8d6447b2"
   },
@@ -255,7 +255,7 @@
       "why": "memory is thread-scoped; every write, read and list names its thread"
     }
   ],
-  "signature": "dgBJvIgOl/BWU8mIUpIVqReJ3HavfGbe8Smmr4oFqdP53lMO48C0mvTm0XqLrpZ6WDibVqWopenCkf2aNdNzDQ==",
+  "signature": "XdKfQwPSgnRl37zEX0BZ8Gr1OfyBwMwsJdzXe2hkCuV615/b+NjbZwOQDPxax0y6qf2IgX7GE2OuEvpDftNTBw==",
   "tags": [
     "memory",
     "thread",

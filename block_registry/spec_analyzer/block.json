@@ -6,11 +6,12 @@
     "Dockerfile": "1ecba21547d6cf03a2c3f346923c24e7edb65f1476d08c16eeab138e563110be",
     "block.json": "68ee5c4e9df25ba36bf74e70cdf8c024a5f5453c5fa59f1f82073fd54ddf577c",
     "block.py": "2f8c394ffe8716d488cdf91f99287044dc71bcb480807005e39bda013a36007d",
+    "certificate.json": "8af1e45dff6014d1c4e98b4d5a5d1288165f7aa5bed390ba090c3de1e580d14f",
     "kspecread/__init__.py": "0cafa4280003c946d7edf7e2f3f8f5bc8c4891bea73b80d579251cb8683820ae",
     "kspecread/codes.py": "68fa37ee55d2731867c0f88e83bfc08173b5efe0d1fcb8b6e3d1a5d3df8a3ac8",
     "kspecread/deciding.py": "545f505ca10bfed0f7495a1a69d26613e9e7927603bd521ce44a9f8e7109afe4",
     "kspecread/facts.py": "197417e9f8380ec59dbefe5d96e0c7b8a9348faa66e23260112fb7b5336c0caa",
-    "kspecread/figures.py": "9fe87080fedfc9ae4aa488ff9689c15b216fd108263de4f1b571815cf023d46b",
+    "kspecread/figures.py": "911b0396d6b318d34de5035bfcc9168823d00f18bcb72a713fe338c2555914f4",
     "kspecread/grades.py": "4684c840a9878dad00ebe9ca43113f8cd7505014dcf2a8444bf5516a1edd5f10",
     "kspecread/numbers.py": "6ebd15b5e3c08d75797fc07d3b259decc2cac8b592d95e112d40f2e21924f86d",
     "kspecread/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
@@ -112,7 +113,7 @@
     }
   ],
   "requires": [],
-  "signature": "baQ5ssheihfGSeZFg/HHeMqPoSur3LiLOa5CUTJ1Lp14MbnHeFVzVJ23oZOeg8q2jhAdbqTDnH8A1hC3k9WECA==",
+  "signature": "kF8QHkwgZlezW4267NV3wpVtJbfwa9V2BugjDdDbaGiDE0BwNKb5KxH6mqpnRO9ngbFzAPspryQpRF7HF2kEBw==",
   "tags": [
     "domain",
     "construction",

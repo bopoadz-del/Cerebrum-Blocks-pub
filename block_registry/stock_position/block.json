@@ -4,7 +4,7 @@
   "description": "From a stock list, for every item in every place: days of cover, whether stock is at or below its reorder point or safety stock, stock below zero, the difference between two counts, and stock with no sales. The reorder point and safety stock are the list's own; how few or many days of cover or how large a count difference to mark is the user's to say and has no default. Rows it cannot use, figures it cannot work out, columns it did not read and items listed twice are all named. It computes; it does not say what to order.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "71a64755d4a4b568d30ccc0ab165c17b8f015e01107ce7ecc2095c9ca4506c7a",
+    "block.json": "6a59a4f7f3c3ff15f3bebd03031050b66cb5ca4180e7f32cb0a68e22330657a4",
     "block.py": "3d1b4062e076ce5cc737e34ff7ed7035a2d712177a953aea19c477feb433be2d",
     "certificate.json": "54c07b76c721737077af4c15503d40828e7520b51199e5498ac6fe96e9a3024d"
   },
@@ -77,7 +77,7 @@
     }
   ],
   "requires": [],
-  "signature": "lZXEyN2fhifMqjVhWMcY45QDywPlSF7n95i4IZLp2gsxWiPZWk6+Kz0g6eUFGgnIA527Vg0GDpVGJzGQZSOMAA==",
+  "signature": "FUUKYunj5qnlsE3g1cIrg6DD60t3Zgx7qL4zgUf61Atn3tUYDElIhE6q+o1BvjIW+jXKrzgn0X8RwwMzR0jNCg==",
   "tags": [
     "inventory",
     "stock",
