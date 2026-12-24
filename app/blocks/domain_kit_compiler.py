@@ -10,6 +10,7 @@ failure-mode test skeletons per generated block.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any, Dict, List
 
 from app.core.one_call import one_call
@@ -20,9 +21,17 @@ def _envelope(status, result=None, error=None, detail=None):
     return {"block_id": "domain_kit_compiler", "status": status, "result": result, "error": error, "detail": detail}
 
 
-def _slug(value: str) -> str:
-    cleaned = re.sub(r"[^a-zA-Z0-9_]+", "_", value.strip().lower())
-    return cleaned.strip("_") or "unnamed"
+def _slug(value: Any) -> str:
+    """The name in small letters, words parted by _. Letters of every script stay, so a name
+    is never lost; one that holds no letter and no digit makes no id and is refused."""
+    if value is None or isinstance(value, (dict, list, bool)):
+        raise ValueError("there is no name to make an id of")
+    text = unicodedata.normalize("NFKC", str(value)).strip().lower()
+    cleaned = "".join(c if c.isalnum() or unicodedata.category(c).startswith("M") else "_" for c in text)
+    cleaned = re.sub(r"_+", "_", cleaned).strip("_")
+    if not cleaned:
+        raise ValueError(f"{str(value)[:40]!r} holds no letter and no digit to make an id of")
+    return cleaned
 
 
 def _load_sheet(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -36,10 +45,13 @@ def _load_sheet(data: Dict[str, Any]) -> Dict[str, Any]:
 def _block_from_table(domain: str, table: Any, number: int) -> Dict[str, Any]:
     if not isinstance(table, dict) or not str(table.get("name") or "").strip():
         raise ValueError(f"table {number} has no name; no table is left out in silence")
-    name = _slug(str(table.get("name", "")))
+    name = _slug(table["name"])
     block_id = f"{domain}_{name}_lookup"
     columns = table.get("columns") or []
-    rows = table.get("rows") or []
+    rows = table.get("rows")
+    rows = [] if rows is None else rows
+    if not isinstance(rows, list):
+        raise ValueError(f"the rows of table {name!r} must be a list, not {type(rows).__name__}")
     names = [str(c["name"]) if isinstance(c, dict) and c.get("name") else c for c in columns] if isinstance(columns, list) else []
     if not names or not all(isinstance(n, str) and n.strip() for n in names):
         raise ValueError(f"table {name!r} needs columns, each with a name")
@@ -87,7 +99,7 @@ class DomainKitCompilerBlock(UniversalBlock):
         try:
             if action == "compile":
                 sheet = _load_sheet(payload.get("sheet") or {})
-                domain = _slug(str(sheet["domain"]))
+                domain = _slug(sheet["domain"])
                 tables = sheet.get("tables") or []
                 if not isinstance(tables, list) or not tables:
                     raise ValueError("the sheet has no tables: there is nothing to compile")
@@ -98,7 +110,7 @@ class DomainKitCompilerBlock(UniversalBlock):
                     raise ValueError(f"two tables would make the same block: {', '.join(twice)}")
                 return _envelope("ok", {"domain": domain, "blocks": blocks, "count": len(blocks)})
             if action == "slug":
-                return _envelope("ok", {"slug": _slug(str(payload.get("value", "")))})
+                return _envelope("ok", {"slug": _slug(payload.get("value"))})
             return _envelope("error", error=f"unknown action: {action}", detail={"known": ["compile", "slug"]})
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})

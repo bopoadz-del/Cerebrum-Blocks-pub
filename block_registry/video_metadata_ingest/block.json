@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Checks the figures a video analytics system gives for a camera (zones, queues, anomalies) and stores them, in PostgreSQL with DATABASE_URL, else in one file under DATA_DIR; with neither in memory only and the answer says so. list gives a camera's latest events, 50 unless limit says more, with the total. It looks at no pictures itself.",
+  "description": "Checks the figures a video analytics system gives for a camera (zones, queues, anomalies) and stores them, in PostgreSQL with DATABASE_URL, else in one file under DATA_DIR; with neither in memory only and the answer says so. list gives a camera's latest events, 50 unless limit says more, with the total. It looks at no pictures itself. A count or a time below zero and a record that holds nothing are refused; a field the record has no place for is kept beside it and named in the answer.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "96ef7a74d99485ef4fff512408ba8ccd760142deac3ab833d68a56478c0a65de",
@@ -69,16 +69,19 @@
     {
       "description": "Event ID",
       "name": "event_id",
+      "required": false,
       "type": "text"
     },
     {
       "description": "Stored",
       "name": "stored",
+      "required": false,
       "type": "boolean"
     },
     {
       "description": "Anomalies",
       "name": "anomaly_count",
+      "required": false,
       "type": "number"
     }
   ],
@@ -127,6 +130,26 @@
         "health"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Camera Id",
+      "name": "camera_id",
+      "widget": "text"
+    },
+    {
+      "label": "Metadata",
+      "name": "metadata",
+      "widget": "json"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "number"
+    },
+    {
+      "label": "Auto Trigger",
+      "name": "auto_trigger",
+      "widget": "toggle"
     }
   ],
   "version": "1.0.0",

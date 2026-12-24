@@ -1,10 +1,14 @@
 {
   "acceptance": [],
-  "description": "Answer construction-engineering questions from the curated knowledge base (buildings/concrete/roads-earthworks-geotech/procurement), returning cited rules with provenance + credibility tier + warnings. Values for a formula are numbers in the units the rule names; a text among them is refused, never read as a formula.",
+  "description": "Answer construction-engineering questions from the curated knowledge base (buildings/concrete/roads-earthworks-geotech/procurement), returning cited rules with provenance + credibility tier + warnings. Values for a formula are numbers in the units the rule names; a text among them is refused, never read as a formula. The values go to the formula among the matches that takes them, wherever it stands in the list; without one the answer says that nothing was worked out. The rules are read from app/knowledge/construction_kb.json, which goes with the block.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "eee672404ebbde3f88c44da9d1a348d666a60d59829aed3feec6ad19bebef143",
     "block.py": "3793e4b84eba79b79b41df51c8a3eb22c2e50fdc00c0cdcc4231d7b100a1c20c"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/construction_advisor:latest",
+    "type": "docker"
   },
   "id": "construction_advisor",
   "inputs": [
@@ -15,13 +19,15 @@
       "type": "json"
     },
     {
-      "description": "What the block does; one of: validate_transition",
+      "description": "What the block does; one of: search, validate_transition",
       "name": "action",
       "options": [
+        "search",
         "validate_transition"
       ],
       "required": false,
-      "type": "string"
+      "type": "string",
+      "default": "search"
     },
     {
       "description": "Numbers for the variables of the formula found, in the units its rule names",
@@ -43,8 +49,17 @@
       "type": "string"
     }
   ],
+  "layer": 3,
   "name": "Construction Advisor",
   "never": [],
+  "outputs": [
+    {
+      "description": "The block's result payload",
+      "name": "result",
+      "required": true,
+      "type": "json"
+    }
+  ],
   "permissions": {
     "blocks": [],
     "filesystem": false,
@@ -64,6 +79,7 @@
   ],
   "requires": [],
   "signature": "3dZ0KQkxEG82bv1Y+3CY7v9C+8b4pt+/dDHKOKdaUTh5/hKxlkK4mUGO/dRecT/1/j7kurcqiXqPcNVyPBKLBw==",
+  "tags": [],
   "trust_tier": "platform",
   "ui_schema": [
     {
@@ -75,6 +91,7 @@
       "label": "Action",
       "name": "action",
       "options": [
+        "search",
         "validate_transition"
       ],
       "widget": "select"
