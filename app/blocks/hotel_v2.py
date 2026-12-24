@@ -19,8 +19,9 @@ from app.core import document_facts as df
 from app.core.schema_registry import TextContent, HotelAnalysis
 
 from app.core.hotel_knowledge import HotelKnowledge
+from app.core.stated_amounts import every_one
 
-_hk = HotelKnowledge()
+_CURRENCY = r"(?:" + "|".join(sorted(df.CURRENCY_CODES)) + r"|[A-Z]{0,2}\$|[\u20ac£¥])"
 
 
 class HotelBlockV2(DomainBlockV2):
@@ -33,7 +34,8 @@ class HotelBlockV2(DomainBlockV2):
 
     name = "hotel_v2"
     version = "2.0"
-    description = "Hotel management document analysis with typed input/output"
+    description = ("Reads guests, rooms, revenue and rates out of a hotel document, each amount in the currency the document states; an "
+                   "amount without one says so. Its flags and scores count fixed words; what a sentence means is for the product's model")
     layer = 3
     tags = ["domain", "hotel", "hospitality", "v2"]
     requires = []
@@ -61,10 +63,10 @@ class HotelBlockV2(DomainBlockV2):
         "output": {
             "type": "table",
             "fields": [
-                {"name": "adr", "type": "number", "label": "ADR", "unit": "$"},
-                {"name": "revpar", "type": "number", "label": "RevPAR", "unit": "$"},
+                {"name": "adr", "type": "number", "label": "ADR"},
+                {"name": "revpar", "type": "number", "label": "RevPAR"},
                 {"name": "occupancy_rate", "type": "percentage", "label": "Occupancy"},
-                {"name": "goppar", "type": "number", "label": "GOPPAR", "unit": "$"},
+                {"name": "goppar", "type": "number", "label": "GOPPAR"},
                 {"name": "overbooking_risk", "type": "number", "label": "Overbooking Risk"},
                 {"name": "revenue_leakage", "type": "number", "label": "Revenue Leakage"},
                 {"name": "fraud_risk", "type": "number", "label": "Fraud Risk"},
@@ -228,8 +230,8 @@ class HotelBlockV2(DomainBlockV2):
 
         # Load any user-supplied custom rules
         custom_rules = params.get("custom_rules") or params.get("rules")
-        if custom_rules:
-            _hk.set_custom_rules(custom_rules)
+        # this call's rules: the next caller has none of them
+        params = {**params, "custom_rules": custom_rules or []}
 
         # Determine analysis type from params or auto-detect
         document_type = params.get("document_type") or params.get("analysis_type") or self._detect_document_type(text)
@@ -396,10 +398,11 @@ class HotelBlockV2(DomainBlockV2):
             "reputation_risk": self._score_reputation_risk(text),
             "overall_risk": self._compute_overall_risk(text),
         }
-        custom_rule_hits = _hk.check_custom_rules(text)
+        custom_rule_hits = HotelKnowledge(params["custom_rules"]).check_custom_rules(text)
         hotel_name = self._extract_hotel_name(text)
 
         metrics = self._document_metrics(text, facts["key_figures"], metrics, params)
+        self._name_currencies(text, params, facts["key_figures"], financials, metrics)
 
         return self._attach_facts({
             "document_type": "unknown",
@@ -418,6 +421,44 @@ class HotelBlockV2(DomainBlockV2):
                 "hotel_name": hotel_name,
             },
         }, facts)
+
+    #: What each computed money figure is computed from.
+    _MONEY_OF = {"adr": "room_revenue", "revpar": "room_revenue", "goppar": "gross_profit", "trevpar": "total_revenue"}
+
+    def _name_currencies(self, text: str, params: Dict, figures: List[Dict[str, Any]], financials: Dict[str, Any],
+                         metrics: Dict[str, Any]) -> None:
+        """Every amount with the currency the document (or the program) states for it. None is assumed."""
+        said = str(params["currency"]).upper() if params.get("currency") else None
+        specs = {**self.FACT_FINANCIALS, "gross_profit": self._GOP, "adr": self.FACT_METRICS["adr"]}
+
+        def currency_of(name: str) -> str:
+            if params.get(name) is None:
+                fig = self._stated(text, figures, specs[name])
+                if fig is not None and fig.get("currency"):
+                    return fig["currency"]
+                labels = "|".join(re.escape(label) for label in specs[name]["labels"])
+                beside = re.search(rf"(?:{labels})\s*[:\-(]?\s*({_CURRENCY})\s*[\d-]", text, re.IGNORECASE)
+                if beside:
+                    word = beside.group(1).upper()
+                    return df.CURRENCY_SYMBOLS.get(word, word)
+            return said or "not stated"
+
+        amounts = {name: currency_of(name) for name, value in financials.items() if value is not None}
+        if amounts:
+            financials["currency"] = next(iter(amounts.values())) if len(set(amounts.values())) == 1 else amounts
+        for name, metric in metrics.items():
+            if metric.get("value") is None or metric.get("unit") != "$":
+                continue
+            source = "adr" if name == "revpar" and "adr" in (metric.get("inputs") or {}) else self._MONEY_OF.get(name)
+            metric["currency"] = currency_of(source) if source else said or "not stated"
+            metric["unit"] = metric["currency"]
+        margin = metrics.get("gop_margin")
+        if margin and margin.get("source") == "computed_from_document" and currency_of("gross_profit") != currency_of("total_revenue"):
+            margin.update(value=None, error="gross profit and total revenue are not stated in one currency")
+
+    def _deduplicate_entities(self, items: List[Dict]) -> List[Dict]:
+        """Each statement once, and all of them."""
+        return every_one(items)
 
     # ------------------------------------------------------------------
     # ENTITY EXTRACTION (private)
@@ -647,7 +688,7 @@ class HotelBlockV2(DomainBlockV2):
 
     def _find_money(self, label_pattern: str, text: str) -> Optional[float]:
         """Find a monetary value following a label pattern."""
-        pattern = rf"(?:{label_pattern})\s*[:\-\(]?\s*[\$\u20ac£¥]?\s*([\-]?\d{{1,3}}(?:,\d{{3}})*(?:\.\d{{1,2}})?|\d+(?:\.\d{{1,2}})?)\s*(million|billion|thousand|m|bn|b|k)?"
+        pattern = rf"(?:{label_pattern})\s*[:\-\(]?\s*{_CURRENCY}?\s*([\-]?\d{{1,3}}(?:,\d{{3}})*(?:\.\d{{1,2}})?|\d+(?:\.\d{{1,2}})?)\s*(million|billion|thousand|m|bn|b|k)?"
         for match in re.finditer(pattern, text, re.IGNORECASE):
             number_str = match.group(1).replace(",", "")
             try:

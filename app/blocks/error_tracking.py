@@ -6,12 +6,14 @@ Features:
 - Exception capture with context
 - Error aggregation and grouping
 - Performance tracing
-- Alert thresholds and notifications
+- Alert thresholds: the answer says when one is reached; a wired notification block is told
+
+Issues, events and traces are kept in a file under DATA_DIR.
 """
 
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import hashlib
 import traceback
 import time
@@ -25,7 +27,9 @@ class ErrorTrackingBlock(UniversalBlock):
     Aggregates exceptions, traces, performance issues.
     """
     name = "error_tracking"
-    version = "1.0.0"
+    version = "1.1.0"
+    description = ("Groups errors into issues, times traces and says when an alert is due. Kept in a file under DATA_DIR: the last "
+                   "10,000 events. It sends an alert only where the program wired a notification block.")
     requires = ["database", "notification"]
     layer = 1  # Security/Observability
     tags = ["observability", "debugging", "devops", "error_tracking"]
@@ -39,6 +43,8 @@ class ErrorTrackingBlock(UniversalBlock):
         # Process-global: opt in to capture uncaught exceptions via sys.excepthook.
         "install_excepthook": False,
     }
+    keeps = ("events", "issues", "traces")
+    one_call = True
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'JSON payload for the selected action', 'multiline': True},
@@ -52,7 +58,6 @@ class ErrorTrackingBlock(UniversalBlock):
         self.events: List[Dict] = []  # Recent events
         self.issues: Dict[str, Dict] = {}  # issue_id -> issue data
         self.traces: Dict[str, Dict] = {}  # trace_id -> trace data
-        self.alert_history: List[Dict] = []  # Recent alerts
         
     async def _legacy_initialize(self) -> bool:
         """Initialize error tracking"""
@@ -91,6 +96,8 @@ class ErrorTrackingBlock(UniversalBlock):
     async def _capture_exception(self, data: Dict) -> Dict:
         """Capture an exception"""
         exception = data.get("exception")
+        if exception is None and not data.get("exc_type"):
+            return {"error": "exception required: the error itself or its text"}
         context = data.get("context", {})
         tags = data.get("tags", {})
         user = data.get("user")
@@ -124,7 +131,7 @@ class ErrorTrackingBlock(UniversalBlock):
         event = {
             "event_id": event_id,
             "issue_id": issue_id,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "type": "exception",
             "exception": {
                 "type": exc_type,
@@ -171,20 +178,24 @@ class ErrorTrackingBlock(UniversalBlock):
                 
         # Check alert threshold
         should_alert = await self._should_alert(issue_id)
-        
-        if should_alert and hasattr(self, 'notification_block'):
-            await self.notification_block.execute({
+        notifier = getattr(self, "notification_block", None) or self.get_dep("notification")
+        sent = False
+        if should_alert and notifier is not None:
+            told = await notifier.execute({
                 "action": "send",
                 "channel": "admin_alerts",
                 "message": f"🚨 Error spike: {self.issues[issue_id]['title']}",
                 "severity": "high"
             })
+            sent = not (isinstance(told, dict) and (told.get("status") == "error" or told.get("error")))
             
         return {
             "event_id": event_id,
             "issue_id": issue_id,
             "new_issue": is_new,
-            "alert_sent": should_alert
+            "alert_due": should_alert,
+            "alert_sent": sent,
+            **({"note": "an alert is due and nobody was told: no notification block is wired, or it failed"} if should_alert and not sent else {})
         }
         
     async def _capture_message(self, data: Dict) -> Dict:
@@ -202,7 +213,7 @@ class ErrorTrackingBlock(UniversalBlock):
         
         event = {
             "event_id": event_id,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "type": "message",
             "level": level,
             "message": message,
@@ -242,7 +253,7 @@ class ErrorTrackingBlock(UniversalBlock):
             return {"error": "Issue not found"}
             
         self.issues[issue_id]["status"] = "resolved"
-        self.issues[issue_id]["resolved_at"] = datetime.utcnow().isoformat()
+        self.issues[issue_id]["resolved_at"] = datetime.now(timezone.utc).isoformat()
         self.issues[issue_id]["resolved_by"] = resolved_by
         
         return {
@@ -312,6 +323,8 @@ class ErrorTrackingBlock(UniversalBlock):
         
         return {
             "issues": issues[:limit],
+            "count": len(issues[:limit]),
+            "matching": len(issues),
             "total": len(self.issues),
             "open": len([i for i in self.issues.values() if i["status"] == "open"]),
             "resolved": len([i for i in self.issues.values() if i["status"] == "resolved"])
@@ -322,7 +335,9 @@ class ErrorTrackingBlock(UniversalBlock):
         period = data.get("period", "24h")  # 1h, 24h, 7d
         
         # Parse period
-        hours = {"1h": 1, "24h": 24, "7d": 168}.get(period, 24)
+        hours = {"1h": 1, "24h": 24, "7d": 168}.get(period)
+        if hours is None:
+            return {"error": f"Unknown period: {period}; known: 1h, 24h, 7d"}
         cutoff = time.time() - (hours * 3600)
         
         # Filter events
@@ -341,7 +356,7 @@ class ErrorTrackingBlock(UniversalBlock):
         return {
             "period": period,
             "total_events": len(recent_events),
-            "unique_issues": len(set(e.get("issue_id") for e in recent_events)),
+            "unique_issues": len({e["issue_id"] for e in recent_events if e.get("issue_id")}),
             "by_type": by_type,
             "top_issues": sorted(
                 by_type.items(), key=lambda x: x[1], reverse=True
@@ -349,12 +364,8 @@ class ErrorTrackingBlock(UniversalBlock):
         }
         
     async def _add_breadcrumb(self, data: Dict) -> Dict:
-        """Add breadcrumb to current context"""
-        # Breadcrumbs are event context
-        return {
-            "added": True,
-            "note": "Breadcrumbs tracked in event context"
-        }
+        """Not kept here, and said so."""
+        return {"error": "nothing was added: this block keeps no breadcrumbs of its own; send them in the event's context"}
         
     # Helper methods
     def _create_fingerprint(self, exc_type: str, message: str, traceback_str: Optional[str]) -> str:
@@ -380,7 +391,7 @@ class ErrorTrackingBlock(UniversalBlock):
             return False
             
         # Check rate: errors per minute
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         one_minute_ago = now - timedelta(minutes=1)
         
         recent_events = [
@@ -398,7 +409,8 @@ class ErrorTrackingBlock(UniversalBlock):
 
         def hook(exc_type, exc, tb):
             try:
-                coro = self._capture_exception({
+                coro = self.execute({
+                    "action": "capture_exception",
                     "exception": str(exc),
                     "exc_type": exc_type.__name__,
                     "traceback": "".join(traceback.format_exception(exc_type, exc, tb)),

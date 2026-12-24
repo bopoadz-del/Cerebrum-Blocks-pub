@@ -4,19 +4,21 @@ Extends the review lifecycle (owned by the existing `review` block, which
 handles CRUD and moderation) with marketplace reputation math: recency-
 decayed weighted ratings, volume confidence smoothing, and deterministic
 fraud weighting (duplicate text, same-pair floods, rating bursts). Pure
-decision block: no network, no filesystem, no review storage.
+decision block: no network. What it needs of a review it keeps in a file under
+DATA_DIR, with the day it came, so that it grows older.
 
 A review record here is the scoring input {reviewer, reviewee, task_id,
-rating, age_days, comment}; the block computes scores and flags. Storage
+rating, age_days, comment}; the block computes scores and flags. Showing
 and moderation remain the `review` block's job (declared in requires).
 """
 
 from __future__ import annotations
 
 import hashlib
-import math
-from typing import Any, Dict, List, Optional, Tuple
+import time
+from typing import Any, Dict, List, Optional
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -41,7 +43,8 @@ class ReviewReputationBlock(UniversalBlock):
         "Deterministic two-sided reputation scoring on top of the review "
         "block: recency-decayed weighted ratings, volume-confidence "
         "smoothing, and rule-based fraud weighting (duplicate comments, "
-        "same-pair floods, rating bursts)."
+        "same-pair floods, rating bursts). Reviews are kept in a file under "
+        "DATA_DIR; without any there is no score."
     )
     layer = 3
     tags = ["domain", "marketplace", "reputation", "reviews", "deterministic"]
@@ -52,6 +55,7 @@ class ReviewReputationBlock(UniversalBlock):
         "prior_weight": DEFAULT_PRIOR,
         "fraud_max_same_pair": 3,
     }
+    keeps = ("reviews",)
     ui_schema = {
         "input": {"type": "json"},
         "output": {"type": "json"},
@@ -62,14 +66,11 @@ class ReviewReputationBlock(UniversalBlock):
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
         self.reviews: Dict[str, List[Dict[str, Any]]] = {}
-        self.verdicts: Dict[str, Dict[str, Any]] = {}
 
     # ------------------------------------------------------------------ api
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        merged = {**params, **data}
-        operation = merged.get("operation") or merged.get("action") or "submit"
+        merged = one_call(input_data, params, same=(("operation", "action"),))
+        operation = merged.get("operation") or "submit"
 
         try:
             if operation == "submit":
@@ -127,6 +128,7 @@ class ReviewReputationBlock(UniversalBlock):
             "rating": rating,
             "age_days": float(data.get("age_days", 0.0)),
             "comment": data.get("comment") or "",
+            "taken_at": time.time(),
         }
         if data["reviewer"] == data["reviewee"]:
             return {"status": "error", "error": "self_review_refused"}
@@ -193,13 +195,17 @@ class ReviewReputationBlock(UniversalBlock):
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
         bucket = self.reviews.get(data["reviewee"], [])
+        if not bucket:
+            return {"status": "success", "operation": "score", "reviewee": data["reviewee"], "score": None, "review_count": 0,
+                    "confidence": 0.0, "note": "no review of this one is known, so there is no score"}
+        now = time.time()
         half_life = float(self.config.get("half_life_days") or DEFAULT_HALF_LIFE_DAYS)
         prior = float(self.config.get("prior_weight") or DEFAULT_PRIOR)
         verdict = self._fraud_weight_for(data["reviewee"])
         weight_total = prior
         rating_total = prior * NEUTRAL
         for review in bucket:
-            weight = decay_weight(review["age_days"], half_life) * verdict["effective_weight"]
+            weight = decay_weight(review["age_days"] + (now - review["taken_at"]) / 86400, half_life) * verdict["effective_weight"]
             weight_total += weight
             rating_total += weight * review["rating"]
         score = rating_total / weight_total

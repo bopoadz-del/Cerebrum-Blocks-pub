@@ -260,3 +260,270 @@ def test_prediction_accuracy_tracker_does_the_action_beside_the_input():
     assert (found["samples"], found["accuracy"]) == (2, {"evaluated": 1, "hits": 1, "hitRate": 1.0})  # AA's rows, not BB's
     refused("prediction_accuracy_tracker", "action", action="market", input={"action": "ticker", "ticker": "AA", "series": SERIES})
     refused("prediction_accuracy_tracker", "at least one", action="market", input={"series": []})
+
+
+# -- billing ------------------------------------------------------------------
+
+RATES = {"chat": {"price": "0.002", "currency": "USD", "per_tokens": 1000}}
+
+
+def test_billing_what_was_bought_and_used_is_known_later():
+    run("billing", input={"action": "record_purchase", "api_key": "key-of-a", "block_id": "pdf"})
+    assert run("billing", input={"action": "check_purchase", "api_key": "key-of-a", "block_id": "pdf"})["purchased"] is True
+    assert run("billing", input={"action": "check_purchase", "api_key": "key-of-b", "block_id": "pdf"})["purchased"] is False
+    used = run("billing", rates=RATES, input={"action": "record_usage", "api_key": "key-of-a", "block": "chat", "tokens": 5000})
+    assert used["cost"]["amount"] == "0.010" and used["cost"]["currency"] == "USD"  # one cent, as the rate says
+    assert run("billing", rates=RATES, input={"action": "record_usage", "api_key": "key-of-a", "block": "chat", "tokens": 5000})["today"]["cost"] == {"USD": "0.020"}
+    quota = run("billing", free_tier_requests=2, input={"action": "check_quota", "api_key": "key-of-a"})
+    assert (quota["used"], quota["limit"], quota["exceeded"]) == (2, 2, True)
+
+
+def test_billing_makes_up_no_price_and_writes_down_no_key(data_dir):
+    used = run("billing", input={"action": "record_usage", "api_key": "key-of-a", "block": "ocr", "tokens": 10})
+    assert used["cost"] is None and "no rate" in used["note"]
+    assert b"key-of-a" not in (data_dir / "kept" / "billing.db").read_bytes()
+    refused("billing", "rates", input={"action": "record_usage", "api_key": "a", "block": "chat", "tokens": 1, "rates": RATES})
+    refused("billing", "plan", input={"action": "check_quota", "api_key": "a", "plan": "enterprise"})
+    refused("billing", "not configured", input={"action": "get_invoice", "customer_id": "c"})
+    refused("billing", "tokens", input={"action": "record_usage", "api_key": "a", "tokens": -5})
+
+
+# -- distribution_analytics ---------------------------------------------------
+
+def row(premium, **more):
+    return {"policy_no": f"P{premium}", "producer_code": "B1", "channel": "broker", "period": "2026-01", "premium": premium, **more}
+
+
+@pytest.mark.parametrize("rows", [
+    [row(1000, currency="AED"), row(1000, currency="USD")], [row("AED 1,000"), row("$1,000")], [row("1,000 AED"), row(1000, currency_code="USD")],
+])
+def test_distribution_analytics_adds_no_two_currencies(rows):
+    found = run("distribution_analytics", action="summary", input={"rows": rows})
+    assert {c: v["metrics"]["total_gwp"] for c, v in found["by_currency"].items()} == {"AED": 1000.0, "USD": 1000.0}
+    assert "metrics" not in found and found["record_count"] == 2
+
+
+def test_distribution_analytics_asks_for_its_targets_and_reads_no_multiplier_as_a_figure():
+    rows = [row(1000, currency="AED", commission=100), row(3000, currency="AED")]
+    refused("distribution_analytics", "targets", action="benchmark", input={"rows": rows})
+    found = run("distribution_analytics", action="benchmark", input={"rows": rows}, benchmarks={"commission_ratio": 0.12})
+    assert found["comparisons"]["commission_ratio"]["actual"] == 0.1  # over the row that states one
+    assert found["comparisons"]["retention_proxy"]["benchmark"] is None and found["metrics"]["currency"] == "AED"
+    bad = run("distribution_analytics", input={"rows": [row(1000), row("1.2m"), row("AED 5", currency="USD")]})
+    assert (bad["record_count"], bad["skipped_count"], bad["metrics"]["currency"]) == (1, 2, "not stated")
+
+
+# -- finance_saas_metrics, finance_canonical_model ----------------------------
+
+def contract(number, currency, **more):
+    return {"contract_id": f"C{number}", "customer_id": "A", "start_date": "2026-01-01", "term_months": 12, "mrr": "100", "currency": currency, **more}
+
+
+def test_finance_saas_metrics_does_what_the_program_said():
+    refused("finance_saas_metrics", "operation", operation="calculate", input={"operation": "bridge", "opening_arr": 5})
+    refused("finance_saas_metrics", "one field by two names", action="calculate", input={"operation": "bridge", "opening_arr": 5})
+    assert run("finance_saas_metrics", action="bridge", input={"opening_arr": 5, "currency": "aed"})["currency"] == "AED"
+    refused("finance_saas_metrics", "Unknown operation", operation="other", input={})
+
+
+def test_finance_saas_metrics_adds_no_two_currencies_and_assumes_no_term():
+    two = [contract(1, "USD"), contract(2, "AED")]
+    refused("finance_saas_metrics", "Multiple currencies", input={"contracts": two, "as_of": "2026-07-01"})
+    found = run("finance_saas_metrics", allow_multi_currency_native=True, input={"contracts": two, "as_of": "2026-07-01"})
+    assert found["totals"] is None and found["totals_by_currency"]["AED"]["mrr"] == "100.0000"
+    unsaid = run("finance_saas_metrics", input={"contracts": [contract(1, "USD", term_months=None), contract(2, "USD", mrr=None, amount=50)], "as_of": "2026-07-01"})
+    assert [e["message"] for e in unsaid["errors"]] == ["end_date or term_months is required", "billing_frequency is required with a recurring_amount"]
+
+
+def test_finance_canonical_model_does_what_the_program_said():
+    record = {"record_type": "gl_entry", "record_id": "1"}
+    refused("finance_canonical_model", "operation", operation="validate_record", input={"operation": "schema", "record": record})
+    refused("finance_canonical_model", "two names", action="validate_record", input={"operation": "schema", "record": record})
+    assert run("finance_canonical_model", action="validate_record", input={"record": record})["valid"] is False
+    refused("finance_canonical_model", "nothing was validated", operation="validate_dataset", input={"records": []})
+
+
+# -- cache_manager ------------------------------------------------------------
+
+def scope(tenant):
+    return {"tenant_id": tenant, "project_id": "p", "source_class": "s"}
+
+
+def test_cache_manager_gives_back_what_was_set_until_its_time_is_over(monkeypatch):
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    run("cache_manager", **scope("a"), action="set", input={"key": "k", "value": 0, "ttl": 50})
+    assert run("cache_manager", **scope("a"), action="get", input={"key": "k"})["value"] == 0
+    assert "DATA_DIR" in run("cache_manager", action="stats", input={})["note"]
+    import time as clock
+    later = clock.time() + 60
+    monkeypatch.setattr("app.blocks.cache_manager.time.time", lambda: later)
+    assert run("cache_manager", **scope("a"), action="get", input={"key": "k"})["found"] is False
+
+
+def test_cache_manager_one_tenant_clears_only_her_own(monkeypatch):
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    for tenant in ("a", "b"):
+        run("cache_manager", **scope(tenant), action="set", input={"key": "k", "value": tenant})
+    refused("cache_manager", "tenant_id", action="flush", input={})
+    assert run("cache_manager", tenant_id="a", action="flush", input={})["entries_cleared"] == 1
+    assert run("cache_manager", **scope("b"), action="get", input={"key": "k"})["value"] == "b"
+
+
+# -- dispute_resolution -------------------------------------------------------
+
+DISPUTE = {"dispute_id": "d1", "task_id": "t1", "claimant": "a", "claim_type": "quality", "parties": ["a", "b"]}
+
+
+def test_dispute_resolution_an_opened_dispute_is_there_later():
+    run("dispute_resolution", input={"operation": "open", **DISPUTE})
+    assert run("dispute_resolution", input={"operation": "add_evidence", "dispute_id": "d1", "party": "b", "digest": "x"})["evidence_count"] == 1
+    refused("dispute_resolution", "escalate_too_early", escalate_after_steps=10, input={"operation": "escalate", "dispute_id": "d1", "step": 5})
+    run("dispute_resolution", input={"operation": "resolve", "dispute_id": "d1", "platform": "platform", "resolution": "released", "reason": "r"})
+    assert run("dispute_resolution", input={"operation": "open", **DISPUTE})["state"] == "resolved"
+    refused("dispute_resolution", "dispute_id_in_use", input={"operation": "open", **DISPUTE, "task_id": "t2"})
+    refused("dispute_resolution", "two names", operation="status", input={"action": "resolve", "dispute_id": "d1"})
+
+
+# -- review_reputation --------------------------------------------------------
+
+def test_review_reputation_knows_its_reviews_and_lets_them_age(monkeypatch):
+    assert run("review_reputation", operation="score", input={"reviewee": "p"})["score"] is None
+    run("review_reputation", input={"operation": "submit", "reviewer": "c", "reviewee": "p", "task_id": "t", "rating": 5})
+    fresh = run("review_reputation", operation="score", input={"reviewee": "p"})
+    assert fresh["review_count"] == 1 and fresh["score"] > 3.5
+    refused("review_reputation", "operation", operation="score", input={"operation": "submit", "reviewer": "d", "reviewee": "p", "task_id": "t", "rating": 1})
+    import time as clock
+    later = clock.time() + 3650 * 86400
+    monkeypatch.setattr("app.blocks.review_reputation.time.time", lambda: later)
+    assert run("review_reputation", operation="score", input={"reviewee": "p"})["score"] == pytest.approx(3.0, abs=0.01)
+
+
+# -- error_tracking -----------------------------------------------------------
+
+def test_error_tracking_an_issue_can_be_looked_up_later():
+    first = run("error_tracking", input={"action": "capture_exception", "exception": "disk 7 is full", "exc_type": "OSError"})
+    again = run("error_tracking", input={"action": "capture_exception", "exception": "disk 8 is full", "exc_type": "OSError"})
+    assert again["issue_id"] == first["issue_id"] and again["new_issue"] is False
+    assert run("error_tracking", action="get_issue", input={"issue_id": first["issue_id"]})["issue"]["event_count"] == 2
+    assert run("error_tracking", action="get_stats", input={"period": "1h"})["total_events"] == 2
+    run("error_tracking", action="resolve_issue", input={"issue_id": first["issue_id"]})
+    assert run("error_tracking", action="get_issues", input={"status": "open"})["matching"] == 0
+
+
+def test_error_tracking_says_no_alert_that_was_not_sent_and_no_crumb_that_was_not_kept():
+    for _ in range(10):
+        last = run("error_tracking", input={"action": "capture_exception", "exception": "x"})
+    assert (last["alert_due"], last["alert_sent"]) == (True, False)
+    refused("error_tracking", "nothing was added", input={"action": "add_breadcrumb", "message": "m"})
+    refused("error_tracking", "exception required", input={"action": "capture_exception"})
+
+
+# -- hr_v2, oil_gas_v2, hotel_v2 ----------------------------------------------
+
+def test_hr_v2_an_amount_keeps_its_currency_and_what_it_is_per():
+    text = "Salary $25,000 per month. Salary $25,000 per year. Bonus AED 1.2 million annually. Housing 40,000 SAR."
+    found = run("hr_v2", input=text)["entities"]["salary_figures"]
+    assert [(f["amount"], f["currency"], f.get("per")) for f in found] == [
+        (25000.0, "USD", "month"), (25000.0, "USD", "year"), (1200000.0, "AED", "year"), (40000.0, "SAR", None)]
+
+
+def test_oil_gas_v2_a_figure_is_whole_and_keeps_its_unit():
+    text = "Depth 10,000 ft and depth 10,000 m, 3,250.5 m TVD. Pressure 5000 psi and 5000 bar. Heat 90 °C, 90 °F. A 9 mm bit."
+    found = run("oil_gas_v2", input=text)["entities"]
+    assert [(f["amount"], f["unit"], f.get("along")) for f in found["depths"]] == [(10000.0, "ft", None), (10000.0, "m", None), (3250.5, "m", "TVD")]
+    assert [(f["amount"], f["unit"]) for f in found["pressures"]] == [(5000.0, "psi"), (5000.0, "bar")]
+    assert [f["value"] for f in found["temperatures"]] == ["90 °C", "90 °F"]
+
+
+def test_hotel_v2_names_the_currency_and_assumes_none():
+    text = "Revenue report June 2026\nTotal revenue: AED 2,000,000\nRoom revenue: AED 1,500,000\nRooms sold: 3,000\nAvailable room nights: 5,000\n"
+    found = run("hotel_v2", input=text)
+    assert found["financials"]["total_revenue"] == 2000000.0 and found["financials"]["currency"] == "AED"
+    assert (found["metrics"]["revpar"]["value"], found["metrics"]["revpar"]["unit"]) == (300.0, "AED")
+    bare = run("hotel_v2", input=text.replace("AED ", ""))
+    assert bare["metrics"]["revpar"]["unit"] == "not stated" and bare["financials"]["currency"] == "not stated"
+    assert run("hotel_v2", input=text.replace("AED ", ""), currency="OMR")["metrics"]["adr"]["unit"] == "OMR"
+
+
+def test_hotel_v2_works_out_no_margin_from_two_currencies():
+    text = "Revenue report\nTotal revenue: AED 2,000,000\nGross operating profit: USD 500,000\n"
+    found = run("hotel_v2", input=text)
+    assert found["metrics"]["gop_margin"]["value"] is None
+
+
+@pytest.mark.parametrize("block,line,kind", [
+    ("hr_v2", "Salary ${n},000 per month.\n", "salary_figures"), ("oil_gas_v2", "Depth {n} m.\n", "depths"), ("hotel_v2", "Room {n} clean.\n", "room_numbers")])
+def test_the_v2_readers_leave_none_out_and_keep_no_rules_of_another(block, line, kind):
+    text = "".join(line.replace("{n}", str(n)) for n in range(100, 180))
+    first = run(block, input=text, custom_rules=[{"id": "mine", "type": "keyword", "keywords": ["100"], "pattern": "100"}])
+    assert len(first["entities"][kind]) == 80 and first["custom_rule_hits"]
+    assert run(block, input=text)["custom_rule_hits"] == []
+
+
+# -- document_engine ----------------------------------------------------------
+
+@pytest.fixture
+def pdf(tmp_path):
+    fitz = pytest.importorskip("fitz")
+    def make(pages):
+        doc = fitz.open()
+        for words in pages:
+            page = doc.new_page()
+            if words:
+                page.insert_text((72, 72), words)
+        doc.save(tmp_path / "doc.pdf")
+        return tmp_path / "doc.pdf"
+    return make
+
+
+def test_document_engine_says_what_a_damaged_file_lacks(pdf, tmp_path):
+    whole = pdf([f"The contractor shall finish part {n}." for n in range(1, 9)])
+    assert run("document_engine", input={"pdf_path": str(whole)})["complete"] is True
+    half = tmp_path / "half.pdf"
+    half.write_bytes(whole.read_bytes()[: whole.stat().st_size * 2 // 3])
+    try:
+        found = run("document_engine", input={"pdf_path": str(half)})
+    except RuntimeError as said:
+        assert "readable" in str(said)
+    else:
+        assert found["complete"] is False and "damaged" in found["parse_warnings"][0]
+    junk = tmp_path / "junk.pdf"
+    junk.write_text("password: not a pdf at all")
+    refused("document_engine", "not a readable PDF", input={"pdf_path": str(junk)})
+    seen = run("document_engine", input={"pdf_path": str(pdf(["one", "", "three"]))})
+    assert seen["complete"] is False and "page(s) 2 of 3" in seen["parse_warnings"][0]
+
+
+def test_document_engine_a_cell_keeps_its_currency_and_a_formula_without_a_result_is_named(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.Workbook()
+    for place, value, form in (("A1", 100, '"AED" #,##0'), ("A2", 100, "[$€-407] #,##0.00"), ("A3", 12, '0 "m3"'), ("A4", 0.125, "0.0%"), ("A5", 7, "General"), ("A6", 5, "#,##0_);(#,##0)")):
+        book.active[place] = value
+        book.active[place].number_format = form
+    book.active["A7"] = "=A1*2"
+    book.save(tmp_path / "b.xlsx")
+    found = run("document_engine", input={"xlsx_path": str(tmp_path / "b.xlsx")})
+    assert found["raw_text"].split("---\n")[1].split("\n")[:6] == ["AED 100", "€ 100", "12 m3", "12.5%", "7", "5"]
+    assert "A7" in found["parse_warnings"][0]
+    whole = (tmp_path / "b.xlsx").read_bytes()
+    (tmp_path / "half.xlsx").write_bytes(whole[: len(whole) // 2])
+    refused("document_engine", "XLSX", input={"xlsx_path": str(tmp_path / "half.xlsx")})
+    assert run("document_engine", input={"bytes": whole})["documents_parsed"] == 1
+
+
+def test_document_engine_reads_a_table_in_a_word_file_where_it_stands(tmp_path):
+    docx = pytest.importorskip("docx")
+    doc = docx.Document()
+    doc.add_paragraph("before")
+    table = doc.add_table(rows=1, cols=2)
+    table.cell(0, 0).text, table.cell(0, 1).text = "Pump", "AED 900"
+    doc.add_paragraph("after")
+    doc.save(tmp_path / "w.docx")
+    assert "before\nPump\tAED 900\nafter" in run("document_engine", input={"docx_path": str(tmp_path / "w.docx")})["raw_text"]
+
+
+def test_document_engine_opens_only_what_is_in_the_programs_folder(pdf, tmp_path, monkeypatch):
+    path = pdf(["text of another"])
+    monkeypatch.setenv("DOCUMENTS_DIR", str(tmp_path / "mine"))
+    refused("document_engine", "not in the folder", input={"pdf_path": str(path)})
+    assert "text of another" in run("document_engine", input={"pdf": path.read_bytes()})["raw_text"]
