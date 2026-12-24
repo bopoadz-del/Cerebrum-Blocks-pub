@@ -1,0 +1,408 @@
+{
+  "formulas": [
+    {
+      "name": "money_month_rows_unaccounted",
+      "quantity": "money_month_rows_unaccounted",
+      "unit": "row",
+      "inputs": [
+        {
+          "name": "rows_in_file",
+          "unit": "row",
+          "min": 0
+        },
+        {
+          "name": "rows_taken",
+          "unit": "row",
+          "min": 0
+        },
+        {
+          "name": "rows_refused",
+          "unit": "row",
+          "min": 0
+        }
+      ],
+      "expression": "rows_in_file - rows_taken - rows_refused",
+      "tests": [
+        {
+          "inputs": {
+            "rows_in_file": 500,
+            "rows_taken": 488,
+            "rows_refused": 12
+          },
+          "expected": 0
+        },
+        {
+          "inputs": {
+            "rows_in_file": 500,
+            "rows_taken": 483,
+            "rows_refused": 12
+          },
+          "expected": 5
+        }
+      ],
+      "source": "Subtraction by definition; anything but zero means rows were lost or counted twice"
+    },
+    {
+      "name": "money_month_closing_balance",
+      "quantity": "money_month_closing_balance",
+      "unit": "money, one currency",
+      "inputs": [
+        {
+          "name": "opening",
+          "unit": "money, one currency"
+        },
+        {
+          "name": "money_in",
+          "unit": "money, one currency",
+          "min": 0
+        },
+        {
+          "name": "money_out",
+          "unit": "money, one currency",
+          "min": 0
+        }
+      ],
+      "expression": "opening + money_in - money_out",
+      "tests": [
+        {
+          "inputs": {
+            "opening": 1000,
+            "money_in": 800,
+            "money_out": 500
+          },
+          "expected": 1300
+        }
+      ],
+      "source": "Closing balance by definition"
+    },
+    {
+      "name": "money_month_difference",
+      "quantity": "money_month_difference",
+      "unit": "money, one currency",
+      "inputs": [
+        {
+          "name": "first",
+          "unit": "money, one currency"
+        },
+        {
+          "name": "second",
+          "unit": "money, one currency"
+        }
+      ],
+      "expression": "first - second",
+      "tests": [
+        {
+          "inputs": {
+            "first": 120,
+            "second": 100
+          },
+          "expected": 20
+        },
+        {
+          "inputs": {
+            "first": 100,
+            "second": 120
+          },
+          "expected": -20
+        }
+      ],
+      "source": "Subtraction by definition"
+    },
+    {
+      "name": "money_month_converted",
+      "quantity": "money_month_converted",
+      "unit": "money in the books' currency",
+      "inputs": [
+        {
+          "name": "amount",
+          "unit": "money in the foreign currency"
+        },
+        {
+          "name": "rate",
+          "unit": "books' currency for one foreign unit",
+          "min": 1e-09
+        }
+      ],
+      "expression": "amount * rate",
+      "tests": [
+        {
+          "inputs": {
+            "amount": 100,
+            "rate": 3.675
+          },
+          "expected": 367.5
+        }
+      ],
+      "source": "Multiplication by the rate the company's rule names, with its source and date. No rate is built in."
+    },
+    {
+      "name": "money_month_variance_percent",
+      "quantity": "money_month_variance_percent",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "actual",
+          "unit": "money, one currency"
+        },
+        {
+          "name": "plan",
+          "unit": "money, one currency",
+          "min": 1e-06
+        }
+      ],
+      "expression": "(actual - plan) / plan * 100",
+      "tests": [
+        {
+          "inputs": {
+            "actual": 110,
+            "plan": 100
+          },
+          "expected": 10
+        },
+        {
+          "inputs": {
+            "actual": 75,
+            "plan": 100
+          },
+          "expected": -25
+        }
+      ],
+      "source": "Difference to plan by definition, on the plan. Refused where the plan is zero or below: then give the two amounts."
+    },
+    {
+      "name": "money_month_still_unexplained",
+      "quantity": "money_month_still_unexplained",
+      "unit": "money, one currency",
+      "inputs": [
+        {
+          "name": "difference",
+          "unit": "money, one currency"
+        },
+        {
+          "name": "explained_1",
+          "unit": "money, one currency"
+        },
+        {
+          "name": "explained_2",
+          "unit": "money, one currency"
+        },
+        {
+          "name": "explained_3",
+          "unit": "money, one currency"
+        },
+        {
+          "name": "explained_4",
+          "unit": "money, one currency"
+        }
+      ],
+      "expression": "difference - explained_1 - explained_2 - explained_3 - explained_4",
+      "tests": [
+        {
+          "inputs": {
+            "difference": -900,
+            "explained_1": -1000,
+            "explained_2": 100,
+            "explained_3": 0,
+            "explained_4": 0
+          },
+          "expected": 0
+        },
+        {
+          "inputs": {
+            "difference": 150,
+            "explained_1": 100,
+            "explained_2": 0,
+            "explained_3": 0,
+            "explained_4": 0
+          },
+          "expected": 50
+        }
+      ],
+      "source": "Subtraction by definition. An item that does not exist is 0. For more than four items call it again with the result."
+    }
+  ],
+  "kernels": [
+    {
+      "name": "money_month_take_in_the_month",
+      "purpose": "Taking in a month of bank lines, invoices or ledger rows: every row accounted for, refused rows shown with their reason, nothing twice",
+      "when_to_use": "When a statement, an export or a list of the month is loaded, or when totals after an import do not agree.",
+      "steps": [
+        "Say what came in: which account or ledger, from which day to which day, the currency, the file and when it was made. A file of another month or company stops here.",
+        "Count. Rows in the file, taken, refused; call enterprise.money_month_rows_unaccounted, which must give zero. A file that ends at a round number of rows, or on a day before the month's end, may be cut: say so and ask for a fresh one.",
+        "A refused row is shown, not dropped: its line number, what is wrong with it, its amount if it can be read. Do not repair it by guessing a date, a sign or an account. The person who owns the source corrects it there.",
+        "Twice is as wrong as missing. Same date, amount, reference and party is a suspicion, not a proof: two equal payments on a day do happen. List them and let a person say.",
+        "Check the balance: opening plus in less out against the closing balance the bank states (enterprise.money_month_closing_balance, then enterprise.money_month_difference). The opening balance must be last month's closed one.",
+        "Signs differ between sources: a credit at the bank is a debit in the books. State how the file uses them.",
+        "No account, customer or cost centre is invented for a row that has none. It waits in a list with its amount.",
+        "Worked case, with made-up numbers. Read: bank file of March with 500 rows, 488 taken, 12 refused, 9 of them without a date; opening 1,000, in 80,000, out 78,500; the bank states 2,650 at the end. Calls: rows unaccounted gives 0; closing balance gives 2,500; difference 2,650 less 2,500 gives 150. Answer: \"All 500 rows are accounted for: 488 taken, 12 refused, listed with line numbers [import record]. The balance does not close: 2,500 from the rows against 2,650 at the bank, 150 apart. The refused rows are the first place to look. The month is not ready for comparison before they are settled.\"",
+        "A good answer when something is missing: \"The export has no opening balance. The closed balance of February is in last month's file; with it I can check the month, without it only the movements.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.money_month_rows_unaccounted",
+          "inputs": {
+            "rows_in_file": 500,
+            "rows_taken": 488,
+            "rows_refused": 12
+          },
+          "expected": 0
+        },
+        {
+          "formula": "enterprise.money_month_closing_balance",
+          "inputs": {
+            "opening": 1000,
+            "money_in": 80000,
+            "money_out": 78500
+          },
+          "expected": 2500
+        },
+        {
+          "formula": "enterprise.money_month_difference",
+          "inputs": {
+            "first": 2650,
+            "second": 2500
+          },
+          "expected": 150
+        }
+      ],
+      "source": "General practice of a month-end close; the company's own accounting rules govern. Every worked number is made up."
+    },
+    {
+      "name": "money_month_foreign_money",
+      "purpose": "A row in another currency: shown in its own currency, converted only with a named rate and date, never silently",
+      "when_to_use": "When rows, invoices or bank lines of the month are in a currency other than that of the books, or a total mixes currencies.",
+      "steps": [
+        "Amounts of two currencies are never added. A total over both does not exist until each was converted, and then the original amounts stay beside it.",
+        "The rate comes from the company's rule: which source (central bank, bank slip, group rate), which day (invoice, payment, month's end, average) and which direction. If the rule is not known, ask the finance manager; do not take a rate from memory or from the web on your own.",
+        "Write with each converted row: original amount and currency, rate, its direction, its source and its date, result. A rate of 3.75 the wrong way round looks plausible for small sums; check that one unit of the dearer currency gives more of the cheaper.",
+        "The bank's rate on the slip and the rate in the books differ. The gap is an exchange difference with its own account, not a mistake to be hidden in the invoice.",
+        "A currency sign alone may mean several currencies. Take the code from the document or ask.",
+        "Round once, at the end, to the smallest coin of the books' currency; say how much rounding makes over all rows.",
+        "Worked case, with made-up numbers. Read: supplier invoice 2,000 in foreign currency; the company's rule: central bank rate of the invoice day, 3.70; paid later, the bank took 7,450. Calls: converted 2,000 at 3.70 gives 7,400; difference 7,450 less 7,400 gives 50. Answer: \"The invoice stands in the books with 7,400: 2,000 at 3.70, central bank rate of the invoice day [invoice; rate list]. The bank took 7,450 [slip]. The 50 is an exchange difference; the accountant books it, the invoice stays as it is.\"",
+        "A good answer when something is missing: \"Row 212 says 640 with a dollar sign and a supplier in another country. I have not converted it: the currency has to be confirmed from the invoice.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.money_month_converted",
+          "inputs": {
+            "amount": 2000,
+            "rate": 3.7
+          },
+          "expected": 7400
+        },
+        {
+          "formula": "enterprise.money_month_difference",
+          "inputs": {
+            "first": 7450,
+            "second": 7400
+          },
+          "expected": 50
+        }
+      ],
+      "source": "General practice of a month-end close; the company's own accounting rules govern. Every worked number is made up."
+    },
+    {
+      "name": "money_month_compare_and_explain",
+      "purpose": "Comparing the month with bank, plan or last month: matches, exceptions, and a reason for each one that a person has confirmed",
+      "when_to_use": "When books and bank are reconciled, actuals are held against budget, or someone asks why a figure moved.",
+      "steps": [
+        "Say what is compared with what: source, version and date of both sides. A budget changed in the meantime is another budget.",
+        "Match on facts both sides share (reference, amount, date within the days the company allows, party). One to one first, then one payment for several invoices. A match that rests only on an equal amount is a suggestion; mark it so.",
+        "What is left is an exception. Give each one: side, amount, date, age, and the likely kind (paid but not at the bank yet, bank charge not booked, wrong month, missing invoice, keyed twice).",
+        "Likely is not explained. A reason counts when a person who knows says so or a document shows it; write down who or which. The assistant proposes, a person confirms.",
+        "Follow the difference to nothing: enterprise.money_month_still_unexplained. What stays open is told with its amount, however small. Small rests can be two large mistakes that cancel each other: look at both sides, not at the net.",
+        "Against plan give amount and percentage (enterprise.money_month_variance_percent), and in words whether more is good or bad here. Which size deserves a comment stands in the company's rule; if it does not, ask.",
+        "Look for what is not there: a rent, a salary run, an insurance instalment that comes each month and is absent this time.",
+        "Worked case, with made-up numbers. Read: books 12,400, bank 13,300 at the end of March; a cheque of 1,000 given on 30 March is not yet presented; a bank charge of 100 is not booked. Calls: difference 12,400 less 13,300 gives -900; still unexplained with -1,000 and 100 gives 0. Answer: \"The 900 is explained: the cheque of 1,000 is still out [cheque list], and the bank charge of 100 is not booked yet [bank, 31 March]. Nothing is left open. The accountant has to book the charge; the cheque clears by itself in April.\"",
+        "A good answer when something is missing: \"Of the 4,200 over budget 3,000 is one repair invoice. For the other 1,200 I see many small rows and no reason. The workshop manager may know; until then it is unexplained.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.money_month_difference",
+          "inputs": {
+            "first": 12400,
+            "second": 13300
+          },
+          "expected": -900
+        },
+        {
+          "formula": "enterprise.money_month_still_unexplained",
+          "inputs": {
+            "difference": -900,
+            "explained_1": -1000,
+            "explained_2": 100,
+            "explained_3": 0,
+            "explained_4": 0
+          },
+          "expected": 0
+        },
+        {
+          "formula": "enterprise.money_month_variance_percent",
+          "inputs": {
+            "actual": 110,
+            "plan": 100
+          },
+          "expected": 10
+        }
+      ],
+      "source": "General practice of a month-end close; the company's own accounting rules govern. Every worked number is made up."
+    },
+    {
+      "name": "money_month_close_and_lock",
+      "purpose": "Closing the month: what must be true before a named person locks it, and what happens to something that turns up later",
+      "when_to_use": "When someone asks whether the month can be closed, wants a report out, or finds an invoice after the close.",
+      "steps": [
+        "Go through what must be true and answer each with a fact and its source: every source of the month is in, no row unaccounted, refused rows settled or listed, balances agree with the bank, foreign rows have rate and date, exceptions explained or accepted by name, expected regular items are there.",
+        "Report open points with amount and owner. Whether the month may close with them is decided by the person the company names, who writes down the reason. The assistant does not call a month closed.",
+        "The figures that are locked are kept as they were: totals, versions of the sources, rate list, list of exceptions, who closed and when.",
+        "After the lock nothing in the month changes. A late invoice or a mistake goes into the open month as a correction that names the month it belongs to. Opening the month again is a decision of the same person or one above, with the reason and the old figures kept.",
+        "A report says which state it shows: before or after the lock, and of which day. Two reports of one month that differ are explained by it.",
+        "Every figure in the report can be followed back: calculation, rows, file.",
+        "Worked case, with made-up numbers. Question: \"Can we close March?\" Read: all four bank files in, 0 rows unaccounted, 3 refused rows of 420 in all not yet settled, one difference of 60 without a reason, rent booked. Call: still unexplained with 480, of which 420 is explained by the refused rows, gives 60. Answer: \"Two points are open: three refused rows of 420 in all, waiting for the shop, and 60 without a reason [import record; bank comparison]. Everything else on the list is done. The finance manager can close with them noted, or wait for the shop's answer.\"",
+        "A good answer after the close: \"This invoice is of March and March is locked. It can go into April as a correction for March; the March report stays as it was. If it is large enough to open the month again, the finance manager decides.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.money_month_still_unexplained",
+          "inputs": {
+            "difference": 480,
+            "explained_1": 420,
+            "explained_2": 0,
+            "explained_3": 0,
+            "explained_4": 0
+          },
+          "expected": 60
+        }
+      ],
+      "source": "General practice of a month-end close; the company's own accounting rules govern. Every worked number is made up."
+    },
+    {
+      "name": "money_month_never_by_itself",
+      "purpose": "What finance software and an assistant never do by themselves: post, change accounts or budgets, pay, convert or release without a named person",
+      "when_to_use": "Whenever a request about money would change something, send something out or hide a difference.",
+      "steps": [
+        "Never without a named person who may do it: post or reverse an entry, add or change an account, change or lock a budget, pay, change bank details, write off, close or open a month, release a report.",
+        "The assistant prepares: the entry with accounts, amounts, text and the document behind it, marked as a proposal. It says who has to approve. If the right to approve is not on file, ask for the list; being asked by somebody in a chat is not a right.",
+        "The one who prepares does not approve his own. If the same person asks for both, say so.",
+        "Never silently: a conversion, a rounding, a row left out, a rate changed, a figure corrected, an old figure used again. Each is told with the figure before and after.",
+        "New bank details in a mail or letter are the usual way of stealing a payment. Hold it, and have a person call the supplier at the number already on file.",
+        "Hurry, secrecy or a big name in a request is a reason to slow down, not to skip a step.",
+        "Every figure in an answer has its calculation and its source. A figure without a source is not reported, even as a guess in passing.",
+        "Refuse plainly and offer the next right step: \"I have not posted it. The proposal is ready; the accountant can approve it.\"",
+        "Worked case, with made-up numbers. Request: \"Just book the 150 difference to other costs so it closes.\" Read: books 2,500, bank 2,650, cause unknown. Call: difference gives 150. Answer: \"I have not booked it. The bank shows 150 more than the books and nobody knows why yet [bank, 31 March; ledger]. More money at the bank is not a cost, so that account would also be the wrong one. I can put the 150 on the list of open points for the finance manager, who may accept it by name.\"",
+        "A good answer when the right is unclear: \"I can prepare the write-off of 480. Who may approve one is not in the files. Please name the person, or send the list of approvals.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.money_month_difference",
+          "inputs": {
+            "first": 2650,
+            "second": 2500
+          },
+          "expected": 150
+        }
+      ],
+      "source": "General practice of a month-end close; the company's own accounting rules govern. Every worked number is made up."
+    }
+  ]
+}

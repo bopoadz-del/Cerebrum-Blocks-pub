@@ -1,0 +1,20 @@
+{
+  "schema": "store_pack.v1",
+  "id": "teaching_selling_through_agents",
+  "type": "pack",
+  "name": "Teaching: selling through agents",
+  "version": "1.0.0",
+  "description": "What an AI assistant has to know about selling through agents, brokers and partners, as teaching: choosing a channel, signs that an agent may leave, incentives, commission, fair selling, what to pass on. 6 methods in plain steps and 6 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no company's figures: each one is read from the customer's own files, or asked for.",
+  "author": "Cerebrum Team",
+  "tags": [
+    "teaching",
+    "assistant",
+    "knowledge",
+    "sales",
+    "agents",
+    "commission"
+  ],
+  "teaching": "teaching.json",
+  "for_block": "kernel_harness",
+  "publisher_id": "cerebrum_platform"
+}

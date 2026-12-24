@@ -1,0 +1,20 @@
+{
+  "schema": "store_pack.v1",
+  "id": "teaching_evidence_against_a_rule",
+  "type": "pack",
+  "name": "Teaching: evidence against a rule",
+  "version": "1.0.0",
+  "description": "How an AI assistant holds evidence against a written rule, as teaching: rule by rule met, not met or missing; no conclusion without the rule; when a certificate still proves nothing; evidence that disagrees. 4 methods in plain steps and 4 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no company's figures: each one is read from the customer's own files, or asked for.",
+  "author": "Cerebrum Team",
+  "tags": [
+    "teaching",
+    "assistant",
+    "knowledge",
+    "evidence",
+    "compliance",
+    "commissioning"
+  ],
+  "teaching": "teaching.json",
+  "for_block": "kernel_harness",
+  "publisher_id": "cerebrum_platform"
+}

@@ -1,0 +1,425 @@
+{
+  "formulas": [
+    {
+      "name": "selling_through_agents_share_percent",
+      "quantity": "selling_through_agents_share_percent",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "part",
+          "unit": "any unit, same as whole",
+          "min": 0
+        },
+        {
+          "name": "whole",
+          "unit": "any unit, same as part",
+          "min": 1e-06
+        }
+      ],
+      "expression": "part / whole * 100",
+      "tests": [
+        {
+          "inputs": {
+            "part": 30,
+            "whole": 120
+          },
+          "expected": 25
+        },
+        {
+          "inputs": {
+            "part": 150,
+            "whole": 100
+          },
+          "expected": 150
+        }
+      ],
+      "source": "Percentage by definition; it may exceed 100, as losses over premium can"
+    },
+    {
+      "name": "selling_through_agents_change_percent",
+      "quantity": "selling_through_agents_change_percent",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "before",
+          "unit": "any unit, same as after",
+          "min": 1e-06
+        },
+        {
+          "name": "after",
+          "unit": "any unit, same as before",
+          "min": 0
+        }
+      ],
+      "expression": "(after - before) / before * 100",
+      "tests": [
+        {
+          "inputs": {
+            "before": 500,
+            "after": 400
+          },
+          "expected": -20
+        },
+        {
+          "inputs": {
+            "before": 100,
+            "after": 110
+          },
+          "expected": 10
+        }
+      ],
+      "source": "Change by definition, on the earlier figure"
+    },
+    {
+      "name": "selling_through_agents_left_after_channel_cost",
+      "quantity": "selling_through_agents_left_after_channel_cost",
+      "unit": "money, one currency",
+      "inputs": [
+        {
+          "name": "income",
+          "unit": "money for the period or the deal"
+        },
+        {
+          "name": "commission",
+          "unit": "money",
+          "min": 0
+        },
+        {
+          "name": "other_cost",
+          "unit": "money: service, claims handling, system",
+          "min": 0
+        }
+      ],
+      "expression": "income - commission - other_cost",
+      "tests": [
+        {
+          "inputs": {
+            "income": 1000,
+            "commission": 200,
+            "other_cost": 100
+          },
+          "expected": 700
+        },
+        {
+          "inputs": {
+            "income": 100,
+            "commission": 120,
+            "other_cost": 30
+          },
+          "expected": -50
+        }
+      ],
+      "source": "Subtraction by definition; below zero the channel costs more than it brings"
+    },
+    {
+      "name": "selling_through_agents_bonus_by_scheme",
+      "quantity": "selling_through_agents_bonus_by_scheme",
+      "unit": "money, one currency",
+      "inputs": [
+        {
+          "name": "base",
+          "unit": "money the scheme pays on",
+          "min": 0
+        },
+        {
+          "name": "rate_percent",
+          "unit": "% as the scheme states it",
+          "min": 0
+        },
+        {
+          "name": "cap",
+          "unit": "money, the most the scheme pays",
+          "min": 0
+        }
+      ],
+      "expression": "min(base * rate_percent / 100, cap)",
+      "tests": [
+        {
+          "inputs": {
+            "base": 100000,
+            "rate_percent": 2,
+            "cap": 5000
+          },
+          "expected": 2000
+        },
+        {
+          "inputs": {
+            "base": 400000,
+            "rate_percent": 2,
+            "cap": 5000
+          },
+          "expected": 5000
+        }
+      ],
+      "source": "Rate times base, not above the cap. Rate, base and cap are read from the company's written scheme."
+    },
+    {
+      "name": "selling_through_agents_left_in_budget",
+      "quantity": "selling_through_agents_left_in_budget",
+      "unit": "money, one currency",
+      "inputs": [
+        {
+          "name": "budget",
+          "unit": "money",
+          "min": 0
+        },
+        {
+          "name": "committed",
+          "unit": "money already paid or promised",
+          "min": 0
+        },
+        {
+          "name": "planned",
+          "unit": "money of this decision",
+          "min": 0
+        }
+      ],
+      "expression": "budget - committed - planned",
+      "tests": [
+        {
+          "inputs": {
+            "budget": 1000,
+            "committed": 600,
+            "planned": 300
+          },
+          "expected": 100
+        },
+        {
+          "inputs": {
+            "budget": 1000,
+            "committed": 800,
+            "planned": 300
+          },
+          "expected": -100
+        }
+      ],
+      "source": "Subtraction by definition; below zero the budget does not carry it"
+    },
+    {
+      "name": "selling_through_agents_commission_to_recover",
+      "quantity": "selling_through_agents_commission_to_recover",
+      "unit": "money, one currency",
+      "inputs": [
+        {
+          "name": "commission_paid",
+          "unit": "money",
+          "min": 0
+        },
+        {
+          "name": "months_kept",
+          "unit": "months the sale stayed in force",
+          "min": 0
+        },
+        {
+          "name": "months_in_term",
+          "unit": "months the contract counts over",
+          "min": 1
+        }
+      ],
+      "expression": "commission_paid * (1 - months_kept / months_in_term) / (months_kept <= months_in_term)",
+      "tests": [
+        {
+          "inputs": {
+            "commission_paid": 1200,
+            "months_kept": 6,
+            "months_in_term": 12
+          },
+          "expected": 600
+        },
+        {
+          "inputs": {
+            "commission_paid": 1200,
+            "months_kept": 12,
+            "months_in_term": 12
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Recovery in equal parts over the term. Only where the agent's contract says so; it refuses more months kept than the term has, by a division by zero."
+    }
+  ],
+  "kernels": [
+    {
+      "name": "selling_through_agents_which_channel",
+      "purpose": "Through which channel an account or a product should be sold: own staff, direct, agent, broker, delegated agency or partner, and what each one asks for",
+      "when_to_use": "When a new account, product or region has to be given to a channel, or two channels claim the same customer.",
+      "steps": [
+        "Begin with what the customer needs, not with the channel: is it a simple standard thing or one that needs explaining, is advice asked for or a duty by law, how fast must it go, where is the customer, who brought him.",
+        "What each channel suits. Direct: simple, standard, quick, a customer who likes to buy alone; weak where advice is needed. Agent: a relationship, local service, advice; slower, and paid by commission. Broker: works for the customer and compares sellers. Delegated agency: special or hard cases it has authority for; bound by the limits of that authority. Partner: customers of a platform or a sponsor; dependent on the partner's data and name.",
+        "Then what rules a channel out: no licence for this product or place, authority too small, a contract that gives a region or customer to somebody else, capacity, a conflict of interest. Take each from the licence record, the agency contract or the register, with its date. Unknown is not a yes.",
+        "Name what is not known. If nothing is known of the account but its name, there is no recommendation: say which two or three facts would decide it and who has them.",
+        "Compare what is left after the channel's cost with enterprise.selling_through_agents_left_after_channel_cost, using this company's own rates. Cost comes after suitability: the cheapest channel for a customer who needs advice is the wrong one.",
+        "Do not add up points. Say in words which facts speak for a channel, which against, and which one fact would change your mind.",
+        "Give one recommendation with its reason, the runner-up, and what must be done first (check the licence, tell the other agent). The sales manager decides, and the reason is written down where the choice goes against the usual way.",
+        "Worked case, with made-up numbers. Question: \"Bakery with four shops, brought by an agent, wants its cover renewed cheaper. Direct or agent?\" Read: income expected 9,000; the agent's contract gives 12% commission and gives him customers he introduced for two years; his licence runs to December; the bakery has had two claims and asks for advice. Calls: left after cost, 9,000 less 1,080 and 700 for service, gives 7,220. Answer: \"Agent. He introduced the bakery and his contract protects that for two years [agency contract, clause 6]; the owner asks for advice, which the web shop does not give. 7,220 is left after commission and service. His licence is valid to December [register, today]. If the bakery itself asked to leave him, the answer would change; the sales manager decides that.\"",
+        "A good answer when something is missing: \"I only have the name and a premium. Whether advice is needed, and whether an agent already has a claim on this customer, decides the channel. The branch can tell both.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.selling_through_agents_left_after_channel_cost",
+          "inputs": {
+            "income": 9000,
+            "commission": 1080,
+            "other_cost": 700
+          },
+          "expected": 7220
+        }
+      ],
+      "source": "General practice of selling through agents, brokers and partners; the company's own scheme, contract and law of the place govern. Every worked number is made up."
+    },
+    {
+      "name": "selling_through_agents_signs_an_agent_may_leave",
+      "purpose": "Reading the signs that an agent, a producer or a seller may be on the way out, without turning them into a score",
+      "when_to_use": "When someone asks which agents to look after, why a good agent went quiet, or whether an agent will stay.",
+      "steps": [
+        "Signs worth weighing: business falling against the agent's own past and against others in the same market, fewer visits to the portal, open complaints or service cases, missed targets, late commission, a change of owner or manager, new business going elsewhere while renewals stay, a request for his customer list. Take each from a record with its period.",
+        "Compare the agent with himself first, over a full year where there is one. Season, a product withdrawn or a price rise by the company explains many drops. Ask what we did before asking what he did.",
+        "A sign nobody recorded is unknown. No complaint on file is not a happy agent; no login may be a system change. Say which signs were looked at and which could not be.",
+        "One sign is a reason to call. Several that point the same way from different sources are a reason to visit. Say how many and how old they are; do not give a number for the risk.",
+        "Look for the cause we can mend: an unpaid commission, a claim that hangs, a target set wrong. Put that first, since it helps whether he leaves or not.",
+        "Say what would be lost: his business in force, his customers' renewals in the next months, people who depend on him.",
+        "Keep it fair. This is about business facts. Health, family, age and gossip are not used and not stored. The agent is not told that a machine expects him to leave, and his pay or access is not changed because of a sign.",
+        "The account manager talks to him; the decision about terms is the sales manager's.",
+        "Worked case, with made-up numbers. Question: \"Should we worry about agent 7?\" Read: new business 500,000 last year, 400,000 this year; the whole region is down 3%; two service cases open for 40 days; commission of March was paid in May; no satisfaction figure. Calls: change from 500,000 to 400,000 gives -20. Answer: \"Yes, enough to call him this week. His new business fell 20% while the region fell 3% [sales report]. Two of his cases have been open for 40 days and his March commission came in May [service desk, payments]: both are ours to mend. Nobody asked how satisfied he is, so that is unknown.\"",
+        "A good answer when something is missing: \"He started four months ago, so there is no last year to compare with. What I can show is the open case and two missed training days; neither says that he wants to leave.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.selling_through_agents_change_percent",
+          "inputs": {
+            "before": 500000,
+            "after": 400000
+          },
+          "expected": -20
+        }
+      ],
+      "source": "General practice of selling through agents, brokers and partners; the company's own scheme, contract and law of the place govern. Every worked number is made up."
+    },
+    {
+      "name": "selling_through_agents_who_gets_an_incentive",
+      "purpose": "Who gets a bonus, a campaign prize or a better commission: by the company's written scheme, with every figure shown and every missing one asked for",
+      "when_to_use": "When a bonus is worked out, a campaign is planned, or someone asks whether an agent qualifies or how to spend an incentive budget.",
+      "steps": [
+        "The scheme governs: its period, who may take part, the measures, the rates, the steps, the cap and the budget. Read them from the written scheme with version and date. If there is none, say that no limit can be given and ask who sets it; never put in a usual one.",
+        "Work through the conditions one by one for the agent: met, not met or not known, each with figure, period and source. A figure that is missing or unreadable is asked for. It is not taken as zero, and not as met.",
+        "Watch what a figure is. A loss ratio of 1.5 is 150%, not 1.5%. Retention by number and by premium differ. Growth on a very small base looks large; give the money beside the percentage.",
+        "Quality before volume: complaints upheld, open compliance matters, business that lapses early, an expired licence. If the scheme makes one of them a bar, it is a bar; if the scheme is silent, report it to the person who decides.",
+        "Work out the money with enterprise.selling_through_agents_bonus_by_scheme and check it against enterprise.selling_through_agents_left_in_budget. Show base, rate and cap.",
+        "A reward changes how people sell. If a scheme pays for a product more than for what the customer needs, or pays before the customer has kept the contract, say so.",
+        "The assistant prepares the list and the reasons. It promises nothing to an agent and changes no pay: the owner of the scheme approves, and finance pays.",
+        "Worked case, with made-up numbers. Question: \"Does agent 12 get the year-end bonus?\" Read: scheme version 3 pays 2% on new business up to 5,000, if losses stay under 60% of earned premium and no compliance matter is open; new business 400,000; losses 90,000 on earned premium 200,000; compliance register: nothing entered for him, last updated in September. Calls: share of 90,000 in 200,000 gives 45; bonus gives 5,000. Answer: \"By the figures yes: losses are 45%, under the 60% of the scheme, and 2% of 400,000 is capped at 5,000 [scheme 3, sections 2 and 4]. One condition is open: the compliance register was last updated in September. Compliance has to confirm that nothing is pending before the bonus is approved.\"",
+        "A good answer when something is missing: \"The losses for the last quarter are not in the report. I cannot say whether the condition is met; the claims team can give the figure. I have not taken it as zero.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.selling_through_agents_share_percent",
+          "inputs": {
+            "part": 90000,
+            "whole": 200000
+          },
+          "expected": 45
+        },
+        {
+          "formula": "enterprise.selling_through_agents_bonus_by_scheme",
+          "inputs": {
+            "base": 400000,
+            "rate_percent": 2,
+            "cap": 5000
+          },
+          "expected": 5000
+        },
+        {
+          "formula": "enterprise.selling_through_agents_left_in_budget",
+          "inputs": {
+            "budget": 60000,
+            "committed": 40000,
+            "planned": 5000
+          },
+          "expected": 15000
+        }
+      ],
+      "source": "General practice of selling through agents, brokers and partners; the company's own scheme, contract and law of the place govern. Every worked number is made up."
+    },
+    {
+      "name": "selling_through_agents_commission_questions",
+      "purpose": "Commission questions: which rate applied on which day, an exception somebody asks for, and money to be taken back",
+      "when_to_use": "When an agent disputes a statement, asks for a special rate, a sale is cancelled, or two people claim one commission.",
+      "steps": [
+        "Find the agreement that was in force on the day the contract with the customer began: rate, base (with or without tax and fees), split between people, and when it is earned. A newer table does not change an older sale unless it says so.",
+        "Show the sum line by line: base, rate, split, what was paid before. State a difference between what was paid and what the agreement gives as a fact, not as a fault.",
+        "An exception is a decision, not a calculation. Set out what the rule gives, what is asked, what the difference costs this year and what it opens up for others. Who may grant it stands in the company's authority list; if it does not, ask before anyone answers the agent.",
+        "Recovery: only on the ground and in the way the agent's contract names, such as cancellation in the first months or a sale that should not have been made. Where it is spread over a term, use enterprise.selling_through_agents_commission_to_recover. The law of the place may limit it.",
+        "Do not advance a commission because of a promise, and do not set it off against something else without a written basis.",
+        "Bank data, tax numbers and the earnings of one agent are not shown to another.",
+        "Worked case, with made-up numbers. Question: \"Customer cancelled after 6 months. What do we take back?\" Read: commission 1,200 paid at the start; the agent's contract, clause 9: \"earned in twelve equal monthly parts\". Call: recovery with 6 of 12 months gives 600. Answer: \"600: the contract earns the commission over twelve months, and six had passed [agency contract, clause 9; cancellation of 30 June]. Finance can take it from the next statement; clause 9.3 asks for 14 days' notice first.\"",
+        "A good answer when something is missing: \"The statement uses 10% and the agent says 12% was agreed. The signed table in the file is from the year after the sale. Without the one in force on that day I cannot say who is right; the contracts desk should have it.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.selling_through_agents_commission_to_recover",
+          "inputs": {
+            "commission_paid": 1200,
+            "months_kept": 6,
+            "months_in_term": 12
+          },
+          "expected": 600
+        }
+      ],
+      "source": "General practice of selling through agents, brokers and partners; the company's own scheme, contract and law of the place govern. Every worked number is made up."
+    },
+    {
+      "name": "selling_through_agents_fair_selling",
+      "purpose": "Duties toward the customer when somebody is paid to sell: need before advice, clear disclosure, no pressure, and what happens after a wrong sale",
+      "when_to_use": "When a sales talk, a script, a campaign, a product launch or a complaint about a sale is looked at.",
+      "steps": [
+        "Order of a fair sale: find out the need and what the customer can afford, then advise, then explain, then let him decide. A paper that shows advice dated before the need was asked is a point to raise.",
+        "What the customer must have been told in words he understands: what he buys, what it costs in all, what is not included, what happens if he stops early, how long he may change his mind, and that the seller is paid for the sale where the rule asks for it.",
+        "People who may need more care (great age, little schooling, no regular income, a language not their own, illness or loss) get more time, somebody with them if they wish, and a second look before the contract starts. Who counts as such comes from the rule or company policy that applies, read with its date. Do not guess it from a name or a voice.",
+        "Money that turns a sale round: a gift, a rebate, a promise to pay the first instalment, commission before the contract holds. Whether it is allowed stands in the law and in the company's code. Report it with the passage.",
+        "Replacing one contract by another costs the customer something: ask that both be set side by side with what he loses.",
+        "After a wrong sale: what the customer was told and signed, what he needed, what he lost. The company decides on putting it right; recovery from the agent follows the contract.",
+        "The rule itself must be at hand, with its edition and date. An older edition in the file is told as such. Where the rule is absent say what was found and that no conclusion on compliance is possible.",
+        "The assistant does not tell a customer what to buy where that needs a licensed adviser, and does not send anything to a regulator. The compliance officer decides.",
+        "Worked case, with made-up numbers. Question: \"Is this sale file in order?\" Read: need form of 4 March, 6 of its 8 fields filled, income left empty; recommendation of 2 March; signed product sheet with fees; company rule 5, edition of last year: need form complete and before the advice. Call: share of 6 in 8 gives 75. Answer: \"Not against rule 5: the advice is dated 2 March, two days before the need form, and the form is 75% filled, income is missing [recommendation; need form]. The fees were disclosed and signed. The compliance officer should have the seller complete the form with the customer before the contract starts.\"",
+        "A good answer when something is missing: \"There is no record of what the customer was told about stopping early. That is missing evidence, not proof that he was not told. The seller and the customer can both say.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.selling_through_agents_share_percent",
+          "inputs": {
+            "part": 6,
+            "whole": 8
+          },
+          "expected": 75
+        }
+      ],
+      "source": "General practice of selling through agents, brokers and partners; the company's own scheme, contract and law of the place govern. Every worked number is made up."
+    },
+    {
+      "name": "selling_through_agents_what_to_keep_and_pass_on",
+      "purpose": "What an assistant may remember about agents and customers, and which matters go to a person at once",
+      "when_to_use": "When a conversation about agents, accounts or commissions is stored, summed up, or handed over.",
+      "steps": [
+        "Keep: the decision and its reason, who approved it and when, the version of the scheme or rate used, open questions and who owes the answer.",
+        "Leave out: identity and tax numbers, bank data, health, family matters, one agent's earnings in a note about another, remarks about character, and customers' data that the task did not need.",
+        "A remembered figure is old. Before it is used again read the source once more and tell its date.",
+        "To a person at once: an expired or unknown licence, a customer who may have been misled, money taken in cash or into a private account, a threat, an agent asking for data of others' customers, two agents fighting over one customer.",
+        "Say to whom it goes by the company's own list. If there is none, name the role (sales manager, compliance, finance) and ask who holds it.",
+        "Hand over facts and sources, not a verdict: what was seen, where, when, and what was not checked.",
+        "Worked case, with made-up numbers. Read: 3 of 40 active agents have a licence date in the past. Call: share of 3 in 40 gives 7.5. Note that is passed on: \"3 of 40 active agents, 7.5%, show a licence date that has passed [register, today]. The register may lag behind the authority. Compliance should check these three today; until then no new business should be placed with them, if the sales manager agrees.\"",
+        "What is kept from it: the date of the check, the three agent numbers, who was told. Not their addresses and not their earnings."
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.selling_through_agents_share_percent",
+          "inputs": {
+            "part": 3,
+            "whole": 40
+          },
+          "expected": 7.5
+        }
+      ],
+      "source": "General practice of selling through agents, brokers and partners; the company's own scheme, contract and law of the place govern. Every worked number is made up."
+    }
+  ]
+}
