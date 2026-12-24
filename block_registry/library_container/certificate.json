@@ -1,0 +1,49 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "e3db5df5a8b62880f8f06a4e1bd04ef80a19b0bbe647cd6dfdf98ff09cade942",
+  "files": [
+    "app/blocks/library_container.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/sandbox.py",
+    "app/core/universal_base.py",
+    "block_registry/library_container/block.py"
+  ],
+  "graded_at": "2026-12-24T09:38:25Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "library_container",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "Whose text: the caller's. Without SANDBOX_ALLOW_IN_PROCESS=1 only a plain sum and the catalogue's own formulas are worked out. With it a library reads the text, which can run it as code that reaches what the server can, and an ordinary key can call the block",
+    "'ton' is the American ton of 907 kg: 1 ton + 1000 kg gives 2.102 ton. Write metric_ton for 1000 kg",
+    "Units are written m**3 and not m3; '0.05 m3/s' is refused, with a message about sums",
+    "Where the operator allows it, '100 meter / 2 second' is read as 50 meter x second, as the library does; write brackets",
+    "A value that was given and is not in the expression is left out without a word",
+    "Sums are worked in binary floats: whole numbers past about 16 digits lose their last ones, and money must be rounded by the product",
+    "A call with nothing in it is answered with the list of libraries, though the card says that a missing action is an error",
+    "A product that changes the catalogue it was handed changes it for every later call in that program",
+    "The first use of a library in the child process takes 8 to 11 seconds here, close to the limit of 10; one call was ended by it"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "CoolProp and QuantLib with their three catalogue formulas: neither library is installed here, and for CoolProp the block says so"
+    ],
+    "passed": 42,
+    "ran": 42
+  },
+  "verdict": "pass_with_limits"
+}

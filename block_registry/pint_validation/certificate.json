@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "b95f849b4f0ae2f42156d33e3de558baae740942da59f690a449f4c52119592a",
+  "files": [
+    "app/blocks/pint_validation.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/pint_validation/block.py"
+  ],
+  "graded_at": "2026-12-24T09:38:26Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "pint_validation",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The rough ranges stand in config/empirical_ranges.json, which the card does not name. A product must carry it: without it 300 MPa for concrete passes, with the empirical stage named as not checked",
+    "Ranges are held for USD, SAR, AED and EUR only; KWD and JPY are said to be not checked",
+    "'pass' means that no stage failed; which stages were not checked stands in not_checked and must be shown with it",
+    "Units in capitals are read as the library reads them: M3 and KG are not known, MT is a megatesla, EA an exaampere and L.M litre times molar, and these last three pass as units when no metric is given",
+    "The product's own limit without a metric is held in the unit of the request: a most of 40 let 39 km3 through",
+    "The ranges have a slack of 2 unless strict is said"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "Ranges that a learning engine puts over the file inside the server"
+    ],
+    "passed": 46,
+    "ran": 46
+  },
+  "verdict": "pass_with_limits"
+}

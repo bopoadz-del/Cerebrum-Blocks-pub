@@ -1,0 +1,57 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "53e9570c8640c596d4ee70659c9ea987bcab6e8ee3aeb51de3e78a1b3cdc3b79",
+  "files": [
+    "app/blocks/sap_odata_connector.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/sap_odata_connector/block.py",
+    "block_registry/sap_odata_connector/kodata/__init__.py",
+    "block_registry/sap_odata_connector/kodata/actions.py",
+    "block_registry/sap_odata_connector/kodata/answers.py",
+    "block_registry/sap_odata_connector/kodata/client.py",
+    "block_registry/sap_odata_connector/kodata/errors.py",
+    "block_registry/sap_odata_connector/kodata/onecall.py",
+    "block_registry/sap_odata_connector/kodata/query.py",
+    "block_registry/sap_odata_connector/kodata/sap.py",
+    "block_registry/sap_odata_connector/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T09:38:25Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "sap_odata_connector",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The fields the operator names for the accounts and the orders hold for list_gl_accounts and list_po_headers only. The action read takes any service, entity and field from whoever sends it, the same accounts with Balance too: a product that passes requests on has to fix the action beside the input.",
+    "A request may filter and order by a field that the operator did not name (Balance greater than 5): the field is not given back, but which rows come tells something of it.",
+    "When SAP gives neither a count nor a link to more, a cut list cannot be told from a whole one.",
+    "top always says that there may be more when as many rows as asked for came, also when they were all."
+  ],
+  "needs_account": [
+    "SAP (OData service)"
+  ],
+  "packages": [
+    "httpx>=0.28.1,<1"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "a real SAP system: a stand-in that speaks OData 2 and 4 on 127.0.0.1 answered",
+      "a token given by a function",
+      "the waiting while SAP says it is busy"
+    ],
+    "passed": 75,
+    "ran": 75
+  },
+  "verdict": "pass_with_limits"
+}
