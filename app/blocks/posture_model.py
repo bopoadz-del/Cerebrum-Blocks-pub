@@ -57,7 +57,7 @@ class PostureModelBlock(UniversalBlock):
     )
     layer = 3
     tags = ["posture", "sampling", "tinker", "final-answer"]
-    requires = ["fork_context"]
+    requires = []  # fork_context is an input, not a block
     author = "Cerebrum Team"
 
     default_config: Dict[str, Any] = {}

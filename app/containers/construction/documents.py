@@ -506,19 +506,26 @@ class ConstructionDocumentsMixin:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
 
-        as_built_file = data.get("as_built_file") or p.get("as_built_file")
-        design_file = data.get("design_file") or p.get("design_file")
         tolerance_mm = float(p.get("tolerance_mm", 10))
         element_type = p.get("element_type", "general")
 
-        deviations = []
-
-        if as_built_file and design_file:
-            deviations = await self._compare_as_built_to_design(as_built_file, design_file, tolerance_mm)
-        elif data.get("measurements") or p.get("as_built_measurements"):
-            as_built_m = data.get("measurements") or p.get("as_built_measurements", [])
-            design_m = p.get("design_measurements", [])
-            deviations = self._compare_measurement_sets(as_built_m, design_m, tolerance_mm)
+        as_built_m = data.get("measurements") or p.get("as_built_measurements") or []
+        design_m = p.get("design_measurements") or data.get("design_measurements") or []
+        if not as_built_m or not design_m:
+            read = data.get("as_built_file") or p.get("as_built_file") or data.get("design_file") or p.get("design_file")
+            return {
+                "status": "error",
+                "action": "as_built_deviation_report",
+                "error": ("two drawings are not compared here: read the measurements out of them first and " if read else "nothing was measured: ")
+                + "give as_built_measurements and design_measurements, each a list of {type, value, unit}",
+            }
+        deviations = self._compare_measurement_sets(as_built_m, design_m, tolerance_mm)
+        designed = {d.get("type") for d in design_m}
+        not_compared = [ab.get("raw", ab.get("type", "Unknown")) for ab in as_built_m if ab.get("type") not in designed]
+        compared = len(as_built_m) - len(not_compared)
+        if not compared:
+            return {"status": "error", "action": "as_built_deviation_report", "not_compared": not_compared,
+                    "error": "no measurement has a design value of the same type: nothing could be compared"}
 
         critical = [d for d in deviations if d.get("severity") == "critical"]
         major = [d for d in deviations if d.get("severity") == "major"]
@@ -534,10 +541,10 @@ class ConstructionDocumentsMixin:
                 "critical": len(critical),
                 "major": len(major),
                 "minor": len(minor),
-                "conformance_percent": round(
-                    (1 - len(deviations) / max(len(deviations) + 20, 1)) * 100, 1
-                ),
+                "compared": compared,
+                "conformance_percent": round((compared - len(deviations)) / compared * 100, 1),
             },
+            "not_compared": not_compared,
             "deviations": deviations,
             "critical_items": critical,
             "recommendations": (
@@ -548,7 +555,7 @@ class ConstructionDocumentsMixin:
             ),
             "sign_off_status": (
                 "REJECTED" if critical
-                else "CONDITIONAL" if major
+                else "CONDITIONAL" if major or not_compared
                 else "APPROVED"
             ),
         }
