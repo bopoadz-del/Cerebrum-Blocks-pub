@@ -6,6 +6,7 @@ nobody recorded it does not state: without records an estimate is null. A cost k
 currencies are never averaged or weighed against each other.
 """
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
 from collections import deque, defaultdict
@@ -55,9 +56,9 @@ class AdaptiveRouterBlock(UniversalBlock):
         # A/B test assignments
         self.ab_assignments: Dict[str, str] = {}
         
+    @only_what_is_said(keep=("providers",))
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute adaptive routing actions"""
-        input_data = {**(input_data if isinstance(input_data, dict) else {}), **{k: v for k, v in (params or {}).items() if v is not None}}
         action = input_data.get("action")
         
         actions = {
@@ -85,7 +86,7 @@ class AdaptiveRouterBlock(UniversalBlock):
         
         # The product's list; without one, those recorded for the task and the platform's own
         providers = data.get("providers") or self._get_providers_for_task(task_type)
-        if not isinstance(providers, list) or not all(isinstance(p, str) and p for p in providers):
+        if not isinstance(providers, list) or not all(isinstance(p, str) and p.strip() for p in providers):
             return {"error": "providers must be a list of names"}
         providers = [p for p in providers if p not in exclude]
         

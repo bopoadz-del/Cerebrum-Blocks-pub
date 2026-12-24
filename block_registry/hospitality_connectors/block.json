@@ -23,8 +23,18 @@
     "block.json": "b711b5781f8ce2302bccfb113a960cee70890044524909f7a5428c685a6a887f",
     "block.py": "9e9a711086e68109aa4d0fc3884caf6d310d08f8cd8889c27e23e6a9260fcf89"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/hospitality_connectors:latest",
+    "type": "docker"
+  },
   "id": "hospitality_connectors",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "default": "ingest",
       "description": "What the block does; one of: systems, connect, fetch, normalise, ingest, bus",
@@ -116,6 +126,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -130,6 +141,10 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "network",
+      "scope": "http.outbound"
     }
   ],
   "requires": [],
@@ -144,6 +159,69 @@
     "hotelops"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "systems",
+        "connect",
+        "fetch",
+        "normalise",
+        "ingest",
+        "bus"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "System",
+      "name": "system",
+      "options": [
+        "opera",
+        "micros",
+        "maximo",
+        "grms",
+        "gaming_cms",
+        "loyalty_lms"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Resource",
+      "name": "resource",
+      "widget": "text"
+    },
+    {
+      "label": "Id",
+      "name": "id",
+      "widget": "text"
+    },
+    {
+      "label": "Raw",
+      "name": "raw",
+      "widget": "json"
+    },
+    {
+      "label": "Surface",
+      "name": "surface",
+      "widget": "text"
+    },
+    {
+      "label": "Topic Prefix",
+      "name": "topic_prefix",
+      "widget": "text"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "number"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

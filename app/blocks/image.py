@@ -116,10 +116,11 @@ def _pil_metadata(file_path: str) -> Dict:
 
     if mode in ("RGB", "RGBA"):
         r, g, b = img.convert("RGB").split()
-        info["dominant_channel"] = max(
-            ("red", _avg(r)), ("green", _avg(g)), ("blue", _avg(b)),
-            key=lambda x: x[1],
-        )[0]
+        means = {"red": round(_avg(r)), "green": round(_avg(g)), "blue": round(_avg(b))}
+        highest = [name for name, mean in means.items() if mean == max(means.values())]
+        # Of 0 to 255. Two channels alike at the top: none dominates.
+        info["channel_means"] = means
+        info["dominant_channel"] = highest[0] if len(highest) == 1 else None
 
     return info
 
@@ -350,7 +351,8 @@ class ImageBlock(UniversalBlock):
                     "extracted_text": text,
                     "pages": frames,
                     "confidence": confidence,
-                    "word_count": len(text.split()),
+                    # The words read, without the block's own line over each page ("--- page 1 ---", four words).
+                    "word_count": len(text.split()) - (4 * frames if frames > 1 else 0),
                 }
 
             # ── PR 3b: object detection tier ────────────────────────────
@@ -522,7 +524,7 @@ class ImageBlock(UniversalBlock):
         lines.append(f"- **Format:** {meta.get('format')} ({meta.get('mode')})")
         lines.append(f"- **File size:** {meta.get('file_size_bytes')} bytes")
         if "dominant_channel" in meta:
-            lines.append(f"- **Dominant channel:** {meta['dominant_channel']}")
+            lines.append(f"- **Dominant channel:** {meta['dominant_channel'] or 'none, two are alike'}")
 
         lines.append("")
         if ocr_text:

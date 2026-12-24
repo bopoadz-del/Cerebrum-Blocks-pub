@@ -186,6 +186,16 @@ class GenericRestMixin:
     base_url: str = ""
     api_key: str = ""
 
+    @staticmethod
+    def page(data: Any) -> Dict[str, Any]:
+        """One page of the service's answer. An answer without a list of records is not an
+        empty list: it is another answer than the one asked for, and is refused."""
+        records = data.get("records") if isinstance(data, dict) else None
+        if not isinstance(records, list):
+            got = f"an object with {', '.join(sorted(map(str, data)))[:200] or 'nothing in it'}" if isinstance(data, dict) else type(data).__name__
+            raise ConnectorError(f"the service's answer has no list 'records' but is {got}; nothing was pulled", error_code="unknown_answer")
+        return {"records": records, "next_cursor": data.get("next_cursor"), "source": "rest"}
+
     def rest_available(self) -> bool:
         return bool(self.base_url and self.api_key)
 
@@ -387,11 +397,30 @@ rather than pretending to fetch live data.
 
 import os
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 
 # base contract symbols are defined above in this same module
 # mock_data symbols are defined above in this same module
 
 VENDORS = ["ncr", "toshiba", "d365_commerce", "generic"]
+
+
+def _exact(figure: Any) -> Decimal:
+    return Decimal(str(figure))
+
+
+def _figure(rec: Dict[str, Any], name: str, at: int) -> Any:
+    """The figure as the record gives it, or None: one it does not give is not zero."""
+    value = rec.get(name)
+    if value is None:
+        return None
+    try:
+        good = not isinstance(value, bool) and _exact(value).is_finite()
+    except InvalidOperation:
+        good = False
+    if not good:
+        raise ConnectorError(f"records[{at}]: {name} is not a number", error_code="bad_record")
+    return value
 
 
 class PosConnector(GenericRestMixin, RetailConnector):
@@ -454,7 +483,7 @@ class PosConnector(GenericRestMixin, RetailConnector):
         if self.rest_available():
             try:
                 data = await self.rest_get_json("transactions", params={"cursor": cursor, "since": since})
-                return {"records": data.get("records", []), "next_cursor": data.get("next_cursor"), "source": "rest"}
+                return self.page(data)
             except ConnectorError:
                 raise
         seed_key = cursor or since or "default"
@@ -463,11 +492,11 @@ class PosConnector(GenericRestMixin, RetailConnector):
 
     async def normalize(self, records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         normalized: List[Dict[str, Any]] = []
-        for rec in records:
-            qty = rec.get("qty", 0)
-            unit_price = rec.get("unit_price", 0.0)
-            discount = rec.get("discount", 0.0)
-            amount = round(qty * unit_price - discount, 2)
+        for at, rec in enumerate(records):
+            qty, unit_price, discount = (_figure(rec, name, at) for name in ("qty", "unit_price", "discount"))
+            # Worked out in decimals and not rounded: how many a currency has is not said here.
+            amount = None if qty is None or unit_price is None else float(
+                _exact(qty) * _exact(unit_price) - _exact(discount or 0))
             normalized.append(
                 {
                     "transaction_id": rec.get("txn_id"),
@@ -479,6 +508,7 @@ class PosConnector(GenericRestMixin, RetailConnector):
                     "unit_price": unit_price,
                     "discount": discount,
                     "amount": amount,
+                    "currency": rec.get("currency"),
                     "payment_type": rec.get("payment_type"),
                     "record_type": rec.get("type", "sale"),
                 }
@@ -574,7 +604,7 @@ class InventoryWmsConnector(GenericRestMixin, RetailConnector):
         if self.rest_available():
             try:
                 data = await self.rest_get_json("inventory", params={"cursor": cursor, "since": since})
-                return {"records": data.get("records", []), "next_cursor": data.get("next_cursor"), "source": "rest"}
+                return self.page(data)
             except ConnectorError:
                 raise
         seed_key = cursor or since or "default"
@@ -596,7 +626,7 @@ class InventoryWmsConnector(GenericRestMixin, RetailConnector):
                     "safety_stock": rec.get("safety_stock"),
                     "average_daily_sales": rec.get("average_daily_sales"),
                     "event_type": rec.get("event_type"),
-                    "quantity_delta": rec.get("qty_delta", 0),
+                    "quantity_delta": rec.get("qty_delta"),
                     "timestamp": rec.get("ts"),
                 }
             )
@@ -822,7 +852,7 @@ class SupplierEdiConnector(GenericRestMixin, RetailConnector):
         if self.rest_available():
             try:
                 data = await self.rest_get_json("orders", params={"cursor": cursor, "since": since})
-                return {"records": data.get("records", []), "next_cursor": data.get("next_cursor"), "source": "rest"}
+                return self.page(data)
             except ConnectorError:
                 raise
         seed_key = cursor or since or "default"
@@ -841,9 +871,9 @@ class SupplierEdiConnector(GenericRestMixin, RetailConnector):
                     "promised_delivery": rec.get("promised_date"),
                     "actual_delivery": rec.get("actual_date"),
                     "quantity_received": rec.get("qty_received"),
-                    "quantity_short": rec.get("qty_short", 0),
-                    "quantity_damaged": rec.get("qty_damaged", 0),
-                    "quantity_rejected": rec.get("qty_rejected", 0),
+                    "quantity_short": rec.get("qty_short"),
+                    "quantity_damaged": rec.get("qty_damaged"),
+                    "quantity_rejected": rec.get("qty_rejected"),
                     "notice_type": rec.get("notice_type"),
                     "notice_text": rec.get("notice_text"),
                 }
@@ -957,7 +987,7 @@ export are real, working code paths — no fabricated files, just genuinely
 generated CSV/XLSX bytes from deterministic fictional KPI rows (or caller
 -supplied rows). "Publish dataset" and "refresh semantic model" stay honest
 stubs (Power BI dataset/refresh APIs are not implemented in this pilot); the
-embed dashboard URL is an explicit placeholder, never a fabricated real link.
+embed dashboard URL is refused: there is no live dashboard to give an address of.
 
 If ``RETAILOPS_POWERBI_TENANT_ID`` / ``_CLIENT_ID`` / ``_CLIENT_SECRET`` /
 ``_WORKSPACE_ID`` are all configured, :meth:`test_connection` performs a real
@@ -1014,7 +1044,7 @@ class PowerBiConnector(RetailConnector):
     def badges(self) -> List[ConnectorBadge]:
         badges = super().badges()
         badges.append(ConnectorBadge(label="Publish/refresh: stub", tone="neutral"))
-        badges.append(ConnectorBadge(label="Embed URL: placeholder", tone="neutral"))
+        badges.append(ConnectorBadge(label="Embed URL: not built", tone="neutral"))
         return badges
 
     async def health(self) -> Dict[str, Any]:
@@ -1117,10 +1147,9 @@ class PowerBiConnector(RetailConnector):
             }
         if operation == "get_embed_url":
             return {
-                "ok": True,
-                "status": "placeholder",
-                "embed_url": "https://app.powerbi.com/reportEmbed?reportId=PLACEHOLDER",
-                "message": "Placeholder embed URL — no live dashboard is provisioned in this pilot.",
+                "ok": False,
+                "status": "not_implemented",
+                "message": "There is no dashboard to embed: no live workspace is connected in this pilot, so there is no address to give.",
             }
         raise ConnectorError(f"unsupported Power BI operation: {operation}", error_code="unsupported_operation")
 

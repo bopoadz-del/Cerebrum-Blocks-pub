@@ -23,11 +23,16 @@
     "block.json": "4a750f41c08fd954345779919f34b0c23826bcea13211b4f8259725381c82e95",
     "block.py": "f9596e77e8854e64e8fce07d20bc07a39ec36d2f17db6d3ba173afda3fc6e1f9"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/retail_connectors:latest",
+    "type": "docker"
+  },
   "id": "retail_connectors",
   "inputs": [
     {
       "description": "action + connector_id (+ records/operation/payload)",
       "name": "input",
+      "required": false,
       "type": "json"
     }
   ],
@@ -38,12 +43,13 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": true
   },
@@ -60,6 +66,38 @@
     {
       "kind": "network",
       "scope": "http.outbound"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:RETAILOPS_CRM_API_KEY"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:RETAILOPS_DIGITAL_TWIN_API_KEY"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:RETAILOPS_EDI_API_KEY"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:RETAILOPS_ENTRA_CLIENT_SECRET"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:RETAILOPS_POS_API_KEY"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:RETAILOPS_POWERBI_CLIENT_SECRET"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:RETAILOPS_SAP_API_KEY"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:RETAILOPS_WMS_API_KEY"
     }
   ],
   "requires": [],
@@ -76,6 +114,13 @@
     "<client>"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

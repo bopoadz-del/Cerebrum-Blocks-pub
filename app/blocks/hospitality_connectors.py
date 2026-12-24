@@ -359,8 +359,14 @@ class BaseConnector(ABC):
         raw = {"records": raw} if isinstance(raw, list) else raw
         if not isinstance(raw, dict) or not all(isinstance(r, dict) for r in raw.get("records", [])):
             raise ConnectorError(f"{self.name} {resource}: records are objects, alone or in a list")
-        events = self.normalise(resource, raw)
         records = raw.get("records", [raw])
+        empty = [at for at, row in enumerate(records) if all(value is None for value in row.values())]
+        if empty:
+            raise ConnectorError(f"{self.name} {resource}: record {empty[0]} holds nothing; it is no event")
+        events = self.normalise(resource, raw)
+        for at, event in enumerate(events):
+            if all(value is None for value in event.payload.values()):
+                raise ConnectorError(f"{self.name} {resource}: record {at} holds no field known here ({', '.join(event.payload)}); it is no event")
         if resource != "config" and len(events) == len(records):
             for event, row in zip(events, records):
                 rest = {k: v for k, v in row.items() if k not in event.payload and k != "id"}
@@ -377,12 +383,17 @@ class BaseConnector(ABC):
         for event in events:
             event.sample = self._mode == "fixture"
         published = self.emit(events)
+        # What the system says beside its records (a total, the next page) is said on: these may not be all.
+        beside = {k: v for k, v in raw.items() if k != "records"} if isinstance(raw, dict) and "records" in raw else {}
+        more = {"more": "the system says more beside these records, see answer_beside_records; no further page was asked for",
+                "answer_beside_records": beside} if beside else {}
         return {
             "connector": self.name,
             "mode": self._mode,
             "sample": self._mode == "fixture",
             "resource": resource,
             "emitted": len(published),
+            **more,
             "events": published,
         }
 
@@ -757,6 +768,8 @@ class HospitalityConnectorsBlock(UniversalBlock):
                 resource = str(payload.get("resource", ""))
                 if not resource:
                     return _envelope("refused", error="resource is required", detail={"action": action})
+                if payload.get("raw") is not None:
+                    return _envelope("refused", error="ingest asks the system itself; records of your own go to action normalise. Nothing was published", detail={"action": action})
                 connector = self._connector(system, connectors)
                 raw = await asyncio.to_thread(connector.fetch, resource, id=payload.get("id"))
                 async with kept(self._kept) as in_a_file:  # the system was asked before the file is held

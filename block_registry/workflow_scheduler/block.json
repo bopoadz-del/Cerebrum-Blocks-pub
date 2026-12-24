@@ -105,21 +105,25 @@
     {
       "description": "The durable schedule record and its state",
       "name": "schedule",
+      "required": false,
       "type": "object"
     },
     {
       "description": "Schedules whose trigger_at is at or before now and not yet fired",
       "name": "due",
+      "required": false,
       "type": "array"
     },
     {
       "description": "What the wired executor returned when a trigger fired",
       "name": "result",
+      "required": false,
       "type": "any"
     },
     {
       "description": "Schedule locators the result touched, or no_span reason",
       "name": "spans",
+      "required": false,
       "type": "array"
     }
   ],

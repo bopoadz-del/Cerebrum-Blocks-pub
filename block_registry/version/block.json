@@ -47,36 +47,29 @@
       "type": "string"
     },
     {
-      "default": "semver",
-      "description": "Configuration parameter: default_strategy",
-      "name": "default_strategy",
-      "required": false,
-      "type": "string"
-    },
-    {
       "default": true,
-      "description": "Configuration parameter: auto_update_patch",
+      "description": "Per-call override of the block setting 'auto_update_patch'",
       "name": "auto_update_patch",
       "required": false,
       "type": "boolean"
     },
     {
       "default": 30,
-      "description": "Configuration parameter: breaking_change_threshold_days",
+      "description": "Per-call override of the block setting 'breaking_change_threshold_days'",
       "name": "breaking_change_threshold_days",
       "required": false,
       "type": "number"
     },
     {
       "default": 10,
-      "description": "Configuration parameter: max_versions_kept",
+      "description": "Per-call override of the block setting 'max_versions_kept'",
       "name": "max_versions_kept",
       "required": false,
       "type": "number"
     },
     {
       "default": true,
-      "description": "Configuration parameter: require_changelog",
+      "description": "Per-call override of the block setting 'require_changelog'",
       "name": "require_changelog",
       "required": false,
       "type": "boolean"
@@ -89,6 +82,7 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -149,11 +143,6 @@
         "yank_version"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Default Strategy",
-      "name": "default_strategy",
-      "widget": "text"
     },
     {
       "label": "Auto Update Patch",
