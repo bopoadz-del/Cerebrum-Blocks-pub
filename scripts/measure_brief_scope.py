@@ -92,7 +92,6 @@ _SOURCE_OVERRIDES: Dict[str, List[Path]] = {
     "action_contract": [APP_BLOCKS / "core" / "action_contract"],
     "construction": [ROOT / "app" / "containers" / "construction"],
     "finance_ops": [ROOT / "app" / "containers" / "finance_ops.py"],
-    "insurance": [ROOT / "app" / "containers" / "insurance.py"],
     "document_engine": [
         APP_BLOCKS / "document_engine_block.py",
         APP_BLOCKS / "document_engine.py",

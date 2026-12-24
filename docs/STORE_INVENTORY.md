@@ -38,7 +38,8 @@ and the shared engine), which were taken out on 2026-12-24 so that no field stan
 as code and once as teaching. The aviation kits for bookings, revenue, loyalty, cargo and
 passenger service were one wrapper five times over; only the cargo one stays.
 The domain pack `data_centre_construction` went the same day: every rule, table and formula of it
-stands in `teaching_datacentre`.
+stands in `teaching_datacentre`. So did the block `insurance`, an empty wrapper of `insurance_v2`: the
+insurance kit has no container, and its blocks are used by their own names.
 
 Whether a pack was tested and graded is its own `certificate.json`'s to say.
 

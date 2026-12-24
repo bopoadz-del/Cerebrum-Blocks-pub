@@ -82,3 +82,17 @@ def test_insurance_manifest_playbooks_exist_with_triads():
         assert playbook_path.exists()
         playbook = json.loads(playbook_path.read_text(encoding="utf-8"))
         assert {"sop", "escalation", "memory_policy"}.issubset(playbook)
+
+
+def test_the_kit_stands_on_its_blocks_without_a_container():
+    """The container only passed calls on to insurance_v2; the blocks are reached by name."""
+    from app.blocks import get_block
+    from app.core.domain_kit_loader import kit_spec_map
+
+    manifest = _manifest()
+    assert "container" not in manifest
+    assert not [a["src"] for a in manifest["artifacts"] if a["src"].startswith("app/containers/")]
+    assert get_block("insurance") is None
+    assert get_block("insurance_v2").name == "insurance_v2"
+    loaded = {name for name, _module, _cls in kit_spec_map()["insurance"]}
+    assert "insurance" not in loaded and "insurance_v2" in loaded

@@ -11,8 +11,7 @@ own recommendation for each is `None` and each is already present and signed
 in `block_registry/` (verified with Test-Path before porting). There is no
 donor code to clone — cloning them would mean copying the Store onto itself.
 
-- `insurance` — already registered (`block_registry/insurance`). Thin routing
-  DomainContainer by design (survey: "Recommendation None").
+- `insurance` — an empty wrapper of `insurance_v2`; deleted on 2026-12-24.
 - `insurance_v2` — already registered (`block_registry/insurance_v2`). The
   survey verified it as real; byte-identical to <private-repo>' vendored copy.
 - `agency_hierarchy` — already registered (`block_registry/agency_hierarchy`).

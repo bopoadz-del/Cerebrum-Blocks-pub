@@ -36,7 +36,6 @@ INSURANCE_BLOCKS = [
 ]
 
 ROOT_ARTIFACTS = [
-    "app/containers/insurance.py",
     "app/core/insurance_knowledge.py",
     "app/core/insurance_types.py",
     "app/core/confidence.py",
@@ -45,7 +44,6 @@ ROOT_ARTIFACTS = [
     "app/core/metric_utils.py",
     "app/core/typed_block.py",
     "app/core/universal_base.py",
-    "app/containers/base.py",
     "app/core/sandbox.py",
     "app/prompts/codegen_system.py",
     *[f"app/blocks/{block_id}.py" for block_id in INSURANCE_BLOCKS],

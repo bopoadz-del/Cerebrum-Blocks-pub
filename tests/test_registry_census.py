@@ -177,12 +177,11 @@ def test_ci_runs_the_census_and_does_not_allow_it_to_fail():
     assert "continue-on-error: true" not in window
 
 
-# -- ST-2 B2: the code-less-looking entries (construction, insurance) resolve to
+# -- ST-2 B2: the code-less-looking entry (construction) resolves to
 # the existing container code, and the gate goes red if that link breaks. ----
 
 _CONTAINER_ENTRIES = {
     "construction": ("app.containers.construction", "ConstructionContainer"),
-    "insurance": ("app.containers.insurance", "InsuranceContainer"),
 }
 
 
@@ -214,7 +213,7 @@ def test_container_entry_resolves_to_existing_code_with_actions(name):
     "broken, reason",
     [
         (("app.containers.zz_no_such_module", "X"), "failed to import"),
-        (("app.containers.insurance", "NoSuchEntrypoint"), "has no entrypoint"),
+        (("app.containers.construction", "NoSuchEntrypoint"), "has no entrypoint"),
     ],
 )
 def test_a_missing_or_broken_container_entrypoint_is_a_finding(monkeypatch, name, broken, reason):
