@@ -58,9 +58,23 @@ def test_both_sides_of_one_item_and_what_was_left_out():
     bill = [BILL[0], {"item_key": "door", "quantity": 4, "rate": 900}, {"item_key": "paint", "rate": 11}]
     out = _run({"boq_data": bill, "drawing_data": {"c30": 120}, "historical_benchmarks": {**BENCHMARKS, "paint": {"avg_cost": 10}}})
     assert [(v["item_key"], v["source"]) for v in out["variances"]] == [("c30", "cost_vs_benchmark"), ("paint", "cost_vs_benchmark"), ("c30", "bill_vs_drawing")]
-    left = {n["item_key"]: n["reason"] for n in out["not_compared"]}
-    assert "no benchmark and no drawing" in left["door"] and "no cost impact" in left["paint"]
+    left = [(n["item_key"], n["reason"]) for n in out["not_compared"]]
+    assert [key for key, _ in left] == ["door", "paint", "paint"] and "no benchmark and no drawing" in left[0][1]
+    assert "no cost impact" in left[1][1] and "in the bill and not on the drawings" in left[2][1]
     assert next(v for v in out["variances"] if v["item_key"] == "paint")["cost_impact"] is None
+
+
+def test_an_item_that_only_one_side_has_is_named():
+    """500 t of steel on the drawings and not in the bill were not named anywhere."""
+    out = _run({"boq_data": [BILL[0], {"item_key": "door", "quantity": 4, "rate": 900}], "drawing_data": {"c30": 120, "steel": {"qty": 500, "unit": "t"}, "kerb": 40, "grass": None},
+                "historical_benchmarks": {"door": {"avg_cost": 900}}})
+    left = {n["item_key"]: n["reason"] for n in out["not_compared"]}
+    assert left == {"door": "it is in the bill and not on the drawings", "steel": "it is on the drawings (500 t) and not in the bill",
+                    "kerb": "it is on the drawings (40) and not in the bill", "grass": "it is on the drawings and not in the bill"}
+    none = _run({"boq_data": [{"item_key": "door", "quantity": 4}], "drawing_data": {"steel": 500}})
+    assert none["status"] == "error" and "steel: it is on the drawings (500) and not in the bill" in none["error"]
+    # without drawings there is nothing an item could be missing from
+    assert _run({"boq_data": [BILL[0]], "historical_benchmarks": BENCHMARKS})["not_compared"] == []
 
 
 def test_a_cost_of_nothing_is_a_figure_and_a_missing_one_is_not():

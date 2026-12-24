@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Compares each item of a bill with a benchmark cost and with the quantity on the drawings: variance, z-score, one severity, cost impact and what to check, with the formulas used and a list of what could not be compared and why. The bill's lines of one item are added up before they are held against the drawings, and one unit under two names (m3, cum) is one unit; no unit is converted. It also works a plain arithmetic expression exactly. With nothing to compare it refuses. No benchmark and no currency is built in. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Compares each item of a bill with a benchmark cost and with the quantity on the drawings: variance, z-score, one severity, cost impact and what to check, with the formulas used and a list of what could not be compared and why. The bill's lines of one item are added up before they are held against the drawings, and one unit under two names (m3, cum) is one unit; no unit is converted. An item that is on the drawings and not in the bill, or in the bill and not on the drawings, is named under not_compared. It also works a plain arithmetic expression exactly. With nothing to compare it refuses. No benchmark and no currency is built in. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "4cafe013771a8ea59d3127b6b4169c87bacdd408c93cf24d7d4fac7162592376",
     "bill_check/__init__.py": "bcb2f4517e929521ca31cd97ad50003bd5739900792134244f2c3ee275456b21",
@@ -60,7 +60,7 @@
       "type": "list"
     },
     {
-      "description": "Items or sides that could not be compared, and why",
+      "description": "Items or sides that could not be compared, and why; also each item that is only on the drawings or only in the bill",
       "name": "not_compared",
       "type": "list"
     },
