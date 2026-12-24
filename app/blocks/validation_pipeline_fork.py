@@ -203,12 +203,41 @@ def _normalise_unit(unit: str) -> str:
     return mapping.get(unit.strip().lower(), unit.strip())
 
 
+_CURRENCY_RE = re.compile(
+    r"\b(USD|SAR|AED|EUR|GBP|JPY|CNY|AUD|CAD|KWD|QAR|BHD|OMR|INR|PKR)\b", re.IGNORECASE)
+
+# A unit is names multiplied, divided and raised to a small whole power. Pint
+# works out whatever else it is given as a sum, and one large power holds the
+# process, so nothing else reaches it.
+_UNIT_NAME = r"[^\W\d][^\W\d]*(?:[2-4²³])?"
+_UNIT_RE = re.compile(
+    rf"(?:1\s*/\s*)?\(*{_UNIT_NAME}\)*(?:\s*(?:\^|\*\*)\s*-?\d)?"
+    rf"(?:\s*(?:\*|/|·|\s)\s*\(*{_UNIT_NAME}\)*(?:\s*(?:\^|\*\*)\s*-?\d)?)*")
+_LONGEST_UNIT = 60
+
+
+def _is_a_unit(unit: str) -> bool:
+    return unit in ("%", "°C", "°F") or (len(unit) <= _LONGEST_UNIT and _UNIT_RE.fullmatch(unit) is not None)
+
+
+def _currency_of(unit: Any, ctx: Dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
+    """(currency, problem): from the unit and the context, which must agree."""
+    named = {m.upper() for m in _CURRENCY_RE.findall(unit)} if isinstance(unit, str) else set()
+    if ctx.get("currency"):
+        named.add(str(ctx["currency"]).strip().upper())
+    if len(named) > 1:
+        return None, f"two currencies are named for one figure: {', '.join(sorted(named))}"
+    return (named.pop() if named else None), None
+
+
 def _lookup_range(material: str, metric: str, currency: Optional[str]) -> Optional[Tuple[float, float]]:
     """Return the empirical (min, max) for (material, metric, currency).
 
-    Lookup order on the flat string-keyed table:
+    A range of one currency judges only figures of that currency: where the
+    table has none for it, there is no range. Lookup order:
       1. <material>.<metric>.<currency>  — exact match if currency supplied
-      2. <material>.<metric>.USD          — USD baseline for cost metrics
+      2. <material>.<metric>.USD          — only when no currency is named at
+                                            all: the metric's own name says USD
       3. <material>.<metric>.__none__     — non-cost metric
       4. __any__.<metric>.<currency> -> __any__.<metric>.USD ->
          __any__.<metric>.__none__       — generic backstops
@@ -217,11 +246,13 @@ def _lookup_range(material: str, metric: str, currency: Optional[str]) -> Option
     keys = []
     if currency:
         keys.append(f"{material}.{metric}.{currency.upper()}")
-    keys.append(f"{material}.{metric}.USD")
+    else:
+        keys.append(f"{material}.{metric}.USD")
     keys.append(f"{material}.{metric}.__none__")
     if currency:
         keys.append(f"__any__.{metric}.{currency.upper()}")
-    keys.append(f"__any__.{metric}.USD")
+    else:
+        keys.append(f"__any__.{metric}.USD")
     keys.append(f"__any__.{metric}.__none__")
     for k in keys:
         rng = ranges.get(k)
@@ -435,16 +466,13 @@ def _check_dimensional(value: Any, unit: Optional[str]) -> Dict[str, Any]:
     if not unit:
         return {"pass": True, "reason": "no unit declared — dimensional check skipped"}
 
-    import re
+    if not isinstance(unit, str) or not _is_a_unit(unit.strip()):
+        return {"pass": False, "reason": f"{str(unit)[:40]!r} is not a unit: a unit is names with *, / and small whole powers"}
 
     unit = _normalise_unit(unit)
 
     # Currency-only units are outside Pint's scope; treat them as valid.
-    currency_re = re.compile(
-        r"\b(USD|SAR|AED|EUR|GBP|JPY|CNY|AUD|CAD|KWD|QAR|BHD|OMR|INR|PKR)\b",
-        re.IGNORECASE,
-    )
-    stripped = currency_re.sub("", unit)
+    stripped = _CURRENCY_RE.sub("", unit)
     stripped = re.sub(r"^[/\s*·]+|[/\s*·]+$", "", stripped).strip("/ ")
     if stripped != unit and not stripped:
         return {
@@ -542,7 +570,8 @@ def _check_empirical(value: float, ctx: Dict[str, Any]) -> Dict[str, Any]:
             emin = emin if emin is not None else rng[0]
             emax = emax if emax is not None else rng[1]
         else:
-            return {"pass": True, "reason": "no empirical range for (material, metric) — skipped"}
+            return {"pass": True, "checked": False, "reason": f"no empirical range for {material or 'this material'}, {metric or 'this metric'}"
+                    + (f" in {currency}" if currency and metric in _COST_METRICS else "") + " — skipped, not checked"}
     try:
         v = float(value)
     except Exception:
@@ -618,10 +647,14 @@ class ValidationPipelineForkBlock(UniversalBlock):
         "for numeric results, with Pint dimensional analysis and "
         "file-backed empirical ranges. Returns per-stage pass/fail plus an "
         "overall verdict so the agent can refuse to report numbers that "
-        "failed validation. Envelope status is ok/failed/refused per the "
+        "failed validation. A cost is held only against a range in its own "
+        "currency; where there is none the answer says it was not checked. A "
+        "unit is read as names and small powers, never worked out as a sum. "
+        "Envelope status is ok/failed/refused per the "
         "overall verdict - a failed validation is never returned as ok."
     )
     layer = 3
+    one_call = True
     tags = ["domain", "construction", "validation", "reasoning"]
     requires = []
 
@@ -762,6 +795,10 @@ class ValidationPipelineForkBlock(UniversalBlock):
                 ctx.setdefault("_metric_inferred", True)
 
         dimensional = _check_dimensional(v, unit)
+        currency, two = _currency_of(unit, ctx)
+        if two:
+            dimensional = {"pass": False, "reason": two}
+        ctx["currency"] = currency
         physical = _check_physical(v, ctx)
         empirical = _check_empirical(v, ctx)
         operational = _check_operational(ctx)

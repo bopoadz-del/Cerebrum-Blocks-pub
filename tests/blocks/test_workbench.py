@@ -14,6 +14,12 @@ import pytest
 from app.blocks.workbench import WorkbenchBlock
 
 
+@pytest.fixture(autouse=True)
+def the_products_folder(monkeypatch):
+    """The paths a request may name lie under the folder the product opens."""
+    monkeypatch.setenv("LOCAL_DRIVE_ROOT", tempfile.gettempdir())
+
+
 @pytest.fixture
 def workbench():
     return WorkbenchBlock(config={})

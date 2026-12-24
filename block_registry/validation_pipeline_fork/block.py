@@ -26,5 +26,6 @@ def run(**kwargs):
     params = {k: v for k, v in kwargs.items() if k != "input"}
     envelope = _run_async(instance.execute(input_data, params))
     if envelope.get("status") in ("error", "refused"):
-        raise RuntimeError(envelope.get("error") or "validation_pipeline_fork block failed")
+        inner = envelope.get("result")
+        raise RuntimeError((inner.get("error") if isinstance(inner, dict) else None) or "validation_pipeline_fork block failed")
     return envelope.get("result", envelope)

@@ -1,5 +1,8 @@
 """Failover Block - Unified failover management"""
 
+from app.core import runs_code
+from app.core.circuits import Circuits
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock, result_is_refusal
 from typing import Dict, Any, List, Callable, Optional
 import asyncio
@@ -26,6 +29,12 @@ class FailoverBlock(UniversalBlock):
     name = "failover"
     version = "1.0.0"
     requires = ["config", "monitoring"]
+    description = (
+        "Runs a block and, when it fails or is too slow, the next one of a chain; the answer names each attempt. "
+        "A block that failed so many times in a row is left out for a while, and that is known to later calls and other "
+        "processes under DATA_DIR. The chain is the product's when it stands beside the input: a request then adds no "
+        "block to it. A block that runs code or calls other blocks is never run from a request's chain."
+    )
     layer = 2  # Monitoring/resilience layer
     tags = ["resilience", "failover", "core"]
     default_config = {
@@ -63,8 +72,7 @@ class FailoverBlock(UniversalBlock):
         self.executors = {}  # block_name -> {option: executor_func}
         self.monitoring_block = None
         # Circuit breaker state per option: consecutive failures, open-until.
-        self._failures: Dict[str, int] = {}
-        self._open_until: Dict[str, float] = {}
+        self.circuits = Circuits(self.name, self.config)
     
     def register_chain(self, block_name: str, chain_config: Dict):
         """
@@ -104,6 +112,12 @@ class FailoverBlock(UniversalBlock):
                 f"input must be an object with 'block' and/or 'chain' "
                 f"(got {type(input_data).__name__})"
             )
+        beside = params if isinstance(params, dict) else {}
+        named = [n for n in (beside.get("block"), *(beside.get("chain") or [])) if n] if isinstance(beside.get("chain") or [], list) else []
+        asked = input_data.get("chain") if isinstance(input_data.get("chain"), list) else []
+        if named and any(n not in named for n in (input_data.get("block"), *asked) if n):
+            return self._refuse("the blocks to run are named beside the input; the request cannot add another")
+        input_data = one_call(input_data, {k: v for k, v in beside.items() if k != "input"})
         block_name = input_data.get("block")
         if block_name is not None and (not isinstance(block_name, str) or not block_name.strip()):
             return self._refuse("block must be a non-empty string (a block name)")
@@ -127,6 +141,9 @@ class FailoverBlock(UniversalBlock):
             return self._refuse("failover requires 'block' or 'chain'")
         if self.name in chain:
             return self._refuse("a failover chain cannot contain the failover block itself")
+        registered_here = {*self.executors.get(block_name or chain[0], {}), *self.chains.get(block_name or "", {}).get("chain", [])}
+        if problem := runs_code.refused(o for o in chain if o not in registered_here):
+            return self._refuse(problem)
 
         payload = input_data.get("payload", {})
         step_params = input_data.get("params") or {}
@@ -194,10 +211,11 @@ class FailoverBlock(UniversalBlock):
         attempts: List[Dict[str, Any]] = []
         for index, option in enumerate(chain):
             now = time.time()
-            if self._open_until.get(option, 0) > now:
+            open_until = (await self.circuits.of(option))["open_until"]
+            if open_until > now:
                 attempts.append({"option": option, "outcome": "skipped",
                                  "reason": "circuit_open",
-                                 "retry_after_s": round(self._open_until[option] - now, 1)})
+                                 "retry_after_s": round(open_until - now, 1)})
                 continue
             runner, problem = self._executor_for(block_name, option)
             if runner is None:
@@ -227,8 +245,7 @@ class FailoverBlock(UniversalBlock):
             latency_ms = (time.perf_counter() - started) * 1000
 
             if error is None:
-                self._failures[option] = 0
-                self._open_until.pop(option, None)
+                await self.circuits.closed(option)
                 attempts.append({"option": option, "outcome": "success",
                                  "latency_ms": round(latency_ms, 2)})
                 await self._record(option, latency_ms, True)
@@ -242,12 +259,10 @@ class FailoverBlock(UniversalBlock):
                     "result": result,
                 }
 
-            self._failures[option] = self._failures.get(option, 0) + 1
-            if self._failures[option] >= threshold:
-                self._open_until[option] = time.time() + recovery
+            in_a_row = await self.circuits.failed(option, threshold, recovery)
             attempts.append({"option": option, "outcome": "failed", "error": error,
                              "latency_ms": round(latency_ms, 2),
-                             "consecutive_failures": self._failures[option]})
+                             "consecutive_failures": in_a_row})
             await self._record(option, latency_ms, False, error_type or "error")
 
         return self._refuse(
@@ -264,5 +279,5 @@ class FailoverBlock(UniversalBlock):
         h["chains_registered"] = len(self.chains)
         h["chains"] = {k: v["chain"] for k, v in self.chains.items()}
         now = time.time()
-        h["open_circuits"] = sorted(k for k, t in self._open_until.items() if t > now)
+        h["open_circuits"] = sorted(k for k, one in self.circuits.state.items() if one["open_until"] > now)
         return h
