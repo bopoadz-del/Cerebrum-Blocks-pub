@@ -312,3 +312,41 @@ print(json.dumps({"out": out, "others": [m for m in sys.modules if m.split(".")[
     got = json.loads(done.stdout)
     assert got["others"] == [] and got["out"][0]["variances"][0]["variance_pct"] == 25 and got["out"][1]["value"] == 6
     assert got["out"][2]["status"] == "error"
+
+
+@pytest.mark.parametrize("currency,quantity,rate,average,worth", [
+    ("KWD", 101, "1.250", "1.245", 0.505),  # 101 x 0.005
+    ("KWD", 1, "12.345", "12.300", 0.045),
+    (" kwd ", 3, "7.125", "7.000", 0.375),
+    ("BHD", 1, "0.254", "0.250", 0.004),  # two decimals made it 0, and the line was missing from cost_impacts
+    ("OMR", 1, "0.2505", "0.2500", 0.001),  # half of the last step goes up
+    ("JPY", 3, "10.5", "10", 2.0),  # 1.5 yen
+    ("CLF", 1, "1.00015", "1", 0.0002),
+    ("USD", 1, "12.345", "12.300", 0.05),
+    ("USD", 3, "7.125", "7.000", 0.38),
+])
+def test_a_cost_impact_has_the_decimals_of_its_currency(currency, quantity, rate, average, worth):
+    line = {"item_key": "k", "quantity": quantity, "rate": rate, "currency": currency}
+    out = _run({"boq_data": [line], "historical_benchmarks": {"k": {"avg_cost": average}}})
+    assert out["variances"][0]["cost_impact"] == out["cost_impacts"][0]["cost_impact"] == worth
+    assert currency.strip().upper() in out["formulas"]["cost_impact_rounding"] and "notes" not in out
+    # the same money, worked from the drawings: the quantity is one more than the bill's
+    out = _run({"boq_data": [{**line, "quantity": 2, "rate": "1.255"}], "drawing_data": {"k": 3}})
+    assert out["variances"][0]["cost_impact"] == {"KWD": 1.255, "BHD": 1.255, "OMR": 1.255, "JPY": 1.0, "CLF": 1.255, "USD": 1.26}[currency.strip().upper()]
+
+
+@pytest.mark.parametrize("rate,direction", [("0.254", "over"), ("0.246", "under")])
+@pytest.mark.parametrize("currency", ["USD", None])
+def test_a_cost_impact_too_small_for_its_money_is_listed_and_told(currency, rate, direction):
+    lines = [{"item_key": "k", "quantity": 1, "rate": rate, "currency": currency}, {"item_key": "even", "quantity": 1, "rate": 5, "currency": currency}]
+    out = _run({"boq_data": lines, "historical_benchmarks": {"k": {"avg_cost": "0.250"}, "even": {"avg_cost": 5}}})
+    assert [(i["item_key"], i["cost_impact"], i["direction"]) for i in out["cost_impacts"]] == [("k", 0.0, direction)]
+    assert len(out["notes"]) == 1 and "0.004" in out["notes"][0] and "2 decimals" in out["notes"][0]
+
+
+def test_the_decimals_of_a_currency_are_the_stores():
+    from app.core import money_steps
+    from block_registry.sympy_reasoning import bill_check
+
+    named = money_steps._NONE | money_steps._THREE | money_steps._FOUR
+    assert set(bill_check._DECIMALS) == named and all(bill_check._decimals(c) == money_steps.decimals(c) for c in [*named, "USD", "SAR", "kwd"])
