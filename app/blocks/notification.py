@@ -264,7 +264,7 @@ class NotificationBlock(TypedBlock):
 
     # ── Core Send ──────────────────────────────────────────────────────────────
 
-    async def _send(self, data: Dict, beside: Dict) -> Dict:
+    async def _send(self, data: Dict, beside: Optional[Dict] = None) -> Dict:
         channel = data.get("channel")
         if not isinstance(channel, str) or not channel.strip():
             return {
@@ -288,7 +288,7 @@ class NotificationBlock(TypedBlock):
         if not handler:
             return {"status": "error", "channel": channel, "sent": False,
                     "error": f"Unknown channel: {channel}", "valid_channels": list(self.CHANNELS)}
-        result = await (handler(data, beside) if channel == "mcp" else handler(data))
+        result = await (handler(data, beside or {}) if channel == "mcp" else handler(data))
 
         # Emit event for subscribers (non-blocking)
         if result.get("status") == "success":

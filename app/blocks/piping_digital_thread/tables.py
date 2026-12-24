@@ -87,17 +87,39 @@ FLANGE_BOLTS: dict[tuple[float, int], tuple[int, float]] = {
 }
 
 
+#: DN (mm) -> NPS (inch). ASME B36.10M; the sizes these tables hold.
+DN_TO_NPS: dict[float, float] = {15: 0.5, 20: 0.75, 25: 1.0, 40: 1.5, 50: 2.0, 80: 3.0, 100: 4.0, 150: 6.0, 200: 8.0, 250: 10.0, 300: 12.0}
+
+
+def table_nps(nominal_bore: object) -> float:
+    """The NPS of a bore that the tables hold. ValueError for any other: a table is not read at its nearest line."""
+    text = "" if nominal_bore is None or isinstance(nominal_bore, bool) else str(nominal_bore).strip().upper()
+    digits = text.replace('"', "").replace("DN", "").replace("NB", "").replace("NPS", "").strip()
+    inches = {"1/2": 0.5, "3/4": 0.75, "1-1/2": 1.5, "1 1/2": 1.5}
+    try:
+        value = inches[digits] if digits in inches else float(digits)
+    except ValueError:
+        value = -1.0
+    nps = value if value in NPS_OD_MM and "DN" not in text else DN_TO_NPS.get(value)
+    if nps is None:
+        raise ValueError(f"nominal_bore {nominal_bore!r} is not in the tables; they hold NPS {', '.join(f'{k:g}' for k in NPS_OD_MM)} and DN {', '.join(f'{k:g}' for k in DN_TO_NPS)}")
+    return nps
+
+
 def parse_nps_inch(nominal_bore: Optional[str]) -> float:
     if not nominal_bore:
         return 4.0
     s = nominal_bore.replace('"', "").replace("''", "").strip().upper()
+    metric = "DN" in s
     s = s.replace("DN", "").replace("NB", "").strip()
     inch_map = {"1/2": 0.5, "3/4": 0.75, "1-1/2": 1.5, "1.5": 1.5}
     if s in inch_map:
         return inch_map[s]
     try:
         v = float(s)
-        if v > 30:  # treat as mm DN approx
+        if v in DN_TO_NPS:  # a DN has its own NPS: 100 is 4, not 3.94
+            return DN_TO_NPS[v]
+        if v > 30 or metric:  # treat as mm DN approx
             return v / 25.4
         return v
     except ValueError:

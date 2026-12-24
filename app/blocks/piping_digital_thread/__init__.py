@@ -50,11 +50,14 @@ from .models import (
 )
 from .graph import TopologyGraph
 from .tables import (
+    FLANGE_BOLTS,
+    WALL_THICKNESS_MM,
     flange_bolts,
     hydrotest_pressure_barg,
     mass_per_m,
     od_mm,
     support_span_m,
+    table_nps,
     wall_thickness_mm,
 )
 from .routing import generate_routes_astar
@@ -227,11 +230,19 @@ class PipingDigitalThreadBlock(UniversalBlock):
 
     def _tables(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         fn = str(payload.get("fn", ""))
-        bore = payload.get("nominal_bore")
-        schedule = str(payload.get("schedule", "40"))
-        out: Dict[str, Any] = {"fn": fn, "nominal_bore": bore}
+        schedule = str(payload.get("schedule", "40")).upper().replace("SCH", "").replace("S", "").strip()
+        out: Dict[str, Any] = {"fn": fn, "nominal_bore": payload.get("nominal_bore")}
+        if fn == "hydrotest_pressure_barg":
+            if not isinstance(payload.get("design_pressure_barg"), (int, float)):
+                return _envelope("error", error="hydrotest_pressure_barg requires design_pressure_barg, in barg")
+        elif fn in ("od_mm", "wall_thickness_mm", "mass_per_m", "support_span_m", "flange_bolts", "all"):
+            out["nps_inch"] = table_nps(payload.get("nominal_bore"))
+        bore = str(out.get("nps_inch"))
         if fn in ("wall_thickness_mm", "mass_per_m", "all"):
             out["schedule"] = schedule  # the one that was used, said or not
+            if (out["nps_inch"], schedule) not in WALL_THICKNESS_MM:
+                held = ", ".join(sorted({f"{n:g}/{s}" for n, s in WALL_THICKNESS_MM}))
+                return _envelope("error", error=f"the tables hold no wall for NPS {out['nps_inch']:g} schedule {schedule}; they hold {held}")
         if fn == "od_mm":
             out["od_mm"] = od_mm(bore)
         elif fn == "wall_thickness_mm":
@@ -244,6 +255,8 @@ class PipingDigitalThreadBlock(UniversalBlock):
             out["hydrotest_pressure_barg"] = hydrotest_pressure_barg(payload.get("design_pressure_barg"))
         elif fn == "flange_bolts":
             out["flange_class"] = int(payload.get("flange_class", 150))
+            if (out["nps_inch"], out["flange_class"]) not in FLANGE_BOLTS:
+                return _envelope("error", error=f"the tables hold no bolts for NPS {out['nps_inch']:g} class {out['flange_class']}")
             out["flange_bolts"] = flange_bolts(bore, out["flange_class"])
         elif fn == "all":
             out["od_mm"] = od_mm(bore)
