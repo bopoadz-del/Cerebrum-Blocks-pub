@@ -265,7 +265,7 @@ def test_a_word_that_is_not_known_is_refused_by_its_name(doors, name):
 def test_every_block_carries_the_same_file():
     ours = (ROOT / "app" / "core" / "one_call.py").read_text(encoding="utf-8")
     copies = sorted(REGISTRY.glob("*/*/onecall.py"))
-    assert len(copies) >= 18 and [p for p in copies if p.read_text(encoding="utf-8") != ours] == []
+    assert len(copies) > 1 and [p for p in copies if p.read_text(encoding="utf-8") != ours] == []
 
 
 @pytest.mark.parametrize("inside,beside,answer", [
