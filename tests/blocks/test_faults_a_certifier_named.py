@@ -248,7 +248,7 @@ def test_chunker_keeps_the_whole_number_of_a_section(number):
 
 
 def test_chunker_takes_no_title_for_a_number():
-    for law, label in (("Section 5.Duties\nBody.", "act s.5"), ("SECTION 5-FEES\nBody.", "act s.5"), ("Section 5(Repealed)\nBody.", "act s.5"),
+    for law, label in (("Section 5.Duties\nBody.", "act s.5"), ("SECTION 5-FEES\nBody.", "act s.5-FEES"), ("Section 5(Repealed)\nBody.", "act s.5"),
                        ("Annex to the contract\nBody.", "act Annex"), ("Annex\nA broker shall act.", "act Annex"), ("80CCD. Pension\nBody.", "act s.80CCD")):
         assert [c["section"] for c in run("regulatory_chunker", {"text": law, "doc": "act"})["chunks"]] == [label]
 

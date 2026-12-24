@@ -70,7 +70,8 @@ def test_the_fence_is_not_vacuous():
     exactly the automotive state this fence was written for.
     """
     selected = list(_installable_kits())
-    assert len(selected) >= 15, f"selector matched only {len(selected)} kits"
+    names = {kit_dir.name for kit_dir, _ in selected}
+    assert {"automotive", "construction", "insurance", "real_estate"} <= names, names
 
     kit_dir, manifest = selected[0]
     mutated = json.loads(json.dumps(manifest))

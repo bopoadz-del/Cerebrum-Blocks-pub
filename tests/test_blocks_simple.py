@@ -49,8 +49,6 @@ async def test_imports():
     
     optional_domain_containers = [
         ("app.containers.construction", "ConstructionContainer"),
-        ("app.containers.medical", "MedicalContainer"),
-        ("app.containers.legal", "LegalContainer"),
         ("app.containers.security", "SecurityContainer"),
         ("app.containers.ai_core", "AICoreContainer"),
         ("app.containers.store", "StoreContainer"),

@@ -67,22 +67,10 @@ def test_template_skeleton_ready():
 @pytest.mark.parametrize(
     "kit_id",
     [
-        "agriculture",
         "automotive",
-        "aviation",
         "construction",
-        "education",
-        "hotel_management",
-        "hr",
         "insurance",
-        "legal",
-        "manufacturing",
-        "medical",
-        "oil_gas",
-        "pharma",
         "real_estate",
-        "retail",
-        "supply_chain",
     ],
 )
 def test_kit_manifest_exposes_formula_executor_v2(kit_id: str):
@@ -93,22 +81,10 @@ def test_kit_manifest_exposes_formula_executor_v2(kit_id: str):
 @pytest.mark.parametrize(
     "kit_id",
     [
-        "agriculture",
         "automotive",
-        "aviation",
         "construction",
-        "education",
-        "hotel_management",
-        "hr",
         "insurance",
-        "legal",
-        "manufacturing",
-        "medical",
-        "oil_gas",
-        "pharma",
         "real_estate",
-        "retail",
-        "supply_chain",
     ],
 )
 def test_kit_bundle_includes_formula_executor_v2(kit_id: str):

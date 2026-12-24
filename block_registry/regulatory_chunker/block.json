@@ -7,22 +7,28 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Cuts a law or guideline into its sections, each whole and labelled with its number and appendix. Nothing is left out without a word: the text before the first section is a chunk, short sections are kept, and lines of a table of contents are listed under skipped. Also cuts free text into windows of 800 words with 15% overlap, and keeps a question with its answer.",
+  "description": "Cuts a law or guideline into its sections, each whole and labelled with its number and appendix: the label is all that is written after the word up to the next space (80-IAB, 10(23FBA)), without a title written against it. A line that begins with a section a sentence only speaks of (as defined in / Section 3, and) begins none; a section under a line of prose without an end is named in begun_under_an_unfinished_line. Nothing is left out without a word: the text before the first section is a chunk, short sections are kept, and lines of a table of contents are listed under skipped. Also cuts free text into windows of 800 words with 15% overlap, and keeps a question with its answer.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "567d5ec50dd720c4756978924974053a43266f62cf2df9135af6264e5b9fea8c",
-    "block.py": "813e74b92e4e77dc0d1e14bbbf9c180c937b38b735a730f9dac188e0c3f4e7ba"
+    "block.json": "88e97aa1b732d7a6189f14eca0870b8f49499854f3ee6634659ba50c8dc597dc",
+    "block.py": "813e74b92e4e77dc0d1e14bbbf9c180c937b38b735a730f9dac188e0c3f4e7ba",
+    "certificate.json": "e0509e86ec0553a760eee6f2fc30fb9f47db4f3f59b24a3648eacea83e6572ee"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/regulatory_chunker:latest",
+    "type": "docker"
   },
   "id": "regulatory_chunker",
   "inputs": [
     {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "chunk_regulatory | chunk_free_text | chunk_qa",
       "name": "action",
-      "options": [
-        "chunk_regulatory",
-        "chunk_free_text",
-        "chunk_qa"
-      ],
       "required": false,
       "type": "string"
     },
@@ -37,18 +43,6 @@
       "name": "doc",
       "required": false,
       "type": "string"
-    },
-    {
-      "description": "chunk_free_text: words of a window, 800",
-      "name": "tokens",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "description": "chunk_free_text: the part repeated, 0.15",
-      "name": "overlap_ratio",
-      "required": false,
-      "type": "number"
     },
     {
       "description": "chunk_qa",
@@ -70,6 +64,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -87,7 +82,7 @@
     }
   ],
   "requires": [],
-  "signature": "pWrN5C8+GG0dwok5R3+Ip275kgf9cgVTERb33t+gkIAjMe4Oh7iosmmNyAkSbRKQ2MNNkRnBDL2S51gg9M5vAg==",
+  "signature": "nKYO499n6PuYc505dnyd+oJ+3Z8DEQB66sgVP4bCukA6tXEoP8R3vQ3dSR2omK4sA0KmgHKB0lwkt+js4HTqAw==",
   "tags": [
     "rag",
     "chunking",
@@ -96,6 +91,38 @@
     "<private-repo>"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "widget": "text"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
+    },
+    {
+      "label": "Doc",
+      "name": "doc",
+      "widget": "text"
+    },
+    {
+      "label": "Question",
+      "name": "question",
+      "widget": "text"
+    },
+    {
+      "label": "Answer",
+      "name": "answer",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

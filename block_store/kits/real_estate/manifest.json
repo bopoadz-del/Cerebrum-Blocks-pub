@@ -2,13 +2,12 @@
   "learning_engine_enabled": false,
   "id": "real_estate",
   "name": "Real Estate & Property Suite",
-  "version": "1.0.0",
-  "description": "Real Estate & Property Suite: typed document analysis, entity extraction, metrics, compliance checks, and risk scoring for the real estate domain.",
+  "version": "2.0.0",
+  "description": "Property register, maintenance, evidence checks, readiness and portfolio roll-up. Reading a lease is taught by the pack teaching_business_documents.",
   "status": "available",
   "author": "bopoadz-del",
   "tags": [
     "domain",
-    "container",
     "real_estate"
   ],
   "source": {
@@ -16,16 +15,11 @@
     "ref": "main",
     "publish_script": "scripts/publish_kit.py"
   },
-  "container": {
-    "class": "app.containers.real_estate.RealEstateContainer",
-    "default_chat_prompt": null
-  },
   "blocks": [
     "pdf",
     "ocr",
     "chat",
     "image",
-    "real_estate_v2",
     "estate_registry",
     "estate_maintenance",
     "evidence_verifier",
@@ -36,29 +30,12 @@
   "prompts": [],
   "data": [],
   "core_modules": [
-    "app/core/real_estate_knowledge.py",
-    "app/core/real_estate_types.py",
-    "app/core/confidence.py",
-    "app/core/schema_registry.py",
-    "app/core/domain_block_v2.py",
-    "app/core/document_facts.py",
-    "app/core/metric_utils.py",
-    "app/core/typed_block.py",
     "app/core/one_call.py",
     "app/core/universal_base.py",
-    "app/containers/base.py",
     "app/core/sandbox.py",
     "app/prompts/codegen_system.py"
   ],
   "artifacts": [
-    {
-      "src": "app/containers/real_estate.py",
-      "dest": "app/containers/real_estate.py"
-    },
-    {
-      "src": "app/blocks/real_estate_v2.py",
-      "dest": "app/blocks/real_estate_v2.py"
-    },
     {
       "src": "app/blocks/estate_registry.py",
       "dest": "app/blocks/estate_registry.py"
@@ -80,48 +57,12 @@
       "dest": "app/blocks/portfolio_rollup.py"
     },
     {
-      "src": "app/core/real_estate_knowledge.py",
-      "dest": "app/core/real_estate_knowledge.py"
-    },
-    {
-      "src": "app/core/real_estate_types.py",
-      "dest": "app/core/real_estate_types.py"
-    },
-    {
-      "src": "app/core/confidence.py",
-      "dest": "app/core/confidence.py"
-    },
-    {
-      "src": "app/core/schema_registry.py",
-      "dest": "app/core/schema_registry.py"
-    },
-    {
-      "src": "app/core/domain_block_v2.py",
-      "dest": "app/core/domain_block_v2.py"
-    },
-    {
-      "src": "app/core/document_facts.py",
-      "dest": "app/core/document_facts.py"
-    },
-    {
-      "src": "app/core/metric_utils.py",
-      "dest": "app/core/metric_utils.py"
-    },
-    {
-      "src": "app/core/typed_block.py",
-      "dest": "app/core/typed_block.py"
-    },
-    {
       "src": "app/core/universal_base.py",
       "dest": "app/core/universal_base.py"
     },
     {
       "src": "app/core/one_call.py",
       "dest": "app/core/one_call.py"
-    },
-    {
-      "src": "app/containers/base.py",
-      "dest": "app/containers/base.py"
     },
     {
       "src": "app/core/sandbox.py",

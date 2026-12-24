@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "ff75270c7ee4d5a223096f472df0b1d6cdc7d48de023453c6f96a9e758e8853d",
+  "files": [
+    "block_store/packs/teaching_money_month/README.md",
+    "block_store/packs/teaching_money_month/manifest.json",
+    "block_store/packs/teaching_money_month/teaching.json"
+  ],
+  "graded_at": "2026-12-24T09:53:38Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "teaching_money_month",
+  "kind": "pack",
+  "level": "pilot",
+  "limits": [
+    "No answer of a real model was tried; the question chain used a stand-in model.",
+    "A converted amount is not rounded to the smallest coin of the books' currency; the method tells the model to round once at the end.",
+    "The code does not notice two different currencies given to one sum; the method forbids it.",
+    "Refusal of odd input is enforced by the kernel_harness block, which every pack shares.",
+    "My first run had one more try: six separate assistants opening one folder at once, where 1 of 6 got a PermissionError from kernel_harness on Windows. The 37 are the run after that, with six callers sharing one assistant."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "an answer of a real model",
+      "PostgreSQL and a restart on Linux (tried on Windows only)"
+    ],
+    "passed": 37,
+    "ran": 37
+  },
+  "verdict": "pass_with_limits"
+}

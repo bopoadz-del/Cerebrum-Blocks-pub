@@ -2,11 +2,11 @@
 """Generate domain kit skeletons under block_store/kits/{domain}/.
 
 Usage:
-    python scripts/generate_domain_kit.py medical
+    python scripts/generate_domain_kit.py law
     python scripts/generate_domain_kit.py --all
     python scripts/generate_domain_kit.py --list
     python scripts/generate_domain_kit.py law --coming-soon
-    python scripts/generate_domain_kit.py medical --force
+    python scripts/generate_domain_kit.py law --force
 """
 
 from __future__ import annotations
@@ -25,11 +25,6 @@ TEMPLATE_DIR = KITS_DIR / "_template"
 SKIP_KITS = frozenset({"construction", "_template"})
 
 DOMAIN_CATALOG: dict[str, dict[str, Any]] = {
-    "medical": {
-        "name": "Medical & Healthcare Suite",
-        "description": "Clinical workflows, patient records intelligence, and healthcare compliance blocks.",
-        "tags": ["domain", "container", "medical", "healthcare"],
-    },
     "law": {
         "name": "Law & Legal Practice Suite",
         "description": "Contract analysis, case research, and legal document intelligence blocks.",
@@ -83,12 +78,7 @@ SKELETON_FILES = [
 _DOMAIN_NAMED_DIRS = ("prompts/", "blocks/", "tests/")
 
 CONNECTOR_STUBS: dict[str, list[str]] = {
-    "medical": [
-        "blocks/medical_ehr_connector.py",
-        "blocks/clinical_trigger.py",
-    ],
     "hotel_management": [
-        "blocks/opera_connector.py",
         "blocks/video_metadata_ingest.py",
         "blocks/hotel_trigger.py",
     ],
@@ -278,7 +268,7 @@ def list_domains() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate domain kit skeletons")
-    parser.add_argument("domain", nargs="?", help="Domain kit id (e.g. medical)")
+    parser.add_argument("domain", nargs="?", help="Domain kit id (e.g. law)")
     parser.add_argument("--all", action="store_true", help="Generate all catalog domains")
     parser.add_argument("--list", action="store_true", help="List catalog domains")
     parser.add_argument("--force", action="store_true", help="Overwrite existing files")

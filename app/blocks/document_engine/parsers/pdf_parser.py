@@ -5,6 +5,8 @@ from typing import List, Dict, Any, Optional
 from pathlib import Path
 import logging
 
+from app.blocks.document_engine.lead_times import LEAD
+
 logger = logging.getLogger(__name__)
 
 
@@ -17,6 +19,8 @@ class PDFDocument:
     glossary: Dict[str, str] = field(default_factory=dict)
     figures: List[Dict[str, Any]] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    #: tables whose words the text already holds: read for lead times alone
+    lead_time_tables: List[List[List[str]]] = field(default_factory=list)
 
 
 def pdf_warnings(file_path: str) -> List[str]:
@@ -42,6 +46,17 @@ def pdf_warnings(file_path: str) -> List[str]:
         if empty:
             found.append(f"{name}: no text on page(s) {', '.join(empty)} of {pdf.page_count}; a picture there was not read")
         return found
+
+
+def tables_of_lead_times(file_path: str) -> List[List[List[str]]]:
+    """The tables of the pages that speak of a lead time: the text of a PDF does not say which column a time stands in."""
+    try:
+        import fitz  # pymupdf
+    except ImportError:
+        return []
+    with fitz.open(file_path) as pdf:
+        return [table for number, page in enumerate(pdf) if LEAD.search(page.get_text())
+                for table in PDFParser()._tables_from_page(page, number)]
 
 
 class PDFParser:
@@ -144,7 +159,8 @@ class PDFParser:
                     page_num + 1, exc_info=True,
                 )
                 continue
-            rows = [r for r in rows if any(c for c in r)]
+            filled = [i for i, r in enumerate(rows) if any(r)]
+            rows = rows[filled[0]:filled[-1] + 1] if filled else []  # an empty row between two others parts them
             if rows:
                 tables.append(rows)
         return tables

@@ -4,20 +4,17 @@ Worker: codex/agent-wave2-clusters-4de0929a (16 CLUSTER candidates from
 docs/survey/store_survey_report.txt). Blocks actually ported are in
 block_registry/; this file records the candidates judged not portable.
 
-## insurance cluster (6 of 6 skipped — already registered in the Store)
+## insurance cluster (skipped — already registered in the Store)
 
-All six insurance-cluster candidates are the Store's own blocks; the survey's
 own recommendation for each is `None` and each was already present and signed
 in `block_registry/` (verified with Test-Path before porting); `insurance` has
 since been deleted. There is no
+All insurance-cluster candidates are the Store's own blocks; the survey's
 donor code to clone — cloning them would mean copying the Store onto itself.
 
 - `insurance` — an empty wrapper of `insurance_v2`; deleted on 2026-12-24.
-- `insurance_v2` — already registered (`block_registry/insurance_v2`). The
-  survey verified it as real; byte-identical to <private-repo>' vendored copy.
 - `agency_hierarchy` — already registered (`block_registry/agency_hierarchy`).
 - The reader of insurers' premium lists — was registered then; taken out on 2026-12-24.
-- `incentive_targeting` — already registered (`block_registry/incentive_targeting`).
 - `distribution_analytics` — already registered (`block_registry/distribution_analytics`).
 
 ## finance cluster (1 of 3 skipped — already ported in an earlier wave)

@@ -139,3 +139,4 @@ fixtures/carry_back/
 # fleet operations artifacts stay out of the repository
 FLEET_OPS/
 data/backups/
+data/*_text.txt

@@ -42,10 +42,6 @@ _GENERIC_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "video_metadata_ingest": ("app.blocks.video_metadata_ingest", "VideoMetadataIngestBlock"),
     "video_anomaly_trigger": ("app.blocks.video_anomaly_trigger", "VideoAnomalyTriggerBlock"),
     "workbench": ("app.blocks.workbench", "WorkbenchBlock"),
-    # Aviation POC core blocks
-    "aviation_v2": ("app.blocks.aviation_v2", "AviationBlockV2"),
-    "aviation_grounding_gate": ("app.blocks.aviation_grounding_gate", "AviationGroundingGateBlock"),
-    "aviation_cargo_kit": ("app.blocks.aviation_cargo_kit", "AviationCargoKitBlock"),
 }
 
 _REGISTRY_ROOT = Path(__file__).resolve().parents[2] / "block_registry"
@@ -80,7 +76,6 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "webhook": ("app.blocks.webhook", "WebhookBlock"),
     "notification": ("app.blocks.notification", "NotificationBlock"),
     "analytics": ("app.blocks.analytics", "AnalyticsBlock"),
-    "discovery": ("app.blocks.discovery", "DiscoveryBlock"),
     "dashboard": ("app.blocks.dashboard", "DashboardBlock"),
     "sandbox": ("app.blocks.sandbox", "SandboxBlock"),
     "failover": ("app.blocks.failover", "FailoverBlock"),
@@ -142,7 +137,6 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "whatsapp_webhook": ("app.blocks.whatsapp_webhook", "WhatsappWebhookBlock"),
     "ticker_ocr_fuzzy": ("app.blocks.ticker_ocr_fuzzy", "TickerOcrFuzzyBlock"),
     "prediction_accuracy_tracker": ("app.blocks.prediction_accuracy_tracker", "PredictionAccuracyTrackerBlock"),
-    "rule_intent_router": ("app.blocks.rule_intent_router", "RuleIntentRouterBlock"),
     "cerebrum_self_healing": ("app.blocks.cerebrum_self_healing", "CerebrumSelfHealingBlock"),
     "sap_odata_connector": ("app.blocks.sap_odata_connector", "SapOdataConnectorBlock"),
     "ibm_maximo_connector": ("app.blocks.ibm_maximo_connector", "IbmMaximoConnectorBlock"),
@@ -154,8 +148,6 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "dexpi_ingest": ("app.blocks.dexpi_ingest", "DexpiIngestBlock"),
     "openbox_scoring": ("app.blocks.openbox_scoring", "OpenboxScoringBlock"),
     "mock_connector_bus": ("app.blocks.mock_connector_bus", "MockConnectorBusBlock"),
-    "evidence_classifier": ("app.blocks.evidence_classifier", "EvidenceClassifierBlock"),
-    "answer_quality_scorer": ("app.blocks.answer_quality_scorer", "AnswerQualityScorerBlock"),
     "hat_framework": ("app.blocks.hat_framework", "HatFrameworkBlock"),
     "verified_outcome_learning": ("app.blocks.verified_outcome_learning", "VerifiedOutcomeLearningBlock"),
     "budget_control": ("app.blocks.budget_control", "BudgetControlBlock"),
@@ -209,12 +201,7 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     # exercises -- not from guesswork.
     "agency_commission_engine": ("app.blocks.agency_commission_engine", "AgencyCommissionEngineBlock"),
     "agency_hierarchy": ("app.blocks.agency_hierarchy", "AgencyHierarchyBlock"),
-    "attrition_scorer": ("app.blocks.attrition_scorer", "AttritionScorerBlock"),
-    "channel_router": ("app.blocks.channel_router", "ChannelRouterBlock"),
     "code_tree_check": ("app.blocks.code_tree_check", "CodeTreeCheckBlock"),
-    "hkia_gn16_rules": ("app.blocks.hkia_gn16_rules", "HKIAGN16RulesBlock"),
-    "incentive_targeting": ("app.blocks.incentive_targeting", "IncentiveTargetingBlock"),
-    "legal_v2": ("app.blocks.legal_v2", "LegalBlockV2"),
     "producer_record": ("app.blocks.producer_record", "ProducerRecordBlock"),
     "project_reasoner": ("app.blocks.project_reasoner", "ProjectReasonerBlock"),
     "program_engine": ("app.blocks.program_engine.block", "ProgramEngineBlock"),

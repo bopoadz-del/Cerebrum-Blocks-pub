@@ -18,21 +18,7 @@ from app.core.virgin_shelf import (
 
 
 _EXPECTED_DOMAINS = [
-    "agriculture",
-    "automotive",
-    "aviation",
     "construction",
-    "education",
-    "hotel_management",
-    "hr",
-    "legal",
-    "manufacturing",
-    "medical",
-    "oil_gas",
-    "pharma",
-    "real_estate",
-    "retail",
-    "supply_chain",
 ]
 
 
@@ -44,7 +30,7 @@ def test_load_shelf_returns_expected_shape():
     assert len(data["editions"]) == len(_EXPECTED_DOMAINS)
 
 
-def test_list_domain_ids_covers_all_16_domains():
+def test_list_domain_ids_covers_every_domain_with_its_own_reader():
     domains = list_domain_ids()
     assert domains == _EXPECTED_DOMAINS
 
@@ -67,9 +53,7 @@ def test_each_edition_contains_base_blocks_and_one_domain_block():
         assert {"pdf", "ocr", "chat", "image"}.issubset(blocks)
         domain_block = edition.domain_v2_block
         assert domain_block.endswith("_v2")
-        assert domain_block == f"{edition.domain}_v2" or (
-            edition.domain == "hotel_management" and domain_block == "hotel_management_v2"
-        )
+        assert domain_block == f"{edition.domain}_v2"
 
 
 def test_get_edition_for_each_domain():
@@ -120,13 +104,13 @@ def test_validate_shelf_detects_missing_base_block(tmp_path: Path):
 def test_validate_shelf_detects_duplicate_id(tmp_path: Path):
     bad_shelf = tmp_path / "bad_shelf.json"
     edition = {
-        "id": "legal",
-        "name": "Legal",
-        "domain": "legal",
+        "id": "finance",
+        "name": "Finance",
+        "domain": "finance",
         "version": "1.0.0",
-        "container_class": "app.containers.legal.LegalContainer",
-        "blocks": ["pdf", "ocr", "chat", "image", "legal_v2"],
-        "source_kit": "block_store/kits/legal/manifest.json",
+        "container_class": "app.containers.finance.FinanceContainer",
+        "blocks": ["pdf", "ocr", "chat", "image", "finance_v2"],
+        "source_kit": "block_store/kits/finance/manifest.json",
         "description": "dup",
     }
     bad_shelf.write_text(
