@@ -42,17 +42,108 @@
     "kwhatsapp/whatsapp.py": "c4ba5f66aaccbd96a331acb7444eae1ea8e60cedf78906ebbff40a44636efb15",
     "requirements.txt": "43b9398d036e77316c762d68ca5df0d8e0822d4d19a517c2bb64b342faa76ff2"
   },
-  "execution": {
-    "image": "ghcr.io/cerebrum-blocks/whatsapp_webhook:latest",
-    "type": "docker"
-  },
   "id": "whatsapp_webhook",
   "inputs": [
     {
-      "description": "The request payload; its fields may also be passed individually",
-      "name": "input",
+      "description": "What to do",
+      "name": "action",
+      "options": [
+        "handshake",
+        "receive",
+        "saved",
+        "send_text",
+        "send_template",
+        "window",
+        "message_status",
+        "media",
+        "status"
+      ],
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "For handshake: the names and values of the request's query",
+      "name": "query",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "For receive: the request's headers",
+      "name": "headers",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "For receive: the request's raw body, exactly as it came",
+      "name": "body",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "description": "For saved: the receipt that receive gave, once the product has saved what came with it",
+      "name": "receipt",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For send_text, send_template and window: a phone number in international form",
+      "name": "to",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For send_text: the text",
+      "name": "text",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "description": "For send_text: the id of the message it answers",
+      "name": "reply_to",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For send_template: the approved template's name",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For send_template: its language, such as en or en_US",
+      "name": "language",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For send_template: the texts for its places, a list or names with texts",
+      "name": "values",
       "required": false,
       "type": "json"
+    },
+    {
+      "description": "For send_template: a header's or a button's component as the service writes it",
+      "name": "extra",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "For message_status: the id of a sent message",
+      "name": "message_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For media: the reference in a message",
+      "name": "ref",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For media: how many bytes at most",
+      "name": "limit",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 5,
@@ -82,17 +173,124 @@
       "name": "sent",
       "required": false,
       "type": "boolean"
+    },
+    {
+      "description": "New messages: id, sender, time, kind, text, media reference, chosen button, message answered; and in other all else it held, as the service gave it, such as a place, or the product of the catalogue that was asked about",
+      "name": "messages",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "What became of sent messages: sent, delivered, read or failed with the service's error; and in other all else it held, such as the pricing",
+      "name": "statuses",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "Records the product has saved before; they are not given again",
+      "name": "repeated",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Records that could not be taken apart, each with the reason",
+      "name": "unread",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "What the service told that is no message and no status, as it gave it: a notice about the account, a template that was turned down, a call. It is never marked as seen",
+      "name": "other_changes",
+      "type": "array"
+    },
+    {
+      "description": "The id of the sent message",
+      "name": "message_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For window: whether a free text may be sent now",
+      "name": "open",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "For window: until when",
+      "name": "closes_at",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For media: the content",
+      "name": "content_base64",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For status: the settings that are not given",
+      "name": "missing",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "For receive: what saved is called with after saving; null when nothing is new",
+      "name": "receipt",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For receive: false while the receipt waits for saved; null when nothing is new",
+      "name": "marked_as_seen",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "For receive: what to do now, in plain words",
+      "name": "next",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For saved: how many records were marked as seen now",
+      "name": "marked",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "For status: whether the settings for deliveries are given and would be taken",
+      "name": "can_receive",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "For status: whether the settings for sending are given and would be taken; the service is not asked",
+      "name": "can_send",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "For status: why settings that are given cannot be used",
+      "name": "wrong",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "For status: what it does not know",
+      "name": "note",
+      "required": false,
+      "type": "string"
     }
   ],
   "package": "kwhatsapp",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "httpx",
       "sys"
     ],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -122,13 +320,6 @@
     "notifications"
   ],
   "trust_tier": "platform",
-  "ui_schema": [
-    {
-      "label": "Input",
-      "name": "input",
-      "widget": "json"
-    }
-  ],
   "version": "2.0.0",
   "writes": [
     {
