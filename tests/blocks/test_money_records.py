@@ -282,3 +282,16 @@ def test_it_is_there_after_a_restart_and_for_several_callers_at_once():
 def test_without_a_place_it_says_so(monkeypatch):
     monkeypatch.delenv("DATA_DIR")
     assert "in memory only" in run("take", source="s", kind="k", rows=[{"amount": 1, "currency": "AED"}])["kept"]
+
+
+def test_a_comma_is_never_taken_for_thousands_where_it_may_be_decimals(folder):
+    assert "is no number" in refused("read", rows=[{"amount": "0,500", "currency": "KWD"}])
+    rate = {"from": "USD", "to": "AED", "rate": "3,672", "source": "bank", "period": "2026-03"}
+    assert "write it with a point" in refused("read", rows=[{"amount": "1.000,00", "currency": "USD", "period": "2026-03"}], decimal_sign=",",
+                                             books_currency="AED", rates=[rate])
+
+
+def test_a_journal_number_used_again_next_month_is_another_journal(folder):
+    rows = [{"journal": "J1", "period": "2026-06", "currency": "USD", "amount": 10}, {"journal": "J1", "period": "2026-07", "currency": "USD", "amount": -10}]
+    found = run("check", rows=rows, journals=True)["findings"]["does_not_balance"]["shown"]
+    assert [(j["period"], j["adds_to"]) for j in found] == [("2026-06", "10.00"), ("2026-07", "-10.00")]

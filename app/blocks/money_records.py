@@ -464,6 +464,8 @@ class MoneyRecordsBlock(UniversalBlock):
         lacks = [k for k in ("from", "to", "rate", "source") if nothing(rate.get(k))]
         if lacks or nothing(rate.get("date")) == nothing(rate.get("period")):
             raise ValueError(f"{name} must state " + (f"its {', '.join(lacks)}" if lacks else "its date or its period, one of the two"))
+        if isinstance(rate["rate"], str) and "," in rate["rate"]:
+            raise ValueError(f"{name} rate {rate['rate'][:40]!r} holds a comma, which some read as thousands and some as decimals; write it with a point")
         value = number_of(rate["rate"], f"{name} rate")
         if value <= 0:
             raise ValueError(f"{name} rate must be more than zero")
@@ -861,15 +863,15 @@ class MoneyRecordsBlock(UniversalBlock):
             books: Dict[Tuple[str, ...], List[Dict[str, Any]]] = {}
             for r in records:
                 if "journal" in r:
-                    books.setdefault((r["source"], r["kind"], r.get("entity_id", ""), r["journal"], r["currency"]), []).append(r)
+                    books.setdefault((r["source"], r["kind"], r.get("entity_id", ""), r.get("period", ""), r["journal"], r["currency"]), []).append(r)
             if not books:
                 raise ValueError("no record has a journal: say in field_map which column it is")
             said = {"journals": len(books), "journal_tolerance": written(within)}
             found["does_not_balance"] = []
-            for (source, kind, company, journal, code), lines in books.items():
+            for (source, kind, company, period, journal, code), lines in books.items():
                 total = sum((Decimal(r["amount"]) for r in lines), Decimal(0))
                 if abs(total) > within:
-                    found["does_not_balance"].append({"journal": journal, **({"entity_id": company} if company else {}), "source": source, "kind": kind,
+                    found["does_not_balance"].append({"journal": journal, **({"entity_id": company} if company else {}), **({"period": period} if period else {}), "source": source, "kind": kind,
                                                       "currency": code, "adds_to": written(total), "refs": [r["ref"] for r in lines]})
             found["without_a_journal"] = [r["ref"] for r in records if "journal" not in r]
         return {"records": len(records), "checked": asked, "not_checked": [name for name in CHECKS if name not in asked], **said,

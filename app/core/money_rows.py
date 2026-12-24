@@ -29,7 +29,8 @@ TOO_LARGE = Decimal("1e18")
 ORDERS = ("DMY", "MDY", "YMD")
 _MONTHS = {name: at for at, name in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
 _CELL_ERRORS = frozenset("#DIV/0! #N/A #NAME? #NULL! #NUM! #REF! #VALUE! #SPILL! #CALC!".split())
-_NUMBER = re.compile(r"(?:[0-9]{1,3}(?:,[0-9]{2,3})*,[0-9]{3}|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+")
+#: Thousands never begin with a nought: 0,500 is a half written with a comma, not five hundred.
+_NUMBER = re.compile(r"(?:[1-9][0-9]{0,2}(?:,[0-9]{2,3})*,[0-9]{3}|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+")
 
 
 def nothing(value: Any) -> bool:
