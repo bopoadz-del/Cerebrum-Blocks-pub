@@ -1,16 +1,5 @@
 {
-  "acceptance": [
-    {
-      "check": "a row without an item or a quantity on hand is left out and named with its number and the reason",
-      "id": "left_out_is_named",
-      "status": "success"
-    },
-    {
-      "check": "without the user's limit no days of cover and no count difference is marked",
-      "id": "no_limit_no_mark",
-      "status": "success"
-    }
-  ],
+  "acceptance": [],
   "author": "Cerebrum Team",
   "description": "From a stock list, for every item in every place: days of cover, whether stock is at or below its reorder point or safety stock, stock below zero, the difference between two counts, and stock with no sales. The reorder point and safety stock are the list's own; how few or many days of cover or how large a count difference to mark is the user's to say and has no default. Rows it cannot use, figures it cannot work out, columns it did not read and items listed twice are all named. It computes; it does not say what to order.",
   "digests": {

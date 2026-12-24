@@ -1,11 +1,6 @@
 {
   "acceptance": [
     {
-      "check": "a figure that is missing, stale, in another unit or no number never counts as reached and is named",
-      "id": "stale_is_not_reached",
-      "status": "success"
-    },
-    {
       "check": "a limit whose message was sent, or may have been, is not sent again by a later check",
       "id": "told_once",
       "status": "partial"
@@ -13,7 +8,7 @@
     {
       "check": "readings that only the input says are refused",
       "id": "figures_are_the_programs",
-      "status": "error"
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",

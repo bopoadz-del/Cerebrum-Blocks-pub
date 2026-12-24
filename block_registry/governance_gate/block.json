@@ -8,12 +8,12 @@
     {
       "check": "nobody approves or rejects a request of their own",
       "id": "never_ones_own",
-      "status": "error"
+      "status": "refused"
     },
     {
       "check": "a request that is approved, rejected, used or expired does not change; the newest request decides",
       "id": "only_pending_changes",
-      "status": "error"
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",

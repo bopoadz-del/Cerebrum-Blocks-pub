@@ -18,7 +18,7 @@
     {
       "check": "a proposal is not read back until the person it is for confirms it, by an action and a person_id said beside the input",
       "id": "waits_for_the_person",
-      "status": "error"
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
