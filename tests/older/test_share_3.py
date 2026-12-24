@@ -99,7 +99,8 @@ def test_program_engine_quotes_no_file(folder, tmp_path):
     assert "beside the input" in run("program_engine", {"operation": "restore", "text": "{}"}, operation="jury_prompt")["result"]
 
 
-def test_async_processor_a_job_is_run_kept_and_only_what_the_product_allows():
+def test_async_processor_a_job_is_run_kept_and_only_what_the_product_allows(monkeypatch):
+    monkeypatch.delitem(sys.modules, "app.dependencies", raising=False)  # a server lets in only the blocks it admitted
     done = run("async_processor", {"action": "dispatch", "args": {"a": "B", "b": "A"}}, task="clash_triage.clash_id")
     assert done["job_status"] == "completed" and "this call" in done["backend"]
     assert run("async_processor", {"action": "result", "job_id": done["job_id"]})["result"] == done["result"]
