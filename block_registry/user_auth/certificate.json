@@ -1,0 +1,56 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "4a68cca4a6c8c05ef78ca6e1939a1d27d086f2c9aaf8bf38ba64b7391aeb935f",
+  "files": [
+    "app/blocks/user_auth.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/places.py",
+    "app/core/universal_base.py",
+    "block_registry/user_auth/block.py",
+    "block_registry/user_auth/kaccounts/__init__.py",
+    "block_registry/user_auth/kaccounts/accounts.py",
+    "block_registry/user_auth/kaccounts/actions.py",
+    "block_registry/user_auth/kaccounts/errors.py",
+    "block_registry/user_auth/kaccounts/secrets_and_codes.py",
+    "block_registry/user_auth/kaccounts/tables.py",
+    "block_registry/user_auth/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T04:07:14Z",
+  "graded_by": "FMTAKE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "user_auth",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Most actions act for whoever calls: the product must check who asks before it passes one on, and must send a link's token to the email only. In the Store only the operator's key reaches it",
+    "A password is 72 bytes at most",
+    "When AUTH_SECRET is changed, authenticator apps have to be set up again"
+  ],
+  "needs_account": [],
+  "packages": [
+    "SQLAlchemy",
+    "bcrypt",
+    "cryptography",
+    "psycopg"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "FMTAKE",
+  "testing": {
+    "not_covered": [
+      "a hosted PostgreSQL or a connection pooler; tried on PostgreSQL 16 and SQLite on one machine",
+      "a real authenticator app; its codes were worked out from the standard",
+      "sending the emails, which the product does"
+    ],
+    "passed": 126,
+    "ran": 126
+  },
+  "verdict": "pass_with_limits"
+}

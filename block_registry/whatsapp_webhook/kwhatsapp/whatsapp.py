@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import inspect
@@ -144,7 +145,7 @@ class WhatsApp:
             if then is None:
                 out.receipt = self._seen.hand_out(number, new, now) if new else ""
             else:
-                if new or out.unread:
+                if new or out.unread or out.other_changes:
                     waiting = then(out)
                     if inspect.iscoroutine(waiting):
                         waiting.close()
@@ -183,10 +184,13 @@ class WhatsApp:
             raise NotSent("the service gave no address for the attachment")
         if isinstance(size, int) and size > limit:
             raise Refused(f"the attachment has {size} bytes, more than {limit}")
-        content = self._get(_safe(url)).content
+        answer, mime_type = self._get(_safe(url)), str(about.get("mime_type") or "")
+        content = answer.content
         if len(content) > limit:
             raise Refused(f"the attachment has {len(content)} bytes, more than {limit}")
-        return content, str(about.get("mime_type") or "")
+        if why := _not_the_attachment(content, about, mime_type, str(getattr(answer, "headers", {}).get("content-type") or "")):
+            raise NotSent(why)
+        return content, mime_type
 
     # ---------- what is sent ----------
     def window(self, to: str) -> dict[str, Any]:
@@ -319,6 +323,23 @@ class WhatsApp:
         for secret in sorted((self.settings.access_token, self.settings.app_secret), key=len, reverse=True):
             words = words.replace(secret, "***") if secret else words
         return words
+
+
+def _not_the_attachment(content: bytes, about: dict[str, Any], mime_type: str, came_as: str) -> str:
+    """Why what arrived is not what the service holds, by the size and the checksum it gives; "" when it is. Where it gives
+    neither, a page in the place of a picture is still told: the network in between may ask for a sign-in of its own."""
+    size, checksum = str(about.get("file_size") or ""), str(about.get("sha256") or "").strip()
+    if size.isascii() and size.isdigit() and int(size) != len(content):
+        return f"the attachment did not arrive whole: {len(content)} of {size} bytes. Fetch it again"
+    if checksum:
+        found = hashlib.sha256(content)
+        if checksum.lower() != found.hexdigest() and checksum != base64.b64encode(found.digest()).decode():
+            return "what arrived is not the attachment: its checksum is another than the service gives. Fetch it again"
+        return ""
+    page = "html" in came_as.lower() or content[:300].lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith((b"<!doctype html", b"<html"))
+    if page and "html" not in mime_type.lower() and not size:
+        return "what arrived is a web page and not the attachment: the network may ask for a sign-in of its own"
+    return ""
 
 
 def _safe(url: str) -> str:

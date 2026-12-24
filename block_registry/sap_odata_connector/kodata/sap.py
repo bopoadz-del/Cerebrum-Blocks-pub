@@ -67,9 +67,23 @@ class Sap:
         if missing := self.missing(ready):
             raise NotSetUp(missing)
         service, entity, usual = self._asks(ready)
+        question = {name: value for name, value in question.items() if value is not None}
+        if usual["select"]:
+            _within(ready, usual["select"], question)
+            question["select"] = question.get("select") or usual["select"]
         return self.read(service, entity, **{**usual, **question})
 
     def _asks(self, ready: str) -> tuple[str, str, dict[str, Any]]:
         s = self.settings
         fields = [f.strip() for f in s[f"{ready}_SELECT"].split(",") if f.strip()]
         return s[f"{ready}_SERVICE"], s[f"{ready}_ENTITY"], {"version": s[f"{ready}_VERSION"], "select": fields}
+
+
+def _within(ready: str, given: list[str], question: Mapping[str, Any]) -> None:
+    """Which fields a ready question reads is the operator's to say. A caller may ask for fewer of them, not for others, nor
+    for a linked entity that is not named there."""
+    for what in ("select", "expand"):
+        asked = question.get(what)
+        for name in asked if isinstance(asked, (list, tuple)) else ():  # anything else is refused where the question is made
+            if isinstance(name, str) and not any(name == field or name.startswith(f"{field}/") for field in given):
+                raise Refused(f"{name} is not among the fields that {ready}_SELECT gives: {', '.join(given)}")

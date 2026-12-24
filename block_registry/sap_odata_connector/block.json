@@ -17,19 +17,19 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Reads from SAP, or any service that speaks OData version 2 or 4, whole and read only: the general ledger's accounts, purchase order headers, and any other entity set. Fields, conditions with every value safely quoted, order and a number of rows; pages are followed until none is left, and rows are never left out in silence. Basic sign-in or a bearer token, a time limit, and another try when the service is busy. Amounts stay exact. The host, the sign-in, and which service and entity hold accounts and orders are the operator's settings; it says which is missing or would be refused. For a product whose user keeps books or purchasing in SAP. It never writes. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Reads from SAP, or any service that speaks OData version 2 or 4, whole and read only: the general ledger's accounts, purchase order headers, and any other entity set. Fields, conditions with every value safely quoted, order and a number of rows; pages are followed until none is left, and rows are never left out in silence. Basic sign-in or a bearer token, a time limit, and another try when the service is busy. Amounts stay exact. The host, the sign-in, and which service and entity hold accounts and orders are the operator's settings; it says which is missing or would be refused. Where they name the fields of the accounts or the orders (SAP_GL_ACCOUNTS_SELECT, SAP_PO_HEADERS_SELECT), a caller may ask for fewer, and not for others or for linked entities. When the service says that it holds more rows than it gave, nothing is given. For a product whose user keeps books or purchasing in SAP. It never writes. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "7b71e7ec83f6a0183301d085d4b6f38ebcc36f9228be078f1b00b5104957b48f",
-    "block.json": "72c98e098dcb50a7d40a2116edfca451421e1f7e36e20df1d706be9ddfd2e56b",
+    "block.json": "5bb38c2fe6b853ec4b5ae3b0ed4433674011b47d2fd552b6747b1672778058f8",
     "block.py": "eadd3085d77ac9b81a1f14f8ead8de287fb0226e4992a1039e9247ecf1a94c1d",
     "kodata/__init__.py": "0014a24d38cce6a51744b0e31aa1159ed668070ba31252e3464482a9bd71954c",
     "kodata/actions.py": "d4d2412ec9d26251eb40aa316c0e7e9d82d3cf0aff6050b43cecd135bf543641",
-    "kodata/answers.py": "ff183c475d4d6401d98688176863e424e7923e226c0b55523f6a7542f57c212b",
-    "kodata/client.py": "498e3ed291f1d423b1de0fd694bdaf9939709d7580d0122c54c3c2413cb7d449",
+    "kodata/answers.py": "3d1d8a5914a9082e83255995a799f63fa3570eafad97d9a5359470d5039dad3d",
+    "kodata/client.py": "8672563c8d43657ee1858a88d538e8ab43ad1b87b98a225434d736c55f5d9afe",
     "kodata/errors.py": "24f2d55d619a4f913d7c62614d87fe43b97e263537ecbb2c08c83099e8456872",
     "kodata/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "kodata/query.py": "543fd2175b742adefbb7f2f4bd94c7c5185e13f4659aa63ccdd950b19570dd0e",
-    "kodata/sap.py": "94bbc27671ce8a069afba449a4bbfa28727840cd791a3c31a0f932e49bf658ee",
+    "kodata/sap.py": "fad9ee74713998f7430f2f3553dcce1ec751582b0e706da7ef26159876f69cf7",
     "requirements.txt": "08e1f5211f5bd01635a967109f7ce29203a784c574d3ebcb537d1831cd07292c"
   },
   "id": "sap_odata_connector",
@@ -219,7 +219,7 @@
     }
   ],
   "requires": [],
-  "signature": "5mma4yme1q+IAeYjrseWrU0wMvnjQfgR6xYEjtj006rdThxOijoNJKyRq5slSQxgeJ4TB5L4WTAlsZwyB+thCw==",
+  "signature": "X00yjzOoDdeMiJh3dEYeLdVMyyLmpzMrdW5yLLw4B60lHNaAdjruAwICjyLiROjLej5qTFHug5tpVhlT54U7Dw==",
   "tags": [
     "connector",
     "sap",
