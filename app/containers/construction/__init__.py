@@ -501,34 +501,6 @@ class ConstructionContainer(
     def _get_spec_analyzer_block(self):
         """Resolve the spec_analyzer block — dependency injection first, registry fallback."""
         return self._resolve_block("spec_analyzer")
-    @staticmethod
-    def _topup_keyword_matches(full_text: str, keywords: list, existing: list = None) -> list:
-        """Scan full_text for keyword hits and UNION with block-derived results.
-
-        Restores the coverage of the old _extract_testing_requirements /
-        _extract_qaqc helpers, whose bare-word matching was broader than the
-        spec_analyzer block's compliance keyword/pattern sets. For each keyword
-        found (word-boundary, case-insensitive) produces a useful entry: the
-        matched keyword plus a short surrounding-context snippet. Results are
-        merged with `existing` (the block's flags) and deduplicated, preserving
-        the block's entries first.
-        """
-        merged = list(existing or [])
-        seen = {str(e).strip().lower() for e in merged}
-        text = full_text or ""
-        for kw in keywords:
-            # word-boundary, case-insensitive — \b around the literal keyword
-            m = re.search(r'\b' + re.escape(kw) + r'\b', text, re.IGNORECASE)
-            if not m:
-                continue
-            start = max(0, m.start() - 40)
-            end = min(len(text), m.end() + 40)
-            snippet = " ".join(text[start:end].split())
-            entry = f"{kw}: {snippet}" if snippet else kw
-            if entry.strip().lower() not in seen:
-                seen.add(entry.strip().lower())
-                merged.append(entry)
-        return merged
     async def analyze_spec_section(self, input_data: Any, params: Dict) -> Dict:
         return await self.process_specification_full(input_data, params)
     def _get_historical_benchmark_block(self):
@@ -1423,7 +1395,7 @@ class ConstructionContainer(
             return {"suggested_action": "claims_builder", "reason": "Delay analysis complete - prepare formal claim submission", "confidence": 0.92}
     
         if "process_specification_full" in completed_actions:
-            return {"suggested_action": "submittal_log_generator", "reason": "Specifications parsed - extract all required submittals", "confidence": 0.85}
+            return {"suggested_action": "submittal_log_generator", "reason": "Specification read - its sentences name the submittals", "confidence": 0.85}
     
         if "tender_bid_analysis" in completed_actions:
             return {"suggested_action": "process_contract", "reason": "Bid selected - prepare contract with identified risks", "confidence": 0.80}
@@ -1613,7 +1585,7 @@ class ConstructionContainer(
             "raw": doc_result if params.get("include_raw") else None
         }
     async def spec_analyze(self, input_data: Any, params: Dict) -> Dict:
-        """Delegate to SpecAnalyzerBlock: extract grades, materials, compliance."""
+        """Delegate to SpecAnalyzerBlock: the facts of a text, each with its sentence."""
         block = self._resolve_block("spec_analyzer")
         if block is None:
             return {"status": "error", "error": "spec_analyzer block unavailable"}

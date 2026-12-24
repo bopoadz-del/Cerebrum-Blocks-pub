@@ -1,7 +1,8 @@
-"""Spec Analyzer Block: what a specification asks for, from a PDF or a text.
+"""Spec Analyzer Block: the facts of a specification, each with its sentence, from a text or a PDF.
 
 The whole code is the block's own folder, ``block_registry/spec_analyzer/kspecread``, which is what a product copies. This
-class adds what the Store itself has: encrypted uploads, and the ocr block for a PDF without a text layer.
+class adds what the Store itself has: encrypted uploads, and the ocr block for a PDF without a text layer. A file is taken
+from the Store's own code only, as a ``pathlib.Path``: a path in text is what a request can send, and it is refused.
 """
 
 import logging
@@ -24,8 +25,8 @@ logger = logging.getLogger(__name__)
 class SpecAnalyzerBlock(UniversalBlock):
     auto_validate = False
     name = "spec_analyzer"
-    version = "1.0.0"
-    description = "Reads a specification: strengths, grades, standards, materials and duties it asks for, and apart from them what it rules out"
+    version = "2.0.0"
+    description = "Gives every figure, grade, standard, date and duration of a specification with its unit, its sentence and the words that decide what it means; the meaning is for the reader"
     layer = 3
     tags = ["domain", "construction", "specs", "pdf", "compliance", "materials"]
     # Require the ocr block so scanned/image-only spec PDFs (no text layer)
@@ -45,25 +46,23 @@ class SpecAnalyzerBlock(UniversalBlock):
 
     ui_schema = {
         "input": {
-            "type": "file",
-            "accept": [".pdf"],
-            "placeholder": "Upload project specification PDF...",
+            "type": "text",
+            "placeholder": "Paste the text of a specification, or chain it from a pdf or ocr block...",
+            "multiline": True,
         },
         "output": {
             "type": "table",
             "fields": [
-                {"name": "grade_requirements", "type": "list", "label": "Grade Requirements"},
-                {"name": "material_specs", "type": "list", "label": "Material Specs"},
-                {"name": "compliance_flags", "type": "list", "label": "Compliance Flags"},
-                {"name": "excluded", "type": "list", "label": "Ruled out"},
+                {"name": "facts", "type": "list", "label": "Facts, each with its sentence"},
                 {"name": "not_read", "type": "list", "label": "Not certain, with the reason"},
+                {"name": "standards_referenced", "type": "list", "label": "Standards the text names"},
+                {"name": "named", "type": "list", "label": "Materials, papers and checks named"},
                 {"name": "sections_found", "type": "number", "label": "Sections"},
             ],
         },
         "quick_actions": [
-            {"icon": "", "label": "Extract Specs", "prompt": "Extract all material specifications and grade requirements"},
-            {"icon": "", "label": "Check Compliance", "prompt": "Check specification for ASTM/ACI/SASO compliance requirements"},
-            {"icon": "", "label": "Find Standards", "prompt": "List all referenced standards and codes"},
+            {"icon": "", "label": "List Facts", "prompt": "List every figure, grade and standard with its sentence"},
+            {"icon": "", "label": "Find Standards", "prompt": "List all standards and codes the text names"},
         ],
     }
 
@@ -77,8 +76,9 @@ class SpecAnalyzerBlock(UniversalBlock):
         wrong = wrong_input(file_path, text, max_pages)
         if wrong:
             return wrong
-        if not file_path:
+        if file_path is None:
             return answer(text)
+        file_path = str(file_path)
         try:
             from app.core.file_crypto import open_plaintext
 
@@ -90,14 +90,15 @@ class SpecAnalyzerBlock(UniversalBlock):
         except Exception as e:
             return {"status": "error", "error": f"PDF extraction failed: {e}"}
 
-        text, said = pages["text"], "no OCR block is connected"
-        if len(text.strip()) < int(self.config.get("ocr_fallback_min_chars", 200)):
+        length, said = len("".join(pages["texts"]).strip()), "no OCR block is connected"
+        if length < int(self.config.get("ocr_fallback_min_chars", 200)):
             read, said = await self._by_ocr(file_path)
-            if len(read) > len(text.strip()):
-                text, pages = read, {**pages, "pages_without_text": []}
-        if not text.strip():
+            if len(read) > length:  # one text for all the pages: which page a word stands on is known only where it says so
+                known = pages["page_count"] == 1 or "\f" in read
+                return answer(None, {**pages, "texts": read.split("\f") if known else read, "pages_without_text": []})
+        if not length:
             return no_text(pages["page_count"], said)
-        return answer(text, pages)
+        return answer(None, pages)
 
     async def _by_ocr(self, file_path: str) -> tuple[str, str]:
         """(the text the ocr block reads, or "" and why there is none)."""

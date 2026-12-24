@@ -289,7 +289,8 @@ class ConstructionScheduleMixin:
     def _analyze_delays(self, current: Dict, baseline: Dict) -> Dict:
         """How late the activities of ``current`` are against ``baseline``: only those both files date are compared.
 
-        ``total_delay_days`` is None, never 0, when no activity could be compared."""
+        ``total_delay_days`` is of the activities that were compared; it is None, never 0, when none could be. The rows of a
+        sheet that nothing tells apart are under ``not_compared``, each with no delay."""
         paired = sheet_schedule.pair(current.get("activities", []), baseline.get("activities", []))
         delays, undated, compared = [], [], 0
         for now, before in paired.same:
@@ -329,6 +330,9 @@ class ConstructionScheduleMixin:
             "deleted_activity_count": len(paired.gone),
             "deleted_activities": paired.gone[:10],
             "not_told_apart": paired.unclear,
+            # each of these rows has no delay here: it is not known, and total_delay_days says nothing of it
+            "not_compared_count": len(paired.left),
+            "not_compared": paired.left[:200],
             "impact_assessment": self._assess_delay_impact(delays, total_delay) if compared else "not known",
             "notes": notes,
         }
@@ -345,25 +349,23 @@ class ConstructionScheduleMixin:
         if not total_delay:
             return []
     
+        # How many days one of them wins is for the planner: no share of the delay is known here.
         options = []
         options.append({
             "strategy": "Crash Critical Path",
             "description": "Add resources to critical activities",
-            "potential_savings_days": total_delay * 0.5,
             "cost_impact": "High",
             "feasibility": "Medium"
         })
         options.append({
             "strategy": "Fast Track",
             "description": "Overlap sequential activities",
-            "potential_savings_days": total_delay * 0.3,
             "cost_impact": "Medium",
             "feasibility": "Medium"
         })
         options.append({
             "strategy": "Scope Reduction",
             "description": "Defer non-critical scope to later phase",
-            "potential_savings_days": total_delay * 0.5,
             "cost_impact": "Low",
             "feasibility": "High"
         })

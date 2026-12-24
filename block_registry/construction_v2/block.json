@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Reads what a construction text states. Each quantity with its unit, its multiplier (2.5 million m3), its direction (do not place more than 50 m3 is at most 50 m3) and the words it belongs to; the materials it names; of a contract the sum, retention, clauses and duties, of a schedule the activities. A figure that can be read more than one way, is written in words or has letters behind it that are no unit is listed as not read, with the reason; a limit whose direction is open is marked unsure. It estimates nothing and adds nothing up. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Gives the facts of a construction text: every figure, grade, standard, date and duration with its unit or currency and the whole sentence it stands in, none left out. How a product uses it: the list is given to the product's own language model with the sentences; the model says what each means and quotes the sentence. Without a model a person reads the list. The block never says that a thing is required, forbidden, a maximum, a minimum, the contract value or an obligation. A multiplier is taken in where it stands beside its figure (2.5 million m3); one that stands at the other end of a range is not, and the figure is listed as not read. It works nothing out and adds nothing up. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "45f76a6698fe101e9556c4623539e9b32a7b9e90eb3388b0ad264ab75a43feb6",
     "block.json": "85404c870eb2007349370ca6b7fa7c520806c8b2a1bdcaa593d0af007db1a6bf",
@@ -27,21 +27,21 @@
     },
     {
       "default": true,
-      "description": "Configuration parameter: extract_measurements",
+      "description": "Whether to give measurements",
       "name": "extract_measurements",
       "required": false,
       "type": "boolean"
     },
     {
       "default": true,
-      "description": "Configuration parameter: extract_quantities",
+      "description": "Whether to give quantities",
       "name": "extract_quantities",
       "required": false,
       "type": "boolean"
     },
     {
       "default": true,
-      "description": "Configuration parameter: extract_materials",
+      "description": "Whether to give materials",
       "name": "extract_materials",
       "required": false,
       "type": "boolean"
@@ -54,7 +54,7 @@
     },
     {
       "default": 1000,
-      "description": "The most quantities to give; how many were left out is said",
+      "description": "The most measurements to give; how many were left out is said. facts is always whole",
       "name": "max_measurements",
       "required": false,
       "type": "number"
@@ -65,54 +65,49 @@
   "never": [],
   "outputs": [
     {
-      "description": "Every quantity in the order written: type, value or low and high, unit, item, raw, context; bound (at_least, at_most, more_than, less_than, about) or bound_unsure; negated",
-      "name": "measurements",
-      "type": "array"
+      "name": "facts",
+      "type": "list",
+      "description": "Every figure, grade, standard, date and duration in the order written: kind, value, unit, currency, raw, the whole sentence it stands in (also over a line or a page break), page, start and end in that page, words_that_decide (\"not\", \"more than\", \"prohibited\", \"maximum\", \"per m3\") and meaning, which is always \"for the reader of the sentence\". Figures of a range, a tolerance or sides are each a fact and say what they are written together with"
     },
     {
-      "description": "The same quantities by kind (volume, area, length, mass, count ...); of a contract also contract_value as written, contract_value_amount, its currency and bound, and retention",
-      "name": "quantities",
-      "type": "object"
-    },
-    {
-      "description": "The materials the text names",
-      "name": "materials",
-      "type": "array"
-    },
-    {
-      "description": "Figures that can be read more than one way, are written in words, or have an unknown unit, with the reason",
       "name": "not_read",
-      "type": "array"
+      "type": "list",
+      "description": "Figures and dates that can be read in more than one way, with the reason, the sentence and, where it can be told, the numbers they may be"
     },
     {
-      "description": "Figures that carry no unit, with the words beside them",
-      "name": "figures_without_unit",
-      "type": "array"
+      "name": "named",
+      "type": "list",
+      "description": "Materials, papers, checks, clauses and parties that a sentence names, with the sentence; not whether they are asked for"
     },
     {
-      "description": "The share of the text's figures that were read with a unit; it does not say that the text is right",
-      "name": "confidence",
-      "type": "percentage"
+      "name": "measurements",
+      "type": "array",
+      "description": "Those of the facts that carry a unit, with their kind as type"
     },
     {
-      "description": "Of a contract: payment terms, liquidated damages, retention, termination; how often, and whether the text says they do not apply",
-      "name": "clauses",
-      "type": "array"
+      "name": "quantities",
+      "type": "object",
+      "description": "The same by kind (volume, area, length, mass, count, time ...): value, unit, raw"
     },
     {
-      "description": "Of a contract: the sentences with what a party shall do, and what it shall not do, apart",
-      "name": "obligations",
-      "type": "array"
+      "name": "materials",
+      "type": "array",
+      "description": "The materials the text names"
     },
     {
-      "description": "Of a schedule: id, name, duration and its unit",
       "name": "activities",
-      "type": "array"
+      "type": "array",
+      "description": "Of a schedule: each line with an activity's id, and every length of time and date written in it. Which one is its duration is for the reader"
     },
     {
-      "description": "Activities without a duration that could be read",
-      "name": "activities_not_read",
-      "type": "array"
+      "name": "confidence",
+      "type": "percentage",
+      "description": "The share of the text's figures and codes that could be read in one way; it does not say that the text is right"
+    },
+    {
+      "name": "how_to_use",
+      "type": "string",
+      "description": "One line for whoever is handed the list"
     }
   ],
   "package": "ksitetext",
@@ -162,7 +157,7 @@
       "widget": "toggle"
     }
   ],
-  "version": "2.0",
+  "version": "3.0",
   "writes": [
     {
       "kind": "caller",

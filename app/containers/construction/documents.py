@@ -346,12 +346,11 @@ class ConstructionDocumentsMixin:
             })
         return detected, division_items
     async def process_specification_full(self, input_data: Any, params: Dict) -> Dict:
-        """Analyse a project specification.
+        """The facts of a project specification, each with its sentence, by the spec_analyzer block, and its CSI divisions.
 
-        Delegates genuine grade / material / compliance extraction to the
-        spec_analyzer block — no demo mode, no fabricated divisions. The CSI
-        MasterFormat division-splitting layer (which the block has no equivalent
-        for) stays here in the container.
+        What a sentence means (asked for, ruled out, a limit) is not said, here as in the block: it is for whoever reads
+        the sentence. A file is a ``pathlib.Path`` from the product's own code; a path in text is what a request can send,
+        and the block refuses it.
         """
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -363,7 +362,7 @@ class ConstructionDocumentsMixin:
             return {
                 "status": "error",
                 "action": "specification_analysis",
-                "error": "No specification provided — pass file_path (PDF) or extracted_text",
+                "error": "No specification provided — pass extracted_text, or a PDF as file_path, a pathlib.Path",
             }
 
         block = self._get_spec_analyzer_block()
@@ -371,10 +370,9 @@ class ConstructionDocumentsMixin:
             return {
                 "status": "error",
                 "action": "specification_analysis",
-                "error": "spec_analyzer block unavailable — cannot extract grades/materials/compliance",
+                "error": "spec_analyzer block unavailable — the specification cannot be read",
             }
 
-        # Delegate grade/material/compliance extraction to the block.
         block_input = {"file_path": file_path} if file_path else {"text": extracted_text}
         result = await block.process(block_input, for_block(block, p))
         if not isinstance(result, dict) or result.get("status") != "success":
@@ -384,10 +382,6 @@ class ConstructionDocumentsMixin:
                 "action": "specification_analysis",
                 "error": err or "spec_analyzer block failed",
             }
-
-        grade_requirements = result.get("grade_requirements", []) or []
-        material_specs = result.get("material_specs", []) or []
-        compliance_flags = result.get("compliance_flags", []) or []
 
         # CSI division-splitting — container-only layer, the block has no equivalent.
         # The block already extracted PDF text; re-read it here only for splitting.
@@ -408,72 +402,18 @@ class ConstructionDocumentsMixin:
 
         detected_divisions, division_items = self._split_csi_divisions(full_text, division_filter)
 
-        # Map the block's output into the spec_items shape callers expect:
-        # one item per CSI division, plus one item per extracted grade / material.
+        # One item for each CSI division, and one for each fact with its sentence.
+        facts = result.get("facts") or []
         spec_items = list(division_items)
-        for g in grade_requirements:
+        for fact in facts:
             spec_items.append({
-                "category": "Grade Requirement",
-                "key": g.get("type", "grade"),
-                "value": " ".join(str(g[k]) for k in ("value", "unit") if g.get(k)),
-                **({"bound": g["bound"]} if g.get("bound") else {}),
-                "section": g.get("context", ""),
-                "confidence": 0.9,
+                "category": "Fact",
+                "key": fact["kind"],
+                "value": " ".join(str(fact[k]) for k in ("currency", "value", "unit") if fact.get(k) is not None),
+                "section": fact["sentence"],
+                **{k: fact[k] for k in ("page", "words_that_decide", "meaning", "opened_by", "line_before", "line_after") if fact.get(k) is not None},
             })
-        for m in material_specs:
-            spec_items.append({
-                "category": "Material Spec",
-                "key": m.get("material_type", "material"),
-                "value": m.get("specification", ""),
-                "section": "materials",
-                "confidence": 0.85,
-            })
-
-        # Derive testing / QA-QC response keys from the block's compliance flags
-        # (the block's compliance_flags supersede the old binary sentinel helpers).
-        testing_flags = {"test_certificate"}
-        qaqc_flags = {"shop_drawing", "mockup_required", "submittal", "material_approval", "approval_required"}
-        testing_requirements = [
-            f.get("context", f.get("keyword", "")) for f in compliance_flags
-            if f.get("flag_type") in testing_flags
-        ]
-        qa_qc_requirements = [
-            f.get("context", f.get("keyword", "")) for f in compliance_flags
-            if f.get("flag_type") in qaqc_flags
-        ]
-
-        # Top-up pass over full_text — the block's compliance keyword/pattern sets
-        # are narrower than the old _extract_testing_requirements / _extract_qaqc
-        # helpers, which fired on bare words. Restore that coverage and UNION it
-        # with the block's richer flags (deduplicated, order-preserving).
-        testing_requirements = self._topup_keyword_matches(
-            full_text, ["test", "sample", "lab"], existing=testing_requirements,
-        )
-        qa_qc_requirements = self._topup_keyword_matches(
-            full_text, ["inspection", "witness", "hold point", "hold-point"],
-            existing=qa_qc_requirements,
-        )
-
-        # materials_referenced: UNION the block-derived material types with a
-        # substring pass over the old _extract_materials 10-keyword set, since the
-        # block's material_specs drop brick/block/glass/aluminum/timber. Deduplicated.
-        material_keywords = [
-            "concrete", "steel", "rebar", "brick", "block", "glass",
-            "aluminum", "timber", "insulation", "membrane",
-        ]
-        materials_seen = set()
-        materials_referenced = []
-        for m in material_specs:
-            mt = m.get("material_type", "")
-            if mt and mt.lower() not in materials_seen:
-                materials_seen.add(mt.lower())
-                materials_referenced.append(mt)
-        lowered_text = full_text.lower()
-        for kw in material_keywords:
-            if kw in lowered_text and kw not in materials_seen:
-                materials_seen.add(kw)
-                materials_referenced.append(kw)
-        materials_referenced.sort()
+        named = result.get("named") or []
 
         return {
             "status": "success",
@@ -483,16 +423,16 @@ class ConstructionDocumentsMixin:
             "division_filter_applied": division_filter,
             "total_sections_analyzed": len(spec_items),
             "spec_items": spec_items,
-            "grade_requirements": grade_requirements,
-            "material_specs": material_specs,
-            "compliance_flags": compliance_flags,
-            "materials_referenced": materials_referenced,
-            "methods_specified": [],
-            "testing_requirements": testing_requirements,
-            "qa_qc_requirements": qa_qc_requirements,
+            "facts": facts,
+            "not_read": result.get("not_read") or [],
+            "named": named,
+            "materials_referenced": sorted({n["name"] for n in named if n["kind"] == "material"}),
             "standards_referenced": result.get("standards_referenced", []),
-            # what the text rules out, what could not be read for certain, and the pages that were not read
-            **{key: result[key] for key in ("excluded", "not_read", "note", "pages_without_text") if result.get(key)},
+            "how_to_use": result.get("how_to_use"),
+            # What a text asks for is for the reader of its sentences: None, and never an empty list, which would say "nothing".
+            **dict.fromkeys(("grade_requirements", "material_specs", "compliance_flags", "testing_requirements", "qa_qc_requirements")),
+            # the pages that were not read
+            **{key: result[key] for key in ("note", "pages_without_text") if result.get(key)},
         }
     async def safety_compliance_audit(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}

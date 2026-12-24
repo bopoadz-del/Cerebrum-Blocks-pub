@@ -16,6 +16,7 @@ USD by its name. An amount without a currency is printed as that: no currency is
 from __future__ import annotations
 
 import json
+import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -90,6 +91,11 @@ def built_in_keys() -> set[str]:
     return {f"auto_{category}_{severity}" for category, severity in named}
 
 
+def _grade(rule: dict[str, Any]) -> str:
+    """The severity a rule names, whatever its capitals: "Critical" is critical."""
+    return str(rule.get("severity") or "info").strip().lower()
+
+
 def _rule_fault(key: str, rule: Any) -> str:
     """Why a rule of the file cannot be applied; "" when it can."""
     if not isinstance(rule, dict):
@@ -104,6 +110,8 @@ def _rule_fault(key: str, rule: Any) -> str:
     condition = rule.get("condition")
     if not isinstance(condition, dict) or not isinstance(condition.get("field"), str) or not condition["field"].strip():
         return "has no condition with a field"
+    if "severity" in rule and _grade(rule) not in _ORDER:
+        return f"has severity {rule['severity']!r}, not one of {', '.join(_ORDER)}"
     if condition.get("op", "eq") not in _OPS:
         return f"has op {condition.get('op')!r}, not one of {', '.join(_OPS)}"
     value = condition.get("value")
@@ -282,13 +290,24 @@ def _sentence(category: str, severity: str, name: str, measure: Any) -> str:
     return f"CARBON {severity.upper()}: {name} contributes {_amount(measure)} kgCO\u2082e."
 
 
+def _same(one: Any, other: Any) -> bool:
+    """One value: the same text whatever its capitals, or the same figure however it is written. 90, 90.0 and "90.00" are one;
+    "007" is the name of something, and not 7."""
+    texts = [str(v).strip() for v in (one, other)]
+    if texts[0].lower() == texts[1].lower():
+        return True
+    if isinstance(one, bool) or isinstance(other, bool) or not all(re.fullmatch(r"[-+]?(?:0|[1-9]\d*|(?=\.))(?:\.\d+)?(?:[eE][-+]?\d{1,3})?", t) for t in texts):
+        return False
+    return Decimal(texts[0]) == Decimal(texts[1])
+
+
 def _matches(item: dict, condition: dict) -> bool:
     """Whether the row meets the operator's condition. A value that cannot be compared is refused, never a "no"."""
     field, op, value = condition["field"], condition.get("op", "eq"), condition.get("value")
     if _given(item, field)[0] is None:
         return False
     if op == "eq":
-        return str(item[field]).strip().lower() == str(value).strip().lower()
+        return _same(item[field], value)
     if op == "contains":
         return str(value).lower() in str(item[field]).lower()
     measure = _number(item, field)
@@ -304,7 +323,7 @@ def _custom(key: str, rule: dict, item: dict, amount: Decimal | None, currency: 
     except (ValueError, KeyError, IndexError, AttributeError, TypeError):
         text = rule["template"]  # a format the row's value does not take: the rule's words as they stand
     return {
-        "rule_key": key, "recommendation_text": f"{_ICONS.get(category, _OTHER_ICON)} {text}", "severity": rule.get("severity", "info"),
+        "rule_key": key, "recommendation_text": f"{_ICONS.get(category, _OTHER_ICON)} {text}", "severity": _grade(rule),
         "because": f"{condition['field']} is {item[condition['field']]}", "action_items": list(rule.get("action_items", [])), "category": category,
         "item": _item_name(item), **_cost_fields(amount, currency), "variance_pct": _plain(_number(item, "variance_pct")),
     }
@@ -313,7 +332,7 @@ def _custom(key: str, rule: dict, item: dict, amount: Decimal | None, currency: 
 def list_rules(rules: dict[str, dict[str, Any]], problem: str = "") -> dict[str, Any]:
     """The operator's rules and the limits that are built in."""
     held = {
-        key: {"condition": rule.get("condition"), "severity": rule.get("severity"), "category": rule.get("category", "general"),
+        key: {"condition": rule.get("condition"), "severity": _grade(rule) if rule.get("severity") else None, "category": rule.get("category", "general"),
               "action_items": rule.get("action_items", []), "template_preview": rule.get("template", "")[:80] + ("..." if len(rule.get("template", "")) > 80 else "")}
         for key, rule in rules.items()
     }
@@ -343,11 +362,30 @@ def answer(inside: Any, beside: Any, rules_path: Any, most: Any = 20, steps: Any
     if operation == "list_rules":
         return list_rules(rules, problem)
 
+    other = _other_currency(inside, beside)
+    if other:
+        return {"status": "error", "error": other}
     steps = data.get("include_action_items", steps)
     if not isinstance(steps, bool):
         return {"status": "error", "error": "include_action_items must be true or false"}
     out = recommend(data.get("variance_data"), rules, data.get("currency"), data.get("max_recommendations", most), steps)
     return {**out, "rules_problem": problem} if problem else out
+
+
+def _other_currency(inside: Any, beside: Any) -> str:
+    """Why the rows of the input cannot be given in the currency that the product says; "" when they can. A row of another
+    currency is no amount in the product's, and to print it in its own would let a request change what the product said."""
+    said = beside.get("currency") if isinstance(beside, dict) else None
+    rows = inside.get("variance_data") if isinstance(inside, dict) else None
+    if not isinstance(said, str) or not said.strip() or beside.get("variance_data") is not None:
+        return ""
+    for number, row in enumerate(rows if isinstance(rows, list) else [rows], start=1):
+        if not isinstance(row, dict):
+            continue
+        own = "USD" if _given(row, "cost_impact_usd")[0] else row.get("currency")
+        if own is not None and str(own).strip().upper() != said.strip().upper():
+            return f"Row {number} gives its amount in {str(own)[:20]}, and the product says currency {said.strip()}; what the product says is not the request's to change"
+    return ""
 
 
 class _Filled(dict):
