@@ -34,7 +34,7 @@ class StorageBlock(UniversalBlock):
     
     name = "storage"
     version = "1.1.0"
-    description = "Keeps files, text or bytes, in the program's folder or in memory for an hour; each stored file has an id of its own"
+    description = "Keeps files, text or bytes, in the program's folder (data_dir beside the input names one below it, per customer say) or in memory for an hour; each stored file has an id of its own"
     requires = ["config"]
     layer = 2  # Core layer
     tags = ["storage", "files", "core"]

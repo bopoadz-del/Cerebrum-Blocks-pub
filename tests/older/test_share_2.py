@@ -527,3 +527,16 @@ def test_document_engine_opens_only_what_is_in_the_programs_folder(pdf, tmp_path
     monkeypatch.setenv("DOCUMENTS_DIR", str(tmp_path / "mine"))
     refused("document_engine", "not in the folder", input={"pdf_path": str(path)})
     assert "text of another" in run("document_engine", input={"pdf": path.read_bytes()})["raw_text"]
+
+
+# -- settings -----------------------------------------------------------------
+
+def test_a_setting_beside_the_input_holds_and_a_request_cannot_change_it(monkeypatch):
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    first, second = (run("error_tracking", alert_threshold=2, input={"action": "capture_exception", "exception": "x"}) for _ in range(2))
+    assert (first["alert_due"], second["alert_due"]) == (False, True)
+    refused("error_tracking", "alert_threshold", alert_threshold=2, input={"action": "capture_exception", "exception": "x", "alert_threshold": 99})
+    assert run("cache_manager", **scope("a"), default_ttl=7, input={"action": "set", "key": "k", "value": 1})["ttl"] == 7
+    run("review_reputation", input={"reviewer": "c", "reviewee": "p", "task_id": "t", "rating": 5, "age_days": 10})
+    short, long = (run("review_reputation", half_life_days=days, input={"operation": "score", "reviewee": "p"})["score"] for days in (1, 1000))
+    assert short < 3.1 < long
