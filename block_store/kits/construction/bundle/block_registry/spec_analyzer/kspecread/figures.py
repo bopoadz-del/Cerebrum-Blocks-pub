@@ -118,7 +118,7 @@ class _Sentence:
             coin = None  # the 3 of "USD per m3"
         # "USD 45-90M": the currency of the one end is the other's too
         shared = bool(self.figures and self.figures[-1]["currency"] and start - last <= 14 and _JOINING.fullmatch(text[last:start]))
-        if (before.isalpha() and before not in "\u00d8\u00f8\u03a6\u03c6" and not coin and not (before in "xX" and last == start - 1)) or before == "_" or (before == "/" and last != start - 1) \
+        if (before.isalpha() and before not in "\u00d8\u00f8\u03a6\u03c6" and not coin and not (before in "xX" and last == start - 1)) or before == "_" or (before == "/" and (last < 0 or bool(text[last:start - 1].strip()))) \
                 or (before == "." and text[start - 2:start - 1].isdigit()):
             return end  # "A101", "A/101": a code; the 50 of "40 mm/50 mm" is a figure
         if before and before in "-\u2212\u2013\u2014+":

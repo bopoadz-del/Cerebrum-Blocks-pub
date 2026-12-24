@@ -216,3 +216,14 @@ async def test_a_sentence_over_a_page_break_keeps_its_not(tmp_path):
     facts = {f["raw"]: f for f in (await SpecAnalyzerBlock().process({"file_path": pdf}))["facts"]}
     assert facts["Grade 40"]["sentence"] == "Reinforcing bars shall not be Grade 40." and facts["Grade 40"]["page"] == 2
     assert facts["30 MPa"]["sentence"] == "Concrete strength is not less than 30 MPa." and facts["30 MPa"]["words_that_decide"] == ["not less than"]
+
+
+@pytest.mark.parametrize("block", ["spec_analyzer", "construction_v2"])
+@pytest.mark.parametrize("text", ["Advance 5,000 USD /18,750 SAR.", "Advance 5,000 USD / 18,750 SAR.", "Advance 5,000 USD/18,750 SAR.", "Advance USD 5,000 /SAR 18,750."])
+def test_a_sum_in_two_currencies_with_a_stroke_keeps_both(block, text):
+    import asyncio
+
+    from app.blocks import get_block
+
+    facts = asyncio.run(get_block(block)().process({"text": text}, {}))["facts"]
+    assert [(f["value"], f["currency"]) for f in facts] == [(5000, "USD"), (18750, "SAR")]
