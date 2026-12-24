@@ -28,7 +28,7 @@ class ProcoreCdeClientBlock(ProcoreReader, UniversalBlock):
 
     def __init__(self, hal_block=None, config=None):
         UniversalBlock.__init__(self, hal_block, config)
-        ProcoreReader.__init__(self, *(((config or {}).get(name)) for name in ("base_url", "token", "http_get")))
+        ProcoreReader.__init__(self, *(((config or {}).get(name)) for name in ("base_url", "token", "http_get", "company_id")))
 
     async def process(self, input_data, params=None):
         data, refusal = self.input_object(input_data, "give {'action': ..., 'project_id': ...}")

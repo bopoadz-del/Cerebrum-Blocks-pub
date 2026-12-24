@@ -1,6 +1,6 @@
 {
   "acceptance": [],
-  "description": "Reads the documents and the questions (RFIs) of a Procore project, every page of them. It writes nothing and downloads no file: those actions refuse. The account is set by PROCORE_BASE_URL and PROCORE_TOKEN; the token goes over https only, and to no other address. Without an account nothing is asked. Tested against a stand-in, not with a real account. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Reads the documents and the questions (RFIs) of a Procore project, every page of them. It writes nothing and downloads no file: those actions refuse. The account is set by PROCORE_BASE_URL and PROCORE_TOKEN, and the company by PROCORE_COMPANY_ID, whose id Procore asks for with each call; the token goes over https only, and to no other address. Without an account nothing is asked. A refusal is told with Procore's own reason. Tested against a stand-in, not with a real account. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1ca20e3e6508235051bf35f4d49a38aa36631a96fde6de37d22c14b5a37e3039",
     "block.json": "517baf9012577668572344912afa10a387f97be5a4706e0945b45a8aed6173b3",
@@ -41,7 +41,7 @@
   "operator_only": true,
   "outputs": [
     {
-      "description": "id, title, filename and revision of each document",
+      "description": "id, title, filename and revision of each document; kind, folder or file, where Procore says it; and in other what else Procore said of it, such as that it was deleted",
       "name": "documents",
       "type": "array"
     },
@@ -51,7 +51,7 @@
       "type": "json"
     },
     {
-      "description": "id, subject, mail_type and status of each RFI",
+      "description": "id, subject, mail_type and status of each RFI, and in other what else Procore said of it",
       "name": "mail",
       "type": "array"
     },
@@ -89,7 +89,7 @@
     },
     {
       "kind": "env",
-      "scope": "PROCORE_BASE_URL, PROCORE_TOKEN"
+      "scope": "PROCORE_BASE_URL, PROCORE_TOKEN, PROCORE_COMPANY_ID"
     },
     {
       "kind": "network",

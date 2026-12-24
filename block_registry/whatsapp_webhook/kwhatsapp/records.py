@@ -50,6 +50,7 @@ class Status:
     at: str
     to: str
     errors: list[str] = field(default_factory=list)
+    other: dict[str, Any] = field(default_factory=dict)  # what has no field of its own here, as the service gave it: pricing, conversation ...
 
 
 @dataclass
@@ -59,6 +60,8 @@ class Delivery:
     receipt: str = ""  # what ``saved`` is called with once the product has them; "" when they are marked, or there is nothing new
     repeated: int = 0  # records the product has saved before, and are not in the lists
     unread: list[dict[str, Any]] = field(default_factory=list)  # {"reason", "record"}: records that could not be taken apart
+    other_changes: list[dict[str, Any]] = field(default_factory=list)  # {"field", "value"}: what the service told that is no message and
+    # no status, as it gave it: a notice about the account, a template that was turned down, a call ...
     for_other_numbers: int = 0  # records of another number of the same account
     errors: list[str] = field(default_factory=list)  # what the service itself reports as wrong
 
@@ -96,14 +99,16 @@ def take_apart(body: bytes, number_id: str) -> Delivery:
         data = json.loads(body)
         changes = [c for entry in data["entry"] for c in entry["changes"]]
         values = [c["value"] for c in changes if c.get("field") == "messages"]
-        parts = [(v["metadata"]["phone_number_id"] == number_id, _names(v), *(list(v.get(k) or []) for k in LISTS)) for v in values]
+        parts = [(v["metadata"]["phone_number_id"] == number_id, _names(v), _rest(v, "messaging_product", "metadata", "contacts", *LISTS),
+                  *(list(v.get(k) or []) for k in LISTS)) for v in values]
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise Refused(f"the delivery is malformed ({type(exc).__name__}: {exc})") from None
-    out = Delivery()
-    for ours, names, messages, statuses, errors in parts:
+    out = Delivery(other_changes=[{"field": c.get("field"), "value": c.get("value")} for c in changes if c.get("field") != "messages"])
+    for ours, names, more, messages, statuses, errors in parts:
         if not ours:
-            out.for_other_numbers += len(messages) + len(statuses)
+            out.for_other_numbers += len(messages) + len(statuses) + bool(more)
             continue
+        out.other_changes += [{"field": "messages", "value": more}] if more else []
         out.errors += [problem(e) for e in errors]
         for raw in messages:
             _keep(out.messages, out.unread, raw, lambda m, names=names: _message(m, names))
@@ -159,4 +164,4 @@ def _rest(held: dict[str, Any], *read: str) -> dict[str, Any]:
 
 def _status(s: dict[str, Any]) -> Status:
     return Status(_id(s["id"]), _id(s["status"]), moment(int(s["timestamp"])), address(s["recipient_id"]),
-                  [problem(e) for e in s.get("errors") or []])
+                  [problem(e) for e in s.get("errors") or []], _rest(s, "id", "status", "timestamp", "recipient_id", "errors"))

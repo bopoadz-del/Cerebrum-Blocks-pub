@@ -19,9 +19,10 @@ import json
 import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from string import Formatter
 from typing import Any
 
-from .onecall import NotOneCall, one_call
+from .onecall import NotOneCall, alike, one_call, plain_name
 
 #: Above each figure the severity named beside it; below the last one there is nothing to recommend.
 _THRESHOLDS: dict[str, dict[str, Any]] = {
@@ -40,6 +41,41 @@ _ICONS = {"cost": "💰", "schedule": "📅", "quality": "✅", "safety": "⚠�
 
 class _Unusable(ValueError):
     """A row holds a value that is not what its field needs."""
+
+
+#: Every field that is read of a row. A rules file adds those of its own.
+_OF_A_ROW = ("item", "item_key", "description", "variance_pct", "delay_days", "test_result", "risk_level", "carbon_kgco2e", "carbon", "carbon_unit",
+             "cost_impact", "cost_impact_usd", "currency")
+#: How a unit of the plain field ``carbon`` may be written: it is read in kg.
+_KILOGRAMS = ("kg", "kgs", "kgco2", "kgco2e", "kgco2eq")
+
+
+def _fields_of(rules: dict[str, dict[str, Any]]) -> tuple[str, ...]:
+    """The fields that are read: the built-in ones, and those that a rule compares or prints."""
+    named = [rule["condition"]["field"] for rule in rules.values() if isinstance(rule.get("condition"), dict)]
+    for rule in rules.values():
+        try:
+            named += [re.split(r"[.\[]", name)[0] for _, name, _, _ in Formatter().parse(rule.get("template") or "") if name]
+        except ValueError:  # words with a loose brace are given as they stand, and name no field
+            continue
+    return tuple(dict.fromkeys((*_OF_A_ROW, *named)))
+
+
+def _read(row: dict, fields: tuple[str, ...] = _OF_A_ROW) -> tuple[dict, list[str]]:
+    """(the row under the names that are read, the names in it that nobody reads). A name is taken however it is written,
+    "Risk_Level" as "risk_level"; a field that is given twice and not alike is refused, for only one could count."""
+    plain = {plain_name(name): name for name in reversed(fields)}
+    out: dict[str, Any] = {}
+    unread: list[str] = []
+    for raw, value in row.items():
+        field = raw if raw in fields else plain.get(plain_name(raw), raw)
+        if value is not None and out.get(field) is not None and not alike(out[field], value):
+            raise _Unusable(f"{field} is given twice and not alike: only one can count, so give one")
+        if value is not None or field not in out:
+            out[field] = value
+        if field not in fields and value is not None:
+            unread.append(str(raw)[:60])
+    return out, unread
 
 
 def _given(item: dict, *names: str) -> tuple[str | None, Any]:
@@ -114,17 +150,25 @@ def _rule_fault(key: str, rule: Any) -> str:
         return f"has severity {rule['severity']!r}, not one of {', '.join(_ORDER)}"
     if condition.get("op", "eq") not in _OPS:
         return f"has op {condition.get('op')!r}, not one of {', '.join(_OPS)}"
+    if not isinstance(rule.get("category", "general"), str):
+        return f"has category {rule['category']!r}, which is no text"
     value = condition.get("value")
-    try:
-        if condition.get("op") == "between":
-            float(value[0]), float(value[1])
-        elif condition.get("op") in ("gt", "lt", "gte", "lte"):
-            float(value)
-        elif value is None:
-            return "has a condition without a value"
-    except (TypeError, ValueError, IndexError, KeyError):
-        return f"compares with {value!r}, which is no figure"
+    if condition.get("op") == "between":
+        if not isinstance(value, (list, tuple)) or len(value) != 2 or not all(map(_is_figure, value)):
+            return f"compares with {value!r}, which is no pair of figures"
+    elif condition.get("op") in ("gt", "lt", "gte", "lte"):
+        if not _is_figure(value):
+            return f"compares with {value!r}, which is no figure"
+    elif value is None:
+        return "has a condition without a value"
     return ""
+
+
+def _is_figure(value: Any) -> bool:
+    try:
+        return not isinstance(value, bool) and Decimal(str(value).strip()).is_finite()
+    except InvalidOperation:
+        return False
 
 
 def load_rules(path: Any) -> tuple[dict[str, dict[str, Any]], str]:
@@ -158,10 +202,15 @@ def recommend(rows: Any, rules: dict[str, dict[str, Any]] | None = None, currenc
     found: list[dict[str, Any]] = []
     not_judged: list[dict[str, Any]] = []
     judged = 0
+    fields, unread = _fields_of(rules), {}
+    in_kilograms = False
     for number, item in enumerate(rows, start=1):
         if not isinstance(item, dict):
             return {"status": "error", "error": f"Row {number} must be a record, not {type(item).__name__}"}
         try:
+            item, names = _read(item, fields)
+            unread.update(dict.fromkeys(names))
+            in_kilograms = in_kilograms or (_given(item, "carbon")[0] is not None and _given(item, "carbon_unit", "carbon_kgco2e")[0] is None)
             measured, here = _analyse_item(item, currency, rules)
             amount, coin = _money(item, currency)
             for key, rule in rules.items():
@@ -194,6 +243,10 @@ def recommend(rows: Any, rules: dict[str, dict[str, Any]] | None = None, currenc
         "action_items": first.get("action_items", []), "all_recommendations": found, "recommendation_count": len(found), "recommendations_left_out": left_out,
         "rows_judged": judged, "not_judged": not_judged, "rules_applied": sorted({r["rule_key"] for r in found}), "limits_note": LIMITS_NOTE,
     }
+    if unread:
+        out["not_used"] = sorted(unread)
+    if in_kilograms:
+        out["carbon_note"] = "A row's carbon without a unit was read as kgCO2e: give it as carbon_kgco2e."
     if steps and any(not r["action_items"] for r in found):
         out["action_items_note"] = NO_STEPS
     return out
@@ -211,6 +264,8 @@ def _money(item: dict, call_currency: Any) -> tuple[Decimal | None, str | None]:
             raise _Unusable(f"currency must be the name or code of a currency, not {named!r}")
     amount = _number(item, "cost_impact_usd")
     if amount is not None:
+        if _number(item, "cost_impact") not in (None, amount):
+            raise _Unusable("cost_impact and cost_impact_usd are given and differ: only one can count, so give one")
         if own is not None and own.strip().upper() != "USD":
             raise _Unusable(f"cost_impact_usd is in USD and the row's currency is {own}: give the amount as cost_impact")
         return amount, "USD"
@@ -230,7 +285,14 @@ def _severity(category: str, item: dict) -> tuple[bool, Any, str | None]:
             raise _Unusable(f"{field} must be one of: {', '.join(values)}; not {value!r}")
         return True, word, values[word]
     rule = _THRESHOLDS[category]
-    names = (rule["field"], "carbon") if category == "sustainability" else (rule["field"],)
+    names = (rule["field"],)
+    if category == "sustainability":
+        names = (rule["field"], "carbon")
+        kilograms, plain, unit = _number(item, "carbon_kgco2e"), _number(item, "carbon"), _given(item, "carbon_unit")[1]
+        if unit is not None and re.sub(r"[\s._\-]", "", str(unit).lower().replace("\u2082", "2")) not in _KILOGRAMS:
+            raise _Unusable(f"carbon is read in kg, and its unit is given as {str(unit)[:40]!r}: give carbon_kgco2e")
+        if kilograms is not None and plain is not None and kilograms != plain:
+            raise _Unusable("carbon_kgco2e and carbon are given and differ: only one can count, so give one")
     measure = _number(item, *names)
     if measure is None:
         return False, None, None
@@ -382,6 +444,10 @@ def _other_currency(inside: Any, beside: Any) -> str:
     for number, row in enumerate(rows if isinstance(rows, list) else [rows], start=1):
         if not isinstance(row, dict):
             continue
+        try:
+            row = _read(row)[0]
+        except _Unusable as why:
+            return f"Row {number}: {why}"
         own = "USD" if _given(row, "cost_impact_usd")[0] else row.get("currency")
         if own is not None and str(own).strip().upper() != said.strip().upper():
             return f"Row {number} gives its amount in {str(own)[:20]}, and the product says currency {said.strip()}; what the product says is not the request's to change"
