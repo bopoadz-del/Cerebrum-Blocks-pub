@@ -232,3 +232,32 @@ def test_the_block_runs_from_its_own_folder_alone(tmp_path):
     done = subprocess.run([sys.executable, "-I", "-c", code], cwd=tmp_path, capture_output=True, text=True, check=True,
                           env={**os.environ, "RECOMMENDATION_RULES_PATH": "rules.json"})
     assert done.stdout.split() == ["high", "1", "critical", "0", "error", "error"]
+
+
+@pytest.mark.parametrize("name,value,category,severity", [
+    ("Risk_Level", "critical", "safety", "critical"), ("RISK LEVEL", "High", "safety", "high"), ("Delay_Days", 45, "schedule", "critical"),
+    ("Test-Result", "fail", "quality", "critical"), ("Variance_Pct", 40, "cost", "critical"), (" carbon_kgCO2e", 20000, "sustainability", "medium"),
+])
+@pytest.mark.parametrize("in_the_sheet", ["as the rule", "as the block"])
+def test_a_rule_that_names_a_field_its_own_way_hides_no_row(tmp_path, monkeypatch, name, value, category, severity, in_the_sheet):
+    """A rule on "Risk_Level" took the row's value away from the block, and a critical risk came back as nothing to report."""
+    field = name if in_the_sheet == "as the rule" else name.strip().lower().replace(" ", "_").replace("-", "_")
+    row = {"item": "Crane", field: value}
+    for rule in ({"template": "mine {%s}" % name, "severity": "info", "condition": {"field": name, "op": "eq", "value": "other"}},
+                 {"template": "mine {%s}" % name, "severity": "info", "condition": {"field": "hours", "op": "gt", "value": 4}}):
+        _rules(monkeypatch, tmp_path, {"mine": rule})
+        out = _ask([row])
+        assert (out["status"], out["severity"], out["rows_judged"], out["rules_applied"]) == ("success", severity, 1, [f"auto_{category}_{severity}"]), out
+        assert "not_used" not in out and out["all_recommendations"][0]["category"] == category
+    # and the operator's rule meets the row beside the block's own finding, and prints it
+    _rules(monkeypatch, tmp_path, {"mine": {"template": "mine {%s}" % name, "severity": "info", "condition": {"field": name, "value": value}}})
+    out = _ask([row])
+    assert out["rules_applied"] == [f"auto_{category}_{severity}", "mine"] and out["all_recommendations"][-1]["recommendation_text"].endswith(f"mine {value}")
+
+
+def test_two_rules_that_write_one_field_two_ways_both_meet_it(tmp_path, monkeypatch):
+    _rules(monkeypatch, tmp_path, {"a": {"template": "a {Crew Size}", "condition": {"field": "Crew Size", "op": "gt", "value": 4}},
+                                   "b": {"template": "b {crew_size}", "condition": {"field": "crew_size", "op": "lt", "value": 9}}})
+    out = _ask([{"item": "x", "CREW_SIZE": 6}])
+    assert out["rules_applied"] == ["a", "b"] and sorted(r["recommendation_text"][-3:] for r in out["all_recommendations"]) == ["a 6", "b 6"]
+    assert "give one" in _ask([{"item": "x", "CREW_SIZE": 6, "Crew Size": 7}])["error"]
