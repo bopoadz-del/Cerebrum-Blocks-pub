@@ -164,10 +164,10 @@ def test_a_count_nobody_gave_is_not_nobody(monkeypatch):
 
 
 @pytest.mark.parametrize("line,days", [
-    ("Generator lead time 12.5 weeks.", 87.5), ("Generators lead time 1,200 days.", 1200), ("Generator: 22 weeks.", 154), ("Generator | 22 weeks", 154),
-    ("The generator, which takes 30 days, is on the list.", 30), ("Generator\n16 weeks\nChiller\n60 days", 112), ("CDU - 10 weeks", 70),
-    ("The generator (as listed) comes in 8 to 10 weeks.", 70), ("The generator takes 5 months.", None), ("The generator takes 30 working days.", None),
-    ("The 20-week generator lead time applies.", None),
+    ("Generator lead time 12.5 weeks.", 87.5), ("Generators lead time 1,200 days.", 1200), ("Generator: 22 weeks.", None), ("Generator | 22 weeks", None),
+    ("The generator, which takes 30 days, is on the list.", None), ("Generator\n16 weeks\nChiller\n60 days", None), ("CDU - lead time 10 weeks", 70),
+    ("The generator (as listed) has a lead time of 8 to 10 weeks.", 70), ("The generator takes 5 months.", None), ("The generator takes 30 working days.", None),
+    ("The 20-week generator lead time applies.", 140),
 ])
 def test_a_lead_time_is_read_as_it_is_written_or_said_not_to_be(line, days):
     out = run("document_engine", {"text": line})
@@ -175,7 +175,7 @@ def test_a_lead_time_is_read_as_it_is_written_or_said_not_to_be(line, days):
     bought = [a["duration"] for a in out["downstream"]["schedule_engine"]["procurement_activities"] if a["activity_name"].endswith(found["equipment"])]
     if days is None:
         assert found["source"] == "ontology_default" and bought == []
-        assert any(time in found["not_read"] for time in ("5 months", "30 working days", "20-week"))
+        assert any(time in found["not_read"] for time in ("5 months", "30 working days", "22 weeks", "30 days", "16 weeks"))
     else:
         assert (found["lead_time_days"], bought) == (days, [days]) and "source" not in found
 

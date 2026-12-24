@@ -532,7 +532,7 @@ def test_document_engine_opens_only_what_is_in_the_programs_folder(pdf, tmp_path
 
 
 def test_document_engine_weeks_are_weeks_and_nothing_is_bought_that_the_document_does_not_name():
-    found = run("document_engine", input={"text": "The generator has a lead time of 20 weeks; the chiller needs 95 days."})
+    found = run("document_engine", input={"text": "The generator has a lead time of 20 weeks; the chiller has a lead time of 95 days, the UPS arrives in 9 weeks."})
     bought = {a["activity_name"]: a["duration"] for a in found["downstream"]["schedule_engine"]["procurement_activities"]}
     assert bought == {"Procure Generator": 140, "Procure Chiller": 95}
 

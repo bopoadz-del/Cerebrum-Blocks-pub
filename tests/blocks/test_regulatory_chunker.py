@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 import os
 
+import pytest
+
 os.environ.setdefault("ENV", "test")
 
 from app.blocks.regulatory_chunker import RegulatoryChunkerBlock, chunk_free_text, chunk_regulatory_by_section
@@ -97,3 +99,26 @@ def test_still_chunks_real_regulatory_text():
     out = _run(blk.process({"action": "chunk_regulatory", "text": text, "doc": "g1"}))
     assert out["status"] == "ok"
     assert out["result"]["count"] >= 1
+
+
+@pytest.mark.parametrize("line,label", [
+    *((f"Section {number} Heading", f"s.{number}") for number in (
+        "80", "80-IA", "80-IAB", "80-IAC", "80-IBA", "10(23FBA)", "10(23FCA)(ii)", "80CCD(1B)", "115BAB-1A", "92CA(3A)", "2000e-5(f)(1)",
+        "5.2A", "64ZZH", "3(1)(a)", "5bis", "5-bis", "2-201", "2:201", "5/6", "5,6", "7Xyz", "IV", "A", "A1", "I-A")),
+    *((f"Section 5{title}", "s.5") for title in (": Duties", ". Duties", "-Duties", "—Duties", ":Duties", ".Duties", ", duties", " (repealed)", "(Repealed)", "")),
+    ("SECTION 80-IAB ZONES", "s.80-IAB"), ("Section 80-IAB.", "s.80-IAB"),
+    ("Appendix 12B.3 Forms", "Appendix 12B.3"), ("Appendix A Forms", "Appendix A"), ("APPENDIX IV FORMS", "APPENDIX IV"),
+    ("Annex 1B Forms", "Annex 1B"), ("Annex I-A Forms", "Annex I-A"), ("Annex-1b Forms", "Annex-1b"), ("Annex 80-IAB: Forms", "Annex 80-IAB"),
+])
+def test_a_label_is_the_whole_number_that_is_written(line, label):
+    text = f"Section 7 Start\nZero.\n{line}\nBody of it.\nSection 900 Last\nEnd."
+    assert [c.section for c in chunk_regulatory_by_section(text, doc="act")][1] == f"act {label}"
+
+
+def test_a_bare_number_is_whole_too_and_a_section_spoken_of_is_no_heading():
+    text = "80. Losses\nOne.\n80-IAB. Zones\nTwo.\n10(23FBA). Funds\nThree."
+    assert [c.section for c in chunk_regulatory_by_section(text, doc="act")] == ["act s.80", "act s.80-IAB", "act s.10(23FBA)"]
+    for spoken in ("Section 133 of the Ordinance applies to him.", "Section 4 above holds.", "Appendix A shall be filed.", "Section A new rule"):
+        text = f"Section 9 Duties\nA broker keeps files.\n{spoken}\nSection 10 Fees\nNone."
+        found = chunk_regulatory_by_section(text, doc="act")
+        assert [c.section for c in found] == ["act s.9", "act s.10"] and spoken in found[0].text

@@ -27,22 +27,23 @@ def _envelope(status, result=None, error=None, detail=None):
 CHUNK_TOKENS = 800
 CHUNK_OVERLAP_RATIO = 0.15
 
-_LETTERS = r"(?:[A-Z]{1,6}|[a-z]{1,2}|bis|ter|quater)(?![^\W\d_])"
-#: The number of a section, whole, for a citation names it: 5, 5.2, 80CCD, 5.2A, 45-IA, 2-201, 3(1)(a). What is written
-#: otherwise ("7Xyz") is taken as the word it is.
-_NUMBER = (
-    rf"(?:\d+(?:{_LETTERS})?(?:\.\d+(?:{_LETTERS})?|\.[A-Z](?![^\W_])|-\d+(?:{_LETTERS})?|-[A-Z]{{1,2}}(?![^\W_]))*"
-    r"(?:\((?:\d{1,3}[A-Z]{0,2}|[a-z]{1,2}|[ivxl]{1,5}|[A-Z]{1,2})\))*(?![^\W_])"
-    r"|\d+(?:\.\d+)*[^\W_]*)"
-)
+#: The number of a section, whole, for a citation names it: all that is written up to the next space, whatever its shape
+#: (5.2A, 80CCD, 80-IAB, 10(23FBA), 2-201, 3(1)(a), 7Xyz). Only a title written against it ("5-Duties", "5:Fees") and
+#: the dots that lead to a page number are not part of it; the full stop, comma or colon at its end is taken off after.
+_REST = r"(?:(?![-(.–—:][A-Z][a-z]{2}|[–—:][a-z]|\.{2}|…)\S)*"
+_NUMBER = rf"\d{_REST}"
+#: A number that is a letter or a Roman one: A, IV, A1, I-A, A(2). A longer word is a word.
+_LETTERS = r"(?:[-.]?\d(?:(?!\.{2}|…)\S)*|-[A-Z]{1,3}(?!\w)|\([0-9A-Za-z]{1,6}\))*(?![^\W_])(?=[.:,;–—-]*(?:$|[ \t]+(?![a-z])))"
 _SECTION_RE = re.compile(
     r"(?m)^(?:"
-    rf"(?:Section|SECTION)\s+({_NUMBER})"
-    rf"|(Appendix\s+{_NUMBER})"
-    rf"|(Annex(?:-[a-z0-9]+(?![^\W_])|(?:-|[ \t]+)(?:{_NUMBER}|[IVX]{{1,5}}(?![^\W_])|[A-Z]{{1,2}}(?![^\W_])))?)"
-    r"|(\d+[A-Z]{0,6}(?:-[A-Z]{1,2})?)\.\s+[A-Z]"
+    rf"(?:Section|SECTION)(?:\s+({_NUMBER}|(?<=[ \t])(?:[IVXL]{{1,7}}|[A-Z]){_LETTERS}))"
+    rf"|((?:Appendix|APPENDIX)(?:\s+{_NUMBER}|[ \t]+(?:[IVXL]{{1,7}}|[A-Z]{{1,2}}){_LETTERS}))"
+    rf"|((?:Annex|ANNEX)(?:-[a-z0-9]{_REST}|(?:-|[ \t]+)(?:{_NUMBER}|(?:[IVXL]{{1,7}}|[A-Z]{{1,2}}){_LETTERS}))?(?!\w))"
+    r"|(\d+[A-Z]*(?:-[A-Z]+\d*)*(?:\([0-9A-Za-z]{1,6}\))*)\.\s+[A-Z]"
     r")"
 )
+#: "Section 133 of the Ordinance", "Section 4 above" at a line's start speak of a section; none begins there.
+_SPOKEN_OF_RE = re.compile(r"[ \t]+(?:of|above|below|hereof|thereof|applies|apply)\b")
 #: After "Section 5": the line ends or a title begins. "Section 133 of the Ordinance" at a line's start is a sentence.
 _TITLE_RE = re.compile(r"[ \t.:\u2013\u2014-]*(?:[^\sa-z]|$)", re.MULTILINE)
 #: A line of a table of contents: dots that lead to a page number.
@@ -102,6 +103,8 @@ def _headings(text: str) -> List[re.Match]:
     numbers its lists as "1.", "2.": there such a line belongs to the section it stands in."""
     parts: List[List[re.Match]] = [[]]
     for match in _SECTION_RE.finditer(text):
+        if not match.group(4) and _SPOKEN_OF_RE.match(text, match.end()):
+            continue
         if match.group(2) or match.group(3):
             parts.append([])
         parts[-1].append(match)
@@ -112,14 +115,22 @@ def _headings(text: str) -> List[re.Match]:
     return out
 
 
+def _whole(label: str) -> str:
+    """The label without the punctuation that ends it, and without a bracket that was opened before it."""
+    label = label.strip()
+    while label and (label[-1] in ".,;:–—-([*" or (label[-1] == ")" and label.count(")") > label.count("("))):
+        label = label[:-1]
+    return label
+
+
 def _label_for_match(doc: str, match: re.Match, *, appendix_prefix: Optional[str]):
     if match.group(2):
-        prefix = f"{doc} {match.group(2).strip()}"
+        prefix = f"{doc} {_whole(match.group(2))}"
         return prefix, prefix
     if match.group(3):
-        prefix = f"{doc} {match.group(3).strip()}"
+        prefix = f"{doc} {_whole(match.group(3))}"
         return prefix, prefix
-    num = match.group(1) or match.group(4)
+    num = _whole(match.group(1) or match.group(4))
     if appendix_prefix:
         return f"{appendix_prefix} s.{num}", appendix_prefix
     return f"{doc} s.{num}", appendix_prefix
@@ -149,7 +160,7 @@ def chunk_regulatory_by_section(text: str, *, doc: str, skipped: Optional[List[d
             if skipped is not None:
                 skipped.append({"text": body, "why": "a line of the table of contents"})
             continue
-        num = match.group(1) or match.group(4)
+        num = _whole(match.group(1) or match.group(4) or "")
         if num == "1" and _looks_like_main_guideline_intro(body):
             appendix_prefix = None
         section_label, appendix_prefix = _label_for_match(doc, match, appendix_prefix=appendix_prefix)

@@ -17,6 +17,7 @@ class StructuredDocument:
     constraints: List[Dict[str, Any]] = field(default_factory=list)
     schedule_targets: List[Dict[str, Any]] = field(default_factory=list)
     equipment_specs: List[Dict[str, Any]] = field(default_factory=list)
+    lead_times_not_placed: List[str] = field(default_factory=list)
     wbs_mapping: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)
     risks: List[Dict[str, Any]] = field(default_factory=list)
     downstream: Dict[str, Any] = field(default_factory=dict)
@@ -53,6 +54,7 @@ class DocumentMapper:
         doc.constraints = getattr(reasoned, "constraints", [])
         doc.schedule_targets = getattr(reasoned, "schedule_targets", [])
         doc.equipment_specs = getattr(reasoned, "equipment_specs", [])
+        doc.lead_times_not_placed = getattr(reasoned, "lead_times_not_placed", [])
         doc.wbs_mapping = getattr(reasoned, "wbs_mapping", {})
         doc.risks = getattr(reasoned, "risks", [])
 

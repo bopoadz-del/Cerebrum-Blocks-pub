@@ -34,9 +34,12 @@ class DocumentEngineBlock(UniversalBlock):
     description = ("Reads PDF, DOCX and XLSX and gives the text, tables, requirements, constraints and dates in them; a cell comes with the "
                    "currency or unit of its format. It says what is missing (a damaged file, a page that is a picture, a formula without "
                    "a result) and refuses a file that is none. A path that only the request says is opened only in the product's folder (documents_dir in the config, "
-                   "DOCUMENTS_DIR, or DATA_DIR); with documents_dir or DOCUMENTS_DIR no other file is opened at all. The lead time of equipment the "
-                   "document gives none for is a built-in one and marked ontology_default; it goes into no schedule, and where the document names "
-                   "the equipment, not_read says so with the times on its line (a month or a working day is not converted)")
+                   "DOCUMENTS_DIR, or DATA_DIR); with documents_dir or DOCUMENTS_DIR no other file is opened at all. The lead time of equipment is read "
+                   "only where the document calls it one: with the words lead time in the sentence that names the equipment, or in the column of that "
+                   "name; no other time is taken for one (22 weeks beside a name, a delivery, a warranty). A lead time that could be given to no "
+                   "equipment stands in lead_times_not_placed. Equipment without one gets a built-in one, marked ontology_default; it goes into no "
+                   "schedule, and where the document names the equipment, not_read says so with the times on its line (a month or a working day is "
+                   "not converted)")
     layer = 3
     tags = ["domain", "construction", "documents", "reasoning", "scheduling"]
     requires = ["pdf", "ocr"]
@@ -63,6 +66,7 @@ class DocumentEngineBlock(UniversalBlock):
                 {"name": "constraints", "type": "list", "label": "Constraints"},
                 {"name": "schedule_targets", "type": "list", "label": "Schedule Targets"},
                 {"name": "equipment_specs", "type": "list", "label": "Equipment Specs"},
+                {"name": "lead_times_not_placed", "type": "list", "label": "Lead Times Not Placed"},
                 {"name": "risks", "type": "list", "label": "Risks"},
                 {"name": "downstream", "type": "object", "label": "Downstream Feed"},
             ],
@@ -285,8 +289,8 @@ class DocumentEngineBlock(UniversalBlock):
 
                 if pdf_text is not None:
                     try:
-                        from app.blocks.document_engine.parsers.pdf_parser import PDFDocument
-                        doc = PDFDocument(source=pdf_path, text=pdf_text, warnings=missing)
+                        from app.blocks.document_engine.parsers.pdf_parser import PDFDocument, tables_of_lead_times
+                        doc = PDFDocument(source=pdf_path, text=pdf_text, warnings=missing, lead_time_tables=tables_of_lead_times(pdf_path))
                         documents.append(doc)
                     except ImportError as e:
                         parse_errors.append(f"PDFDocument class import failed: {e}")

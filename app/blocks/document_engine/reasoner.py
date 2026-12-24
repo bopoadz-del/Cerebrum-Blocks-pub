@@ -3,31 +3,7 @@ import re
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
 
-
-#: A time as a document writes it: "22 weeks", "20-week", "1,200 days", "12.5 weeks", "8 to 10 weeks", "30 working days".
-_NUMBER = r"(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:[.,]\d+)?"
-_TIME = re.compile(
-    rf"(?<![\w.,])(?:{_NUMBER}\s*(?:to|or|-|–|—)\s*)?(?P<number>{_NUMBER})[\s-]*"
-    r"(?P<unit>(?:(?:calendar|working|business)\s+)?(?:days?|weeks?|wks?|months?|years?))\b",
-    re.IGNORECASE,
-)
-#: Calendar days in one. A month and a working day are no fixed number of them: such a time is named, not converted.
-_DAYS = {"day": 1, "calendar day": 1, "week": 7, "wk": 7, "calendar week": 7}
-
-
-def _days(time: re.Match) -> Optional[float]:
-    """The calendar days of a time, or None where its unit is no fixed number of them."""
-    per = _DAYS.get(" ".join(time.group("unit").lower().split()).removesuffix("s"))
-    if per is None:
-        return None
-    number = re.sub(r",(?=\d{3}(?!\d))", "", time.group("number")).replace(",", ".")
-    days = round(float(number) * per, 6)
-    return int(days) if days == int(days) else days
-
-
-def _end_of_line(text: str, start: int) -> int:
-    end = text.find("\n", start)
-    return len(text) if end < 0 else end
+from app.blocks.document_engine.lead_times import TIME, LeadTimeReader
 
 
 @dataclass
@@ -37,6 +13,7 @@ class ReasonedOutput:
     constraints: List[Dict[str, Any]] = field(default_factory=list)
     schedule_targets: List[Dict[str, Any]] = field(default_factory=list)
     equipment_specs: List[Dict[str, Any]] = field(default_factory=list)
+    lead_times_not_placed: List[str] = field(default_factory=list)
     diagrams: List[Dict[str, Any]] = field(default_factory=list)
     wbs_mapping: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)
     risks: List[Dict[str, Any]] = field(default_factory=list)
@@ -71,6 +48,10 @@ class DocumentReasoner:
             if hasattr(doc, "glossary"):
                 output.glossary.update(doc.glossary)
 
+        # A PDF's text already holds what is in its tables, without the columns: those serve the lead times alone.
+        texts = [doc.text for doc in documents if getattr(doc, "text", None)]
+        ruled = [table for doc in documents for table in getattr(doc, "lead_time_tables", None) or []]
+
         # Merge table text into corpus for richer extraction
         for table in all_tables:
             for row in table:
@@ -80,7 +61,7 @@ class DocumentReasoner:
         output.requirements = self._extract_requirements(all_text)
         output.constraints = self._extract_constraints(all_text)
         output.schedule_targets = self._extract_schedule_targets(all_text)
-        output.equipment_specs = self._extract_equipment_specs(all_text)
+        output.equipment_specs, output.lead_times_not_placed = self._extract_equipment_specs(texts, [*all_tables, *ruled])
         output.diagrams = self._interpret_diagrams(all_figures, all_text)
         output.wbs_mapping = self._map_wbs(all_text, output.requirements, output.constraints)
         output.risks = self._identify_risks(all_text, output.constraints, output.schedule_targets)
@@ -177,40 +158,34 @@ class DocumentReasoner:
     # ------------------------------------------------------------------
     # Pipeline 5: Equipment Specs
     # ------------------------------------------------------------------
-    def _extract_equipment_specs(self, text: str) -> List[Dict[str, Any]]:
-        """The lead time of each piece of equipment: the first time given after its name on the line (or on the next
-        one, where the name ends its line, as a table's cells do in a PDF), before the next one is named. What the document names without a time that can be read in days is said to be so."""
+    def _extract_equipment_specs(self, texts: List[str], tables: List[List[List[str]]]):
+        """The lead time of each piece of equipment, where the document itself calls it one (see lead_times.py), and the
+        sentences and rows whose lead time could be given to none. What the document names without one is said to be so."""
         specs: List[Dict[str, Any]] = []
-        unread: Dict[str, List[str]] = {}
         known = {term.lower(): term for term, meta in self.ontology.items() if meta.get("type") == "equipment"}
         if not known:
-            return specs
-        name = re.compile(rf"\b(?P<equipment>{'|'.join(re.escape(term) for term in known)})\w*", re.IGNORECASE)
-        times = list(_TIME.finditer(text))
-        named = list(name.finditer(text))
-        for match, after in zip(named, [*named[1:], None]):
-            equipment = match.group("equipment").lower()
-            begin = text.rfind("\n", 0, match.start()) + 1
-            end = _end_of_line(text, match.end())
-            if not text[match.end():end].strip(" \t|:;-"):
-                end = _end_of_line(text, end + 1)
-            until = min(end, after.start()) if after else end
-            time = next((t for t in times if match.end() <= t.start() and t.end() <= until), None)
-            days = _days(time) if time else None
-            if days is None:
-                unread.setdefault(equipment, []).extend(t.group(0) for t in times if begin <= t.start() and t.end() <= end)
-                continue
+            return specs, []
+        reader = LeadTimeReader(known)
+        found = reader.read(texts, tables)
+        for equipment, days, as_written, context in found.read:
             if any(s["equipment"].lower() == equipment and s["lead_time_days"] == days for s in specs):
                 continue  # a row of a table comes twice, in the text and as a table: it is bought once
             specs.append({
                 "equipment": equipment.capitalize(),
                 "lead_time_days": days,
-                "as_written": time.group(0),
-                "context": text[max(0, match.start() - 50) : time.end() + 50].strip(),
+                "as_written": as_written,
+                "context": context[:300],
             })
 
         # Equipment without a lead time of its own in the document: the built-in one, marked.
         found_names = {s["equipment"].lower() for s in specs}
+        lines = [line for text in texts for line in text.split("\n")]
+        lines += [" | ".join(str(c) for c in row if c) for table in tables for row in table]
+        near: Dict[str, List[str]] = {}
+        for number, line in enumerate(lines):
+            for match in reader.known.finditer(line):
+                after = lines[number + 1:number + 2] if not line[match.end():].strip(" \t|:;-") else []
+                near.setdefault(match.group("equipment").lower(), []).extend(t.group(0) for part in (line, *after) for t in TIME.finditer(part))
         for term, original in known.items():
             if term in found_names:
                 continue
@@ -219,12 +194,12 @@ class DocumentReasoner:
                 "lead_time_days": self.ontology[original].get("lead_time", 0),
                 "source": "ontology_default",
             }
-            if term in unread:
-                near = ", ".join(dict.fromkeys(unread[term]))
+            if term in near:
+                times = ", ".join(dict.fromkeys(near[term]))
                 spec["not_read"] = ("the document names it, and no lead time in days or weeks was read for it"
-                                    + (f"; on its line stands: {near}" if near else ""))
+                                    + (f"; on its line stands: {times}" if times else ""))
             specs.append(spec)
-        return specs
+        return specs, found.not_placed
 
     # ------------------------------------------------------------------
     # Pipeline 6: Diagram Interpretation
