@@ -386,15 +386,38 @@ _PROVIDERS: Dict[str, Callable[[], SheetAdapter]] = {
 #:
 #: With both given, both must hold. Anything else, a refusal, a status in words
 #: or a part of the cells, is answered "the provider did not confirm the write".
-#: ``error`` or ``errors`` with something in it takes a confirmation back. Other
+#: ``error`` or ``errors`` with something in it takes a confirmation back, and so
+#: does a ``status`` that is no word for done, a ``success`` or ``complete`` that
+#: is not true, or something in ``failed``, ``skipped`` or ``partial``. Other
 #: fields go to the caller as ``provider_response``. Absent a transport, commit
 #: fails closed.
 Transport = Callable[[str, Dict[str, Any]], Dict[str, Any]]
 
 
+#: Words and numbers of a status that go with a write that was done.
+_DONE = frozenset({"ok", "success", "succeeded", "successful", "done", "complete", "completed", "written", "updated", "saved"})
+
+
+def _speaks_against(response: Dict[str, Any]) -> bool:
+    """Whether another field of the answer says that not all of it was written."""
+    if any(response.get(name) for name in ("error", "errors", "failed", "failures", "skipped", "partial")):
+        return True
+    if any(name in response and response[name] is not True for name in ("success", "succeeded", "complete", "completed")):
+        return True
+    for name in ("status", "state", "status_code"):
+        said = response.get(name)
+        if isinstance(said, str) and said.strip().isdigit():
+            said = int(said)
+        if said is None or said is True or isinstance(said, str) and said.strip().lower() in _DONE:
+            continue
+        if isinstance(said, bool) or not isinstance(said, int) or not 200 <= said < 300 or said in (202, 207):  # taken but not done; done in part
+            return True
+    return False
+
+
 def _confirmed(response: Any, cells: int) -> bool:
     """Whether the transport's answer says that all the cells were written (see :data:`Transport`)."""
-    if not isinstance(response, dict) or response.get("error") or response.get("errors"):
+    if not isinstance(response, dict) or _speaks_against(response):
         return False
     said = []
     if "ok" in response:

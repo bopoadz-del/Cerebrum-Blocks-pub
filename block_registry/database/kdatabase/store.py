@@ -341,6 +341,8 @@ class Database:
         ``[{"currency": "EUR", "total": Decimal("30.10"), "rows": 2, "without": 0}]``; ``without`` counts empty values.
         """
         found = self._table(table)
+        if per is None or per == "":
+            raise Refused("per is needed: the column that holds the currency or the unit, so that nothing of two units is added together")
         figure, unit = self._column(found, column), self._column(found, per)
         if kind_of(figure) not in ("decimal", "integer"):
             raise Refused(f"column {column!r} is {kind_of(figure)}: only a decimal or an integer can be added up")

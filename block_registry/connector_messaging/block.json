@@ -115,7 +115,7 @@
   ],
   "outputs": [
     {
-      "description": "Structured inbound turn: message_id, sender, timestamp, body, attachments[]",
+      "description": "Structured inbound turn: message_id, sender, timestamp, body, attachments[]; place and choice when a place was sent or a button pressed, and not_read, the names of the provider's other fields",
       "name": "turn",
       "type": "object"
     },

@@ -617,3 +617,10 @@ async def test_the_stores_block_never_says_success_on_nothing(given, tmp_path):
     await store.process({"action": "create_table", "table": "invoices", "schema": INVOICES})
     answer = await store.execute(given)
     assert answer["status"] == "error" and answer["result"]["error"] and "object has no attribute" not in answer["result"]["error"]
+
+
+@pytest.mark.parametrize("more", [{}, {"per": ""}, {"per": None}])
+def test_a_total_without_per_says_that_per_is_missing(block, db, more):
+    """It said "the column needs a name", and a column was given."""
+    said = refusal(block, block.act, db, "total", {"table": "invoices", "column": "amount", **more})
+    assert "per is needed" in said and "currency or the unit" in said
