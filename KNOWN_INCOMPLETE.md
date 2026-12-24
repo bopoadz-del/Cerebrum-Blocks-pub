@@ -29,3 +29,19 @@ provider is the real default. The main app runtime does handler security via
 - block_store/kits/insurance/parked :: three uncited data files (`commission_formulas.json`, `hierarchy_model.json`, `sample_bordereaux.json`) ran through `scripts/intake_formulas.py --kind contributor_unverified`. They were bundle-only orphans with no checkable source; inventing an HKIA/regulator cite would have been worse than the blank. Parked outside declared `data`, so no engine loads them. Re-run intake with a checkable `--kind` to ship. `publish_kit.py --refresh` cannot republish them: they are not declared artifacts.
 
 - app/blocks/agency_commission_engine.py :: EMBEDDED_FORMULAS  — the same uncited rate table as the parked JSON. After parking, this is the copy the engine loads (formula_source=`embedded`). It is not a sourced table and is not a regulator cite. Verify through intake and point `formula_path` at a checkable file before treating these rates as declared data.
+
+## construction_v2: unfinished in the Shovel itself, copied as they stand (they give an empty list)
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _extract_material_deliveries  — the daily site report, which is not offered.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _identify_qualification_gaps  — tender_bid_analysis; its answer names it under analysis_gaps.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _identify_bid_clarifications  — tender_bid_analysis; its answer names it under analysis_gaps.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _identify_consolidation  — procurement_optimizer: its list stays empty.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _suggest_bundling  — procurement_optimizer: its list stays empty.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _identify_procurement_risks  — procurement_optimizer: its list stays empty.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _map_system_dependencies  — om_manual_generator: its list stays empty.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _generate_daily_tasks  — om_manual_generator; its answer names it under data_gaps.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _generate_weekly_tasks  — om_manual_generator; its answer names it under data_gaps.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _generate_quarterly_tasks  — om_manual_generator; its answer names it under data_gaps.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _create_maintenance_matrix  — om_manual_generator; its answer names it under data_gaps.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _generate_troubleshooting_guide  — om_manual_generator; its answer names it under data_gaps.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _generate_spare_parts_list  — om_manual_generator; its answer names it under data_gaps.
+- block_registry/construction_v2/shovel/app/containers/construction/__init__.py :: _extract_training_needs  — om_manual_generator; its answer names it under data_gaps.

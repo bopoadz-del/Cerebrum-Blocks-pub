@@ -1,0 +1,5133 @@
+{
+ "a claim": {
+  "action": "claim_generated",
+  "cause_and_effect": [
+   {
+    "cause": "Employer Risk Event",
+    "compensable": true,
+    "concurrent": false,
+    "effect": "Delay of 8 days to critical path",
+    "event": "Late access",
+    "mitigation_attempted": "None possible"
+   }
+  ],
+  "claim_narrative": {
+   "executive_summary": "EXTENSION OF TIME CLAIM\n\n    The Contractor has encountered delays totaling 8 calendar days due to circumstances beyond our control and for which the Contract provides entitlement to Extension of Time and associated costs.\n\n    Key Events:\n    1. Late access (8 days)\n",
+   "full_narrative": "BACKGROUND\n    The Contractor has been progressing the Works in accordance with the Approved Programme when the following delay events occurred:\n\n    Event 1: Late access on 2027-03-01\n\n    CONTRACTUAL ENTITLEMENT\n    Under Clause [XX] of the Conditions of Contract, the Contractor is entitled to an Extension of Time for delays caused by [compensable delay events].\n\n    CAUSATION ANALYSIS\n    The delays affected the critical path as demonstrated in the attached delay analysis.\n\n    DELAY QUANTIFICATION\n    Total Extension of Time Sought: 8 days\n    ",
+   "word_count": 76
+  },
+  "claim_type": "eot",
+  "delay_summary": {
+   "concurrent_delays": [],
+   "critical_path_impact": false,
+   "delay_events_count": 1,
+   "total_delay_days": 8
+  },
+  "entitlement_analysis": {},
+  "quantum_calculation": {
+   "breakdown": {
+    "insurances_bonds": 900.0,
+    "overheads_profit": 1350.0,
+    "plant_standing": 2250.0,
+    "site_accommodation": 1800.0,
+    "site_staff": 2700.0
+   },
+   "breakdown_percentages": {
+    "insurances_bonds": 0.1,
+    "overheads_profit": 0.15,
+    "plant_standing": 0.25,
+    "site_accommodation": 0.2,
+    "site_staff": 0.3
+   },
+   "calculation_mode": "event_sum",
+   "daily_preliminaries_rate": 1125.0,
+   "events_used": 1,
+   "prolongation_period_days": 8,
+   "total_claim": 9000.0
+  },
+  "risk_assessment": {
+   "claim_strength": "moderate",
+   "counter_arguments": [
+    "Mitigation efforts were reasonable"
+   ],
+   "potential_settlement_range": "6300.0 - 9000.0",
+   "recommended_strategy": "formal_claim"
+  },
+  "status": "success",
+  "submission_package": {
+   "covering_letter": "EXTENSION OF TIME CLAIM\n\n    The Contractor has encountered delays totaling 8 calendar days due to circumstances beyond our control and for which the Contract provides entitlement to Extension of Time and associated costs.\n\n    Key Events:\n    1. Late access (8 days)\n",
+   "delay_analysis": {
+    "total_delay_days": 8
+   },
+   "detailed_narrative": "BACKGROUND\n    The Contractor has been progressing the Works in accordance with the Approved Programme when the following delay events occurred:\n\n    Event 1: Late access on 2027-03-01\n\n    CONTRACTUAL ENTITLEMENT\n    Under Clause [XX] of the Conditions of Contract, the Contractor is entitled to an Extension of Time for delays caused by [compensable delay events].\n\n    CAUSATION ANALYSIS\n    The delays affected the critical path as demonstrated in the attached delay analysis.\n\n    DELAY QUANTIFICATION\n    Total Extension of Time Sought: 8 days\n    ",
+   "evidence_bundle": [
+    {
+     "event": "Late access",
+     "evidence": []
+    }
+   ],
+   "quantum_appendix": {
+    "breakdown": {
+     "insurances_bonds": 900.0,
+     "overheads_profit": 1350.0,
+     "plant_standing": 2250.0,
+     "site_accommodation": 1800.0,
+     "site_staff": 2700.0
+    },
+    "breakdown_percentages": {
+     "insurances_bonds": 0.1,
+     "overheads_profit": 0.15,
+     "plant_standing": 0.25,
+     "site_accommodation": 0.2,
+     "site_staff": 0.3
+    },
+    "calculation_mode": "event_sum",
+    "daily_preliminaries_rate": 1125.0,
+    "events_used": 1,
+    "prolongation_period_days": 8,
+    "total_claim": 9000.0
+   }
+  },
+  "supporting_documents": [
+   "Delay notices",
+   "Schedule analysis",
+   "Daily reports",
+   "Photos"
+  ]
+ },
+ "a programme in words": {
+  "activities": [
+   {
+    "code": "T1",
+    "critical": true,
+    "duration_basis": "typed — operator programme dates",
+    "duration_days": 11,
+    "early_finish_date": "2027-03-16",
+    "early_finish_day": 11,
+    "early_start_date": "2027-03-01",
+    "early_start_day": 0,
+    "id": "T1",
+    "late_finish_day": 11,
+    "late_start_day": 0,
+    "name": "Site clearance",
+    "predecessors": [],
+    "resources": [],
+    "total_float_days": 0,
+    "wbs": "1.1",
+    "wbs_code": "1.1",
+    "wbs_phase": "general_scope"
+   },
+   {
+    "code": "T2",
+    "critical": true,
+    "duration_basis": "typed — operator programme dates",
+    "duration_days": 6,
+    "early_finish_date": "2027-03-24",
+    "early_finish_day": 17,
+    "early_start_date": "2027-03-16",
+    "early_start_day": 11,
+    "id": "T2",
+    "late_finish_day": 17,
+    "late_start_day": 11,
+    "name": "Slab",
+    "predecessors": [
+     "T1"
+    ],
+    "resources": [],
+    "total_float_days": 0,
+    "wbs": "2.1",
+    "wbs_code": "2.1",
+    "wbs_phase": "concrete"
+   }
+  ],
+  "actual_count": 2,
+  "assumptions": [
+   "Activities are the long-lead procurement items extracted from the source documents' schedule feed; none were invented.",
+   "Durations are the extracted lead times; FS-only predecessors, no SS/FF/SF, zero lag.",
+   "User duration override (CPM recomputed): slab = 6 working days (1 activities)."
+  ],
+  "brief": "Site clearance 1 Mar 2027 to 12 Mar 2027; Slab 15 Mar 2027 to 9 Apr 2027; use 6 days per slab",
+  "duration_overrides_applied": [
+   {
+    "activities_updated": 1,
+    "activity_ids": [
+     "T2"
+    ],
+    "days": 6,
+    "match": "slab",
+    "source": "user_message"
+   }
+  ],
+  "procurement_injected": 0,
+  "project_type": "building",
+  "scaffold": {
+   "declaration": "Activities are the programme the operator typed (named rows with start/finish dates); durations are those typed dates and the sequence/CPM are computed by the construction CPM kernel (pm_computations). No template, per-type scaffold or placeholder activities were added.",
+   "derived_from_boq": false,
+   "kernel": "pm_computations.compute_cpm",
+   "project_type": "building",
+   "project_type_inferred": true,
+   "source": "typed_programme",
+   "zone_labels": "none"
+  },
+  "schedule_incomplete": false,
+  "start_date": "2027-03-01",
+  "status": "success",
+  "summary": {
+   "critical_count": 2,
+   "critical_path_activity_ids": [
+    "T1",
+    "T2"
+   ],
+   "project_finish": "2027-03-24",
+   "total_duration_days": 17,
+   "work_weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "target_count": 200,
+  "target_milestones": [],
+  "unscheduled_activities": [],
+  "wbs_tree": {
+   "1": "General scope",
+   "1.1": "Site clearance",
+   "2": "Concrete",
+   "2.1": "Slab"
+  },
+  "working_week": {
+   "holidays": [
+    "2027-04-05"
+   ],
+   "work_weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ },
+ "a variation": {
+  "action": "variation_order_processed",
+  "approval_workflow": {
+   "estimated_approval_days": 2,
+   "level": "project_manager",
+   "required_approvers": [
+    "Project Manager"
+   ]
+  },
+  "category": "scope_addition",
+  "contract_compliance": {
+   "entitlement_clear": null,
+   "note": null,
+   "notice_requirements_met": null,
+   "pricing_methodology": null,
+   "time_bar_risk": {
+    "at_risk": null,
+    "days_elapsed": null,
+    "note": "event_date and notice_date required to assess time-bar risk"
+   },
+   "variation_clause": null
+  },
+  "cumulative_impact": {
+   "approaching_cap": false,
+   "cumulative_value": 3600.0,
+   "percent_of_contract": 0.6410718721702686,
+   "previous_vo_count": 0,
+   "previous_vo_value": 0,
+   "this_vo_value": 3600.0
+  },
+  "description": "Second access door",
+  "document_content": "Variation Order VO-D-001\nType: addition\nDescription: Second access door\nLines:\n  ADD 2 nr Steel door @ 1800 = 3600.0\nNet: 3600.0\nTotal: 3600.0",
+  "lines": [
+   {
+    "amount": 3600.0,
+    "description": "Steel door",
+    "kind": "ADD",
+    "quantity": 2,
+    "rate": 1800,
+    "unit": "nr"
+   }
+  ],
+  "net": 3600.0,
+  "pricing": {
+   "breakdown_by_resource": {},
+   "direct_costs": 3600.0,
+   "indirect_costs": null,
+   "markup_basis": "not given — stated line rates are net; preliminaries/overhead/profit not provided",
+   "overhead": null,
+   "profit": null,
+   "total_value": 3600.0
+  },
+  "recommended_action": "approve",
+  "risk_flags": [],
+  "schedule_impact": {
+   "critical_path": false,
+   "days": 2.0,
+   "justification": ""
+  },
+  "status": "success",
+  "supporting_documents": [],
+  "vo_number": "VO-D-001",
+  "vo_type": "addition"
+ },
+ "activities by week": {
+  "action": "resource_histogram_generated",
+  "by_trade_totals": {},
+  "histogram_kind": "activity_count",
+  "labor_unavailable_reason": "Histogram built from the structured schedule's activity spans; no resource loading was supplied, so the buckets are activity counts, not man-hours",
+  "note": "Histogram built from the structured schedule's activity spans; no resource loading was supplied, so the buckets are activity counts, not man-hours. Period buckets are activity counts from CPM dates, not man-hours. Re-export the programme with resource loading for a labor histogram.",
+  "peak_period": "W5",
+  "peak_total": 3,
+  "period_count": 11,
+  "period_unit": "week",
+  "periods": [
+   {
+    "activities": [
+     "Bulk excavation"
+    ],
+    "by_trade": {},
+    "index": 0,
+    "label": "W1",
+    "total": 1
+   },
+   {
+    "activities": [
+     "Bulk excavation",
+     "Rebar to slab"
+    ],
+    "by_trade": {},
+    "index": 1,
+    "label": "W2",
+    "total": 2
+   },
+   {
+    "activities": [
+     "Rebar to slab"
+    ],
+    "by_trade": {},
+    "index": 2,
+    "label": "W3",
+    "total": 1
+   },
+   {
+    "activities": [
+     "Rebar to slab",
+     "Concrete slab"
+    ],
+    "by_trade": {},
+    "index": 3,
+    "label": "W4",
+    "total": 2
+   },
+   {
+    "activities": [
+     "Concrete slab",
+     "Structural steel frame",
+     "Blockwork walls"
+    ],
+    "by_trade": {},
+    "index": 4,
+    "label": "W5",
+    "total": 3
+   },
+   {
+    "activities": [
+     "Structural steel frame",
+     "Blockwork walls"
+    ],
+    "by_trade": {},
+    "index": 5,
+    "label": "W6",
+    "total": 2
+   },
+   {
+    "activities": [
+     "Structural steel frame",
+     "Blockwork walls"
+    ],
+    "by_trade": {},
+    "index": 6,
+    "label": "W7",
+    "total": 2
+   },
+   {
+    "activities": [
+     "Blockwork walls",
+     "Electrical installation",
+     "Pump room pipework"
+    ],
+    "by_trade": {},
+    "index": 7,
+    "label": "W8",
+    "total": 3
+   },
+   {
+    "activities": [
+     "Electrical installation",
+     "Pump room pipework"
+    ],
+    "by_trade": {},
+    "index": 8,
+    "label": "W9",
+    "total": 2
+   },
+   {
+    "activities": [
+     "Electrical installation",
+     "Pump room pipework"
+    ],
+    "by_trade": {},
+    "index": 9,
+    "label": "W10",
+    "total": 2
+   },
+   {
+    "activities": [
+     "Electrical installation"
+    ],
+    "by_trade": {},
+    "index": 10,
+    "label": "W11",
+    "total": 1
+   }
+  ],
+  "source": "activity_cpm_counts",
+  "status": "success",
+  "work_weekdays": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ "built against drawn": {
+  "action": "as_built_deviation_report",
+  "critical_items": [],
+  "deviation_summary": {
+   "conformance_percent": 0.0,
+   "critical": 0,
+   "major": 0,
+   "measurements_compared": 1,
+   "minor": 1,
+   "total_deviations": 1
+  },
+  "deviations": [
+   {
+    "action_required": "Review and document",
+    "as_built_value": "312 mm",
+    "design_value": "300 mm",
+    "deviation": 12.0,
+    "deviation_mm": 12.0,
+    "element": "slab thickness",
+    "severity": "minor"
+   }
+  ],
+  "element_type": "general",
+  "recommendations": [
+   "1 measurement(s) are beyond the 10 mm tolerance, graded minor: record each and decide acceptance or rectification"
+  ],
+  "sign_off_status": "CONDITIONAL",
+  "status": "success",
+  "tolerance_basis": "given",
+  "tolerance_mm": 10.0
+ },
+ "call for offers": {
+  "action": "rfp_draft",
+  "evaluation_method": "Technical compliance with the scope, programme, HSE, then commercial. Award recommendation follows the tender analysis procedure.",
+  "execution_mode": "drafted",
+  "invitation": "INVITATION TO TENDER\n\nYou are invited to submit a proposal for the works described in the scope below. This invitation is a draft from the operator brief; it is not an issued tender until the Engineer / Employer confirms issue.",
+  "issued": false,
+  "key_dates_note": "Key dates are to be confirmed against the approved programme. No dates are invented.",
+  "note": "Draft RFP from the operator-supplied scope — not an issued invitation. Write the invitation, scope, prequalification, evaluation method, and key-date note in full paragraphs.",
+  "prequalification": [
+   "Relevant experience in works of this type and scale",
+   "Method statement and inspection-and-test plan for the works",
+   "Health, safety and environment record and resources"
+  ],
+  "procedure_context": {
+   "delegate_action": "rfp_draft",
+   "execution_mode": "delegated",
+   "orchestrator_action": "rfp_management",
+   "procedure_id": "request_for_proposals",
+   "procedure_title": "Tendering - Request for Proposals"
+  },
+  "procedure_id": "request_for_proposals",
+  "references": [],
+  "rfp_number": "DRAFT-RFP",
+  "scope_of_works": "Design and supply of the switchgear of the depot Design and supply of the switchgear of the depot",
+  "status": "success",
+  "title": "RFP — Design and supply of the switchgear of the depot Design and supply of the switch"
+ },
+ "carbon": {
+  "action": "carbon_report",
+  "breakdown": [
+   {
+    "factor_kg_co2_per_unit": 250.0,
+    "material": "concrete_m3",
+    "normalised_as": "concrete_m3",
+    "quantity": 300.0,
+    "total_kg_co2": 75000.0
+   },
+   {
+    "factor_kg_co2_per_unit": 1.9,
+    "material": "rebar_t",
+    "normalised_as": "rebar_kg",
+    "quantity": 38000.0,
+    "total_kg_co2": 72200.0
+   },
+   {
+    "factor_kg_co2_per_unit": 2.3,
+    "material": "steel_t",
+    "normalised_as": "steel_kg",
+    "quantity": 85000.0,
+    "total_kg_co2": 195500.0
+   }
+  ],
+  "factor_source": "Indicative cradle-to-gate embodied-carbon rules of thumb (ICE database / RICS Whole Life Carbon ranges); confirm against project EPDs.",
+  "partial": false,
+  "recommendations": [
+   "Consider low-carbon concrete mixes",
+   "Optimize steel tonnage through efficient design",
+   "Specify recycled content where possible"
+  ],
+  "status": "success",
+  "total_embodied_carbon_kg": 342700.0,
+  "total_tonnes_co2": 342.7,
+  "unknown_materials": []
+ },
+ "cash": {
+  "action": "cash_flow_forecast",
+  "chart_data": {
+   "_ev_ac_note": "Earned Value and Actual Cost require measured progress and incurred-cost data; they are nulled here so the chart does not silently display fabricated curves.",
+   "actual_cost": [
+    null,
+    null,
+    null
+   ],
+   "earned_value": [
+    null,
+    null,
+    null
+   ],
+   "labels": [
+    "Month 1",
+    "Month 2",
+    "Month 3"
+   ],
+   "planned_value": [
+    168467.85,
+    393091.65,
+    533481.53
+   ]
+  },
+  "funding_requirements": {
+   "mobilization_costs": 28077.98,
+   "working_capital_peak": 67387.14
+  },
+  "project_parameters": {
+   "contract_value": 561559.5,
+   "duration_months": 3,
+   "payment_terms": {
+    "advance_payment": 0.1,
+    "mobilization_duration": 2,
+    "payment_delay_days": 30,
+    "retention": 0.05
+   },
+   "payment_terms_basis": {
+    "advance_payment": "caller",
+    "mobilization_duration": "held_default",
+    "payment_delay_days": "held_default",
+    "retention": "caller"
+   },
+   "payment_terms_source": "Held standard-commercial payment terms (advance 10%, retention 10%, net-30, 2-month mobilisation) — changeable: pass payment_terms to override.",
+   "start_date": "2027-03-01"
+  },
+  "risk_adjusted_scenarios": {
+   "delayed_start": [
+    {
+     "month": 1,
+     "value": 0
+    },
+    {
+     "month": 1,
+     "value": 168467.85
+    },
+    {
+     "month": 2,
+     "value": 224623.8
+    }
+   ],
+   "optimistic": [
+    {
+     "month": 1,
+     "value": 185314.635
+    },
+    {
+     "month": 2,
+     "value": 247086.18
+    },
+    {
+     "month": 3,
+     "value": 154428.86800000002
+    }
+   ],
+   "pessimistic": [
+    {
+     "month": 1,
+     "value": 143197.67250000002
+    },
+    {
+     "month": 2,
+     "value": 190930.22999999998
+    },
+    {
+     "month": 3,
+     "value": 119331.398
+    }
+   ]
+  },
+  "s_curve_data": [
+   {
+    "advance_recovered_to_date": 28077.98,
+    "advance_recovery": 28077.98,
+    "cumulative_cash": 188122.43,
+    "cumulative_value": 168467.85,
+    "month": 1,
+    "monthly_value": 168467.85,
+    "net_cash_in": 188122.43,
+    "period": "2027-03",
+    "planned_progress_percent": 30.0,
+    "retention_deduction": 8423.39,
+    "retention_held_to_date": 8423.39,
+    "retention_release": 0.0
+   },
+   {
+    "advance_recovered_to_date": 56155.95,
+    "advance_recovery": 28077.98,
+    "cumulative_cash": 373437.06,
+    "cumulative_value": 393091.65,
+    "month": 2,
+    "monthly_value": 224623.8,
+    "net_cash_in": 185314.63,
+    "period": "2027-04",
+    "planned_progress_percent": 70.0,
+    "retention_deduction": 11231.19,
+    "retention_held_to_date": 19654.58,
+    "retention_release": 0.0
+   },
+   {
+    "advance_recovered_to_date": 56155.95,
+    "advance_recovery": 0.0,
+    "cumulative_cash": 533481.52,
+    "cumulative_value": 533481.53,
+    "month": 3,
+    "monthly_value": 140389.88,
+    "net_cash_in": 160044.46,
+    "period": "2027-05",
+    "planned_progress_percent": 95.0,
+    "retention_deduction": 7019.49,
+    "retention_held_to_date": 26674.08,
+    "retention_release": 26674.08
+   }
+  ],
+  "status": "success",
+  "summary_metrics": {
+   "advance_recovered_total": 56155.95,
+   "average_monthly_billing": 177827.18,
+   "cash_flow_peak_month": 2,
+   "final_retention_balance": 0.0,
+   "peak_month": 2,
+   "peak_monthly_billing": 224623.8,
+   "retention_released_total": 26674.08,
+   "total_planned_revenue": 533481.53
+  }
+ },
+ "certificate": {
+  "action": "payment_certificate",
+  "certificate": {
+   "contractor": "Bidder B",
+   "period": "Month 3"
+  },
+  "certificate_summary": "IPC – Month 3: 40.0% complete. Gross: 224,623.80. Net due: 56,155.95. Assumed, not given: advance recovery 20%.",
+  "deductions": {
+   "advance_recovery": 44924.76,
+   "previous_payments": 112311.9,
+   "retention_held": 11231.19,
+   "retention_percent": 5.0,
+   "total_deductions": 168467.85
+  },
+  "defaults_used": [
+   {
+    "label": "advance recovery",
+    "parameter": "advance_recovery_percent",
+    "unit": "%",
+    "value": 20.0
+   }
+  ],
+  "payment": {
+   "cumulative_certified": 168467.85,
+   "net_due_this_period": 56155.95,
+   "remaining_contract_balance": 393091.65
+  },
+  "status": "success",
+  "valuation": {
+   "contract_value": 561559.5,
+   "gross_valuation": 224623.8,
+   "materials_on_site": null,
+   "measured_works": null,
+   "work_completed_percent": 40.0
+  }
+ },
+ "concrete of the slab": {
+  "calculation": "concrete_volume",
+  "certified": false,
+  "method": "Concrete volume for a rectangular slab/element, a cylinder (column/pile), or a trapezoidal section (channel/footing), plus a waste allowance.",
+  "note": "Deterministic engineering calculation. Any cost figure uses only the rates given; a rate that was not given is asked for or reported missing, never assumed.",
+  "provenance": "kernel",
+  "result": {
+   "defaults_used": [
+    {
+     "label": "shape",
+     "parameter": "shape",
+     "value": "rectangular"
+    },
+    {
+     "label": "number of elements",
+     "parameter": "quantity",
+     "value": 1
+    }
+   ],
+   "net_volume_m3": 300.0,
+   "note": "Net = 40*25*0.3 = 300.000 m3; no waste percent was given and none is assumed, so no volume with waste is given.",
+   "quantity": 1.0,
+   "shape": "rectangular",
+   "standard": "geometry",
+   "value": 300.0,
+   "volume_m3": 300.0,
+   "waste_not_given": "waste_percent not given: give it (5 for 5 percent) for the volume with waste"
+  },
+  "standard": "geometry",
+  "status": "success"
+ },
+ "earned value": {
+  "action": "evm_calculate",
+  "evm": {
+   "AC": 238101.23,
+   "ACWP": 238101.23,
+   "BAC": 561559.5,
+   "BCWP": 224623.8,
+   "BCWS": 393091.65,
+   "CPI": 0.943,
+   "CV": -13477.43,
+   "EAC": 595253.08,
+   "ETC": 357151.85,
+   "EV": 224623.8,
+   "PV": 393091.65,
+   "SPI": 0.571,
+   "SV": -168467.85,
+   "VAC": -33693.58,
+   "formulas": {
+    "CPI": "EV / AC",
+    "CV": "EV − AC",
+    "EAC": "BAC / CPI",
+    "ETC": "EAC − AC",
+    "SPI": "EV / PV",
+    "SV": "EV − PV",
+    "VAC": "BAC − EAC"
+   },
+   "status": {
+    "cost": "OVER BUDGET",
+    "cpi_health": "WARNING",
+    "schedule": "BEHIND"
+   }
+  },
+  "note": "Classic EVM: SPI=EV/PV, CPI=EV/AC, SV=EV−PV, CV=EV−AC. EAC defaults to BAC/CPI when BAC present and CPI>0.",
+  "source": "construction_knowledge.calculate_evm",
+  "status": "success"
+ },
+ "earth to dig": {
+  "calculation": "excavation_volume",
+  "certified": false,
+  "method": "Bank (in-situ) excavation volume L*W*D, and the loose (bulked) volume for haulage = bank x bulking_factor. The bulking factor is the multiplier of the soil dug (1.25 for +25 percent, owner's policy 12 Dec, C3). It is never assumed: without it the bank volume is given and the loose volume is not, and the result says the factor is needed for it. A figure below 1 is refused. Length, width and depth are required; one of 0 is refused by name, never computed as 0 m3.",
+  "note": "Deterministic engineering calculation. Any cost figure uses only the rates given; a rate that was not given is asked for or reported missing, never assumed.",
+  "provenance": "kernel",
+  "result": {
+   "bank_volume_m3": 1701.0,
+   "loose_volume_not_given": "bulking_factor not given: give it (1.25 for +25 percent) for the loose volume",
+   "note": "Bank = 42*27*1.5 = 1701.000 m3; the loose volume for haulage needs the bulking factor, which was not given and is not assumed.",
+   "standard": "geometry"
+  },
+  "standard": "geometry",
+  "status": "success"
+ },
+ "guarantees": {
+  "action": "warranty_maintenance_schedule",
+  "defects_liability_period_months": 12,
+  "early_expiries": [],
+  "handover_date": "2027-05-18",
+  "maintenance_schedule": [
+   {
+    "frequency": "annually",
+    "next_due": "2027-06-17",
+    "system": "mechanical",
+    "task": "General inspection and service"
+   },
+   {
+    "frequency": "annually",
+    "next_due": "2027-06-17",
+    "system": "electrical",
+    "task": "General inspection and service"
+   },
+   {
+    "frequency": "annually",
+    "next_due": "2027-06-17",
+    "system": "plumbing",
+    "task": "General inspection and service"
+   }
+  ],
+  "project": "Depot",
+  "recommendations": [
+   "Register all warranties with suppliers within 30 days of handover",
+   "Set calendar reminders 60 days before warranty expiry for inspection",
+   "Defects liability period expires 2028-05-12 — conduct final inspection 30 days prior"
+  ],
+  "status": "success",
+  "total_systems": 3,
+  "unknown_warranty_types": [
+   "general",
+   "general",
+   "general"
+  ],
+  "warranty_period_source": "Typical manufacturer / main-contract warranty durations by system family; confirm against the subcontract warranties and the contract DLP.",
+  "warranty_register": [
+   {
+    "dlp_expiry": "2028-05-12",
+    "handover_date": "2027-05-18",
+    "note": "warranty period not known for this system type — provide warranty_months",
+    "status": "Active",
+    "supplier": "TBD",
+    "system": "mechanical",
+    "type": "general",
+    "warranty_basis": "unknown",
+    "warranty_expiry": null,
+    "warranty_months": null
+   },
+   {
+    "dlp_expiry": "2028-05-12",
+    "handover_date": "2027-05-18",
+    "note": "warranty period not known for this system type — provide warranty_months",
+    "status": "Active",
+    "supplier": "TBD",
+    "system": "electrical",
+    "type": "general",
+    "warranty_basis": "unknown",
+    "warranty_expiry": null,
+    "warranty_months": null
+   },
+   {
+    "dlp_expiry": "2028-05-12",
+    "handover_date": "2027-05-18",
+    "note": "warranty period not known for this system type — provide warranty_months",
+    "status": "Active",
+    "supplier": "TBD",
+    "system": "plumbing",
+    "type": "general",
+    "warranty_basis": "unknown",
+    "warranty_expiry": null,
+    "warranty_months": null
+   }
+  ]
+ },
+ "indicative cost": {
+  "action": "cost_estimate",
+  "bases_used": [
+   "material"
+  ],
+  "basis_warning": null,
+  "confidence": "low",
+  "currency": "USD",
+  "line_items": [
+   {
+    "adjusted_rate": 202.5,
+    "base_rate": 150.0,
+    "basis": "material",
+    "currency": "USD",
+    "item": "concrete",
+    "location_factor": 1.35,
+    "quantity": 300.0,
+    "total": 60750.0,
+    "unit": "m3"
+   },
+   {
+    "adjusted_rate": 1.35,
+    "base_rate": 1.0,
+    "basis": "material",
+    "currency": "USD",
+    "item": "rebar",
+    "location_factor": 1.35,
+    "quantity": 38000.0,
+    "total": 51300.0,
+    "unit": "kg"
+   }
+  ],
+  "location": "London",
+  "mixed_basis": false,
+  "note": "Priced from indicative general-knowledge benchmark rates — replace with your project/supplier rates for a real estimate.",
+  "project_type": "general_building",
+  "rate_source": "indicative_benchmark_fallback",
+  "status": "success",
+  "summary": {
+   "contingency": 5602.5,
+   "currency": "USD",
+   "overhead": 11205.0,
+   "profit": 8964.0,
+   "subtotal": 112050.0,
+   "total_estimate": 137821.5
+  },
+  "unpriced_items": []
+ },
+ "inspection before the pour": {
+  "action": "wir_form",
+  "activity": "Concrete slab",
+  "checklist": [
+   {
+    "item": "Subgrade / formation clean, levels checked",
+    "status": ""
+   },
+   {
+    "item": "Lines, levels, and collar / edge formwork",
+    "status": ""
+   },
+   {
+    "item": "Reinforcement type, laps, and cover",
+    "status": ""
+   },
+   {
+    "item": "Mix C-35, slump equipment, and cube moulds ready",
+    "status": ""
+   },
+   {
+    "item": "Safe access, curing, and weather protection",
+    "status": ""
+   }
+  ],
+  "execution_mode": "drafted",
+  "hold_points": [
+   "Formation / setting-out accepted against approved drawings",
+   "Formwork / collar dimensions and alignment checked",
+   "Reinforcement fixed; cover spacers in place (hold before pour)",
+   "Concrete mix design and delivery tickets available for C-35",
+   "24-hour notice given to the Engineer / Inspector; no pour until sign-off"
+  ],
+  "issued": false,
+  "location": "Grid A to F",
+  "manhole_count": null,
+  "manhole_range": null,
+  "mix": "C-35",
+  "note": "Draft WIR from operator-supplied facts — not an issued inspection. Missing fields are left blank rather than invented.",
+  "notice": "24-hour minimum notice to the Engineer / Inspector before pour. No concrete shall be placed until this inspection request is signed off.",
+  "procedure_context": {
+   "delegate_action": "wir_form",
+   "execution_mode": "delegated",
+   "orchestrator_action": "inspection_request",
+   "procedure_id": "inspection_request",
+   "procedure_title": "Construction Inspection Procedure"
+  },
+  "procedure_id": "inspection_request",
+  "scope": "Concrete slab — C-35 — 300 m³",
+  "signatories": [
+   {
+    "party": "Contractor QC",
+    "status": "pending"
+   },
+   {
+    "party": "Engineer / Inspector",
+    "status": "pending"
+   }
+  ],
+  "status": "success",
+  "supplier": "",
+  "template": "",
+  "volume_m3": "300",
+  "week": null,
+  "wir_number": "DRAFT-WIR",
+  "witness_points": [
+   "Slump test at discharge (witness)",
+   "Cube sampling and identification (witness)",
+   "Cover to reinforcement immediately before pour (witness)"
+  ]
+ },
+ "manual": {
+  "action": "om_manual_generated",
+  "appendices": [
+   "Equipment Data Sheets",
+   "Test Reports",
+   "Certificates",
+   "Spare Parts Lists",
+   "Supplier Contacts"
+  ],
+  "data_gaps": [
+   "Section E (Preventive Maintenance): daily, weekly and quarterly task schedules are not generated — they require per-equipment manufacturer maintenance data, which this manual does not have.",
+   "Section E: the maintenance responsibility matrix is not generated.",
+   "Section F (Troubleshooting Guide): not generated — requires manufacturer fault codes and remedies per equipment item.",
+   "Section H: the recommended spare-parts list is not generated — requires supplier part numbers and consumable intervals.",
+   "Training materials: not derived — requires the operator competency requirements for the installed systems."
+  ],
+  "digital_format": {
+   "hyperlink_structure": "Section-based navigation with equipment tags linked to data sheets",
+   "recommended_software": "PDF with hyperlinks, or CAFM system integration",
+   "update_procedure": "Annual review or upon equipment replacement"
+  },
+  "manual_metadata": {
+   "approved_by": "Consultant/Client",
+   "distribution": [
+    "Client",
+    "Facilities Management",
+    "Building Operator"
+   ],
+   "prepared_by": "Contractor",
+   "revision": "00 - First Issue",
+   "total_pages_estimate": 53
+  },
+  "sections": [
+   {
+    "content": {
+     "completion_date": "TBD",
+     "consultants": [],
+     "contractor": "TBD",
+     "emergency_contacts": [],
+     "project_name": "Depot",
+     "warranty_periods": {}
+    },
+    "section": "A. Project Information"
+   },
+   {
+    "content": {
+     "system_descriptions": [
+      {
+       "components": 1,
+       "description": "plumbing System",
+       "name": "plumbing"
+      }
+     ],
+     "system_interdependencies": []
+    },
+    "section": "B. Systems Overview"
+   },
+   {
+    "content": [
+     {
+      "description": "Transfer pump",
+      "electrical_requirements": {},
+      "installation_date": null,
+      "location": null,
+      "maintenance_schedule": {
+       "annually": [
+        "Full service",
+        "Performance testing"
+       ],
+       "daily": [
+        "Check operation",
+        "Check for unusual noise"
+       ],
+       "monthly": [
+        "Filter inspection",
+        "Belt tension check"
+       ],
+       "quarterly": [
+        "Coil cleaning",
+        "Motor bearing check"
+       ]
+      },
+      "manufacturer": null,
+      "model": null,
+      "performance_data": {},
+      "rated_capacity": null,
+      "serial_number": "To be field verified",
+      "tag_number": "P-1",
+      "warranty_expiry": "TBD"
+     }
+    ],
+    "section": "C. Equipment Schedules & Technical Data"
+   },
+   {
+    "content": {
+     "emergency_procedures": [
+      "Emergency procedure for plumbing"
+     ],
+     "normal_operation": [
+      "Normal operation for plumbing"
+     ],
+     "seasonal_operation": [
+      "Seasonal operation for plumbing"
+     ],
+     "shutdown_procedures": [
+      "Shutdown procedure for plumbing"
+     ],
+     "startup_procedures": [
+      "Startup procedure for plumbing"
+     ]
+    },
+    "section": "D. Operating Procedures"
+   },
+   {
+    "content": {
+     "annual_tasks": [
+      "Annual service"
+     ],
+     "daily_tasks": [],
+     "maintenance_matrix": [],
+     "monthly_tasks": [
+      "Inspect visible equipment"
+     ],
+     "quarterly_tasks": [],
+     "weekly_tasks": []
+    },
+    "section": "E. Preventive Maintenance"
+   },
+   {
+    "content": [],
+    "section": "F. Troubleshooting Guide"
+   },
+   {
+    "content": {
+     "certificates": [],
+     "drawings_list": [],
+     "specifications_reference": "Refer to contract documents",
+     "test_results": []
+    },
+    "section": "G. As-Built Documentation"
+   },
+   {
+    "content": {
+     "recommended_spare_parts": [],
+     "supplier_contacts": [],
+     "warranty_register": [
+      {
+       "contact": null,
+       "equipment": "Transfer pump",
+       "expiry": null
+      }
+     ]
+    },
+    "section": "H. Warranties & Spare Parts"
+   }
+  ],
+  "status": "success",
+  "summary": {
+   "estimated_manual_pages": 53,
+   "maintenance_tasks_generated": 2,
+   "sections_not_populated": 5,
+   "systems_covered": 1,
+   "total_equipment": 1,
+   "warranty_items": 1
+  },
+  "training_materials": []
+ },
+ "next four weeks": {
+  "action": "look_ahead",
+  "activities": [
+   {
+    "code": "",
+    "finish": "2027-03-11",
+    "id": "",
+    "is_critical": false,
+    "name": "Bulk excavation",
+    "percent_complete": null,
+    "remaining_duration_days": null,
+    "start": "2027-03-01",
+    "status": "",
+    "total_float_days": null,
+    "wbs": ""
+   },
+   {
+    "code": "",
+    "finish": "2027-03-25",
+    "id": "",
+    "is_critical": false,
+    "name": "Rebar to slab",
+    "percent_complete": null,
+    "remaining_duration_days": null,
+    "start": "2027-03-11",
+    "status": "",
+    "total_float_days": null,
+    "wbs": ""
+   },
+   {
+    "code": "",
+    "finish": "2027-04-01",
+    "id": "",
+    "is_critical": false,
+    "name": "Concrete slab",
+    "percent_complete": null,
+    "remaining_duration_days": null,
+    "start": "2027-03-25",
+    "status": "",
+    "total_float_days": null,
+    "wbs": ""
+   }
+  ],
+  "activity_count": 3,
+  "as_of": "2027-03-11",
+  "note": "Look-ahead: activities overlapping 2027-03-11 … 2027-04-07 (28 calendar days) from the activities supplied in the request. Empty overlap is a valid result — no fabricated activities.",
+  "source": "activities_supplied_in_request",
+  "status": "success",
+  "total_activities_in_schedule": 7,
+  "window_days": 28,
+  "window_end": "2027-04-07"
+ },
+ "offers": {
+  "action": "tender_bid_analysis",
+  "analysis_gaps": [
+   "qualification_gaps",
+   "clarifications_required"
+  ],
+  "award_summary": "Recommend award to Bidder B at 544712.715",
+  "bid_comparison_matrix": [
+   {
+    "alternatives_proposed": [],
+    "bid_amount": 544712.715,
+    "clarifications_required": [],
+    "contractor": "Bidder B",
+    "duration_days": 165,
+    "qualification_gaps": [],
+    "rank": 1,
+    "risk_factors": [],
+    "risk_level": "low",
+    "scored_criteria": [
+     "price",
+     "quality",
+     "schedule"
+    ],
+    "scores": {
+     "price": 100,
+     "quality": 74,
+     "schedule": 60
+    },
+    "unit_price_analysis": {},
+    "unscored_criteria": [
+     "experience",
+     "financial",
+     "safety",
+     "innovation"
+    ],
+    "weighted_score": 82.33
+   },
+   {
+    "alternatives_proposed": [],
+    "bid_amount": 584021.88,
+    "clarifications_required": [],
+    "contractor": "Bidder A",
+    "duration_days": 150,
+    "qualification_gaps": [],
+    "rank": 2,
+    "risk_factors": [],
+    "risk_level": "low",
+    "scored_criteria": [
+     "price",
+     "quality",
+     "schedule"
+    ],
+    "scores": {
+     "price": 60,
+     "quality": 82,
+     "schedule": 100
+    },
+    "unit_price_analysis": {},
+    "unscored_criteria": [
+     "experience",
+     "financial",
+     "safety",
+     "innovation"
+    ],
+    "weighted_score": 77.0
+   }
+  ],
+  "bids_received": 2,
+  "evaluation_criteria": [
+   "price",
+   "schedule",
+   "experience",
+   "financial",
+   "safety",
+   "quality",
+   "innovation"
+  ],
+  "price_analysis": {
+   "average_bid": 564367.2975,
+   "best_value_bid": 544712.715,
+   "bids_missing_price": [],
+   "bids_priced": 2,
+   "highest_bid": 584021.88,
+   "lowest_bid": 544712.715,
+   "price_spread_percent": 7.216494845360821
+  },
+  "project_type": "general_construction",
+  "ranking": {
+   "first": {
+    "alternatives_proposed": [],
+    "bid_amount": 544712.715,
+    "clarifications_required": [],
+    "contractor": "Bidder B",
+    "duration_days": 165,
+    "qualification_gaps": [],
+    "rank": 1,
+    "risk_factors": [],
+    "risk_level": "low",
+    "scored_criteria": [
+     "price",
+     "quality",
+     "schedule"
+    ],
+    "scores": {
+     "price": 100,
+     "quality": 74,
+     "schedule": 60
+    },
+    "unit_price_analysis": {},
+    "unscored_criteria": [
+     "experience",
+     "financial",
+     "safety",
+     "innovation"
+    ],
+    "weighted_score": 82.33
+   },
+   "second": {
+    "alternatives_proposed": [],
+    "bid_amount": 584021.88,
+    "clarifications_required": [],
+    "contractor": "Bidder A",
+    "duration_days": 150,
+    "qualification_gaps": [],
+    "rank": 2,
+    "risk_factors": [],
+    "risk_level": "low",
+    "scored_criteria": [
+     "price",
+     "quality",
+     "schedule"
+    ],
+    "scores": {
+     "price": 60,
+     "quality": 82,
+     "schedule": 100
+    },
+    "unit_price_analysis": {},
+    "unscored_criteria": [
+     "experience",
+     "financial",
+     "safety",
+     "innovation"
+    ],
+    "weighted_score": 77.0
+   },
+   "third": null
+  },
+  "recommendation": {
+   "award_to": "Bidder B",
+   "clarifications_needed": 0,
+   "confidence": "high",
+   "negotiation_strategy": [
+    {
+     "approach": "Request best and final offer",
+     "tactic": "competitive dialogue",
+     "target": "Bidder A"
+    }
+   ],
+   "no_award_reason": null
+  },
+  "risk_assessment": {
+   "high_risk_bidders": [],
+   "mitigation_required": false
+  },
+  "status": "success",
+  "weighting_applied": {
+   "experience": 0.15,
+   "financial": 0.15,
+   "price": 0.3,
+   "quality": 0.1,
+   "safety": 0.1,
+   "schedule": 0.2
+  }
+ },
+ "papers to submit": {
+  "action": "submittal_log",
+  "by_type": {
+   "Inspection & Test Plan": 3,
+   "Shop Drawing": 7
+  },
+  "project": "Project",
+  "recommendations": [
+   "Submit all pre-construction documents within 21 days of contract award",
+   "Allow minimum 14 days for Engineer review (per contract; changeable via review_days)",
+   "7 shop drawings required — appoint drafting resource immediately"
+  ],
+  "review_days": 14,
+  "review_days_basis": "held_default",
+  "review_days_source": "Engineer review period: the caller's review_days when supplied, else a held standard of 14 days — changeable.",
+  "status": "success",
+  "submittal_register": [
+   {
+    "description": "Bulk excavation",
+    "due_date": null,
+    "ref": "SUB-6217",
+    "review_days": 14,
+    "status": "Not Submitted",
+    "type": "Shop Drawing"
+   },
+   {
+    "description": "Rebar to slab",
+    "due_date": null,
+    "ref": "SUB-2126",
+    "review_days": 14,
+    "status": "Not Submitted",
+    "type": "Shop Drawing"
+   },
+   {
+    "description": "Concrete slab",
+    "due_date": null,
+    "ref": "SUB-9306",
+    "review_days": 14,
+    "status": "Not Submitted",
+    "type": "Shop Drawing"
+   },
+   {
+    "description": "Concrete slab — Test Certificate",
+    "due_date": null,
+    "ref": "SUB-7159",
+    "review_days": 14,
+    "status": "Not Submitted",
+    "type": "Inspection & Test Plan"
+   },
+   {
+    "description": "Structural steel frame",
+    "due_date": null,
+    "ref": "SUB-9931",
+    "review_days": 14,
+    "status": "Not Submitted",
+    "type": "Shop Drawing"
+   },
+   {
+    "description": "Structural steel frame — Test Certificate",
+    "due_date": null,
+    "ref": "SUB-7689",
+    "review_days": 14,
+    "status": "Not Submitted",
+    "type": "Inspection & Test Plan"
+   },
+   {
+    "description": "Blockwork walls",
+    "due_date": null,
+    "ref": "SUB-8129",
+    "review_days": 14,
+    "status": "Not Submitted",
+    "type": "Shop Drawing"
+   },
+   {
+    "description": "Electrical installation",
+    "due_date": null,
+    "ref": "SUB-8992",
+    "review_days": 14,
+    "status": "Not Submitted",
+    "type": "Shop Drawing"
+   },
+   {
+    "description": "Pump room pipework",
+    "due_date": null,
+    "ref": "SUB-7949",
+    "review_days": 14,
+    "status": "Not Submitted",
+    "type": "Shop Drawing"
+   },
+   {
+    "description": "Pump room pipework — Test Certificate",
+    "due_date": null,
+    "ref": "SUB-8680",
+    "review_days": 14,
+    "status": "Not Submitted",
+    "type": "Inspection & Test Plan"
+   }
+  ],
+  "total_submittals": 10
+ },
+ "people by month": {
+  "action": "resource_histogram_generated",
+  "by_trade_totals": {
+   "CREW": 5706.15
+  },
+  "labor_resource_count": 7,
+  "note": "Time-phased man-hours from the schedule's real P6 TASKRSRC RT_Labor assignments only (material/cost/equipment excluded); trades are the P6 resource short names.",
+  "peak_period": "M2",
+  "peak_total": 30.91,
+  "period_count": 3,
+  "period_unit": "month",
+  "periods": [
+   {
+    "by_trade": {
+     "CREW": 1489.15
+    },
+    "index": 0,
+    "label": "M1",
+    "peak_persons": 10.93,
+    "total": 1489.15
+   },
+   {
+    "by_trade": {
+     "CREW": 3603.32
+    },
+    "index": 1,
+    "label": "M2",
+    "peak_persons": 30.91,
+    "total": 3603.32
+   },
+   {
+    "by_trade": {
+     "CREW": 613.68
+    },
+    "index": 2,
+    "label": "M3",
+    "peak_persons": 13.45,
+    "total": 613.68
+   }
+  ],
+  "resource_assignments": 7,
+  "resource_types_included": "RT_Labor",
+  "source": "primavera_taskrsrc",
+  "status": "success",
+  "total_assignments_in_schedule": 7,
+  "total_manhours": 5706.15,
+  "work_weekdays": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ "programme": {
+  "action": "generate_wbs",
+  "activities": [
+   {
+    "critical": true,
+    "duration_days": 8,
+    "early_finish_date": "2027-03-11",
+    "early_finish_day": 8,
+    "early_start_date": "2027-03-01",
+    "early_start_day": 0,
+    "id": "A",
+    "late_finish_day": 8,
+    "late_start_day": 0,
+    "links": [],
+    "manhours": 255.15,
+    "manpower": 4,
+    "name": "Bulk excavation",
+    "predecessors": [],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 4
+     },
+     "id": "A",
+     "name": "Bulk excavation",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 0.15
+     },
+     "predecessors": [],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m3",
+      "value": 1701.0
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Bulk"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 255.15,
+    "wbs_phase": "Depot / Bulk"
+   },
+   {
+    "critical": true,
+    "duration_days": 10,
+    "early_finish_date": "2027-03-25",
+    "early_finish_day": 18,
+    "early_start_date": "2027-03-11",
+    "early_start_day": 8,
+    "id": "B",
+    "late_finish_day": 18,
+    "late_start_day": 8,
+    "links": [
+     {
+      "id": "A",
+      "lag_days": 0,
+      "type": "FS"
+     }
+    ],
+    "manhours": 874.0,
+    "manpower": 12,
+    "name": "Rebar to slab",
+    "predecessors": [
+     "A"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 12
+     },
+     "id": "B",
+     "name": "Rebar to slab",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 23
+     },
+     "predecessors": [
+      {
+       "id": "A",
+       "lag_days": 0,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "t",
+      "value": 38
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Rebar"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 874.0,
+    "wbs_phase": "Depot / Rebar"
+   },
+   {
+    "critical": true,
+    "duration_days": 5,
+    "early_finish_date": "2027-04-01",
+    "early_finish_day": 23,
+    "early_start_date": "2027-03-25",
+    "early_start_day": 18,
+    "id": "C",
+    "late_finish_day": 23,
+    "late_start_day": 18,
+    "links": [
+     {
+      "id": "B",
+      "lag_days": 0,
+      "type": "FS"
+     }
+    ],
+    "manhours": 360.0,
+    "manpower": 10,
+    "name": "Concrete slab",
+    "predecessors": [
+     "B"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 10
+     },
+     "id": "C",
+     "name": "Concrete slab",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 1.2
+     },
+     "predecessors": [
+      {
+       "id": "B",
+       "lag_days": 0,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m3",
+      "value": 300.0
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Concrete"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 360.0,
+    "wbs_phase": "Depot / Concrete"
+   },
+   {
+    "critical": true,
+    "duration_days": 14,
+    "early_finish_date": "2027-05-03",
+    "early_finish_day": 44,
+    "early_start_date": "2027-04-13",
+    "early_start_day": 30,
+    "id": "D",
+    "late_finish_day": 44,
+    "late_start_day": 30,
+    "links": [
+     {
+      "id": "C",
+      "lag_days": 7,
+      "type": "FS"
+     }
+    ],
+    "manhours": 1530.0,
+    "manpower": 14,
+    "name": "Structural steel frame",
+    "predecessors": [
+     "C"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 14
+     },
+     "id": "D",
+     "name": "Structural steel frame",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 18
+     },
+     "predecessors": [
+      {
+       "id": "C",
+       "lag_days": 7,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "t",
+      "value": 85
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Structural"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 1530.0,
+    "wbs_phase": "Depot / Structural"
+   },
+   {
+    "critical": false,
+    "duration_days": 14,
+    "early_finish_date": "2027-05-03",
+    "early_finish_day": 44,
+    "early_start_date": "2027-04-13",
+    "early_start_day": 30,
+    "id": "E",
+    "late_finish_day": 47,
+    "late_start_day": 33,
+    "links": [
+     {
+      "id": "C",
+      "lag_days": 7,
+      "type": "FS"
+     }
+    ],
+    "manhours": 1320.0,
+    "manpower": 12,
+    "name": "Blockwork walls",
+    "predecessors": [
+     "C"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 12
+     },
+     "id": "E",
+     "name": "Blockwork walls",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 1.1
+     },
+     "predecessors": [
+      {
+       "id": "C",
+       "lag_days": 7,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m2",
+      "value": 1200
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Blockwork"
+     ]
+    },
+    "total_float_days": 3,
+    "total_manhours": 1320.0,
+    "wbs_phase": "Depot / Blockwork"
+   },
+   {
+    "critical": true,
+    "duration_days": 14,
+    "early_finish_date": "2027-05-21",
+    "early_finish_day": 58,
+    "early_start_date": "2027-05-03",
+    "early_start_day": 44,
+    "id": "F",
+    "late_finish_day": 58,
+    "late_start_day": 44,
+    "links": [
+     {
+      "id": "D",
+      "lag_days": 0,
+      "type": "FS"
+     },
+     {
+      "id": "E",
+      "lag_days": 5,
+      "type": "SS"
+     }
+    ],
+    "manhours": 855.0,
+    "manpower": 8,
+    "name": "Electrical installation",
+    "predecessors": [
+     "D",
+     "E"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "id": "F",
+     "name": "Electrical installation",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 0.9
+     },
+     "predecessors": [
+      {
+       "id": "D",
+       "lag_days": 0,
+       "type": "FS"
+      },
+      {
+       "id": "E",
+       "lag_days": 5,
+       "type": "SS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m2",
+      "value": 950
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Electrical"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 855.0,
+    "wbs_phase": "Depot / Electrical"
+   },
+   {
+    "critical": false,
+    "duration_days": 11,
+    "early_finish_date": "2027-05-18",
+    "early_finish_day": 55,
+    "early_start_date": "2027-05-03",
+    "early_start_day": 44,
+    "id": "G",
+    "late_finish_day": 58,
+    "late_start_day": 47,
+    "links": [
+     {
+      "id": "E",
+      "lag_days": 0,
+      "type": "FS"
+     }
+    ],
+    "manhours": 512.0,
+    "manpower": 6,
+    "name": "Pump room pipework",
+    "predecessors": [
+     "E"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 6
+     },
+     "id": "G",
+     "name": "Pump room pipework",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 1.6
+     },
+     "predecessors": [
+      {
+       "id": "E",
+       "lag_days": 0,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m",
+      "value": 320
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Pump"
+     ]
+    },
+    "total_float_days": 3,
+    "total_manhours": 512.0,
+    "wbs_phase": "Depot / Pump"
+   }
+  ],
+  "assumed_figures": [],
+  "basis_counts": {
+   "assumed": 0,
+   "bill": 7,
+   "norm of the works": 7,
+   "site": 14
+  },
+  "refused": {},
+  "rows_built": 7,
+  "start_date": "2027-03-01",
+  "status": "success",
+  "summary": {
+   "crew_not_counted": [],
+   "critical_count": 5,
+   "critical_path_activity_ids": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "F"
+   ],
+   "peak_crew": 26.0,
+   "project_finish": "2027-05-21",
+   "total_duration_days": 58,
+   "work_weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "working_week": {
+   "holidays": [
+    "2027-04-05"
+   ],
+   "work_weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ },
+ "programme after the late access": {
+  "action": "generate_wbs",
+  "activities": [
+   {
+    "critical": true,
+    "duration_days": 16,
+    "early_finish_date": "2027-03-23",
+    "early_finish_day": 16,
+    "early_start_date": "2027-03-01",
+    "early_start_day": 0,
+    "id": "A",
+    "late_finish_day": 16,
+    "late_start_day": 0,
+    "links": [],
+    "manhours": 255.15,
+    "manpower": 2,
+    "name": "Bulk excavation",
+    "predecessors": [],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "by_user": true
+      },
+      "value": 2
+     },
+     "id": "A",
+     "name": "Bulk excavation",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 0.15
+     },
+     "predecessors": [],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m3",
+      "value": 1701.0
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Bulk"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 255.15,
+    "wbs_phase": "Depot / Bulk"
+   },
+   {
+    "critical": true,
+    "duration_days": 10,
+    "early_finish_date": "2027-04-07",
+    "early_finish_day": 26,
+    "early_start_date": "2027-03-23",
+    "early_start_day": 16,
+    "id": "B",
+    "late_finish_day": 26,
+    "late_start_day": 16,
+    "links": [
+     {
+      "id": "A",
+      "lag_days": 0,
+      "type": "FS"
+     }
+    ],
+    "manhours": 874.0,
+    "manpower": 12,
+    "name": "Rebar to slab",
+    "predecessors": [
+     "A"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 12
+     },
+     "id": "B",
+     "name": "Rebar to slab",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 23
+     },
+     "predecessors": [
+      {
+       "id": "A",
+       "lag_days": 0,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "t",
+      "value": 38
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Rebar"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 874.0,
+    "wbs_phase": "Depot / Rebar"
+   },
+   {
+    "critical": true,
+    "duration_days": 5,
+    "early_finish_date": "2027-04-14",
+    "early_finish_day": 31,
+    "early_start_date": "2027-04-07",
+    "early_start_day": 26,
+    "id": "C",
+    "late_finish_day": 31,
+    "late_start_day": 26,
+    "links": [
+     {
+      "id": "B",
+      "lag_days": 0,
+      "type": "FS"
+     }
+    ],
+    "manhours": 360.0,
+    "manpower": 10,
+    "name": "Concrete slab",
+    "predecessors": [
+     "B"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 10
+     },
+     "id": "C",
+     "name": "Concrete slab",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 1.2
+     },
+     "predecessors": [
+      {
+       "id": "B",
+       "lag_days": 0,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m3",
+      "value": 300.0
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Concrete"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 360.0,
+    "wbs_phase": "Depot / Concrete"
+   },
+   {
+    "critical": false,
+    "duration_days": 10,
+    "early_finish_date": "2027-05-07",
+    "early_finish_day": 48,
+    "early_start_date": "2027-04-23",
+    "early_start_day": 38,
+    "id": "D",
+    "late_finish_day": 49,
+    "late_start_day": 39,
+    "links": [
+     {
+      "id": "C",
+      "lag_days": 7,
+      "type": "FS"
+     }
+    ],
+    "manhours": 1530.0,
+    "manpower": 20,
+    "name": "Structural steel frame",
+    "predecessors": [
+     "C"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "by_user": true,
+       "label": "the contractor"
+      },
+      "value": 20
+     },
+     "id": "D",
+     "name": "Structural steel frame",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 18
+     },
+     "predecessors": [
+      {
+       "id": "C",
+       "lag_days": 7,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "t",
+      "value": 85
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Structural"
+     ]
+    },
+    "total_float_days": 1,
+    "total_manhours": 1530.0,
+    "wbs_phase": "Depot / Structural"
+   },
+   {
+    "critical": true,
+    "duration_days": 14,
+    "early_finish_date": "2027-05-13",
+    "early_finish_day": 52,
+    "early_start_date": "2027-04-23",
+    "early_start_day": 38,
+    "id": "E",
+    "late_finish_day": 52,
+    "late_start_day": 38,
+    "links": [
+     {
+      "id": "C",
+      "lag_days": 7,
+      "type": "FS"
+     }
+    ],
+    "manhours": 1320.0,
+    "manpower": 12,
+    "name": "Blockwork walls",
+    "predecessors": [
+     "C"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 12
+     },
+     "id": "E",
+     "name": "Blockwork walls",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 1.1
+     },
+     "predecessors": [
+      {
+       "id": "C",
+       "lag_days": 7,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m2",
+      "value": 1200
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Blockwork"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 1320.0,
+    "wbs_phase": "Depot / Blockwork"
+   },
+   {
+    "critical": false,
+    "duration_days": 14,
+    "early_finish_date": "2027-05-27",
+    "early_finish_day": 62,
+    "early_start_date": "2027-05-07",
+    "early_start_day": 48,
+    "id": "F",
+    "late_finish_day": 63,
+    "late_start_day": 49,
+    "links": [
+     {
+      "id": "D",
+      "lag_days": 0,
+      "type": "FS"
+     },
+     {
+      "id": "E",
+      "lag_days": 5,
+      "type": "SS"
+     }
+    ],
+    "manhours": 855.0,
+    "manpower": 8,
+    "name": "Electrical installation",
+    "predecessors": [
+     "D",
+     "E"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "id": "F",
+     "name": "Electrical installation",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 0.9
+     },
+     "predecessors": [
+      {
+       "id": "D",
+       "lag_days": 0,
+       "type": "FS"
+      },
+      {
+       "id": "E",
+       "lag_days": 5,
+       "type": "SS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m2",
+      "value": 950
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Electrical"
+     ]
+    },
+    "total_float_days": 1,
+    "total_manhours": 855.0,
+    "wbs_phase": "Depot / Electrical"
+   },
+   {
+    "critical": true,
+    "duration_days": 11,
+    "early_finish_date": "2027-05-28",
+    "early_finish_day": 63,
+    "early_start_date": "2027-05-13",
+    "early_start_day": 52,
+    "id": "G",
+    "late_finish_day": 63,
+    "late_start_day": 52,
+    "links": [
+     {
+      "id": "E",
+      "lag_days": 0,
+      "type": "FS"
+     }
+    ],
+    "manhours": 512.0,
+    "manpower": 6,
+    "name": "Pump room pipework",
+    "predecessors": [
+     "E"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 6
+     },
+     "id": "G",
+     "name": "Pump room pipework",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 1.6
+     },
+     "predecessors": [
+      {
+       "id": "E",
+       "lag_days": 0,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m",
+      "value": 320
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Pump"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 512.0,
+    "wbs_phase": "Depot / Pump"
+   }
+  ],
+  "assumed_figures": [],
+  "basis_counts": {
+   "assumed": 0,
+   "bill": 7,
+   "by_user": 2,
+   "norm of the works": 7,
+   "site": 12
+  },
+  "change": {
+   "figures": [
+    {
+     "figure": "crew",
+     "new": 2,
+     "old": 4,
+     "row": "A"
+    }
+   ],
+   "peak_crew": {
+    "new": 32.0,
+    "old": 32.0
+   },
+   "problems": [],
+   "project_finish": {
+    "new": "2027-05-28",
+    "old": "2027-05-18"
+   },
+   "total_duration_days": {
+    "new": 63,
+    "old": 55
+   }
+  },
+  "refused": {},
+  "rows_built": 7,
+  "start_date": "2027-03-01",
+  "status": "success",
+  "summary": {
+   "crew_not_counted": [],
+   "critical_count": 5,
+   "critical_path_activity_ids": [
+    "A",
+    "B",
+    "C",
+    "E",
+    "G"
+   ],
+   "peak_crew": 32.0,
+   "project_finish": "2027-05-28",
+   "total_duration_days": 63,
+   "work_weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "working_week": {
+   "holidays": [
+    "2027-04-05"
+   ],
+   "work_weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ },
+ "programme against its plan": {
+  "action": "schedule_analysis",
+  "critical_path": {
+   "activities": [
+    "A",
+    "B",
+    "C",
+    "E",
+    "G"
+   ],
+   "driving_paths": [],
+   "path_duration": 88
+  },
+  "delay_analysis": {
+   "delay_count": 13,
+   "delayed_activities": [
+    {
+     "activity_id": "A",
+     "activity_name": "Bulk excavation",
+     "baseline_date": "2027-03-11",
+     "current_date": "2027-03-23",
+     "delay_days": 12,
+     "type": "finish_delay"
+    },
+    {
+     "activity_id": "B",
+     "activity_name": "Rebar to slab",
+     "baseline_date": "2027-03-11",
+     "current_date": "2027-03-23",
+     "delay_days": 12,
+     "percent_complete": 0.0,
+     "type": "start_delay"
+    },
+    {
+     "activity_id": "B",
+     "activity_name": "Rebar to slab",
+     "baseline_date": "2027-03-25",
+     "current_date": "2027-04-07",
+     "delay_days": 13,
+     "type": "finish_delay"
+    },
+    {
+     "activity_id": "C",
+     "activity_name": "Concrete slab",
+     "baseline_date": "2027-03-25",
+     "current_date": "2027-04-07",
+     "delay_days": 13,
+     "percent_complete": 0.0,
+     "type": "start_delay"
+    },
+    {
+     "activity_id": "C",
+     "activity_name": "Concrete slab",
+     "baseline_date": "2027-04-01",
+     "current_date": "2027-04-14",
+     "delay_days": 13,
+     "type": "finish_delay"
+    },
+    {
+     "activity_id": "D",
+     "activity_name": "Structural steel frame",
+     "baseline_date": "2027-04-13",
+     "current_date": "2027-04-23",
+     "delay_days": 10,
+     "percent_complete": 0.0,
+     "type": "start_delay"
+    },
+    {
+     "activity_id": "D",
+     "activity_name": "Structural steel frame",
+     "baseline_date": "2027-04-27",
+     "current_date": "2027-05-07",
+     "delay_days": 10,
+     "type": "finish_delay"
+    },
+    {
+     "activity_id": "E",
+     "activity_name": "Blockwork walls",
+     "baseline_date": "2027-04-13",
+     "current_date": "2027-04-23",
+     "delay_days": 10,
+     "percent_complete": 0.0,
+     "type": "start_delay"
+    },
+    {
+     "activity_id": "E",
+     "activity_name": "Blockwork walls",
+     "baseline_date": "2027-05-03",
+     "current_date": "2027-05-13",
+     "delay_days": 10,
+     "type": "finish_delay"
+    },
+    {
+     "activity_id": "F",
+     "activity_name": "Electrical installation",
+     "baseline_date": "2027-04-27",
+     "current_date": "2027-05-07",
+     "delay_days": 10,
+     "percent_complete": 0.0,
+     "type": "start_delay"
+    },
+    {
+     "activity_id": "F",
+     "activity_name": "Electrical installation",
+     "baseline_date": "2027-05-17",
+     "current_date": "2027-05-27",
+     "delay_days": 10,
+     "type": "finish_delay"
+    },
+    {
+     "activity_id": "G",
+     "activity_name": "Pump room pipework",
+     "baseline_date": "2027-05-03",
+     "current_date": "2027-05-13",
+     "delay_days": 10,
+     "percent_complete": 0.0,
+     "type": "start_delay"
+    },
+    {
+     "activity_id": "G",
+     "activity_name": "Pump room pipework",
+     "baseline_date": "2027-05-18",
+     "current_date": "2027-05-28",
+     "delay_days": 10,
+     "type": "finish_delay"
+    }
+   ],
+   "deleted_activities": [],
+   "impact_assessment": "moderate",
+   "new_activities": [],
+   "total_delay_days": 13
+  },
+  "detailed_activities": null,
+  "file_name": "now.xer",
+  "milestones": [],
+  "recommendations": [
+   "Schedule is tightly constrained - consider adding buffers",
+   "Significant delays detected - implement recovery plan immediately"
+  ],
+  "recovery_options": [
+   {
+    "cost_impact": "High",
+    "description": "Add resources to critical activities",
+    "feasibility": "Medium",
+    "potential_savings_days": 6.5,
+    "strategy": "Crash Critical Path"
+   },
+   {
+    "cost_impact": "Medium",
+    "description": "Overlap sequential activities",
+    "feasibility": "Medium",
+    "potential_savings_days": 3.9,
+    "strategy": "Fast Track"
+   },
+   {
+    "cost_impact": "Low",
+    "description": "Defer non-critical scope to later phase",
+    "feasibility": "High",
+    "potential_savings_days": 6.5,
+    "strategy": "Scope Reduction"
+   }
+  ],
+  "schedule_risks": [
+   {
+    "category": "schedule",
+    "description": "Schedule has minimal overall float",
+    "id": "RISK-",
+    "impact": "high",
+    "mitigation": "Negotiate extensions, reduce scope, or add resources",
+    "probability": "high",
+    "source": "Float analysis"
+   }
+  ],
+  "status": "success",
+  "summary": {
+   "critical_activities": 5,
+   "data_date": "2027-03-01",
+   "project_duration": 88,
+   "total_activities": 7,
+   "total_float_average": 0.2857142857142857
+  }
+ },
+ "programme file": {
+  "_note": "computed via real CPM forward+backward pass",
+  "activities": [
+   {
+    "code": "A",
+    "finish": "2027-03-11",
+    "id": "100",
+    "name": "Bulk excavation",
+    "original_duration_days": 8.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 8.0,
+    "start": "2027-03-01",
+    "status": "TK_NotStart",
+    "total_float_days": 0.0,
+    "type": "TT_Task"
+   },
+   {
+    "code": "B",
+    "finish": "2027-03-25",
+    "id": "101",
+    "name": "Rebar to slab",
+    "original_duration_days": 10.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 10.0,
+    "start": "2027-03-11",
+    "status": "TK_NotStart",
+    "total_float_days": 0.0,
+    "type": "TT_Task"
+   },
+   {
+    "code": "C",
+    "finish": "2027-04-01",
+    "id": "102",
+    "name": "Concrete slab",
+    "original_duration_days": 5.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 5.0,
+    "start": "2027-03-25",
+    "status": "TK_NotStart",
+    "total_float_days": 0.0,
+    "type": "TT_Task"
+   },
+   {
+    "code": "D",
+    "finish": "2027-04-27",
+    "id": "103",
+    "name": "Structural steel frame",
+    "original_duration_days": 10.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 10.0,
+    "start": "2027-04-13",
+    "status": "TK_NotStart",
+    "total_float_days": 1.0,
+    "type": "TT_Task"
+   },
+   {
+    "code": "E",
+    "finish": "2027-05-03",
+    "id": "104",
+    "name": "Blockwork walls",
+    "original_duration_days": 14.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 14.0,
+    "start": "2027-04-13",
+    "status": "TK_NotStart",
+    "total_float_days": 0.0,
+    "type": "TT_Task"
+   },
+   {
+    "code": "F",
+    "finish": "2027-05-17",
+    "id": "105",
+    "name": "Electrical installation",
+    "original_duration_days": 14.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 14.0,
+    "start": "2027-04-27",
+    "status": "TK_NotStart",
+    "total_float_days": 1.0,
+    "type": "TT_Task"
+   },
+   {
+    "code": "G",
+    "finish": "2027-05-18",
+    "id": "106",
+    "name": "Pump room pipework",
+    "original_duration_days": 11.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 11.0,
+    "start": "2027-05-03",
+    "status": "TK_NotStart",
+    "total_float_days": 0.0,
+    "type": "TT_Task"
+   }
+  ],
+  "activities_returned": 7,
+  "activities_truncated": false,
+  "activity_count": 7,
+  "calendars_parsed": {
+   "1": {
+    "hours_per_day": 8.0,
+    "name": "Five days"
+   }
+  },
+  "cpm": {
+   "critical_path_activity_ids": [
+    "A",
+    "B",
+    "C",
+    "E",
+    "F"
+   ],
+   "id_space": "task_code (matches activities[].code)",
+   "near_critical_activity_ids": [
+    "D",
+    "G"
+   ],
+   "near_critical_band_days": 5.0,
+   "per_activity_float": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 4,
+    "E": 0,
+    "F": 0,
+    "G": 3
+   },
+   "total_duration_days": 51
+  },
+  "low_float_activities": [
+   {
+    "code": "A",
+    "finish": "2027-03-11",
+    "id": "100",
+    "name": "Bulk excavation",
+    "original_duration_days": 8.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 8.0,
+    "start": "2027-03-01",
+    "status": "TK_NotStart",
+    "total_float_days": 0.0,
+    "type": "TT_Task"
+   },
+   {
+    "code": "B",
+    "finish": "2027-03-25",
+    "id": "101",
+    "name": "Rebar to slab",
+    "original_duration_days": 10.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 10.0,
+    "start": "2027-03-11",
+    "status": "TK_NotStart",
+    "total_float_days": 0.0,
+    "type": "TT_Task"
+   },
+   {
+    "code": "C",
+    "finish": "2027-04-01",
+    "id": "102",
+    "name": "Concrete slab",
+    "original_duration_days": 5.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 5.0,
+    "start": "2027-03-25",
+    "status": "TK_NotStart",
+    "total_float_days": 0.0,
+    "type": "TT_Task"
+   },
+   {
+    "code": "E",
+    "finish": "2027-05-03",
+    "id": "104",
+    "name": "Blockwork walls",
+    "original_duration_days": 14.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 14.0,
+    "start": "2027-04-13",
+    "status": "TK_NotStart",
+    "total_float_days": 0.0,
+    "type": "TT_Task"
+   },
+   {
+    "code": "G",
+    "finish": "2027-05-18",
+    "id": "106",
+    "name": "Pump room pipework",
+    "original_duration_days": 11.0,
+    "percent_complete": 0.0,
+    "remaining_duration_days": 11.0,
+    "start": "2027-05-03",
+    "status": "TK_NotStart",
+    "total_float_days": 0.0,
+    "type": "TT_Task"
+   }
+  ],
+  "milestones": [],
+  "resource_definitions": [
+   {
+    "id": "7",
+    "name": "Site crew",
+    "short_name": "CREW",
+    "type": "RT_Labor",
+    "unit_type": ""
+   }
+  ],
+  "schedule_data": {
+   "activity_count": 7,
+   "low_float_activity_count": 5,
+   "milestone_count": 0,
+   "project": {
+    "data_date": "2027-03-01",
+    "id": "1",
+    "must_finish": null,
+    "name": "DEPOT",
+    "planned_start": null,
+    "status": ""
+   },
+   "project_finish": "2027-05-18",
+   "project_start": "2027-03-01",
+   "resource_definition_count": 1,
+   "wbs_count": 0
+  },
+  "status": "success",
+  "task_resources_count": 7,
+  "wbs": []
+ },
+ "programme with more people": {
+  "action": "generate_wbs",
+  "activities": [
+   {
+    "critical": true,
+    "duration_days": 8,
+    "early_finish_date": "2027-03-11",
+    "early_finish_day": 8,
+    "early_start_date": "2027-03-01",
+    "early_start_day": 0,
+    "id": "A",
+    "late_finish_day": 8,
+    "late_start_day": 0,
+    "links": [],
+    "manhours": 255.15,
+    "manpower": 4,
+    "name": "Bulk excavation",
+    "predecessors": [],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 4
+     },
+     "id": "A",
+     "name": "Bulk excavation",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 0.15
+     },
+     "predecessors": [],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m3",
+      "value": 1701.0
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Bulk"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 255.15,
+    "wbs_phase": "Depot / Bulk"
+   },
+   {
+    "critical": true,
+    "duration_days": 10,
+    "early_finish_date": "2027-03-25",
+    "early_finish_day": 18,
+    "early_start_date": "2027-03-11",
+    "early_start_day": 8,
+    "id": "B",
+    "late_finish_day": 18,
+    "late_start_day": 8,
+    "links": [
+     {
+      "id": "A",
+      "lag_days": 0,
+      "type": "FS"
+     }
+    ],
+    "manhours": 874.0,
+    "manpower": 12,
+    "name": "Rebar to slab",
+    "predecessors": [
+     "A"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 12
+     },
+     "id": "B",
+     "name": "Rebar to slab",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 23
+     },
+     "predecessors": [
+      {
+       "id": "A",
+       "lag_days": 0,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "t",
+      "value": 38
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Rebar"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 874.0,
+    "wbs_phase": "Depot / Rebar"
+   },
+   {
+    "critical": true,
+    "duration_days": 5,
+    "early_finish_date": "2027-04-01",
+    "early_finish_day": 23,
+    "early_start_date": "2027-03-25",
+    "early_start_day": 18,
+    "id": "C",
+    "late_finish_day": 23,
+    "late_start_day": 18,
+    "links": [
+     {
+      "id": "B",
+      "lag_days": 0,
+      "type": "FS"
+     }
+    ],
+    "manhours": 360.0,
+    "manpower": 10,
+    "name": "Concrete slab",
+    "predecessors": [
+     "B"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 10
+     },
+     "id": "C",
+     "name": "Concrete slab",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 1.2
+     },
+     "predecessors": [
+      {
+       "id": "B",
+       "lag_days": 0,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m3",
+      "value": 300.0
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Concrete"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 360.0,
+    "wbs_phase": "Depot / Concrete"
+   },
+   {
+    "critical": false,
+    "duration_days": 10,
+    "early_finish_date": "2027-04-27",
+    "early_finish_day": 40,
+    "early_start_date": "2027-04-13",
+    "early_start_day": 30,
+    "id": "D",
+    "late_finish_day": 41,
+    "late_start_day": 31,
+    "links": [
+     {
+      "id": "C",
+      "lag_days": 7,
+      "type": "FS"
+     }
+    ],
+    "manhours": 1530.0,
+    "manpower": 20,
+    "name": "Structural steel frame",
+    "predecessors": [
+     "C"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "by_user": true,
+       "label": "the contractor"
+      },
+      "value": 20
+     },
+     "id": "D",
+     "name": "Structural steel frame",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 18
+     },
+     "predecessors": [
+      {
+       "id": "C",
+       "lag_days": 7,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "t",
+      "value": 85
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Structural"
+     ]
+    },
+    "total_float_days": 1,
+    "total_manhours": 1530.0,
+    "wbs_phase": "Depot / Structural"
+   },
+   {
+    "critical": true,
+    "duration_days": 14,
+    "early_finish_date": "2027-05-03",
+    "early_finish_day": 44,
+    "early_start_date": "2027-04-13",
+    "early_start_day": 30,
+    "id": "E",
+    "late_finish_day": 44,
+    "late_start_day": 30,
+    "links": [
+     {
+      "id": "C",
+      "lag_days": 7,
+      "type": "FS"
+     }
+    ],
+    "manhours": 1320.0,
+    "manpower": 12,
+    "name": "Blockwork walls",
+    "predecessors": [
+     "C"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 12
+     },
+     "id": "E",
+     "name": "Blockwork walls",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 1.1
+     },
+     "predecessors": [
+      {
+       "id": "C",
+       "lag_days": 7,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m2",
+      "value": 1200
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Blockwork"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 1320.0,
+    "wbs_phase": "Depot / Blockwork"
+   },
+   {
+    "critical": false,
+    "duration_days": 14,
+    "early_finish_date": "2027-05-17",
+    "early_finish_day": 54,
+    "early_start_date": "2027-04-27",
+    "early_start_day": 40,
+    "id": "F",
+    "late_finish_day": 55,
+    "late_start_day": 41,
+    "links": [
+     {
+      "id": "D",
+      "lag_days": 0,
+      "type": "FS"
+     },
+     {
+      "id": "E",
+      "lag_days": 5,
+      "type": "SS"
+     }
+    ],
+    "manhours": 855.0,
+    "manpower": 8,
+    "name": "Electrical installation",
+    "predecessors": [
+     "D",
+     "E"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "id": "F",
+     "name": "Electrical installation",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 0.9
+     },
+     "predecessors": [
+      {
+       "id": "D",
+       "lag_days": 0,
+       "type": "FS"
+      },
+      {
+       "id": "E",
+       "lag_days": 5,
+       "type": "SS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m2",
+      "value": 950
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Electrical"
+     ]
+    },
+    "total_float_days": 1,
+    "total_manhours": 855.0,
+    "wbs_phase": "Depot / Electrical"
+   },
+   {
+    "critical": true,
+    "duration_days": 11,
+    "early_finish_date": "2027-05-18",
+    "early_finish_day": 55,
+    "early_start_date": "2027-05-03",
+    "early_start_day": 44,
+    "id": "G",
+    "late_finish_day": 55,
+    "late_start_day": 44,
+    "links": [
+     {
+      "id": "E",
+      "lag_days": 0,
+      "type": "FS"
+     }
+    ],
+    "manhours": 512.0,
+    "manpower": 6,
+    "name": "Pump room pipework",
+    "predecessors": [
+     "E"
+    ],
+    "resources": [],
+    "row": {
+     "crew": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 6
+     },
+     "id": "G",
+     "name": "Pump room pipework",
+     "norm": {
+      "basis": {
+       "label": "norm of the works"
+      },
+      "unit": "mh_per_unit",
+      "value": 1.6
+     },
+     "predecessors": [
+      {
+       "id": "E",
+       "lag_days": 0,
+       "type": "FS"
+      }
+     ],
+     "quantity": {
+      "basis": {
+       "label": "bill"
+      },
+      "unit": "m",
+      "value": 320
+     },
+     "shift_hours": {
+      "basis": {
+       "label": "site"
+      },
+      "value": 8
+     },
+     "wbs": [
+      "Depot",
+      "Pump"
+     ]
+    },
+    "total_float_days": 0,
+    "total_manhours": 512.0,
+    "wbs_phase": "Depot / Pump"
+   }
+  ],
+  "assumed_figures": [],
+  "basis_counts": {
+   "assumed": 0,
+   "bill": 7,
+   "by_user": 1,
+   "norm of the works": 7,
+   "site": 13
+  },
+  "change": {
+   "figures": [
+    {
+     "figure": "crew",
+     "new": 20,
+     "old": 14,
+     "row": "D"
+    }
+   ],
+   "peak_crew": {
+    "new": 32.0,
+    "old": 26.0
+   },
+   "problems": [],
+   "project_finish": {
+    "new": "2027-05-18",
+    "old": "2027-05-21"
+   },
+   "total_duration_days": {
+    "new": 55,
+    "old": 58
+   }
+  },
+  "refused": {},
+  "rows_built": 7,
+  "start_date": "2027-03-01",
+  "status": "success",
+  "summary": {
+   "crew_not_counted": [],
+   "critical_count": 5,
+   "critical_path_activity_ids": [
+    "A",
+    "B",
+    "C",
+    "E",
+    "G"
+   ],
+   "peak_crew": 32.0,
+   "project_finish": "2027-05-18",
+   "total_duration_days": 55,
+   "work_weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "working_week": {
+   "holidays": [
+    "2027-04-05"
+   ],
+   "work_weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ },
+ "progress": {
+  "action": "progress_tracker",
+  "activities": [],
+  "earned_value": null,
+  "key_risks": [],
+  "overall_progress": {
+   "actual_percent": 40.0,
+   "estimated_delay_days": 10,
+   "planned_percent": 45.0,
+   "schedule_performance_index": 0.889,
+   "schedule_performance_index_kind": "progress_proxy_actual_over_planned_pct",
+   "status": "delayed",
+   "variance_percent": -5.0
+  },
+  "photos_reviewed": 0,
+  "recommendations": [
+   "Monitor weekly and flag if variance exceeds -5%"
+  ],
+  "status": "success"
+ },
+ "questions": {
+  "action": "rfi_generator",
+  "open_rfis": 3,
+  "project": "Depot",
+  "recommendations": [
+   "3 high-priority RFIs — expedite responses to protect programme",
+   "Log all RFIs in contract admin system and track response times"
+  ],
+  "rfis": [
+   {
+    "addressed_to": "Engineer of Record",
+    "discipline": "Structural",
+    "drawing_reference": "S-201",
+    "issued_by": "Contractor",
+    "priority": "high",
+    "project": "Depot",
+    "question": "Bulk excavation: confirm the setting-out before 2027-03-01",
+    "rfi_number": "RFI-0001",
+    "status": "Open",
+    "subject": "structural — Bulk excavation: confirm the setting-out before 2027-03-01"
+   },
+   {
+    "addressed_to": "Engineer of Record",
+    "discipline": "Structural",
+    "drawing_reference": "S-201",
+    "issued_by": "Contractor",
+    "priority": "high",
+    "project": "Depot",
+    "question": "Rebar to slab: confirm the setting-out before 2027-03-11",
+    "rfi_number": "RFI-0002",
+    "status": "Open",
+    "subject": "structural — Rebar to slab: confirm the setting-out before 2027-03-11"
+   },
+   {
+    "addressed_to": "Engineer of Record",
+    "discipline": "Structural",
+    "drawing_reference": "S-201",
+    "issued_by": "Contractor",
+    "priority": "high",
+    "project": "Depot",
+    "question": "Concrete slab: confirm the setting-out before 2027-03-25",
+    "rfi_number": "RFI-0003",
+    "status": "Open",
+    "subject": "structural — Concrete slab: confirm the setting-out before 2027-03-25"
+   }
+  ],
+  "status": "success",
+  "total_rfis": 3
+ },
+ "risks": {
+  "action": "risk_register",
+  "high_risks": 0,
+  "low_risks": 0,
+  "medium_risks": 0,
+  "recommendations": [
+   "Top risk: Switchgear is late — assign owner and review weekly"
+  ],
+  "risk_register": [
+   {
+    "category": "procurement",
+    "description": "Switchgear is late",
+    "id": "RISK-",
+    "impact": 4,
+    "mitigation": "Review and action as required",
+    "owner": null,
+    "probability": 4,
+    "risk_score": 16,
+    "score_basis": "given",
+    "severity": null,
+    "source": "auto",
+    "status": "Open"
+   }
+  ],
+  "status": "success",
+  "top_risks": [
+   {
+    "category": "procurement",
+    "description": "Switchgear is late",
+    "id": "RISK-",
+    "impact": 4,
+    "mitigation": "Review and action as required",
+    "owner": null,
+    "probability": 4,
+    "risk_score": 16,
+    "score_basis": "given",
+    "severity": null,
+    "source": "auto",
+    "status": "Open"
+   }
+  ],
+  "total_risks": 1
+ },
+ "staff wanted": {
+  "action": "job_requisition",
+  "execution_mode": "drafted",
+  "issued": false,
+  "jr_number": "DRAFT-JR",
+  "noc": "not stated",
+  "noc_expiry": "not stated",
+  "note": "Draft job requisition from the operator-supplied scope — not an issued purchase order. A NOC or commercial term not supplied is left as 'not stated', never invented.",
+  "prequalification": [
+   "Relevant experience in works of this type and scale",
+   "Method statement and inspection-and-test plan for the works",
+   "Health, safety and environment record and resources"
+  ],
+  "procedure_context": {
+   "delegate_action": "job_requisition",
+   "execution_mode": "delegated",
+   "orchestrator_action": "job_requisition",
+   "procedure_id": "job_requisition",
+   "procedure_title": "Tendering - Job Requisition and Prequalifications"
+  },
+  "procedure_id": "job_requisition",
+  "scope": "Request 10 concrete workers for the slab from 2027-03-25 Request 10 concrete workers for the slab from 2027-03-25",
+  "shortlist_rubric": [
+   {
+    "criterion": "Technical compliance with the stated scope",
+    "weight": "40%"
+   },
+   {
+    "criterion": "Programme and mobilisation",
+    "weight": "20%"
+   },
+   {
+    "criterion": "HSE / method",
+    "weight": "20%"
+   },
+   {
+    "criterion": "Commercial offer (when priced)",
+    "weight": "20%"
+   }
+  ],
+  "status": "success",
+  "title": "Job requisition — Request 10 concrete workers for the slab from 2027-03-25 Request 10 concrete wor"
+ },
+ "sustainability": {
+  "action": "esg_sustainability_report",
+  "benchmarking": {
+   "note": "Industry-average / best-practice ESG benchmarks require a cited source; supply project_data.esg_benchmarks to compare.",
+   "your_score": null
+  },
+  "certification_eligibility": [],
+  "environmental": {
+   "carbon_emissions_tons": 147.2,
+   "carbon_intensity": null,
+   "energy_consumption_mwh": null,
+   "local_materials_percent": null,
+   "recycled_materials_percent": null,
+   "waste_diversion_percent": null,
+   "waste_generated_tons": null,
+   "water_usage_m3": null
+  },
+  "esg_scores": {
+   "data_status": {
+    "complete": false,
+    "note": "Overall score and rating reflect only pillars with supplied data; pillars without data are excluded, not scored as zero. Provide manpower/safety_records (social) and project_data (governance) for a full ESG rating.",
+    "pillars_assessed": [],
+    "pillars_missing_data": [
+     "environmental",
+     "governance",
+     "social"
+    ]
+   },
+   "environmental": null,
+   "governance": null,
+   "overall": null,
+   "rating": null,
+   "social": null
+  },
+  "governance": {
+   "anti_corruption_policies": null,
+   "ethics_training_compliance": null,
+   "supply_chain_audit_percent": null,
+   "transparency_score": null
+  },
+  "improvement_targets": {
+   "note": "Decarbonisation / net-zero / incident targets are client commitments — supply project_data.esg_targets to state them."
+  },
+  "recommendations": [
+   "Improve waste diversion and recycled content targets"
+  ],
+  "sdg_alignment": [],
+  "social": {
+   "community_investment": null,
+   "gender_diversity_percent": null,
+   "local_business_engagement_percent": null,
+   "local_hire_percent": null,
+   "lost_time_injury_rate": null,
+   "safety_incidents": 0,
+   "total_workforce": 20,
+   "training_hours": 40
+  },
+  "stakeholder_disclosure": "ESG performance cannot be stated — no scorable environmental, social or governance data was supplied.",
+  "status": "success"
+ },
+ "talk on safety": {
+  "action": "safety_briefing",
+  "briefing": "Safety briefing for the works described below. State the hazards of these works and the control for each, the people at risk, the PPE and any permits required, and the emergency arrangements; brief every worker and record attendance. This is a draft from the operator brief — not a substitute for the approved method statement, risk assessment or traffic management plan, and it invents no site-specific control.\n\nWorks: Concrete slab at the depot, 300 m3 in one pour Concrete slab at the depot, 300 m3 in one pour",
+  "note": "Draft from the operator-described works — not an approved method statement, risk assessment or TMP. Hazards and controls not supplied are to be assessed on site, never invented.",
+  "scope": "Concrete slab at the depot, 300 m3 in one pour Concrete slab at the depot, 300 m3 in one pour",
+  "status": "success",
+  "title": "Safety briefing — Concrete slab at the depot, 300 m3 in one pour Concrete slab at the depot, 300 m"
+ },
+ "tests before handover": {
+  "action": "commissioning_checklist_generated",
+  "checklists_by_system": {
+   "electrical": [
+    {
+     "acceptance_criteria": ">1 MΩ",
+     "overall_status": "pending",
+     "standard": "IEEE 43",
+     "system": "electrical",
+     "test": "Insulation Resistance",
+     "witness_required": false
+    },
+    {
+     "acceptance_criteria": "R1+R2 < design",
+     "overall_status": "pending",
+     "standard": "BS 7671",
+     "system": "electrical",
+     "test": "Continuity Testing",
+     "witness_required": false
+    },
+    {
+     "acceptance_criteria": "Zs < tabulated",
+     "overall_status": "pending",
+     "standard": "BS 7671",
+     "system": "electrical",
+     "test": "Earth Fault Loop",
+     "witness_required": true
+    },
+    {
+     "acceptance_criteria": "Trip time < 300ms",
+     "overall_status": "pending",
+     "standard": "BS 7671",
+     "system": "electrical",
+     "test": "RCD Testing",
+     "witness_required": true
+    },
+    {
+     "acceptance_criteria": "Full load 4 hours",
+     "overall_status": "pending",
+     "standard": "IEEE 450",
+     "system": "electrical",
+     "test": "Load Bank Test",
+     "witness_required": true
+    },
+    {
+     "acceptance_criteria": "THD < 5%",
+     "overall_status": "pending",
+     "standard": "IEEE 519",
+     "system": "electrical",
+     "test": "Power Quality",
+     "witness_required": false
+    },
+    {
+     "acceptance_criteria": "Start < 10 seconds",
+     "overall_status": "pending",
+     "standard": "NFPA 110",
+     "system": "electrical",
+     "test": "Generator Auto-Start",
+     "witness_required": true
+    }
+   ],
+   "plumbing": [
+    {
+     "acceptance_criteria": "No leaks at 1.5x working pressure",
+     "overall_status": "pending",
+     "standard": "IPC",
+     "system": "plumbing",
+     "test": "Water Pressure Test",
+     "witness_required": false
+    },
+    {
+     "acceptance_criteria": "Free flow, no blockages",
+     "overall_status": "pending",
+     "standard": "IPC",
+     "system": "plumbing",
+     "test": "Drainage Flow Test",
+     "witness_required": false
+    }
+   ],
+   "reservoir": [
+    {
+     "acceptance_criteria": "Debris, laitance and construction residue removed; outlets clear",
+     "hold_point": true,
+     "overall_status": "pending",
+     "standard": "Project spec / Pump station method statement",
+     "system": "reservoir",
+     "test": "Pre-fill cleanliness",
+     "witness_required": true
+    },
+    {
+     "acceptance_criteria": "Cubes meet C21-OPC; mix and pour volumes recorded (planned vs actual)",
+     "hold_point": true,
+     "overall_status": "pending",
+     "standard": "Cast in-situ concrete spec",
+     "system": "reservoir",
+     "test": "Concrete strength — C21-OPC cubes",
+     "witness_required": true
+    },
+    {
+     "acceptance_criteria": "Blinding as poured; shortfall vs planned volume noted before fill",
+     "overall_status": "pending",
+     "standard": "Pour record / IFC",
+     "system": "reservoir",
+     "test": "Blinding extent and volume",
+     "witness_required": true
+    },
+    {
+     "acceptance_criteria": "Valves isolated; no backflow into live mains during first wet test",
+     "hold_point": true,
+     "overall_status": "pending",
+     "standard": "Pump station O&M / method statement",
+     "system": "reservoir",
+     "test": "Inlet and outlet isolation",
+     "witness_required": true
+    },
+    {
+     "acceptance_criteria": "No visible leakage during hold; seepage within spec",
+     "hold_point": true,
+     "overall_status": "pending",
+     "standard": "BS 8007 / project spec",
+     "system": "reservoir",
+     "test": "First wet test / watertightness",
+     "witness_required": true
+    },
+    {
+     "acceptance_criteria": "Controlled fill; drawdown rate and residual volume recorded",
+     "overall_status": "pending",
+     "standard": "Project commissioning plan",
+     "system": "reservoir",
+     "test": "Fill and drawdown cycle",
+     "witness_required": true
+    },
+    {
+     "acceptance_criteria": "Gauges reading; alarms proved if installed",
+     "overall_status": "pending",
+     "standard": "Manufacturer / Pump station spec",
+     "system": "reservoir",
+     "test": "Level gauges and instrumentation",
+     "witness_required": false
+    }
+   ]
+  },
+  "commissioning_period_weeks": 6,
+  "completion_target": "2027-06-29T00:00:00",
+  "deficiency_tracking": [],
+  "documentation_required": [
+   "electrical_commissioning_report.pdf",
+   "plumbing_commissioning_report.pdf",
+   "reservoir_commissioning_report.pdf"
+  ],
+  "final_sign_off": {
+   "client_representative": "pending",
+   "commissioning_authority": "pending",
+   "electrical_contractor": "pending",
+   "fire_contractor": "pending",
+   "mechanical_contractor": "pending"
+  },
+  "held_test_types": [
+   "bms",
+   "building_envelope",
+   "electrical",
+   "elevators",
+   "fire_protection",
+   "hvac",
+   "plumbing",
+   "reservoir",
+   "waterproofing"
+  ],
+  "master_test_schedule": [
+   {
+    "acceptance_criteria": ">1 MΩ",
+    "overall_status": "pending",
+    "standard": "IEEE 43",
+    "system": "electrical",
+    "test": "Insulation Resistance",
+    "witness_required": false
+   },
+   {
+    "acceptance_criteria": "R1+R2 < design",
+    "overall_status": "pending",
+    "standard": "BS 7671",
+    "system": "electrical",
+    "test": "Continuity Testing",
+    "witness_required": false
+   },
+   {
+    "acceptance_criteria": "Zs < tabulated",
+    "overall_status": "pending",
+    "standard": "BS 7671",
+    "system": "electrical",
+    "test": "Earth Fault Loop",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Trip time < 300ms",
+    "overall_status": "pending",
+    "standard": "BS 7671",
+    "system": "electrical",
+    "test": "RCD Testing",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Full load 4 hours",
+    "overall_status": "pending",
+    "standard": "IEEE 450",
+    "system": "electrical",
+    "test": "Load Bank Test",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "THD < 5%",
+    "overall_status": "pending",
+    "standard": "IEEE 519",
+    "system": "electrical",
+    "test": "Power Quality",
+    "witness_required": false
+   },
+   {
+    "acceptance_criteria": "Start < 10 seconds",
+    "overall_status": "pending",
+    "standard": "NFPA 110",
+    "system": "electrical",
+    "test": "Generator Auto-Start",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "No leaks at 1.5x working pressure",
+    "overall_status": "pending",
+    "standard": "IPC",
+    "system": "plumbing",
+    "test": "Water Pressure Test",
+    "witness_required": false
+   },
+   {
+    "acceptance_criteria": "Free flow, no blockages",
+    "overall_status": "pending",
+    "standard": "IPC",
+    "system": "plumbing",
+    "test": "Drainage Flow Test",
+    "witness_required": false
+   },
+   {
+    "acceptance_criteria": "Debris, laitance and construction residue removed; outlets clear",
+    "hold_point": true,
+    "overall_status": "pending",
+    "standard": "Project spec / Pump station method statement",
+    "system": "reservoir",
+    "test": "Pre-fill cleanliness",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Cubes meet C21-OPC; mix and pour volumes recorded (planned vs actual)",
+    "hold_point": true,
+    "overall_status": "pending",
+    "standard": "Cast in-situ concrete spec",
+    "system": "reservoir",
+    "test": "Concrete strength — C21-OPC cubes",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Blinding as poured; shortfall vs planned volume noted before fill",
+    "overall_status": "pending",
+    "standard": "Pour record / IFC",
+    "system": "reservoir",
+    "test": "Blinding extent and volume",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Valves isolated; no backflow into live mains during first wet test",
+    "hold_point": true,
+    "overall_status": "pending",
+    "standard": "Pump station O&M / method statement",
+    "system": "reservoir",
+    "test": "Inlet and outlet isolation",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "No visible leakage during hold; seepage within spec",
+    "hold_point": true,
+    "overall_status": "pending",
+    "standard": "BS 8007 / project spec",
+    "system": "reservoir",
+    "test": "First wet test / watertightness",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Controlled fill; drawdown rate and residual volume recorded",
+    "overall_status": "pending",
+    "standard": "Project commissioning plan",
+    "system": "reservoir",
+    "test": "Fill and drawdown cycle",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Gauges reading; alarms proved if installed",
+    "overall_status": "pending",
+    "standard": "Manufacturer / Pump station spec",
+    "system": "reservoir",
+    "test": "Level gauges and instrumentation",
+    "witness_required": false
+   }
+  ],
+  "project_phase": "pre_handover",
+  "status": "success",
+  "substantial_completion_target": "2027-05-18",
+  "summary": {
+   "failed": 0,
+   "passed": 0,
+   "pending": 16,
+   "percent_complete": 0.0,
+   "systems_covered": 3,
+   "total_tests": 16
+  },
+  "systems_covered_list": [
+   "electrical",
+   "plumbing",
+   "reservoir"
+  ],
+  "systems_requested": [
+   "electrical",
+   "plumbing",
+   "reservoir"
+  ],
+  "third_party_testing": [],
+  "training_requirements": [
+   {
+    "system": "electrical",
+    "training": "Operator training for electrical"
+   },
+   {
+    "system": "plumbing",
+    "training": "Operator training for plumbing"
+   },
+   {
+    "system": "reservoir",
+    "training": "Operator training for reservoir"
+   }
+  ],
+  "unrecognized_systems": [],
+  "witness_required": [
+   {
+    "acceptance_criteria": "Zs < tabulated",
+    "overall_status": "pending",
+    "standard": "BS 7671",
+    "system": "electrical",
+    "test": "Earth Fault Loop",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Trip time < 300ms",
+    "overall_status": "pending",
+    "standard": "BS 7671",
+    "system": "electrical",
+    "test": "RCD Testing",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Full load 4 hours",
+    "overall_status": "pending",
+    "standard": "IEEE 450",
+    "system": "electrical",
+    "test": "Load Bank Test",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Start < 10 seconds",
+    "overall_status": "pending",
+    "standard": "NFPA 110",
+    "system": "electrical",
+    "test": "Generator Auto-Start",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Debris, laitance and construction residue removed; outlets clear",
+    "hold_point": true,
+    "overall_status": "pending",
+    "standard": "Project spec / Pump station method statement",
+    "system": "reservoir",
+    "test": "Pre-fill cleanliness",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Cubes meet C21-OPC; mix and pour volumes recorded (planned vs actual)",
+    "hold_point": true,
+    "overall_status": "pending",
+    "standard": "Cast in-situ concrete spec",
+    "system": "reservoir",
+    "test": "Concrete strength — C21-OPC cubes",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Blinding as poured; shortfall vs planned volume noted before fill",
+    "overall_status": "pending",
+    "standard": "Pour record / IFC",
+    "system": "reservoir",
+    "test": "Blinding extent and volume",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Valves isolated; no backflow into live mains during first wet test",
+    "hold_point": true,
+    "overall_status": "pending",
+    "standard": "Pump station O&M / method statement",
+    "system": "reservoir",
+    "test": "Inlet and outlet isolation",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "No visible leakage during hold; seepage within spec",
+    "hold_point": true,
+    "overall_status": "pending",
+    "standard": "BS 8007 / project spec",
+    "system": "reservoir",
+    "test": "First wet test / watertightness",
+    "witness_required": true
+   },
+   {
+    "acceptance_criteria": "Controlled fill; drawdown rate and residual volume recorded",
+    "overall_status": "pending",
+    "standard": "Project commissioning plan",
+    "system": "reservoir",
+    "test": "Fill and drawdown cycle",
+    "witness_required": true
+   }
+  ]
+ },
+ "the same by its words": {
+  "calculation": "concrete_volume",
+  "certified": false,
+  "kernel": "concrete_volume",
+  "method": "Concrete volume for a rectangular slab/element, a cylinder (column/pile), or a trapezoidal section (channel/footing), plus a waste allowance.",
+  "note": "Deterministic engineering calculation. Any cost figure uses only the rates given; a rate that was not given is asked for or reported missing, never assumed.",
+  "provenance": "kernel",
+  "result": {
+   "defaults_used": [
+    {
+     "label": "shape",
+     "parameter": "shape",
+     "value": "rectangular"
+    },
+    {
+     "label": "number of elements",
+     "parameter": "quantity",
+     "value": 1
+    }
+   ],
+   "net_volume_m3": 300.0,
+   "note": "Net = 40*25*0.3 = 300.000 m3; no waste percent was given and none is assumed, so no volume with waste is given.",
+   "quantity": 1.0,
+   "shape": "rectangular",
+   "standard": "geometry",
+   "value": 300.0,
+   "volume_m3": 300.0,
+   "waste_not_given": "waste_percent not given: give it (5 for 5 percent) for the volume with waste"
+  },
+  "routed_from": "formula_execute",
+  "standard": "geometry",
+  "status": "success"
+ },
+ "ways to save": {
+  "action": "value_engineering_analysis",
+  "alternatives_identified": 4,
+  "analysis_parameters": {
+   "carbon_priority": false,
+   "cost_overrun_threshold": "not specified",
+   "target_reduction": "not specified"
+  },
+  "approvals_required": [
+   "Engineer",
+   "Client"
+  ],
+  "by_category": {
+   "blockwork walls": [
+    {
+     "alternative": "aac_blocks",
+     "applies_to_boq_item": null,
+     "approval_required": [
+      "architect",
+      "engineer"
+     ],
+     "carbon_delta_amount": 0.0,
+     "carbon_delta_percent": -30,
+     "cost_delta_amount": 9900.0,
+     "cost_delta_percent": 15,
+     "description": "Replace concrete blocks with AAC",
+     "original": "blockwork walls",
+     "performance_impact": "improved_insulation",
+     "viability_score": 0.8
+    }
+   ],
+   "concrete slab": [
+    {
+     "alternative": "concrete_with_ggbs",
+     "applies_to_boq_item": null,
+     "approval_required": [
+      "engineer",
+      "client"
+     ],
+     "carbon_delta_amount": 0.0,
+     "carbon_delta_percent": -35,
+     "cost_delta_amount": -2400.0,
+     "cost_delta_percent": -5,
+     "description": "Replace 40% cement with GGBS",
+     "original": "concrete slab",
+     "performance_impact": "minimal",
+     "viability_score": 0.9
+    },
+    {
+     "alternative": "concrete_with_fly_ash",
+     "applies_to_boq_item": null,
+     "approval_required": [
+      "engineer"
+     ],
+     "carbon_delta_amount": 0.0,
+     "carbon_delta_percent": -25,
+     "cost_delta_amount": -3840.0,
+     "cost_delta_percent": -8,
+     "description": "Replace 30% cement with fly ash",
+     "original": "concrete slab",
+     "performance_impact": "minimal",
+     "viability_score": 0.85
+    }
+   ],
+   "structural steel frame": [
+    {
+     "alternative": "high_recycled_steel",
+     "applies_to_boq_item": null,
+     "approval_required": [],
+     "carbon_delta_amount": 0.0,
+     "carbon_delta_percent": -40,
+     "cost_delta_amount": 0.0,
+     "cost_delta_percent": 0,
+     "description": "Specify EAF steel with 95% recycled content",
+     "original": "structural steel frame",
+     "performance_impact": "none",
+     "viability_score": 0.95
+    }
+   ]
+  },
+  "catalogue_basis": "Indicative general-knowledge value-engineering substitutions; confirm cost and carbon deltas against project rates and EPDs.",
+  "current_project_cost": 561559.5,
+  "impact_summary": {
+   "carbon_impact": 0,
+   "cost_savings": 6240.0,
+   "cost_savings_percent": 6.239999999999999,
+   "quality_impact": "neutral",
+   "risk_level": "medium",
+   "schedule_impact_days": 7
+  },
+  "implementation_roadmap": [
+   "Identify affected BOQ items",
+   "Obtain engineer approval",
+   "Update specifications",
+   "Issue variation order"
+  ],
+  "recommended_scenario": {
+   "carbon_delta": 0,
+   "cost_savings": 6240.0,
+   "name": "aggressive",
+   "quality_impact": "neutral",
+   "risk_level": "medium",
+   "savings_percent": 6.239999999999999,
+   "schedule_impact": 7
+  },
+  "scenarios": {
+   "aggressive": {
+    "carbon_delta": 0,
+    "cost_savings": 6240.0,
+    "name": "aggressive",
+    "quality_impact": "neutral",
+    "risk_level": "medium",
+    "savings_percent": 6.239999999999999,
+    "schedule_impact": 7
+   },
+   "carbon_optimized": {
+    "carbon_delta": 0,
+    "cost_savings": 0,
+    "name": "carbon_optimized",
+    "quality_impact": "neutral",
+    "risk_level": "low",
+    "savings_percent": 0,
+    "schedule_impact": 0
+   },
+   "conservative": {
+    "carbon_delta": 0.0,
+    "cost_savings": 3120.0,
+    "name": "conservative",
+    "quality_impact": "neutral",
+    "risk_level": "low",
+    "savings_percent": 5,
+    "schedule_impact": 0
+   }
+  },
+  "status": "success",
+  "viable_alternatives": 4
+ },
+ "what the change does": {
+  "action": "change_order_analysis",
+  "approvals_required": [
+   "PM",
+   "QS"
+  ],
+  "category": "general",
+  "change_type": "general",
+  "complexity": "low",
+  "cost_impact": {
+   "breakdown_percentages": {
+    "direct": "80.0%",
+    "overhead": "16.0%",
+    "risk": "4.0%"
+   },
+   "direct_cost": 3600.0,
+   "overhead": 720.0,
+   "profit": 0.0,
+   "rates_applied": {
+    "overhead_percent": 20.0,
+    "profit_percent": 0,
+    "risk_percent": 5.0
+   },
+   "rates_basis": {
+    "overhead_percent": "platform's own figure; confirm against the contract",
+    "profit_percent": "platform's own figure; confirm against the contract",
+    "risk_percent": "platform's own figure; confirm against the contract"
+   },
+   "risk_allowance": 180.0,
+   "total": 4500.0
+  },
+  "recommendation": "Approve with conditions",
+  "risk_level": null,
+  "schedule_impact_days": 0,
+  "status": "success",
+  "trade_involved": "general"
+ },
+ "what to order": {
+  "action": "procurement_list",
+  "action_required": [
+   "Issue RFQ for 'Electrical installation' immediately — lead time 20 weeks",
+   "Issue RFQ for 'Structural steel frame' immediately — lead time 14 weeks"
+  ],
+  "budget": null,
+  "budget_variance": null,
+  "by_category": {
+   "Concrete": {
+    "items": [
+     "Concrete slab"
+    ],
+    "total": 48000.0
+   },
+   "Earthworks": {
+    "items": [
+     "Bulk excavation"
+    ],
+    "total": 16159.5
+   },
+   "Electrical": {
+    "items": [
+     "Electrical installation"
+    ],
+    "total": 114000.0
+   },
+   "Masonry": {
+    "items": [
+     "Blockwork walls"
+    ],
+    "total": 66000.0
+   },
+   "Mechanical": {
+    "items": [
+     "Pump room pipework"
+    ],
+    "total": 27200.0
+   },
+   "Reinforcement": {
+    "items": [
+     "Rebar to slab"
+    ],
+    "total": 43700.0
+   },
+   "Steel": {
+    "items": [
+     "Structural steel frame"
+    ],
+    "total": 246500.0
+   }
+  },
+  "critical_long_lead_items": 2,
+  "procurement_list": [
+   {
+    "category": "Electrical",
+    "item": "Electrical installation",
+    "lead_time_weeks": 20,
+    "order_by": "2026-10-12",
+    "priority": "critical",
+    "quantity": 950,
+    "supplier_type": "not stated",
+    "total_cost": 114000,
+    "unit": "m2",
+    "unit_cost": 120,
+    "unit_cost_currency": null
+   },
+   {
+    "category": "Steel",
+    "item": "Structural steel frame",
+    "lead_time_weeks": 14,
+    "order_by": "2026-11-23",
+    "priority": "critical",
+    "quantity": 85,
+    "supplier_type": "not stated",
+    "total_cost": 246500,
+    "unit": "t",
+    "unit_cost": 2900,
+    "unit_cost_currency": null
+   },
+   {
+    "category": "Mechanical",
+    "item": "Pump room pipework",
+    "lead_time_weeks": 8,
+    "order_by": "2027-01-04",
+    "priority": "high",
+    "quantity": 320,
+    "supplier_type": "not stated",
+    "total_cost": 27200,
+    "unit": "m",
+    "unit_cost": 85,
+    "unit_cost_currency": null
+   },
+   {
+    "category": "Reinforcement",
+    "item": "Rebar to slab",
+    "lead_time_weeks": 4,
+    "order_by": "2027-02-01",
+    "priority": "normal",
+    "quantity": 38,
+    "supplier_type": "not stated",
+    "total_cost": 43700,
+    "unit": "t",
+    "unit_cost": 1150,
+    "unit_cost_currency": null
+   },
+   {
+    "category": "Masonry",
+    "item": "Blockwork walls",
+    "lead_time_weeks": 3,
+    "order_by": "2027-02-08",
+    "priority": "normal",
+    "quantity": 1200,
+    "supplier_type": "not stated",
+    "total_cost": 66000,
+    "unit": "m2",
+    "unit_cost": 55,
+    "unit_cost_currency": null
+   },
+   {
+    "category": "Concrete",
+    "item": "Concrete slab",
+    "lead_time_weeks": 1,
+    "order_by": "2027-02-22",
+    "priority": "normal",
+    "quantity": 300.0,
+    "supplier_type": "not stated",
+    "total_cost": 48000.0,
+    "unit": "m3",
+    "unit_cost": 160,
+    "unit_cost_currency": null
+   },
+   {
+    "category": "Earthworks",
+    "item": "Bulk excavation",
+    "lead_time_weeks": null,
+    "order_by": null,
+    "priority": "not stated",
+    "quantity": 1701.0,
+    "supplier_type": "not stated",
+    "total_cost": 16159.5,
+    "unit": "m3",
+    "unit_cost": 9.5,
+    "unit_cost_currency": null
+   }
+  ],
+  "recommendations": [
+   "Immediate action: 2 items have lead times ≥ 12 weeks — issue RFQs and appoint suppliers now",
+   "1 items have lead times ≥ 20 weeks — consider early letters of intent to secure slots"
+  ],
+  "status": "success",
+  "total_items": 7,
+  "total_procurement_cost": 561559.5
+ },
+ "whom to buy from": {
+  "action": "procurement_optimization",
+  "bundle_recommendations": [],
+  "consolidation_opportunities": [],
+  "optimization_insights": [],
+  "procurement_plan": {
+   "critical_path_items": 0,
+   "plan": [
+    {
+     "alternative_suppliers": [
+      "Supplier A"
+     ],
+     "boq_item": "G510",
+     "buffer_weeks": 2,
+     "inspection_required": false,
+     "material": "reinforcement",
+     "order_date": "2027-02-11T00:00:00",
+     "order_lead_time": 4,
+     "packaging_strategy": "standard",
+     "quantity": 38,
+     "recommended_supplier": "Supplier B",
+     "required_date": "2027-03-11",
+     "supplier_score": 81.0,
+     "unit": "t"
+    },
+    {
+     "alternative_suppliers": [
+      "Supplier A"
+     ],
+     "boq_item": "F110",
+     "buffer_weeks": 2,
+     "inspection_required": false,
+     "material": "concrete",
+     "order_date": "2027-02-25T00:00:00",
+     "order_lead_time": 4,
+     "packaging_strategy": "bulk",
+     "quantity": 300.0,
+     "recommended_supplier": "Supplier B",
+     "required_date": "2027-03-25",
+     "supplier_score": 81.0,
+     "unit": "m3"
+    },
+    {
+     "alternative_suppliers": [
+      "Supplier A"
+     ],
+     "boq_item": "M110",
+     "buffer_weeks": 2,
+     "inspection_required": false,
+     "material": "steel",
+     "order_date": "2027-03-16T00:00:00",
+     "order_lead_time": 4,
+     "packaging_strategy": "standard",
+     "quantity": 85,
+     "recommended_supplier": "Supplier B",
+     "required_date": "2027-04-13",
+     "supplier_score": 81.0,
+     "unit": "t"
+    },
+    {
+     "alternative_suppliers": [
+      "Supplier A"
+     ],
+     "boq_item": "U110",
+     "buffer_weeks": 2,
+     "inspection_required": false,
+     "material": "masonry",
+     "order_date": "2027-03-16T00:00:00",
+     "order_lead_time": 4,
+     "packaging_strategy": "bulk",
+     "quantity": 1200,
+     "recommended_supplier": "Supplier B",
+     "required_date": "2027-04-13",
+     "supplier_score": 81.0,
+     "unit": "m2"
+    },
+    {
+     "alternative_suppliers": [
+      "Supplier A"
+     ],
+     "boq_item": "X110",
+     "buffer_weeks": 2,
+     "inspection_required": false,
+     "material": "electrical",
+     "order_date": "2027-03-30T00:00:00",
+     "order_lead_time": 4,
+     "packaging_strategy": "bulk",
+     "quantity": 950,
+     "recommended_supplier": "Supplier B",
+     "required_date": "2027-04-27",
+     "supplier_score": 81.0,
+     "unit": "m2"
+    },
+    {
+     "alternative_suppliers": [
+      "Supplier A"
+     ],
+     "boq_item": "I110",
+     "buffer_weeks": 2,
+     "inspection_required": false,
+     "material": "mechanical",
+     "order_date": "2027-04-05T00:00:00",
+     "order_lead_time": 4,
+     "packaging_strategy": "bulk",
+     "quantity": 320,
+     "recommended_supplier": "Supplier B",
+     "required_date": "2027-05-03",
+     "supplier_score": 81.0,
+     "unit": "m"
+    }
+   ],
+   "total_items": 6,
+   "total_value": 0
+  },
+  "risk_mitigation": [],
+  "status": "success",
+  "suppliers_evaluated": 2,
+  "timeline": {
+   "earliest_order": "2027-02-11T00:00:00",
+   "latest_order": "2027-04-05T00:00:00"
+  },
+  "top_suppliers": [
+   {
+    "capabilities": [],
+    "certifications": [],
+    "geographic_location": null,
+    "lead_time_weeks": 4,
+    "name": "Supplier B",
+    "payment_terms": null,
+    "recommended_for": [],
+    "scores": {
+     "delivery_reliability": 90,
+     "price_competitiveness": 72
+    },
+    "scoring_basis": "2 of 6 criteria supplied (delivery_reliability, price_competitiveness)",
+    "total_score": 81.0
+   },
+   {
+    "capabilities": [],
+    "certifications": [],
+    "geographic_location": null,
+    "lead_time_weeks": 6,
+    "name": "Supplier A",
+    "payment_terms": null,
+    "recommended_for": [],
+    "scores": {
+     "delivery_reliability": 70,
+     "price_competitiveness": 80
+    },
+    "scoring_basis": "2 of 6 criteria supplied (delivery_reliability, price_competitiveness)",
+    "total_score": 75.0
+   }
+  ]
+ },
+ "why it is late": {
+  "action": "forensic_delay_analysis",
+  "analysis_method": "windows",
+  "apportionment": {
+   "compensable_days": 8,
+   "concurrent_days": 0,
+   "contractor_entitlement": 8,
+   "contractor_responsible": 0,
+   "non_compensable_days": 0,
+   "shared_delay": 0,
+   "total_delay": 8
+  },
+  "concurrency_analysis": {
+   "_note": "Concurrent days = calendar days on which 2+ delay events are simultaneously active. Day-level granularity; for hour-level concurrency a different model is required.",
+   "compensable_events": 1,
+   "concurrent_days": 0,
+   "events_analyzed": 1,
+   "events_skipped_no_date": 0,
+   "non_excusable_events": 0
+  },
+  "critical_path_analysis": {
+   "baseline_critical_count": 0,
+   "critical_path_unchanged": true,
+   "newly_critical": [],
+   "no_longer_critical": [],
+   "unchanged_critical": [],
+   "updated_critical_count": 0
+  },
+  "delay_calculation": {
+   "method": "Windows Analysis",
+   "methodology_notes": "Schedule divided into time windows, delay apportioned per period",
+   "total_delay_days": 8,
+   "window_details": [
+    {
+     "cumulative_delay": 8,
+     "events_count": 1,
+     "float_consumed": 4.0,
+     "period": "2027-03",
+     "this_period_delay": 8
+    }
+   ],
+   "windows_analyzed": 1
+  },
+  "delay_events": {
+   "compensable": 1,
+   "excusable": 1,
+   "non_compensable": 0,
+   "non_excusable": 0,
+   "total_identified": 1
+  },
+  "entitlement_summary": {
+   "eot_entitled_days": 8,
+   "liquidated_damages_risk": false,
+   "prolongation_costs_entitled": true
+  },
+  "expert_report_sections": [
+   "Introduction and Instructions",
+   "Summary of Opinions",
+   "Project Overview",
+   "Contractual Provisions",
+   "Methodology",
+   "As-Planned vs As-Built",
+   "Delay Events Analysis",
+   "Causation",
+   "Entitlement Quantification",
+   "Conclusions"
+  ],
+  "project_duration": {
+   "as_built": 0,
+   "baseline": 0,
+   "net_delay": 8
+  },
+  "recommended_claim_value": 40000,
+  "status": "success"
+ },
+ "work breakdown of the bill": {
+  "activities": [
+   {
+    "code": "P.1",
+    "critical": true,
+    "duration_days": 90,
+    "early_finish_date": "2027-07-06",
+    "early_finish_day": 90,
+    "early_start_date": "2027-03-01",
+    "early_start_day": 0,
+    "id": "P.1",
+    "late_finish_day": 90,
+    "late_start_day": 0,
+    "linked_to_install": false,
+    "long_lead": true,
+    "name": "Procure switchgear (long-lead)",
+    "predecessors": [],
+    "resources": [
+     "procurement"
+    ],
+    "total_float_days": 0,
+    "wbs": "P.1",
+    "wbs_code": "P.1",
+    "wbs_phase": "Procurement / Long-Lead"
+   },
+   {
+    "boq": {
+     "category": "Earthworks/Excavation",
+     "description": "Bulk excavation",
+     "item_key": "E210",
+     "source": null
+    },
+    "code": "1.1",
+    "critical": false,
+    "duration_basis": "estimated — kernel productivity_manpower_duration, basis 1701.0@200 m3 per day",
+    "duration_certified": false,
+    "duration_days": 9,
+    "duration_provenance": "kernel",
+    "duration_standard": "PE formula sheet (Productivity / Manpower / Duration)",
+    "early_finish_date": "2027-03-12",
+    "early_finish_day": 9,
+    "early_start_date": "2027-03-01",
+    "early_start_day": 0,
+    "id": "1.1",
+    "late_finish_day": 14,
+    "late_start_day": 5,
+    "name": "E210 Bulk excavation",
+    "predecessors": [],
+    "resources": [
+     "earthworks"
+    ],
+    "total_float_days": 5,
+    "wbs": "1.1",
+    "wbs_code": "1.1",
+    "wbs_phase": "mixed_scope"
+   },
+   {
+    "boq": {
+     "category": "Reinforcement",
+     "description": "Rebar to slab",
+     "item_key": "G510",
+     "source": null
+    },
+    "code": "1.2",
+    "critical": false,
+    "duration_basis": "estimated — kernel productivity_manpower_duration, basis 38.0@4 t per day",
+    "duration_certified": false,
+    "duration_days": 10,
+    "duration_provenance": "kernel",
+    "duration_standard": "PE formula sheet (Productivity / Manpower / Duration)",
+    "early_finish_date": "2027-03-26",
+    "early_finish_day": 19,
+    "early_start_date": "2027-03-12",
+    "early_start_day": 9,
+    "id": "1.2",
+    "late_finish_day": 24,
+    "late_start_day": 14,
+    "name": "G510 Rebar to slab",
+    "predecessors": [
+     "1.1"
+    ],
+    "resources": [
+     "steelfixing"
+    ],
+    "total_float_days": 5,
+    "wbs": "1.2",
+    "wbs_code": "1.2",
+    "wbs_phase": "mixed_scope"
+   },
+   {
+    "boq": {
+     "category": "Concrete",
+     "description": "Concrete slab",
+     "item_key": "F110",
+     "source": null
+    },
+    "code": "1.3",
+    "critical": false,
+    "duration_basis": "estimated — kernel productivity_manpower_duration, basis 300.0@60 m3 per day",
+    "duration_certified": false,
+    "duration_days": 5,
+    "duration_provenance": "kernel",
+    "duration_standard": "PE formula sheet (Productivity / Manpower / Duration)",
+    "early_finish_date": "2027-04-02",
+    "early_finish_day": 24,
+    "early_start_date": "2027-03-26",
+    "early_start_day": 19,
+    "id": "1.3",
+    "late_finish_day": 29,
+    "late_start_day": 24,
+    "name": "F110 Concrete slab",
+    "predecessors": [
+     "1.2"
+    ],
+    "resources": [
+     "concrete"
+    ],
+    "total_float_days": 5,
+    "wbs": "1.3",
+    "wbs_code": "1.3",
+    "wbs_phase": "mixed_scope"
+   },
+   {
+    "boq": {
+     "category": "Structural Steel",
+     "description": "Structural steel frame",
+     "item_key": "M110",
+     "source": null
+    },
+    "code": "1.4",
+    "critical": false,
+    "duration_basis": "estimated — kernel productivity_manpower_duration, basis 85.0@8 t per day",
+    "duration_certified": false,
+    "duration_days": 11,
+    "duration_provenance": "kernel",
+    "duration_standard": "PE formula sheet (Productivity / Manpower / Duration)",
+    "early_finish_date": "2027-04-20",
+    "early_finish_day": 35,
+    "early_start_date": "2027-04-02",
+    "early_start_day": 24,
+    "id": "1.4",
+    "late_finish_day": 40,
+    "late_start_day": 29,
+    "name": "M110 Structural steel frame",
+    "predecessors": [
+     "1.3"
+    ],
+    "resources": [
+     "steel_erection"
+    ],
+    "total_float_days": 5,
+    "wbs": "1.4",
+    "wbs_code": "1.4",
+    "wbs_phase": "mixed_scope"
+   },
+   {
+    "boq": {
+     "category": "Masonry/Blockwork",
+     "description": "Blockwork walls",
+     "item_key": "U110",
+     "source": null
+    },
+    "code": "1.5",
+    "critical": false,
+    "duration_basis": "estimated — kernel productivity_manpower_duration, basis 1200.0@80 m2 per day",
+    "duration_certified": false,
+    "duration_days": 15,
+    "duration_provenance": "kernel",
+    "duration_standard": "PE formula sheet (Productivity / Manpower / Duration)",
+    "early_finish_date": "2027-05-11",
+    "early_finish_day": 50,
+    "early_start_date": "2027-04-20",
+    "early_start_day": 35,
+    "id": "1.5",
+    "late_finish_day": 55,
+    "late_start_day": 40,
+    "name": "U110 Blockwork walls",
+    "predecessors": [
+     "1.4"
+    ],
+    "resources": [
+     "masonry"
+    ],
+    "total_float_days": 5,
+    "wbs": "1.5",
+    "wbs_code": "1.5",
+    "wbs_phase": "mixed_scope"
+   },
+   {
+    "boq": {
+     "category": "Electrical (MEP)",
+     "description": "Electrical installation",
+     "item_key": "X110",
+     "source": null
+    },
+    "code": "1.6",
+    "critical": false,
+    "duration_basis": "estimated — kernel productivity_manpower_duration, basis 950.0@40 m2 per day",
+    "duration_certified": false,
+    "duration_days": 24,
+    "duration_provenance": "kernel",
+    "duration_standard": "PE formula sheet (Productivity / Manpower / Duration)",
+    "early_finish_date": "2027-06-14",
+    "early_finish_day": 74,
+    "early_start_date": "2027-05-11",
+    "early_start_day": 50,
+    "id": "1.6",
+    "late_finish_day": 79,
+    "late_start_day": 55,
+    "name": "X110 Electrical installation",
+    "predecessors": [
+     "1.5"
+    ],
+    "resources": [
+     "electrical"
+    ],
+    "total_float_days": 5,
+    "wbs": "1.6",
+    "wbs_code": "1.6",
+    "wbs_phase": "mixed_scope"
+   },
+   {
+    "boq": {
+     "category": "Mechanical/HVAC (MEP)",
+     "description": "Pump room pipework",
+     "item_key": "I110",
+     "source": null
+    },
+    "code": "1.7",
+    "critical": false,
+    "duration_basis": "estimated — kernel productivity_manpower_duration, basis 320.0@30 m per day",
+    "duration_certified": false,
+    "duration_days": 11,
+    "duration_provenance": "kernel",
+    "duration_standard": "PE formula sheet (Productivity / Manpower / Duration)",
+    "early_finish_date": "2027-06-29",
+    "early_finish_day": 85,
+    "early_start_date": "2027-06-14",
+    "early_start_day": 74,
+    "id": "1.7",
+    "late_finish_day": 90,
+    "late_start_day": 79,
+    "name": "I110 Pump room pipework",
+    "predecessors": [
+     "1.6"
+    ],
+    "resources": [
+     "hvac"
+    ],
+    "total_float_days": 5,
+    "wbs": "1.7",
+    "wbs_code": "1.7",
+    "wbs_phase": "mixed_scope"
+   }
+  ],
+  "actual_count": 8,
+  "assumptions": [
+   "Scope packages are the elected BOQ rows (Earthworks/Excavation, Reinforcement, Concrete, Structural Steel, Masonry/Blockwork, Electrical (MEP), Mechanical/HVAC (MEP)); none were invented.",
+   "Durations are derived from each row's quantity via the construction kernel — a stated productivity rate where the row carries one, otherwise a generic sourced productivity norm for the row's trade; a row with neither is left UNKNOWN (not defaulted) and the schedule is reported incomplete.",
+   "FS-only predecessors; no SS/FF/SF; zero lag.",
+   "1 long-lead procurement activities injected from extracted equipment lead times; each links as a predecessor to its matching install activity (unmatched items kept as standalone markers)."
+  ],
+  "brief": "",
+  "procurement_injected": 1,
+  "project_type": "mixed",
+  "scaffold": {
+   "citations": [
+    "E210",
+    "G510",
+    "F110",
+    "M110",
+    "U110",
+    "X110",
+    "I110"
+   ],
+   "declaration": "High-level WBS derived from this project's BOQ (Earthworks/Excavation, Reinforcement, Concrete, Structural Steel, Masonry/Blockwork, Electrical (MEP), Mechanical/HVAC (MEP)). Only elected measured rows are shown; no template packages were added. Durations are computed by the construction kernel from each row's quantity (a stated rate or a generic sourced productivity norm); rows with neither are left UNKNOWN. Items: E210, G510, F110, M110, U110, X110, I110.",
+   "derived_from_boq": true,
+   "project_type": "mixed",
+   "project_type_inferred": false,
+   "source": "boq",
+   "trades": [
+    "Earthworks/Excavation",
+    "Reinforcement",
+    "Concrete",
+    "Structural Steel",
+    "Masonry/Blockwork",
+    "Electrical (MEP)",
+    "Mechanical/HVAC (MEP)"
+   ],
+   "zone_labels": "none"
+  },
+  "schedule_incomplete": false,
+  "start_date": "2027-03-01",
+  "status": "success",
+  "summary": {
+   "critical_count": 1,
+   "critical_path_activity_ids": [
+    "P.1"
+   ],
+   "project_finish": "2027-07-06",
+   "total_duration_days": 90,
+   "work_weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "target_count": 200,
+  "target_milestones": [],
+  "unscheduled_activities": [],
+  "wbs_tree": {
+   "1": "Mixed scope",
+   "1.1": "E210 Bulk excavation",
+   "1.2": "G510 Rebar to slab",
+   "1.3": "F110 Concrete slab",
+   "1.4": "M110 Structural steel frame",
+   "1.5": "U110 Blockwork walls",
+   "1.6": "X110 Electrical installation",
+   "1.7": "I110 Pump room pipework"
+  },
+  "working_week": {
+   "holidays": [
+    "2027-04-05"
+   ],
+   "work_weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ }
+}

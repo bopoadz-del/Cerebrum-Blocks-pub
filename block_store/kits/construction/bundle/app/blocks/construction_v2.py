@@ -1,84 +1,93 @@
-"""Construction Block v2 - the facts of a construction text, each with its sentence.
+"""Construction v2: the construction actions of the Shovel, as they run there.
 
-The whole code is the block's own folder, ``block_registry/construction_v2/ksitetext``, which is what a product copies.
-This class gives it the Store's way of being called: TextContent (from pdf_v2, ocr_v2 ...) or plain text in,
-ConstructionAnalysis out.
+The whole code is the block's own folder, ``block_registry/construction_v2``: a copy of the Shovel's container and a door to it,
+which is what a product copies. This class gives it the Store's way of being called.
 """
 
-from datetime import datetime, timezone
 from typing import Any, Dict
 
-from app.core.schema_registry import ConstructionAnalysis, TextContent
-from app.core.typed_block import TypedBlock
-from block_registry.construction_v2.ksitetext import TAKES, ask
+from app.core.universal_base import UniversalBlock
+from block_registry.construction_v2.block import OFFERED, ask
 
 
-class ConstructionBlockV2(TypedBlock):
-    """
-    Input: TextContent (extracted document text) or a plain string.
-    Output: ConstructionAnalysis:
-      facts                 every figure, grade, standard, date and duration in the order written: kind, value, unit, currency,
-                            raw, its whole sentence, page, place, words_that_decide, and meaning "for the reader of the sentence"
-      not_read              figures that can be read more than one way, with the reason and what they may be
-      named                 materials, papers, clauses and parties the sentences name
-      measurements          those of the facts that carry a unit, with their kind as type
-      quantities            the same by kind: {"volume": [{"value": 120, "unit": "m3", "raw": "120 m3"}]}
-      materials             the materials the text names
-    and of a schedule its activities, each with the times written in its line. What a sentence means (asked for, forbidden, a
-    limit, the contract sum) is not said: a product's language model or a person reads it from the sentence.
-    """
-    
+class ConstructionBlockV2(UniversalBlock):
+    """The caller names an action and gives its fields; the answer is the Shovel's."""
+
     name = "construction_v2"
-    version = "3.0"
-    description = "Gives every figure, grade, standard, date and duration of a construction text with its unit, its sentence and the words that decide what it means; the meaning is for the reader"
+    version = "4.0"
+    description = (
+        "The construction actions of the Shovel, copied as they run there: a work breakdown with its programme (critical path, working week, holidays), look-ahead, "
+        "people on site, procurement, inspection and information requests, payment certificate, cash flow, earned value, commissioning, claims, variations, tenders "
+        "and the calculation of a named formula. The caller names the action. Rates, norms and percentages in it are the Shovel's own: each can be given by the "
+        "caller, and the answer shows the one used where the Shovel shows it; the unit rates are indicative. "
+        "What the Shovel has not finished stays an empty list here too (parts of the manual, the tender and the buying plan). No model, no network."
+    )
     layer = 3
-    tags = ["domain", "construction", "aec", "v2"]
-    requires = []
-    
-    default_config = {
-        "extract_measurements": True,
-        "extract_quantities": True,
-        "extract_materials": True
-    }
-    server_words = ()  # a word it does not know is refused, the server's too
-    takes = TAKES
-    call_config_keys = ("extract_measurements", "extract_quantities", "extract_materials")
-    
-    # Input: TextContent from pdf_v2, ocr_v2, etc.
-    input_schema = TextContent
-    
-    # Output: ConstructionAnalysis
-    output_schema = ConstructionAnalysis
-    
-    # Type declarations for orchestrator
-    accepted_input_types = ["TextContent", "PDFContent"]
-    produced_output_types = ["ConstructionAnalysis"]
-    
+    tags = ["domain", "construction", "aec", "schedule", "cost"]
+    requires: list = []
+    default_config: Dict[str, Any] = {}
+    server_words = ()  # the action finds each field in both of its places
+    ACTIONS = OFFERED
+
     ui_schema = {
-        "input": {
-            "type": "text",
-            "placeholder": "Paste construction document text or chain from PDF/OCR...",
-            "multiline": True
-        },
-        "output": {
-            "type": "table",
-            "fields": [
-                {"name": "facts", "type": "array", "label": "Facts, each with its sentence"},
-                {"name": "measurements", "type": "array", "label": "Quantities as written"},
-                {"name": "quantities", "type": "object", "label": "Quantities by kind"},
-                {"name": "materials", "type": "array", "label": "Materials named"},
-                {"name": "not_read", "type": "array", "label": "Figures not read, with the reason"},
-                {"name": "confidence", "type": "percentage", "label": "Share of the figures that can be read in one way"}
-            ]
-        },
-        "quick_actions": [
-            {"icon": "📐", "label": "Read Quantities", "prompt": "Read every quantity in this text with its unit"},
-            {"icon": "📊", "label": "List Materials", "prompt": "List the materials this text names"}
-        ]
+        "input": {"type": "json", "multiline": True,
+                  "placeholder": '{"action": "payment_certificate", "contract_value": 1000000, "work_done_percent": 40, "retention_percent": 5}'},
+        "output": {"type": "json", "fields": []},
+        "quick_actions": [],
+        # the fields most asked for; an action takes every field that it takes in the Shovel
+        "input_fields": [
+            {"name": "rows", "type": "array", "label": "The works, each with id, name, wbs, predecessors, and either duration_days or quantity, norm, crew and shift_hours; each figure is {value, unit, basis: {label}}",
+             "actions": ["generate_wbs"]},
+            {"name": "changes", "type": "array", "label": "Figures to change in the schedule of the conversation: rows, figure, value",
+             "actions": ["generate_wbs"]},
+            {"name": "boq_items", "type": "array", "label": "Rows of a bill: item_key, description, quantity, unit, productivity_rate",
+             "actions": ["generate_wbs"]},
+            {"name": "work_weekdays", "type": "array", "label": "The project's working days, 0 is Monday; without them no calendar dates are given",
+             "actions": ["generate_wbs", "resource_histogram"]},
+            {"name": "holidays", "type": "array", "label": "Days that are not worked",
+             "actions": ["generate_wbs", "resource_histogram"]},
+            {"name": "start_date", "type": "string", "label": "The first day",
+             "actions": ["generate_wbs", "resource_histogram"]},
+            {"name": "activities", "type": "array", "label": "Works with their start and finish",
+             "actions": ["look_ahead", "resource_histogram"]},
+            {"name": "calculation", "type": "string", "label": "The name of the formula",
+             "actions": ["construction_calc"]},
+            {"name": "params", "type": "json", "label": "The figures of the formula",
+             "actions": ["construction_calc"]},
+            {"name": "boq", "type": "array", "label": "Rows of the bill: description, quantity, unit, rate, category, lead_time_weeks",
+             "actions": ["procurement_list_generator", "value_engineering", "submittal_log_generator"]},
+            {"name": "contract_value", "type": "number", "label": "The contract sum",
+             "actions": ["payment_certificate", "cash_flow_forecast", "change_order_impact"]},
+            {"name": "work_done_percent", "type": "number", "label": "Work done to date",
+             "actions": ["payment_certificate"]},
+            {"name": "retention_percent", "type": "number", "label": "Without it the Shovel's own 10 is used, and the answer says so",
+             "actions": ["payment_certificate"]},
+            {"name": "payment_terms", "type": "json", "label": "advance_payment, retention, payment_delay_days, mobilization_duration; the Shovel's own stand where one is not given, and the answer says which",
+             "actions": ["cash_flow_forecast"]},
+            {"name": "bac", "type": "number", "label": "Budget at completion",
+             "actions": ["evm_calculate"]},
+            {"name": "pv", "type": "number", "label": "Planned value",
+             "actions": ["evm_calculate"]},
+            {"name": "ev", "type": "number", "label": "Earned value",
+             "actions": ["evm_calculate"]},
+            {"name": "ac", "type": "number", "label": "Actual cost",
+             "actions": ["evm_calculate"]},
+            {"name": "systems", "type": "array", "label": "The systems to test or guarantee",
+             "actions": ["commissioning_checklist", "warranty_maintenance_schedule"]},
+            {"name": "text", "type": "string", "label": "The facts of the paper to draft, in words",
+             "actions": ["wir_form", "rfi_generator", "job_requisition", "rfp_draft", "safety_briefing"]},
+            {"name": "file_path", "type": "string", "label": "A Primavera file (.xer, .xml) or the contract (.pdf); only beside the input",
+             "actions": ["parse_primavera_schedule", "primavera_parse", "process_contract"]},
+            {"name": "schedule_file", "type": "string", "label": "A Primavera file (.xer); only beside the input",
+             "actions": ["look_ahead", "resource_histogram", "cash_flow_forecast"]},
+            {"name": "baseline_file", "type": "string", "label": "The planned programme (.xer); only beside the input",
+             "actions": ["parse_primavera_schedule", "forensic_delay_analysis"]},
+            {"name": "updated_file", "type": "string", "label": "The programme as it is (.xer); only beside the input",
+             "actions": ["forensic_delay_analysis"]},
+            {"name": "conversation_id", "type": "string", "label": "Whose schedule is kept and changed; only beside the input",
+             "actions": ["generate_wbs"]},
+        ],
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        """Input: TextContent, or a plain string. Output: ConstructionAnalysis, or an error that says why nothing was read."""
-        result = ask(input_data, params, {name: self.config.get(name) for name in self.default_config})
-        result["metadata"]["extracted_at"] = datetime.now(timezone.utc).isoformat()
-        return result
+        return await ask(input_data, params)
