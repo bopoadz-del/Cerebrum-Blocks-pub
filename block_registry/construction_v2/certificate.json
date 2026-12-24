@@ -1,0 +1,55 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "a213f9452bf3345ae2f1216743a69f91c592076c3c0eb6e59a3eab9f2d3e61c1",
+  "files": [
+    "app/blocks/construction_v2.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/construction_v2/block.py",
+    "block_registry/construction_v2/kconstruction/__init__.py",
+    "block_registry/construction_v2/kconstruction/door.py",
+    "block_registry/construction_v2/kconstruction/onecall.py",
+    "block_registry/construction_v2/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T12:16:22Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "construction_v2",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "It is the Shovel's code as it runs there: this certificate says that the Store's copy gives the Shovel's answers, not that every rate, norm or percentage in it is right for a project. Each can be given by the caller.",
+    "Fourteen helpers are unfinished in the Shovel and give an empty list here too: parts of the manual, the tender and the buying plan. They are listed in KNOWN_INCOMPLETE.md.",
+    "Some papers are the Shovel's own templates and defaults, for example delay money by the day and contract terms found by words; a person has to read them.",
+    "Unit rates are indicative; only the five with a published source are in it, and looking up a benchmark rate is not offered.",
+    "A free text brief for a work breakdown is refused, because it needs a model."
+  ],
+  "needs_account": [],
+  "packages": [
+    "cryptography>=43",
+    "httpx>=0.27",
+    "pydantic>=2.12",
+    "sympy>=1.13",
+    "PyMuPDF>=1.23,<2"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "Every action by itself: one whole invented project was run, 39 steps, each fed by the ones before",
+      "Real project papers",
+      "The actions not offered, which need the Shovel's server, a model or another block"
+    ],
+    "passed": 42,
+    "ran": 42
+  },
+  "verdict": "pass_with_limits"
+}
