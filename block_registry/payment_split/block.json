@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Splits a sale in whole cents between the platform, the block's creator and a referrer, and keeps creators, sales, earnings, balances and payouts asked for from call to call. The fee, the bonus, the hold period and the minimum payout are the product's, beside the input or in the config. It moves no money: a payout stays pending until the product pays it.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "cdc1831c0d532e976bab68f8d8c8a7db3ef50c3d1cade700f9f9eea2796c9a1e",

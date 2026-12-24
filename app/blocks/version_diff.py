@@ -92,12 +92,27 @@ def _read(findings: Any, run: str) -> list[Any]:
     return out
 
 
+#: From the least to the worst that a run can say of a pair.
+_WORSE = {_CLEAR_KIND: 0, "unjudged": 1, "clearance": 2, "clash": 3}
+
+
+def _worst_of_each_pair(findings: list[Any], run: str, twice: list[dict[str, Any]]) -> dict[tuple[str, str], Any]:
+    by_key: dict[tuple[str, str], list[Any]] = {}
+    for finding in findings:
+        by_key.setdefault(_pair_key(finding.element_a, finding.element_b), []).append(finding)
+    for key, said in by_key.items():
+        if len({f.kind for f in said}) > 1:
+            twice.append({"clash_id": _clash_id(key), "run": run, "kinds": [f.kind for f in said]})
+    return {key: max(said, key=lambda f: _WORSE[f.kind]) for key, said in by_key.items()}
+
+
 def diff_versions(findings_v1: list[Any], findings_v2: list[Any]) -> dict[str, list[dict[str, Any]]]:
     """Bucket every element pair seen in either run into one outcome.
 
-    * resolved   -- active (clash/clearance) in v1, not active in v2
-                    (v2 has it as "clear", "unjudged", or doesn't have it
-                    at all -- all three mean "no longer a live problem").
+    * resolved   -- active (clash/clearance) in v1, and v2 has it as "clear"
+                    or doesn't have it at all.
+    * not_judged -- active in v1, and v2 could not judge it. Nobody knows
+                    whether it is gone, so it is no success of a fix.
     * new        -- active in v2, and v1 was NOT a proof of "clear"
                     (v1 had no entry, or v1 was "unjudged" -- either way,
                     v1 never vouched for this pair).
@@ -105,16 +120,16 @@ def diff_versions(findings_v1: list[Any], findings_v2: list[Any]) -> dict[str, l
                     active. Kept separate from "new" -- see module docstring.
     * persisting -- active in both v1 and v2.
 
-    Later duplicate findings for the same pair within one run's list
-    overwrite earlier ones, on the assumption that a single run judges a
-    given pair once; callers passing pre-deduplicated findings get exactly
-    that behaviour for free.
+    Where one run judges a pair more than once, its worst finding counts, so
+    that a clash is not covered by a "clear" beside it; a pair judged in
+    different ways is named under ``judged_twice``.
     """
-    v1_by_key = {_pair_key(f.element_a, f.element_b): f for f in _read(findings_v1, "findings_v1")}
-    v2_by_key = {_pair_key(f.element_a, f.element_b): f for f in _read(findings_v2, "findings_v2")}
+    twice: list[dict[str, Any]] = []
+    v1_by_key = _worst_of_each_pair(_read(findings_v1, "findings_v1"), "findings_v1", twice)
+    v2_by_key = _worst_of_each_pair(_read(findings_v2, "findings_v2"), "findings_v2", twice)
 
     result: dict[str, list[dict[str, Any]]] = {
-        "new": [], "resolved": [], "regressed": [], "persisting": [],
+        "new": [], "resolved": [], "regressed": [], "persisting": [], "not_judged": [],
     }
 
     for key in sorted(set(v1_by_key) | set(v2_by_key)):
@@ -128,7 +143,9 @@ def diff_versions(findings_v1: list[Any], findings_v2: list[Any]) -> dict[str, l
 
         if active1 and active2:
             result["persisting"].append(entry)
-        elif active1 and not active2:
+        elif active1 and f2 is not None and f2.kind != _CLEAR_KIND:
+            result["not_judged"].append(entry)
+        elif active1:
             result["resolved"].append(entry)
         elif active2 and not active1:
             if was_clear:
@@ -138,6 +155,8 @@ def diff_versions(findings_v1: list[Any], findings_v2: list[Any]) -> dict[str, l
         # else: inactive in both (e.g. clear->clear, or absent->unjudged) --
         # not a live problem in either run, so it is not reported at all.
 
+    if twice:
+        result["judged_twice"] = twice
     return result
 
 
@@ -157,6 +176,8 @@ def score_proposals(proposals: list[Any], diff: dict[str, list[dict[str, Any]]])
     "no proposals yet" is a normal, expected state for a fresh report, not
     an error condition a caller should have to catch.
     """
+    if not isinstance(proposals, (list, tuple)) or not all(_proposal_clash_id(p) for p in proposals):
+        raise ValueError("proposals must be a list, each naming the clash_id it is for")
     resolved_ids = {entry["clash_id"] for entry in diff["resolved"]}
     proposed = len(proposals)
     resolved = sum(1 for p in proposals if _proposal_clash_id(p) in resolved_ids)

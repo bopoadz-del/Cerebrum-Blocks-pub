@@ -52,7 +52,6 @@ def _stt_sync(file_path: str, lang: str = None) -> str:
     import speech_recognition as sr
     r = sr.Recognizer()
     with sr.AudioFile(file_path) as source:
-        r.adjust_for_ambient_noise(source, duration=0.5)
         audio = r.record(source)
     # Uses Google's free STT API — no key required
     return r.recognize_google(audio, language=lang) if lang else r.recognize_google(audio)
@@ -104,15 +103,8 @@ class VoiceBlock(UniversalBlock):
             lang = lang or "en"
 
             if params.get("provider") == "mock":
-                # Deterministic offline TTS — no gTTS network call.
-                return {
-                    "status": "success",
-                    "operation": "tts",
-                    "provider": "mock",
-                    "format": "mp3",
-                    "audio_base64": "",
-                    "note": "deterministic mock TTS - no network",
-                }
+                # For a trial without a network: the text and the language are looked at, and no sound is made.
+                return {"status": "error", "operation": "tts", "provider": "mock", "error": "no sound was made: provider 'mock' calls no speech service"}
 
             try:
                 loop = asyncio.get_event_loop()

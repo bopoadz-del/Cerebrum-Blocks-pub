@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Reads the text of images and PDFs with Tesseract on this machine; where that is not installed, the text layer of a PDF. Every page of a scan of several pages is read, and pages without text are named. An image that is damaged or cut is refused. Coloured markup is looked for on the first page only. A file the product names beside the input is the one that is read.",
+  "description": "Reads the text of images and PDFs with Tesseract on this machine; where that is not installed, the text layer of a PDF. Every page of a scan of several pages is read, and pages without text are named. An image that is damaged or cut is refused. Coloured markup is looked for on the first page only. A file the product names beside the input is the one that is read. A path in the input is opened only in the product's folder: files_dir beside the input, else LOCAL_DRIVE_ROOT or DATA_DIR; a file named beside the input is the product's own.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "30a6d712d2c2d012ffcd0a4412d2715ae10127bed0778e3a928b900e985343aa",
