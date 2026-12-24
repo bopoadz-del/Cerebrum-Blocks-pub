@@ -2,14 +2,13 @@
 
 The Factory used to keep its own vertical -> kit tables (READY_VERTICALS,
 EXCLUDED_VERTICALS, VERTICAL_TO_KIT). A committed copy of Store facts goes
-stale -- ``stadium_venue`` shipped here and every stadium build took the
-no-kit path. The facts now live on the kit that owns them:
+stale: a kit shipped here and every build of its field took the no-kit path.
+The facts now live on the kit that owns them:
 
 * ``serves_verticals`` -- vertical slugs this kit answers for (domain kits in
-  ``block_store/kits/*/manifest.json``, reasoning kits in
-  ``app/blocks/*/manifest.yaml``);
+  ``block_store/kits/*/manifest.json``);
 * ``build_ready`` -- the operator's declaration that a domain kit is ready to
-  build against (domain kits only);
+  build against;
 * ``excludes_verticals`` -- vertical slugs this kit declares OUT of its
   coverage; the Factory resolves them UNSUPPORTED and names this kit.
 """
@@ -19,8 +18,6 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-
-import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 SLUG = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
@@ -33,10 +30,6 @@ def _declared():
             data = json.loads(p.read_text(encoding="utf-8"))
         except ValueError:
             continue
-        if "serves_verticals" in data:
-            out.append((p.parent.name, data))
-    for p in sorted((REPO / "app" / "blocks").glob("*/manifest.yaml")):
-        data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
         if "serves_verticals" in data:
             out.append((p.parent.name, data))
     return out

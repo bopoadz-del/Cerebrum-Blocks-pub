@@ -7,7 +7,7 @@ sweep. Every claim below is from the files themselves, not from memory.
 
 ## Trust summary
 
-- **Registry blocks advertised** (census). The declarative reasoning kits added 2026-09-24 are all certified. Manifest sweep:
+- **Registry blocks advertised** (census). Manifest sweep:
   `block.json` manifests (2026-09-23). Each `block.json` carries a
   `signature` field, but block signing is parked until the publisher registry
   ships: `data/publishers.json` is not in this tree, so no signature here can
@@ -25,49 +25,41 @@ sweep. Every claim below is from the files themselves, not from memory.
   mirror of store blocks; the factory consumes this inventory like any
   other client.
 
-### Declarative reasoning kits — 17 verticals
+### Teaching packs — 18 fields
 
-Added 2026-09-24. Each kit is a DECLARATION, not code: `app/blocks/<kit>/manifest.yaml`
-is the vocabulary (quantities, qualifier fields, the source-class authority ladder,
-state providers, staleness triggers, scope refusals) and `invariants.yaml` is the
-records. One shared evaluator (`app/blocks/kit_engine/`) runs them across five hooks —
-H0 pre-retrieval, H1 ranking, H2 tool-time, H3 answer-time, H4 export-time — and
-knows nothing about any domain.
+`block_store/packs/teaching_<field>`: what an assistant for a field has to know, as teaching.
+The `kernel_harness` block loads a pack; the model reads the methods and reasons with them,
+and code only checks the figures. A pack holds which source governs, what must travel with a
+figure, what ends it, what is never derived, and which decisions belong to a named person,
+with worked cases on made-up numbers. It holds no site's figures and no list of questions.
 
-Block ids are `<kit>_kit`. The five `<kit>_reasoning` blocks built on hand-written
-gates are untouched and still published beside them.
+They replace the declarative reasoning kits of 2026-09-24 (`<field>_kit`, their rules in YAML
+and the shared engine), which were taken out on 2026-12-24 so that no field stands twice, once
+as code and once as teaching. The five aviation kits for bookings, revenue, loyalty, cargo and
+passenger service (`aviation_pss_kit` and its siblings) are blocks of another kind and stay.
 
-All of them are **certified** (three bars, control-delete included). They carry a
-`signature` field, but `scripts/verify_block.py` cannot verify it in this tree:
-the publisher registry (`data/publishers.json`) is not shipped, so signing is
-parked.
+Whether a pack was tested and graded is its own `certificate.json`'s to say.
 
-**NO INTERVIEW HAS RUN for any of these domains.** Every declared figure value is
-null, and each kit reports `interview_status`, `unfilled_figures` and
-`unmeasured_invariants` with every answer. All 217 records carry a measurement case — a repeat-probe question, a run count
-and a before/after number, most with an over-refusal check — so every kit reports
-`ships: true`. The cases are test DESIGNS; running them needs a corpus, which most
-of these domains do not have yet.
-
-| Kit | Invariants | Kinds | Declared hooks | Unmeasured |
-|---|---|---|---|---|
-| aesthetic | 8 | 5 | H1,H3 | 0 |
-| airport_construction | 16 | 5 | H1,H2,H3 | 0 |
-| architecture | 8 | 4 | H1,H3 | 0 |
-| aviation_ops | 15 | 4 | H1,H3 | 0 |
-| datacentre | 14 | 9 |  | 0 |
-| dental | 8 | 5 | H1,H3 | 0 |
-| fire_protection | 21 | 9 |  | 0 |
-| fitout | 11 | 4 | H0,H3 | 0 |
-| fm | 7 | 5 | H1,H3 | 0 |
-| heritage | 7 | 5 | H1,H3 | 0 |
-| offshore_marine | 13 | 7 | H0,H2,H3 | 0 |
-| og_construction | 13 | 6 | H0,H1,H3 | 0 |
-| og_operations | 11 | 6 | H1,H2,H3 | 0 |
-| ports_marine | 10 | 4 | H1,H3 | 0 |
-| pump_station | 13 | 6 | H1,H2,H3 | 0 |
-| rail | 28 | 9 |  | 0 |
-| water_treatment | 14 | 5 | H1,H3,H4 | 0 |
+| Pack | Field | Methods | Formulas |
+|---|---|---|---|
+| `teaching_aesthetic` | cosmetic and aesthetic clinics | 9 | 8 |
+| `teaching_airport_construction` | airport construction | 7 | 6 |
+| `teaching_architecture` | architecture practice | 8 | 6 |
+| `teaching_aviation_ops` | airline and airport operations | 8 | 6 |
+| `teaching_datacentre` | data centres | 8 | 6 |
+| `teaching_dental` | dental clinics | 9 | 9 |
+| `teaching_fire_protection` | fire protection | 7 | 6 |
+| `teaching_fitout` | interior fit-out | 8 | 6 |
+| `teaching_fm` | facilities management | 8 | 6 |
+| `teaching_heritage` | historic buildings | 7 | 6 |
+| `teaching_offshore_marine` | offshore marine works | 8 | 6 |
+| `teaching_og_construction` | oil and gas construction | 7 | 6 |
+| `teaching_og_operations` | oil and gas operations | 8 | 6 |
+| `teaching_ports_marine` | ports and marine terminals | 6 | 6 |
+| `teaching_pump_station` | pumping stations | 8 | 6 |
+| `teaching_rail` | railway and metro construction | 8 | 6 |
+| `teaching_stadium_venue` | stadiums and venues | 8 | 6 |
+| `teaching_water_treatment` | water treatment | 8 | 6 |
 
 ## Vertical readiness
 
