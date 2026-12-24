@@ -106,23 +106,33 @@ class _Sentence:
         return after if after and self.held.free(end, after.end("c")) else None
 
     def stands_alone(self, written: str, stroke: int, end: int) -> bool:
-        """Whether the figure behind a stroke has a currency or unit of its own ("5,000 USD net/18,750 SAR net", "50 mm
-        max/25 mm min"), and so is no part of a code ("A/101", "INV/2024"). Behind capitals or a digit more is asked."""
+        """Whether the figure behind a stroke is the second of a pair ("5,000 USD net/18,750 SAR net", "50 mm max/25 mm
+        min"): it has a currency or unit of its own, and a measured figure stands up to three words before the stroke.
+        Without that one it stays part of a code ("Budget/2024 SAR", "Eng/552 days"), save a sum written with its commas."""
         text = self.text
-        ahead = re.search(r"\S*$", text[max(0, stroke - 40):stroke]).group(0)
-        code = any(c.isdigit() for c in ahead) or (ahead.isupper() and any(c.isalpha() for c in ahead))
         factor, behind = times_behind(text, end)
         if factor == 1:
             short = short_times(text, end, True)
             known = self.coin_after(short.end()) if short else None
-            if known and not known.group("next"):
-                return True
+            behind = short.end() if short and known and not known.group("next") else behind
         coin = self.coin_after(behind)
-        if coin and not coin.group("next"):
-            return not code or factor > 1 or not written.isdigit()
-        m = _UNIT_AFTER.match(text, behind)
+        coin = coin if coin and not coin.group("next") else None
+        m = None if coin else _UNIT_AFTER.match(text, behind)
         unit = unit_of(m.group("unit")) if m and not any(c in "\r\n\f" for c in m.group("tie")) else None
-        return bool(unit) and unit[0] != "count" and (not code or len(m.group("unit")) > 1)
+        if not coin and (not unit or unit[0] == "count"):
+            return False
+        if coin and re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", written):
+            return True
+        if not self.figures:
+            return False
+        between = text[self.figures[-1]["at"][1]:stroke]
+        words = len(between.split())
+        measured = [f for f in self.figures if (f["currency"] if coin else f["unit"]) and not re.search(r"[,;:.\r\n]\s", text[f["at"][1]:stroke])]
+        if words > 3 or not measured or re.search(r"[,;:.\d]", between):
+            return False
+        # "1800 mm max/2000 mm min", and not "40 hours in Mar/2027 days"
+        year = behind == end and re.fullmatch(r"(?:19|20)\d\d", written)
+        return not year or (words <= 1 and (bool(coin) or any(f["kind"] == unit[0] for f in measured)))
 
     # ── one figure ───────────────────────────────────────────────────────────
 

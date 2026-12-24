@@ -238,6 +238,14 @@ def test_a_sum_in_two_currencies_with_a_stroke_keeps_both(block, text):
     ("Range 50 \u00b0C max/-10 \u00b0C min.", [(50, "\u00b0C"), (-10, "\u00b0C")], []),
     ("See A/101 and INV/2024 USD 500.", [(500, "USD")], ["A/101", "INV/2024"]),
     ("Drawing A/101 no changes.", [], ["A/101"]),
+    ("Supply 400 V 3 ph/50 Hz.", [(400, "V"), (3, None), (50, "Hz")], []),
+    ("Width 1800 mm max/2000 mm min.", [(1800, "mm"), (2000, "mm")], []),
+    ("Budget/2024 SAR and Actual/2025 SAR are shown.", [], ["Budget/2024", "Actual/2025"]),
+    ("In Mar/2027 days lost were 6.", [(6, None)], ["Mar/2027"]),
+    ("Work of 40 hours in Mar/2027 days lost.", [(40, "hour")], ["Mar/2027"]),
+    ("Paid 500 SAR under Budget/2024 SAR account.", [(500, "SAR")], ["Budget/2024"]),
+    ("Letter Eng/552 days are counted from receipt.", [], ["Eng/552"]),
+    ("Clause GC/14 days are given.", [], ["GC/14"]),
 ])
 def test_a_figure_behind_a_stroke_is_read_by_its_own_unit_and_a_code_stays_a_code(block, text, figures, codes):
     import asyncio
