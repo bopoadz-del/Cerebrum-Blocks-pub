@@ -101,9 +101,10 @@ def _shown(name: Any) -> str:
 
 
 def alike(one: Any, other: Any) -> bool:
-    """The same value. A list and a tuple of the same are; 1 and true are not."""
+    """The same value. A list and a tuple of the same are, and a path and its text; 1 and true are not."""
     if one is other:
         return True
+    one, other = (os.fspath(value) if isinstance(value, os.PathLike) else value for value in (one, other))
     if isinstance(one, bool) or isinstance(other, bool):
         return isinstance(one, bool) and isinstance(other, bool) and one == other
     if isinstance(one, Mapping) and isinstance(other, Mapping):
