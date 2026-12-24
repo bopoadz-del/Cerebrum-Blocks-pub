@@ -118,6 +118,40 @@ def test_a_message_of_spaces_goes_nowhere(monkeypatch):
         assert refused(run("notification", said, channel="webhook", message=beside))
 
 
+def test_a_dependency_resolves_to_a_version_its_constraint_takes():
+    for block, numbers in (("lib", ("1.4.0", "2.0.0")), ("tool", ("0.2.9", "0.3.0"))):
+        for number in numbers:
+            run("version", {"block_id": block, "version": number, "changelog": ["c"]}, action="publish_version")
+    needs = {"lib": "^1.0.0", "tool": "~0.2.1"}
+    run("version", {"block_id": "app2", "version": "1.0.0", "dependencies": needs}, action="publish_version")
+    run("version", {"block_id": "app3", "version": "1.0.0", "dependencies": {"lib": ">=3.0.0", "tool": ">=0.2.0"}}, action="publish_version")
+    tree = lambda block: run("version", {"block_id": block, "version": "1.0.0"}, action="dependency_tree")["dependency_tree"]["dependencies"]
+    assert {name: found["resolved"] for name, found in tree("app2").items()} == {"lib": "1.4.0", "tool": "0.2.9"}
+    assert tree("app3")["tool"]["resolved"] == "0.3.0"
+    assert tree("app3")["lib"]["resolved"] is None and "2.0.0" in tree("app3")["lib"]["error"]
+
+
+@pytest.mark.parametrize("answer,source,verdict", [
+    ("The cargo limit is 2000 kilograms.", "The cargo limit is 1,200 kg.", "block"),
+    ("The cargo limit is 500 pounds.", "The cargo limit is 500 kg.", "block"),
+    ("The cargo limit is 500 pounds.", "The cargo limit is 500 lb.", "pass"),
+    ("The fee is 500 pounds.", "Fee: £500.", "pass"),
+    ("The fare is 2,500 dollars.", "Fare SAR 2,500.", "block"),
+    ("The fare is 2000 riyals.", "Fare SAR 2,000.", "pass"),
+    ("The runway is 3,400 feet.", "The runway is 3,400 metres.", "block"),
+    ("The tank holds 900 US gallons.", "The tank holds 900 imperial gallons.", "block"),
+    ("Cruise is 900 km/h.", "The leg is 900 km.", "block"),
+    ("Take 40 cubic metres.", "Volume 40 m³.", "pass"),
+    ("It takes 2000 widgets.", "It takes 1,200 widgets.", "flag-as-estimate"),
+    ("It takes 2,000 widgets.", "It takes 1,200 widgets.", "block"),
+])
+def test_a_unit_is_the_same_however_it_is_written(answer, source, verdict):
+    out = run("aviation_grounding_gate", {"query": "what is it", "answer": answer, "citations": [{"text": source}]})
+    assert out["verdict"] == verdict, out
+    if "widgets" in answer:
+        assert "2000 widgets" in str(out["figure_checks"]) or verdict == "block"
+
+
 def test_a_request_does_not_stand_in_for_somebody_else():
     run("billing", {"block": "chat"}, action="record_usage", user_id="alice")
     assert refused(run("billing", {"api_key": "alice"}, action="check_quota", user_id="carol"))

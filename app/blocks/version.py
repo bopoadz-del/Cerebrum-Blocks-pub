@@ -529,9 +529,10 @@ class VersionBlock(UniversalBlock):
         else:
             return "patch"
             
-    def _latest_to_use(self, block_id: str) -> Optional[Dict]:
-        """The highest version that was neither yanked nor rolled back, or None."""
-        usable = [v for v in self.versions.get(block_id, []) if not v.get("yanked") and v.get("status") != "rolled_back"]
+    def _latest_to_use(self, block_id: str, constraint: Optional[str] = None) -> Optional[Dict]:
+        """The highest version that was neither yanked nor rolled back, and that the constraint takes, or None."""
+        usable = [v for v in self.versions.get(block_id, []) if not v.get("yanked") and v.get("status") != "rolled_back"
+                  and (constraint is None or self._satisfies_constraint(v["version"], constraint))]
         return max(usable, key=lambda x: pkg_version.parse(x["version"]), default=None)
 
     def _get_version_info(self, block_id: str, version: str) -> Optional[Dict]:
@@ -589,8 +590,7 @@ class VersionBlock(UniversalBlock):
         }
         
         for dep_name, constraint in deps.items():
-            # Find matching version
-            latest = self._latest_to_use(dep_name)
+            latest = self._latest_to_use(dep_name, constraint)
             if latest:
                 dep_key = f"{dep_name}@{latest['version']}"
                 tree["dependencies"][dep_name] = {
@@ -599,10 +599,12 @@ class VersionBlock(UniversalBlock):
                     "subtree": await self._build_dependency_tree(dep_key, visited.copy(), depth + 1)
                 }
             else:
+                highest = self._latest_to_use(dep_name)
                 tree["dependencies"][dep_name] = {
                     "constraint": constraint,
                     "resolved": None,
-                    "error": "Every version of it was yanked or rolled back" if self.versions.get(dep_name) else "Block not found"
+                    "error": f"No version of it that can be used fits {constraint}; the highest is {highest['version']}" if highest
+                    else "Every version of it was yanked or rolled back" if self.versions.get(dep_name) else "Block not found"
                 }
                 
         return tree
