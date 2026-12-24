@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "8d4000a0205dae28ec88f817db314776cf0500704eb3d2f5a45f6bf9afc7753e",
-    "block.py": "de9ba18dbe6956f6209eefcb9e5251cac214a3eb379d5b1ad1a03df5b403d8e9",
-    "certificate.json": "ec1b0373e262b2260fe4b1a18528bb81427c02a4c9ab36d9673612f7872300a6"
+    "block.py": "de9ba18dbe6956f6209eefcb9e5251cac214a3eb379d5b1ad1a03df5b403d8e9"
   },
   "id": "oil_gas_v2",
   "inputs": [
@@ -52,7 +51,7 @@
     }
   ],
   "requires": [],
-  "signature": "ddgcMmkqTPo4ZihFFHoAFk5Op0QR0gnBpFaP9iwNhsqvKpmtC15kOkq0Wjo/hehYvDOYA2zjb8bJpuYAfhZ6Cg==",
+  "signature": "18uCfWw744E5Zqo+lkFMXLT0X/LAv8PC06rVvtVsRXM4Raba0hJ6GOMH2Fsz1dSOtmysZlwvgSzQ+NHGDzLqBw==",
   "tags": [
     "domain",
     "vertical",

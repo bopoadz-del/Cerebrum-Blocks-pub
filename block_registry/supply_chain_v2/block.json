@@ -16,8 +16,7 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "9b29f361fec5d0583904ca41660464b00354be97adca06020862228c1f0d2bf1",
-    "block.py": "9a39c6bcdc64de464f2de29b6cc3b125c4ab1c15bc5935736de74f69fb7c95c3",
-    "certificate.json": "652076ccde2bd1af744bbb3ee5775cabd925bd3f21be6f2d7fbb2ea88288e9d9"
+    "block.py": "9a39c6bcdc64de464f2de29b6cc3b125c4ab1c15bc5935736de74f69fb7c95c3"
   },
   "id": "supply_chain_v2",
   "inputs": [
@@ -52,7 +51,7 @@
     }
   ],
   "requires": [],
-  "signature": "fdDStlWYZ8tuXKTFNXo2RYfVmqNxJ7UR+LEH3AiHe8Ffj+lu0mw3uAgfgqocqbDK6KNa7l5U427JC3O97ZrkDg==",
+  "signature": "2HRmvKB1MQehX6++PhbAuU+Kw1eYCl0FuMdItUmiCmE79EfQ2Fj9fbIWhk/jaOorPDD0CBxIeOgB2RjbIzswCA==",
   "tags": [
     "domain",
     "vertical",
