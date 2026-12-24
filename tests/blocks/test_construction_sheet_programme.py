@@ -99,6 +99,80 @@ def test_rows_that_nothing_tells_apart_are_named_and_not_compared(container, she
     assert found["total_delay_days"] == 3 and found["activities_compared"] == 4 and found["not_told_apart"] == []
 
 
+def _floors(floors, numbers=lambda n, floor, at: n, late=0):
+    """Formwork, Rebar and Pour on each floor, one behind the other, each row with a number of the given kind."""
+    rows, n = [], 0
+    for floor in floors:
+        for at, name in enumerate(("Formwork", "Rebar", "Pour"), start=1):
+            n += 1
+            day = floor * 20 + at * 4 + late * (name == "Pour")
+            rows.append([numbers(n, floor, at), name, _on(day), _on(day + 3)])
+    return rows
+
+
+@pytest.mark.parametrize("header,numbers", [
+    ("Activity No", lambda n, floor, at: n), ("ID", lambda n, floor, at: n), ("Activity ID", lambda n, floor, at: f"A{n * 10 + 1000}"), ("WBS", lambda n, floor, at: f"1.{n}"),
+])
+@pytest.mark.parametrize("gone", ["row", "floor"])
+def test_a_row_number_is_no_key_where_names_repeat(container, sheet, header, numbers, gone):
+    """One row was taken out of four floors, nothing moved, and the answer was 4 days late: the rows were matched by number."""
+    header = [header, "Activity Name", "Start", "Finish"]
+    before = _floors((1, 2, 3, 4), numbers)
+    left = _floors((1, 2, 3, 4)) if gone == "row" else _floors((1, 3, 4))
+    if gone == "row":
+        del left[4]
+    now = [[numbers(n, 0, 0), *row[1:]] for n, row in enumerate(left, start=1)]
+    out = _compare(container, sheet, header, now, before)
+    found = out["delay_analysis"]
+    assert found["total_delay_days"] is None and found["delayed_activities"] == [] and found["impact_assessment"] == "not known" and out["recovery_options"] == []
+    assert found["not_compared_count"] == len(now) + len(before) == len(found["not_compared"])
+    assert {(r["name"], r["delay_days"]) for r in found["not_compared"]} == {("Formwork", None), ("Rebar", None), ("Pour", None)}
+    assert all(r["row"] and r["why"] for r in found["not_compared"]) and any("matched by name" in n for n in out["notes"])
+
+
+def test_rows_whose_names_are_their_own_are_still_compared_beside_those_that_are_not(container, sheet):
+    before = [*_floors((1, 2)), [7, "Power on", _on(60), _on(61)]]
+    now = [*_floors((1, 2))[1:], [7, "Power on", _on(65), _on(66)]]
+    found = _compare(container, sheet, ["ID", "Activity Name", "Start", "Finish"], [[n, *r[1:]] for n, r in enumerate(now, start=1)], before)["delay_analysis"]
+    assert found["total_delay_days"] == 5 and {d["activity_name"] for d in found["delayed_activities"]} == {"Power on"} and found["activities_compared"] == 1
+    assert {r["name"] for r in found["not_compared"]} == {"Formwork", "Rebar", "Pour"}
+
+
+def test_a_number_that_stays_with_its_row_is_followed_where_names_repeat(container, sheet):
+    """The number of the row that went is missing, so the others kept theirs; and the WBS of each floor stays."""
+    header = ["Activity ID", "Activity Name", "Start", "Finish"]
+    before, now = _floors((1, 2, 3), lambda n, floor, at: f"A{n}"), _floors((1, 2, 3), lambda n, floor, at: f"A{n}", late=2)
+    del now[4]
+    found = _compare(container, sheet, header, now, before)["delay_analysis"]
+    assert found["total_delay_days"] == 2 and found["activities_compared"] == 8 and found["not_compared"] == []
+    now, before = _floors((1, 2, 3), lambda n, floor, at: floor, late=2), _floors((1, 2, 3), lambda n, floor, at: floor)
+    found = _compare(container, sheet, NUMBERED, now, before)["delay_analysis"]
+    assert found["total_delay_days"] == 2 and found["activities_compared"] == 9
+    # ... but a floor that went from the end can as well be one from the middle, with the numbers given anew
+    found = _compare(container, sheet, NUMBERED, now[:6], before)["delay_analysis"]
+    assert found["total_delay_days"] is None and found["not_compared_count"] == 15
+
+
+def test_a_number_beside_another_wbs_is_no_key(container, sheet):
+    header = ["ID", "WBS", "Activity Name", "Start", "Finish"]
+    found = _compare(container, sheet, header, [[1, "2.1", "Dig", _on(9), _on(12)], [2, "1.1", "Lay", _on(1), _on(2)]], [[1, "1.1", "Cut", _on(0), _on(5)], [2, "2.1", "Dig", _on(8), _on(11)]])["delay_analysis"]
+    assert [(d["activity_name"], d["delay_days"]) for d in found["delayed_activities"]] == [("Dig", 1)] * 2
+
+
+def test_a_row_with_dates_and_no_name_is_named(container, sheet):
+    out = _ask(container, {"file_path": sheet(["ID", "Activity Name", "Start", "Finish"], [[1, "Dig", _on(0), _on(5)], [2, None, _on(6), _on(9)], [3, " ", None, None]])}, include_details=True)
+    assert [a["name"] for a in out["detailed_activities"]] == ["Dig"]
+    (note,) = [n for n in out["notes"] if "no name" in n]
+    assert note.startswith("1 row holds") and "row 3" in note and "2030-01-13" in note
+
+
+def test_a_way_to_recover_gives_no_share_of_the_delay(container, sheet):
+    header = ["Activity Name", "Start", "Finish"]
+    out = _compare(container, sheet, header, [["Dig", _on(10), _on(15)]], [["Dig", _on(0), _on(5)]])
+    assert out["delay_analysis"]["total_delay_days"] == 10 and len(out["recovery_options"]) == 3
+    assert not any(isinstance(v, (int, float)) for option in out["recovery_options"] for v in option.values())
+
+
 @pytest.mark.parametrize("before", [[["Dig", None, None], ["Pour", None, None]], [["Dig", "soon", ""], ["Pour", "later", 45000]], [["Other", _on(0), _on(5)]]])
 def test_a_delay_that_cannot_be_known_is_not_0(container, sheet, before):
     out = _compare(container, sheet, ["Activity Name", "Start", "Finish"], [["Dig", _on(0), _on(5)], ["Pour", _on(6), _on(9)]], before)

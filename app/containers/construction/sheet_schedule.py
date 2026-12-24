@@ -211,14 +211,23 @@ def read_rows(sheet: Any, first_row: int, columns: Dict[str, int], headings: Tup
               days_per_week: Optional[int] = None) -> Tuple[List[Dict[str, Any]], List[str]]:
     """The activities below the header, and what has to be said of them."""
     notes: List[str] = []
-    rows = []
+    rows, nameless = [], []
     for number, cells in enumerate(sheet.iter_rows(min_row=first_row), start=first_row):
         got = {field: cells[i] for field, i in columns.items() if i < len(cells)}
         name = getattr(got.get("name"), "value", None)
-        if name is None or not str(name).strip() or header([c.value for c in cells]) is not None:  # P6 writes its header twice
+        if name is None or not str(name).strip():
+            held = {f: getattr(got.get(f), "value", None) for f in ("id", "start", "finish", "duration")}
+            if any(held[f] is not None and str(held[f]).strip() for f in ("start", "finish", "duration")):
+                said = (f"{f} {v:%Y-%m-%d}" if isinstance(v, (datetime, date)) else f"{f} {str(v)[:40]}" for f, v in held.items() if v is not None and str(v).strip())
+                nameless.append(f"row {number} ({', '.join(said)})")
+            continue
+        if header([c.value for c in cells]) is not None:  # P6 writes its header twice
             continue
         rows.append((number, {f: getattr(c, "value", None) for f, c in got.items()}, {f: getattr(c, "number_format", "") or "" for f, c in got.items()}))
 
+    if nameless:
+        notes.append(f"{len(nameless)} {'row holds' if len(nameless) == 1 else 'rows hold'} dates or a duration and no name, and {'is' if len(nameless) == 1 else 'are'} not among the activities: {'; '.join(nameless[:20])}"
+                     + (f"; and {len(nameless) - 20} more" if len(nameless) > 20 else ""))
     month_first = _month_first([v[f] for _, v, _ in rows for f in ("start", "finish") if isinstance(v.get(f), str)], notes)
     stated = _unit(w for w in _words(headings[columns["duration"]]) if w not in ("duration", "dur")) if "duration" in columns else None
     shares = [percent(v.get("progress"), f.get("progress", "")) for _, v, f in rows]
@@ -294,6 +303,7 @@ class Paired(NamedTuple):
     gone: List[Dict[str, Any]]
     unclear: List[str]
     notes: List[str]
+    left: List[Dict[str, Any]]  # each row of either sheet that is not compared, with the reason
 
 
 def _name(activity: Dict[str, Any]) -> str:
@@ -306,13 +316,42 @@ def _once(activities: List[Dict[str, Any]], key: Any) -> Tuple[Dict[Any, Dict[st
     return {k: a for a in activities if (k := key(a)) and count[k] == 1}, {k for k, n in count.items() if n > 1}
 
 
+def _numbers(ids: List[str]) -> List[Tuple[str, Tuple[int, ...]]]:
+    """Each number as its letters and its figures: "A1010" is ("A", (1010,)), "1.2" is ("", (1, 2)); [] when one is none."""
+    found = [re.fullmatch(r"([A-Za-z\-_ ]*)([0-9]+(?:\.[0-9]+)*)", i) for i in ids]
+    return [(m[1], tuple(int(n) for n in m[2].split("."))) for m in found if m] if ids and all(found) else []
+
+
+def _runs(ids: List[str]) -> bool:
+    """Whether the numbers run on without a gap, each one step behind another: such a number can be the row's place, given anew
+    when a row goes or comes. A gap shows that a number stays with its row."""
+    numbers = sorted(set(_numbers(ids)))
+    if not numbers:
+        return False
+    if all(len(n) == 1 for _, n in numbers):
+        steps = {b[1][0] - a[1][0] for a, b in zip(numbers, numbers[1:]) if a[0] == b[0]}
+        return len(steps) <= 1
+    held = set(numbers)
+    return all(n[-1] <= 1 or (letters, (*n[:-1], n[-1] - 1)) in held for letters, n in numbers)
+
+
+def _is_place(now: List[str], before: List[str]) -> bool:
+    """Whether a number tells the row's place and not the activity, as far as the two sheets show it: a plain count 1, 2, 3, or
+    numbers that run on in both sheets and are not the same ones."""
+    if not now or not before:
+        return False
+    count = all(i.isdigit() for i in (*now, *before)) and all([int(i) for i in ids] == list(range(int(ids[0]), int(ids[0]) + len(ids))) for ids in (now, before))
+    return count or (set(now) != set(before) and _runs(now) and _runs(before))
+
+
 def pair(now: List[Dict[str, Any]], before: List[Dict[str, Any]]) -> Paired:
     """The same activity in both programmes, by what tells it apart in each.
 
-    Primavera's own codes are the activities' names for good. The number in a plain sheet may only be the row's place:
-    one row more moves every number after it. So where a number stands beside another activity's name in the other
-    sheet, no number is followed and the names decide. A name several rows bear is told apart by its WBS number, or it is
-    unclear: such rows are named and not compared.
+    Primavera's own codes are the activities' names for good. The number in a plain sheet may only be the row's place: one
+    row less moves every number after it. So a number is followed only while it is each row's own and stays the same thing.
+    It is not where it stands beside another activity's name in the other sheet, where it is a row's place and several rows
+    bear one name, or where the WBS beside it disagrees. Then the names decide. A name that several rows bear is told apart
+    by its WBS number, while that one stays; or it is unclear, and such rows are named and not compared.
     """
     notes: List[str] = []
     sheet = any("id_from" in a for a in (*now, *before))
@@ -324,13 +363,19 @@ def pair(now: List[Dict[str, Any]], before: List[Dict[str, Any]]) -> Paired:
 
     ids_now, twice_now = _once(now, number)
     ids_before, twice_before = _once(before, number)
+    twins = {n for side in (now, before) for n, times in Counter(_name(a) for a in side).items() if n and times > 1}
     if sheet and by_number:
-        names_now, _ = _once(now, _name)
-        names_before, _ = _once(before, _name)
-        moved = [i for i in ids_now.keys() & ids_before.keys() if _name(ids_now[i]) != _name(ids_before[i])
-                 and (_name(ids_now[i]) in names_before or _name(ids_before[i]) in names_now)]
-        if moved:
-            notes.append(f"the numbers in the two sheets are not of the same activities ({len(moved)} stand beside another one's name), so the rows are matched by name")
+        in_order = [[str(a["id"]) for a in sorted((a for a in side if number(a) is not None), key=lambda a: a.get("row") or 0)] for side in (now, before)]
+        names_now, names_before = ({_name(a) for a in side} for side in (now, before))
+        both = ids_now.keys() & ids_before.keys()
+        moved = [i for i in both if _name(ids_now[i]) != _name(ids_before[i]) and (_name(ids_now[i]) in names_before or _name(ids_before[i]) in names_now)]
+        place = _is_place(*in_order)
+        apart = [i for i in both if place and ids_now[i].get("id_from") == "id" and ids_now[i].get("wbs") and ids_before[i].get("wbs") and ids_now[i]["wbs"] != ids_before[i]["wbs"]]
+        why = (f"the numbers in the two sheets are not of the same activities ({len(moved)} stand beside another one's name)" if moved else
+               "the numbers in the two sheets can be the rows' places, and several rows bear one name" if twins and place else
+               f"the numbers in the two sheets stand beside another WBS number in {len(apart)} rows" if apart else "")
+        if why:
+            notes.append(f"{why}, so the rows are matched by name")
             ids_now, ids_before, twice_now, twice_before = {}, {}, set(), set()
             by_number = False
 
@@ -341,15 +386,17 @@ def pair(now: List[Dict[str, Any]], before: List[Dict[str, Any]]) -> Paired:
     done_now, done_before = {id(a) for a, _ in same}, {id(b) for _, b in same}
     unclear = [f"{i} stands on more than one row" for i in sorted(twice_now | twice_before, key=str)]
     shut = twice_now | twice_before
+    left = [_not_compared(a, side, "its number stands on more than one row") for side, rows in (("programme", now), ("baseline", before)) for a in rows if number(a) in shut] if shut else []
     left_now = [a for a in now if id(a) not in done_now and number(a) not in shut]
     left_before = [b for b in before if id(b) not in done_before and number(b) not in shut]
     if not sheet:
-        return Paired(same, left_now, left_before, unclear, notes)
+        return Paired(same, left_now, left_before, unclear, notes, left)
 
     # A row with a number of its own that the other sheet does not have is another activity, whatever its name.
     loose_now = [a for a in left_now if number(a) is None]
     loose_before = [b for b in left_before if number(b) is None]
-    for key in (_name, lambda a: (a.get("wbs"), _name(a)) if a.get("wbs") and _name(a) else None):
+    wbs_stays = not _wbs_moved(now, before)
+    for key in (_name, lambda a: (a.get("wbs"), _name(a)) if wbs_stays and a.get("wbs") and _name(a) else None):
         one, many = _once(loose_now, key)
         other, many_other = _once(loose_before, key)
         for k in one.keys() & other.keys() - many - many_other:
@@ -361,6 +408,18 @@ def pair(now: List[Dict[str, Any]], before: List[Dict[str, Any]]) -> Paired:
     for name in sorted(shared):
         rows = [a for a in loose_now if _name(a) == name], [b for b in loose_before if _name(b) == name]
         unclear.append(f"{rows[0][0]['name']!r} stands {len(rows[0])} times in the programme and {len(rows[1])} in the baseline, and nothing tells the rows apart")
+        left += [_not_compared(a, side, "several rows bear its name and nothing tells them apart") for side, some in zip(("programme", "baseline"), rows) for a in some]
     new = [a for a in left_now if id(a) not in done_now and not (number(a) is None and _name(a) in shared)]
     gone = [b for b in left_before if id(b) not in done_before and not (number(b) is None and _name(b) in shared)]
-    return Paired(same, new, gone, unclear, notes)
+    return Paired(same, new, gone, unclear, notes, left)
+
+
+def _not_compared(a: Dict[str, Any], side: str, why: str) -> Dict[str, Any]:
+    return {"in": side, "row": a.get("row"), "id": a.get("id"), "name": a.get("name"), "start": a.get("start") or None, "finish": a.get("finish") or None,
+            "delay_days": None, "why": why}
+
+
+def _wbs_moved(now: List[Dict[str, Any]], before: List[Dict[str, Any]]) -> bool:
+    """Whether the WBS numbers of the two sheets can have been given anew: they run on in both, and are not the same ones."""
+    mine, theirs = ([str(a["wbs"]) for a in side if a.get("wbs")] for side in (now, before))
+    return bool(mine and theirs) and set(mine) != set(theirs) and _runs(mine) and _runs(theirs)
