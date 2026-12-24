@@ -1,0 +1,173 @@
+{
+  "acceptance": [
+    {
+      "check": "a document without a title or without content is refused, never written empty",
+      "id": "missing_required_input",
+      "status": "failed"
+    },
+    {
+      "check": "a figure without a source is refused by its name",
+      "id": "figure_without_source",
+      "status": "failed"
+    },
+    {
+      "check": "a table wider than a page holds is refused for Word and PDF, never cut",
+      "id": "too_wide",
+      "status": "failed"
+    },
+    {
+      "check": "control-delete mutation turns the block's tests red",
+      "id": "control_delete",
+      "status": "failed"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "description": "Writes a Word, Excel or PDF file from one document form: a title, then headings, paragraphs, bullets, tables and figures with their source. Columns are as wide as their content needs, cells wrap, a table goes on over the next page with its headers, numbers stay numbers in Excel, and Arabic, Hebrew and other scripts stand rightly in the PDF. The file comes back in the answer with name, size and sha256; it is not kept here. No text is added and nothing is cut without a word.",
+  "execution": {
+    "entrypoint": "block.py",
+    "image": "ghcr.io/cerebrum-blocks/document_writer:latest",
+    "type": "python"
+  },
+  "id": "document_writer",
+  "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The document's title; needed",
+      "name": "title",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The parts in order, needed. Each is an object with a type: heading (text, level 1 to 6), paragraph (text), bullets (items), table (rows, headers, title, source), figures (items of name, value, unit, source)",
+      "name": "content",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "docx, xlsx or pdf, or a list of them; needed",
+      "name": "format",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The file's name without a folder; the title where it is not given",
+      "name": "file_name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "ltr or rtl; where it is not given, that of most letters",
+      "name": "direction",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "layer": 3,
+  "name": "Document Writer",
+  "never": [
+    {
+      "kind": "file",
+      "scope": "local.write"
+    }
+  ],
+  "outputs": [
+    {
+      "description": "success or error",
+      "name": "status",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "One entry for each format: file_name, format, mime_type, size in bytes, sha256, content_base64",
+      "name": "files",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The direction the document runs in",
+      "name": "direction",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What was left empty or taken out",
+      "name": "notes",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "What is wrong, and where in the content",
+      "name": "error",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "permissions": {
+    "blocks": [],
+    "filesystem": false,
+    "imports": [],
+    "network": false
+  },
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    }
+  ],
+  "requires": [],
+  "tags": [
+    "document",
+    "export",
+    "word",
+    "excel",
+    "pdf",
+    "report",
+    "deterministic"
+  ],
+  "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Title",
+      "name": "title",
+      "widget": "text"
+    },
+    {
+      "label": "Content",
+      "name": "content",
+      "widget": "json"
+    },
+    {
+      "label": "Format",
+      "name": "format",
+      "widget": "select"
+    },
+    {
+      "label": "File name",
+      "name": "file_name",
+      "widget": "text"
+    },
+    {
+      "label": "Direction",
+      "name": "direction",
+      "widget": "select"
+    }
+  ],
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    }
+  ]
+}
