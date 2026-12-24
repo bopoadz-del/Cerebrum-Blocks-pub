@@ -22,6 +22,7 @@
     "Dockerfile": "7b71e7ec83f6a0183301d085d4b6f38ebcc36f9228be078f1b00b5104957b48f",
     "block.json": "5bb38c2fe6b853ec4b5ae3b0ed4433674011b47d2fd552b6747b1672778058f8",
     "block.py": "eadd3085d77ac9b81a1f14f8ead8de287fb0226e4992a1039e9247ecf1a94c1d",
+    "certificate.json": "b39441a8f1364b3d541c0f3d831f354db8cf708b5af235a9070977dafefa0498",
     "kodata/__init__.py": "0014a24d38cce6a51744b0e31aa1159ed668070ba31252e3464482a9bd71954c",
     "kodata/actions.py": "d4d2412ec9d26251eb40aa316c0e7e9d82d3cf0aff6050b43cecd135bf543641",
     "kodata/answers.py": "3d1d8a5914a9082e83255995a799f63fa3570eafad97d9a5359470d5039dad3d",
@@ -219,7 +220,7 @@
     }
   ],
   "requires": [],
-  "signature": "X00yjzOoDdeMiJh3dEYeLdVMyyLmpzMrdW5yLLw4B60lHNaAdjruAwICjyLiROjLej5qTFHug5tpVhlT54U7Dw==",
+  "signature": "CEoyFgMNZPiLpst8FUnJJHWNCkeBEC5AHrrHTqK/SExa/12EdgI8CWXFBIIRE91m9fPjlhD8sFsM7yIqSqqmAA==",
   "tags": [
     "connector",
     "sap",

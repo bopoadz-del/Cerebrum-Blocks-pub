@@ -32,7 +32,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3c450068f818db577e43a6d2f233d4890f953ea048d05229b7cfe83795aebd57",
-    "block.py": "5ed6c920a49f91eaae0a532f4b79c1aa4aef660ccff678a50d3dac38cc5c2745"
+    "block.py": "5ed6c920a49f91eaae0a532f4b79c1aa4aef660ccff678a50d3dac38cc5c2745",
+    "certificate.json": "4f3ca022b598aaeba11921144bd70e62102711b153ef4e6fade2cedfc32ce28d"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/connector_sheet_write:latest",
@@ -187,7 +188,7 @@
       "why": "typed cell updates to stage; each needs row_key, column, value and type"
     }
   ],
-  "signature": "7OirBQSQ3C4GjbDgS6/Fdr/KoYZWZ6K8wv/hL1w+/a7ew3mlPNzvoxzUPZ8xbZDBBl3LehEs8OIVbB27PMEIDw==",
+  "signature": "wwcxAWCFrvGvUaeKl0Yz+d7Tsy/l4b2GxymoyUagsI2ovl0CIh2T+vEY00MutJhI549CYZxmXpES/dRzCxcgDA==",
   "tags": [
     "connector",
     "sheet",

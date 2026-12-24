@@ -6,7 +6,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "e3d5a702f7e8b5d38ef3e07e2526c605237272a067b0ed23be0200f1813b10ec",
-    "block.py": "de39dbf2a9bed10512e460e3bc729a487f787bd04cd286d825310d41e4d2f25e"
+    "block.py": "de39dbf2a9bed10512e460e3bc729a487f787bd04cd286d825310d41e4d2f25e",
+    "certificate.json": "20a46b1cb120a132e5d6944a07dd3e8e5b9230eb689416a157e315075c26f35f"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/formula_executor_v2:latest",
@@ -132,7 +133,7 @@
     }
   ],
   "requires": [],
-  "signature": "RcIEi/00EKOMyOylePCwnRMfDJOxS3v/xFYgk73aGayWobpTL//DNvoz7ak0oar26RGiVGZeDAjGNSTLuTZ5Aw==",
+  "signature": "xibOwB8UyHfeRmX+GTa8Yw2nWHOlsVTcds6T27ee5MbaqwHust6JY1FlbE6YfXymw+E/ppaJC3EerJVDaZhHDw==",
   "tags": [
     "domain",
     "reasoning",
