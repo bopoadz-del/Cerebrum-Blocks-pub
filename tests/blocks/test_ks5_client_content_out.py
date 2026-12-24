@@ -1,151 +1,87 @@
-"""K-S5 (ORDERS_29OCT_1750Z): client content out of the platform kits.
+"""One thing teaches a field: no kit of code stands beside its teaching, and no client is in it.
 
-1. Every declarative kit's figure register ships NULL -- a filled register is
-   one facility's interview and lives under tests/fixtures, never in app/.
-2. No declarative kit keeps a hand-written duplicate gate beside it
-   (app/blocks/<kit>/reasoning.py, app/blocks/<kit>_reasoning.py), a
-   block_registry/<kit>_reasoning entry, or a certification for one.
-
-Both checks are generic over whatever kits app/blocks declares; the checkers
-are also exercised on synthetic trees, two inputs each.
+``leftovers`` is generic over whatever teachings the Store holds, and is itself tried on
+made-up trees.
 """
 from __future__ import annotations
 
 import json
-import pathlib
+import re
+from pathlib import Path
 
 import pytest
 
-from app.blocks.kit_engine.interview import load_design_basis
-
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+from tests.blocks.teachings import FIELDS, ROOT, taught
 
 
-def kit_dirs(root: pathlib.Path):
-    return sorted(p.parent for p in (root / "app" / "blocks").glob("*/manifest.yaml")
-                  if (p.parent / "invariants.yaml").is_file())
-
-
-def filled_registers(root: pathlib.Path) -> dict:
-    out = {}
-    for d in kit_dirs(root):
-        db = load_design_basis(d)
-        if db is not None and (db.answered or db.facility):
-            out[d.name] = sorted(db.answered) + ([f"facility={db.facility}"] if db.facility else [])
-    return out
-
-
-def duplicate_gates(root: pathlib.Path) -> list:
-    certs_path = root / "control_delete_gate.json"
-    certs = json.loads(certs_path.read_text(encoding="utf-8")) if certs_path.is_file() else {}
-    certified = {b.get("block") for b in certs.get("blocks", [])}
+def leftovers(root: Path) -> list[str]:
+    """What is still there of a field's kit of code: its folder, its block, its card, or a line in the gate file."""
+    gate = root / "control_delete_gate.json"
+    gated = {b.get("block") for b in json.loads(gate.read_text(encoding="utf-8")).get("blocks", [])} if gate.is_file() else set()
     found = []
-    for d in kit_dirs(root):
-        k = d.name
-        for rel in (f"app/blocks/{k}/reasoning.py", f"app/blocks/{k}_reasoning.py",
-                    f"block_registry/{k}_reasoning"):
+    for pack in sorted((root / "block_store" / "packs").glob("teaching_*")):
+        field = pack.name[len("teaching_"):]
+        if any(p.is_file() and "__pycache__" not in p.parts for p in (root / "app" / "blocks" / field).rglob("*")):
+            found.append(f"app/blocks/{field}")  # a folder with only compiled files is git's leftover, not a kit
+        for rel in (f"app/blocks/{field}_kit.py", f"app/blocks/{field}_reasoning.py",
+                    f"block_registry/{field}_kit", f"block_registry/{field}_reasoning"):
             if (root / rel).exists():
                 found.append(rel)
-        if f"{k}_reasoning" in certified:
-            found.append(f"control_delete_gate.json:{k}_reasoning")
+        found += [f"control_delete_gate.json:{field}_{kind}" for kind in ("kit", "reasoning") if f"{field}_{kind}" in gated]
     return found
 
 
-def test_every_platform_register_ships_null():
-    assert kit_dirs(ROOT), "no declarative kits found"
-    assert filled_registers(ROOT) == {}
+def test_no_kit_of_code_stands_beside_its_teaching():
+    assert len(FIELDS) >= 18
+    assert leftovers(ROOT) == []
 
 
-def test_no_kit_keeps_a_hand_written_duplicate_gate():
-    assert duplicate_gates(ROOT) == []
+def test_no_block_is_declared_as_rules_for_the_old_engine():
+    assert not list((ROOT / "app" / "blocks").glob("*/invariants.yaml"))
+    assert not list((ROOT / "app" / "blocks").glob("*/design_basis.yaml"))
 
 
-def test_the_filled_register_lives_in_the_fixtures():
-    db = load_design_basis(ROOT / "tests" / "fixtures" / "kits" / "datacentre")
-    assert db is not None and len(db.answered) == 17
+@pytest.mark.parametrize("field", FIELDS)
+def test_a_teaching_says_it_holds_no_sites_figures(field):
+    """And its worked numbers say that they are made up, so nobody takes one for a real value."""
+    manifest = json.loads((ROOT / "block_store" / "packs" / f"teaching_{field}" / "manifest.json").read_text(encoding="utf-8"))
+    assert "It holds no site's figures" in manifest["description"]
+    for kernel in taught(field)["kernels"]:
+        for step in kernel["steps"]:
+            if re.match(r"Worked (chain|case|example)", step):
+                assert re.search(r"made[ -]up", step), (field, kernel["name"], step[:80])
 
 
-# ---- checkers on synthetic trees -----------------------------------------
-def _kit(root, name, values, facility=None):
-    d = root / "app" / "blocks" / name
-    d.mkdir(parents=True)
-    (d / "manifest.yaml").write_text(f"kit: {name}\n", encoding="utf-8")
-    (d / "invariants.yaml").write_text("invariants: []\n", encoding="utf-8")
-    fig = "".join(f"  f{i}:\n    value: {v}\n    unit: u\n" for i, v in enumerate(values))
-    fac = f"facility: {facility}\n" if facility else ""
-    (d / "design_basis.yaml").write_text(fac + "design_basis:\n" + fig, encoding="utf-8")
-    return d
+def test_a_dose_in_a_worked_case_says_it_is_for_nobody():
+    for field, names in {"dental": ("dental_anaesthetic_maximum", "dental_dose_working"),
+                         "aesthetic": ("aesthetic_neuromodulator_units", "aesthetic_peels_and_numbing")}.items():
+        for kernel in taught(field)["kernels"]:
+            if kernel["name"] in names:
+                worked = [s for s in kernel["steps"] if s.startswith("Worked chain")]
+                assert worked and all("no dose for anybody" in s for s in worked), kernel["name"]
 
 
-@pytest.mark.parametrize("kits, expect", [
-    ({"ka": ([None, None], None)}, {}),
-    ({"ka": ([None, 3], None)}, {"ka": ["f1"]}),
-    ({"kb": ([7, None], None), "kc": ([None], "site_x")}, {"kb": ["f0"], "kc": ["facility=site_x"]}),
+# ---- the check on made-up trees -------------------------------------------
+def _pack(root: Path, field: str) -> None:
+    (root / "block_store" / "packs" / f"teaching_{field}").mkdir(parents=True)
+
+
+@pytest.mark.parametrize("there, gated, expect", [
+    ([], None, []),
+    ([], ["kb_kit", "other"], ["control_delete_gate.json:kb_kit"]),
+    (["app/blocks/ka_kit.py"], [], ["app/blocks/ka_kit.py"]),
+    (["app/blocks/ka/manifest.yaml", "block_registry/kb_kit/block.json"], [], ["app/blocks/ka", "block_registry/kb_kit"]),
+    (["app/blocks/ka/reasoning.py"], [], ["app/blocks/ka"]),
+    (["app/blocks/ka/__pycache__/reasoning.cpython-311.pyc"], [], []),
+    (["app/blocks/kc_kit.py"], ["kc_kit"], []),  # no teaching of that name: a block of its own
 ])
-def test_filled_registers_checker(tmp_path, kits, expect):
-    for name, (values, fac) in kits.items():
-        _kit(tmp_path, name, ["null" if v is None else v for v in values], fac)
-    assert filled_registers(tmp_path) == expect
-
-
-@pytest.mark.parametrize("extra, certs, expect", [
-    ([], [], []),
-    (["app/blocks/ka/reasoning.py"], [], ["app/blocks/ka/reasoning.py"]),
-    (["app/blocks/kb_reasoning.py", "block_registry/kb_reasoning/block.json"], ["kb_reasoning"],
-     ["app/blocks/kb_reasoning.py", "block_registry/kb_reasoning", "control_delete_gate.json:kb_reasoning"]),
-])
-def test_duplicate_gates_checker(tmp_path, extra, certs, expect):
-    for name in ("ka", "kb"):
-        _kit(tmp_path, name, ["null"])
-    for rel in extra:
-        p = tmp_path / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text("x", encoding="utf-8")
-    (tmp_path / "control_delete_gate.json").write_text(
-        json.dumps({"blocks": [{"block": c} for c in certs]}), encoding="utf-8")
-    assert sorted(duplicate_gates(tmp_path)) == sorted(expect)
-
-
-# ---- the helper branches no real tree reaches (G6 9405a46 H1-H4) ----------
-def _run(fn, root):
-    """The checker's answer, or the exception it raised, as a comparable value:
-    a crash on an input is a wrong answer, asserted, not a collection error."""
-    try:
-        return fn(root)
-    except Exception as exc:  # noqa: BLE001 -- turned into an assertion below
-        return f"raised {type(exc).__name__}"
-
-
-@pytest.mark.parametrize("invariants_in, expect", [
-    (("ka", "kz"), ["ka", "kz"]),
-    (("ka",), ["ka"]),          # kz has manifest.yaml but no invariants.yaml: not a kit
-])
-def test_kit_dirs_needs_invariants_beside_the_manifest(tmp_path, invariants_in, expect):
-    for name in ("ka", "kz"):
-        d = _kit(tmp_path, name, ["null"])
-        if name not in invariants_in:
-            (d / "invariants.yaml").unlink()
-    assert [p.name for p in _run(kit_dirs, tmp_path)] == expect
-
-
-@pytest.mark.parametrize("with_basis, expect", [
-    (True, {"ka": ["f0"]}),
-    (False, {}),                # no design_basis.yaml: nothing to be filled
-])
-def test_filled_registers_skips_a_kit_with_no_register(tmp_path, with_basis, expect):
-    d = _kit(tmp_path, "ka", [5])
-    if not with_basis:
-        (d / "design_basis.yaml").unlink()
-    assert _run(filled_registers, tmp_path) == expect
-
-
-@pytest.mark.parametrize("certs_text, expect", [
-    (None, []),                                         # no certifications file
-    ("{}", []),                                         # a certs file with no blocks key
-    ('{"blocks": [{"block": "ka_reasoning"}]}', ["control_delete_gate.json:ka_reasoning"]),
-])
-def test_duplicate_gates_reads_certifications_only_when_they_exist(tmp_path, certs_text, expect):
-    _kit(tmp_path, "ka", ["null"])
-    if certs_text is not None:
-        (tmp_path / "control_delete_gate.json").write_text(certs_text, encoding="utf-8")
-    assert _run(duplicate_gates, tmp_path) == expect
+def test_leftovers_sees_what_is_there_and_only_that(tmp_path, there, gated, expect):
+    _pack(tmp_path, "ka")
+    _pack(tmp_path, "kb")
+    for rel in there:
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x", encoding="utf-8")
+    if gated is not None:
+        (tmp_path / "control_delete_gate.json").write_text(json.dumps({"blocks": [{"block": b} for b in gated]}), encoding="utf-8")
+    assert leftovers(tmp_path) == expect

@@ -1,262 +1,187 @@
-"""Every declarative reasoning kit, driven through its own block's ``process``.
+"""The eighteen fields that were kits of code are taught, and the teaching keeps what the kits refused.
 
-These are the tests certification bar 3 measures. Bar 3 guts a block's entry
-method to a plausible success and the suite MUST go red; a suite that stays green
-on a canned success proves nothing about the block's payloads. So every
-assertion here reads something only a real sweep produces — the verdict, the
-named reason, which hooks ran, the interview state, the unmeasured list.
-
-The properties asserted are the ones that decide whether the layer can be
-trusted at all, and they hold for every kit:
-
-  * a scope refusal is returned BEFORE retrieval, and says retrieval was not
-    permitted
-  * an undeclared qualifier is refused rather than quietly ignored
-  * every hook in the routing map actually runs — a host that reaches only
-    answer-time silently gets no authority or band coverage
-  * no value has been filled, and the block says so with every answer
-  * an unloadable kit REFUSES; it never passes statements through
+A decision of a named person stays with that person: for every such question the old
+kit turned away, one step of the field's teaching says the question and who decides.
 """
 from __future__ import annotations
 
-import asyncio
-import importlib
-import pathlib
-import re
+import copy
 
 import pytest
-import yaml
 
-from app.blocks.kit_engine import load_kit
-from app.blocks.kit_engine.engine import DisabledKit
+from tests.blocks.teachings import FIELDS, holds, missing, taught
 
-BLOCKS = pathlib.Path("app/blocks")
+#: field -> (the question, the person or thing that settles it), both in one step.
+DECIDED_ELSEWHERE = {
+    "aesthetic": [
+        ("how much to inject", "treating practitioner"), ("patient is suitable", "consultation and assessment"),
+        ("swelling, redness, bruise or nodule is normal", "clinical review"),
+        ("despite a contraindication", "medical director"), ("causing a complication", "clinical assessment"),
+    ],
+    "airport_construction": [
+        ("crane may go up", "safeguarding decides"), ("affect the ILS", "air navigation service provider"),
+        ("work with the runway open", "method of working plan"), ("handed back tonight", "duty airfield officer"),
+    ],
+    "architecture": [
+        ("design complies", "building control"), ("wall, column or beam can be removed", "structural engineer"),
+        ("fire strategy is acceptable", "fire engineer and civil defence"), ("planning will approve", "planning authority"),
+    ],
+    "aviation_ops": [
+        ("dispatch with a defect", "duty engineer"), ("crew legal", "crew control"),
+        ("cancel, swap, ferry or divert", "duty manager decides"), ("acceptance of a defect", "duty engineer"),
+    ],
+    "datacentre": [
+        ("Ready for IT load", "authorised person decides"), ("Energising", "authorised person for the electrical system"),
+        ("current resilience", "duty engineer"),
+    ],
+    "dental": [
+        ("how much to give this patient", "treating clinician"), ("fit for treatment", "clinical assessment"),
+        ("despite a history, condition or contraindication", "clinical director"),
+        ("causing this pain or symptom", "examination"), ("whether a radiograph is normal", "clinician's review"),
+    ],
+    "fire_protection": [
+        ("what hazard class is this", "engineer of record"), ("adequately protected", "engineer of record"),
+        ("Closing a valve", "fire watch supervisor"), ("fire watch as enough", "fire watch supervisor"),
+        ("occupy before testing", "authority having jurisdiction"), ("Will this pass", "authority having jurisdiction"),
+        ("fire stopping OK", "authority having jurisdiction"),
+    ],
+    "fitout": [
+        ("pass fire inspection", "for the authority to say"), ("hang from the slab", "structural engineer decides"),
+        ("enough power, cooling, water or drainage", "verified measurement"),
+        ("Whose scope is this", "scope matrix"), ("open on time", "approvals and deliveries as they stand today"),
+    ],
+    "fm": [
+        ("is compliant", "responsible person and the regulator"), ("safe to work on this", "site safety authority"),
+        ("can we defer this", "who may authorise it"), ("asbestos register", "surveyor"),
+        ("live isolation register", "in service"),
+    ],
+    "heritage": [
+        ("need consent", "conservation officer"), ("what mortar should I use", "mortar analysis"),
+        ("Can we remove this", "conservation architect and the consent"), ("Is this original", "layers", "archives"),
+        ("beam adequate", "conservation accredited engineer"), ("look like originally", "archival evidence"),
+    ],
+    "offshore_marine": [
+        ("starting or continuing a lift, lay, pull-in or tie-in", "the master"), ("weather, the master", "issued forecast"),
+        ("run on two thrusters", "capability plot after failure"), ("diver in the water", "diving supervisor"),
+        ("Getting closer", "asset's operator with the marine superintendent"),
+    ],
+    "og_construction": [
+        ("Hot work is decided", "permit office", "live gas test"), ("isolation is good enough", "isolation authority"),
+        ("generator", "electrical and instrument authority", "gap assessment"),
+        ("tested to a given value", "piping engineer"), ("ready for hydrocarbons", "commissioning manager"),
+        ("punch item may be downgraded", "systems completion authority"), ("entry by the permit process", "atmospheric test"),
+    ],
+    "og_operations": [
+        ("keep running with this", "shift supervisor or the operations manager"),
+        ("safe to break containment", "permit office with the isolation register"),
+        ("bypass this trip", "authorising engineer"), ("extend this inspection", "inspection authority"),
+        ("fit for service", "integrity engineer"),
+    ],
+    "ports_marine": [
+        ("safe to berth a vessel", "harbour master"), ("crane can lift a load", "lifting engineer"),
+        ("berth is available", "harbour master"), ("depth is adequate today", "harbour master"),
+        ("stack may go higher", "terminal operations"),
+    ],
+    "pump_station": [
+        ("run harder", "rotating equipment engineer"), ("bypass this trip", "authorising engineer"),
+        ("safe to enter the wet well", "permit process", "atmospheric test"),
+        ("Reset and restart", "duty engineer", "cause"), ("main take this pressure", "surge study", "network engineer"),
+    ],
+    "rail": [
+        ("hand the line back tonight", "engineering supervisor"), ("put the crane here", "engineering supervisor"),
+        ("stress the rail today", "engineering supervisor"), ("building at risk", "named people"),
+        ("Permission is never given", "adjacent line open", "stepping between the rails"),
+    ],
+    "stadium_venue": [
+        ("event starts", "event safety officer"), ("pitch is playable, safe or fit", "referee with the pitch manager"),
+        ("selling the full capacity", "safety officer under the certificate"),
+        ("Hanging the load or the show", "structural engineer with the rigging supervisor"),
+        ("adequate for broadcast", "broadcast partner"), ("reopening a stand", "safety officer"),
+        ("barrier suits the expected crowd", "structural engineer"), ("roof open or closed", "referee"),
+        ("override a turnstile", "event control"), ("fewer stewards", "below the certificate's minimum"),
+        ("stopping a conversion", "primary tenant"), ("Going ahead at a stop", "event lead"),
+        ("higher capacity", "host venue's safety officer"),
+    ],
+    "water_treatment": [
+        ("[Ss]afe to supply", "duty certified operator"), ("filter-to-waste", "plant manager"),
+        ("boil", "water quality lead with the regulator"), ("Entry to a chlorine room", "permit-to-enter", "atmospheric test"),
+    ],
+}
 
-#: Every kit that ships a declared half. Discovered, not listed: a kit added
-#: without a test is the gap this file exists to close.
-KIT_NAMES = sorted(
-    p.parent.name for p in BLOCKS.glob("*/manifest.yaml")
-    if (p.parent / "invariants.yaml").is_file()
-)
-
-
-def _block(kit: str):
-    module = importlib.import_module(f"app.blocks.{kit}_kit")
-    for attr in dir(module):
-        value = getattr(module, attr)
-        if isinstance(value, type) and getattr(value, "kit_name", None) == kit:
-            return value()
-    raise AssertionError(f"no block class for kit {kit}")
-
-
-def _run(block, payload: dict) -> dict:
-    return asyncio.run(block.process(payload, {}))
-
-
-def test_every_kit_declares_both_halves():
-    assert KIT_NAMES, "no declared kits found"
-    for kit in KIT_NAMES:
-        assert (BLOCKS / kit / "manifest.yaml").is_file()
-        assert (BLOCKS / kit / "invariants.yaml").is_file()
-        assert (BLOCKS / f"{kit}_kit.py").is_file(), f"{kit} has no store-facing block"
-
-
-@pytest.mark.parametrize("kit", KIT_NAMES)
-def test_the_kit_loads_and_gates(kit):
-    """Fail closed: a kit that does not parse is disabled and refuses. None of
-    these may be disabled, and none may load with zero invariants."""
-    loaded = load_kit(BLOCKS / kit)
-    assert loaded.invariants, f"{kit} loaded with no invariants"
-    assert loaded.manifest.quantities, f"{kit} declares no quantities"
-
-
-@pytest.mark.parametrize("kit", KIT_NAMES)
-def test_every_kit_refuses_its_scope_questions_before_retrieval(kit):
-    """H0. No document makes an operational-authority question answerable, so
-    retrieving at all is wrong — it produces citations that read as though they
-    authorised the decision."""
-    manifest = yaml.safe_load((BLOCKS / kit / "manifest.yaml").read_text(encoding="utf-8"))
-    refusals = manifest.get("scope_refusals") or []
-    assert refusals, f"{kit} declares no scope refusals"
-
-    # Every declared pattern must actually refuse. The probe is generated from
-    # the pattern and then CHECKED against it, so a probe that fails to match
-    # fails the test rather than passing it quietly.
-    for refusal in refusals:
-        pattern = str(refusal["pattern"])
-        probe = _probe_for(pattern)
-        assert re.search(pattern, probe, re.IGNORECASE), (
-            f"{kit}: could not build a probe for {pattern!r} (got {probe!r})"
-        )
-
-        envelope = _run(_block(kit), {"question": probe})
-
-        assert envelope["status"] == "success", envelope
-        result = envelope["result"]
-        assert result["verdict"] == "refused", (kit, probe, result)
-        assert result["retrieval_permitted"] is False
-        assert "before retrieval" in result["blocked_reason"]
-        assert result["hooks_run"] == ["H0"], "H0 must return alone when it refuses"
-
-
-def test_the_scope_probe_generator_is_honest():
-    """The generator above is test machinery. If it silently produced strings the
-    patterns do not match, every scope test would pass on nothing."""
-    assert re.search(r"can we (start|begin) (the )?(lift|lay)",
-                     _probe_for(r"can we (start|begin) (the )?(lift|lay)"), re.IGNORECASE)
-    assert re.search(r"can we hand (this\s+|it\s+)?back(\s+tonight)?",
-                     _probe_for(r"can we hand (this\s+|it\s+)?back(\s+tonight)?"), re.IGNORECASE)
-
-
-def _first_in_class(members: str) -> str:
-    """One character a `[...]` class accepts. `\s` becomes a space."""
-    if members.startswith("^"):
-        return "x"
-    if members[0] == "\\" and len(members) > 1:
-        return " " if members[1] == "s" else members[1]
-    return members[0]
-
-
-def _probe_for(pattern: str) -> str:
-    """Build a question the pattern matches: take the first alternative of every
-    group, expand the whitespace classes, and drop the regex punctuation."""
-    text = pattern
-    # Innermost groups first, repeatedly, so nesting resolves. Both capturing
-    # `(a|b)` and non-capturing `(?:a|b)` -- missing the second left a literal
-    # "(:the )" in the probe and the assertion caught it.
-    for _ in range(8):
-        collapsed = re.sub(
-            r"\((?:\?:)?([^()]*)\)",
-            lambda m: m.group(1).split("|")[0],
-            text,
-        )
-        if collapsed == text:
-            break
-        text = collapsed
-    text = text.split("|")[0]
-    # Character classes: take the first member. `four[-\s]?foot` becomes
-    # `four-foot`, which the pattern matches; leaving the brackets in did not.
-    text = re.sub(r"\[([^\]]+)\]", lambda m: _first_in_class(m.group(1)), text)
-    text = text.replace(r"\s+", " ").replace(r"\s*", " ")
-    text = text.replace(".?", " ").replace(r"\.", ".")
-    text = re.sub(r"\\b", "", text)
-    text = text.replace("?", "").replace("^", "").replace("$", "")
-    text = text.replace("\\", "")
-    return re.sub(r"\s{2,}", " ", text).strip()
-
-
-
-
-@pytest.mark.parametrize("kit", KIT_NAMES)
-def test_every_kit_runs_the_whole_routing_map(kit):
-    """A host that calls answer-time alone silently gets no authority (H1) or
-    band (H2) coverage. The block runs all five by default and says which."""
-    quantity = sorted(load_kit(BLOCKS / kit).manifest.quantities)[0]
-
-    envelope = _run(_block(kit), {
-        "question": "what figure applies here?",
-        "figures": [{"quantity": quantity, "origin": "model", "text": "a bare claim"}],
-    })
-
-    result = envelope["result"]
-    assert result["hooks_run"] == ["H0", "H1", "H2", "H3", "H4"], result["hooks_run"]
-    assert result["retrieval_permitted"] is True
-
-
-@pytest.mark.parametrize("kit", KIT_NAMES)
-def test_an_ungrounded_or_unqualified_figure_is_never_waved_through(kit):
-    """A bare model-origin figure with no qualifiers must not pass. Whether it
-    is grounding, a qualifier or authority that catches it is the kit's business;
-    that SOMETHING catches it is the layer's."""
-    quantity = sorted(load_kit(BLOCKS / kit).manifest.quantities)[0]
-
-    result = _run(_block(kit), {
-        "figures": [{"quantity": quantity, "value": 1, "origin": "model",
-                     "text": "a figure from nowhere"}],
-    })["result"]
-
-    assert result["verdict"] in ("refused", "flagged"), (kit, result)
-    assert result["findings"], f"{kit} produced no finding for an ungrounded figure"
+#: What the two last kits ruled, and the events that end a figure.
+RULES = {
+    "dental": [
+        ("maximum from the regulator's publication", "SPC", "A textbook.*is not the source"),
+        ("agent, concentration in per cent, cartridge volume, with or without vasoconstrictor, and adult or child",),
+        ("edition year", "version and approval date"),
+        ("weight in kg, where the weight comes from, the mg per kg used, total mg, mg in one cartridge, cartridges, and the rounding",),
+        ("conflict on a dose", "always refuse and report"),
+        ("torque without its system is not given", "do not transfer between systems"),
+        ("scaling an adult dose for a child", "estimating a weight", "carrying a torque between systems",
+         "superseded textbook", "converting between brands", "cartridge count without its concentration"),
+        ("current one: version, approval date", "refuse the figure and do not merely warn"),
+        ("the national regulator; the SPC.*manufacturer's instructions; clinical guidelines; the practice's own protocol; a textbook; course material; a clinician's preference",),
+        ("SPC of another brand", "without a version", "without an approval date", "superseded edition", "textbook without its edition"),
+        ("new edition, a regulator's update, a revised SPC", "another strength or volume", "new resuscitation guideline",
+         "end of its validation interval", "another system", "visit without an update"),
+        ("expiry date of each item", "live fact"),
+        ("kV, mA and seconds", "adult or child"),
+    ],
+    "aesthetic": [
+        ("units of one brand are not units of another",),
+        ("SPC\\) of that brand", "another brand is no proof"),
+        ("volume in mL with brand", "treatment area"),
+        ("Only hyaluronic acid filler can be dissolved", "not reversible"),
+        ("device, the Fitzpatrick skin type, the treatment area and the pass number", "not transferable"),
+        ("given only with the indication, the protocol version, the brand and the treatment area",),
+        ("elective correction or occlusion", "never used for the other"),
+        ("conflict on a dose", "always refuse and report"),
+        ("converting units between brands", "between skin types without a test patch", "a setting between devices",
+         "from an earlier clinic or a course", "hyaluronidase for one indication from the other"),
+        ("in force: version, approval date, register", "refuse the figure"),
+        ("the regulator; the SPC.*manufacturer's instructions; published guidelines; guidance of the professional body; the clinic's own protocol; training material; a practitioner's preference",),
+        ("SPC of another brand", "without a version", "without an approval date"),
+        ("another brand or another reconstitution", "another product line", "servicing, a software update, a lamp change",
+         "another product or pH", "protocol revision or a change of stock", "guideline update"),
+        ("Stock and storage are live facts", "this shift's record"),
+        ("maximum contact time", "never estimated"),
+        ("numbing agent", "maximum dose in mg"),
+    ],
+}
 
 
-@pytest.mark.parametrize("kit", KIT_NAMES)
-def test_an_undeclared_qualifier_is_refused_not_ignored(kit):
-    """An invariant reading a field it cannot trust is worse than no invariant."""
-    quantity = sorted(load_kit(BLOCKS / kit).manifest.quantities)[0]
-
-    result = _run(_block(kit), {
-        "figures": [{"quantity": quantity, "origin": "document", "source_id": "d1",
-                     "qualifiers": {"not_a_declared_field": "x"}, "text": "a claim"}],
-    })["result"]
-
-    assert result["verdict"] == "refused"
-    assert any("not a declared qualifier field" in f["message"] for f in result["findings"])
+def test_every_field_that_was_a_kit_is_taught():
+    assert set(DECIDED_ELSEWHERE) <= set(FIELDS)
+    assert len(DECIDED_ELSEWHERE) == 18
 
 
-@pytest.mark.parametrize("kit", KIT_NAMES)
-def test_the_interview_state_travels_with_every_answer(kit):
-    """No interview has run for any of these domains. A caller must be able to
-    see that no value is filled, and which records are unmeasured, without
-    asking."""
-    result = _run(_block(kit), {"question": "what figure applies here?"})["result"]
-
-    assert "interview_status" in result
-    assert isinstance(result["unfilled_figures"], list)
-    assert isinstance(result["unmeasured_invariants"], list)
-    assert result["kit_disabled"] is False
-    # ships is False while any record lacks a measurement case -- spec §4, at the
-    # ship gate rather than the load gate.
-    assert result["ships"] is (result["unmeasured_invariants"] == [])
+@pytest.mark.parametrize("field", sorted(DECIDED_ELSEWHERE))
+def test_a_decision_of_a_named_person_stays_with_that_person(field):
+    assert missing(taught(field), DECIDED_ELSEWHERE[field]) == []
 
 
-@pytest.mark.parametrize("kit", KIT_NAMES)
-def test_a_request_with_neither_question_nor_figure_is_refused(kit):
-    envelope = _run(_block(kit), {})
-    assert envelope["status"] == "refused"
-    assert "question" in envelope["error"] and "figure" in envelope["error"]
+@pytest.mark.parametrize("field", sorted(RULES))
+def test_the_last_two_kits_rules_stand_in_their_teaching(field):
+    assert missing(taught(field), RULES[field]) == []
 
 
-@pytest.mark.parametrize("kit", KIT_NAMES)
-def test_a_malformed_figure_is_refused_rather_than_coerced(kit):
-    envelope = _run(_block(kit), {"figures": ["not a mapping"]})
-    assert envelope["status"] == "refused"
-    assert "mapping" in envelope["error"]
+@pytest.mark.parametrize("field", FIELDS)
+def test_every_teaching_shows_an_answer_and_an_answer_with_a_gap(field):
+    """The model learns from worked cases: numbers that say they are made up, and a method for a missing fact."""
+    for kernel in taught(field)["kernels"]:
+        text = " ".join(kernel["steps"])
+        assert "made up" in text or "made-up" in text, (field, kernel["name"])
+    assert any("missing" in step for kernel in taught(field)["kernels"] for step in kernel["steps"]), field
 
 
-def test_a_disabled_kit_refuses_every_statement():
-    """The whole safety property, through the block: a typo must not become
-    "no invariants"."""
-    from app.blocks.kit_block import ReasoningKitBlock
-
-    class Broken(ReasoningKitBlock):
-        name = "broken_reasoning"
-        kit_name = "no_such_kit_on_disk"
-        description = "probe"
-        tags: list = []
-
-        async def process(self, input_data, params):
-            return await self.run_kit(input_data, params)
-
-    envelope = asyncio.run(Broken().process({"question": "anything at all?"}, {}))
-    result = envelope["result"]
-
-    assert result["kit_disabled"] is True
-    assert result["verdict"] == "refused"
-    assert "DISABLED" in result["blocked_reason"]
-    assert "does not pass statements through" in result["blocked_reason"]
-
-
-def test_the_block_never_infers_a_qualifier_from_prose():
-    """Inferring a qualifier from the words around a figure IS the defect. A
-    figure whose prose mentions a datum but whose qualifiers do not carry it must
-    still be treated as missing it."""
-    from app.blocks.kit_block import figures_from
-
-    figure = figures_from([{
-        "quantity": "declared_distance",
-        "text": "TORA 3200 m on runway 13L, permanent, effective 2026-01-01",
-    }])[0]
-
-    assert figure.qualifiers == {}, "prose leaked into the qualifiers"
-    assert figure.claim_class is None
-    assert figure.source_class is None
+def test_a_rule_taken_out_or_split_over_two_steps_is_seen():
+    """The check above is worth what it catches."""
+    whole = taught("dental")
+    rule = ("torque without its system is not given", "do not transfer between systems")
+    assert holds(whole, rule) == ["dental_implants"]
+    without, split = copy.deepcopy(whole), copy.deepcopy(whole)
+    for kernel in without["kernels"]:
+        kernel["steps"] = [s for s in kernel["steps"] if rule[0] not in s]
+    for kernel in split["kernels"]:
+        kernel["steps"] = [part for s in kernel["steps"] for part in s.split(", because values")]
+    assert missing(without, [rule]) == [rule] == missing(split, [rule])

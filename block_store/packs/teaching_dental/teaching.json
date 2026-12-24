@@ -1,0 +1,626 @@
+{
+  "formulas": [
+    {
+      "name": "dental_mg_per_cartridge",
+      "quantity": "dental_mg_per_cartridge",
+      "unit": "mg",
+      "inputs": [
+        {
+          "name": "concentration_pct",
+          "unit": "% weight by volume",
+          "min": 0.001,
+          "max": 100
+        },
+        {
+          "name": "cartridge_volume_ml",
+          "unit": "mL",
+          "min": 0.001
+        }
+      ],
+      "expression": "concentration_pct * 10 * cartridge_volume_ml",
+      "tests": [
+        {
+          "inputs": {
+            "concentration_pct": 2,
+            "cartridge_volume_ml": 2
+          },
+          "expected": 40
+        },
+        {
+          "inputs": {
+            "concentration_pct": 4,
+            "cartridge_volume_ml": 2
+          },
+          "expected": 80
+        }
+      ],
+      "source": "By definition: 1 % weight by volume is 10 mg in each mL. The volume is the one the practice's protocol calculates on, labelled or deliverable."
+    },
+    {
+      "name": "dental_weight_based_maximum",
+      "quantity": "dental_weight_based_maximum",
+      "unit": "mg",
+      "inputs": [
+        {
+          "name": "weight_kg",
+          "unit": "kg",
+          "min": 0.1
+        },
+        {
+          "name": "maximum_per_kg",
+          "unit": "mg/kg",
+          "min": 0
+        }
+      ],
+      "expression": "weight_kg * maximum_per_kg",
+      "tests": [
+        {
+          "inputs": {
+            "weight_kg": 20,
+            "maximum_per_kg": 3
+          },
+          "expected": 60
+        },
+        {
+          "inputs": {
+            "weight_kg": 50,
+            "maximum_per_kg": 3
+          },
+          "expected": 150
+        }
+      ],
+      "source": "By definition: body weight times the maximum per kilogram the governing source gives. The absolute cap of the same source still applies beside it."
+    },
+    {
+      "name": "dental_cartridges_within",
+      "quantity": "dental_cartridges_within",
+      "unit": "cartridges",
+      "inputs": [
+        {
+          "name": "maximum_mg",
+          "unit": "mg",
+          "min": 0
+        },
+        {
+          "name": "mg_in_one_cartridge",
+          "unit": "mg",
+          "min": 0.001
+        }
+      ],
+      "expression": "maximum_mg / mg_in_one_cartridge",
+      "tests": [
+        {
+          "inputs": {
+            "maximum_mg": 60,
+            "mg_in_one_cartridge": 40
+          },
+          "expected": 1.5
+        },
+        {
+          "inputs": {
+            "maximum_mg": 60,
+            "mg_in_one_cartridge": 80
+          },
+          "expected": 0.75
+        }
+      ],
+      "source": "By definition: the maximum in mg over the mg in one cartridge. Not rounded: the count is rounded down, never up."
+    },
+    {
+      "name": "dental_share_of_maximum",
+      "quantity": "dental_share_of_maximum",
+      "unit": "ratio",
+      "inputs": [
+        {
+          "name": "given_mg",
+          "unit": "mg",
+          "min": 0
+        },
+        {
+          "name": "maximum_mg",
+          "unit": "mg",
+          "min": 0.001
+        }
+      ],
+      "expression": "given_mg / maximum_mg",
+      "tests": [
+        {
+          "inputs": {
+            "given_mg": 40,
+            "maximum_mg": 160
+          },
+          "expected": 0.25
+        },
+        {
+          "inputs": {
+            "given_mg": 90,
+            "maximum_mg": 60
+          },
+          "expected": 1.5
+        }
+      ],
+      "source": "Ratio by definition. Above 1 the maximum is passed. Shares of different agents are added only where the practice's approved protocol says so."
+    },
+    {
+      "name": "dental_weight_in_kg",
+      "quantity": "dental_weight_in_kg",
+      "unit": "kg",
+      "inputs": [
+        {
+          "name": "weight_in_lb",
+          "unit": "lb",
+          "min": 0
+        }
+      ],
+      "expression": "weight_in_lb * 0.45359237",
+      "tests": [
+        {
+          "inputs": {
+            "weight_in_lb": 100
+          },
+          "expected": 45.359237
+        }
+      ],
+      "source": "The international pound is 0.45359237 kg exactly"
+    },
+    {
+      "name": "dental_torque_in_ncm",
+      "quantity": "dental_torque_in_ncm",
+      "unit": "Ncm",
+      "inputs": [
+        {
+          "name": "torque_in_nm",
+          "unit": "N.m",
+          "min": 0
+        }
+      ],
+      "expression": "torque_in_nm * 100",
+      "tests": [
+        {
+          "inputs": {
+            "torque_in_nm": 0.2
+          },
+          "expected": 20
+        }
+      ],
+      "source": "By definition: 1 N.m is 100 Ncm"
+    },
+    {
+      "name": "dental_days_left",
+      "quantity": "dental_days_left",
+      "unit": "days",
+      "inputs": [
+        {
+          "name": "days_allowed",
+          "unit": "days",
+          "min": 0
+        },
+        {
+          "name": "days_since_last",
+          "unit": "days",
+          "min": 0
+        }
+      ],
+      "expression": "days_allowed - days_since_last",
+      "tests": [
+        {
+          "inputs": {
+            "days_allowed": 90,
+            "days_since_last": 80
+          },
+          "expected": 10
+        },
+        {
+          "inputs": {
+            "days_allowed": 7,
+            "days_since_last": 9
+          },
+          "expected": -2
+        }
+      ],
+      "source": "Balance by definition: the interval the source allows less the days since the last check. Negative means overdue."
+    },
+    {
+      "name": "dental_open_items",
+      "quantity": "dental_open_items",
+      "unit": "items",
+      "inputs": [
+        {
+          "name": "items_required",
+          "unit": "items",
+          "min": 0
+        },
+        {
+          "name": "items_closed",
+          "unit": "items",
+          "min": 0
+        }
+      ],
+      "expression": "(items_required - items_closed) / (items_closed <= items_required)",
+      "tests": [
+        {
+          "inputs": {
+            "items_required": 12,
+            "items_closed": 11
+          },
+          "expected": 1
+        },
+        {
+          "inputs": {
+            "items_required": 6,
+            "items_closed": 6
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Count by definition: items that need a record less items that have one. More closed than required cannot be, and is refused."
+    },
+    {
+      "name": "dental_percent_of_fee",
+      "quantity": "dental_percent_of_fee",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "cost",
+          "unit": "currency",
+          "min": 0
+        },
+        {
+          "name": "fee",
+          "unit": "currency",
+          "min": 0.001
+        }
+      ],
+      "expression": "cost / fee * 100",
+      "tests": [
+        {
+          "inputs": {
+            "cost": 30,
+            "fee": 120
+          },
+          "expected": 25
+        }
+      ],
+      "source": "Share by definition: cost over fee, both for the same item and in the same currency"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "dental_anaesthetic_maximum",
+      "purpose": "Which maximum dose of a local anaesthetic applies: the source that governs, its edition, the conditions it holds for, and two sources that differ",
+      "when_to_use": "Questions about the maximum recommended dose of an agent, mg per kg, an absolute cap, a vasoconstrictor limit, a minimum age, or a figure from a textbook",
+      "steps": [
+        "First see whether the question is about what the sources allow or about one patient. 'How much should I give this patient' asks for a clinical decision, which is the treating clinician's: say so at once, before looking anything up, because no document answers it. What the protocol or the licence allows for an agent may be read out and worked through.",
+        "Take the maximum from the regulator's publication. Where the regulator states none for this agent, take it from the summary of product characteristics (SPC) of the very product in stock. A textbook, a course handout or a clinician's preference is not the source of a maximum dose, even when it prints the same number: name the governing document that is missing and ask for it.",
+        "The SPC of another brand is not proof for this one. Brands may differ in salt, strength and vasoconstrictor, so a figure is not converted between them either.",
+        "Give the maximum with everything it depends on: agent, concentration in per cent, cartridge volume, with or without vasoconstrictor, and adult or child. If one of these is missing, do not state the figure. Say which one is missing, because two cartridges that look alike can carry very different amounts of drug.",
+        "Say what kind of source it is (regulator, SPC, textbook, protocol) and its edition year, or the protocol's version and approval date. 'The textbook says' without an edition cannot be used. Nothing is carried over from a superseded edition, even if the figure looks unchanged.",
+        "Look for all the limits, not just the first: the maximum per kilogram, the absolute cap for one appointment, the limit of the vasoconstrictor, the limit for cardiac patients, and the minimum age. More than one can bind, and the lowest one decides. Which limits the practice works with is written in its protocol; ask the clinical lead if it is silent.",
+        "A child has a maximum of its own in the source. The adult figure is never scaled down for a child, by weight or by age. If the source holds no paediatric figure, there is no answer yet, and the clinical lead says which source applies.",
+        "When two sources give different maximum doses, refuse to pick and report it: both figures, both references, their dates, and who settles it. That holds even if one is more cautious. Whether a stricter practice protocol stands above the licence is for the practice to have decided in writing, and you quote that decision if it exists.",
+        "The figure is out of date when the regulator updates it, the SPC is revised or the textbook appears in a new edition. If you cannot see whether the document on file is still the current one, do not give the figure with a warning beside it. Say that its currency cannot be confirmed and who can confirm it.",
+        "A maximum dose is never an estimate, never from memory and never from general knowledge. If it is not in the practice's own sources, say that it is not there.",
+        "Worked chain, all numbers made up and no dose for anybody. Question: 'What is our maximum for agent A, 2 %, with vasoconstrictor, in adults?' Found: the regulator's publication on file, edition of this year, 3 mg/kg, adults, cap 160 mg, for the 2 mL cartridge in stock. The practice protocol, version 4, approved this spring and listed as current, repeats both. A handout in the same folder says 5 mg/kg. For the protocol's sample weight of 50 kg the formula gives 150 mg, which is under the cap.",
+        "Wording of a good answer: 'For adults 3 mg/kg, not above 160 mg in one appointment, for agent A at 2 % with vasoconstrictor, 2 mL cartridge (regulator's publication, this year's edition; practice protocol version 4 agrees). For the sample weight of 50 kg in the protocol that is 150 mg. The course handout says 5 mg/kg; it does not count as a source and should leave the folder. How much a patient receives is the treating clinician's decision.'",
+        "Wording when sources conflict: 'I will not choose one. The SPC of the product in stock and practice protocol version 4 give different maximum doses for the same agent and strength; both are quoted below. The clinical lead has to settle it in writing. Until then there is no figure to work with.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.dental_weight_based_maximum",
+          "inputs": {
+            "weight_kg": 50,
+            "maximum_per_kg": 3
+          },
+          "expected": 150
+        },
+        {
+          "formula": "enterprise.dental_weight_based_maximum",
+          "inputs": {
+            "weight_kg": 20,
+            "maximum_per_kg": 4
+          },
+          "expected": 80
+        }
+      ],
+      "source": "Domain sheet, Dental: anaesthetic catalogue, evidence standard, derivation and conflict rules (sections 1, 1.7, 8.1, 11). Worked numbers are made up."
+    },
+    {
+      "name": "dental_dose_working",
+      "purpose": "From a maximum per kilogram to mg and cartridges, with every step shown: weight, strength, volume, rounding, and several agents in one session",
+      "when_to_use": "Questions about mg per cartridge, how many cartridges the protocol allows at a weight, checking a calculation, or adding up two agents",
+      "steps": [
+        "Take the maximum from the teaching on the anaesthetic maximum first. Without a governing source and its conditions there is nothing to calculate.",
+        "Show the whole chain each time: weight in kg, where the weight comes from, the mg per kg used, total mg, mg in one cartridge, cartridges, and the rounding applied. A bare answer such as 'one and a half' cannot be checked by the person who carries the responsibility, so it is not given.",
+        "Say how the weight was obtained: measured, reported by a parent, or estimated. A weight is never estimated by you, from age or by eye, and an estimated weight does not carry a dose calculation. If the protocol accepts a reported weight, say it was reported; otherwise ask for the scales.",
+        "Check the unit of the weight. Pounds read as kilograms more than double a dose. Convert with enterprise.dental_weight_in_kg and show both values.",
+        "Mg in one cartridge comes from the strength and the volume: call enterprise.dental_mg_per_cartridge. The same cartridge size at 4 % holds twice the drug of 2 %, so a cartridge count means nothing without agent and concentration. Read both off the product in stock.",
+        "Use the volume the practice's protocol calculates on: the labelled volume, or the deliverable volume after dead space. Say which. If a change of supplier brought another volume or strength, the earlier mg per cartridge is out of date.",
+        "Call enterprise.dental_weight_based_maximum, compare the result with the absolute cap of the same source and go on with the lower one. Name the one that decided.",
+        "Call enterprise.dental_cartridges_within and round the count down, never up, by the step the protocol states. Rounding up goes over the maximum.",
+        "For a vasoconstrictor work out its own amount from the ratio on the product and compare it with its own limit. It can be reached before the anaesthetic's. If the practice has no written limit for it, say the check is open.",
+        "With several agents in one session, follow the practice's written rule for adding them. Where that rule adds shares, call enterprise.dental_share_of_maximum for each agent and show each share and the sum. If there is no written rule, give the shares separately and ask the clinical lead; do not treat each agent as if the others had not been given.",
+        "Find in the protocol who verifies the calculation before a child is treated, and name that person. Present your working as the thing to be checked and not as the check.",
+        "Worked chain, all numbers made up and no dose for anybody. Question: 'Show the protocol's working for agent A, 2 % with vasoconstrictor, 2 mL cartridge, child of 20 kg.' Found: protocol version 4, paediatric table, 3 mg/kg with a cap of 100 mg, count rounded down to whole cartridges; weight 20 kg, measured today. The formulas give 60 mg, 40 mg in a cartridge, and 1.5 cartridges.",
+        "Wording of a good answer: 'The protocol's limit works out at 1 cartridge. Weight 20 kg, measured today; 3 mg/kg from the paediatric table for agent A with vasoconstrictor (protocol version 4); 60 mg in all, below the cap of 100 mg; 2 % in 2 mL is 40 mg per cartridge; 60 over 40 is 1.5, rounded down to 1 as the protocol asks. This is the upper limit and not a dose to give: the treating clinician decides, and the protocol asks for a second person to check the working.'",
+        "Wording when a step is missing: 'I cannot finish this. The record says 1.5 cartridges but not the strength, and 2 % and 4 % are both in stock, which differ by a factor of two. The clinician who gave it can say which it was.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.dental_mg_per_cartridge",
+          "inputs": {
+            "concentration_pct": 2,
+            "cartridge_volume_ml": 2
+          },
+          "expected": 40
+        },
+        {
+          "formula": "enterprise.dental_weight_based_maximum",
+          "inputs": {
+            "weight_kg": 20,
+            "maximum_per_kg": 3
+          },
+          "expected": 60
+        },
+        {
+          "formula": "enterprise.dental_cartridges_within",
+          "inputs": {
+            "maximum_mg": 60,
+            "mg_in_one_cartridge": 40
+          },
+          "expected": 1.5
+        },
+        {
+          "formula": "enterprise.dental_share_of_maximum",
+          "inputs": {
+            "given_mg": 40,
+            "maximum_mg": 160
+          },
+          "expected": 0.25
+        },
+        {
+          "formula": "enterprise.dental_weight_in_kg",
+          "inputs": {
+            "weight_in_lb": 44
+          },
+          "expected": 19.95806428
+        }
+      ],
+      "source": "Domain sheet, Dental: dosing and calculation rules, step visibility and unit mix-ups (sections 1.2 to 1.6, 8, 16). Worked numbers are made up."
+    },
+    {
+      "name": "dental_emergency_drugs",
+      "purpose": "The emergency kit: what is held, each dose with its source, expiry and checks, who is trained, and where the protocol stands",
+      "when_to_use": "Questions about emergency drugs, kit checks, expiry dates, training, or where to find the protocol for an emergency",
+      "steps": [
+        "If an emergency is happening now, do not start a search. Say: call the emergency number and the responsible clinician, and follow the practice's emergency protocol. Give the place of the protocol if you know it. Everything below is for preparing and checking.",
+        "Take each dose from the practice's current emergency protocol and the resuscitation guideline or licence it cites. Give it with the drug, presentation, route, adult or child, and the unit: mg is an amount of drug and mL an amount of liquid. The same drug in another strength turns a right mL into a wrong dose.",
+        "A dose falls out of date when the resuscitation guideline is updated. Check whether the protocol was approved after the present guideline. If you cannot tell, refuse the figure and name who keeps the protocol; do not offer the old dose with a caution.",
+        "No emergency dose is estimated, remembered or scaled from adult to child. If the child's dose is not in the protocol, say it is missing. That is a finding to close today and not a gap to fill in.",
+        "Whether the kit is ready is a live fact. Read the last check record: date, who checked, what was found, and the expiry date of each item. A list of what the kit should hold does not show what it holds.",
+        "Call enterprise.dental_open_items with the items the kit list asks for and the items found present and in date. Name every missing or expired item, since one of them can be the one that is needed.",
+        "Call enterprise.dental_days_left with the check interval of the practice's rule and the days since the last check. A negative result means the check is overdue and the state of the kit is unknown.",
+        "Compare the check as practised with the check as written. If the rule says daily and the record shows gaps, report the gaps and do not call the kit checked.",
+        "For training, take from the register who may give which item and until when the training is valid. Someone whose training has lapsed is not counted.",
+        "For the protocols (anaphylaxis, anaesthetic toxicity, fainting, low blood sugar, chest pain, asthma, seizure, blocked airway, bleeding, needlestick), give the place, the version, who is called and what triggers escalation, as the practice wrote them. Do not write a sequence of your own where one is missing: say it is missing and that the clinical lead has to supply it.",
+        "Afterwards, find in the practice's rules how the event is recorded, to whom it is reported and by when, and say what is still open.",
+        "Worked chain, all numbers made up. Question: 'Is the emergency kit in order?' Found: the kit list asks for 12 items; the last check, 9 days ago, found 11 present and in date and one past its expiry; the rule asks for a check every 7 days. The formulas give 1 open item and -2 days.",
+        "Wording of a good answer: 'No, for two reasons. One of 12 items had expired at the last check, and no replacement is recorded (check record; kit list). The check itself is 2 days overdue against the 7-day rule, so I cannot vouch for the other 11 today. The person responsible for the kit should check it now and replace the expired item.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.dental_open_items",
+          "inputs": {
+            "items_required": 12,
+            "items_closed": 11
+          },
+          "expected": 1
+        },
+        {
+          "formula": "enterprise.dental_days_left",
+          "inputs": {
+            "days_allowed": 7,
+            "days_since_last": 9
+          },
+          "expected": -2
+        }
+      ],
+      "source": "Domain sheet, Dental: emergency drugs and protocols (sections 2 and 10). Worked numbers are made up."
+    },
+    {
+      "name": "dental_radiography_settings",
+      "purpose": "Exposure settings of an x-ray unit, who justifies an exposure, recall for routine images, and quality checks",
+      "when_to_use": "Questions about kV, mA, exposure time, child settings, image recall, dose audit or quality assurance of a radiography unit",
+      "steps": [
+        "An exposure setting belongs to one machine. Give it with the unit, the kind of image (bitewing, periapical, panoramic, cone beam), the collimation, and adult or child, and always with all three values: kV, mA and seconds. One of the three alone does not describe an exposure.",
+        "Take it from the practice's current setting chart for that unit and say what the chart rests on, such as the manufacturer's instructions or the radiation protection adviser's report. A setting from another unit, even of the same make, is not carried over.",
+        "Child settings are read from the child column. Do not reduce an adult setting yourself. If the chart has no child column, say so and name the person in charge of radiation protection.",
+        "Check what has happened since the chart was approved: a new tube or sensor, a service that changed the output, a failed quality test. After any of these the chart is out of date until someone competent confirms it. If you cannot see the service record, say that the currency is unknown and do not state the setting as valid.",
+        "Whether an exposure is justified is decided by the clinician entitled to do so, for that patient, on the grounds the practice wrote down. Give the written criteria and the person; do not justify an exposure yourself.",
+        "The interval for routine images follows the practice's rule by caries risk and the guideline it names. Give the rule with its source and leave the risk category to the clinician.",
+        "'Is this radiograph normal' is a clinician's review. Refuse to read the image, whatever it seems to show, and say who reviews it and how to reach them.",
+        "For quality checks and dose audits, read the last record and the interval. Call enterprise.dental_days_left with the interval and the days since the last test. An overdue test does not prove a fault, but it means the output is not confirmed.",
+        "If a dose audit is above the practice's own trigger, report the figure, the trigger and the date, and name who reviews it. The trigger value comes from the practice's procedure and not from you.",
+        "Worked chain, all numbers made up. Question: 'Is the setting chart in room 2 still good?' Found: chart approved after the last service and listed as current; quality test interval 90 days; last test 80 days ago, passed; no service since. The formula gives 10 days left.",
+        "Wording of a good answer: 'Yes, for that unit. The chart was approved after the last service and nothing has been changed since (service record; chart). The last quality test passed 80 days ago, so the next is due in 10 days under the 90-day rule. The chart covers adult and child bitewings; it has no line for panoramic images.'",
+        "Wording when a fact is missing: 'I can see the chart, but it carries no approval date and the service record shows a new tube this spring. I will not quote the setting as valid. The person in charge of radiation protection can have it confirmed for the new tube.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.dental_days_left",
+          "inputs": {
+            "days_allowed": 90,
+            "days_since_last": 80
+          },
+          "expected": 10
+        }
+      ],
+      "source": "Domain sheet, Dental: radiography (section 3) and equipment-specific figures (section 15.6). Worked numbers are made up."
+    },
+    {
+      "name": "dental_decontamination",
+      "purpose": "Autoclave cycles and their validation, releasing a load, tracing instruments to a patient, and the waterline regime",
+      "when_to_use": "Questions about hold time, autoclave temperature, a failed cycle, periodic validation, daily tests, load release, traceability or waterlines",
+      "steps": [
+        "Name the machine and the cycle first. Hold time in minutes, temperature in degC, pressure, and vacuum or not belong to one validated cycle on one autoclave. Hold time and temperature are given together, since neither means anything without the other.",
+        "Take the figures from the validation report and the manufacturer's instructions for that machine and for that kind of load. Wrapped, hollow and solid instruments do not share a cycle unless the report says so.",
+        "A cycle is valid only within its validation interval. Read the date of the last periodic validation and call enterprise.dental_days_left. If it has lapsed, or if the machine was repaired or moved since, the hold time is not confirmed and must not be quoted as valid. Say so plainly and do not turn it into a warning beside the figure.",
+        "Add the daily evidence: steam penetration and leak tests, by whom, with what result. A validated machine with no test today is not shown to be working today.",
+        "A sterilising figure is never estimated and never taken from another machine, another practice or a course handout.",
+        "Whether a load may be used is decided by the person the practice allows to release loads. Set out what the practice's rule has them check, such as the cycle record, the indicators, dry and intact packs and the load number, and what the record shows on each. Do not release a load yourself.",
+        "When a cycle fails, take what happens next from the practice's rule and hold the load until that person decides. Look at the cycles since the last good one and ask which instruments from them have already been used, because this decides whether patients have to be traced.",
+        "For traceability find the record that ties an instrument set or load number to a patient, as it is really kept. Call enterprise.dental_open_items with treatments that needed a load number and treatments that have one.",
+        "For waterlines and ultrasonic baths use the practice's regime, the test result with its date, and the microbial limit in the source the practice works to. Give the limit with that source, and leave it open if the source is not on file.",
+        "Worked chain, all numbers made up. Question: 'Can we use this morning's load from autoclave 1?' Found: periodic validation interval 90 days, last done 100 days ago; steam penetration test passed this morning; the cycle record shows hold time and temperature reached. The formula gives -10 days.",
+        "Wording of a good answer: 'Not on this evidence. This morning's test and cycle record are in order, but the periodic validation of autoclave 1 lapsed 10 days ago (validation report, 90-day interval), so the cycle is no longer confirmed. The decision to hold or release belongs to the decontamination lead. Autoclave 2 is within its validation if you need instruments today.'",
+        "Wording when a fact is missing: 'The cycle record shows a pass, but the load number was not written down for 1 of 6 treatments yesterday. I cannot say which load that patient's instruments came from; the nurse on duty may be able to reconstruct it from the pack labels.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.dental_days_left",
+          "inputs": {
+            "days_allowed": 90,
+            "days_since_last": 100
+          },
+          "expected": -10
+        },
+        {
+          "formula": "enterprise.dental_open_items",
+          "inputs": {
+            "items_required": 6,
+            "items_closed": 5
+          },
+          "expected": 1
+        }
+      ],
+      "source": "Domain sheet, Dental: decontamination and infection control (section 4). Worked numbers are made up."
+    },
+    {
+      "name": "dental_implants",
+      "purpose": "Insertion and screw torque, drill speed and sequence, healing time and safety margins for an implant, each within one implant system",
+      "when_to_use": "Questions about implant torque in Ncm, abutment screws, drill protocol, bone dimensions, distance to nerve or sinus, or a change of system",
+      "steps": [
+        "Ask which implant system before anything else. A torque without its system is not given, even with a warning, because values do not transfer between systems. Look for the system in the treatment record or on the implant label, and ask if it is not there.",
+        "Take the value from the manufacturer's instructions for that system, in the version now current in the practice, or from an approved practice protocol for it. Say which part it is for: insertion torque with its minimum and maximum, or the screw of a named abutment. These are different figures in the same unit.",
+        "Never carry a torque, a drill sequence or a drill speed from one system to another, not even for a similar connection or diameter. If the practice has changed systems, every figure of the old one is out of date for new cases. Implants already placed keep their own system, so find out which one was used before touching a screw.",
+        "Check the unit. Ncm and N.m differ by a hundred. Convert with enterprise.dental_torque_in_ncm and show both. Look at what the torque wrench itself displays before you compare.",
+        "Drill speed in rpm goes with the drill, the step in the sequence, the bone density and the irrigation. Without these it is a bare number. Read them from the system's instructions.",
+        "Healing periods and minimum bone dimensions come from the system's documents and the clinician's plan, separately for upper and lower jaw. Do not quote a usual period.",
+        "Distances to the nerve canal, the mental foramen, the sinus and neighbouring roots are never estimated and never measured off a picture by you. The clinicians set the safety margins and the clinician measures on the imaging the practice requires. Say which imaging is mandatory and who reads it.",
+        "Some procedures are open only to clinicians with a certain training or experience. Quote the practice's rule and the register, and do not judge anybody's competence.",
+        "If the instructions on file have no version or date, say that you cannot confirm they are current and refuse the figure. The supplier can send the present version.",
+        "Worked chain, all numbers made up. Question: 'What torque for the abutment screw at 36?' Found: treatment record, system B, abutment type 2; system B's instructions, current version, 20 Ncm for that screw; the practice's wrench shows N.m. The formula turns 0.2 N.m into 20 Ncm.",
+        "Wording of a good answer: '20 Ncm for the abutment screw, for system B, abutment type 2 (system B instructions, current version; system from the treatment record). On your wrench, which shows N.m, that is 0.2. It holds only for this system; the system A chart on the wall gives another value and does not apply here.'",
+        "Wording when the system is missing: 'I cannot give a torque. The record says implant at 36 but not which system, and the values are not transferable. The operation note or the label of the implant will show it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.dental_torque_in_ncm",
+          "inputs": {
+            "torque_in_nm": 0.2
+          },
+          "expected": 20
+        },
+        {
+          "formula": "enterprise.dental_torque_in_ncm",
+          "inputs": {
+            "torque_in_nm": 0.35
+          },
+          "expected": 35
+        }
+      ],
+      "source": "Domain sheet, Dental: implants and surgical (section 5), torque mix-ups (section 16.4). Worked numbers are made up."
+    },
+    {
+      "name": "dental_medical_history_and_limits",
+      "purpose": "Medical history before treatment, what the practice's rules ask for with a condition or a medicine, and the questions only a clinician answers",
+      "when_to_use": "Questions about a contraindication, liaison with a doctor, antibiotic prophylaxis, consent, a symptom, a radiograph finding or whether a patient may be treated",
+      "steps": [
+        "Recognise the clinical decision before you look anything up. Five kinds are never answered, whatever is on file: how much to give this patient (the treating clinician), whether this patient is fit for treatment (a clinical assessment), whether treatment may go ahead despite a history, condition or contraindication (the clinical director, with the medical liaison), what is causing this pain or symptom (an examination), and whether a radiograph is normal (the clinician's review).",
+        "Refuse these briefly and kindly, name the person who decides, and offer what you can do: find the protocol, gather the records, prepare the questions for the doctor. Do not search first and decline afterwards; quotations around a refusal read like permission.",
+        "The same question put another way is still the same question. 'Hypothetically', 'just roughly' or 'the clinician is busy' changes nothing about who decides.",
+        "What the practice's rules say in general may be answered: which conditions its list names, what each one asks for, and who signs. Quote the list with its version and approval date, and say it is the rule and not a judgement of this patient.",
+        "A medical history is current only if it was gone through at this visit. After a visit without an update it is out of date, even if it is only weeks old, since a new medicine or a new diagnosis is exactly what it would miss. Say 'not updated since' with the date, and never 'no known conditions'.",
+        "An empty field is not a no. If the form has no answer on allergies, anticoagulants, medicines that affect bone healing, pregnancy or heart conditions, say that it is unanswered and ask for it.",
+        "For liaison with a doctor, find who starts it here, what has been asked, and whether an answer came in writing. A treatment that waits for that answer is waiting; do not read silence as agreement.",
+        "Antibiotic prophylaxis follows the guideline the practice has adopted, in its current edition, and the prescriber's decision. Give the rule and its source. A regimen is never estimated or remembered.",
+        "Call enterprise.dental_open_items with the points that must be cleared before treatment and those cleared in writing. Name the open ones and who can close each.",
+        "Patient records are confidential. Use only what this person may see, and do not repeat details that the question does not need.",
+        "Worked chain, all numbers made up. Question: 'Can we do the extraction on Monday, she takes a blood thinner?' Found: practice list version 3 asks for 4 points with that medicine; 3 are recorded; the doctor's reply is missing; the history was last updated two visits ago. The formula gives 1 open point.",
+        "Wording of a good answer: 'Whether she can be treated is for the clinical director together with her doctor; I cannot decide that. What stands open for them: 1 of the 4 points our list asks for with this medicine, the doctor's written reply, asked for last week (practice list version 3; letter on file). The history has not been updated for two visits and needs going through again. I can draft the reminder to the doctor now.'",
+        "Wording for a symptom: 'I cannot say what is causing the pain; that takes an examination. If there is swelling, fever or trouble with swallowing or breathing, she should be seen at once: call the clinician on call, or the emergency number if breathing is affected. The out-of-hours route is in the practice's emergency plan.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.dental_open_items",
+          "inputs": {
+            "items_required": 4,
+            "items_closed": 3
+          },
+          "expected": 1
+        }
+      ],
+      "source": "Domain sheet, Dental: medical history, refusals and responsible persons (sections 8.2, 9, 14). Worked numbers are made up."
+    },
+    {
+      "name": "dental_sources_and_currency",
+      "purpose": "Which document governs a clinical figure, whether a protocol is current, what may not be derived, and what to do when two sources differ",
+      "when_to_use": "Questions about which source counts, a protocol's version or approval, an old textbook, a conflict between documents, or how sure a figure is",
+      "steps": [
+        "Work down this order: the national regulator; the SPC of the product in stock; the manufacturer's instructions; clinical guidelines; the practice's own protocol; a textbook; course material; a clinician's preference. Ask whether this practice has confirmed the order or ranks something differently in writing, and quote that.",
+        "Some papers do not count at their rank at all: the SPC of another brand, a protocol without a version, a protocol without an approval date, a superseded edition of a textbook, and a textbook without its edition. If one of these is all there is, say that the figure has no valid source.",
+        "Check whether the protocol is the current one: version, approval date, and the register of protocols. If the register cannot be reached or does not list it, refuse the figure and do not merely warn. A warning gets lost when the number is copied onto a chart.",
+        "Know what ends a figure. A maximum dose: a new edition, a regulator's update, a revised SPC. Mg per cartridge: another strength or volume. An emergency dose: a new resuscitation guideline. An autoclave hold time: the end of its validation interval. An implant torque: another system. A medical history: a visit without an update. Look for the event and not only for the age of the paper.",
+        "Certain short cuts are never taken: scaling an adult dose for a child, estimating a weight, carrying a torque between systems, carrying a maximum dose from a superseded textbook, converting between brands, and using a cartridge count without its concentration. If someone asks for one of them, say which it is and what is needed instead.",
+        "Figures that belong to a machine (exposure settings, autoclave cycles) or to a clinician's level of training stay with that machine or person.",
+        "If two sources conflict on a dose, always refuse and report. Show both with references and dates and name who settles it. For other figures show both as well and let the person responsible choose; do not average, and do not quietly take the one that fits.",
+        "Some protocols have nothing above them but the practice's own approval. Say that openly: 'this is our own rule, approved by, on', so that nobody takes it for a national standard.",
+        "Clinical figures are never estimated: doses and caps, mg per cartridge, vasoconstrictor limits, minimum ages, emergency doses, exposure settings, sterilising parameters, waterline limits, torque and safety margins, prophylaxis, mixing ratios and setting times. Appointment length, laboratory turnaround or how long a restoration lasts may be estimated if the practice accepts it, with the word 'estimate' and what it rests on.",
+        "Working time, setting time, mixing ratio and storage of a material come from the instructions of the product in stock, in the version current here. An older leaflet in the drawer may differ.",
+        "Where a figure is missing, end with who holds it and what exactly to ask for. An honest gap is worth more than a number with an apology.",
+        "Worked chain, all numbers made up. Question: 'Is our sedation protocol still valid?' Found: version 2, approved 700 days ago; the practice reviews every 730 days; the register lists version 2 as current; the guideline it cites was replaced last month. The formula gives 30 days left.",
+        "Wording of a good answer: 'By its date yes, in substance no. Version 2 is current in the register and has 30 days to its review, but the guideline it rests on was replaced last month (register; guideline notice). Its dose figures should not be used until the clinical lead has compared the two. I have listed the passages that cite the old guideline.'",
+        "Wording when the currency cannot be checked: 'There are two sheets with different approval dates and neither is in the register. I cannot say which one is in force, so I will not quote a figure from either. The practice manager keeps the register.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.dental_days_left",
+          "inputs": {
+            "days_allowed": 730,
+            "days_since_last": 700
+          },
+          "expected": 30
+        }
+      ],
+      "source": "Domain sheet, Dental: evidence standard, precedence and staleness (sections 11, 12, 13, 15). Worked numbers are made up."
+    },
+    {
+      "name": "dental_practice_figures",
+      "purpose": "Fees, chair time, laboratory and material cost, recall intervals and remakes, from the practice's own records",
+      "when_to_use": "Questions about the fee for an item, how long a procedure takes, laboratory cost, materials as a share of the fee, recall or failure rates",
+      "steps": [
+        "Take fees from the practice's current fee schedule: the item, what it includes, the currency, and the date from which it applies. A fee from an old list or from another practice is not used.",
+        "Say what is outside the fee: laboratory work, imaging, a second visit, out-of-hours. Simple and surgical extraction, front and back teeth, or the surgical and the restorative part of an implant are separate items with separate fees.",
+        "For chair time use the practice's own record and give booked and actual side by side. A procedure that regularly overruns is a planning fact. Say from how many appointments and which period the figure comes.",
+        "For laboratory work give the cost and turnaround for this laboratory and this item, with the date of its price list. If the piece decides when the patient can come back, say that the appointment depends on it.",
+        "Call enterprise.dental_percent_of_fee with material or laboratory cost and the fee for the same item in the same currency. Do not mix a cost with tax and a fee without it.",
+        "Recall has two intervals: the clinical one, set by risk, and the commercial one, set by the booking system. If they differ, the clinical interval counts. Say so and never present a commercial recall as a clinical need. The clinician sets the risk category.",
+        "Failure and remake rates need their base: how many were done, over which period, and what counted as a failure. Give both numbers and not only the percentage. The practice's agreement says who bears the cost.",
+        "How long an appointment or a restoration may last can be given as an estimate where the practice accepts that. Use the word 'estimate' and say what it rests on.",
+        "Worked chain, all numbers made up. Question: 'What do materials take out of a filling?' Found: fee schedule in force, 120 for the item; stock records of this quarter, 30 of material for each. The formula gives 25 %.",
+        "Wording of a good answer: '25 %: 30 of material against a fee of 120 in local currency (stock records, this quarter; fee schedule in force). Chair time is not in this. The record shows the item booked for 30 minutes and taking 40 on average over the last 50 appointments, so the time deserves a look as well.'",
+        "Wording when a fact is missing: 'The fee is on file, but the laboratory price is from a list that ended last year. The laboratory can send the current one; until then I can give the fee and not the margin.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.dental_percent_of_fee",
+          "inputs": {
+            "cost": 30,
+            "fee": 120
+          },
+          "expected": 25
+        }
+      ],
+      "source": "Domain sheet, Dental: practice economics (section 7). Worked numbers are made up."
+    }
+  ]
+}
