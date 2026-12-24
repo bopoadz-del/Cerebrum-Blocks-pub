@@ -82,7 +82,7 @@ async def test_standardized_response_format():
     from app.blocks import (
         PDFBlock, OCRBlock, ChatBlock, VoiceBlock, ImageBlock,
         VectorSearchBlock, SearchBlock, TranslateBlock, CodeBlock, WebBlock,
-        GoogleDriveBlock, OneDriveBlock, LocalDriveBlock, AndroidDriveBlock,
+        GoogleDriveBlock, OneDriveBlock, LocalDriveBlock,
             )
     
     required_keys = [
@@ -104,7 +104,6 @@ async def test_standardized_response_format():
         (GoogleDriveBlock(), None, {"operation": "list"}),
         (OneDriveBlock(), None, {"operation": "list"}),
         (LocalDriveBlock(), None, {"operation": "list"}),
-        (AndroidDriveBlock(), None, {"operation": "get_paths"}),
             ]
     
     with patch.dict("os.environ", {

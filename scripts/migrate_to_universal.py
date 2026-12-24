@@ -59,7 +59,6 @@ BLOCK_METADATA = {
     "google_drive": {"layer": 4, "tags": ["integration", "storage", "cloud"], "requires": ["auth"]},
     "onedrive": {"layer": 4, "tags": ["integration", "storage", "cloud"], "requires": ["auth"]},
     "local_drive": {"layer": 4, "tags": ["integration", "storage", "local"], "requires": []},
-    "android_drive": {"layer": 4, "tags": ["integration", "storage", "mobile"], "requires": []},
     "store": {"layer": 4, "tags": ["integration", "marketplace", "container"], "requires": []},
     
     # Interface (Layer 5)

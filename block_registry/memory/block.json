@@ -10,8 +10,9 @@
   "description": "Cache with time limits (TTL) and least-recently-used eviction, in namespaces. With a file (store_path or DATA_DIR) a stored value is known to the next call, to another process and after a restart; without one it is in memory only and the answer says so. Plain values only. No timer runs: what has expired is dropped at the next call. When its size is reached the oldest are dropped and counted in evicted; a max_size said in a call drops only from the call's own namespace.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "6237b81a55ae5d95f4dd9fbf3fe07794ab419cedf740fe7c1b05f6eda18d1c97",
-    "block.py": "f388a7e4103d8cb4bd3250f15fe4f76201215b178fc7dafcb7513d4e24a7925c"
+    "block.json": "bbc2d91c94314111dc9d01704f67befdd51c22edd10e22151835fa97b85ac99a",
+    "block.py": "f388a7e4103d8cb4bd3250f15fe4f76201215b178fc7dafcb7513d4e24a7925c",
+    "certificate.json": "726301f7bb1be1cb0ee19ce7b365524ba8bf66a386c6673dbe129ea8e952256e"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/memory:latest",
@@ -94,7 +95,7 @@
   "requires": [
     "config"
   ],
-  "signature": "P8LUDrIwHKGoECilWjEifS4CqMNWOfZekDuysW6i2VNpMIAA1J2ArrI9IpSTPLVa6lQuG1qXDSNfbFN2OkukDQ==",
+  "signature": "FehQmjoWfpG9vKVEMhg72/ny2tjik2o/5Jf0TNTG+r6WpY8f4Rokareujo+aq2HsJ/QzhanvgvbSInjyY+fSDA==",
   "tags": [
     "security",
     "cache",

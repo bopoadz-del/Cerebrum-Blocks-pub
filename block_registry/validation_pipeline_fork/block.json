@@ -35,8 +35,9 @@
   "description": "real (clone of The_Fork app/blocks/validation_pipeline.py + config/empirical_ranges.json): runnable 5-stage validation (syntactic / dimensional / physical / empirical / operational) for numeric results, with Pint dimensional analysis and file-backed empirical ranges. Returns per-stage pass/fail plus an overall verdict so the agent can refuse to report numbers that failed validation. A cost is held only against a range in its own currency; where there is none the answer says it was not checked. A unit is read as names and small powers, never worked out as a sum. Envelope status is ok/failed/refused per the overall verdict - a failed validation is never returned as ok.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "4cf3eb89d2c58398ef42666ca4df3203fa9feb50a42abffcc98795bb486cc290",
-    "block.py": "f32a7f6956cb9cfb4a9bf42114eb35f4e676d229f8901902380529222144e782"
+    "block.json": "f00d57203c72a6e531851900d058bc89f12085327b24efd757adede5deea9556",
+    "block.py": "f32a7f6956cb9cfb4a9bf42114eb35f4e676d229f8901902380529222144e782",
+    "certificate.json": "cd168cc780c401a1c5f0d6229af14b6624137b4c6a869820764b9bcf2b9eded5"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/validation_pipeline_fork:latest",
@@ -94,7 +95,7 @@
     }
   ],
   "requires": [],
-  "signature": "e+Co1IyiEFwqOE8zjTagGiU1NS0lORSWka5uEGA/n5MZHdn8FmofoFFdDliArl17v5YRMizbEc/a9iXiCPYqBA==",
+  "signature": "fhkp6rR+CHOhdnaxm7OtWsj+ucz8buTCvmxTZVvfhXK7HZxJ+mj0hAvwGRtLW9H0/4AAarNNRHeNhRDg2MvOCA==",
   "tags": [
     "construction",
     "validation",

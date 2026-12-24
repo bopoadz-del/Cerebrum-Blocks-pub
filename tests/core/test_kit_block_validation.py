@@ -87,5 +87,5 @@ def test_legacy_extended_block_without_declaration_is_admitted():
     """
     from app.blocks import _BLOCK_DEFS
 
-    for name in ("local_drive", "google_drive", "onedrive", "android_drive"):
+    for name in ("local_drive", "google_drive", "onedrive"):
         assert name in _BLOCK_DEFS, f"legacy block '{name}' was excluded"

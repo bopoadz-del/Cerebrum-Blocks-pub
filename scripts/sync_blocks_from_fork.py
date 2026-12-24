@@ -81,7 +81,6 @@ COPY_BLOCKS: tuple[str, ...] = (
     "voice",
     "async_processor",
     "file_hasher",
-    "android_drive",
     "translate",
     "vector_search",
     "web",

@@ -4,8 +4,9 @@
   "description": "Runs a block and, when it fails or is too slow, the next one of a chain; the answer names each attempt. A block that failed so many times in a row is left out for a while, and that is known to later calls and other processes under DATA_DIR. The chain is the product's when it stands beside the input: a request then adds no block to it. A block that runs code or calls other blocks is never run from a request's chain.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "80616e53f8f83c5fb65c62db10ae6a66b68f1f780ef8950c9844f2e29778f392",
-    "block.py": "0e1ed9703f0911770e20ece81ddb921ac8e6451035faf09d745b421feeb95905"
+    "block.json": "c728c989a3ad0d0202059a415894f6ac92f7a1b03b017be762c65c9c6046918a",
+    "block.py": "0e1ed9703f0911770e20ece81ddb921ac8e6451035faf09d745b421feeb95905",
+    "certificate.json": "8c47728f64a2d2d7fa3007e7426e4905f5ac8633dd59e7b7c16de13d76af3e9d"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/failover:latest",
@@ -113,7 +114,7 @@
     "config",
     "monitoring"
   ],
-  "signature": "T9KPiCtokA10BnWOXTZ3OgJ29J4PTE/LYfq9odyipl/lUdA/V72qyVlGzFn3PmXk+GZCEApi6u4t43xuBw/8Cg==",
+  "signature": "8x5KapQ9cIaHNEbkGgNRY/c/IKnLtWjR22zgUK3VB+1ws8EcY2E6bnzoKe3KtWdaeor3BdrgdmY0h+XCXpV2CA==",
   "tags": [
     "resilience",
     "failover",

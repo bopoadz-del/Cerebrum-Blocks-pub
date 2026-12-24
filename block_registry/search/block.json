@@ -10,8 +10,9 @@
   "description": "Searches the web. Without a key the query goes to public engines in turn until one answers: DuckDuckGo, Brave, Yahoo, Mojeek, Yandex; the product may name others or fewer in engines. With SERPER_API_KEY it goes to the Serper API only. The answer names every engine that was asked, and each result its own.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "7bab1ea2839035dc0ab97f1b07a8f10fc143bb999addb3e16c3da8a7153bd0a9",
-    "block.py": "88f9d04e94b93619c1c4585a99226b78cb5835c820e903e2fc2f7fd060b2794c"
+    "block.json": "d94b8358be395c7d932738ff23cd8cd0235f470b5da0a8c5a4993a98544a46bb",
+    "block.py": "88f9d04e94b93619c1c4585a99226b78cb5835c820e903e2fc2f7fd060b2794c",
+    "certificate.json": "d391dfe2967428e47bb0d53a24f06cce8af09ac3631b3d804b53812a62c7308e"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/search:latest",
@@ -87,7 +88,7 @@
     }
   ],
   "requires": [],
-  "signature": "uXDiqrGNTD/Y9ATzEKEEo99ZgTFT93B3Buskat/FpqvivauYCWfwZvf92Eo/4VsdUfaWGj7H/GRTxd2KbwqnAQ==",
+  "signature": "hMESMrzSiQLzMe0blJuWMKl8Tquaw7DpkLJElZMnyEfXNUvCPy1V1OAp6zEnWmYAMP2iczgQ8KuwVkd4pZYDBA==",
   "tags": [
     "domain",
     "search",

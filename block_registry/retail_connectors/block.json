@@ -20,8 +20,9 @@
   "description": "One contract for eight retail systems (tills, warehouse, loyalty, supplier EDI, Entra ID, Power BI, SAP, store twin). With an address and a key in the settings, pos, inventory_wms and supplier_edi read from a generic REST service. Without them pull gives sample records marked fictional. SAP, Entra ID and the store twin are not built and refuse. A Power BI export writes the rows given and refuses without any: it never fills a file with made-up figures.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "4a750f41c08fd954345779919f34b0c23826bcea13211b4f8259725381c82e95",
-    "block.py": "f9596e77e8854e64e8fce07d20bc07a39ec36d2f17db6d3ba173afda3fc6e1f9"
+    "block.json": "f8333b46973227465d685838f05629fd28dd22789b0e8c9a71cdd6873e3aabe1",
+    "block.py": "f9596e77e8854e64e8fce07d20bc07a39ec36d2f17db6d3ba173afda3fc6e1f9",
+    "certificate.json": "d8c4fa2c050e72850ee4d174722b0411d4cd49d66944988eeb6ee9a63d8f76fb"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/retail_connectors:latest",
@@ -101,7 +102,7 @@
     }
   ],
   "requires": [],
-  "signature": "uA1D8ufBRcRPkMaoxIkdm31w187LM2+DF+953HagLgXnwkVgGpzN+Rzmi3gPDhNUBcKuP2sNCFpAot+z84nHDg==",
+  "signature": "CsTL5CKOoV0MJwJBCzJ2BbjIVgmJ/4NCC8JyOBbAYfLDYtufut82q2Kg7G29qXfv9u9DuJgtFQf8VBcBU1/AAA==",
   "tags": [
     "retail",
     "connector",

@@ -25,8 +25,9 @@
   "description": "real (clone of <private-repo> app/rules/approval.py): extracted clearance-rule candidates are inert until a NAMED reviewer approves them one at a time by id - no approve_all, no approval by count; an anonymous approval is refused and every decision is a ledger row (who, when, against what text). approved_rules() only returns what a person individually approved, in the kit loader's shape. Sets and ledger are kept in a file under DATA_DIR.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "d9a77b25fa0c978c5bd01ff0c687d0e908ab6b10ec96a8fa592c8c30e1459ce0",
-    "block.py": "7f1b77b7e3a9ac603cce08682ba53b191acbdd33f758949467769755d04a372e"
+    "block.json": "66f3ba142f4a1a5c50a38042f2f923ba54bc8404af90953c862bc62a3f169c72",
+    "block.py": "7f1b77b7e3a9ac603cce08682ba53b191acbdd33f758949467769755d04a372e",
+    "certificate.json": "d2c41aa180501a1d09edc7d08dcaea1ccfffe3fa0b7b3418eb0da41532df558b"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/approval_rules:latest",
@@ -121,7 +122,7 @@
     }
   ],
   "requires": [],
-  "signature": "kDFKzeMCy11F0I3aIXbXMU0DAyN/B+WnPzcsYejaSOrrrXxDmQrq6s+O67cBlodrOztvjX17YERuPD+6kkuQBQ==",
+  "signature": "oc4r+/H2Si4997ZsbJUICYHFMMkIs/x4yRHEgmP9MtHJ3NC3jojWw+JWVpKJHlg809vE+wVyIntB1fKHZ1BgCQ==",
   "tags": [
     "bim",
     "approval",

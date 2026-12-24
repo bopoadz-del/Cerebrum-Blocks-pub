@@ -21,8 +21,9 @@
   "description": "Durable per-record scheduler. Stores trigger time, payload reference and idempotency key. It has no clock of its own: the product asks for due and calls fire, and code runs the work with no model in the path; bounded retries on notify only; duplicate suppression by idempotency key; one trace event per execution. Kept in a SQLite file, so schedules survive a restart; claimed before the work runs, so two workers do not run it twice. What the product says beside the input holds against the request.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "a3b22469111518077ea8f6e64c9168f95a3953514540ecb2caa6cf76b1842196",
-    "block.py": "cc514a02b8d62a32e4338006cb42a93e4c445720510357b1fb4a30da4c4b93da"
+    "block.json": "91138a19397abef3a22f88ef07fd432d0a8d3605a72fe3d6888d179f1e03743c",
+    "block.py": "cc514a02b8d62a32e4338006cb42a93e4c445720510357b1fb4a30da4c4b93da",
+    "certificate.json": "3bb849bafeeb4ddaa8af1cfff16bfda69e4f07e4781d9f3a12b1e4b548cf82d3"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/workflow_scheduler:latest",
@@ -172,7 +173,7 @@
       "why": "dedups schedules and makes fire idempotent; a repeat is suppressed"
     }
   ],
-  "signature": "h3Jue1rcDgi8+9RBxRqTQY1z4S5Ff7Dm2bqqQAKYV/E/WOB6P0QjKDA8cV6pklbizsCKILOKmrD0BZ7qL0slDQ==",
+  "signature": "JErsQezdOZdl+m/mNa1toJ9ZUhAj1ulHv/LAX/pwEvtjAEnkg/UkMwUFkxxpsKVCzStyTw6UPDt48qMOdNV3DQ==",
   "tags": [
     "scheduler",
     "jobs",

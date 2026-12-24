@@ -10,8 +10,9 @@
   "description": "Jobs with a kept record: a block's action goes to the product's Celery workers, or without Celery runs within the dispatch call; its state and result can be asked for in later calls",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "507d4aa41f1b9343f1c80c3a5f3aec7f1cf193371690b8feb7054af2d803a284",
-    "block.py": "57ff66ad856187c106f303f02db6ce42a45c691be4125f42bab7c6aa96b79f57"
+    "block.json": "e60b2148450cf6485c4b2fa70ebbc04dfc211d4e59fdd3c93fdcbf15922a83cf",
+    "block.py": "57ff66ad856187c106f303f02db6ce42a45c691be4125f42bab7c6aa96b79f57",
+    "certificate.json": "ac1c33587606101449202b98ad3f0fd7e1b3c970bf6c5019a6dec8a1b2687701"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/async_processor:latest",
@@ -108,7 +109,7 @@
     }
   ],
   "requires": [],
-  "signature": "Gofw1mrdHoI3rqQTaWvdw+i9+t2OacPd0UzTpDPJgn+2qzRXVJ/ayzNEVOtsKdS2L9HlPBoO5YGn74MZNs2PBg==",
+  "signature": "OKKiyvw+Xwtseq+k3DYjUY2YYEUb9qBxDJ9DmEgjpPhfh4yZrNmuEv5EYTQ3nUj27imADmRgnGHriqLkTSChAA==",
   "tags": [
     "infrastructure",
     "async",

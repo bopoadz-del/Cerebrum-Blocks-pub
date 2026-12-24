@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "cbc04c77b5d100e07c9433fa5d42a1f623d680aac44110e380e840c422b151b5",
-    "block.py": "d8cf6be4f0d340e69a4ef55c6065c572931b821dd233800235e2093b54e6ed73"
+    "block.py": "d8cf6be4f0d340e69a4ef55c6065c572931b821dd233800235e2093b54e6ed73",
+    "certificate.json": "0e6211fcce15c7c145ce9c5613ae6a5b75d7b83b8c2d47187bfde5688f5ea59c"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/config:latest",
@@ -86,7 +87,7 @@
   "requires": [
     "hal"
   ],
-  "signature": "9nB+0QHZJuFIZw70wTfBVaPYRymWyxWvTJxKiGx74Nqd7jxVwaLuhlJXUhnIBdgRzWV/TTtxBLs2/KmMZRMKDg==",
+  "signature": "51fpLvIOOIg6UyqTaRel43+G26pHHF5f9i6V7jqq3Ps3Zh3Ona9WTKbl4/HdORqnUVF8jsrEaijXvqVksOi+CA==",
   "tags": [
     "infrastructure",
     "core"

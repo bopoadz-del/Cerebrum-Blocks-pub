@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e56ec91d5edd28f627e731b4b2aca30496ce8eba09d0789a5e41db10598e2824",
-    "block.py": "b7afc7394fe677973b4db66e138afa049b6214a65e0b77916500a864f43c423a"
+    "block.py": "b7afc7394fe677973b4db66e138afa049b6214a65e0b77916500a864f43c423a",
+    "certificate.json": "0dab5c9ac9f1066d44ad06181d272676320f31d9b9bfa0dd77f191d0194b0cd8"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/local_drive:latest",
@@ -99,7 +100,7 @@
     }
   ],
   "requires": [],
-  "signature": "EjlV/Hd6N5BmKWE8SB/Cs+FpKM8PhdUzHIaoTe/PknbTKIRwhq3VFuMnd45cekkQf8ZyX/rLd/GM+NPWU8l+Dw==",
+  "signature": "ud//4eeKPHZfnTtiTOAOPBHlpKIQjukt1N1RYTW1bJupETO77mq2D86LGEwORB6qoAysF13RRM97FFuwFcgUCw==",
   "tags": [
     "integration",
     "storage",

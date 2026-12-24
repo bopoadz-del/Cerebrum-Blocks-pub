@@ -30,7 +30,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 # Answer-producing blocks whose replies must carry a grounding verdict.
-# aviation_chat_server runs its own gate in-block and persists its verdicts.
 _GROUNDED_ANSWER_BLOCKS = {"chat", "knowledge"}
 _ANSWER_FIELDS = ("answer", "text", "response")
 
