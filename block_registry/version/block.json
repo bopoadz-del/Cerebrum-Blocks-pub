@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "A register of the versions of blocks: publish a semantic version with its changelog and dependencies, look versions up, compare them, check them against a stack, deprecate, yank and mark one as rolled back. It is a register only: it installs nothing and changes nothing elsewhere. Records are kept in one file (store_path or DATA_DIR); without either in memory only and the answer says so. The ten newest versions of a block are kept, and publishing names those that are dropped.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "4507f51ec738d3e1e0427bcf38d733a9100c82df617cd812c4bbb36c80c6ab21",
@@ -94,7 +94,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -107,6 +107,10 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
@@ -177,6 +181,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

@@ -572,3 +572,76 @@ def test_maximo_without_the_program_s_key_or_an_id_makes_nothing_up(monkeypatch)
     monkeypatch.setenv("MAXIMO_BASE_URL", "https://cmms.example.com")
     monkeypatch.setenv("MAXIMO_API_KEY", "from the environment")
     assert adapter("ibm_maximo_connector")(action="status")["live_configured"] is True
+
+
+# ------------------------------------------------------------------ video_metadata_ingest
+
+
+def test_video_events_are_known_to_the_next_program_and_all_are_counted(folder):
+    run = adapter("video_metadata_ingest")
+    for i in range(60):
+        run(input={"source_id": "edge", "camera_id": "c1", "frame_id": str(i)}, action="ingest")
+    told = in_a_new_program("print(json.dumps(adapter('video_metadata_ingest')(action='list', camera_id='c1')))", folder)
+    assert (told["count"], told["total"], told["complete"]) == (50, 60, False) and told["events"][0]["frame_id"] == "59"
+    assert run(action="list", camera_id="c1", limit=100)["complete"] is True
+
+
+def test_video_the_product_s_camera_holds(monkeypatch):
+    run = adapter("video_metadata_ingest")
+    for asked in ({"source_id": "s", "camera_id": "c2"}, {"metadata": {"source_id": "s", "camera_id": "c2"}}):
+        assert "camera_id" in refused("video_metadata_ingest", input=asked, camera_id="c1")
+    assert run(input={"metadata": {"source_id": "s"}}, camera_id="c1")["camera_id"] == "c1"
+    assert "unknown action" in refused("video_metadata_ingest", action="delete", camera_id="c1")
+    monkeypatch.delenv("DATA_DIR")
+    assert "in memory only" in run(source_id="s", camera_id="c1")["kept"]
+
+
+# ------------------------------------------------------------------ workflow_scheduler
+
+
+def test_scheduler_the_product_s_schedule_and_time_hold():
+    run = adapter("workflow_scheduler")
+    for name in ("w1", "w2"):
+        run(action="schedule", trigger_at="2026-01-01T00:00:00", payload_ref=name, idempotency_key=name)
+    assert "idempotency_key" in refused("workflow_scheduler", input={"action": "cancel", "idempotency_key": "w2"}, idempotency_key="w1")
+    # the same by the other name of a schedule
+    assert "no schedule" in refused("workflow_scheduler", input={"action": "cancel", "schedule_id": "sch-2"}, idempotency_key="w1")
+    assert run(action="health")["data"]["by_state"] == {"scheduled": 2}
+    new = {"action": "schedule", "payload_ref": "x", "idempotency_key": "w3"}
+    assert "trigger_at" in refused("workflow_scheduler", input={**new, "trigger_at": "2020-01-01"}, trigger_at="2030-01-01T00:00:00")
+    assert run(input=new, trigger_at="2030-01-01T00:00:00")["data"]["schedule"]["trigger_at"].startswith("2030")
+    assert run(input={"action": "cancel", "schedule_id": "sch-1"}, idempotency_key="w1")["data"]["schedule"]["state"] == "cancelled"
+
+
+# ------------------------------------------------------------------ version, discovery
+
+
+def test_version_is_known_to_the_next_call_and_a_rollback_is_only_a_mark(folder):
+    run = adapter("version")
+    for number in ("1.0.0", "1.0.1"):
+        run(input={"block_id": "pump", "version": number}, action="publish_version")
+    told = in_a_new_program("print(json.dumps(adapter('version')(action='list_versions', block_id='pump')))", folder)
+    assert told["latest"] == "1.0.1"
+    told = run(action="rollback", block_id="pump", target_version="1.0.0")
+    assert told["deployed"] is False and "Nothing was installed" in told["note"]
+    assert "block_id" in refused("version", input={"block_id": "other"}, action="list_versions", block_id="pump")
+
+
+def test_version_names_what_it_drops_and_what_it_does_not_know():
+    run = adapter("version")
+    dropped = [run(action="publish_version", block_id="b", version=f"1.0.{i}").get("no_longer_kept") for i in range(12)]
+    assert dropped[-2:] == [["1.0.0"], ["1.0.1"]]
+    for action in ("deprecate", "get_changelog", "dependency_tree"):
+        assert "not found" in refused("version", action=action, block_id="b", version="9.9.9")
+
+
+def test_discovery_knows_what_was_indexed_and_makes_no_rating_up(folder):
+    run = adapter("discovery")
+    assert "index_block" in refused("discovery", action="search_blocks", query="pump")
+    profile = {"block_id": "pump_check", "name": "Pump check", "tags": ["pump"], "use_cases": ["pump tests"]}
+    assert run(input={"profile": profile}, action="index_block")["indexed"] is True
+    told = in_a_new_program("print(json.dumps(adapter('discovery')(action='search_blocks', query='pump')))", folder)
+    assert told["results"][0]["block_id"] == "pump_check" and told["results"][0]["rating"] is None
+    assert run(action="trending")["without_figures"] == ["pump_check"]
+    assert run(action="recommend_for_project", goal="paint a wall")["recommendations"] == []
+    assert "block_id" in refused("discovery", action="index_block", profile={"name": "nameless"})
