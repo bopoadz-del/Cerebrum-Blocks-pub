@@ -11,7 +11,6 @@ import pytest
 
 from app.blocks.formula_executor import FormulaExecutorBlock
 from app.blocks.formula_executor_v2 import FormulaExecutorV2Block
-from app.blocks.historical_benchmark import HistoricalBenchmarkBlock
 from app.blocks.learning_engine import LearningEngineBlock
 from app.blocks.pint_validation import PintValidationBlock
 from app.core.one_call import NotOneCall, one_call
@@ -97,9 +96,8 @@ def test_two_units_of_one_kind_are_brought_to_one(more, actual):
     ({"unit": 5}, "must be text"), ({"unit": "m", "actual_unit": "ft"}, "give one"), ({"customer": " "}, "customer"), ({"predictd": 5}, "did you mean 'predicted'"), ({"units": "m"}, "did you mean 'unit'")])
 def test_what_cannot_be_compared_is_refused_and_nothing_is_dropped(more, word):
     block = LearningEngineBlock()
-    for out in (_run(block, {"operation": "record_correction", "correction_data": {"formula_id": "f", "predicted": 100, "actual": 110, **more}}),
-                _run(HistoricalBenchmarkBlock(), {"action": "record", "correction_data": {"formula_id": "f", "predicted": 100, "actual": 110, **more}})):
-        assert out["status"] == "error" and word in out["error"], out
+    out = _run(block, {"operation": "record_correction", "correction_data": {"formula_id": "f", "predicted": 100, "actual": 110, **more}})
+    assert out["status"] == "error" and word in out["error"], out
     assert _run(block, {"operation": "status"})["total_formulas"] == 0
 
 

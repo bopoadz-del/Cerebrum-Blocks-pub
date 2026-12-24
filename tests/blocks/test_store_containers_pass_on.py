@@ -117,10 +117,10 @@ def test_the_container_claims_as_many_libraries_as_it_lists():
 
 def test_an_action_of_the_container_is_not_handed_on_as_the_blocks_own():
     """drawing_qto and historical_benchmark answered that they know no such action, whatever was asked of them."""
-    assert "item is required" in _ask(LibrariesContainer, {"action": "benchmark_lookup"})["error"]
-    assert "item is required" in _ask(LibrariesContainer, {}, {"action": "benchmark_lookup"})["error"]
-    assert "item is required" in _ask(LibrariesContainer, {"action": "benchmark_lookup"}, {"action": "benchmark_lookup"})["error"]
-    refused = _ask(LibrariesContainer, {"action": "benchmark_lookup"}, {"action": "record"})  # neither is guessed
+    assert "series is required" in _ask(LibrariesContainer, {"action": "benchmark_compare"})["error"]
+    assert "series is required" in _ask(LibrariesContainer, {}, {"action": "benchmark_compare"})["error"]
+    assert "series is required" in _ask(LibrariesContainer, {"action": "benchmark_compare"}, {"action": "benchmark_compare"})["error"]
+    refused = _ask(LibrariesContainer, {"action": "benchmark_compare"}, {"action": "record"})  # neither is guessed
     assert refused["status"] == "error" and "action is said" in refused["error"]
     assert "action must be" not in _ask(LibrariesContainer, {"action": "drawing_qto"})["error"]
 

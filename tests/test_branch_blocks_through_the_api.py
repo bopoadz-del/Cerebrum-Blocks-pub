@@ -38,7 +38,9 @@ CALLS = {
     "formula_executor": ({"operation": "list"}, '"formula_library"'),
     "formula_executor_v2": ({"task": "add", "variables": {"a": 1}}, "sandbox runner"),
     "google_drive": ({"action": "list"}, "Not authenticated"),
-    "historical_benchmark": ({"action": "record", "formula_id": "f", "predicted": 10, "actual": 11}, '"sample_count": 1'),
+    "historical_benchmark": ({"benchmark": "index", "start": "2026-01-02", "end": "2026-06-30", "series": {
+        "a": [{"date": "2026-01-02", "value": 50}, {"date": "2026-06-30", "value": 60}], "index": [{"date": "2026-01-02", "value": 400}, {"date": "2026-06-30", "value": 420}]}},
+        '"difference_points": 15.0'),
     "learning_engine": ({"operation": "record_correction", "correction_data": {"formula_id": "g", "predicted": 10, "actual": 11}}, '"sample_count": 1'),
     "library_container": ({"action": "list_backends"}, '"status": "success"'),
     "migration": ({"action": "status"}, "MIGRATION_DATABASE"),
@@ -95,7 +97,7 @@ def test_one_action_of_every_block_goes_through_the_real_route(api, block):
 
 
 @pytest.mark.parametrize("switched_on", [True, False], ids=["in the Store", "by its adapter"])
-@pytest.mark.parametrize("block", sorted(set(CALLS) - {"kernel_harness", "audit", "audit_chain", "multi_tenant_rbac", "migration", "historical_benchmark"}))
+@pytest.mark.parametrize("block", sorted(set(CALLS) - {"kernel_harness", "audit", "audit_chain", "multi_tenant_rbac", "migration"}))
 def test_what_stands_in_params_counts_as_what_stands_in_input(api, block, switched_on, monkeypatch):
     """primavera answered "the action is None" to an action in params. The blocks left out take their place or their person from
     the product alone, and have their own tests."""

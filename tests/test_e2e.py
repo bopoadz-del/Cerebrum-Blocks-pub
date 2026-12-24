@@ -258,27 +258,6 @@ class TestConstructionBlocks:
         assert "status" in r
 
     @pytest.mark.asyncio
-    async def test_historical_benchmark_lookup(self):
-        from tests._fixtures.historical_benchmark import HistoricalBenchmarkBlock
-        b = HistoricalBenchmarkBlock()
-        r = await b.execute({"items": [{"item_key": "concrete_c35"}, {"item_key": "rebar_500"}]}, {})
-        assert r["status"] == "success"
-        inner = _r(r)
-        # Block returns {"items": {item_key: {...}}, "packages": {...}}
-        assert "items" in inner
-        bm = inner["items"]
-        assert "concrete_c35" in bm
-        assert "avg_cost" in bm["concrete_c35"]
-
-    @pytest.mark.asyncio
-    async def test_historical_benchmark_all_packages(self):
-        from tests._fixtures.historical_benchmark import HistoricalBenchmarkBlock
-        b = HistoricalBenchmarkBlock()
-        r = await b.execute({}, {"operation": "all"})
-        inner = _r(r)
-        assert inner is not None
-
-    @pytest.mark.asyncio
     async def test_formula_executor(self):
         from app.blocks.formula_executor import FormulaExecutorBlock
         b = FormulaExecutorBlock()
@@ -908,22 +887,3 @@ class TestAPIEndpoints:
         # Must have actually scored something — not just an error dict
         assert cred.get("status") == "success", f"Credibility scorer returned: {cred}"
         assert "tier" in cred
-
-    @pytest.mark.asyncio
-    async def test_historical_benchmark_pipeline_format(self, client):
-        """Benchmark block must return flat {item_key: {avg_cost, std_dev}} for HeavyReasoning."""
-        async with client as c:
-            r = await c.post(
-                "/execute",
-                json={"block": "historical_benchmark",
-                      "input": {"items": [{"item_key": "concrete_c35"}, {"item_key": "rebar_500"}]},
-                      "params": {}},
-                headers={"Authorization": f"Bearer {self.API_KEY}"},
-            )
-        body = r.json()
-        assert body["status"] == "success"
-        result = body["result"]
-        # Must return flat benchmarks dict, not nested
-        bm = result.get("benchmarks") or result.get("items", {})
-        assert "concrete_c35" in bm, f"concrete_c35 not in benchmarks: {list(bm.keys())}"
-        assert "avg_cost" in bm["concrete_c35"]

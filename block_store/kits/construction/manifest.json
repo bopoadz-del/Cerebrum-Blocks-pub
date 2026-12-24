@@ -33,8 +33,7 @@
     "learning_engine",
     "recommendation_template",
     "project_reasoner",
-    "construction_advisor",
-    "historical_benchmark"
+    "construction_advisor"
   ],
   "prompts": [
     "app/prompts/construction_expert.txt",
