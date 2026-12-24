@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-24T03:06:01.806838+00:00",
+  "ok": true,
+  "archive": "data\\backups\\cerebrum-blocks-backup-20261224T030601Z.tar.gz",
+  "bytes_written": 15918,
+  "included": [
+    "block_certifications.json",
+    "captures",
+    "CEREBRUM_SKILL.md",
+    "publishers",
+    "publishers.json",
+    "rate_limits.db"
+  ],
+  "skipped": {
+    "backups": "excluded"
+  },
+  "error": null,
+  "pruned": []
+}

@@ -500,8 +500,14 @@ class ConstructionContainer(
         except Exception:
             return 0
     def _get_spec_analyzer_block(self):
-        """Resolve the spec_analyzer block — dependency injection first, registry fallback."""
-        return self._resolve_block("spec_analyzer")
+        """The reader of figures and their sentences. It stands beside this container in the same kit
+        and reads only text it is handed, so it is there also where the kit is not switched on."""
+        block = self._resolve_block("spec_analyzer")
+        if block is None:
+            from app.blocks.spec_analyzer import SpecAnalyzerBlock
+
+            block = SpecAnalyzerBlock()
+        return block
     async def analyze_spec_section(self, input_data: Any, params: Dict) -> Dict:
         return await self.process_specification_full(input_data, params)
     def _get_historical_benchmark_block(self):
