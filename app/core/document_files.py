@@ -80,7 +80,7 @@ def read(title: Any, content: Any, direction: Any = None) -> dict[str, Any]:
     parts = []
     for n, part in enumerate(content):
         where = f"content[{n}]"
-        if not isinstance(part, dict) or part.get("type") not in PARTS:
+        if not isinstance(part, dict) or not isinstance(part.get("type"), str) or part["type"] not in PARTS:
             raise ValueError(f"{where} must be an object whose type is one of {', '.join(PARTS)}")
         kind = part["type"]
         if odd := [name for name in part if name not in ("type", *PARTS[kind])]:
@@ -504,7 +504,7 @@ class _Pdf:
 
         def row(values: list[Any], header: bool) -> None:
             stories = [(self.story(shown(value), b - a - 2 * self.CELL, bold=header, end=_is_number(value) and not header), a + self.CELL, b - self.CELL)
-                       for value, (a, b) in zip(values, columns)]
+                       for n, (value, (a, b)) in enumerate(zip(values, columns)) if n == 0 or shown(value)]  # an empty row is one line high
             tall = max(self.height_of(story, b - a) for story, a, b in stories) + 2 * self.CELL
             # a row stays whole where it fits a page; a taller one starts here if some lines of it do
             if self.y + (tall if tall < page / 2 else 40) > self.bottom:
@@ -564,8 +564,14 @@ class _Pdf:
         self.writer.end_page()
         self.writer.close()
         with self.fitz.open("pdf", self.out.getvalue()) as pdf:
-            for number, box, grey in self.boxes:
-                pdf[number].draw_rect(box, color=(0.6, 0.6, 0.6), fill=(0.9, 0.9, 0.9) if grey else None, width=0.5, overlay=False)
+            for number, page in enumerate(pdf):
+                shape = page.new_shape()
+                for grey, fill in ((False, None), (True, (0.9, 0.9, 0.9))):
+                    if boxes := [box for at, box, shaded in self.boxes if (at, shaded) == (number, grey)]:
+                        for box in boxes:
+                            shape.draw_rect(box)
+                        shape.finish(color=(0.6, 0.6, 0.6), fill=fill, width=0.5)
+                shape.commit(overlay=False)
             if self.pages > 1:
                 for page in pdf:
                     page.insert_text((self.width / 2 - 10, self.height - MARGIN / 2), f"{page.number + 1} / {self.pages}", fontsize=8)

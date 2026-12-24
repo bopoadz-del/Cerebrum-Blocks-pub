@@ -162,6 +162,8 @@ def test_pdf_shows_arabic_joined_and_from_the_right(fitz):
     ({"format": "pdf", "title": "t", "content": [{"type": "table", "rows": [[math.nan]]}]}, r"rows\[0\]\[0\] is not a number"),
     ({"format": "pdf", "title": "t", "content": [{"type": "figures", "items": [{"name": "Cost", "value": 5}]}]}, "'Cost' has no source"),
     ({"format": "pdf", "title": "t", "content": CONTENT, "footer": "x"}, "no field 'footer'"),
+    ({"format": {"a": 1}, "title": "t", "content": CONTENT}, "format must be one of"),
+    ({"format": "pdf", "title": "t", "content": [{"type": ["table"]}]}, r"content\[0\] must be an object whose type"),
 ])
 def test_what_is_not_a_document_is_refused_by_name(fields, why):
     with pytest.raises(RuntimeError, match=why):

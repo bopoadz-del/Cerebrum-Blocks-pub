@@ -63,15 +63,15 @@ class DocumentWriterBlock(UniversalBlock):
         said = _together({name: value for name, value in (params or {}).items() if name in self.TAKES}, input_data)
         try:
             formats = said.get("format")
-            formats = list(dict.fromkeys(formats if isinstance(formats, list) else [formats]))
-            if not formats or any(f not in WRITERS for f in formats):
+            formats = formats if isinstance(formats, list) else [formats]
+            if not formats or any(not isinstance(f, str) or f not in WRITERS for f in formats):
                 raise ValueError(f"format must be one of {', '.join(WRITERS)}, or a list of them")
             wanted = said.get("file_name") or said.get("title")
             if not isinstance(wanted, str):
                 raise ValueError("file_name must be text" if said.get("file_name") else "title must be text that is not empty")
             document = read(said.get("title"), said.get("content"), said.get("direction"))
             name = _file_name(re.sub(r"(?i)\.(docx|xlsx|pdf)$", "", wanted.strip()))
-            files = [_told(name, f, await asyncio.to_thread(WRITERS[f], document)) for f in formats]
+            files = [_told(name, f, await asyncio.to_thread(WRITERS[f], document)) for f in dict.fromkeys(formats)]
         except ImportError as missing:
             return {"status": "error", "error": f"the library that writes this file is not installed: {missing.name}", "error_kind": UNAVAILABLE}
         except (ValueError, TypeError) as wrong:
