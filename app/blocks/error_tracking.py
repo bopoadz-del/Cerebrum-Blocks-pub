@@ -29,20 +29,20 @@ class ErrorTrackingBlock(UniversalBlock):
     name = "error_tracking"
     version = "1.1.0"
     description = ("Groups errors into issues, times traces and says when an alert is due. Kept in a file under DATA_DIR: the last "
-                   "10,000 events. It sends an alert only where the program wired a notification block.")
+                   "10,000 events of the days in retention_days. It sends an alert only where the program wired a notification block.")
     requires = ["database", "notification"]
     layer = 1  # Security/Observability
     tags = ["observability", "debugging", "devops", "error_tracking"]
     
     default_config = {
         "sample_rate": 1.0,  # Capture all errors
-        "auto_create_issues": True,
         "alert_threshold": 10,  # errors per minute
         "max_events_per_issue": 1000,
         "retention_days": 30,
         # Process-global: opt in to capture uncaught exceptions via sys.excepthook.
         "install_excepthook": False,
     }
+    call_config_keys = ("sample_rate", "alert_threshold", "max_events_per_issue", "retention_days")
     keeps = ("events", "issues", "traces")
     one_call = True
 
@@ -145,6 +145,8 @@ class ErrorTrackingBlock(UniversalBlock):
         
         self.events.append(event)
         
+        oldest = (datetime.now(timezone.utc) - timedelta(days=float(self.config["retention_days"]))).isoformat()
+        self.events = [e for e in self.events if e["timestamp"] >= oldest]
         # Trim old events
         max_events = 10000
         if len(self.events) > max_events:

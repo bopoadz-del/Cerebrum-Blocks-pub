@@ -30,6 +30,7 @@ class CacheManagerBlock(UniversalBlock):
         "default_ttl": 3600,
         "max_local_entries": 10000,
     }
+    call_config_keys = ("default_ttl", "max_local_entries")
     keeps = ("_local_cache",)
     one_call = True
 

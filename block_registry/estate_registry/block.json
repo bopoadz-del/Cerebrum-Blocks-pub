@@ -57,6 +57,12 @@
       "name": "data",
       "required": false,
       "type": "json"
+    },
+    {
+      "description": "The folder of the registry, said by the program beside the input; a request that names one is refused",
+      "name": "store_dir",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -122,6 +128,11 @@
       "label": "Data",
       "name": "data",
       "widget": "json"
+    },
+    {
+      "label": "Store Dir",
+      "name": "store_dir",
+      "widget": "text"
     }
   ],
   "version": "1.0.0",

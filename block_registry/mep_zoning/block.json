@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real: MEP coordination zoning ported from <private-repo> app/agents/zoning.py (plan_zones / buffer_gids / neighbours_of) with zone_key ported from the vendored mep_coordination kit vendor/mep_coordination/ifc_loader.py. Deterministic adjacent-cell merging under an element ceiling, dedicated riser/shaft and corridor zones, bbox buffers and buffer-owner neighbour maps. Elements are JSON dicts.",
+  "description": "real: MEP coordination zoning ported from <private-repo> app/agents/zoning.py (plan_zones / buffer_gids / neighbours_of) with zone_key ported from the vendored mep_coordination kit vendor/mep_coordination/ifc_loader.py. Deterministic cell merging under an element ceiling (a single cell above it stays one zone and is named in over_limit), riser/shaft and corridor dedicated zones, bbox buffers and buffer-owner neighbour maps. Elements are JSON dicts (global_id/name/level/system/bbox).",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "3bdd06dc72874a8ad72b4b564764614ea0cae889c001204cc2a6d4fd192cda51",
@@ -29,6 +29,13 @@
       "description": "action + elements/plan dicts",
       "name": "input",
       "type": "json"
+    },
+    {
+      "default": 800,
+      "description": "Most elements in a zone; a single cell above it is named in over_limit",
+      "name": "max_elements",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,

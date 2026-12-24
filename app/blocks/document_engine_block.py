@@ -38,13 +38,11 @@ class DocumentEngineBlock(UniversalBlock):
     requires = ["pdf", "ocr"]
 
     default_config = {
-        "extract_tables": True,
-        "extract_glossary": True,
-        "output_format": "yaml",
         "use_platform_pdf": True,
         "use_platform_ocr": True,
         "documents_dir": None,
     }
+    call_config_keys = ("use_platform_pdf", "use_platform_ocr")
     one_call = True
 
     ui_schema = {

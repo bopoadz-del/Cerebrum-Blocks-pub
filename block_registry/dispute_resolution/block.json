@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic marketplace dispute lifecycle: party-gated opening and evidence submission by digest, platform-only resolution with recorded reasoning, sequence-based auto-escalation deadlines, and an auditable history.",
+  "description": "Deterministic marketplace dispute lifecycle: party-gated opening and evidence submission by digest, platform-only resolution with recorded reasoning, escalation after a window of steps when the program asks for it (no timer runs), and an auditable history. Kept in a file under DATA_DIR. Who a party or the platform is, the program says beside the input.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "01735937c7bd796d4844e970e19c04461196a1f7804fe53e6375ffcd03b9b00a",
@@ -49,6 +49,13 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "default": 100,
+      "description": "The window before an escalation, said by the program beside the input",
+      "name": "escalate_after_steps",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -63,7 +70,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "typing"
     ],
@@ -78,6 +85,10 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
@@ -109,6 +120,11 @@
         "status"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Escalate After Steps",
+      "name": "escalate_after_steps",
+      "widget": "number"
     }
   ],
   "version": "1.0.0",
@@ -116,6 +132,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

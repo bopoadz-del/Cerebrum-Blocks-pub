@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Keeps files, text or bytes, in the program's folder or in memory for an hour; each stored file has an id of its own",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "a025503c1daadb940d15d5add5902246ad48727066c5e750c17fc286eecb58ee",
@@ -132,7 +132,7 @@
       "widget": "text"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "writes": [
     {
       "kind": "caller",

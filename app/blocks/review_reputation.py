@@ -55,6 +55,7 @@ class ReviewReputationBlock(UniversalBlock):
         "prior_weight": DEFAULT_PRIOR,
         "fraud_max_same_pair": 3,
     }
+    call_config_keys = ("half_life_days", "prior_weight", "fraud_max_same_pair")
     keeps = ("reviews",)
     ui_schema = {
         "input": {"type": "json"},

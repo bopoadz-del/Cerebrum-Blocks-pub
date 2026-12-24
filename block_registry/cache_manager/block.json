@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Redis wrapper with get/set/delete/stats actions",
+  "description": "Cache with get/set/delete/exists/flush, each tenant, project and source class apart. In Redis where one is set; without it in a file under DATA_DIR, or in memory, and the answer says which.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "326f534fdf0e128e974b3a3348ea1d467a3cf879b8258558aedc49047890059a",
@@ -40,9 +40,20 @@
       "type": "number"
     },
     {
-      "default": null,
-      "description": "Configuration parameter: redis_url",
-      "name": "redis_url",
+      "description": "The customer whose records these are; the program says it beside the input",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Part of the key's scope",
+      "name": "project_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Part of the key's scope",
+      "name": "source_class",
       "required": false,
       "type": "string"
     }
@@ -59,7 +70,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -80,6 +91,10 @@
     {
       "kind": "memory",
       "scope": "cache"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [],
@@ -107,8 +122,18 @@
       "widget": "number"
     },
     {
-      "label": "Redis Url",
-      "name": "redis_url",
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Project Id",
+      "name": "project_id",
+      "widget": "text"
+    },
+    {
+      "label": "Source Class",
+      "name": "source_class",
       "widget": "text"
     }
   ],
@@ -121,6 +146,10 @@
     {
       "kind": "memory",
       "scope": "cache"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic two-sided reputation scoring on top of the review block: recency-decayed weighted ratings, volume-confidence smoothing, and rule-based fraud weighting (duplicate comments, same-pair floods, rating bursts).",
+  "description": "Deterministic two-sided reputation scoring on top of the review block: recency-decayed weighted ratings, volume-confidence smoothing, and rule-based fraud weighting (duplicate comments, same-pair floods, rating bursts). Reviews are kept in a file under DATA_DIR; without any there is no score.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "c808b0ae2a0deaaf8a2484da356a62d2eeaab4d81b82785b5edf95591885b3be",
@@ -48,6 +48,27 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "default": 180,
+      "description": "Days after which a review weighs half",
+      "name": "half_life_days",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": 2,
+      "description": "Weight of the neutral 3.0 a score starts from",
+      "name": "prior_weight",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": 3,
+      "description": "Reviews of one pair before the weight drops further",
+      "name": "fraud_max_same_pair",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -62,7 +83,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "hashlib",
       "math",
@@ -79,6 +100,10 @@
     {
       "kind": "config",
       "scope": "runtime"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
@@ -109,6 +134,21 @@
         "fraud_weight"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Half Life Days",
+      "name": "half_life_days",
+      "widget": "number"
+    },
+    {
+      "label": "Prior Weight",
+      "name": "prior_weight",
+      "widget": "number"
+    },
+    {
+      "label": "Fraud Max Same Pair",
+      "name": "fraud_max_same_pair",
+      "widget": "number"
     }
   ],
   "version": "1.0.0",
@@ -116,6 +156,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }
