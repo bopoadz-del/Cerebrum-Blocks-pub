@@ -28,24 +28,32 @@ _CALL_CONFIG: ContextVar[Dict[int, Dict[str, Any]]] = ContextVar(
     "cerebrum_call_config", default={}
 )
 
-#: The result status that means the block refused or failed. Only "error":
-#: "failed" is a legitimate *answer* for many blocks (a job's or a workflow
-#: step's state), so those blocks decide for themselves.
-_REFUSAL_STATUSES = frozenset({"error"})
+#: The result statuses that mean the block did not do what was asked.
+_REFUSAL_STATUSES = frozenset({"error", "refused"})
+#: These mean it as well when the result says why -- unless it names a job, a
+#: run or a task by its id: then it answers what became of that one, and the
+#: question was answered. A verdict of "failed" gives no reason of its own.
+#: "partial" is not here: a part was done, and the result says which.
+_UNLESS_A_STATE = frozenset({"failed", "unavailable", "unknown"})
 
 
 def result_is_refusal(result: Any) -> bool:
     """True when a ``process()`` result is a refusal or failure.
 
-    A result is a refusal when its ``status`` says so, or when it carries a
-    truthy ``error`` and does not explicitly claim success (``status`` absent
+    A result is a refusal when its ``status`` says so -- ``error`` or
+    ``refused``, and ``failed``, ``unavailable`` or ``unknown`` with the reason
+    why and no job of its own to tell of -- or when it carries a truthy ``error`` and does not explicitly claim success (``status`` absent
     and ``success`` not True). Blocks historically returned ``{"error": ...}``
     with no status; the envelope used to report those as ``success``.
     """
     if not isinstance(result, dict):
         return False
     status = result.get("status")
-    if isinstance(status, str) and status.strip().lower() in _REFUSAL_STATUSES:
+    word = status.strip().lower() if isinstance(status, str) else ""
+    if word in _REFUSAL_STATUSES:
+        return True
+    if (word in _UNLESS_A_STATE and (result.get("reason") or result.get("error")) and result.get("success") is not True
+            and not any(str(name).endswith("_id") and name != "block_id" for name in result)):
         return True
     if result.get("success") is False and result.get("error"):
         return True
