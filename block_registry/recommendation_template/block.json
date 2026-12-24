@@ -4,10 +4,10 @@
   "description": "Judges measured rows and lists the findings, the gravest first: cost against a benchmark (variance_pct), delay_days, test_result, risk_level and carbon_kgco2e. Each finding names the limit it is past; the limits are the block's own, from no standard, and list_rules gives them. What to do is said by your rules file (RECOMMENDATION_RULES_PATH), for its own findings and for the built-in ones, or left to a person: no step is built in. A figure is one figure however it is written (90 and 90.0), and a severity is read whatever its capitals. Where the product says a currency, a row of the input in another one is refused. A field is read however its name is written (Risk_Level is risk_level), one that is given twice and not alike is refused, and one that nobody reads is named under not_used. A row without a figure is named as not judged, and a rules file that is missing or cannot be applied is told. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "7a23ba30702767164e150257938996b3d16b3711b078f98da8cbdbe3e93d1073",
-    "block.json": "3aea455b862cdd20493a3d004b99ddd10e75bd961204285de1bce9b77667c9a2",
+    "block.json": "d738133bc546e8213789a79d36573d2fdd2e4ec3dc35137fdfe0bc6187c11792",
     "block.py": "0d5a6f9a6e75ac0a9206c7fd38f9651700d85662a77d1f643800c6e766d9d568",
     "kadvise/__init__.py": "c495b77ee440a5dd6f2409781fff05e7289ee1203a85e19ab4c89ccde5afd0ad",
-    "kadvise/advise.py": "43a54f2e7c0a006470f2360990fb95b139ad2fe8b850230fb9c5802c591fec16",
+    "kadvise/advise.py": "390fc574495d19b5dd90f78a93030ba0a53abcb76029f5daa476619ab60ccdef",
     "kadvise/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
@@ -133,7 +133,7 @@
     }
   ],
   "requires": [],
-  "signature": "s6PCfS5gj/+SaGdLugKEWMONldYXfI3vxB60wv3MCUGT5m+g4hDL5+todUvio72ng/i2HAKs3htKaaX8nefxDQ==",
+  "signature": "gYvZB7PuWbq238j4GGmKciObNopphn3sMPVCKUu5W1xRsJtfUwm8O4qyjIAw3zbiYIgEivr+jpHeommvhJOkDA==",
   "tags": [
     "domain",
     "construction",
