@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Manufacturing domain analysis: deterministic document-type detection and entity extraction for the manufacturing vertical.",
+  "description": "Reads parts, machines, suppliers, batches and quantities with their units from manufacturing documents; its risk and compliance entries count words and give the sentence, they are no judgement",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "ff868b654ff1559c8f9db73fc875f76c7316752930b487cd423a8abfe60a49a6",
@@ -25,6 +25,24 @@
       "name": "text",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Rules of this call: {id, type: keyword|regex, pattern, message}",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The kind of document, when known",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Give the text back too",
+      "name": "include_raw",
+      "required": false,
+      "type": "boolean"
     }
   ],
   "layer": 3,

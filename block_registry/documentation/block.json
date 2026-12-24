@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Reads a block's source and writes its documentation in markdown, checks docstrings, keeps docs and usage examples, and finds them again by word",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "f28c2e7e650da1242376d5b99a43de972a4527428b8fb954956dc9a996bb4b83",
@@ -44,13 +44,6 @@
     },
     {
       "default": true,
-      "description": "Configuration parameter: auto_generate",
-      "name": "auto_generate",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": true,
       "description": "Configuration parameter: include_playground",
       "name": "include_playground",
       "required": false,
@@ -62,20 +55,6 @@
       "name": "examples_per_block",
       "required": false,
       "type": "number"
-    },
-    {
-      "default": "markdown",
-      "description": "Configuration parameter: doc_format",
-      "name": "doc_format",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "github",
-      "description": "Configuration parameter: theme",
-      "name": "theme",
-      "required": false,
-      "type": "string"
     }
   ],
   "layer": 4,
@@ -90,7 +69,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -105,10 +84,7 @@
       "scope": "runtime"
     }
   ],
-  "requires": [
-    "code",
-    "vector"
-  ],
+  "requires": [],
   "signature": "y/15cX0N3mnUXWeEbSzr0KR3CupPT88Ouueo/H8zR2RybOQXJUp1MqjcN3OTDNbu4zK/WXqGwOpL5Q2+15iwCQ==",
   "tags": [
     "platform",
@@ -139,11 +115,6 @@
       "widget": "select"
     },
     {
-      "label": "Auto Generate",
-      "name": "auto_generate",
-      "widget": "toggle"
-    },
-    {
       "label": "Include Playground",
       "name": "include_playground",
       "widget": "toggle"
@@ -152,16 +123,6 @@
       "label": "Examples Per Block",
       "name": "examples_per_block",
       "widget": "number"
-    },
-    {
-      "label": "Doc Format",
-      "name": "doc_format",
-      "widget": "text"
-    },
-    {
-      "label": "Theme",
-      "name": "theme",
-      "widget": "text"
     }
   ],
   "version": "1.0.0",

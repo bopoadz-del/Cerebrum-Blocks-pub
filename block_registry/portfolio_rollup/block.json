@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Aggregates property records ({id, value, status}) into total value, count, and per-status groupings; empty input yields honest zeros.",
+  "description": "Aggregates property records ({id, value, currency, status}) into totals per currency, count, and per-status groupings. Two currencies are never added; records without a value are named and are in no total; empty input yields honest zeros.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e38b76602097f7616dc0aed7cf45456c9783800e90219817aa46bb166fda9b3b",
@@ -44,6 +44,12 @@
       "name": "properties",
       "required": true,
       "type": "json"
+    },
+    {
+      "description": "Three-letter code of the records that name none",
+      "name": "currency",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -94,6 +100,11 @@
       "label": "Properties",
       "name": "properties",
       "widget": "json"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
     }
   ],
   "version": "1.0.0",

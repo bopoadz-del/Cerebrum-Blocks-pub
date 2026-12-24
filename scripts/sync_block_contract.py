@@ -612,7 +612,7 @@ def derive(block_id: str, manifest: Dict[str, Any]) -> Dict[str, Any]:
     requires = list(getattr(cls, "requires", []) or [])
     permissions = dict(manifest.get("permissions") or {})
     permissions["network"] = bool(facts["network"])
-    permissions["filesystem"] = bool(facts["filesystem"])
+    permissions["filesystem"] = bool(facts["filesystem"] or getattr(cls, "keeps", ()))
     permissions["blocks"] = sorted(set(requires) | facts["resolved"])
     permissions.setdefault("imports", [])
 

@@ -71,8 +71,9 @@ class CaptureBlock(TypedBlock):
 
     output_schema = Schema(
         content_type=ContentType.JSON,
-        required_fields=["capture_id", "status", "raw_text", "clean_text", "summary"],
-        optional_fields=["entities", "tags", "language_detected", "ocr_confidence", "ocr_engine", "memory_id"],
+        # ocr, structure and search answer with fields of their own
+        required_fields=["status"],
+        optional_fields=["capture_id", "raw_text", "clean_text", "summary", "text", "results", "incomplete", "stored", "entities", "tags", "language_detected", "ocr_confidence", "ocr_engine", "memory_id"],
         format_hints={}
     )
 

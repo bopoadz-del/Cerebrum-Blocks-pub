@@ -24,6 +24,18 @@
       "name": "input",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "What to search for",
+      "name": "query",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "1 to 20",
+      "name": "num_results",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -40,7 +52,7 @@
     "blocks": [],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -74,6 +86,16 @@
       "label": "Search the web...",
       "name": "input",
       "widget": "text"
+    },
+    {
+      "label": "Query",
+      "name": "query",
+      "widget": "text"
+    },
+    {
+      "label": "Num results",
+      "name": "num_results",
+      "widget": "number"
     }
   ],
   "version": "2.0",

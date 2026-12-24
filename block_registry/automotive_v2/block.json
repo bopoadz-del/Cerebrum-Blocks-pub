@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Automotive domain analysis: deterministic document-type detection and entity extraction for the automotive vertical.",
+  "description": "Reads vehicles, parts, dealers, mileage with its unit and stated figures from automotive documents; its risk and compliance entries count words and give the sentence, they are no judgement",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "c8f7a662c4b7c99079d77090b342a367d7122667258126a181b396483a43e44c",
@@ -25,6 +25,24 @@
       "name": "text",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Rules of this call: {id, type: keyword|regex, pattern, message}",
+      "name": "custom_rules",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The kind of document, when known",
+      "name": "document_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Give the text back too",
+      "name": "include_raw",
+      "required": false,
+      "type": "boolean"
     }
   ],
   "layer": 3,

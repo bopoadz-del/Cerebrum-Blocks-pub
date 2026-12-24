@@ -14,7 +14,8 @@ from typing import Any
 
 from app.core.one_call import NotOneCall, alike
 
-#: The folder requests may name files in: said beside the input, in the config, or DATA_DIR, where the Store keeps uploads.
+#: The folder requests may name files in: said beside the input, in the config, or LOCAL_DRIVE_ROOT or DATA_DIR, where the Store
+#: keeps uploads.
 FOLDER = "files_dir"
 
 
@@ -43,7 +44,7 @@ def in_folder(path: Any, beside: Mapping | None, config: Mapping | None) -> str:
     """The full path of a file that a request names: only one inside the product's folder."""
     if not isinstance(path, (str, os.PathLike)) or not str(path).strip() or "\0" in str(path):
         raise NotOpened("the file must be named by its path")
-    folder = (beside or {}).get(FOLDER) or (config or {}).get(FOLDER) or os.environ.get("DATA_DIR") or "./data"
+    folder = (beside or {}).get(FOLDER) or (config or {}).get(FOLDER) or os.environ.get("LOCAL_DRIVE_ROOT") or os.environ.get("DATA_DIR") or "./data"
     root = os.path.realpath(str(folder))
     for full in (os.path.realpath(os.path.join(root, str(path))), os.path.realpath(str(path))):
         if _under(full, root) and os.path.exists(full):

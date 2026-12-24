@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Education domain analysis: deterministic document-type detection and entity extraction for the education vertical.",
+  "description": "Reads students, courses, credits, grades and stated figures from education documents; its risk and compliance entries count words and give the sentence, they are no judgement",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "569dfcdeb5b5e412aed5d825ca09a97b8e3ec22520aff690fc66a74067c3b2b6",
