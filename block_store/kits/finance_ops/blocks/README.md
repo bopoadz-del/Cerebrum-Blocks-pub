@@ -8,7 +8,7 @@
 - `finance_import` — row normalization for GL, CRM, HCM, budget, forecast, and project cost
 - `finance_data_quality` — required fields, duplicates, period/currency, orphan, and journal controls
 - `finance_reconciliation` — Decimal-safe grouped reconciliation and exception evidence
-- `finance_coa_governance` — hierarchy, effective-dated mapping, impact, and resolution controls
+- `code_tree_check` — facts about a tree of codes and its dated mapping from old to new, which reports use a changed code, and approved versions
 - `finance_saas_metrics` — MRR, ARR, ACV, TCV, NRR, GRR, renewals, and ARR bridges
 
 ## Reused Store capabilities

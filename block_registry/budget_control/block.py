@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Auto-generated adapter for Cerebrum block: insurance_compliance
-Wraps app.blocks.insurance_compliance into a synchronous run() function.
+Adapter for Cerebrum block: budget_control
+Wraps app.blocks.budget_control into a synchronous run() function.
 """
 
 import asyncio
@@ -21,11 +21,11 @@ def _run_async(coro):
 
 def run(**kwargs):
     """
-    Execute the insurance_compliance block.
+    Execute the budget_control block.
     Accepts keyword args matching the block's inputs/params.
     Returns the standardized block result payload.
     """
-    block_cls = get_block("insurance_compliance")
+    block_cls = get_block("budget_control")
     instance = block_cls()
 
     input_data = kwargs.get("input", kwargs)
@@ -35,6 +35,6 @@ def run(**kwargs):
     if envelope.get("status") == "error":
         inner = envelope.get("result", {})
         message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "insurance_compliance block failed")
+        raise RuntimeError(message or "budget_control block failed")
 
     return envelope.get("result", envelope)

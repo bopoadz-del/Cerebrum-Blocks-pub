@@ -1,76 +1,13 @@
-"""Tests for insurance bordereaux ingest and distribution analytics blocks."""
+"""Tests for the insurance distribution analytics block."""
 
 import pytest
 
-from app.blocks.bordereaux_ingest import BordereauxIngestBlock
 from app.blocks.distribution_analytics import DistributionAnalyticsBlock
-
-
-@pytest.fixture
-def bordereaux_block():
-    return BordereauxIngestBlock()
 
 
 @pytest.fixture
 def analytics_block():
     return DistributionAnalyticsBlock()
-
-
-@pytest.mark.asyncio
-async def test_bordereaux_ingest_normalizes_csv_and_reports_errors(bordereaux_block):
-    csv_payload = """policy_no,producer_code,LOB,period,premium,channel,commission
-POL-1001,brk-ny-01,property,2026-01,"120,000",broker,14400
-POL-1002,mga-ca-09,cyber,01/2026,85000,mga,12750
-,brk-tx-02,property,2026-13,not-a-number,broker,100
-"""
-
-    result = await bordereaux_block.process(csv_payload, {"action": "normalize"})
-
-    assert result["status"] == "error"
-    assert result["detected_format"] == "csv"
-    assert result["accepted_count"] == 2
-    assert result["rejected_count"] == 1
-    assert result["normalized_records"][0] == {
-        "policy_no": "POL-1001",
-        "producer_code": "BRK-NY-01",
-        "lob": "PROPERTY",
-        "period": "2026-01",
-        "premium": 120000.0,
-        "channel": "broker",
-        "commission": 14400.0,
-    }
-    assert {error["field"] for error in result["validation_errors"]} == {
-        "policy_no",
-        "period",
-        "premium",
-    }
-
-
-@pytest.mark.asyncio
-async def test_bordereaux_simulate_webhook_is_deterministic(bordereaux_block):
-    payload = {
-        "carrier": "Simulated Mutual",
-        "rows": [
-            {
-                "policy_number": "POL-2001",
-                "producer": "agent-01",
-                "line_of_business": "auto",
-                "month": "2026-02-01",
-                "gwp": "45000",
-                "distribution_channel": "direct",
-            }
-        ],
-    }
-
-    first = await bordereaux_block.process(payload, {"action": "simulate_webhook"})
-    second = await bordereaux_block.process(payload, {"action": "simulate_webhook"})
-
-    assert first["status"] == "success"
-    assert first["source"] == "simulated_carrier_feed"
-    assert first["simulated"] is True
-    assert first["external_api_calls"] == 0
-    assert first["feed_id"] == second["feed_id"]
-    assert first["normalized_records"][0]["period"] == "2026-02"
 
 
 @pytest.mark.asyncio

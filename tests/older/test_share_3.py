@@ -199,21 +199,6 @@ def test_finance_import_a_cut_file_says_so_and_another_folder_is_closed(folder, 
     assert "2027" in run("finance_import", call, file_path=str(tmp_path / "c.xlsx"))["incomplete"][0]
 
 
-def policy(number, **more):
-    return {"policy_no": number, "producer_code": "a", "lob": "x", "period": "2026-01", **more}
-
-
-def test_bordereaux_ingest_an_amount_keeps_its_currency():
-    answer = run("bordereaux_ingest", {"rows": [policy("1", premium="1,000", currency="AED"), policy("2", premium="USD 1,000"),
-                                                policy("3", **{"Premium (SAR)": "1000"}), policy("4", premium=1000)]})
-    assert [r.get("currency") for r in answer["normalized_records"]] == ["AED", "USD", "SAR", None]
-    assert answer["currency_not_stated"] == ["4"]
-    assert run("bordereaux_ingest", [policy("1", premium=5)], currency="AED")["normalized_records"][0]["currency"] == "AED"
-    assert "more than one currency" in refused("bordereaux_ingest", {"rows": [policy("1", premium="AED 5", commission="USD 1")]})
-    assert "must be a number" in refused("bordereaux_ingest", {"rows": [policy("1", premium="1.000,50")]})
-    assert "may be cut" in refused("bordereaux_ingest", "policy_no,producer_code,lob,period,premium,commission\n1,a,x,2026-01,5,1\n2,a,x,2026-01,5")
-
-
 def test_portfolio_rollup_two_currencies_are_never_added():
     mixed = run("portfolio_rollup", {"properties": [{"id": 1, "value": 100, "currency": "AED"}, {"id": 2, "value": 100, "currency": "USD"}, {"id": 3}]})
     assert mixed["total_value"] is None and mixed["count"] == 2 and mixed["without_value"] == [3]

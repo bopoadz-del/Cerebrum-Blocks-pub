@@ -31,7 +31,6 @@ INSURANCE_BLOCKS = [
     "attrition_scorer",
     "incentive_targeting",
     "hkia_gn16_rules",
-    "bordereaux_ingest",
     "distribution_analytics",
 ]
 

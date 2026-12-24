@@ -497,19 +497,6 @@
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
     },
     {
-      "block": "bordereaux_ingest",
-      "module": "app.blocks.bordereaux_ingest",
-      "class": "BordereauxIngestBlock",
-      "method": "process",
-      "tests": [
-        "tests/insurance/test_bordereaux_distribution.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
       "block": "channel_router",
       "module": "app.blocks.channel_router",
       "class": "ChannelRouterBlock",
@@ -572,7 +559,7 @@
       "class": "DistributionAnalyticsBlock",
       "method": "process",
       "tests": [
-        "tests/insurance/test_bordereaux_distribution.py"
+        "tests/insurance/test_distribution_analytics.py"
       ],
       "fixture": "in-test data only - no on-disk artifact",
       "certified": true,
@@ -614,20 +601,6 @@
         "tests/finance_ops/test_foundation_blocks.py"
       ],
       "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "finance_coa_governance",
-      "module": "app.blocks.finance_coa_governance",
-      "class": "FinanceCoAGovernanceBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_finance_lifecycle_and_import.py",
-        "tests/finance_ops/test_foundation_blocks.py"
-      ],
-      "fixture": "real files written to and read back from a tmp_path in-test",
       "certified": true,
       "include_in_ci": false,
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
@@ -1124,18 +1097,6 @@
       "include_in_ci": true
     },
     {
-      "block": "insurance_compliance",
-      "module": "app.blocks.insurance_compliance",
-      "class": "InsuranceComplianceBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_insurance_compliance.py"
-      ],
-      "fixture": "in-test generated policy records with validity windows and verticals; assertions are on covered lines, explicit gaps, expiry handling and incident verdicts process() returns.",
-      "certified": true,
-      "include_in_ci": true
-    },
-    {
       "block": "loyalty_referrals",
       "module": "app.blocks.loyalty_referrals",
       "class": "LoyaltyReferralsBlock",
@@ -1179,6 +1140,43 @@
         "tests/blocks/test_posture_model.py"
       ],
       "fixture": "app/vendor/cerebrum_slm/configs/serve/posture-epoch2.json - the pinned serve file on disk (<private-repo>@4e167a7 checkpoint URI). process() refuses when fork_context is missing or null and, when context is attached, returns the text sample_posture produced from that checkpoint. No retrieval.",
+      "certified": true,
+      "include_in_ci": true
+    },
+    {
+      "block": "budget_control",
+      "module": "app.blocks.budget_control",
+      "class": "BudgetControlBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_budget_control.py"
+      ],
+      "fixture": "in-test budgets through the adapter, kept in a real file and read by the next call; assertions are on lines, versions, recorded approvals, what is left and the parts of a split, worked by hand.",
+      "certified": true,
+      "include_in_ci": true
+    },
+    {
+      "block": "code_tree_check",
+      "module": "app.blocks.code_tree_check",
+      "class": "CodeTreeCheckBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_code_tree_check.py"
+      ],
+      "fixture": "in-test trees and dated mappings through the adapter, versions kept in a real file; assertions are on the named facts, the days of gaps and overlaps, and approval by another.",
+      "certified": true,
+      "include_in_ci": true
+    },
+    {
+      "block": "cover_check",
+      "module": "app.blocks.cover_check",
+      "class": "CoverCheckBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_cover_check.py",
+        "tests/blocks/test_insurance_compliance.py"
+      ],
+      "fixture": "in-test certificates through the adapter, kept in a real file; assertions are on what stands on a day, sums and currencies, renewals, withdrawals and incidents.",
       "certified": true,
       "include_in_ci": true
     }

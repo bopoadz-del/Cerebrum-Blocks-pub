@@ -2,12 +2,13 @@
 
 import pytest
 
+from app.blocks.code_tree_check import CodeTreeCheckBlock
 from app.blocks.finance_canonical_model import FinanceCanonicalModelBlock
-from app.blocks.finance_coa_governance import FinanceCoAGovernanceBlock
 from app.blocks.finance_data_quality import FinanceDataQualityBlock
 from app.blocks.finance_import import FinanceImportBlock
 from app.blocks.finance_reconciliation import FinanceReconciliationBlock
 from app.blocks.finance_saas_metrics import FinanceSaaSMetricsBlock
+from app.containers.finance_ops import FinanceOpsContainer
 
 
 @pytest.mark.asyncio
@@ -74,37 +75,29 @@ async def test_reconciliation_honours_decimal_tolerance():
 
 
 @pytest.mark.asyncio
-async def test_coa_validation_detects_cycle_unmapped_and_missing_approver():
-    out = await FinanceCoAGovernanceBlock().process({
-        "operation": "validate",
-        "current_accounts": [{"account_id": "1000"}, {"account_id": "2000"}],
-        "proposed_accounts": [
-            {"account_id": "1100", "parent_id": "2100"},
-            {"account_id": "2100", "parent_id": "1100"},
-        ],
-        "mappings": [{
-            "old_account_id": "1000", "new_account_id": "1100",
-            "effective_from": "2026-01-01", "status": "approved",
-        }],
+async def test_code_tree_facts_on_a_loop_an_unmapped_account_and_a_missing_approver():
+    out = await CodeTreeCheckBlock().process({
+        "action": "check",
+        "before": [{"code": "1000"}, {"code": "2000"}],
+        "codes": [{"code": "1100", "parent": "2100"}, {"code": "2100", "parent": "1100"}],
+        "mappings": [{"from": "1000", "to": "1100", "valid_from": "2026-01-01", "status": "approved"}],
     })
-    assert out["status"] == "validation_error"
-    codes = {issue["code"] for issue in out["issues"]}
-    assert {"account_hierarchy_cycle", "active_account_unmapped", "approved_mapping_missing_approver"} <= codes
+    assert out["is_tree"] is False
+    assert {fact["fact"] for fact in out["facts"]} == {"loop", "old_code_unmapped", "mapping_approved_by_nobody"}
 
 
 @pytest.mark.asyncio
-async def test_coa_impact_analysis_traces_dependencies():
-    out = await FinanceCoAGovernanceBlock().process({
-        "operation": "impact_analysis",
-        "changed_account_ids": ["4000"],
-        "dependencies": [
-            {"dependency_id": "board-pack", "type": "report", "account_ids": ["4000"]},
-            {"dependency_id": "cash-model", "type": "model", "account_ids": ["1000"]},
-        ],
-    })
-    assert out["status"] == "success"
-    assert out["impact_count"] == 1
-    assert out["impacted_dependencies"][0]["dependency_id"] == "board-pack"
+async def test_the_container_reaches_the_code_tree(monkeypatch):
+    """The container's own word is ``action``; which check is wanted is said as ``operation``."""
+    box = FinanceOpsContainer()
+    block = CodeTreeCheckBlock()
+    monkeypatch.setattr(box, "_resolve_block", lambda name: block if name == "code_tree_check" else None)
+    out = await box.process({
+        "operation": "where_used", "changed": ["4000"],
+        "reports": [{"report": "board pack", "codes": ["4000"]}, {"report": "cash model", "codes": ["1000"]}],
+    }, {"action": "code_tree"})
+    assert out["status"] == "success", out
+    assert ([row["report"] for row in out["reports"]], out["reports_not_touched"]) == (["board pack"], ["cash model"])
 
 
 @pytest.mark.asyncio
@@ -149,9 +142,9 @@ async def test_arr_bridge_calculates_nrr_and_grr():
 
 @pytest.mark.asyncio
 async def test_mapping_resolution_requires_one_approved_effective_mapping():
-    out = await FinanceCoAGovernanceBlock().process({
-        "operation": "resolve_mapping", "old_account_id": "4000", "as_of": "2026-07-01",
-        "mappings": [{"old_account_id": "4000", "new_account_id": "4100", "effective_from": "2026-01-01", "status": "proposed"}],
+    out = await CodeTreeCheckBlock().process({
+        "action": "resolve", "code": "4000", "on": "2026-07-01",
+        "mappings": [{"from": "4000", "to": "4100", "valid_from": "2026-01-01", "status": "proposed"}],
     })
-    assert out["status"] == "dependency_required"
-    assert out["candidate_count"] == 0
+    assert out["status"] == "error"
+    assert "0 approved mappings" in out["error"]

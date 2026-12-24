@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Auto-generated adapter for Cerebrum block: finance_coa_governance
-Wraps app.blocks.finance_coa_governance into a synchronous run() function.
+Adapter for Cerebrum block: code_tree_check
+Wraps app.blocks.code_tree_check into a synchronous run() function.
 """
 
 import asyncio
@@ -21,11 +21,11 @@ def _run_async(coro):
 
 def run(**kwargs):
     """
-    Execute the finance_coa_governance block.
+    Execute the code_tree_check block.
     Accepts keyword args matching the block's inputs/params.
     Returns the standardized block result payload.
     """
-    block_cls = get_block("finance_coa_governance")
+    block_cls = get_block("code_tree_check")
     instance = block_cls()
 
     input_data = kwargs.get("input", kwargs)
@@ -35,6 +35,6 @@ def run(**kwargs):
     if envelope.get("status") == "error":
         inner = envelope.get("result", {})
         message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "finance_coa_governance block failed")
+        raise RuntimeError(message or "code_tree_check block failed")
 
     return envelope.get("result", envelope)

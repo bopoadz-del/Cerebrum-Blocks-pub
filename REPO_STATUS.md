@@ -34,7 +34,7 @@ Earlier hygiene pass moved root-level scripts/tests into `scripts/`, `tests/`, a
 |-------|---------|--------|------|
 | `universal_kernel` | Product-neutral 24-capability kernel kit (trust, intelligence, operations, frontier) | Mixed (Fork + Factory + new) | **premium** |
 | `finance_canonical_model` | Canonical chart-of-accounts and financial data model | FinanceOps kit |
-| `finance_coa_governance` | COA governance rules and validation | FinanceOps kit |
+| `code_tree_check` | Facts about a tree of codes and its mapping; approved versions | FinanceOps kit |
 | `finance_data_quality` | Financial data quality checks | FinanceOps kit |
 | `finance_import` | General ledger and sub-ledger import transforms | FinanceOps kit |
 | `finance_reconciliation` | Account reconciliation engine | FinanceOps kit |
@@ -43,7 +43,6 @@ Earlier hygiene pass moved root-level scripts/tests into `scripts/`, `tests/`, a
 | `agency_commission_engine` | Commission calculation and chargebacks | <private-repo> kit |
 | `agency_hierarchy` | Agency/producer hierarchy management | <private-repo> kit |
 | `attrition_scorer` | Churn / attrition scoring | <private-repo> kit |
-| `bordereaux_ingest` | Insurance statement feed ingest | <private-repo> kit |
 | `channel_router` | Explainable case channel routing | <private-repo> kit |
 | `distribution_analytics` | Distribution performance analytics | <private-repo> kit |
 | `hkia_gn16_rules` | HK insurance regulatory rule evaluation | <private-repo> kit |

@@ -68,14 +68,14 @@ Whether a pack was tested and graded is its own `certificate.json`'s to say.
 | Vertical | Kit | Domain blocks (beyond the generic core) |
 |---|---|---|
 | hotels | hotel_management | hotel_v2 |
-| insurance | insurance | insurance_v2, agency_hierarchy, producer_record, agency_commission_engine, channel_router, attrition_scorer, incentive_targeting, hkia_gn16_rules, bordereaux_ingest, distribution_analytics |
+| insurance | insurance | insurance_v2, agency_hierarchy, producer_record, agency_commission_engine, channel_router, attrition_scorer, incentive_targeting, hkia_gn16_rules, distribution_analytics |
 | construction | construction | construction_v2, boq_processor, spec_analyzer, sympy_reasoning, drawing_qto, primavera_parser, smart_orchestrator, jetson_gateway, bim_extractor, bim, learning_engine, recommendation_template, project_reasoner |
-| finance | finance, finance_ops | finance_v2, finance_canonical_model, finance_import, finance_data_quality, finance_reconciliation, finance_coa_governance, finance_saas_metrics |
+| finance | finance, finance_ops | finance_v2, finance_canonical_model, finance_import, finance_data_quality, finance_reconciliation, code_tree_check, budget_control, finance_saas_metrics |
 | retail | retail | retail_v2 |
 | real estate | real_estate | estate_registry, estate_maintenance, evidence_verifier, readiness_engine, portfolio_rollup (real since `main` `9b8d781f`) |
 | legal | legal | legal_v2, legal_knowledge (compliance flags, risk keywords, custom rules) |
 | mep coordination | mep_coordination | geometry_engine, clearance_rules, clash_triage, clash_resolver, bcf_export, version_diff, model_clone (registered 2026-09-19; signing parked) |
-| marketplaces | marketplace_ops (domain pack) | transaction_state_machine, payment_escrow, task_listing, offer_bidding, review_reputation, task_messaging, dispatch_matching, geolocation_tracking, pricing_surge, dispute_resolution, insurance_compliance, loyalty_referrals, vendor_catalog (certified; signing parked; pack domain-approved 2026-09-23) |
+| marketplaces | marketplace_ops (domain pack) | transaction_state_machine, payment_escrow, task_listing, offer_bidding, review_reputation, task_messaging, dispatch_matching, geolocation_tracking, pricing_surge, dispute_resolution, cover_check, loyalty_referrals, vendor_catalog (certified; signing parked; pack domain-approved 2026-09-23) |
 
 Legal is declared with the honest note: the knowledge layer is
 rules-based (compliance flags / risk keywords / custom rules), not an
@@ -143,7 +143,7 @@ removed from this inventory.
 - **Governance & security** (universal_kernel): identity,
   authorization_policy, scope_guard, rate_limit_guard, audit_evidence
   (SHA-256 chain — REAL), provenance_verification (digest/root-hash — REAL).
-- **Capture/parsing**: drawing_qto, bim_extractor, bordereaux_ingest,
+- **Capture/parsing**: drawing_qto, bim_extractor,
   primavera_parser, spec_analyzer, ocr(_v2), pdf(_v2), image,
   video_metadata_ingest, hkia_gn16_rules.
 - **Estate (real)**: estate_registry, estate_maintenance,

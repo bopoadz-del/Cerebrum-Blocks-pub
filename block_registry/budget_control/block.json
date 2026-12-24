@@ -1,0 +1,405 @@
+{
+  "acceptance": [
+    {
+      "check": "a lock without a recorded approval, or with approved=true, is refused",
+      "id": "lock_needs_a_record",
+      "status": "refused"
+    },
+    {
+      "check": "an approval of other lines than the draft holds is refused",
+      "id": "approved_is_what_is_locked",
+      "status": "refused"
+    },
+    {
+      "check": "the parts of a split add up to the total exactly",
+      "id": "sums_back",
+      "status": "success"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "description": "Budgets and forecasts in lines, each an exact amount by account or cost code, unit, project, period and currency, kept per customer in a file under DATA_DIR (in memory only without one). A draft is locked only by a recorded approval: one that the block governance_gate holds, or a record with who, when and of what that the program hands over beside the input; approved=true is none, and nobody who drafted it can approve it. A locked version never changes: a change makes the next one, which names the one it replaces, and one version is current. Also shows budget, commitments, actuals and what is left line by line, with every row that no line holds, and splits a total by given shares or equally so that the parts add up to it exactly. Currencies are never added or converted. Who acts is as the call says it: the program names them beside the input, from its own sign-in.",
+  "execution": {
+    "entrypoint": "block.py",
+    "image": "ghcr.io/cerebrum-blocks/budget_control:latest",
+    "type": "python"
+  },
+  "id": "budget_control",
+  "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The customer whose budgets these are; the program says it beside the input",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The budget; the block gives one when a new budget names none",
+      "name": "budget_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Which version; the current one when none is said, for lock and discard the draft",
+      "name": "version",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "actions": [
+        "change"
+      ],
+      "description": "The revision you read; when another change came between, yours is refused",
+      "name": "revision",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "actions": [
+        "create",
+        "list"
+      ],
+      "description": "budget (when nothing is said) or forecast",
+      "name": "kind",
+      "options": [
+        "budget",
+        "forecast"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "create",
+        "change"
+      ],
+      "description": "What the budget is called",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Who does this",
+      "name": "by",
+      "required": false,
+      "required_for": [
+        "create",
+        "change",
+        "discard"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "All the lines: code, amount, currency and, where they are known, unit (department or company), project, period, note",
+      "name": "lines",
+      "required": false,
+      "required_for": [
+        "create"
+      ],
+      "type": "array"
+    },
+    {
+      "actions": [
+        "change"
+      ],
+      "description": "Lines to add, or to put in the place of the one with the same code, unit, project, period and currency",
+      "name": "set_lines",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "change"
+      ],
+      "description": "Lines to take out, by code, unit, project, period and currency",
+      "name": "remove_lines",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "lock"
+      ],
+      "description": "Only beside the input: approved_by, approved_at and target_id (the approval_target the draft shows), when governance_gate does not hold the approval",
+      "name": "approval",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "actions": [
+        "position"
+      ],
+      "description": "What is ordered and not yet in the actuals: rows like the lines",
+      "name": "commitments",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "position"
+      ],
+      "description": "What is booked: rows like the lines",
+      "name": "actuals",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "position"
+      ],
+      "description": "What rows and lines are brought together on, of code, unit, project, period; all of them when none is said. The currency always counts",
+      "name": "match_on",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The amount to split",
+      "name": "total",
+      "required": false,
+      "required_for": [
+        "split"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The currency of the total, or of rows that name none",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "split"
+      ],
+      "description": "Rows of name and share; the parts are in proportion to the shares",
+      "name": "shares",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "split"
+      ],
+      "description": "Names, for equal parts",
+      "name": "equal",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "split"
+      ],
+      "description": "Digits after the point of each part; 2, or as many as the total has, when none is said",
+      "name": "places",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "actions": [
+        "create",
+        "change",
+        "discard"
+      ],
+      "description": "Why; kept with the version",
+      "name": "note",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What the block does; one of: create, change, lock, discard, get, list, position, split",
+      "name": "action",
+      "options": [
+        "create",
+        "change",
+        "lock",
+        "discard",
+        "get",
+        "list",
+        "position",
+        "split"
+      ],
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "layer": 3,
+  "name": "Budget Control",
+  "never": [],
+  "outputs": [
+    {
+      "description": "What was done or found, with status; an error says why",
+      "name": "result",
+      "required": true,
+      "type": "json"
+    }
+  ],
+  "permissions": {
+    "blocks": [
+      "governance_gate"
+    ],
+    "filesystem": true,
+    "imports": [],
+    "network": false
+  },
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
+    }
+  ],
+  "requires": [],
+  "tags": [
+    "finance",
+    "budget",
+    "forecast",
+    "cost_control",
+    "approval"
+  ],
+  "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Budget Id",
+      "name": "budget_id",
+      "widget": "text"
+    },
+    {
+      "label": "Version",
+      "name": "version",
+      "widget": "number"
+    },
+    {
+      "label": "Revision",
+      "name": "revision",
+      "widget": "number"
+    },
+    {
+      "label": "Kind",
+      "name": "kind",
+      "options": [
+        "budget",
+        "forecast"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Name",
+      "name": "name",
+      "widget": "text"
+    },
+    {
+      "label": "By",
+      "name": "by",
+      "widget": "text"
+    },
+    {
+      "label": "Lines",
+      "name": "lines",
+      "widget": "json"
+    },
+    {
+      "label": "Set Lines",
+      "name": "set_lines",
+      "widget": "json"
+    },
+    {
+      "label": "Remove Lines",
+      "name": "remove_lines",
+      "widget": "json"
+    },
+    {
+      "label": "Approval",
+      "name": "approval",
+      "widget": "json"
+    },
+    {
+      "label": "Commitments",
+      "name": "commitments",
+      "widget": "json"
+    },
+    {
+      "label": "Actuals",
+      "name": "actuals",
+      "widget": "json"
+    },
+    {
+      "label": "Match On",
+      "name": "match_on",
+      "widget": "json"
+    },
+    {
+      "label": "Total",
+      "name": "total",
+      "widget": "text"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
+    },
+    {
+      "label": "Shares",
+      "name": "shares",
+      "widget": "json"
+    },
+    {
+      "label": "Equal",
+      "name": "equal",
+      "widget": "json"
+    },
+    {
+      "label": "Places",
+      "name": "places",
+      "widget": "number"
+    },
+    {
+      "label": "Note",
+      "name": "note",
+      "widget": "text"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "create",
+        "change",
+        "lock",
+        "discard",
+        "get",
+        "list",
+        "position",
+        "split"
+      ],
+      "widget": "select"
+    }
+  ],
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
+    }
+  ]
+}

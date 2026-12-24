@@ -14,13 +14,13 @@ class FinanceOpsContainer(DomainContainer):
     version = "1.0.0"
     description = (
         "Finance transformation foundation: canonical model, source normalization, "
-        "data quality, reconciliation, Chart of Accounts governance, and SaaS metrics."
+        "data quality, reconciliation, checks of the Chart of Accounts, and SaaS metrics."
     )
     layer = 3
     tags = ["domain", "container", "finance_ops", "fp&a", "epm"]
     requires = [
         "finance_canonical_model", "finance_import", "finance_data_quality",
-        "finance_reconciliation", "finance_coa_governance", "finance_saas_metrics",
+        "finance_reconciliation", "code_tree_check", "finance_saas_metrics",
     ]
     default_config = {"decision_policy": "advisory_only_human_approval_required"}
     ui_schema = {
@@ -39,7 +39,7 @@ class FinanceOpsContainer(DomainContainer):
             "import_rows": self._import_rows,
             "data_quality": self._data_quality,
             "reconcile": self._reconcile,
-            "coa_governance": self._coa_governance,
+            "code_tree": self._code_tree,
             "saas_metrics": self._saas_metrics,
             "health": self._health,
         }
@@ -65,8 +65,9 @@ class FinanceOpsContainer(DomainContainer):
     async def _reconcile(self, input_data: Any, params: Dict) -> Dict[str, Any]:
         return await self._invoke("finance_reconciliation", input_data, params)
 
-    async def _coa_governance(self, input_data: Any, params: Dict) -> Dict[str, Any]:
-        return await self._invoke("finance_coa_governance", input_data, params)
+    async def _code_tree(self, input_data: Any, params: Dict) -> Dict[str, Any]:
+        """``action`` is this container's word here; which check is wanted is said as ``operation``."""
+        return await self._invoke("code_tree_check", input_data, {k: v for k, v in params.items() if k != "action"})
 
     async def _saas_metrics(self, input_data: Any, params: Dict) -> Dict[str, Any]:
         return await self._invoke("finance_saas_metrics", input_data, params)

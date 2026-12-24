@@ -37,7 +37,7 @@
     "finance_import",
     "finance_data_quality",
     "finance_reconciliation",
-    "finance_coa_governance",
+    "code_tree_check",
     "finance_saas_metrics"
   ],
   "prompts": [
@@ -56,6 +56,7 @@
     "app/core/metric_utils.py",
     "app/core/typed_block.py",
     "app/core/one_call.py",
+    "app/core/asked.py",
     "app/core/universal_base.py",
     "app/containers/base.py",
     "app/core/sandbox.py"
@@ -90,8 +91,8 @@
       "dest": "app/blocks/finance_reconciliation.py"
     },
     {
-      "src": "app/blocks/finance_coa_governance.py",
-      "dest": "app/blocks/finance_coa_governance.py"
+      "src": "app/blocks/code_tree_check.py",
+      "dest": "app/blocks/code_tree_check.py"
     },
     {
       "src": "app/blocks/finance_saas_metrics.py",
@@ -142,6 +143,10 @@
       "dest": "app/core/one_call.py"
     },
     {
+      "src": "app/core/asked.py",
+      "dest": "app/core/asked.py"
+    },
+    {
       "src": "app/containers/base.py",
       "dest": "app/containers/base.py"
     },
@@ -170,8 +175,8 @@
       "dest": "block_registry/finance_reconciliation/block.json"
     },
     {
-      "src": "block_registry/finance_coa_governance/block.json",
-      "dest": "block_registry/finance_coa_governance/block.json"
+      "src": "block_registry/code_tree_check/block.json",
+      "dest": "block_registry/code_tree_check/block.json"
     },
     {
       "src": "block_registry/finance_saas_metrics/block.json",
