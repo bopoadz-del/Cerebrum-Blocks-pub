@@ -32,7 +32,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Shared read-only reference corpus under the reserved 'ref:' project prefix. Admission is refused unless a document carries source_class, publisher, url, sha256, event, edition_year and licence; a tenant_only licence can NEVER enter (the SGSA Green Guide is licensed personally, three downloads); mirror hosts are refused by domain because a mirror is not a citation. Retrieval plans through rag_tenant_isolation STEP 0 rather than restating it, so a reference corpus is structurally out of the always-on merge and reachable only as a disclosed fallback. A named-asset query is answered from tenant chunks only, and a caller that does not say is treated as if it is.",
+  "description": "Rules for a shared read-only reference corpus under the reserved 'ref:' project prefix: it judges, plans and labels, and holds no document itself. Admission is refused unless a document carries source_class, publisher, url, sha256, event, edition_year and licence; a tenant_only licence can NEVER enter (the SGSA Green Guide is licensed personally, three downloads); mirror hosts are refused by domain because a mirror is not a citation. Retrieval plans through rag_tenant_isolation STEP 0 rather than restating it, so a reference corpus is structurally out of the always-on merge and reachable only as a disclosed fallback. A named-asset query is answered from tenant chunks only, and a caller that does not say is treated as if it is. The tenant (project_id) and its further projects (gk_projects) said beside the input are the product's: a request that names others is refused.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "5f684e75d9e62c17c1afff3c0c78830e2e848fa362433dcafcab1f76b9130eba",
@@ -78,6 +78,12 @@
     {
       "description": "retrieved chunks to label by corpus",
       "name": "chunks",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "further projects the tenant may read; where the product names project_id beside the input, only the product may name these",
+      "name": "gk_projects",
       "required": false,
       "type": "json"
     }

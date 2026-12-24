@@ -32,10 +32,11 @@ def test_verify_refuses_without_purchase_record():
 
 
 def test_verify_refuses_when_billing_not_wired():
+    """Nothing wired: the block finds the Store's billing block itself, and an empty ledger shows no purchase."""
     review = ReviewBlock()
     out = _run(review, "verify_purchase", user_id="u1", block_id="pdf")
     assert out["verified"] is False
-    assert "not wired" in out["error"]
+    assert "no purchase record" in out["error"]
 
 
 def test_verify_succeeds_after_purchase_recorded():

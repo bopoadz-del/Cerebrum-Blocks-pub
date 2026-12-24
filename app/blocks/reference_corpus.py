@@ -40,6 +40,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlparse
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 
 #: Reserved project-id prefix. A reference corpus lives under it and a tenant project
@@ -200,7 +201,7 @@ def plan(payload: Dict[str, Any]) -> Dict[str, Any]:
     reference_permitted = bool(requested) and not named_asset
     return _envelope("ok", {
         "project_id": project_id,
-        "tenant_projects": [project_id] + list(isolation["result"]["gk_projects"]),
+        "tenant_projects": [project_id] + [p for p in isolation["result"]["gk_projects"] if not is_reference_project(p)],
         "reference_projects": requested,
         "reference_permitted": reference_permitted,
         "reference_is_fallback_only": True,
@@ -237,7 +238,7 @@ class ReferenceCorpusBlock(UniversalBlock):
     name = "reference_corpus"
     version = "1.0.0"
     description = (
-        "Shared read-only reference corpus under the reserved 'ref:' project prefix. "
+        "Rules for a shared read-only reference corpus under the reserved 'ref:' project prefix: it judges, plans and labels, and holds no document itself. "
         "Admission is refused unless a document carries source_class, publisher, url, "
         "sha256, event, edition_year and licence; a tenant_only licence can NEVER "
         "enter (the SGSA Green Guide is licensed personally, three downloads); mirror "
@@ -245,7 +246,9 @@ class ReferenceCorpusBlock(UniversalBlock):
         "plans through rag_tenant_isolation STEP 0 rather than restating it, so a "
         "reference corpus is structurally out of the always-on merge and reachable "
         "only as a disclosed fallback. A named-asset query is answered from tenant "
-        "chunks only, and a caller that does not say is treated as if it is."
+        "chunks only, and a caller that does not say is treated as if it is. The tenant "
+        "(project_id) and its further projects (gk_projects) said beside the input are "
+        "the product's: a request that names others is refused."
     )
     layer = 3
     tags = ["rag", "reference-corpus", "retrieval", "provenance", "licensing"]
@@ -264,18 +267,19 @@ class ReferenceCorpusBlock(UniversalBlock):
     }
 
     async def execute(self, input_data, params=None) -> Dict[str, Any]:
-        """Delegate to ``process``, as the sibling RAG blocks do.
-
-        Defined rather than inherited on purpose. The inherited ``execute`` wraps
-        whatever ``process`` returns in a second envelope, so the registry adapter
-        received an envelope whose ``result`` was another envelope — and a
-        certification that guts ``process`` would then be measuring a wrapper that
-        does not care what ``process`` said.
-        """
-        return await self.process(input_data, params)
+        """This block's own envelope, not wrapped in a second one, with the shared base around the call."""
+        answer = (await super().execute(input_data, params))["result"]
+        if isinstance(answer, dict) and "block_id" in answer:
+            return answer
+        why = answer if isinstance(answer, dict) else {}
+        return _envelope("error", error=str(why.get("error") or "the call failed"), detail={"kind": why.get("error_kind")})
 
     async def process(self, input_data, params=None) -> Dict[str, Any]:
-        payload = input_data if isinstance(input_data, dict) else {}
+        beside = params or {}
+        payload = one_call(input_data, beside)
+        # Whose documents may be read is the product's to say: where it names the tenant, a request adds no other project.
+        if beside.get("project_id") is not None and payload.get("gk_projects") and beside.get("gk_projects") is None:
+            return _envelope("refused", error="gk_projects is said only in the input; the product named the tenant, and a request does not add projects to it")
         action = str(payload.get("action") or "plan").strip().lower()
 
         if action == "plan":
@@ -291,8 +295,8 @@ class ReferenceCorpusBlock(UniversalBlock):
                 return _envelope("refused", result=verdict,
                                  error="; ".join(verdict["reasons"]))
             return _envelope("ok", verdict,
-                             detail=f"admitted to {project_id} as "
-                                    f"{document.get('source_class')}")
+                             detail=f"may enter {project_id} as "
+                                    f"{document.get('source_class')}; this block judges and stores nothing")
 
         if action == "label":
             chunks = payload.get("chunks")

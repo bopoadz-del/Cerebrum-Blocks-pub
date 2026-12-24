@@ -32,6 +32,7 @@ import os
 import shutil
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Iterable, Sequence
 
 logger = logging.getLogger(__name__)
@@ -91,6 +92,11 @@ def speckle_available() -> tuple[bool, str | None]:
 
 
 def _proposal_to_entry(p: Any) -> ChangeSetEntry:
+    if isinstance(p, dict):  # a proposal as it comes through a request
+        absent = [name for name in ("clash_id", "element", "move_vector_mm") if p.get(name) is None]
+        if absent:
+            raise ValueError(f"a proposal lacks {', '.join(absent)}: it would tell an engineer to move nothing in particular")
+        p = SimpleNamespace(**p)
     return ChangeSetEntry(
         clash_id=getattr(p, "clash_id", "unknown"),
         element_global_id=getattr(p, "element", "unknown"),
@@ -123,8 +129,14 @@ def write_change_set(proposals: Iterable[Any], out_path: str | Path) -> Path:
     }
     p = Path(out_path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    _write_new(p, json.dumps(payload, indent=2))
     return p
+
+
+def _write_new(path: Path, text: str) -> None:
+    """Never over a file that is there."""
+    with open(path, "x", encoding="utf-8") as fh:
+        fh.write(text)
 
 
 def apply_to_clone(
@@ -142,22 +154,25 @@ def apply_to_clone(
 
     original = Path(original_ifc)
     out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-
+    proposals = list(proposals)
     sha_before = model_sha256(original)
+    clone_path = out / f"{original.stem}__clone{original.suffix}"
+    there = [p.name for p in (out / "change_set.json", clone_path, clone_path.with_suffix(".proposals.json")) if p.exists()]
+    if there:
+        raise FileExistsError(f"{', '.join(there)} exist already in the folder; nothing is written over: name an empty one")
+    out.mkdir(parents=True, exist_ok=True)
 
     change_set = write_change_set(proposals, out / "change_set.json")
 
     available, reason = speckle_available()
-    clone_path: Path | None = None
     stream: str | None = None
     blocked: str | None = None
 
     if available:
         stream = f"{stream_prefix}/{sha_before[:12]}"
-        # Committing object patches needs a live server; the branch-per-zone
-        # layout is created by the caller that owns the connection.
-        logger.info("speckle path selected, stream %s", stream)
+        # This block opens no connection: the caller that owns one commits.
+        blocked = "nothing was sent to Speckle: this block only names the stream, the caller that owns the connection commits to it"
+        logger.info("%s (stream %s)", blocked, stream)
     else:
         blocked = (
             f"BLOCKED(model_clone.speckle, {reason}, "
@@ -168,7 +183,6 @@ def apply_to_clone(
     # The IFC copy is written in BOTH cases: it is the artefact an engineer can
     # open without a Speckle account, and it is what proves the original was
     # never the thing being modified.
-    clone_path = out / f"{original.stem}__clone{original.suffix}"
     shutil.copyfile(original, clone_path)
     _annotate_clone(clone_path, proposals)
 
@@ -181,10 +195,10 @@ def apply_to_clone(
         )
 
     return CloneResult(
-        backend=BACKEND_SPECKLE if available else BACKEND_IFC_COPY,
+        backend=BACKEND_IFC_COPY,
         change_set_path=str(change_set),
         clone_path=str(clone_path),
-        entries=len(list(proposals)),
+        entries=len(proposals),
         original_sha_before=sha_before,
         original_sha_after=sha_after,
         speckle_stream=stream,
@@ -202,7 +216,8 @@ def _annotate_clone(clone_path: Path, proposals: Sequence[Any]) -> None:
     the authoring tool where the relationships are maintained for them.
     """
     sidecar = clone_path.with_suffix(".proposals.json")
-    sidecar.write_text(
+    _write_new(
+        sidecar,
         json.dumps(
             {
                 "clone": clone_path.name,
@@ -215,9 +230,9 @@ def _annotate_clone(clone_path: Path, proposals: Sequence[Any]) -> None:
             },
             indent=2,
         ),
-        encoding="utf-8",
     )
 
+from app.core.one_call import one_call
 from app.core.universal_base import UniversalBlock
 
 
@@ -238,12 +253,28 @@ def _envelope(status, result=None, error=None, detail=None):
     }
 
 
+def _within_the_folder(name: str, path: Any) -> str:
+    """A path that came with the request, held inside the folder the product names."""
+    root = os.getenv("MODEL_CLONE_ROOT") or os.getenv("DATA_DIR")
+    if not root:
+        raise PermissionError(f"{name} is said only in the input, and the product names no folder for it: say it beside the input or set MODEL_CLONE_ROOT")
+    base = Path(root).resolve()
+    full = (base / str(path)).resolve()
+    if not full.is_relative_to(base):
+        raise PermissionError(f"{name} lies outside the folder the product names")
+    return str(full)
+
+
 class ModelCloneBlock(UniversalBlock):
-    """Applies approved moves to a copy of the IFC model (never the original) via ifc_copy, with optional Speckle streaming."""
+    """A copy of the model and the proposed moves beside it."""
 
     name = "model_clone"
     version = "1.0.0"
-    description = "Applies approved moves to a copy of the IFC model (never the original) via ifc_copy, with optional Speckle streaming."
+    description = (
+        "Copies an IFC model (never touching the original) into a folder and writes the proposed moves beside the copy: change_set.json and a "
+        ".proposals.json. The moves are not carried out in the copy; the engineer does that. Nothing is sent to Speckle and nothing is written over. "
+        "Paths said beside the input are the product's; one said only in the input must lie under the folder MODEL_CLONE_ROOT or DATA_DIR names."
+    )
     layer = 3
     tags = ['mep', 'construction', 'coordination', 'ifc']
     requires = []
@@ -272,8 +303,8 @@ class ModelCloneBlock(UniversalBlock):
 
     async def process(self, input_data, params=None):
         """Dispatch to the module function for the requested action."""
-        params = params or {}
-        payload = input_data if isinstance(input_data, dict) else {}
+        beside = params or {}
+        payload = one_call(input_data, beside)
         action = str(payload.get("action", "apply")).lower()
         spec = self._ACTIONS.get(action)
         if spec is None:
@@ -286,7 +317,14 @@ class ModelCloneBlock(UniversalBlock):
         fn = globals()[fn_name]
         try:
             kwargs = {k: payload[k] for k in arg_names if k in payload}
+            for name in ("original_ifc", "out_dir", "out_path"):
+                if name in kwargs and beside.get(name) is None:
+                    kwargs[name] = _within_the_folder(name, kwargs[name])
             result = fn(**kwargs)
+            if isinstance(result, CloneResult):
+                result = result.as_dict()
+            elif isinstance(result, Path):
+                result = str(result)
         except TypeError as exc:
             return _envelope(
                 "error",
@@ -300,5 +338,9 @@ class ModelCloneBlock(UniversalBlock):
         return _envelope("ok", result)
 
     async def execute(self, input_data, params=None):
-        """Return the standardized ok/error envelope unchanged."""
-        return await self.process(input_data, params)
+        """This block's own envelope, with the shared base around the call."""
+        answer = (await super().execute(input_data, params))["result"]
+        if isinstance(answer, dict) and "block_id" in answer:
+            return answer
+        why = answer if isinstance(answer, dict) else {}
+        return _envelope("error", error=str(why.get("error") or "the call failed"), detail={"kind": why.get("error_kind")})

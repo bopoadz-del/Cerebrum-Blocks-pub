@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Applies approved moves to a copy of the IFC model (never the original) via ifc_copy, with optional Speckle streaming.",
+  "description": "Copies an IFC model (never touching the original) into a folder and writes the proposed moves beside the copy: change_set.json and a .proposals.json. The moves are not carried out in the copy; the engineer does that. Nothing is sent to Speckle and nothing is written over. Paths said beside the input are the product's; one said only in the input must lie under the folder MODEL_CLONE_ROOT or DATA_DIR names.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3d477595e0dd2f8284ab7cbab0c2c601fca8a254e3ac3ba8fc96b1861126bd2b",
@@ -28,6 +28,43 @@
         "write_change_set",
         "backend"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "the fields below; they may also stand beside it",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "apply: path of the model, read only",
+      "name": "original_ifc",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "the moves: each with clash_id, element, move_vector_mm, and rule_ids, clause_text, status, note where known",
+      "name": "proposals",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "apply: folder for the copy; must not hold one already",
+      "name": "out_dir",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "write_change_set: the file to make",
+      "name": "out_path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "mep",
+      "description": "apply: first part of the stream's name",
+      "name": "stream_prefix",
       "required": false,
       "type": "string"
     }

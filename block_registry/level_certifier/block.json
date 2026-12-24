@@ -27,7 +27,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real (clone of <private-repo> level/certify/gates.py + level/grader/independence.py + level/battery/canary.py + level/core/taxonomy.py): fraction-exact certification gates with CERTIFIED/PROVISIONAL/NOT_CERTIFIED/VOID tiers and recorded waivers (never floats, never rounded), a grader-independence check that REFUSES a run where grader identity == target fingerprint, content-stable canary minting/detection (a canary hit voids the run), and the 11-class failure taxonomy. Scorer implementations and the harness runner are not ported; the gate action takes explicit counts.",
+  "description": "real (clone of <private-repo> level/certify/gates.py + level/grader/independence.py + level/battery/canary.py + level/core/taxonomy.py): fraction-exact certification gates with CERTIFIED/PROVISIONAL/NOT_CERTIFIED/VOID tiers and recorded waivers (never floats, never rounded), a grader-independence check that REFUSES a run where grader identity == target fingerprint, content-stable canary minting/detection (a canary hit voids the run), and the 11-class failure taxonomy. Scorer implementations and the harness runner are not ported; the gate action takes explicit counts, each of them given. A threshold said beside the input is the product's and a request cannot lower it; the answer shows every threshold and names those nobody gave.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "73d7bfd13e977fe95ccf10e64e0e12f075d5589ec1ade3010f5c70c99c725dd0",
@@ -47,6 +47,90 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "gate: questions passed",
+      "name": "counted_pass",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "gate: questions counted",
+      "name": "counted_total",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "gate: refusal traps passed",
+      "name": "trap_pass",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "gate: refusal traps asked",
+      "name": "trap_total",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "gate: severity 1 failures",
+      "name": "sev1_count",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "gate: questions nobody could score",
+      "name": "unscored",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "gate: the target has seen the questions",
+      "name": "contaminated",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "gate: the thresholds core_pass_rate (\"19/20\" where none is given), trap_pass_rate (1), max_sev1 (0), max_unscored (0) and waived; each may also stand by its own name",
+      "name": "config",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "independence: {kind, identity}",
+      "name": "grader",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "independence: {provider, model, version}",
+      "name": "target",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "mint_canary",
+      "name": "battery_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "mint_canary",
+      "name": "token",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "scan_canary: the text to look through",
+      "name": "text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "scan_canary: the canaries to look for",
+      "name": "canaries",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
