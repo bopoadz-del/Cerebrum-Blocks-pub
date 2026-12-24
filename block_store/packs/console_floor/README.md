@@ -1,4 +1,4 @@
-# Console Floor pack — v1.0.0
+# Console Floor pack — v1.1.0
 
 The default console + boot floor for factory-emitted products.
 
@@ -8,6 +8,16 @@ The default console + boot floor for factory-emitted products.
   `GET /v1/capabilities` (no hardcoded capability names), drives the first
   two discovered capabilities, and shows the **authority label** every
   answer carries (`grounding.verdict` / `authority.verdict`).
+- **In the reader's language** — English and Arabic. The choice sets the
+  page's language and its direction (right to left for Arabic) and is
+  remembered in the browser; without a choice the browser's language is
+  taken, and one that is not here falls back to the default. Languages stand
+  in one place in `console/index.html` (the `texts` part): each has its own
+  name, its direction and every text, so a product adds one without code. A
+  text that is missing is shown in the default language, and
+  `tests/packs/test_console_languages.py` fails when one is.
+- **A figure that was not sent is a dash**, never a number put in its place;
+  a zero that was sent stays a zero.
 - **Boot floor** — `alembic upgrade head` runs BEFORE uvicorn; a migration
   failure refuses boot. Storage lives on a mounted disk (`STORAGE_PATH`).
 - **Release gate** — the image build runs `scripts/release_gate.py`; a red
@@ -36,7 +46,7 @@ product overrides policy. Build-time (pip, apt) is the only network phase.
 
 A product may override **any** file in this pack — the pack is the starting
 point, and the Factory's gates judge the result. Version and pin: this pack
-is `console_floor@1.0.0`; a pilot records which pack version it shipped.
+is `console_floor@1.1.0`; a pilot records which pack version it shipped.
 
 ## Store catalog registration
 

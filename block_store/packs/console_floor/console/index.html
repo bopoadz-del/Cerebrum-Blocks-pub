@@ -1,46 +1,195 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Product Console — Cerebrum Floor</title>
+<title>Product Console</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 2rem; background: #f6f7f9; color: #1a1d23; }
   h1 { font-size: 1.3rem; }
-  .token-row { display: flex; gap: .5rem; margin: 1rem 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .token-row { display: flex; gap: .5rem; margin-block: 1rem; }
   input[type=password] { flex: 1; padding: .5rem; }
-  button { padding: .5rem .9rem; cursor: pointer; }
-  .cap-list { margin: 1rem 0; }
-  .cap { display: inline-block; margin: .3rem .4rem .3rem 0; padding: .5rem .8rem; border: 1px solid #b9c0cc; border-radius: 4px; background: #fff; }
-  .authority { display: inline-block; margin-left: .6rem; padding: .1rem .5rem; border-radius: 3px; font-size: .8rem; font-weight: 600; }
+  button, select { padding: .5rem .9rem; cursor: pointer; }
+  .cap-list { margin-block: 1rem; }
+  .cap { display: inline-block; margin-block: .3rem; margin-inline-end: .4rem; padding: .5rem .8rem; border: 1px solid #b9c0cc; border-radius: 4px; background: #fff; }
+  .authority { display: inline-block; padding: .1rem .5rem; border-radius: 3px; font-size: .8rem; font-weight: 600; }
   .a-grounded { background: #d9f2dd; color: #116329; }
   .a-flag-as-estimate { background: #fff2cc; color: #7a5b00; }
   .a-blocked { background: #fde2e2; color: #8f1d1d; }
   .a-unlabelled { background: #e8eaee; color: #4a5060; }
-  pre { background: #fff; border: 1px solid #d5dae2; padding: 1rem; white-space: pre-wrap; }
+  .figures { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-block: .8rem; }
+  .figures dt { font-size: .8rem; color: #4a5060; }
+  .figures dd { margin: 0; font-size: 1.1rem; font-weight: 600; }
+  pre { background: #fff; border: 1px solid #d5dae2; padding: 1rem; white-space: pre-wrap; text-align: start; }
 </style>
 </head>
 <body>
-<h1>Product Console</h1>
-<p>Drives capabilities discovered live from <code>GET /v1/capabilities</code> — no hardcoded capability names.</p>
+<div class="top">
+  <h1 data-text="title"></h1>
+  <label><span data-text="language"></span> <select id="language"></select></label>
+</div>
+<p><span data-text="intro"></span> <code dir="ltr">GET /v1/capabilities</code></p>
 
 <div class="token-row">
-  <input type="password" id="token" placeholder="Paste operator token (never embedded)" autocomplete="off">
+  <input type="password" id="token" data-placeholder="token" autocomplete="off">
 </div>
 
-<div id="caps" class="cap-list">Loading capabilities…</div>
-<pre id="out">Responses appear here. Every answer shows its authority label.</pre>
+<div id="caps" class="cap-list"></div>
+<div id="out"></div>
+
+<!-- The languages of this console. A product adds one by adding it here: its own name, its direction and every text. -->
+<script type="application/json" id="texts">
+{
+  "default": "en",
+  "languages": {
+    "en": {
+      "name": "English",
+      "direction": "ltr",
+      "texts": {
+        "title": "Product Console",
+        "language": "Language",
+        "intro": "Runs what this product can do, found live from",
+        "token": "Paste operator token (never embedded)",
+        "loading": "Loading capabilities…",
+        "not_loaded": "The capabilities could not be loaded: {error}",
+        "too_few": "Fewer than two capabilities discovered.",
+        "more": "{count} more discovered",
+        "kind.pack": "pack",
+        "kind.block": "block",
+        "hint": "Answers appear here. Each one shows its authority label.",
+        "running": "Running {name} …",
+        "failed": "The request failed: {error}",
+        "figure.value": "Value",
+        "figure.confidence": "Confidence",
+        "figure.time": "Time (ms)",
+        "verdict.grounded": "grounded",
+        "verdict.flag-as-estimate": "estimate",
+        "verdict.blocked": "blocked",
+        "verdict.unlabelled": "no label"
+      }
+    },
+    "ar": {
+      "name": "العربية",
+      "direction": "rtl",
+      "texts": {
+        "title": "لوحة تشغيل المنتج",
+        "language": "اللغة",
+        "intro": "تُشغّل ما يستطيع هذا المنتج فعله، كما يرد مباشرةً من",
+        "token": "ألصق رمز المشغّل (لا يُحفظ في الصفحة)",
+        "loading": "جارٍ تحميل القدرات…",
+        "not_loaded": "تعذّر تحميل القدرات: {error}",
+        "too_few": "عدد القدرات المتاحة أقل من اثنتين.",
+        "more": "قدرات أخرى متاحة: {count}",
+        "kind.pack": "حزمة",
+        "kind.block": "وحدة",
+        "hint": "تظهر الإجابات هنا، ومع كل إجابة درجة موثوقيتها.",
+        "running": "جارٍ تشغيل {name} …",
+        "failed": "فشل الطلب: {error}",
+        "figure.value": "القيمة",
+        "figure.confidence": "درجة الثقة",
+        "figure.time": "الزمن (مللي ثانية)",
+        "verdict.grounded": "مُسند إلى مصدر",
+        "verdict.flag-as-estimate": "تقدير",
+        "verdict.blocked": "محجوب",
+        "verdict.unlabelled": "بلا تصنيف"
+      }
+    }
+  }
+}
+</script>
 
 <script>
-// ONE UI: capability discovery + drive, authority label display, token paste.
+// ONE UI: capability discovery + drive, authority label display, token paste, in the reader's language.
+const byId = (id) => document.getElementById(id);
+
+// -- language --------------------------------------------------------------
+const TEXTS = JSON.parse(byId("texts").textContent);
+const KEPT_AS = "console.language";
+const known = (lang) => Object.prototype.hasOwnProperty.call(TEXTS.languages, lang);
+
+// The reader's own choice, else the browser's first language that is here, else the default.
+function firstLanguage() {
+  let chosen = null;
+  try { chosen = localStorage.getItem(KEPT_AS); } catch (e) { /* storage is off: the choice lasts as long as the page */ }
+  const wanted = [chosen, ...(navigator.languages || [])].filter(Boolean).map((l) => String(l).toLowerCase().split("-")[0]);
+  return wanted.find(known) || TEXTS.default;
+}
+
+let language = firstLanguage();
+
+// A text a language lacks is shown in the default's words.
+function t(key, fields) {
+  const said = TEXTS.languages[language].texts[key] ?? TEXTS.languages[TEXTS.default].texts[key] ?? key;
+  return said.replace(/\{(\w+)\}/g, (whole, name) => (fields && name in fields ? String(fields[name]) : whole));
+}
+
+function setLanguage(next, keep) {
+  language = known(next) ? next : TEXTS.default;
+  if (keep) { try { localStorage.setItem(KEPT_AS, language); } catch (e) { /* as above */ } }
+  document.documentElement.lang = language;
+  document.documentElement.dir = TEXTS.languages[language].direction;
+  document.title = t("title");
+  document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = t(el.dataset.text); });
+  document.querySelectorAll("[data-placeholder]").forEach((el) => { el.placeholder = t(el.dataset.placeholder); });
+  byId("language").value = language;
+  showCapabilities();
+  showAnswer();
+}
+
+// -- figures ---------------------------------------------------------------
+// A figure that was not sent is a dash. Zero is a figure and stays zero.
+function figure(value) {
+  if (value === null || value === undefined || typeof value === "object") return "—";
+  const said = String(value).trim();
+  return said === "" || said === "NaN" ? "—" : said;
+}
+
+function element(tag, text, more) {
+  const el = document.createElement(tag);
+  if (text !== null) el.textContent = text;
+  return Object.assign(el, more || {});
+}
+
+// -- capabilities ----------------------------------------------------------
 const AUTH = {
   headers: () => {
-    const t = document.getElementById("token").value.trim();
-    return t ? { "Authorization": "Bearer " + t, "Content-Type": "application/json" }
-             : { "Content-Type": "application/json" };
+    const token = byId("token").value.trim();
+    return token ? { "Authorization": "Bearer " + token, "Content-Type": "application/json" }
+                 : { "Content-Type": "application/json" };
   },
 };
 
+let capabilities = { state: "loading" };
+let answer = { state: "hint" };
+
+function showCapabilities() {
+  const el = byId("caps");
+  if (capabilities.state === "loading") { el.textContent = t("loading"); return; }
+  if (capabilities.state === "failed") { el.textContent = t("not_loaded", { error: capabilities.error }); return; }
+  const list = capabilities.list;
+  if (list.length < 2) { el.textContent = t("too_few"); return; }
+  // The console drives the first TWO discovered capabilities, whatever they are.
+  const driven = list.slice(0, 2);
+  el.replaceChildren(...driven.map((c) => {
+    const kind = t("kind." + c.kind);
+    return element("button", c.name + " (" + (kind === "kind." + c.kind ? c.kind : kind) + ")", { className: "cap", onclick: () => drive(c) });
+  }), element("span", t("more", { count: list.length - driven.length })));
+}
+
+async function refresh() {
+  try {
+    const r = await fetch("/v1/capabilities");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    capabilities = { state: "here", list: data.capabilities || [] };
+  } catch (e) {
+    capabilities = { state: "failed", error: e };
+  }
+  showCapabilities();
+}
+
+// -- answers ---------------------------------------------------------------
 function authorityLabel(resp) {
   const g = resp && resp.grounding;
   if (g && g.verdict) return g.verdict;
@@ -50,33 +199,32 @@ function authorityLabel(resp) {
   return "unlabelled";
 }
 
-function badge(v) {
-  const cls = v.startsWith("tier:") ? "a-unlabelled" : ("a-" + v);
-  return '<span class="authority ' + cls + '">' + v + "</span>";
+function badge(verdict) {
+  const key = "verdict." + verdict;
+  const said = t(key);
+  return element("span", said === key ? verdict : said, { className: "authority " + (verdict.startsWith("tier:") ? "a-unlabelled" : "a-" + verdict) });
 }
 
-async function refresh() {
-  const r = await fetch("/v1/capabilities");
-  const data = await r.json();
-  const list = data.capabilities || [];
-  const el = document.getElementById("caps");
-  el.innerHTML = "";
-  if (list.length < 2) { el.textContent = "Fewer than two capabilities discovered."; return; }
-  // The console drives the first TWO discovered capabilities, whatever they are.
-  const driven = list.slice(0, 2);
-  driven.forEach((c, i) => {
-    const b = document.createElement("button");
-    b.className = "cap";
-    b.textContent = (i === 0 ? "▶ " : "▶ ") + c.name + " (" + c.kind + ")";
-    b.onclick = () => drive(c);
-    el.appendChild(b);
-  });
-  el.appendChild(document.createTextNode(" — " + (list.length - driven.length) + " more discovered"));
+function showAnswer() {
+  const out = byId("out");
+  if (answer.state === "hint") { out.textContent = t("hint"); return; }
+  if (answer.state === "running") { out.textContent = t("running", { name: answer.name }); return; }
+  if (answer.state === "failed") { out.textContent = t("failed", { error: answer.error }); return; }
+  const resp = answer.resp;
+  const sent = resp && typeof resp === "object" ? resp : {};
+  const inner = sent.result && typeof sent.result === "object" ? sent.result : {};
+  const figures = element("dl", null, { className: "figures" });
+  for (const [key, value] of [["figure.value", sent.value ?? inner.value], ["figure.confidence", sent.confidence], ["figure.time", sent.processing_time_ms]]) {
+    const one = element("div", null);
+    one.append(element("dt", t(key)), element("dd", figure(value), { dir: "auto" }));
+    figures.append(one);
+  }
+  out.replaceChildren(badge(String(authorityLabel(resp))), figures, element("pre", JSON.stringify(resp, null, 2), { dir: "ltr" }));
 }
 
 async function drive(cap) {
-  const out = document.getElementById("out");
-  out.textContent = "Driving " + cap.name + " …";
+  answer = { state: "running", name: cap.name };
+  showAnswer();
   try {
     let r;
     if (cap.kind === "pack") {
@@ -92,13 +240,16 @@ async function drive(cap) {
         body: JSON.stringify({ block: cap.id, input: {} }),
       });
     }
-    const resp = await r.json();
-    out.innerHTML = badge(authorityLabel(resp)) + "\n" + JSON.stringify(resp, null, 2);
+    answer = { state: "here", resp: await r.json() };
   } catch (e) {
-    out.textContent = "Request failed: " + e;
+    answer = { state: "failed", error: e };
   }
+  showAnswer();
 }
 
+Object.entries(TEXTS.languages).forEach(([lang, one]) => byId("language").append(element("option", one.name, { value: lang, lang: lang })));
+byId("language").onchange = () => setLanguage(byId("language").value, true);
+setLanguage(language, false);
 refresh();
 </script>
 </body>
