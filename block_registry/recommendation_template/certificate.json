@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "b58e9f784bdd527f33aa5c5e2deddfb8343ae17e6b4fdba6af59b3721fb9dfc4",
+  "files": [
+    "app/blocks/recommendation_template.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/recommendation_template/block.py",
+    "block_registry/recommendation_template/kadvise/__init__.py",
+    "block_registry/recommendation_template/kadvise/advise.py",
+    "block_registry/recommendation_template/kadvise/onecall.py",
+    "block_registry/recommendation_template/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T10:34:07Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "recommendation_template",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The built-in limits are the block's own. A product sets others in a rules file, and a rules file that cannot be used is told in the answer.",
+    "A heading under a wholly different word, such as 'risk' for risk_level, is not read; it is named as not used."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [],
+    "passed": 83,
+    "ran": 83
+  },
+  "verdict": "pass_with_limits"
+}

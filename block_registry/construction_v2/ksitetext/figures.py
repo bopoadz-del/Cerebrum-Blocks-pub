@@ -105,10 +105,11 @@ class _Sentence:
         after = _COIN_AFTER.match(self.text, end)
         return after if after and self.held.free(end, after.end("c")) else None
 
-    def stands_alone(self, written: str, stroke: int, end: int) -> bool:
-        """Whether the figure behind a stroke is the second of a pair ("5,000 USD net/18,750 SAR net", "50 mm max/25 mm
+    def behind_a_stroke(self, written: str, stroke: int, end: int) -> str:
+        """"pair" where the figure behind a stroke is the second of a pair ("5,000 USD net/18,750 SAR net", "50 mm max/25 mm
         min"): it has a currency or unit of its own, and a measured figure stands up to three words before the stroke.
-        Without that one it stays part of a code ("Budget/2024 SAR", "Eng/552 days"), save a sum written with its commas."""
+        Without that one
+        it is "doubt": a figure or part of a code ("max./25 mm", "Budget/2024 SAR"), and it is told. "" where nothing measures it."""
         text = self.text
         factor, behind = times_behind(text, end)
         if factor == 1:
@@ -120,19 +121,19 @@ class _Sentence:
         m = None if coin else _UNIT_AFTER.match(text, behind)
         unit = unit_of(m.group("unit")) if m and not any(c in "\r\n\f" for c in m.group("tie")) else None
         if not coin and (not unit or unit[0] == "count"):
-            return False
+            return ""
         if coin and re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", written):
-            return True
+            return "pair"
         if not self.figures:
-            return False
+            return "doubt"
         between = text[self.figures[-1]["at"][1]:stroke]
         words = len(between.split())
         measured = [f for f in self.figures if (f["currency"] if coin else f["unit"]) and not re.search(r"[,;:.\r\n]\s", text[f["at"][1]:stroke])]
         if words > 3 or not measured or re.search(r"[,;:.\d]", between):
-            return False
+            return "doubt"
         # "1800 mm max/2000 mm min", and not "40 hours in Mar/2027 days"
         year = behind == end and re.fullmatch(r"(?:19|20)\d\d", written)
-        return not year or (words <= 1 and (bool(coin) or any(f["kind"] == unit[0] for f in measured)))
+        return "pair" if not year or (words <= 1 and (coin or any(f["kind"] == unit[0] for f in measured))) else "doubt"
 
     # ── one figure ───────────────────────────────────────────────────────────
 
@@ -142,12 +143,14 @@ class _Sentence:
         start, end = m.span()
         written, before = m.group(0), text[start - 1:start]
         last = self.figures[-1]["at"][1] if self.figures else -1
-        coin, sign, pm = self.coin_before(start), False, False
+        coin, sign, pm, stroke = self.coin_before(start), False, False, ""
         if coin and coin.group("per") and before.isalpha():
             coin = None  # the 3 of "USD per m3"
         # "USD 45-90M": the currency of the one end is the other's too
         shared = bool(self.figures and self.figures[-1]["currency"] and start - last <= 14 and _JOINING.fullmatch(text[last:start]))
-        if (before.isalpha() and before not in "\u00d8\u00f8\u03a6\u03c6" and not coin and not (before in "xX" and last == start - 1)) or before == "_" or (before == "/" and (last < 0 or bool(text[last:start - 1].strip())) and not self.stands_alone(written, start - 1, end)) \
+        if before == "/" and (last < 0 or text[last:start - 1].strip()):
+            stroke = self.behind_a_stroke(written, start - 1, end)
+        if (before.isalpha() and before not in "\u00d8\u00f8\u03a6\u03c6" and not coin and not (before in "xX" and last == start - 1)) or before == "_" or (before == "/" and not stroke and (last < 0 or bool(text[last:start - 1].strip()))) \
                 or (before == "." and text[start - 2:start - 1].isdigit()):
             return end  # "A101", "A/101": a code; the 50 of "40 mm/50 mm" is a figure
         if before and before in "-\u2212\u2013\u2014+":
@@ -157,7 +160,7 @@ class _Sentence:
             elif last == start - 1 or (last >= 0 and not text[last:start - 1].strip()):
                 pass  # the other end of a range
             elif behind == "/" and ((last >= 0 and not text[last:start - 2].strip() and (self.figures[-1]["unit"] or self.figures[-1]["currency"] or text[self.figures[-1]["at"][0]] == "+"))
-                                    or self.stands_alone(written, start - 2, end)):
+                                    or self.behind_a_stroke(written, start - 2, end) == "pair"):
                 sign = before != "+"  # "+5 mm/-3 mm", "+50 \u00b0C /-10 \u00b0C", "50 \u00b0C max/-10 \u00b0C min"
                 start -= 1
             elif behind.isalnum() or (behind and behind in "-_./)"):
@@ -242,6 +245,8 @@ class _Sentence:
                 value, reason = None, "larger than any quantity"
         elif ways:
             may = [w * factor for w in ways]
+        if value is not None and stroke == "doubt":
+            value, reason, may = None, "behind a stroke: a figure of its own, or part of a code", [value]
         if value is not None and sign:
             value = -value
         end = after.end("c") if after else end

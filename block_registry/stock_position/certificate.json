@@ -1,0 +1,46 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "f372040a8cc394e621e0c5b36aeeea2f0d2cf4e1a43201a4bd455b792ecdc71b",
+  "files": [
+    "app/blocks/stock_position.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/product_says.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/stock_position/block.py"
+  ],
+  "graded_at": "2026-12-24T10:34:03Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "stock_position",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A quantity written '1,200' is not read: the row is left out and named.",
+    "A row without a quantity on hand is left out whole, also when it holds two counts that could be compared; it is named.",
+    "Item codes are compared as written: 'a1' and 'A1', or 101 and 101.0, count as two items, so such a double listing is not named.",
+    "It reads rows handed to it, not a file; other headings must be named in columns.",
+    "A misspelled limit (cover_low_day) is not refused; the answer says that no cover_low_days was given.",
+    "An item with nothing on hand and no sales is not marked under no_sales.",
+    "It keeps nothing and does not say what to order."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [],
+    "passed": 30,
+    "ran": 30
+  },
+  "verdict": "pass_with_limits"
+}

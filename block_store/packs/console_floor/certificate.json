@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "e5ad94df4546fde332a40bf891868c61564fb04b56c7507e02951080ba42a1c2",
+  "files": [
+    "block_store/packs/console_floor/Dockerfile",
+    "block_store/packs/console_floor/README.md",
+    "block_store/packs/console_floor/console/index.html",
+    "block_store/packs/console_floor/manifest.json",
+    "block_store/packs/console_floor/scripts/entrypoint.sh",
+    "block_store/packs/console_floor/scripts/release_gate.py"
+  ],
+  "graded_at": "2026-12-24T10:34:09Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "console_floor",
+  "kind": "pack",
+  "level": "prototype",
+  "limits": [
+    "It drives only the first two capabilities it finds: the pack button always sends a fixed example (area of 5 by 4), a block gets an empty input. The user cannot enter his own.",
+    "A value sent as a record or a list, such as {amount, currency}, shows a dash in the figures; it stands only in the raw answer below.",
+    "Names of capabilities and error texts stay in the language they came in."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "The Docker image was not built, and entrypoint.sh (migrations before serving) was not run.",
+      "The Arabic wording was not checked by an Arabic reader.",
+      "Only Edge was used, no phone and no other browser."
+    ],
+    "passed": 17,
+    "ran": 17
+  },
+  "verdict": "pass_with_limits"
+}

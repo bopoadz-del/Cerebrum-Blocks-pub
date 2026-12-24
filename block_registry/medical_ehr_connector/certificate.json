@@ -1,0 +1,49 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "3e65dd4e262429fdf7e8341f956f2d23a3a225991370ef3b8368ebb8b67e6cd2",
+  "files": [
+    "app/blocks/core/base_connector.py",
+    "app/blocks/medical_ehr_connector.py",
+    "app/core/connector_events.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/medical_ehr_connector/block.py"
+  ],
+  "graded_at": "2026-12-24T10:34:09Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "medical_ehr_connector",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The product has to name the patient beside the input. Where it names none, or says None, a request may name any patient, and a call without a patient searches over all of them; the card says the last.",
+    "One page is read. The answer says that the server has more, and the caller has to ask for it.",
+    "A coded result (valueCodeableConcept) is not in the short record; it is named under only_in_payload and stands in the payload.",
+    "A record that names its patient by another address of the same server is refused.",
+    "The folder alone does not run: it needs the block's files under app/ as well, and the card does not say so."
+  ],
+  "needs_account": [
+    "A FHIR R4 server of an EHR, with a token or a client id and secret"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "A real EHR server: a FHIR server of my own answered in its place, one that keeps to the query and one that passes over it.",
+      "The sign-in with a client id and secret was not tried again."
+    ],
+    "passed": 93,
+    "ran": 93
+  },
+  "verdict": "pass_with_limits"
+}

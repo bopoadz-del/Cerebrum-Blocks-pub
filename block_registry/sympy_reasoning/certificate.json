@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "335108903606a866620ca83f03fe7956192f9aece7e6e204b0c05666b8937783",
+  "files": [
+    "app/blocks/sympy_reasoning.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/sympy_reasoning/bill_check/__init__.py",
+    "block_registry/sympy_reasoning/bill_check/onecall.py",
+    "block_registry/sympy_reasoning/block.py",
+    "block_registry/sympy_reasoning/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T10:34:07Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "sympy_reasoning",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The decimals follow the three-letter currency code. 'KD' in place of 'KWD' is given two decimals (0.505 comes back as 0.51); the answer states the rounding it used.",
+    "A currency that is no text, such as the number 5, is taken as an unknown currency with two decimals.",
+    "A cost impact smaller than its currency can show is given as 0, with a note and its direction."
+  ],
+  "needs_account": [],
+  "packages": [
+    "sympy==1.14.0"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [],
+    "passed": 67,
+    "ran": 67
+  },
+  "verdict": "pass_with_limits"
+}

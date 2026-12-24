@@ -240,12 +240,6 @@ def test_a_sum_in_two_currencies_with_a_stroke_keeps_both(block, text):
     ("Drawing A/101 no changes.", [], ["A/101"]),
     ("Supply 400 V 3 ph/50 Hz.", [(400, "V"), (3, None), (50, "Hz")], []),
     ("Width 1800 mm max/2000 mm min.", [(1800, "mm"), (2000, "mm")], []),
-    ("Budget/2024 SAR and Actual/2025 SAR are shown.", [], ["Budget/2024", "Actual/2025"]),
-    ("In Mar/2027 days lost were 6.", [(6, None)], ["Mar/2027"]),
-    ("Work of 40 hours in Mar/2027 days lost.", [(40, "hour")], ["Mar/2027"]),
-    ("Paid 500 SAR under Budget/2024 SAR account.", [(500, "SAR")], ["Budget/2024"]),
-    ("Letter Eng/552 days are counted from receipt.", [], ["Eng/552"]),
-    ("Clause GC/14 days are given.", [], ["GC/14"]),
 ])
 def test_a_figure_behind_a_stroke_is_read_by_its_own_unit_and_a_code_stays_a_code(block, text, figures, codes):
     import asyncio
@@ -255,3 +249,23 @@ def test_a_figure_behind_a_stroke_is_read_by_its_own_unit_and_a_code_stays_a_cod
     facts = asyncio.run(get_block(block)().process({"text": text}, {}))["facts"]
     assert [(f["value"], f["currency"] or f["unit"]) for f in facts if f["kind"] != "code"] == figures
     assert [f["raw"] for f in facts if f["kind"] == "code"] == codes
+
+
+@pytest.mark.parametrize("block", ["spec_analyzer", "construction_v2"])
+@pytest.mark.parametrize(("text", "sure", "told"), [
+    ("Clear cover 50 mm max./25 mm min.", [50], ["25"]),
+    ("Supply 400 V, 3 ph/50 Hz.", [400, 3], ["50"]),
+    ("Fee 900 USD (excl. VAT)/3375 SAR (excl. VAT).", [900], ["3375"]),
+    ("Budget/2024 SAR and Actual/2025 SAR are shown.", [], ["2024", "2025"]),
+    ("Work of 40 hours in Mar/2027 days lost.", [40], ["2027"]),
+    ("Letter Eng/552 days are counted from receipt.", [], ["552"]),
+])
+def test_a_measured_figure_behind_a_stroke_that_can_be_a_code_is_told_and_not_given(block, text, sure, told):
+    import asyncio
+
+    from app.blocks import get_block
+
+    r = asyncio.run(get_block(block)().process({"text": text}, {}))
+    assert [f["value"] for f in r["facts"] if f["kind"] != "code"] == sure
+    assert len(r["not_read"]) == len(told)
+    assert all(n in row["raw"] for n, row in zip(told, r["not_read"]))

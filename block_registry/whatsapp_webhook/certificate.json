@@ -1,0 +1,52 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "4e5c3b75e58c6eab433c9b9d50a46e146863f66de836dda7121dd1a0c617d2a3",
+  "files": [
+    "app/blocks/whatsapp_webhook.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/whatsapp_webhook/block.py",
+    "block_registry/whatsapp_webhook/kwhatsapp/__init__.py",
+    "block_registry/whatsapp_webhook/kwhatsapp/actions.py",
+    "block_registry/whatsapp_webhook/kwhatsapp/errors.py",
+    "block_registry/whatsapp_webhook/kwhatsapp/onecall.py",
+    "block_registry/whatsapp_webhook/kwhatsapp/records.py",
+    "block_registry/whatsapp_webhook/kwhatsapp/seen.py",
+    "block_registry/whatsapp_webhook/kwhatsapp/whatsapp.py",
+    "block_registry/whatsapp_webhook/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T10:34:07Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "whatsapp_webhook",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Needs a WhatsApp Business number and its token; whether they are good only the service knows.",
+    "What it has seen is kept in the SQLite file that the product names."
+  ],
+  "needs_account": [
+    "WhatsApp Business (Meta)"
+  ],
+  "packages": [
+    "httpx>=0.28.1,<1"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "The real WhatsApp service: a server of my own answered in its place."
+    ],
+    "passed": 81,
+    "ran": 81
+  },
+  "verdict": "pass_with_limits"
+}

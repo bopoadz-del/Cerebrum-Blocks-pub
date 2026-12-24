@@ -1,0 +1,50 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "8053b49f3a1e7bcf6fe764d84f478bd819a0d241e059d4b32e9b476229c825d3",
+  "files": [
+    "app/blocks/code.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/sandbox.py",
+    "app/core/subprocess_env.py",
+    "app/core/universal_base.py",
+    "block_registry/code/block.py"
+  ],
+  "graded_at": "2026-12-24T10:34:09Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "code",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The separate runner must be deployed again before a live one tells of a cut. Until then output_cut_short is null, which means the runner does not say.",
+    "On this machine (SANDBOX_ALLOW_IN_PROCESS=1) the variable result is not given back and input_values are not handed to the program. Both work only through the runner.",
+    "On this machine a program still sees SMTP_PASS, SLACK_WEBHOOK_URL, CELERY_BROKER_URL and VECTOR_DB_URL where they are set. Stripe and model keys and DATABASE_URL are kept from it. The card says to allow this only where every caller is trusted.",
+    "Through the runner a result that is not a number (nan), or one that holds the runner's own mark __SANDBOX_RESULT__= in its text, comes back as null and nothing says so.",
+    "When a program fails, run() gives the reason only, not what it had printed before.",
+    "A JavaScript request to a product with a runner is refused rightly, but the message also says that SANDBOX_RUNNER_URL is not set when it is.",
+    "On a Windows runner an endless program gets no answer from the runner and the call is refused as not answered. On a Linux runner it was ended after 2 s and said so.",
+    "The card must be signed again before the server admits the block."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "PostgreSQL: the block keeps nothing",
+      "A deployed runner in its own container: the runner was tried on this Windows laptop and on Linux (WSL), not in Docker"
+    ],
+    "passed": 71,
+    "ran": 71
+  },
+  "verdict": "pass_with_limits"
+}

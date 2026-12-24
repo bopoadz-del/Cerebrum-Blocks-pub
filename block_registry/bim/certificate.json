@@ -1,0 +1,74 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "a2e1a738afe8fcc3c81d54f5d75107f7f22cac53abc6481371cbefff1b41ec3d",
+  "files": [
+    "app/blocks/bim.py",
+    "app/blocks/bim_extractor.py",
+    "app/blocks/drawing_qto.py",
+    "app/core/file_crypto.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/bim/block.py",
+    "block_registry/bim/ifcmodels/__init__.py",
+    "block_registry/bim/ifcmodels/models.py",
+    "block_registry/bim/ifcmodels/needs.py",
+    "block_registry/bim/requirements.txt",
+    "block_registry/bim_extractor/block.py",
+    "block_registry/bim_extractor/ifcread/__init__.py",
+    "block_registry/bim_extractor/ifcread/extract.py",
+    "block_registry/bim_extractor/ifcread/model.py",
+    "block_registry/bim_extractor/ifcread/onecall.py",
+    "block_registry/bim_extractor/requirements.txt",
+    "block_registry/drawing_qto/block.py",
+    "block_registry/drawing_qto/drawtakeoff/__init__.py",
+    "block_registry/drawing_qto/drawtakeoff/cells.py",
+    "block_registry/drawing_qto/drawtakeoff/checks.py",
+    "block_registry/drawing_qto/drawtakeoff/dxf.py",
+    "block_registry/drawing_qto/drawtakeoff/dxftext.py",
+    "block_registry/drawing_qto/drawtakeoff/labels.py",
+    "block_registry/drawing_qto/drawtakeoff/onecall.py",
+    "block_registry/drawing_qto/drawtakeoff/outline.py",
+    "block_registry/drawing_qto/drawtakeoff/pdf.py",
+    "block_registry/drawing_qto/drawtakeoff/references.py",
+    "block_registry/drawing_qto/drawtakeoff/scan.py",
+    "block_registry/drawing_qto/drawtakeoff/sheet.py",
+    "block_registry/drawing_qto/drawtakeoff/tables.py",
+    "block_registry/drawing_qto/drawtakeoff/titleblock.py",
+    "block_registry/drawing_qto/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T10:34:08Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "bim",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Runs on the folder of bim_extractor, and on that of drawing_qto for PDF drawings; the card says so.",
+    "An entity line that is lost whole and that nothing else names cannot be found out; the answer only shows how many entity numbers are missing (file_numbering).",
+    "A single changed digit or letter inside a value cannot be seen.",
+    "A model that breaks its own schema in one place is refused whole, with the entity named, and so is one with more than 500 entities standing one on another.",
+    "compare_versions does not look for changes of shape or quantity."
+  ],
+  "needs_account": [],
+  "packages": [
+    "ifcopenshell>=0.9.0,<0.10"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "DWG and the formats of single makers: refused, with what to export instead."
+    ],
+    "passed": 61,
+    "ran": 61
+  },
+  "verdict": "pass_with_limits"
+}
