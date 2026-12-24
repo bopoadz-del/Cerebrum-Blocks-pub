@@ -14,7 +14,9 @@ from .whatsapp import RECEIVES, SENDS, WhatsApp
 _SAVE = ("Nothing of this is marked as seen yet. Save the messages and statuses, each under its message_id, then call the action saved with this "
          "receipt, and only then answer the service with 200. If saving fails, answer 500 and do not call saved: the service delivers again, and "
          "they are given again")
-_NOTHING_NEW = "Nothing here is new, so there is no receipt and nothing to mark. Answer the service with 200"
+_NOTHING_NEW = "No message and no status here is new, so there is no receipt and nothing to mark. Answer the service with 200"
+_OTHER = (". What stands in other_changes is no message and no status, such as a notice about the account or a template: it is never marked, "
+          "so save what matters of it before you answer the service")
 
 
 def _receive(w: WhatsApp, headers: Any = None, body: Any = None) -> dict[str, Any]:
@@ -27,6 +29,7 @@ def _receive(w: WhatsApp, headers: Any = None, body: Any = None) -> dict[str, An
         raise Refused("the body is not the text of a request: it holds half a character") from None
     out = asdict(w.receive(headers, raw))
     unread = ". The records in unread could not be taken apart and are never marked: keep them if they matter" if out["unread"] else ""
+    unread += _OTHER if out["other_changes"] else ""
     return {**out, "receipt": out["receipt"] or None, "marked_as_seen": False if out["receipt"] else None,
             "next": (_SAVE if out["receipt"] else _NOTHING_NEW) + unread}
 

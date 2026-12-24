@@ -128,12 +128,19 @@ async def _inside(client: Any, headers: Dict[str, str], about: Dict[str, Any], f
     return False
 
 
-def _is_the_file(resp: Any, about: Dict[str, Any]) -> bool:
-    """A page or a message where a file was asked for is the sign-in of something in between, unless it is as large as the
-    file OneDrive holds: a file can be a page too."""
+def _not_the_file(resp: Any, about: Dict[str, Any]) -> str:
+    """Why what arrived is not the file OneDrive holds; "" when it is. A page or a message where a file was asked for is the
+    sign-in of something in between, unless it is as large as the file: a file can be a page too."""
     kind = resp.headers.get("content-type", "").lower()
     page = "html" in kind or "json" in kind or resp.content[:300].lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith((b"<!doctype html", b"<html"))
-    return not page or about.get("size") == len(resp.content)
+    size, came = about.get("size"), len(resp.content)
+    if size == came and not isinstance(size, bool):
+        return ""
+    if page:
+        return "what answered is a web page or a message and not the file: the network may ask for a sign-in of its own"
+    if isinstance(size, int) and not isinstance(size, bool):
+        return f"the file did not arrive whole: {came} bytes came and OneDrive holds {size}. Download it again"
+    return ""
 
 
 TAKES = ("operation", "query", "folder_id", "file_id", "limit", "access_token")
@@ -295,8 +302,9 @@ class OneDriveBlock(UniversalBlock):
                         return {"status": "error", "error": "this file is not in the folder that was named, nor in one below it", "error_kind": INPUT, "operation": "download"}
                     resp = await client.get(f"{_GRAPH_API}/me/drive/items/{item_id}/content", headers=headers)
                     resp.raise_for_status()
-                if not _is_the_file(resp, about):
-                    raise BlockUnavailable("what answered is a web page or a message and not the file: the network may ask for a sign-in of its own")
+                wrong = _not_the_file(resp, about)
+                if wrong:
+                    raise BlockUnavailable(wrong)
                 return {
                     "status": "success",
                     "operation": "download",

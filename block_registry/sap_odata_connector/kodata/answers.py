@@ -15,8 +15,11 @@ _DATE = re.compile(r"/Date\((-?\d+)([+-]\d{1,4})?\)/", re.ASCII)
 _NEXT = ("__next", "@odata.nextLink", "@nextLink")
 
 
-def page(text: str, hide: Callable[[str], str] = str) -> tuple[list[dict[str, Any]], str | None]:
-    """The rows of one page, and the link to the next one. ``hide`` takes out of the service's words what may not be shown."""
+_TOTAL = ("__count", "@odata.count", "@count")
+
+
+def page(text: str, hide: Callable[[str], str] = str) -> tuple[list[dict[str, Any]], str | None, int | None]:
+    """The rows of one page, the link to the next one, and how many rows there are in all where the service says it. ``hide`` takes out of the service's words what may not be shown."""
     try:
         data = json.loads(text, parse_float=Decimal, parse_constant=_no_number)
     except ValueError:
@@ -24,12 +27,14 @@ def page(text: str, hide: Callable[[str], str] = str) -> tuple[list[dict[str, An
     if isinstance(data, dict) and "error" in data:
         raise ServiceError(f"the service answered: {reason(text, hide)}")
     inner = data.get("d") if isinstance(data, dict) and "d" in data else data
-    rows, link = inner, None
+    rows, link, total = inner, None, None
     if isinstance(inner, dict):
         rows, link = inner.get("results", inner.get("value")), next((inner[k] for k in _NEXT if inner.get(k)), None)
+        said = next((str(inner[k]).strip() for k in _TOTAL if inner.get(k) is not None), "")
+        total = int(said) if re.fullmatch(r"[0-9]{1,18}", said) else None
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows) or not (link is None or isinstance(link, str)):
         raise ServiceError("the service's answer is no list of rows")
-    return [clean(r) for r in rows], link
+    return [clean(r) for r in rows], link, total
 
 
 def _no_number(word: str) -> None:

@@ -28,18 +28,18 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "messaging",
-  "description": "WhatsApp for any product, whole, through the WhatsApp Cloud API: the check at the set-up, the signature of each delivery, and messages, media references and delivery statuses as plain records. A message counts as seen only when the product has it, in two calls: receive gives what is new with a receipt and marks nothing; the product saves it, calls saved with that receipt, and only then answers the service with 200. Until then the same message is given again, so save it under its message_id; from then on it is only counted, also after a restart. In Python, receive(..., then=save) does it in one call. It sends texts and approved template messages, each once; outside the 24 hours after a person's last message a free text is refused and the reason names that window. It never decides what a person means. The operator sets the number's id, access token, app secret, verify word and API version in the environment; it says which is missing or cannot be used. For a product whose customers write or are told things on WhatsApp. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "WhatsApp for any product, whole, through the WhatsApp Cloud API: the check at the set-up, the signature of each delivery, and messages, media references and delivery statuses as plain records. A message counts as seen only when the product has it, in two calls: receive gives what is new with a receipt and marks nothing; the product saves it, calls saved with that receipt, and only then answers the service with 200. Until then the same message is given again, so save it under its message_id; from then on it is only counted, also after a restart. In Python, receive(..., then=save) does it in one call. It sends texts and approved template messages, each once; outside the 24 hours after a person's last message a free text is refused and the reason names that window. An attachment that did not arrive whole, by the size and the checksum the service gives, is refused. It never decides what a person means. The operator sets the number's id, access token, app secret, verify word and API version in the environment; it says which is missing or cannot be used. For a product whose customers write or are told things on WhatsApp. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1e44d10e1e6272a6dcfe75e9ac2ac6ec350832a04739d0a1909c98a23249f55d",
-    "block.json": "c9bc7f2fd01d5b6909f94c54ca049953394366d45b331ad69fea2846e8542e52",
+    "block.json": "494d8ffb693d65cd1f48607c59371eadfb9bb5d91de742c03a13ae7223014ef8",
     "block.py": "af06d5a23827faddc7f79f0eedd39a266d318f1b643d819e80484a68c660f197",
     "kwhatsapp/__init__.py": "5ab4a4015d0ba356a642da256a0ab9019de605d9f4dcec22d90ec57c0c005daf",
-    "kwhatsapp/actions.py": "e0ed7765e871dab2ff70fb36c257fc4c0a226ff96bb922dd4766e7ea7815de89",
+    "kwhatsapp/actions.py": "003046f28a3c4c11c83a74dc030919c776322d72f10202cf948bac499bbeb2a2",
     "kwhatsapp/errors.py": "ddb94cc3a8f652eb87dd1e5a8d378ea19f18e8736c76e1628f1124f9f9022515",
     "kwhatsapp/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
-    "kwhatsapp/records.py": "712f811fba1955e11894cf44c8f2047514863bd629526ed08d320432f3fa4781",
+    "kwhatsapp/records.py": "e7722a88e970fcc340eecb92ead517c79acf9665bd4bed858380e40c097306a7",
     "kwhatsapp/seen.py": "41d57cb7ded6b66d14079a861d47ae8602173838b05e2d7c26603c7f0117c36e",
-    "kwhatsapp/whatsapp.py": "068ef399539247c5c8faf94538a6cfbfaa1867e0473ca453cf51271bf26432af",
+    "kwhatsapp/whatsapp.py": "c4ba5f66aaccbd96a331acb7444eae1ea8e60cedf78906ebbff40a44636efb15",
     "requirements.txt": "43b9398d036e77316c762d68ca5df0d8e0822d4d19a517c2bb64b342faa76ff2"
   },
   "id": "whatsapp_webhook",
@@ -181,7 +181,7 @@
       "type": "list"
     },
     {
-      "description": "What became of sent messages: sent, delivered, read or failed with the service's error",
+      "description": "What became of sent messages: sent, delivered, read or failed with the service's error; and in other all else it held, such as the pricing",
       "name": "statuses",
       "required": false,
       "type": "list"
@@ -197,6 +197,11 @@
       "name": "unread",
       "required": false,
       "type": "list"
+    },
+    {
+      "description": "What the service told that is no message and no status, as it gave it: a notice about the account, a template that was turned down, a call. It is never marked as seen",
+      "name": "other_changes",
+      "type": "array"
     },
     {
       "description": "The id of the sent message",
@@ -307,7 +312,7 @@
     }
   ],
   "requires": [],
-  "signature": "7Wc1mrLFhSNxsa9SSJWZrEI38zys/4o7HWQVX5rrOLlX3Hzr7cY++61Bban86K97LirYfWSDtf+TJjjy+x7gBg==",
+  "signature": "/4U8GWJLwo9iEG6ycN34MViULlfSkCpNbMakt9tEPyAMhXyea3LLRiN897/FrMS7TMg+uyk+cwfmO31o2vzMDQ==",
   "tags": [
     "whatsapp",
     "webhook",

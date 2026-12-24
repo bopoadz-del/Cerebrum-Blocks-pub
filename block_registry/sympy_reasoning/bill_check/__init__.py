@@ -13,7 +13,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Dict, List, Optional, Tuple
 
-from .onecall import NotOneCall, one_call
+from .onecall import NotOneCall, alike, one_call, plain_name
 
 __all__ = ["answer"]
 
@@ -98,6 +98,50 @@ def _object(value: Any, what: str) -> Dict:
     return value
 
 
+#: The fields that are read of a bill's line, of a benchmark and of an item on the drawings. What else stands there is named
+#: under ``not_used``: a unit that nobody reads would let two figures be compared that are not of one kind.
+_OF_A_LINE = ("item_key", "description", "item", "quantity", "unit", "rate", "unit_cost", "currency")
+_OF_A_BENCHMARK = ("avg_cost", "std_dev", "unit", "currency")
+_OF_A_DRAWING = ("qty", "unit")
+#: Other names of one field, as they stand at the head of a bill's column.
+_ALSO = {"units": "unit", "uom": "unit", "unit_of_measure": "unit", "unit_of_measurement": "unit"}
+_QUANTITY = ("quantity", "qty")
+
+
+def _read(row: Dict, fields: Tuple[str, ...], what: str) -> Tuple[Dict, List[str]]:
+    """(the row under the names that are read, the names in it that nobody reads). A name is taken however it is written,
+    "Unit" as "unit"; a field that is given twice and not alike is refused, for only one could count."""
+    out: Dict[str, Any] = {}
+    first: Dict[str, str] = {}
+    unread: List[str] = []
+    for raw, value in row.items():
+        field = _ALSO.get(plain_name(raw), plain_name(raw))
+        if field in _QUANTITY:
+            field = next((name for name in _QUANTITY if name in fields), field)
+        if value is None or (isinstance(value, str) and not value.strip()):
+            if field in fields:
+                out.setdefault(field, value)
+            continue
+        if field not in fields:
+            unread.append(str(raw)[:60])
+        elif field not in first:
+            out[field], first[field] = value, str(raw)[:60]
+        elif not (alike(out[field], value) or (field in ("unit", "currency") and _named(out, field) == _named({field: value}, field))):
+            raise _Refused(f"{what} gives its {field} twice and not alike, as {first[field]!r} and as {str(raw)[:60]!r}: give one")
+    return out, unread
+
+
+def _read_all(source: Dict, fields: Tuple[str, ...], what: str, unread: set) -> Dict:
+    """Every record of the benchmarks or of the drawings, by ``_read``; a plain figure stays as it is."""
+    out = {}
+    for name, held in source.items():
+        if isinstance(held, dict):
+            held, more = _read(held, fields, f"{what} of {name}")
+            unread.update(more)
+        out[name] = held
+    return out
+
+
 _SEVERITIES = ("low", "medium", "high", "critical")
 
 
@@ -150,8 +194,16 @@ def _compare(data: Dict, params: Dict) -> Dict:
         raise _Refused("nothing to compare: give boq_data, a list of items, or an expression to work")
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
         raise _Refused("boq_data must be a list of items, each an object with item_key or description")
-    benchmarks = _object(data.get("historical_benchmarks"), "historical_benchmarks")
-    drawings = _object(data.get("drawing_data"), "drawing_data")
+    unread: Dict[str, set] = {"boq_data": set(), "historical_benchmarks": set(), "drawing_data": set()}
+    benchmarks = _read_all(_object(data.get("historical_benchmarks"), "historical_benchmarks"), _OF_A_BENCHMARK, "the benchmark", unread["historical_benchmarks"])
+    drawings = _read_all(_object(data.get("drawing_data"), "drawing_data"), _OF_A_DRAWING, "the drawing", unread["drawing_data"])
+    lines: List[Dict] = []
+    two_prices: List[str] = []
+    for place, item in enumerate(items, 1):
+        line, more = _read(item, _OF_A_LINE, f"item {place} of boq_data")
+        unread["boq_data"].update(more)
+        lines.append(line)
+    items = lines
     threshold = _figure(params.get("variance_threshold_pct", 10.0), "variance_threshold_pct")
     if threshold is None:
         raise _Refused("variance_threshold_pct must be a number")
@@ -167,6 +219,9 @@ def _compare(data: Dict, params: Dict) -> Dict:
             not_compared.extend([{"item_key": key, "reason": reason}] if reason else [])
         if on_drawing is not None:
             drawn.setdefault(on_drawing, []).append((place, key, item))
+        if (on_benchmark is not None or on_drawing is not None) and _two_prices(item, key):
+            two_prices.append(f"{key} (item {place}) gives a rate of {item['rate']} and a unit_cost of {item['unit_cost']}: "
+                              "the unit_cost is held against the benchmark, and what a quantity is worth is worked with the rate")
         if on_benchmark is None and on_drawing is None:
             not_compared.append({"item_key": key, "reason": "no benchmark and no drawing quantity is given for it"})
         elif on_drawing is None and drawings:
@@ -197,6 +252,8 @@ def _compare(data: Dict, params: Dict) -> Dict:
         "items_analyzed": len(items),
         "items_compared": len({n for v in variances for n in v["item_numbers"]}),
         "not_compared": not_compared,
+        **({"not_used": {where: sorted(names) for where, names in unread.items() if names}} if any(unread.values()) else {}),
+        **({"notes": two_prices} if two_prices else {}),
         "high_variance_count": sum(1 for v in variances if v["severity"] in ("high", "critical")),
         "formulas": {
             **{name: str(expr) for name, expr in _symbolic().items()},
@@ -208,11 +265,16 @@ def _compare(data: Dict, params: Dict) -> Dict:
     }
 
 
+def _two_prices(line: Dict, key: str) -> bool:
+    """A line that gives a price for one unit under both names, and not the same one."""
+    rate, cost = (_figure(line.get(name), f"{name} of {key}") for name in ("rate", "unit_cost"))
+    return rate is not None and cost is not None and rate != cost
+
+
 def _shown_there(drawing: Any) -> str:
     """ " (500 t)": the quantity on the drawings as it is given, for whoever has to look for it in the bill."""
     held = drawing if isinstance(drawing, dict) else {"qty": drawing}
-    figure = held.get("qty") if held.get("qty") is not None else held.get("quantity")
-    said = " ".join(str(v)[:40] for v in (figure, held.get("unit")) if v not in (None, ""))
+    said = " ".join(str(v)[:40] for v in (held.get("qty"), held.get("unit")) if v not in (None, ""))
     return f" ({said})" if said else ""
 
 
@@ -263,10 +325,7 @@ def _quantity_variance(lines: List[Tuple[int, str, Dict]], drawing: Any, thresho
     """The drawing's quantity less the bill's, as a share of the bill's. The drawings give an item once and a bill may
     hold it in several lines, so the lines of one item are taken together."""
     key, first = lines[0][1], lines[0][2]
-    shown = drawing
-    if isinstance(drawing, dict):
-        shown = drawing.get("qty") if drawing.get("qty") is not None else drawing.get("quantity")
-    shown = _figure(shown, f"drawing quantity of {key}")
+    shown = _figure(drawing.get("qty") if isinstance(drawing, dict) else drawing, f"drawing quantity of {key}")
     billed = [_figure(item.get("quantity"), f"quantity of {name}") for _, name, item in lines]
     rates = [_rate(item, name, "rate", "unit_cost") for _, name, item in lines]
     if shown is None:
@@ -370,7 +429,7 @@ def _work_expression(expression: Any) -> Dict:
     if len(cleaned) > 500 or not re.fullmatch(r"[0-9+\-*/%().eE\s]+", cleaned):
         raise _Refused("expression must be arithmetic of up to 500 characters: digits and + - * / // % ** ( ) only")
     try:
-        value = _work_node(ast.parse(cleaned, mode="eval").body)
+        value = _work_node(ast.parse(cleaned, mode="eval").body, cleaned)
         float(value)  # past the largest float there is no figure to state
         answer = value.numerator if value.denominator == 1 else float(value)
         if value and not answer:
@@ -387,15 +446,20 @@ def _work_expression(expression: Any) -> Dict:
     }
 
 
-def _work_node(node: ast.AST) -> Fraction:
+def _work_node(node: ast.AST, text: str) -> Fraction:
     """One node of a parsed expression, each figure as it is written; no eval and no exec."""
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
-        return Fraction(repr(node.value)) if math.isfinite(node.value) else _too_large()
+        if not math.isfinite(node.value):
+            raise _Refused("the figure is too large to state")
+        written = ast.get_source_segment(text, node) or repr(node.value)  # as it is written: a float keeps 17 digits of it
+        if not node.value and re.search("[1-9]", re.split("[eE]", written)[0]):
+            raise _Refused("the figure is too small to state")
+        return Fraction(written)
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        value = _work_node(node.operand)
+        value = _work_node(node.operand, text)
         return -value if isinstance(node.op, ast.USub) else value
     if isinstance(node, ast.BinOp):
-        left, right = _work_node(node.left), _work_node(node.right)
+        left, right = _work_node(node.left, text), _work_node(node.right, text)
         if isinstance(node.op, ast.Pow):
             if abs(right) > 12 or abs(left) > 1_000_000:
                 raise _Refused("a power is worked up to an exponent of 12 on a figure of up to 1,000,000")
@@ -407,10 +471,6 @@ def _work_node(node: ast.AST) -> Fraction:
         if work is not None:
             return work()
     raise _Refused("expression must be arithmetic only")
-
-
-def _too_large() -> Fraction:
-    raise _Refused("the figure is too large to state")
 
 
 _BILL = ("boq_data", "historical_benchmarks", "drawing_data", "spec_data")
