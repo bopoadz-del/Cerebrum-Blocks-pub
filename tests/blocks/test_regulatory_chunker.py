@@ -122,3 +122,53 @@ def test_a_bare_number_is_whole_too_and_a_section_spoken_of_is_no_heading():
         text = f"Section 9 Duties\nA broker keeps files.\n{spoken}\nSection 10 Fees\nNone."
         found = chunk_regulatory_by_section(text, doc="act")
         assert [c.section for c in found] == ["act s.9", "act s.10"] and spoken in found[0].text
+
+
+# A page breaks its lines where they are full. In each text below a line begins with a section a sentence only speaks of:
+# the law has the sections 9 and 10, and s.9 is whole.
+@pytest.mark.parametrize("above,line", [
+    ("an event as defined in", "Section 3, and notification to the Commissioner."), ("treat such event as it would under", "Section 6A unless the provider gives the notice"),
+    ("The levy under", "Section 44 shall be paid by the broker."), ("The levy under", "Section 44 and the rules made by him."),
+    ("The levy under", "Section 44, the broker pays."), ("The levy under", "Section 44. He pays it."), ("The levy under", "Section 44(2) or 45 he pays."),
+    ("The levy due under the", "Section 44 Levy Order"), ("as told in Section 3,", "Section 4 and Section 5."), ("sections 3 to 7 (see", "Section 44) and the rules."),
+    ("the levy, and", "Section 80-IAB Zones, are left out."), ("set out in the", "Annex to this Act."), ("the form in", "Appendix B. He signs it."), ("AS DEFINED IN", "SECTION 3 OF THE ACT."),
+    ("The levy is paid.", "Section 44 shall be read with section 45."), ("The levy is paid.", "Section 44 requires a broker to keep files."),
+    ("The levy is paid.", "Section 44 requires a broker\nto keep files."), ("The levy under\n7\n", "Section 44. He pays it."),
+])
+def test_a_section_a_sentence_speaks_of_begins_no_section(above, line):
+    text = f"Section 9 Duties\nA broker keeps files.\n{above}\n{line}\nAnd so on.\nSection 10 Fees\nNone."
+    skipped, in_doubt = [], []
+    found = chunk_regulatory_by_section(text, doc="act", skipped=skipped, in_doubt=in_doubt)
+    assert [c.section for c in found] == ["act s.9", "act s.10"] and not skipped and not in_doubt
+    assert found[0].text == text[:text.index("Section 10")].strip()
+
+
+def test_the_same_in_a_text_with_bare_numbers():
+    for above in ("a broker pays as told in section", "a broker keeps to sections 4 and", "a broker pays a levy of"):
+        text = f"1. Duties\nIn his work {above}\n5. The broker signs.\n2. Fees\nNone."
+        assert [c.section for c in chunk_regulatory_by_section(text, doc="act")] == ["act s.1", "act s.2"], above
+    # a list, and titles that end in the same words, stay what they are
+    text = "1. Files under section 4, and\n2. Minutes,\n3. Power to make rules\n4. Scope of this section\n5. Fees"
+    assert [c.section for c in chunk_regulatory_by_section(text, doc="act")] == [f"act s.{n}" for n in range(1, 6)]
+
+
+@pytest.mark.parametrize("line,label", [("Section 5 duties of brokers", "s.5"), ("Section 5 bis Duties", "s.5"), ("Section 5 to 7 Repealed", "s.5"),
+                                        ("Section 5 and 6 Repealed", "s.5"), ("Appendix 2 to Part 5", "Appendix 2"), ("Section 5\nMay a broker act?", "s.5")])
+def test_a_title_in_small_letters_is_a_title(line, label):
+    for above in ("None.", "None.\n", "of the Act.\n12\n"):
+        text = f"Section 4 Files\n{above}\n{line}\nBrokers pay.\nSection 900 Last\nEnd."
+        assert [c.section for c in chunk_regulatory_by_section(text, doc="act")][1] == f"act {label}"
+    text = "Section 1 scope\nSection 2 duties\nSection 3 fees"
+    in_doubt = []
+    assert len(chunk_regulatory_by_section(text, doc="act", in_doubt=in_doubt)) == 3 and not in_doubt
+
+
+def test_a_section_under_a_line_that_stops_without_an_end_is_named():
+    block = RegulatoryChunkerBlock()
+    law = "Section 9 Duties\nA broker who violates\nSection 44. Brokers\nare warned.\nSection 10 Fees\nNone."
+    told = _run(block.process({"text": law, "doc": "act"}))["result"]
+    assert told["begun_under_an_unfinished_line"] == ["act s.44"]
+    told = _run(block.process({"text": law.replace("violates\n", "violates.\n"), "doc": "act"}))["result"]
+    assert "begun_under_an_unfinished_line" not in told
+    # a page number under a long gap is no line of prose
+    assert _run(block.process({"text": "Title" + "\n" * 1200 + "7\nSection 1 Scope\nAll.", "doc": "act"}))["result"]["count"] == 2

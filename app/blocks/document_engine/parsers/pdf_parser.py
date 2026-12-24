@@ -159,7 +159,8 @@ class PDFParser:
                     page_num + 1, exc_info=True,
                 )
                 continue
-            rows = [r for r in rows if any(c for c in r)]
+            filled = [i for i, r in enumerate(rows) if any(r)]
+            rows = rows[filled[0]:filled[-1] + 1] if filled else []  # an empty row between two others parts them
             if rows:
                 tables.append(rows)
         return tables
