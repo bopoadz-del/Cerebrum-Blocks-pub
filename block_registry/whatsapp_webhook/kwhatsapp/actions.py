@@ -5,11 +5,12 @@ from __future__ import annotations
 import base64
 import sqlite3
 from dataclasses import asdict
+from inspect import signature
 from typing import Any
 
 from .errors import Refused, WhatsAppError
 from .onecall import NotOneCall, one_call
-from .whatsapp import RECEIVES, SENDS, WhatsApp
+from .whatsapp import LARGEST_ATTACHMENT, RECEIVES, SENDS, WhatsApp
 
 _SAVE = ("Nothing of this is marked as seen yet. Save the messages and statuses, each under its message_id, then call the action saved with this "
          "receipt, and only then answer the service with 200. If saving fails, answer 500 and do not call saved: the service delivers again, and "
@@ -34,8 +35,8 @@ def _receive(w: WhatsApp, headers: Any = None, body: Any = None) -> dict[str, An
             "next": (_SAVE if out["receipt"] else _NOTHING_NEW) + unread}
 
 
-def _media(w: WhatsApp, ref: Any = None, **more: Any) -> dict[str, Any]:
-    content, mime_type = w.media(ref, **more)
+def _media(w: WhatsApp, ref: Any = None, limit: Any = LARGEST_ATTACHMENT) -> dict[str, Any]:
+    content, mime_type = w.media(ref, limit)
     return {"mime_type": mime_type, "size": len(content), "content_base64": base64.b64encode(content).decode()}
 
 
@@ -59,6 +60,12 @@ ACTIONS = {
 }
 
 
+def _strange(action: str, given: dict[Any, Any]) -> list[str]:
+    """The fields the action does not have. What an action works on is its first parameter and no field, whatever it is called."""
+    takes = list(signature(ACTIONS[action]).parameters)[1:]
+    return [repr(str(name)[:60]) for name in given if name not in takes]
+
+
 def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
     """``(action, fields)`` of a call. ``inside`` is the input, which may be what a request sent; ``beside`` is what the product
     says. Where the two differ the call is refused."""
@@ -80,12 +87,10 @@ def act(whatsapp: Any, action: Any, given: Any) -> dict[str, Any]:
         if not isinstance(action, str) or action not in ACTIONS:
             raise Refused(f"action has to be one of {', '.join(ACTIONS)}")
         given = {k: v for k, v in given.items() if k != "action"}
-        try:
-            return {"status": "ok", **ACTIONS[action](whatsapp if isinstance(whatsapp, WhatsApp) else whatsapp(), **given)}
-        except TypeError as exc:
-            if "unexpected keyword argument" not in str(exc):
-                raise
-            raise Refused(f"{action} does not take {str(exc).rsplit(' ', 1)[-1]}") from None
+        number = whatsapp if isinstance(whatsapp, WhatsApp) else whatsapp()
+        if strange := _strange(action, given):
+            raise Refused(f"{action} does not take {', '.join(strange)}")
+        return {"status": "ok", **ACTIONS[action](number, **given)}
     except WhatsAppError as error:
         return {"status": error.status, "reason": str(error), "sent": error.sent}
     except (sqlite3.Error, OSError) as error:  # asked before anything is sent; a client's own errors never come this far
