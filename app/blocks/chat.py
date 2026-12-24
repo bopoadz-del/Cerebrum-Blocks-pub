@@ -27,6 +27,15 @@ from app.core.http_errors import UNAVAILABLE
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 
+def _holds(value: Any) -> bool:
+    """False for null, a blank text, and an object or a list of nothing else."""
+    if isinstance(value, dict):
+        return any(_holds(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_holds(v) for v in value)
+    return value is not None and not (isinstance(value, str) and not value.strip())
+
+
 class ChatBlock(TypedBlock):
     """AI chat completions — Kimi (Moonshot) with a template fallback."""
 
@@ -109,7 +118,7 @@ class ChatBlock(TypedBlock):
         # A chained block's structured output with no prompt field is passed
         # on as its JSON text; an object with nothing in it is no prompt.
         payload = {k: v for k, v in input_data.items()
-                   if k not in ("max_tokens", "temperature", "stream", "model",
+                   if _holds(v) and k not in ("max_tokens", "temperature", "stream", "model",
                                 "system_prompt", "system_prompt_file", "use_rag",
                                 "project_id", "rag_k", "action")}
         if not payload:

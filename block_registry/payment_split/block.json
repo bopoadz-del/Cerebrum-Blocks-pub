@@ -26,67 +26,39 @@
       "type": "json"
     },
     {
-      "default": "calculate_split",
-      "description": "Action",
-      "name": "action",
-      "options": [
-        "calculate_split",
-        "process_sale",
-        "process_payout",
-        "register_creator",
-        "update_creator",
-        "revenue_report",
-        "creator_dashboard",
-        "transfer_ownership",
-        "get_transaction",
-        "list_transactions",
-        "hold_funds",
-        "release_hold"
-      ],
-      "required": false,
-      "type": "string"
-    },
-    {
       "default": 20,
-      "description": "Configuration parameter: platform_fee_percent",
+      "description": "Per-call override of the block setting 'platform_fee_percent'",
       "name": "platform_fee_percent",
       "required": false,
       "type": "number"
     },
     {
       "default": 5,
-      "description": "Configuration parameter: referral_bonus_percent",
+      "description": "Per-call override of the block setting 'referral_bonus_percent'",
       "name": "referral_bonus_percent",
       "required": false,
       "type": "number"
     },
     {
-      "default": "monthly",
-      "description": "Configuration parameter: payout_schedule",
-      "name": "payout_schedule",
-      "required": false,
-      "type": "string"
-    },
-    {
       "default": 5000,
-      "description": "Configuration parameter: minimum_payout_cents",
+      "description": "Per-call override of the block setting 'minimum_payout_cents'",
       "name": "minimum_payout_cents",
       "required": false,
       "type": "number"
     },
     {
       "default": 14,
-      "description": "Configuration parameter: hold_period_days",
+      "description": "Per-call override of the block setting 'hold_period_days'",
       "name": "hold_period_days",
       "required": false,
       "type": "number"
     },
     {
-      "default": true,
-      "description": "Configuration parameter: stripe_connect_enabled",
-      "name": "stripe_connect_enabled",
+      "default": "calculate_split",
+      "description": "Action",
+      "name": "action",
       "required": false,
-      "type": "boolean"
+      "type": "string"
     }
   ],
   "layer": 5,
@@ -96,12 +68,17 @@
     {
       "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
-    "filesystem": false,
+    "blocks": [
+      "billing",
+      "database",
+      "team"
+    ],
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -136,25 +113,6 @@
       "widget": "json"
     },
     {
-      "label": "Action",
-      "name": "action",
-      "options": [
-        "calculate_split",
-        "process_sale",
-        "process_payout",
-        "register_creator",
-        "update_creator",
-        "revenue_report",
-        "creator_dashboard",
-        "transfer_ownership",
-        "get_transaction",
-        "list_transactions",
-        "hold_funds",
-        "release_hold"
-      ],
-      "widget": "select"
-    },
-    {
       "label": "Platform Fee Percent",
       "name": "platform_fee_percent",
       "widget": "number"
@@ -163,11 +121,6 @@
       "label": "Referral Bonus Percent",
       "name": "referral_bonus_percent",
       "widget": "number"
-    },
-    {
-      "label": "Payout Schedule",
-      "name": "payout_schedule",
-      "widget": "text"
     },
     {
       "label": "Minimum Payout Cents",
@@ -180,9 +133,9 @@
       "widget": "number"
     },
     {
-      "label": "Stripe Connect Enabled",
-      "name": "stripe_connect_enabled",
-      "widget": "toggle"
+      "label": "Action",
+      "name": "action",
+      "widget": "select"
     }
   ],
   "version": "1.0.0",

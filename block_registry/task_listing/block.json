@@ -64,6 +64,7 @@
     {
       "description": "Listing operation result (created listing, validation report, geo matches, filtered results, price band)",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],

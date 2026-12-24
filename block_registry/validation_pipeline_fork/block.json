@@ -38,8 +38,18 @@
     "block.json": "4cf3eb89d2c58398ef42666ca4df3203fa9feb50a42abffcc98795bb486cc290",
     "block.py": "f32a7f6956cb9cfb4a9bf42114eb35f4e676d229f8901902380529222144e782"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/validation_pipeline_fork:latest",
+    "type": "docker"
+  },
   "id": "validation_pipeline_fork",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "description": "The figure to check",
       "name": "value",
@@ -66,12 +76,13 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -95,6 +106,11 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
       "label": "Value",
       "name": "value",
       "widget": "number"
@@ -110,7 +126,7 @@
       "widget": "json"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "writes": [
     {
       "kind": "caller",

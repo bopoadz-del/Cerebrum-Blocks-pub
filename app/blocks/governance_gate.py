@@ -13,6 +13,7 @@ import time
 from typing import Any, Dict
 
 from app.core.own_envelope import own_envelope
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -39,6 +40,7 @@ class GovernanceGateBlock(UniversalBlock):
     default_config = {}
     keeps = ("_requests",)
     one_call = True
+    ACTIONS = ("create_request", "approve", "require_approved", "list_requests")
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "require_approved", "tenant_id": "t1", "action_type": "budget_lock", "target_id": "b1"}', "multiline": True},
@@ -53,6 +55,7 @@ class GovernanceGateBlock(UniversalBlock):
         super().__init__(hal_block=hal_block, config=config)
         self._requests: Dict[str, Dict[str, Any]] = {}
 
+    @only_what_is_said
     async def process(self, input_data: Any, params: Dict = None) -> Dict[str, Any]:
         payload = input_data if isinstance(input_data, dict) else {}
         action = str(payload.get("action", "require_approved")).lower()

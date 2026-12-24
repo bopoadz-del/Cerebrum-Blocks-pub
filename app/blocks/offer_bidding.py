@@ -18,7 +18,8 @@ import math
 from typing import Any, Dict, List, Optional
 
 from app.core.product_says import terms
-from app.core.universal_base import UniversalBlock
+from app.core.said import only_what_is_said
+from app.core.universal_base import UniversalBlock, _together
 from app.core.http_errors import error_kind
 
 OFFER_STATES = ("open", "countered", "accepted", "declined", "expired")
@@ -54,6 +55,7 @@ class OfferBiddingBlock(UniversalBlock):
     author = "Cerebrum Team"
     default_config: Dict[str, Any] = {
     }
+    OPERATIONS = ("place", "accept", "decline", "counter", "rank", "status")
     #: What the product may set for every call: score_weights, max_offer_amount.
     TERMS = ("score_weights", "max_offer_amount")
     keeps = ("offers", "task_offers")
@@ -72,10 +74,11 @@ class OfferBiddingBlock(UniversalBlock):
         self.task_offers: Dict[str, List[str]] = {}
 
     # ------------------------------------------------------------------ api
+    @only_what_is_said
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
         data = input_data if isinstance(input_data, dict) else {}
-        merged = {**params, **data}
+        merged = _together(params, data)
         operation = merged.get("operation") or merged.get("action") or "place"
 
         try:
@@ -190,7 +193,10 @@ class OfferBiddingBlock(UniversalBlock):
                     "status": "error", "error": "offer_already_open", "amount": existing["amount"], "currency": existing["currency"],
                     "detail": "this provider's offer stands at another amount; counter it",
                 }
-            return {**existing["public"], "idempotent": True}
+            # where the offer stands now, not where it stood when it was placed
+            budget_max = budget["max"] if budget.get("max") is not None else existing.get("budget_max")
+            over = existing["public"]["over_budget"] if budget_max is None else existing["amount"] > budget_max
+            return {**existing["public"], "amount": existing["amount"], "state": existing["state"], "over_budget": over, "idempotent": True}
 
         record = {
             "offer_id": offer_id,
@@ -199,6 +205,7 @@ class OfferBiddingBlock(UniversalBlock):
             "amount": amount,
             "currency": currency,
             "customer_id": data.get("customer_id"),
+            "budget_max": budget.get("max"),
             "state": "open",
             "history": [{"event": "place", "amount": amount}],
             "credibility": None if data.get("credibility") is None else self._num(data["credibility"], "credibility"),
@@ -268,6 +275,9 @@ class OfferBiddingBlock(UniversalBlock):
             }
         if data.get("currency") and _currency(data["currency"]) != record["currency"]:
             return {"status": "error", "error": f"currency_mismatch: the offer is in {record['currency'] or 'no stated currency'}"}
+        most = data.get("max_offer_amount")
+        if most is not None and amount > self._num(most, "max_offer_amount"):
+            return {"status": "error", "error": "offer_exceeds_limit", "max_offer_amount": most}
         old_amount = record["amount"]
         record["amount"] = amount
         record["state"] = "countered"
