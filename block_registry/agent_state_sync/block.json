@@ -12,7 +12,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "7d94ec4c5d84ccda9dbb2358be93b09279c364672bbce3a96894b0ca19ccd945",
     "block.py": "196c2bd12646d30a3453cac4f97e8e43146a1a48bf28f32ea4a41bdc66b9fbdb",
-    "certificate.json": "2b0fec74fd3fe0df9e39036b52e36058fe7146edd49f20266f5a520c3469dd15"
+    "certificate.json": "b9d9c86a159d297897b449a45d86411079fd03e3282e1d9bcd466a3247a37034"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/agent_state_sync:latest",
@@ -63,7 +63,7 @@
     }
   ],
   "requires": [],
-  "signature": "XO7GtrTNGqBsX/1DK9dCFQV79Ga29OMWV5+XPeCezP2DXy4rS53kwtw8jG0zaCKPSsnz2QL3oqRskWwKShvnCg==",
+  "signature": "/paxnCc+dATTWqNKsvk0ek4WS6PC3+VydFh1RkBvTa2fQmPUpmuvLGklGHa6kUY4CQYOX8S2pSlWBWefG3/4AQ==",
   "tags": [
     "agent",
     "state-sync",

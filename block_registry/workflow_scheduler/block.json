@@ -23,7 +23,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "91138a19397abef3a22f88ef07fd432d0a8d3605a72fe3d6888d179f1e03743c",
     "block.py": "cc514a02b8d62a32e4338006cb42a93e4c445720510357b1fb4a30da4c4b93da",
-    "certificate.json": "3bb849bafeeb4ddaa8af1cfff16bfda69e4f07e4781d9f3a12b1e4b548cf82d3"
+    "certificate.json": "cae4ceb5198f9df9aee7b55c21240cfb44ba5e10226cce754cdab0f6ee5ab1a7"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/workflow_scheduler:latest",
@@ -173,7 +173,7 @@
       "why": "dedups schedules and makes fire idempotent; a repeat is suppressed"
     }
   ],
-  "signature": "JErsQezdOZdl+m/mNa1toJ9ZUhAj1ulHv/LAX/pwEvtjAEnkg/UkMwUFkxxpsKVCzStyTw6UPDt48qMOdNV3DQ==",
+  "signature": "qJOmjnvdZsietgXQVmfS+QhE4+3l/gi9xXNhUGVCZejyLxGpkrh3txCzTO48scW+AHi2F9EInuF1n7t5gwXFBQ==",
   "tags": [
     "scheduler",
     "jobs",

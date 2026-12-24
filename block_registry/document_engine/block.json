@@ -11,7 +11,7 @@
   "description": "Reads PDF, DOCX and XLSX and gives the text, tables, requirements, constraints and dates in them; a cell comes with the currency or unit of its format. It says what is missing (a damaged file, a page that is a picture, a formula without a result) and refuses a file that is none. A path that only the request says is opened only in the product's folder (documents_dir in the config, DOCUMENTS_DIR, or DATA_DIR); with documents_dir or DOCUMENTS_DIR no other file is opened at all. The lead time of equipment the document gives none for is a built-in one and marked ontology_default; it goes into no schedule, and where the document names the equipment, not_read says so with the times on its line (a month or a working day is not converted). Requirements, risks and their severity are found by words, for a reader to judge",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "f1c1fdf60810c3b5557fecac73006d8f896c2166fcc579894bf3e5c68ad7d236",
+    "block.json": "f32564d99978e755bf5436c496a3cbec11797fe55a4313cf2e6f66084d0a22d9",
     "block.py": "cd38b29fc7f53f8eac94f33d9367098ccadb15a3dc93a3bd9a2ed6884ea91b91"
   },
   "execution": {
@@ -99,7 +99,7 @@
       "why": "document_engine parses a document. With no path or text field it answers 'No input files provided (pdf/docx/xlsx). Pass file_path as pdf_path, docx_path, or xlsx_path.'"
     }
   ],
-  "signature": "U8g6jrFhr6L4lrVVX0CIXlmh32aPYs2g3JCQDi3tUIENxs3xSMQkCOmA9FtG7zzvT/E4/PivL3L9KHoBD1WMDg==",
+  "signature": "vqmfAF8Z4/yZ3xp+9Uk9vtG4gOP+1kQIRk7DQ+DDgTxeeBLIdbeImjOFLIRCgHVfA1XJLfgtL12pMSMm8pRoBg==",
   "tags": [
     "domain",
     "construction",

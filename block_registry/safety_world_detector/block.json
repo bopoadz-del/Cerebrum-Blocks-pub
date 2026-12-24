@@ -6,7 +6,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "9e84ce479d4da7a9b05d8aef249db01b14a578737d8fdaee9c46773fa0eba298",
     "block.py": "aaf0eab62dcde9cd83925542f87801bf17c48fe394656f5c2cf8c4733dce484c",
-    "certificate.json": "1907a70518d28c5ee79c2084be46d139027bc7061ae5628ef3a92708a1ba10b3"
+    "certificate.json": "6b7468b143b026e967487e89e6197bd86558e6b6e9af235f80e9b618b946754c"
   },
   "id": "safety_world_detector",
   "inputs": [
@@ -57,7 +57,7 @@
     }
   ],
   "requires": [],
-  "signature": "vYN6UiSU9D0Ofa32EyibzbucDiYi9zysb/NzsPs19dbO5D5whLyOnm/rqnJKeIbLMNMlvlCDEgB5LcU/7Tb3BQ==",
+  "signature": "02V0X3mRT19Fw2oVu8WepUmS59/KORPWAqPcM6vEyAqZFzk5MP8CIdozYnmU0c+tP6D2oUvxsms5ldQd8gHEDQ==",
   "tags": [
     "vision",
     "safety",

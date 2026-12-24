@@ -13,7 +13,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "d79c9a166790bd27d66efd9a1ebce0ca4f7c75832f453ab8fd3a8ab0d1227809",
     "block.py": "a1fd5700d68af75cf5c938f071a0daa5e772259a8f28199652ab2d50be4dca46",
-    "certificate.json": "4efc6d3e7b0f4b46ef60dacf721431b2af381d80b042f443b338708fa58808e5"
+    "certificate.json": "06888b6765f1b272083c06bfab6fdb7aed65d6a18a12476c3470ec8bc9e0b5fb"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/analytics:latest",
@@ -104,7 +104,7 @@
     "database",
     "monitoring"
   ],
-  "signature": "q8hXg/HFjh1dJTUJ4Tuo2HdRmwpnf4xX+wGjWdMiZq072XuQOFyBBi8KxS5uXohgN0T6RSccMQHJPmVwRHJnCA==",
+  "signature": "1a/3BY0LRZkbbCAiEoPwBfKFfgyS7AUiGHkU1o6qHN2qqU+rebMatpIgHQS4Qf+spbxo0LARlJ6hED1Bnd2jBQ==",
   "tags": [
     "metrics",
     "reporting",

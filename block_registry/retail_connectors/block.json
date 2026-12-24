@@ -22,7 +22,7 @@
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "f8333b46973227465d685838f05629fd28dd22789b0e8c9a71cdd6873e3aabe1",
     "block.py": "f9596e77e8854e64e8fce07d20bc07a39ec36d2f17db6d3ba173afda3fc6e1f9",
-    "certificate.json": "d8c4fa2c050e72850ee4d174722b0411d4cd49d66944988eeb6ee9a63d8f76fb"
+    "certificate.json": "d9622c0743c61ea552f8a4aef7dc5cfaed995f126975a43c8ea2380d344ccea2"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/retail_connectors:latest",
@@ -102,7 +102,7 @@
     }
   ],
   "requires": [],
-  "signature": "CsTL5CKOoV0MJwJBCzJ2BbjIVgmJ/4NCC8JyOBbAYfLDYtufut82q2Kg7G29qXfv9u9DuJgtFQf8VBcBU1/AAA==",
+  "signature": "ELN2oAPE4Cf/TvX+OccPfeTVkQ9/GYnpmt2Y8hjIjmnv/ZvRj3VjhfrjGKRceYrb3uPAvBtMotlKyi3d/RnDBQ==",
   "tags": [
     "retail",
     "connector",

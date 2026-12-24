@@ -17,7 +17,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "f083d0eae51a077f21e5714458adcaf1eda2f826c43fd767869acd7acecb74d6",
     "block.py": "4ff603ae8a4943e86896ec3005f6a14257eecbdb1ae77750e0a545a74a1f9ea7",
-    "certificate.json": "182097b5a153cec49bab7716a6d1169bd88066c953880df633d23cc7eb2ba994"
+    "certificate.json": "c27eb1a40d67cb660099175d92c556841ae63546fcd65c6bc68d06d9f2ba2b09"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/vector_search:latest",
@@ -82,7 +82,7 @@
     }
   ],
   "requires": [],
-  "signature": "5n2QuU9w+KuedKB0AN36uhVX9+PkYn5Q+iaDR5C03sginabmfk47kpGOw4534gJat0hNrVrFA3hXQoLvfCQ/Bw==",
+  "signature": "PuR1V5TKfViGsPSjfRiP9cRVPa6w87Ty8+/Oakk4fokAnGCzosfnYW/+z/xC8r+tG8M5ZmFMm/aQxZPX4uM9CA==",
   "tags": [
     "ai",
     "core",

@@ -6,7 +6,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e574db8da27aed30e4431525a3a4c01b329b9c9aa9416448744946f92dedf5ae",
     "block.py": "1a6501d2c3c56bfe2cc1fa48fc0ad3ca212c27f87ffc276a9a001ab6273184e3",
-    "certificate.json": "8dd5dc71610d6ce9edd6335ac049982bec8e485277579802c22a85a4bd752d82"
+    "certificate.json": "7b375197f78f9946950af971ceb69fccbf9d81e587700ddb9c3e84d170c8398a"
   },
   "id": "mcp_adapter",
   "inputs": [
@@ -62,7 +62,7 @@
     }
   ],
   "requires": [],
-  "signature": "o/esslBipOymtZg1Ng/u19xtTAKgvO4f4I1e+WN+fTuoeZDK59wOgUylCDQYwsX/exEAGeuV4YrF/m4craLMAA==",
+  "signature": "xC74mccTjCqQErTkftbyR5sXzgj+YPd+010wtWuO2UP6gnoAheivNamXacwuzkmACcBARSEKOfYzgBRGVU1aDg==",
   "tags": [
     "mcp",
     "agents",
