@@ -125,9 +125,7 @@ QuantLib==1.43  # quantitative finance — PyPI name is `QuantLib` (imports as `
 # No-ops gracefully when MLFLOW_TRACKING_URI is unset.
 mlflow==3.17.2
 
-# PostgreSQL async driver — activates the Postgres backend for the
-# historical_benchmark block when DATABASE_URL is set; otherwise the block
-# falls back to its file-backed store.
+# PostgreSQL async driver.
 asyncpg==0.31.0
 
 # Document parsing — promoted from optional after real-world tests

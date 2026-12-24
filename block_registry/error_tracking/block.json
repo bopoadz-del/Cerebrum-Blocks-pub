@@ -4,72 +4,251 @@
       "check": "errors on an unknown or missing action",
       "id": "unknown_action",
       "status": "failed"
+    },
+    {
+      "check": "a threshold, an address for alerts or a list of known errors that only the input says is refused",
+      "id": "settings_are_the_products",
+      "status": "failed"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Groups errors into issues, times traces and says when an alert is due. Kept in a file under DATA_DIR: the last 10,000 events of the days in retention_days. It sends an alert only where the program wired a notification block.",
+  "description": "Answers an error as a program should: a known one (validation, duplicate, foreign key, not found, token, sign-in) with its HTTP status, code and words, any other as 500 without its inside. Records it with request id, time, method, route, user and traceback, with fields and texts that show themselves as secrets left out (one without such a sign is not recognised), and counts the same error as one issue with first and last time. Says when alert_threshold errors of one issue came within a minute (no threshold, no alert) and tells the product's alert_channel through the notification block. Kept in a file under DATA_DIR, apart per tenant_id: the last 10,000 events, and only those of the last retention_days where the product sets it; the count of an issue stays.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "9ea0c9d2b87f9696f360ba844e06787b53e60d0c031ae93e810fd43906064e55",
     "block.py": "b837d813ad93a58638525af586e836e4be1b170ca5a41f23961c3dd38f0e568b"
   },
   "execution": {
+    "entrypoint": "block.py",
     "image": "ghcr.io/cerebrum-blocks/error_tracking:latest",
-    "type": "docker"
+    "type": "python"
   },
   "id": "error_tracking",
   "inputs": [
     {
-      "description": "JSON payload for the selected action",
+      "description": "The request payload; its fields may also be passed individually",
       "name": "input",
       "required": false,
       "type": "json"
     },
     {
-      "default": "capture_exception",
-      "description": "Action",
-      "name": "action",
+      "description": "The error itself (in the program) or its text",
+      "name": "exception",
+      "required": false,
+      "required_for": [
+        "capture_exception"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "capture_exception"
+      ],
+      "description": "The name of its type, where only its text is given",
+      "name": "exc_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "capture_exception"
+      ],
+      "description": "Its own code, as a database's 23505",
+      "name": "exc_code",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "capture_exception"
+      ],
+      "description": "Where it came from; goes in the record, never in the answer to the caller",
+      "name": "traceback",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "capture_exception"
+      ],
+      "description": "Of a validation error: rows of path and message",
+      "name": "details",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "capture_exception"
+      ],
+      "description": "Of a duplicate: the names of the fields that are there already, for the answer",
+      "name": "fields",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "A line for the log that is no error of the program",
+      "name": "message",
+      "required": false,
+      "required_for": [
+        "capture_message"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "capture_message"
+      ],
+      "description": "How the line is marked; info where nothing is said",
+      "name": "level",
       "options": [
-        "capture_exception",
-        "capture_message",
-        "get_issue",
-        "resolve_issue",
-        "performance_trace",
-        "end_trace",
-        "get_issues",
-        "get_stats",
-        "add_breadcrumb"
+        "debug",
+        "info",
+        "warning",
+        "error"
       ],
       "required": false,
       "type": "string"
     },
     {
-      "default": 1.0,
-      "description": "Configuration parameter: sample_rate",
-      "name": "sample_rate",
+      "description": "The request it happened in",
+      "name": "request_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The method of the request",
+      "name": "method",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Its path; what stands behind a question mark is not kept",
+      "name": "route",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Who asked; for resolve_issue, who settled it",
+      "name": "user_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The customer; records of one are never shown to another",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "More for the record; secrets are left out",
+      "name": "context",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Which issue",
+      "name": "issue_id",
+      "required": false,
+      "required_for": [
+        "get_issue",
+        "resolve_issue"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "get_issues"
+      ],
+      "description": "Only issues that are open, or resolved",
+      "name": "status",
+      "options": [
+        "open",
+        "resolved",
+        "all"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "get_issues"
+      ],
+      "description": "Only issues with this text in their title",
+      "name": "search",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "get_issues"
+      ],
+      "description": "How many issues are shown, the last seen first; 20 where nothing is said",
+      "name": "limit",
       "required": false,
       "type": "number"
     },
     {
-      "default": 10,
-      "description": "Configuration parameter: alert_threshold",
+      "actions": [
+        "get_stats"
+      ],
+      "description": "How far back is counted; 24h where nothing is said",
+      "name": "period",
+      "options": [
+        "1h",
+        "24h",
+        "7d"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What the block does; one of: capture_exception, capture_message, get_issue, get_issues, resolve_issue, get_stats",
+      "name": "action",
+      "options": [
+        "capture_exception",
+        "capture_message",
+        "get_issue",
+        "get_issues",
+        "resolve_issue",
+        "get_stats"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": null,
+      "description": "Per-call override of the block setting 'alert_threshold'",
       "name": "alert_threshold",
       "required": false,
       "type": "number"
     },
     {
-      "default": 1000,
-      "description": "Configuration parameter: max_events_per_issue",
-      "name": "max_events_per_issue",
+      "default": null,
+      "description": "Per-call override of the block setting 'retention_days'",
+      "name": "retention_days",
       "required": false,
       "type": "number"
     },
     {
-      "default": 30,
-      "description": "Configuration parameter: retention_days",
-      "name": "retention_days",
+      "default": null,
+      "description": "Per-call override of the block setting 'alert_channel'",
+      "name": "alert_channel",
       "required": false,
-      "type": "number"
+      "type": "string"
+    },
+    {
+      "default": null,
+      "description": "Per-call override of the block setting 'alert_to'",
+      "name": "alert_to",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": null,
+      "description": "Per-call override of the block setting 'known_errors'",
+      "name": "known_errors",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 1,
@@ -77,13 +256,16 @@
   "never": [],
   "outputs": [
     {
-      "description": "Result",
+      "description": "The http_status and answer for the caller, the event_id and issue_id of the record, and whether an alert is due and was sent; or the issues, the counts",
       "name": "result",
+      "required": true,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "notification"
+    ],
     "filesystem": true,
     "imports": [],
     "network": false
@@ -95,16 +277,11 @@
       "scope": "input"
     },
     {
-      "kind": "config",
-      "scope": "runtime"
-    },
-    {
       "kind": "file",
       "scope": "local.read"
     }
   ],
   "requires": [
-    "database",
     "notification"
   ],
   "signature": "Cmw9dsb0n+5IqVxHgDcqszl97KuW4bxaWTm82q1mvL/xLggevCbcq3iFnf1jtorbnkcvD5my8l9mfFag7CU3Dg==",
@@ -117,9 +294,120 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "JSON payload for the selected action",
+      "label": "Input",
       "name": "input",
       "widget": "json"
+    },
+    {
+      "label": "Exception",
+      "name": "exception",
+      "widget": "text"
+    },
+    {
+      "label": "Exc Type",
+      "name": "exc_type",
+      "widget": "text"
+    },
+    {
+      "label": "Exc Code",
+      "name": "exc_code",
+      "widget": "text"
+    },
+    {
+      "label": "Traceback",
+      "name": "traceback",
+      "widget": "text"
+    },
+    {
+      "label": "Details",
+      "name": "details",
+      "widget": "json"
+    },
+    {
+      "label": "Fields",
+      "name": "fields",
+      "widget": "json"
+    },
+    {
+      "label": "Message",
+      "name": "message",
+      "widget": "text"
+    },
+    {
+      "label": "Level",
+      "name": "level",
+      "options": [
+        "debug",
+        "info",
+        "warning",
+        "error"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Request Id",
+      "name": "request_id",
+      "widget": "text"
+    },
+    {
+      "label": "Method",
+      "name": "method",
+      "widget": "text"
+    },
+    {
+      "label": "Route",
+      "name": "route",
+      "widget": "text"
+    },
+    {
+      "label": "User Id",
+      "name": "user_id",
+      "widget": "text"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Context",
+      "name": "context",
+      "widget": "json"
+    },
+    {
+      "label": "Issue Id",
+      "name": "issue_id",
+      "widget": "text"
+    },
+    {
+      "label": "Status",
+      "name": "status",
+      "options": [
+        "open",
+        "resolved",
+        "all"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Search",
+      "name": "search",
+      "widget": "text"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "number"
+    },
+    {
+      "label": "Period",
+      "name": "period",
+      "options": [
+        "1h",
+        "24h",
+        "7d"
+      ],
+      "widget": "select"
     },
     {
       "label": "Action",
@@ -128,19 +416,11 @@
         "capture_exception",
         "capture_message",
         "get_issue",
-        "resolve_issue",
-        "performance_trace",
-        "end_trace",
         "get_issues",
-        "get_stats",
-        "add_breadcrumb"
+        "resolve_issue",
+        "get_stats"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Sample Rate",
-      "name": "sample_rate",
-      "widget": "number"
     },
     {
       "label": "Alert Threshold",
@@ -148,17 +428,27 @@
       "widget": "number"
     },
     {
-      "label": "Max Events Per Issue",
-      "name": "max_events_per_issue",
-      "widget": "number"
-    },
-    {
       "label": "Retention Days",
       "name": "retention_days",
       "widget": "number"
+    },
+    {
+      "label": "Alert Channel",
+      "name": "alert_channel",
+      "widget": "text"
+    },
+    {
+      "label": "Alert To",
+      "name": "alert_to",
+      "widget": "text"
+    },
+    {
+      "label": "Known Errors",
+      "name": "known_errors",
+      "widget": "json"
     }
   ],
-  "version": "1.1.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",

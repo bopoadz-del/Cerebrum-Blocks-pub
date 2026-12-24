@@ -22,7 +22,6 @@ import httpx
 import pytest
 
 import app.blocks.onedrive as onedrive
-from block_registry.historical_benchmark.kunitrates import look_up
 from block_registry.migration.kmigration import act, gather
 from block_registry.migration.kmigration.errors import Refused
 from block_registry.procore_cde_client.kprocore import ProcoreReader
@@ -263,24 +262,3 @@ def test_a_rules_own_fields_are_read(tmp_path):
     path.write_text(json.dumps({"a": {"condition": {"field": "Float days", "op": "lte", "value": "2"}, "template": "{item} in {zone}", "severity": "high"}}), encoding="utf-8")
     out = _judge({"item": "p", "float_days": 1, "Zone": "B"}, path)
     assert out["recommendation_text"].endswith("p in B") and "not_used" not in out
-
-
-# ---------- historical_benchmark ----------
-def _row(factor):
-    return {"factor": factor, "source": {"publication": "Cost book"}}
-
-
-@pytest.mark.parametrize("rows", ['"New York": %s, "new-york": %s', '"New York": %s, "New York": %s'])
-def test_one_place_with_two_rows_gives_no_figure(tmp_path, rows):
-    """The last one won: 75 USD, and no word of the other row."""
-    path = tmp_path / "f.json"
-    path.write_text('{"source": {"origin": "o"}, "factors": {%s}}' % (rows % (json.dumps(_row(1.5)), json.dumps(_row(0.5)))), encoding="utf-8")
-    out = look_up("concrete", "New York", factors_path=path)
-    assert out["status"] == "error" and "keep one" in out["error"] and "rates" not in out
-
-
-def test_a_rate_below_a_cent_is_no_rate_of_nothing(tmp_path):
-    path = tmp_path / "f.json"
-    path.write_text(json.dumps({"source": {"origin": "o"}, "factors": {"A": _row(0.001), "B": _row(1.5)}}), encoding="utf-8")
-    assert look_up("rebar", "A", factors_path=path)["status"] == "error"
-    assert look_up("concrete", "B", factors_path=path)["rates"]["adjusted_usd"] == 225

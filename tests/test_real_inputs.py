@@ -24,7 +24,9 @@ TEST_INPUTS = {
     "spec_analyzer": {"input": {"text": "Material: Concrete grade C30"}, "params": {"action": "analyze"}},
     "formula_executor": {"input": {"expression": "300 * 45"}, "params": {}},
     "sympy_reasoning": {"input": {"expression": "solve(x**2 - 4, x)"}, "params": {}},
-    "historical_benchmark": {"input": {"text": "Compare concrete costs"}, "params": {"action": "benchmark"}},
+    "historical_benchmark": {"input": {"benchmark": "index", "start": "2026-01-02", "end": "2026-06-30", "series": {
+        "a": [{"date": "2026-01-02", "value": 50}, {"date": "2026-06-30", "value": 60}],
+        "index": [{"date": "2026-01-02", "value": 400}, {"date": "2026-06-30", "value": 420}]}}, "params": {}},
     "local_drive": {"input": {"path": "/tmp"}, "params": {"action": "list"}},
     "google_drive": {"input": {"action": "list"}, "params": {}},
     "onedrive":   {"input": {"action": "list"}, "params": {}},

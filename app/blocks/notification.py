@@ -1,4 +1,11 @@
-"""Notification Hub Block — One endpoint for Email, Webhook, SMTP, Slack, MCP.
+"""Notification: messages by email, webhook, SMTP, Slack or WhatsApp, and each person's notices with what became of them.
+
+``send`` hands one message to one channel, ``broadcast`` to several. ``notify`` raises a notice for a person: it is written
+into the person's list first, then sent by the channels the person switched on for its kind (``set_preferences``), or by those
+the program names for it. For each channel the record says sent, failed or sending, and why. A notice that a channel did not
+take stays open and is never marked as sent; ``send_open`` tries it again. One whose program stopped while it was on its way
+may be out: it is shown as unsure and not sent a second time until ``settle`` says which it was. ``mark_read`` notes when the
+person read it. Nothing is switched on by itself: a kind nobody chose a channel for stands in the list and goes nowhere.
 
 Delivery channels with a real outbound path and a delivery record:
 
@@ -16,12 +23,16 @@ Delivery channels with a real outbound path and a delivery record:
              TLS, ``smtp+starttls://`` to require STARTTLS). Same envelope
              as the webhook, same delivery record. Credentials are never
              sent on a connection that did not negotiate TLS.
+``whatsapp`` through the block ``connector_messaging``, which holds the
+             product's provider, consent and allowlist; sent only when that
+             block has the provider's own message id.
 
 When the env var for a channel is unset the notification goes to the OUTBOX
 and the result says so (``status: "outbox"``, ``sent: false``,
 ``delivery.mode: "outbox"``). Nothing is claimed delivered that did not leave
 the process, and nothing sends the outbox later: it is a list to read. It is
-kept in a file under DATA_DIR (or ``store_path``), else in memory only.
+kept in a file under DATA_DIR (or ``store_path``), else in memory only, and
+so are the notices and what people chose, apart per ``tenant_id``.
 
 What the product says beside the input holds: the channel, the recipient, the
 URL. ``mcp`` calls another block; which block, and with which params, is the
@@ -38,7 +49,7 @@ import smtplib
 import ssl
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from email.message import EmailMessage
 from email.utils import format_datetime
 from typing import Any, Callable, Dict, List, Optional
@@ -126,9 +137,34 @@ class _Outbox:
         self.entries: List[Dict[str, Any]] = []
 
 
-#: Names of one field. Said twice and differently, the call is refused.
+class _Notices:
+    """The notices of each person, the channels they chose, and how many went out. Its file is held as the outbox's is."""
+
+    name = "notification"
+    keeps = ("notices", "people", "sent_counts")
+
+    def __init__(self, config: Any):
+        self.config = config
+        self.notices: Dict[str, Dict[str, Any]] = {}
+        self.people: Dict[str, Dict[str, Any]] = {}  # customer -> person -> {"channels": .., "addresses": ..}
+        self.sent_counts: Dict[str, Dict[str, Any]] = {}  # customer -> day -> channel -> how many
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _text(value: Any, name: str) -> str:
+    if value is None:
+        raise ValueError(f"{name} is required, as text")
+    if isinstance(value, bool) or not isinstance(value, (str, int)) or not str(value).strip():
+        raise ValueError(f"{name} must be a text")
+    return str(value).strip()
+
+
 #: The fields that hold what is sent.
 _SAYS = ("message", "body", "text", "html", "subject", "event", "payload", "input", "blocks")
+#: Names of one field. Said twice and differently, the call is refused.
 _SAME = (("to", "email"), ("url", "webhook_url"), ("block", "tool"), ("message", "body"))
 
 
@@ -136,10 +172,15 @@ class NotificationBlock(TypedBlock):
     """Unified notification dispatcher."""
 
     name = "notification"
-    version = "1.1.0"
+    version = "2.0.0"
     description = (
-        "Sends a message by email, signed webhook, SMTP or Slack, or to another block (mcp). What cannot be sent goes "
-        "to an outbox kept in a file under DATA_DIR; nothing sends it later. The channel and the recipient said beside "
+        "Sends a message by email, signed webhook, SMTP, Slack or WhatsApp (through connector_messaging), or to another "
+        "block (mcp). notify raises a notice for a person: it stands in the person's list, goes out by the channels the "
+        "person switched on for its kind, and its record says when it was raised, sent, failed and why, and read. One "
+        "that a channel did not take stays open until send_open gets it out; one that may be out is shown as unsure and "
+        "not sent twice. No channel is on until it is chosen. The block has no clock: the program calls send_open. A "
+        "plain send by smtp or webhook with no server or address set goes to an outbox to read; nothing sends that "
+        "later. Kept in a file under DATA_DIR, notices apart per tenant_id. The channel and the recipient said beside "
         "the input hold; which block mcp calls is the product's to say, beside the input or in NOTIFY_MCP_BLOCKS."
     )
     layer = 2
@@ -148,8 +189,10 @@ class NotificationBlock(TypedBlock):
 
     input_schema = Schema(
         content_type=ContentType.JSON,
-        required_fields=["channel", "message"],
-        optional_fields=["to", "subject", "html", "url", "headers", "payload", "blocks", "event", "source"],
+        required_fields=[],  # what each action needs it asks for itself, by name
+        optional_fields=["channel", "message", "to", "subject", "html", "url", "headers", "payload", "blocks", "event", "source",
+                         "tenant_id", "person_id", "person_ids", "everyone", "kind", "channels", "preferences", "addresses",
+                         "notice_id", "notice_ids", "all", "only", "was_sent", "start", "end", "limit"],
         format_hints={}
     )
 
@@ -163,16 +206,20 @@ class NotificationBlock(TypedBlock):
             "channel", "sent", "message_id", "http_status", "response_preview",
             "delivery", "note", "error", "block", "result", "results",
             "available_channels", "count", "shown", "entries", "outbox_kept",
+            "notices", "unsure", "preferences", "addresses", "read", "not_found", "sent_by_channel", "days",
         ],
         format_hints={}
     )
 
-    ACTIONS = ("send", "broadcast", "health", "outbox")
+    ACTIONS = ("send", "broadcast", "health", "outbox", "notify", "notices", "mark_read", "send_open", "settle",
+               "preferences", "set_preferences", "usage")
     #: Actions that take no input payload: their work is set by the block's
     #: own state and the call's options (an orchestrated step selecting one
     #: does not consume the previous step's output).
     INPUT_FREE_ACTIONS = ('health', 'outbox')
-    CHANNELS = ("mcp", "email", "webhook", "smtp", "slack")
+    CHANNELS = ("mcp", "email", "webhook", "smtp", "slack", "whatsapp")
+    #: The channels that reach a person. (``mcp`` calls another block.)
+    TO_A_PERSON = ("email", "smtp", "webhook", "slack", "whatsapp")
 
     accepted_input_types = ["JSON", "NotificationRequest"]
     produced_output_types = ["JSON", "NotificationResult"]
@@ -182,6 +229,7 @@ class NotificationBlock(TypedBlock):
         super().__init__(hal_block, config)
         # Offline outbox: envelopes that had no configured live channel.
         self._box = _Outbox(self.config)
+        self._book = _Notices(self.config)
 
     @property
     def _outbox(self) -> List[Dict[str, Any]]:
@@ -192,11 +240,6 @@ class NotificationBlock(TypedBlock):
         if isinstance(input_data, str):
             input_data = {"message": input_data}
         return await super().execute(input_data, params)
-
-    def validate_input(self, data: Any) -> Dict[str, Any]:
-        if isinstance(data, dict) and data.get("action") in {"broadcast", "health", "outbox"}:
-            return {"valid": True, "errors": [], "warnings": [], "data": data}
-        return super().validate_input(data)
 
     default_config = {
         "sendgrid_api_key": os.getenv("SENDGRID_API_KEY", ""),
@@ -232,6 +275,39 @@ class NotificationBlock(TypedBlock):
                 "default": "send",
             },
         ],
+        "input_fields": [
+            {"name": "channel", "type": "string", "label": "For send and settle; one of mcp, email, webhook, smtp, slack, whatsapp", "required_for": ["send", "settle"]},
+            {"name": "message", "type": "string", "label": "What is said", "required_for": ["send", "notify"]},
+            {"name": "to", "type": "string",
+             "label": "An address: for email, smtp and whatsapp the person's, for webhook a URL. With notify only for one person_id and one channel"},
+            {"name": "subject", "type": "string", "label": "The subject of an email", "actions": ["send", "broadcast", "notify"]},
+            {"name": "html", "type": "string", "label": "The same as a page, for an email", "actions": ["send", "broadcast", "notify"]},
+            {"name": "url", "type": "string", "label": "The address of a webhook, where it is not the product's own", "actions": ["send", "broadcast"]},
+            {"name": "headers", "type": "json", "label": "More headers for a webhook", "actions": ["send", "broadcast"]},
+            {"name": "payload", "type": "json", "label": "Figures and fields that go with the message"},
+            {"name": "blocks", "type": "array", "label": "Slack's own blocks", "actions": ["send", "broadcast"]},
+            {"name": "event", "type": "string", "label": "The name of what happened, in the envelope of a send", "actions": ["send", "broadcast"]},
+            {"name": "source", "type": "string", "label": "Who sends, in the envelope of a send", "actions": ["send", "broadcast"]},
+            {"name": "tenant_id", "type": "string", "label": "The customer; notices and choices of one are never shown to another"},
+            {"name": "person_id", "type": "string",
+             "label": "Whose notice, list or choice it is; the program says it from its sign-in", "required_for": ["mark_read", "preferences", "set_preferences"]},
+            {"name": "person_ids", "type": "array", "label": "Several persons a notice is for", "actions": ["notify"]},
+            {"name": "everyone", "type": "boolean",
+             "label": "true: a notice for all who switched its kind on; with notices, the list of the whole customer", "actions": ["notify", "notices"]},
+            {"name": "kind", "type": "string", "label": "The kind of a notice, in the product's own words; people switch channels on by it", "required_for": ["notify"]},
+            {"name": "channels", "type": "array", "label": "For broadcast, and for a notice the program sends whatever the person chose", "required_for": ["broadcast"]},
+            {"name": "preferences", "type": "json",
+             "label": "By channel true, false or an object of kinds, each true or false; '*' is every kind not named; null takes a choice away", "actions": ["set_preferences"]},
+            {"name": "addresses", "type": "json", "label": "By channel the person's address; null takes it away", "actions": ["set_preferences"]},
+            {"name": "notice_id", "type": "string", "label": "Which notice", "required_for": ["settle"]},
+            {"name": "notice_ids", "type": "array", "label": "Which notices were read", "actions": ["mark_read"]},
+            {"name": "all", "type": "boolean", "label": "true: every notice of the person was read", "actions": ["mark_read"]},
+            {"name": "only", "type": "string", "label": "Only notices that are unread, read or open", "actions": ["notices"], "options": ["unread", "read", "open"]},
+            {"name": "was_sent", "type": "boolean", "label": "Of a notice that may be out: true closes it, false lets it be tried again", "required_for": ["settle"]},
+            {"name": "start", "type": "string", "label": "First day that is counted", "actions": ["usage"]},
+            {"name": "end", "type": "string", "label": "Last day that is counted", "actions": ["usage"]},
+            {"name": "limit", "type": "number", "label": "How many are shown, the newest first; 50 where nothing is said", "actions": ["notices", "outbox"]},
+        ],
         "quick_actions": [
             {"icon": "✉️", "label": "Send Email", "prompt": "Send an email notification"},
             {"icon": "🔗", "label": "Webhook", "prompt": "POST signed JSON to NOTIFY_WEBHOOK_URL"},
@@ -239,7 +315,7 @@ class NotificationBlock(TypedBlock):
         ],
     }
 
-    @only_what_is_said(keep=("payload", "input", "params", "blocks"), beside=True)
+    @only_what_is_said(keep=("payload", "input", "params", "blocks", "preferences", "addresses"), beside=True)
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
         if input_data is not None and not isinstance(input_data, dict):
@@ -264,9 +340,15 @@ class NotificationBlock(TypedBlock):
         elif action == "outbox":
             async with kept(self._box) as in_a_file:
                 return {**self._list_outbox(data), "outbox_kept": "in a file" if in_a_file else "in memory only"}
-        else:
+        does = {"notify": self._notify, "notices": self._list_notices, "mark_read": self._mark_read, "send_open": self._send_open, "settle": self._settle,
+                "preferences": self._preferences, "set_preferences": self._set_preferences, "usage": self._usage}.get(action)
+        if does is None:
             return {"status": "error", "error": f"Unknown action: {action}",
                     "valid_actions": list(self.ACTIONS)}
+        try:
+            return await does({**data, "tenant_id": "" if data.get("tenant_id") is None else _text(data["tenant_id"], "tenant_id")})
+        except ValueError as exc:
+            return {"status": "error", "error": str(exc), "action": action}
 
     # ── Core Send ──────────────────────────────────────────────────────────────
 
@@ -275,7 +357,7 @@ class NotificationBlock(TypedBlock):
         if not isinstance(channel, str) or not channel.strip():
             return {
                 "status": "error",
-                "error": "channel required: one of mcp | email | webhook | smtp | slack",
+                "error": "channel required: one of mcp | email | webhook | smtp | slack | whatsapp",
             }
         channel = channel.strip().lower()
         for field in ("message", "subject", "html"):
@@ -291,6 +373,7 @@ class NotificationBlock(TypedBlock):
             "webhook": self._send_webhook,
             "smtp": self._send_smtp_url,
             "slack": self._send_slack,
+            "whatsapp": self._send_whatsapp,
         }
         handler = handlers.get(channel)
         if not handler:
@@ -321,7 +404,7 @@ class NotificationBlock(TypedBlock):
                 or not all(isinstance(c, str) and c.strip() for c in channels)):
             return {
                 "status": "error",
-                "error": "channels required: a list of any of mcp | email | webhook | smtp | slack",
+                "error": "channels required: a list of any of mcp | email | webhook | smtp | slack | whatsapp",
             }
         results = []
         for channel in channels:
@@ -843,6 +926,322 @@ class NotificationBlock(TypedBlock):
         except Exception as e:
             return {"status": "error", "channel": "slack", "sent": False, "error": f"Slack failed: {e}"}
 
+    # ── WhatsApp ───────────────────────────────────────────────────────────────
+
+    async def _send_whatsapp(self, data: Dict) -> Dict:
+        """Through the block that holds the product's provider, consent and allowlist. Its word is this send's word."""
+        to = data.get("to")
+        text = data.get("message") or data.get("body") or data.get("text")
+        if not isinstance(to, str) or "," in to:
+            return {"status": "error", "channel": "whatsapp", "sent": False, "error": "to required: one number"}
+        if not isinstance(text, str):
+            return {"status": "error", "channel": "whatsapp", "sent": False, "error": "message required: whatsapp carries text"}
+        try:
+            block = self.resolve_block("connector_messaging")
+        except Exception as e:  # restricted / tier-gated resolution
+            logger.warning("connector_messaging cannot be used: %s", e)
+            block = None
+        if block is None:
+            return {"status": "error", "channel": "whatsapp", "sent": False, "error_kind": UNAVAILABLE,
+                    "error": "the block connector_messaging, which sends to whatsapp, is not here"}
+        answer = await block.execute({"to": to, "body": text}, {"action": "send"})
+        result = answer.get("result") if isinstance(answer, dict) and isinstance(answer.get("result"), dict) else {}
+        message_id = result.get("message_id") or (result.get("data") or {}).get("message_id")
+        if result_is_refusal(answer) or result_is_refusal(result) or not message_id:
+            why = result.get("error") or result.get("reason") or result.get("detail") or "connector_messaging did not say that it was sent"
+            return {"status": "error", "channel": "whatsapp", "sent": False, "error": f"whatsapp: {why}"}
+        return {"status": "success", "channel": "whatsapp", "sent": True, "message_id": message_id}
+
+    # ── Notices: raised, sent, failed, read ────────────────────────────────────
+
+    NOTICE_LIMIT = 5000  # of one customer; the oldest that are done make room, one that is open never does
+
+    @staticmethod
+    def _kept_word(in_a_file: Optional[bool]) -> str:
+        return "in a file" if in_a_file else "in memory only: gone when this program ends or the block is made anew"
+
+    @staticmethod
+    def _state(notice: Dict) -> str:
+        """``open`` while a channel has not taken it; ``recorded`` when none was to send it."""
+        states = {d["state"] for d in notice["deliveries"].values()} - {"switched_off"}
+        return "open" if states - {"sent"} else "sent" if states else "recorded"
+
+    def _shown_notice(self, notice: Dict) -> Dict:
+        return {**{k: v for k, v in notice.items() if k not in ("tenant_id", "html") and v is not None}, "state": self._state(notice), "read": bool(notice["read_at"])}
+
+    def _on_for(self, tenant: str, person: str, kind: str) -> List[str]:
+        """The channels this person switched on for this kind of notice. ``*`` is every kind that is not named."""
+        chosen = self._book.people.get(tenant, {}).get(person, {}).get("channels", {})
+        return [c for c in self.TO_A_PERSON if chosen.get(c, {}).get(kind, chosen.get(c, {}).get("*")) is True]
+
+    def _address(self, notice: Dict, channel: str) -> Optional[str]:
+        """The address the program said for this notice, else the person's own as it is now."""
+        said = notice["deliveries"][channel].get("said_to")
+        return said or self._book.people.get(notice["tenant_id"], {}).get(notice["person_id"], {}).get("addresses", {}).get(channel)
+
+    def _for_whom(self, data: Dict) -> Optional[List[str]]:
+        """The persons a notice is for, None for everyone who switched its kind on."""
+        everyone = data.get("everyone")
+        ways = [w for w in ("person_id", "person_ids") if data.get(w) is not None] + (["everyone"] if everyone is True else [])
+        if len(ways) != 1 or everyone not in (None, True, False):
+            raise ValueError("say for whom, in one way: person_id, person_ids, or everyone: true for all who switched this kind on")
+        if ways == ["everyone"]:
+            return None
+        people = data["person_ids"] if ways == ["person_ids"] else [data["person_id"]]
+        if not isinstance(people, list) or not people:
+            raise ValueError("person_ids must be a list of persons")
+        return list(dict.fromkeys(_text(p, "person_id") for p in people))
+
+    async def _notify(self, data: Dict) -> Dict:
+        tenant, kind, message = data["tenant_id"], _text(data.get("kind"), "kind"), data.get("message")
+        if not isinstance(message, str):
+            raise ValueError("message is required, as text")
+        for field in ("subject", "html"):
+            if data.get(field) is not None and not isinstance(data[field], str):
+                raise ValueError(f"{field} must be a text")
+        people, named, to = self._for_whom(data), data.get("channels"), data.get("to")
+        if named is not None and (not isinstance(named, list) or not named or any(c not in self.TO_A_PERSON for c in named)):
+            raise ValueError(f"channels must be a list of any of {', '.join(self.TO_A_PERSON)}")
+        if to is not None and (not isinstance(to, str) or "," in to or data.get("person_id") is None or named is None or len(named) != 1 or named == ["slack"]):
+            raise ValueError("to is one address, for one person_id and one channel in channels; slack has the product's own")
+        payload = data.get("payload")
+        try:
+            payload = None if payload is None else json.loads(json.dumps(payload, allow_nan=False))
+        except (TypeError, ValueError):
+            raise ValueError("payload must be plain values, as JSON holds them") from None
+
+        raised: List[Dict] = []
+        async with kept(self._book) as in_a_file:
+            if people is None:
+                people = [p for p in self._book.people.get(tenant, {}) if self._on_for(tenant, p, kind)]
+            for person in people:
+                channels = list(dict.fromkeys(named)) if named else self._on_for(tenant, person, kind)
+                chosen_by = {"state": "waiting", "attempts": 0, "chosen_by": "the program" if named else "the person", **({"said_to": to} if to else {})}
+                notice = {
+                    "notice_id": uuid.uuid4().hex, "tenant_id": tenant, "person_id": person, "kind": kind, "subject": data.get("subject"),
+                    "message": message, "html": data.get("html"), "payload": payload, "raised_at": _now(), "read_at": None,
+                    "deliveries": {c: dict(chosen_by) for c in channels},
+                }
+                self._book.notices[notice["notice_id"]] = notice
+                raised.append({"notice_id": notice["notice_id"], "person_id": person, "channels": channels})
+            dropped = self._make_room(tenant, {one["notice_id"] for one in raised})
+        for one in raised:
+            await self._tell_the_program(one["notice_id"], tenant, one["person_id"], kind)
+            for channel in one["channels"]:
+                await self._deliver(one["notice_id"], channel)
+        async with kept(self._book):
+            shown = [self._shown_notice(self._book.notices[one["notice_id"]]) for one in raised if one["notice_id"] in self._book.notices]
+        still, listed = (sum(n["state"] == state for n in shown) for state in ("open", "recorded"))
+        note = (f"{still} could not be sent by every channel and stay open: send_open tries them again" if still
+                else "nobody switched this kind on, so no notice was raised" if not shown
+                else f"{listed} stand in the person's list only: no channel is switched on for {kind[:60]!r}" if listed else "")
+        return {
+            "status": "partial" if still else "success", "notices": shown, "count": len(shown), "sent": bool(shown) and all(n["state"] == "sent" for n in shown),
+            **({"note": note} if note else {}), **({"oldest_dropped": dropped} if dropped else {}), "notices_kept": self._kept_word(in_a_file),
+        }
+
+    def _make_room(self, tenant: str, new: set) -> int:
+        mine = [n for n in self._book.notices.values() if n["tenant_id"] == tenant]
+        done = sorted((n for n in mine if n["notice_id"] not in new and self._state(n) != "open"), key=lambda n: (n["read_at"] is None, n["raised_at"]))
+        gone = done[: max(0, len(mine) - self.NOTICE_LIMIT)]
+        for notice in gone:
+            del self._book.notices[notice["notice_id"]]
+        return len(gone)
+
+    async def _tell_the_program(self, notice_id: str, tenant: str, person: str, kind: str) -> None:
+        """For a page that is open now: whoever subscribed to ``notice.raised`` hears whose it is, not what it says."""
+        await notification_hub.emit(NotificationEvent(event_type="notice.raised", source_block=self.name,
+                                                      payload={"notice_id": notice_id, "tenant_id": tenant, "person_id": person, "kind": kind}))
+
+    def _cannot(self, channel: str, to: Optional[str]) -> str:
+        """Why nothing would leave, before anything is tried. A notice does not go into the outbox: it stays open itself."""
+        if to is None and channel in ("email", "smtp", "whatsapp"):
+            return f"no address of this person is known for {channel}: set_preferences takes it in addresses"
+        if channel == "smtp" and not self._env("SMTP_URL"):
+            return "SMTP_URL not set"
+        if channel == "webhook" and to is None and not self._env("NOTIFY_WEBHOOK_URL"):
+            return "NOTIFY_WEBHOOK_URL not set and the person has no address for webhook"
+        return ""
+
+    async def _deliver(self, notice_id: str, channel: str) -> None:
+        """Mark, send, close: three steps, so that a stop between any two of them never sends twice."""
+        async with kept(self._book):
+            notice = self._book.notices.get(notice_id)
+            if notice is None or notice["deliveries"][channel]["state"] not in ("waiting", "failed"):
+                return  # another call has it
+            delivery = notice["deliveries"][channel]
+            if delivery["chosen_by"] == "the person" and channel not in self._on_for(notice["tenant_id"], notice["person_id"], notice["kind"]):
+                delivery.update(state="switched_off", at=_now())
+                return
+            to = self._address(notice, channel)
+            delivery.update(attempts=delivery["attempts"] + 1, at=_now())
+            cannot = self._cannot(channel, to)
+            if cannot:
+                delivery.update(state="failed", why=cannot)
+                return
+            delivery["state"] = "sending"
+            mine = json.loads(json.dumps(notice))
+        payload = mine["payload"] if isinstance(mine["payload"], dict) else {} if mine["payload"] is None else {"value": mine["payload"]}
+        said = {"channel": channel, "message": mine["message"], "event": mine["kind"], "payload": {**payload, "notice_id": notice_id},
+                **{k: mine[k] for k in ("subject", "html") if mine[k]}, **({"url" if channel == "webhook" else "to": to} if to and channel != "slack" else {})}
+        try:
+            result = await self._send(said)
+        except Exception as exc:  # noqa: BLE001 - whether it left nobody can say, so it is not sent again by itself
+            result = {"error": f"{type(exc).__name__}: {exc}"}
+        async with kept(self._book):
+            notice = self._book.notices.get(notice_id)
+            if notice is not None and notice["deliveries"][channel]["state"] == "sending":
+                why = str(result.get("error") or result.get("note") or "the channel did not say why")[:500]
+                self._close(notice, channel, result.get("sent"), why, result.get("message_id"))
+
+    def _close(self, notice: Dict, channel: str, sent: Any, why: str, message_id: Any = None) -> None:
+        delivery = notice["deliveries"][channel]
+        if sent is True:
+            delivery.pop("why", None)
+            delivery.update(state="sent", sent_at=_now(), **({"message_id": str(message_id)} if message_id else {}))
+            day = self._book.sent_counts.setdefault(notice["tenant_id"], {}).setdefault(delivery["sent_at"][:10], {})
+            day[channel] = day.get(channel, 0) + 1
+        elif sent is False:
+            delivery.update(state="failed", failed_at=_now(), why=why)
+        else:
+            delivery["why"] = why
+
+    async def _send_open(self, data: Dict) -> Dict:
+        """Everything of this customer that a channel did not take yet, once more. The program calls it as often as it wants."""
+        tenant, only, person = data["tenant_id"], data.get("notice_id"), data.get("person_id")
+
+        def asked() -> List[Dict]:
+            return [n for n in self._book.notices.values() if n["tenant_id"] == tenant and only in (None, n["notice_id"]) and person in (None, n["person_id"])]
+
+        async with kept(self._book) as in_a_file:
+            mine = asked()
+            if only is not None and not mine:
+                raise ValueError(f"there is no notice {str(only)[:60]!r} here")
+            todo = [(n["notice_id"], c) for n in mine for c, d in n["deliveries"].items() if d["state"] in ("waiting", "failed")]
+        for notice_id, channel in todo:
+            await self._deliver(notice_id, channel)
+        async with kept(self._book):
+            tried = {i for i, _ in todo}
+            shown = [self._shown_notice(n) for n in asked() if n["notice_id"] in tried]
+            unsure = [{"notice_id": n["notice_id"], "person_id": n["person_id"], "channel": c, "since": d["at"], **({"why": d["why"]} if d.get("why") else {})}
+                      for n in asked() for c, d in n["deliveries"].items() if d["state"] == "sending"]
+        still = sum(n["state"] == "open" for n in shown)
+        return {
+            "status": "partial" if still or unsure else "success", "notices": shown, "count": len(shown), "still_open": still, "unsure": unsure,
+            **({"note": "the unsure ones were on their way when the program stopped, or the channel did not say; they may be out and are not sent again until settle says"}
+               if unsure else {}),
+            "notices_kept": self._kept_word(in_a_file),
+        }
+
+    async def _settle(self, data: Dict) -> Dict:
+        """Somebody looked whether it had gone out."""
+        if not isinstance(data.get("was_sent"), bool):
+            raise ValueError("was_sent is required: true or false")
+        channel = _text(data.get("channel"), "channel")
+        async with kept(self._book) as in_a_file:
+            notice = self._book.notices.get(_text(data.get("notice_id"), "notice_id"))
+            if notice is None or notice["tenant_id"] != data["tenant_id"] or channel not in notice["deliveries"]:
+                raise ValueError("there is no such notice here, or it was not to go by this channel")
+            state = notice["deliveries"][channel]["state"]
+            if state != "sending":
+                raise ValueError(f"by {channel} it is {state}; only one that may be out is settled")
+            self._close(notice, channel, data["was_sent"], "somebody looked: it had not been sent")
+            return {"status": "success", "notices": [self._shown_notice(notice)], "count": 1, "notices_kept": self._kept_word(in_a_file)}
+
+    async def _list_notices(self, data: Dict) -> Dict:
+        limit, only = data.get("limit", 50), data.get("only")
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise ValueError("limit must be a positive integer")
+        if only not in (None, "unread", "read", "open"):
+            raise ValueError("only must be unread, read or open")
+        person = None if data.get("everyone") is True else _text(data.get("person_id"), "person_id")
+        async with kept(self._book) as in_a_file:
+            mine = [self._shown_notice(n) for n in self._book.notices.values() if n["tenant_id"] == data["tenant_id"] and person in (None, n["person_id"])]
+        fits = {None: lambda n: True, "open": lambda n: n["state"] == "open", "read": lambda n: n["read"], "unread": lambda n: not n["read"]}[only]
+        found = [n for n in reversed(mine) if fits(n)]
+        return {"status": "success", "notices": found[:limit], "count": len(found), "shown": len(found[:limit]), "unread": sum(not n["read"] for n in mine),
+                "open": sum(n["state"] == "open" for n in mine), "notices_kept": self._kept_word(in_a_file)}
+
+    async def _mark_read(self, data: Dict) -> Dict:
+        person, ids = _text(data.get("person_id"), "person_id"), data.get("notice_ids")
+        if ids is None and data.get("notice_id") is not None:
+            ids = [data["notice_id"]]
+        if (data.get("all") is True) == (ids is not None) or ids is not None and not isinstance(ids, list):
+            raise ValueError("say which: notice_id, a list of notice_ids, or all: true")
+        async with kept(self._book) as in_a_file:
+            mine = {i: n for i, n in self._book.notices.items() if n["tenant_id"] == data["tenant_id"] and n["person_id"] == person}
+            wanted = list(mine) if ids is None else [str(i) for i in ids]
+            missing = [i for i in wanted if i not in mine]
+            if missing and len(missing) == len(wanted):
+                raise ValueError(f"there is no notice {missing[0][:60]!r} of this person here")
+            for notice_id in wanted:
+                if notice_id in mine and mine[notice_id]["read_at"] is None:
+                    mine[notice_id]["read_at"] = _now()
+            read = {i: mine[i]["read_at"] for i in wanted if i in mine}
+        return {"status": "partial" if missing else "success", "read": read, "count": len(read), **({"not_found": missing} if missing else {}),
+                "notices_kept": self._kept_word(in_a_file)}
+
+    # ── What a person chose ────────────────────────────────────────────────────
+
+    async def _preferences(self, data: Dict) -> Dict:
+        person = _text(data.get("person_id"), "person_id")
+        async with kept(self._book) as in_a_file:
+            there = json.loads(json.dumps(self._book.people.get(data["tenant_id"], {}).get(person) or {"channels": {}, "addresses": {}}))
+        return {"status": "success", "preferences": there["channels"], "addresses": there["addresses"], "notices_kept": self._kept_word(in_a_file),
+                **({} if there["channels"] else {"note": "this person chose no channel yet: notices stand in the list and go nowhere"})}
+
+    async def _set_preferences(self, data: Dict) -> Dict:
+        """What is said is changed, the rest stays. null takes a choice or an address away."""
+        person = _text(data.get("person_id"), "person_id")
+        chosen, addresses = data.get("preferences"), data.get("addresses")
+        if chosen is None and addresses is None:
+            raise ValueError("preferences or addresses is required, as {'email': {'price_alert': true}} and {'email': 'p1@example.com'}")
+        for name, said in (("preferences", chosen), ("addresses", addresses)):
+            if said is not None and (not isinstance(said, dict) or any(c not in self.TO_A_PERSON for c in said)):
+                raise ValueError(f"{name} must be an object by channel: {', '.join(self.TO_A_PERSON)}")
+        for channel, on in (chosen or {}).items():
+            by_kind = on if isinstance(on, dict) else {"*": on}
+            if not all(isinstance(kind, str) and kind.strip() and (yes is None or isinstance(yes, bool)) for kind, yes in by_kind.items()):
+                raise ValueError(f"preferences.{channel} must be true or false for every kind of notice, or an object of kinds, each true or false")
+        for channel, to in (addresses or {}).items():
+            if channel == "slack":
+                raise ValueError("slack goes to the product's one address; no person has one of their own")
+            if to is not None and (not isinstance(to, str) or not to.strip() or any(sign in to for sign in ",\r\n")):
+                raise ValueError(f"addresses.{channel} must be one address")
+            if to is not None and channel == "webhook" and not to.strip().startswith(("http://", "https://")):
+                raise ValueError("addresses.webhook must be a web address")
+        async with kept(self._book):
+            there = self._book.people.setdefault(data["tenant_id"], {}).setdefault(person, {"channels": {}, "addresses": {}})
+            for channel, on in (chosen or {}).items():
+                # true or false is for every kind and takes the place of what was chosen; an object changes only the kinds it names
+                now = {**there["channels"].get(channel, {}), **on} if isinstance(on, dict) else {"*": on}
+                there["channels"][channel] = {kind: yes for kind, yes in now.items() if yes is not None}
+                if not there["channels"][channel]:
+                    del there["channels"][channel]
+            for channel, to in (addresses or {}).items():
+                there["addresses"].pop(channel, None)
+                if to is not None:
+                    there["addresses"][channel] = to.strip()
+        return await self._preferences(data)
+
+    async def _usage(self, data: Dict) -> Dict:
+        """How many notices went out, by day (UTC) and channel."""
+        ends = []
+        for name, said in (("start", data.get("start")), ("end", data.get("end"))):
+            try:
+                ends.append(None if said is None else date.fromisoformat(str(said)[:10]).isoformat())
+            except ValueError:
+                raise ValueError(f"{name} must be a date like 2026-01-31") from None
+        async with kept(self._book) as in_a_file:
+            days = {day: dict(by) for day, by in sorted(self._book.sent_counts.get(data["tenant_id"], {}).items())
+                    if (ends[0] is None or day >= ends[0]) and (ends[1] is None or day <= ends[1])}
+        totals: Dict[str, int] = {}
+        for by in days.values():
+            for channel, sent in by.items():
+                totals[channel] = totals.get(channel, 0) + sent
+        return {"status": "success", "sent_by_channel": totals, "days": days, "count": sum(totals.values()),
+                "note": "notices that a channel took; a plain send or broadcast is not counted", "notices_kept": self._kept_word(in_a_file)}
+
     # ── Health ─────────────────────────────────────────────────────────────────
 
     def _health_check(self) -> Dict:
@@ -865,6 +1264,7 @@ class NotificationBlock(TypedBlock):
                 "webhook": "live" if webhook_live else "outbox",
                 "webhook_signed": bool(self._env("NOTIFY_WEBHOOK_SECRET")),
                 "smtp": "live" if smtp_live else "outbox",
+                "whatsapp": "through connector_messaging, which says itself whether it can send",
                 "outbox_size": len(self._outbox),
             },
             "block_id": self.name,

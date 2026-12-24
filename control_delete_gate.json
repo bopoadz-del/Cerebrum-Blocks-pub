@@ -141,19 +141,6 @@
       "include_in_ci": true
     },
     {
-      "block": "historical_benchmark",
-      "module": "app.blocks.historical_benchmark",
-      "class": "HistoricalBenchmarkBlock",
-      "method": "process",
-      "tests": [
-        "tests/test_historical_benchmark_pg.py"
-      ],
-      "fixture": null,
-      "certified": false,
-      "include_in_ci": false,
-      "note": "NOT CERTIFIED - BAR3 FAIL: suite stayed GREEN on a plausible-success gut. tests/test_historical_benchmark_pg.py exercises the 746-line parallel copy at tests/_fixtures/historical_benchmark.py and never imports app/blocks/historical_benchmark.py. The_Fork's tests/test_historical_benchmark.py cannot be harvested: this block has no supported_locations(), 22 location keys against The_Fork's 80+, no cost `basis` on any rate, and _location_factor() returns a bare float, so an unlisted country is silently priced at the US baseline instead of being flagged location_matched=False."
-    },
-    {
       "block": "sympy_reasoning",
       "module": "app.blocks.sympy_reasoning",
       "class": "SymPyReasoningBlock",

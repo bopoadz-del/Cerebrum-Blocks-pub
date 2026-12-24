@@ -9,11 +9,16 @@
       "check": "fails loud when a required credential or key is absent",
       "id": "missing_credential",
       "status": "failed"
+    },
+    {
+      "check": "a notice that a channel did not take stays open and is not called sent",
+      "id": "never_marked_sent",
+      "status": "partial"
     }
   ],
   "author": "Cerebrum Team",
   "capability_class": "messaging",
-  "description": "Sends a message by email, signed webhook, SMTP or Slack, or to another block (mcp). What cannot be sent goes to an outbox kept in a file under DATA_DIR; nothing sends it later. The channel and the recipient said beside the input hold; which block mcp calls is the product's to say, beside the input or in NOTIFY_MCP_BLOCKS.",
+  "description": "Sends a message by email, signed webhook, SMTP, Slack or WhatsApp (through connector_messaging), or to another block (mcp). notify raises a notice for a person: it stands in the person's list, goes out by the channels the person switched on for its kind, and its record says when it was raised, sent, failed and why, and read. One that a channel did not take stays open until send_open gets it out; one that may be out is shown as unsure and not sent twice. No channel is on until it is chosen. The block has no clock: the program calls send_open. A plain send by smtp or webhook with no server or address set goes to an outbox to read; nothing sends that later. Kept in a file under DATA_DIR, notices apart per tenant_id. The channel and the recipient said beside the input hold; which block mcp calls is the product's to say, beside the input or in NOTIFY_MCP_BLOCKS.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e3d9e6bd956fa0b86fe14135e50f4ab3ac024ba234dc52a67b9ec99585855c81",
@@ -32,20 +37,262 @@
       "type": "json"
     },
     {
-      "description": "Channel",
+      "description": "For send and settle; one of mcp, email, webhook, smtp, slack, whatsapp",
       "name": "channel",
-      "required": true,
+      "required": false,
+      "required_for": [
+        "send",
+        "settle"
+      ],
       "type": "string"
     },
     {
-      "description": "Message",
+      "description": "What is said",
       "name": "message",
-      "required": true,
+      "required": false,
+      "required_for": [
+        "send",
+        "notify"
+      ],
       "type": "string"
+    },
+    {
+      "description": "An address: for email, smtp and whatsapp the person's, for webhook a URL. With notify only for one person_id and one channel",
+      "name": "to",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "send",
+        "broadcast",
+        "notify"
+      ],
+      "description": "The subject of an email",
+      "name": "subject",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "send",
+        "broadcast",
+        "notify"
+      ],
+      "description": "The same as a page, for an email",
+      "name": "html",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "send",
+        "broadcast"
+      ],
+      "description": "The address of a webhook, where it is not the product's own",
+      "name": "url",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "send",
+        "broadcast"
+      ],
+      "description": "More headers for a webhook",
+      "name": "headers",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Figures and fields that go with the message",
+      "name": "payload",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "actions": [
+        "send",
+        "broadcast"
+      ],
+      "description": "Slack's own blocks",
+      "name": "blocks",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "send",
+        "broadcast"
+      ],
+      "description": "The name of what happened, in the envelope of a send",
+      "name": "event",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "send",
+        "broadcast"
+      ],
+      "description": "Who sends, in the envelope of a send",
+      "name": "source",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The customer; notices and choices of one are never shown to another",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Whose notice, list or choice it is; the program says it from its sign-in",
+      "name": "person_id",
+      "required": false,
+      "required_for": [
+        "mark_read",
+        "preferences",
+        "set_preferences"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "notify"
+      ],
+      "description": "Several persons a notice is for",
+      "name": "person_ids",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "notify",
+        "notices"
+      ],
+      "description": "true: a notice for all who switched its kind on; with notices, the list of the whole customer",
+      "name": "everyone",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "The kind of a notice, in the product's own words; people switch channels on by it",
+      "name": "kind",
+      "required": false,
+      "required_for": [
+        "notify"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "For broadcast, and for a notice the program sends whatever the person chose",
+      "name": "channels",
+      "required": false,
+      "required_for": [
+        "broadcast"
+      ],
+      "type": "array"
+    },
+    {
+      "actions": [
+        "set_preferences"
+      ],
+      "description": "By channel true, false or an object of kinds, each true or false; '*' is every kind not named; null takes a choice away",
+      "name": "preferences",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "actions": [
+        "set_preferences"
+      ],
+      "description": "By channel the person's address; null takes it away",
+      "name": "addresses",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Which notice",
+      "name": "notice_id",
+      "required": false,
+      "required_for": [
+        "settle"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "mark_read"
+      ],
+      "description": "Which notices were read",
+      "name": "notice_ids",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "mark_read"
+      ],
+      "description": "true: every notice of the person was read",
+      "name": "all",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "actions": [
+        "notices"
+      ],
+      "description": "Only notices that are unread, read or open",
+      "name": "only",
+      "options": [
+        "unread",
+        "read",
+        "open"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Of a notice that may be out: true closes it, false lets it be tried again",
+      "name": "was_sent",
+      "required": false,
+      "required_for": [
+        "settle"
+      ],
+      "type": "boolean"
+    },
+    {
+      "actions": [
+        "usage"
+      ],
+      "description": "First day that is counted",
+      "name": "start",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "usage"
+      ],
+      "description": "Last day that is counted",
+      "name": "end",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "notices",
+        "outbox"
+      ],
+      "description": "How many are shown, the newest first; 50 where nothing is said",
+      "name": "limit",
+      "required": false,
+      "type": "number"
     },
     {
       "default": "send",
-      "description": "What the block does; one of: send, broadcast, health, outbox; take no input payload: health, outbox",
+      "description": "What the block does; one of: send, broadcast, health, outbox, notify, notices, mark_read, send_open, settle, preferences, set_preferences, usage; take no input payload: health, outbox",
       "input_free": [
         "health",
         "outbox"
@@ -55,62 +302,16 @@
         "send",
         "broadcast",
         "health",
-        "outbox"
+        "outbox",
+        "notify",
+        "notices",
+        "mark_read",
+        "send_open",
+        "settle",
+        "preferences",
+        "set_preferences",
+        "usage"
       ],
-      "required": false,
-      "type": "string"
-    },
-    {
-      "description": "To",
-      "name": "to",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "description": "Subject",
-      "name": "subject",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "description": "Html",
-      "name": "html",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "description": "Url",
-      "name": "url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "description": "Headers",
-      "name": "headers",
-      "required": false,
-      "type": "json"
-    },
-    {
-      "description": "Payload",
-      "name": "payload",
-      "required": false,
-      "type": "json"
-    },
-    {
-      "description": "Blocks",
-      "name": "blocks",
-      "required": false,
-      "type": "array"
-    },
-    {
-      "description": "Event",
-      "name": "event",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "description": "Source",
-      "name": "source",
       "required": false,
       "type": "string"
     }
@@ -221,10 +422,60 @@
       "name": "outbox_kept",
       "required": false,
       "type": "json"
+    },
+    {
+      "description": "Notices",
+      "name": "notices",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Unsure",
+      "name": "unsure",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Preferences",
+      "name": "preferences",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Addresses",
+      "name": "addresses",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Read",
+      "name": "read",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Not Found",
+      "name": "not_found",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Sent By Channel",
+      "name": "sent_by_channel",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Days",
+      "name": "days",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "connector_messaging"
+    ],
     "filesystem": true,
     "imports": [],
     "network": true
@@ -302,17 +553,6 @@
       "widget": "text"
     },
     {
-      "label": "Action",
-      "name": "action",
-      "options": [
-        "send",
-        "broadcast",
-        "health",
-        "outbox"
-      ],
-      "widget": "select"
-    },
-    {
       "label": "To",
       "name": "to",
       "widget": "text"
@@ -356,9 +596,113 @@
       "label": "Source",
       "name": "source",
       "widget": "text"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Person Id",
+      "name": "person_id",
+      "widget": "text"
+    },
+    {
+      "label": "Person Ids",
+      "name": "person_ids",
+      "widget": "json"
+    },
+    {
+      "label": "Everyone",
+      "name": "everyone",
+      "widget": "toggle"
+    },
+    {
+      "label": "Kind",
+      "name": "kind",
+      "widget": "text"
+    },
+    {
+      "label": "Channels",
+      "name": "channels",
+      "widget": "json"
+    },
+    {
+      "label": "Preferences",
+      "name": "preferences",
+      "widget": "json"
+    },
+    {
+      "label": "Addresses",
+      "name": "addresses",
+      "widget": "json"
+    },
+    {
+      "label": "Notice Id",
+      "name": "notice_id",
+      "widget": "text"
+    },
+    {
+      "label": "Notice Ids",
+      "name": "notice_ids",
+      "widget": "json"
+    },
+    {
+      "label": "All",
+      "name": "all",
+      "widget": "toggle"
+    },
+    {
+      "label": "Only",
+      "name": "only",
+      "options": [
+        "unread",
+        "read",
+        "open"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Was Sent",
+      "name": "was_sent",
+      "widget": "toggle"
+    },
+    {
+      "label": "Start",
+      "name": "start",
+      "widget": "text"
+    },
+    {
+      "label": "End",
+      "name": "end",
+      "widget": "text"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "number"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "send",
+        "broadcast",
+        "health",
+        "outbox",
+        "notify",
+        "notices",
+        "mark_read",
+        "send_open",
+        "settle",
+        "preferences",
+        "set_preferences",
+        "usage"
+      ],
+      "widget": "select"
     }
   ],
-  "version": "1.1.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",

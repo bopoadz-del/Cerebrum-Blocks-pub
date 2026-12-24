@@ -1,54 +1,94 @@
 {
-  "acceptance": [],
+  "acceptance": [
+    {
+      "check": "an item without a value on the first or last day is not measured and is named, unless max_days_back lets an earlier value stand",
+      "id": "nothing_is_filled_in",
+      "status": "partial"
+    },
+    {
+      "check": "figures of a day after the period began choose nothing",
+      "id": "known_then",
+      "status": "failed"
+    }
+  ],
   "author": "Cerebrum Team",
-  "description": "Indicative unit rates in USD for eleven common construction items (concrete, reinforcing and structural steel, formwork, blockwork, plaster, paint, tiles, excavation, backfill, asphalt), each per its own unit and with what it covers. They are general knowledge from no publication, and every answer says so. An item that only shares a word with a rate gets no figure: the candidates are listed and the caller chooses. Another unit is refused. A figure is given only at a place whose location factor names its published source, from the table at LOCATION_FACTORS_PATH; a table that holds one place twice is refused; a kind of project changes no price. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
-  "digests": {
-    "Dockerfile": "ead98186c52586c7998f608b675e250d315e59b0857b06b70e049e35efdfbbb3",
-    "block.json": "ed1b1787cdf999c3350522e1333d957675fb408899838969ef39c0fe829c22b1",
-    "block.py": "0674326e0ddc917b981cd1579b9d05fa1b6506bc41014d58a82b9b78aea44f95",
-    "kunitrates/__init__.py": "7eae91c16eb619b710611c25ed5f9913d107cce5ed91971b59b75b10e5b2c3da",
-    "kunitrates/lookup.py": "cd479555621a4df40859c4ffb1076d536d6ffab646bd37d4e537867f553158c6",
-    "kunitrates/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
-    "kunitrates/rates.py": "4c39112f779c8ec0456fc9be06e0cc271bb894546e2cc8992e0763d174968616",
-    "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
-  },
+  "description": "Holds the past values of chosen items against a benchmark over a period: the return of each, their plain average, how many won and lost, and the difference to the benchmark over the same dates, in percentage points. The caller gives the values, or the product wired a source for them (history_source); the block fetches nothing itself. Items are chosen by name, or by a formula on figures that were known when the period began: later figures are refused. A day without a value is named and never filled in; an earlier value stands for it only within max_days_back. Rows that are none, items that could not be measured and the reason are listed. It holds no rates or values of its own and says nothing of the future.",
   "execution": {
+    "entrypoint": "block.py",
     "image": "ghcr.io/cerebrum-blocks/historical_benchmark:latest",
-    "type": "docker"
+    "type": "python"
   },
   "id": "historical_benchmark",
   "inputs": [
     {
-      "description": "A record with item, unit and location, or the item's name",
+      "description": "The request payload; its fields may also be passed individually",
       "name": "input",
       "required": false,
       "type": "json"
     },
     {
-      "default": "",
-      "description": "What is to be priced, by its name",
-      "name": "item",
+      "description": "The past values by item, the benchmark's too: a list of rows of date and value (or close), or an object with values, unit and basis. Not needed where the product wired a source, and then only beside the input",
+      "name": "series",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The name of the series the items are held against",
+      "name": "benchmark",
+      "required": false,
+      "required_for": [
+        "compare"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "First day of the period, as 2026-01-31",
+      "name": "start",
+      "required": false,
+      "required_for": [
+        "compare"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "Last day of the period",
+      "name": "end",
+      "required": false,
+      "required_for": [
+        "compare"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The items by name; left out, every series but the benchmark",
+      "name": "items",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "How many days before a day without a value an earlier value may stand for it; left out, none may",
+      "name": "max_days_back",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Chooses among the items: comparisons of a figure with a number, with and, or and brackets",
+      "name": "formula",
       "required": false,
       "type": "string"
     },
     {
-      "default": "",
-      "description": "The unit the rate is wanted per; refused when the rate is per another",
-      "name": "unit",
+      "description": "For a formula: by item its figures and 'at', the day they were known, not after the start",
+      "name": "metrics",
       "required": false,
-      "type": "string"
+      "type": "json"
     },
     {
-      "default": "",
-      "description": "A place in the table of location factors",
-      "name": "location",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Changes no price: the answer says that it was not applied",
-      "name": "project_type",
+      "description": "What the block does",
+      "name": "action",
+      "options": [
+        "compare"
+      ],
       "required": false,
       "type": "string"
     }
@@ -58,54 +98,16 @@
   "never": [],
   "outputs": [
     {
-      "description": "base_usd, adjusted_usd for the place, and the currency",
-      "name": "rates",
+      "description": "Return of each item and of the benchmark in per cent, their difference in points, the average, winners and losers of the chosen, and what could not be measured, decided or read, with the reason",
+      "name": "result",
+      "required": true,
       "type": "json"
-    },
-    {
-      "description": "The unit of the rate",
-      "name": "rate_is_per",
-      "type": "string"
-    },
-    {
-      "description": "What the rate covers: supply only, supply and fix, or plant and labour",
-      "name": "basis_note",
-      "type": "string"
-    },
-    {
-      "description": "With status choose: the rates the item may mean, each with its unit and what it covers",
-      "name": "candidates",
-      "type": "array"
-    },
-    {
-      "description": "The location factor and the publication it is from",
-      "name": "factors",
-      "type": "json"
-    },
-    {
-      "description": "Why no figure is given for a place",
-      "name": "location_note",
-      "type": "string"
-    },
-    {
-      "description": "What was given and changes nothing, with the reason",
-      "name": "not_applied",
-      "type": "json"
-    },
-    {
-      "description": "That the rates are from no publication",
-      "name": "source_note",
-      "type": "string"
     }
   ],
-  "package": "kunitrates",
   "permissions": {
     "blocks": [],
-    "filesystem": true,
-    "imports": [
-      "os",
-      "sys"
-    ],
+    "filesystem": false,
+    "imports": [],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -113,44 +115,72 @@
     {
       "kind": "caller",
       "scope": "input"
-    },
-    {
-      "kind": "env",
-      "scope": "LOCATION_FACTORS_PATH"
-    },
-    {
-      "kind": "file",
-      "scope": "the table of location factors"
     }
   ],
   "requires": [],
-  "signature": "77gAC28jrGThFIQ1KaeVMVlxm6H6nAQFTBYRdiQvwc5CipLFfGmx6PS83ahBlo2YOncTBWAyUTVZtKQ86cm3Cw==",
   "tags": [
-    "construction",
-    "cost",
     "benchmark",
-    "unit-rates",
-    "aec"
+    "performance",
+    "backtest",
+    "time-series"
   ],
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Item",
-      "name": "item",
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Series",
+      "name": "series",
+      "widget": "json"
+    },
+    {
+      "label": "Benchmark",
+      "name": "benchmark",
       "widget": "text"
     },
     {
-      "label": "Unit (m3, m2, kg)",
-      "name": "unit",
+      "label": "Start",
+      "name": "start",
       "widget": "text"
     },
     {
-      "label": "Location",
-      "name": "location",
+      "label": "End",
+      "name": "end",
       "widget": "text"
+    },
+    {
+      "label": "Items",
+      "name": "items",
+      "widget": "json"
+    },
+    {
+      "label": "Max Days Back",
+      "name": "max_days_back",
+      "widget": "number"
+    },
+    {
+      "label": "Formula",
+      "name": "formula",
+      "widget": "text"
+    },
+    {
+      "label": "Metrics",
+      "name": "metrics",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "compare"
+      ],
+      "widget": "select"
     }
   ],
-  "version": "1.1",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",

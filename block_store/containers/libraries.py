@@ -105,7 +105,7 @@ class LibrariesContainer(UniversalContainer):
     - sympy_reasoning  → symbolic variance analysis
     - spec_analyzer    → PDF spec extraction
     - formula_executor → chat-to-code formula execution
-    - historical_benchmark → RS Means cost lookup
+    - historical_benchmark → past returns of items against a benchmark
     - recommendation_template → rule-based recommendations
     - learning_engine  → tier promotion + coefficient tuning
     - drawing_qto      → DXF quantity take-off
@@ -155,7 +155,7 @@ class LibrariesContainer(UniversalContainer):
         },
         "quick_actions": [
             {"icon": "🧮", "label": "Run Formula", "prompt": "Calculate concrete volume for a 10x8m slab 200mm thick"},
-            {"icon": "💰", "label": "Benchmark Lookup", "prompt": "What is the benchmark rate for concrete C30?"},
+            {"icon": "📈", "label": "Against a benchmark", "prompt": "Hold these past values against the benchmark over the period"},
             {"icon": "📚", "label": "Library Info", "prompt": "List all available domain libraries"},
         ],
     }
@@ -175,7 +175,7 @@ class LibrariesContainer(UniversalContainer):
             # Specs
             "spec_analyze":        self._delegate("spec_analyzer"),
             # Benchmarks
-            "benchmark_lookup":    self._delegate("historical_benchmark"),
+            "benchmark_compare":   self._delegate("historical_benchmark"),
             # Recommendations
             "recommend":           self._delegate("recommendation_template"),
             "rule_list":           self._rule_list,
@@ -367,7 +367,7 @@ class LibrariesContainer(UniversalContainer):
             "actions": {
                 "formula_math": ["sympy_reason", "formula_execute", "formula_list"],
                 "data_parsing": ["spec_analyze", "drawing_qto", "primavera_parse", "bim_extract"],
-                "benchmarks": ["benchmark_lookup"],
+                "benchmarks": ["benchmark_compare"],
                 "recommendations": ["recommend", "rule_list"],
                 "machine_learning": ["learn", "tier_status"],
                 "domain_libraries": ["library_info", "library_check", "library_compute"],

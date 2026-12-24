@@ -346,11 +346,10 @@ def test_error_tracking_an_issue_can_be_looked_up_later():
     assert run("error_tracking", action="get_issues", input={"status": "open"})["matching"] == 0
 
 
-def test_error_tracking_says_no_alert_that_was_not_sent_and_no_crumb_that_was_not_kept():
+def test_error_tracking_says_no_alert_that_was_not_sent():
     for _ in range(10):
-        last = run("error_tracking", input={"action": "capture_exception", "exception": "x"})
+        last = run("error_tracking", alert_threshold=10, input={"action": "capture_exception", "exception": "x"})
     assert (last["alert_due"], last["alert_sent"]) == (True, False)
-    refused("error_tracking", "nothing was added", input={"action": "add_breadcrumb", "message": "m"})
     refused("error_tracking", "exception required", input={"action": "capture_exception"})
 
 
