@@ -42,8 +42,8 @@ def _not_a_record(record: VideoMetadata, given: Dict[str, Any]) -> str:
     for name, value in figures:
         if value is not None and not 0 <= value < float("inf"):
             return f"{name} is {value}: it is a number, zero or more"
-    if not (record.zones or record.queues or record.anomalies or record.raw_metadata or given.get("timestamp")):
-        return "the record holds nothing: no zone, no queue, no anomaly and no time; nothing was stored"
+    if not (record.zones or record.queues or record.anomalies or record.frame_id or record.tags or record.raw_metadata or given.get("timestamp")):
+        return "the record holds nothing: no zone, no queue, no anomaly, no frame and no time; nothing was stored"
     return ""
 
 

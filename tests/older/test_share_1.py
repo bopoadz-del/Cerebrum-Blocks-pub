@@ -590,10 +590,10 @@ def test_video_the_product_s_camera_holds(monkeypatch):
     run = adapter("video_metadata_ingest")
     for asked in ({"source_id": "s", "camera_id": "c2"}, {"metadata": {"source_id": "s", "camera_id": "c2"}}):
         assert "camera_id" in refused("video_metadata_ingest", input=asked, camera_id="c1")
-    assert run(input={"metadata": {"source_id": "s"}}, camera_id="c1")["camera_id"] == "c1"
+    assert run(input={"metadata": {"source_id": "s", "frame_id": "1"}}, camera_id="c1")["camera_id"] == "c1"
     assert "unknown action" in refused("video_metadata_ingest", action="delete", camera_id="c1")
     monkeypatch.delenv("DATA_DIR")
-    assert "in memory only" in run(source_id="s", camera_id="c1")["kept"]
+    assert "in memory only" in run(source_id="s", camera_id="c1", frame_id="1")["kept"]
 
 
 # ------------------------------------------------------------------ workflow_scheduler
