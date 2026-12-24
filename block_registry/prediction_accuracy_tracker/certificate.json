@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "e748c0e8402640d34c78a2f16e2b1f2fbd26ecea2f03b307ca9eb5cc9c14eb2b",
+  "files": [
+    "app/blocks/prediction_accuracy_tracker.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/own_envelope.py",
+    "app/core/universal_base.py",
+    "block_registry/prediction_accuracy_tracker/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:14Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "prediction_accuracy_tracker",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The limits 70 (up) and 45 (down) are fixed.",
+    "It keeps nothing; the rows come with each call and are taken in the order given."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "No real market data."
+    ],
+    "passed": 36,
+    "ran": 36
+  },
+  "verdict": "pass_with_limits"
+}

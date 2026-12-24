@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "b049b0fc183dac2bbd20abef763e120d4d69b00a40b1971553b136c88c9fb1a6",
+  "files": [
+    "app/blocks/pricing_surge.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/money_steps.py",
+    "app/core/one_call.py",
+    "app/core/product_says.py",
+    "app/core/universal_base.py",
+    "block_registry/pricing_surge/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:13Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "pricing_surge",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A base fare finer than its currency goes (SAR 0.505) is refused, not rounded",
+    "Fares, tiers and the cap are the program's to give; none is built in"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [],
+    "passed": 30,
+    "ran": 30
+  },
+  "verdict": "pass_with_limits"
+}

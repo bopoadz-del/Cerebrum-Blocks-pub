@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "fd146f7f7b7ae3bf77228887fbca121b0afd5d758fad412fc6ac598de5588ca2",
+  "files": [
+    "app/blocks/clash_triage.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/product_says.py",
+    "app/core/universal_base.py",
+    "block_registry/clash_triage/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:13Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "clash_triage",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A programme row without a zone or without a date is skipped without a word; the zone then stands last with no date.",
+    "The programme's columns must be named zone and planned_install_date, parted by commas, with dates as YYYY-MM-DD."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "No real clash report of a large model."
+    ],
+    "passed": 33,
+    "ran": 33
+  },
+  "verdict": "pass_with_limits"
+}

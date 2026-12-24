@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "3c8623f0a349fb9cabba3cc0f731fb1bd41aab1a7b33b6e39534d7bb3c5b49cb",
+  "files": [
+    "app/blocks/offer_bidding.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/product_says.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/offer_bidding/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:08Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "offer_bidding",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The default ranking weights are the block's own; the answer says so.",
+    "An offer placed with no customer_id can be accepted by any customer: the product must say whose task it is.",
+    "A customer_id of spaces said by the product itself is kept as a name; no other customer can then accept that offer."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [],
+    "passed": 34,
+    "ran": 34
+  },
+  "verdict": "pass_with_limits"
+}

@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "a9dc1d6d04dc96b4f2284640a0c33859564f6ecb43ec0a64696c02c8c46dc6f7",
+  "files": [
+    "app/blocks/evidence_verifier.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/evidence_verifier/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:17Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "evidence_verifier",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "store_path is a setting of the block's class. Said beside the input of run() it is not read, and nothing says so. Through run(), customers are kept apart by DATA_DIR.",
+    "Without a file all records are in memory only, in one store of the whole program. The answer says it is in memory."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "Several programs writing one file at once"
+    ],
+    "passed": 26,
+    "ran": 26
+  },
+  "verdict": "pass_with_limits"
+}

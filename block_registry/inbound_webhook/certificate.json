@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "9e185235707edaac2428a880f80e8166d760d677d980f0ea9869034cabd7f6f1",
+  "files": [
+    "app/blocks/inbound_webhook.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/inbound_webhook/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:07Z",
+  "graded_by": "fleet manager's certifier (AI), first round",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "inbound_webhook",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "It checks one form of signature only: 't=<time>,v1=<hex>' over the time and the payload written as sorted JSON without spaces. A sender that signs the raw body as it was sent is refused (tried: invalid_signature).",
+    "The same delivery sent again within five minutes is verified again: the block keeps nothing, so the product must drop repeats.",
+    "No real sender was tried; signatures were made by hand."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), first round",
+  "testing": {
+    "not_covered": [
+      "a delivery from a real sender"
+    ],
+    "passed": 36,
+    "ran": 36
+  },
+  "verdict": "pass_with_limits"
+}

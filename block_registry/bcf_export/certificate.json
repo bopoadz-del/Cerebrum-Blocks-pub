@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "7c1789941cda64324e510177eba7b90daede0f4fc83d7635f76343912082d474",
+  "files": [
+    "app/blocks/bcf_export.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/own_answer.py",
+    "app/core/product_folder.py",
+    "app/core/universal_base.py",
+    "block_registry/bcf_export/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:11Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "bcf_export",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A finding with a figure as text is refused in Python's own words ('Unknown format code f'), which do not name the finding"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "Opening the package in a BCF viewer"
+    ],
+    "passed": 22,
+    "ran": 22
+  },
+  "verdict": "pass_with_limits"
+}

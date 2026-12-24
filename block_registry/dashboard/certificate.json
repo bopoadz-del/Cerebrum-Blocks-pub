@@ -1,0 +1,52 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "e1d5fa92ab801be7342a20f3a98923a2bcbe47161e82795898fd6549a0aa7c7b",
+  "files": [
+    "app/blocks/auth.py",
+    "app/blocks/config.py",
+    "app/blocks/dashboard.py",
+    "app/blocks/memory.py",
+    "app/blocks/monitoring.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/auth/block.py",
+    "block_registry/config/block.py",
+    "block_registry/dashboard/block.py",
+    "block_registry/memory/block.py",
+    "block_registry/monitoring/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:19Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "dashboard",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Only the monitoring block gives data; a widget with another source says no_data, and there is no live stream.",
+    "A call without a user sees and exports everybody's widgets and layouts: the product must always say the user.",
+    "Widgets stored before this change have no owner: everybody sees them and their maker cannot change them.",
+    "Its card was changed and must be signed again; until then the Store leaves the block out of its list."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "PostgreSQL"
+    ],
+    "passed": 38,
+    "ran": 38
+  },
+  "verdict": "pass_with_limits"
+}

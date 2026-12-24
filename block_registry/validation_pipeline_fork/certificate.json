@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "1680b93506a1cfda7677af8b87448ee0c7a50ca0ec6ff6a4fcbc823a490e9301",
+  "files": [
+    "app/blocks/validation_pipeline_fork.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/validation_pipeline_fork/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:08Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "validation_pipeline_fork",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Needs config/empirical_ranges.json carried with it; without that file every range is answered as 'skipped, not checked' and the overall answer can still be pass.",
+    "The sign °C or °F is answered as an unknown unit and the figure fails; write degC or degF. C alone is read as coulomb.",
+    "A figure without a unit is held against the range as if in the metric's own unit.",
+    "A range the caller gives is in the unit of the caller's figure.",
+    "A metric whose unit is not in the block's table is answered as not checked."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "Metrics an operator adds to the table."
+    ],
+    "passed": 37,
+    "ran": 37
+  },
+  "verdict": "pass_with_limits"
+}

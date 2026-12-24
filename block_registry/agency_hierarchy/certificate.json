@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "4a55873219bed80ffd3408ae2f1c887b3f76bac1b87c8a592841281458d14917",
+  "files": [
+    "app/blocks/agency_hierarchy.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/agency_hierarchy/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:19Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "agency_hierarchy",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "There is one tree for one folder: a product with several agencies that must not see each other needs a store_path for each.",
+    "A refused node comes back only as 'agency_hierarchy block failed'; the reason (name missing, unknown parent) is lost in the adapter.",
+    "Its card was changed and must be signed again; until then the Store leaves the block out of its list."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "PostgreSQL"
+    ],
+    "passed": 28,
+    "ran": 28
+  },
+  "verdict": "pass_with_limits"
+}

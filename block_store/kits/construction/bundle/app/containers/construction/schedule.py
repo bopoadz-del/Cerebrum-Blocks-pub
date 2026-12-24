@@ -375,17 +375,21 @@ class ConstructionScheduleMixin:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
 
-        planned_pct = float(p.get("planned_percent") or data.get("planned_percent", 0))
-        actual_pct = float(p.get("actual_percent") or data.get("actual_percent", 0))
+        both = [next((d[name] for d in (p, data) if d.get(name) is not None), None) for name in ("planned_percent", "actual_percent")]
+        if None in both and not (p.get("activities") or data.get("activities")):
+            return {"status": "error", "action": "progress_tracker",
+                    "error": "give planned_percent and actual_percent, or activities that have both: without them nothing is known of the progress"}
+        overall_known = None not in both
+        planned_pct, actual_pct = (float(value or 0) for value in both)
         contract_value = float(p.get("contract_value") or data.get("contract_value", 0))
         reporting_period = p.get("reporting_period", datetime.now(timezone.utc).strftime("%B %Y"))
         activities = p.get("activities") or data.get("activities", [])
         photos = p.get("photos") or data.get("photos", [])
 
         variance = round(actual_pct - planned_pct, 2)
-        spi = round(actual_pct / planned_pct, 3) if planned_pct else 1.0
-        earned_value = round(contract_value * actual_pct / 100, 2) if contract_value else None
-        planned_value = round(contract_value * planned_pct / 100, 2) if contract_value else None
+        spi = round(actual_pct / planned_pct, 3) if planned_pct else None
+        earned_value = round(contract_value * actual_pct / 100, 2) if contract_value and overall_known else None
+        planned_value = round(contract_value * planned_pct / 100, 2) if contract_value and overall_known else None
         cost_variance = None
         if earned_value is not None and planned_value is not None:
             cost_variance = round(earned_value - planned_value, 2)
@@ -418,13 +422,13 @@ class ConstructionScheduleMixin:
                 "schedule_performance_index": spi,
                 "status": status,
                 "estimated_delay_days": delay_days,
-            },
+            } if overall_known else None,
             "earned_value": {
                 "contract_value": contract_value or None,
                 "earned_value": earned_value,
                 "planned_value": planned_value,
                 "cost_variance": cost_variance,
-            } if contract_value else None,
+            } if contract_value and overall_known else None,
             "activities": activity_summary,
             "photos_reviewed": len(photos),
             "key_risks": [
@@ -434,7 +438,8 @@ class ConstructionScheduleMixin:
                 ["Issue delay notice and prepare recovery programme"] if variance < -10
                 else ["Monitor weekly and flag if variance exceeds -5%"] if variance < -2
                 else ["Maintain current momentum"]
-            ),
+            ) if overall_known else [],
+            **({} if overall_known else {"note": "planned_percent and actual_percent of the whole were not given: only the activities are told"}),
         }
     async def warranty_maintenance_schedule(self, input_data: Any, params: Dict) -> Dict:
         """Generate warranty and planned maintenance schedule for installed systems."""

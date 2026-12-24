@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "03d74cbeab54d1de00605b272f8600d829b3144107d36226632048c691945c6a",
+  "files": [
+    "app/blocks/agency_commission_engine.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/agency_commission_engine/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:18Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "agency_commission_engine",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The rates are the block's own built-in schedule unless the product gives a rate or its own schedule; the answer says so.",
+    "policy_year -5 is still paid, at 5%.",
+    "An agent level or currency that the request puts inside agent or policy is passed over without a word where the product said its own; the product's stands."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "a real agency contract or schedule file"
+    ],
+    "passed": 35,
+    "ran": 35
+  },
+  "verdict": "pass_with_limits"
+}

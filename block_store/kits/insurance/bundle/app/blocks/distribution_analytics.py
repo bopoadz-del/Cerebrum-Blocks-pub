@@ -39,7 +39,7 @@ _ALIAS_TO_FIELD = {
 }
 _BENCHMARKED = ("commission_ratio", "retention_proxy", "average_gwp_per_producer")
 _NOT_STATED = "not stated"
-_AMOUNT = re.compile(r"(?P<before>[^\d\s.,()-]{1,3})?\s*(?P<minus>-)?(?P<open>\()?\s*(?P<number>\d[\d,]*(?:\.\d+)?|\.\d+)\s*(?P<close>\))?\s*(?P<after>[^\d\s.,()-]{1,3})?")
+_AMOUNT = re.compile(r"(?P<before>[^\d\s.,()-]{1,3})?\s*(?P<minus>-)?(?P<open>\()?\s*(?P<number>(?:\d{1,3}(?:,\d{2,3})*,\d{3}|\d+)(?:\.\d+)?|\.\d+)\s*(?P<close>\))?\s*(?P<after>[^\d\s.,()-]{1,3})?")
 
 
 class DistributionAnalyticsBlock(UniversalBlock):
@@ -337,6 +337,8 @@ class DistributionAnalyticsBlock(UniversalBlock):
             return [], [self._error(0, "input", f"Invalid CSV payload: {exc}", None)]
 
     def _normalize_row(self, row: Dict[str, Any], index: int, currency: Any = None) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
+        if None in row:  # what the CSV reader has over: an amount with a comma and no quotes is two cells
+            return None, [self._error(index, "row", "The row has more cells than the header", row[None])]
         canonical = self._canonicalize(row)
         errors = []
         for field in ("premium", "producer_code", "channel", "period"):
@@ -404,7 +406,7 @@ class DistributionAnalyticsBlock(UniversalBlock):
         if self._is_blank(value) or isinstance(value, bool):
             return None, None
         if isinstance(value, (int, float)):
-            return (round(float(value), 2), None) if abs(value) < float("inf") else (None, None)
+            return (float(value), None) if abs(value) < float("inf") else (None, None)
         found = _AMOUNT.fullmatch(str(value).strip())
         if not found or bool(found["open"]) != bool(found["close"]):
             return None, None
@@ -415,7 +417,7 @@ class DistributionAnalyticsBlock(UniversalBlock):
             amount = float(Decimal(found["number"].replace(",", "")))
         except InvalidOperation:
             return None, None
-        return round(-amount if found["minus"] or found["open"] else amount, 2), next(iter(words), None)
+        return -amount if found["minus"] or found["open"] else amount, next(iter(words), None)
 
     def _normalize_period(self, value: Any) -> Optional[str]:
         if self._is_blank(value):

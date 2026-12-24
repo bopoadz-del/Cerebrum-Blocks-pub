@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "12f0c5633e3fa105ac34670a5774b72ab2df864188a4dc3efea015add959a340",
+  "files": [
+    "app/blocks/rag_tenant_isolation.py",
+    "app/blocks/reference_corpus.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/own_answer.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/reference_corpus/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:14Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "reference_corpus",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "It labels and admits; it keeps and searches no texts itself.",
+    "A null among the pieces is handed back as an empty piece marked unknown.",
+    "The project must stand in the field project_id; under another name the piece is 'unknown'."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [],
+    "passed": 42,
+    "ran": 42
+  },
+  "verdict": "pass_with_limits"
+}

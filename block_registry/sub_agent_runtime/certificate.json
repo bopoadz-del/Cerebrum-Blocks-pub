@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "4b05cc72a4ac4c47d38ce4a2f1f5b3aaa5dd7c7b74618a4bf601445249299661",
+  "files": [
+    "app/blocks/sub_agent_runtime.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/own_envelope.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/sub_agent_runtime/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:18Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "sub_agent_runtime",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "It starts no process. It admits or refuses, gives the environment and keeps the count.",
+    "A place stays taken until the program says reap, also when the agent has died."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "A real agent started with the given environment"
+    ],
+    "passed": 41,
+    "ran": 41
+  },
+  "verdict": "pass_with_limits"
+}

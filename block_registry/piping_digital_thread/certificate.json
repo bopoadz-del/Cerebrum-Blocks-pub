@@ -1,0 +1,52 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "46d19b496bfae42ae77574242ccdc9a9d1aef56bc11c472f8324e7198047ee67",
+  "files": [
+    "app/blocks/piping_digital_thread/__init__.py",
+    "app/blocks/piping_digital_thread/cascade.py",
+    "app/blocks/piping_digital_thread/clash.py",
+    "app/blocks/piping_digital_thread/generators.py",
+    "app/blocks/piping_digital_thread/graph.py",
+    "app/blocks/piping_digital_thread/maturity.py",
+    "app/blocks/piping_digital_thread/models.py",
+    "app/blocks/piping_digital_thread/routing.py",
+    "app/blocks/piping_digital_thread/schedule_4d.py",
+    "app/blocks/piping_digital_thread/tables.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/own_answer.py",
+    "app/core/universal_base.py",
+    "block_registry/piping_digital_thread/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:13Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "piping_digital_thread",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "One pipe of a size not in its tables (2.5 or 5 inch, DN65, DN125) makes the whole clash check refuse; the refusal names the size",
+    "A bare number is read as inches up to 30: '25' is a 25 inch pipe, so a metric size must be written DN25",
+    "A line without a bore is read as 4 inch, and the answer names it",
+    "By the repairer's own note the IFC export still draws pipes at their nominal bore"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "The IFC export"
+    ],
+    "passed": 30,
+    "ran": 30
+  },
+  "verdict": "pass_with_limits"
+}

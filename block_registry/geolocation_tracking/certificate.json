@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "135abcca96351a12c704843d0b8a81222b6e7fe527c66db280390f1d737f8ab3",
+  "files": [
+    "app/blocks/geolocation_tracking.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/geolocation_tracking/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:17Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "geolocation_tracking",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Distances are straight lines between the reported points, not along roads.",
+    "The arrival time is distance over a given speed, without traffic."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "A real GPS feed"
+    ],
+    "passed": 42,
+    "ran": 42
+  },
+  "verdict": "pass_with_limits"
+}

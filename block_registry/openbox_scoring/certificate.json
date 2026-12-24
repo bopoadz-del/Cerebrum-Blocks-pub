@@ -1,0 +1,40 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "649c3a62c4c3ae92e576c0d92eda4eb689a6e139f4bd2f2361d6e6e7884f32e0",
+  "files": [
+    "app/blocks/openbox_scoring.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/openbox_scoring/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:13Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "openbox_scoring",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "All five statements are needed, the count of shares included; one missing figure refuses the whole score",
+    "It gives the score, 0 to 9, but not which of the nine points were won",
+    "Its card changed, so it must be signed again before the Store's registry takes the block"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [],
+    "passed": 19,
+    "ran": 19
+  },
+  "verdict": "pass_with_limits"
+}

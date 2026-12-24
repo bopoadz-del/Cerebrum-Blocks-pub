@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "612b09bb952b16ae14f4fa4992892624b61cd288b32d707d298313aee7f114f1",
+  "files": [
+    "app/blocks/ifc_loader.py",
+    "app/blocks/model_clone.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/model_clone/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:14Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "model_clone",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The clone is an unchanged copy; the moves stand in the change set beside it, to be made in the authoring tool.",
+    "A move given as one number is refused with a technical sentence."
+  ],
+  "needs_account": [
+    "A Speckle server, only for that way of sending"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "Speckle: no server and no account; it says that it is not set up.",
+      "A large IFC file."
+    ],
+    "passed": 32,
+    "ran": 32
+  },
+  "verdict": "pass_with_limits"
+}

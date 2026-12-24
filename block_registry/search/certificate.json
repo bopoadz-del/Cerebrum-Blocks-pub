@@ -1,0 +1,43 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "f15cb7ee0d5f641ad4c3aefebd44456fa3a0bc0ff67322d6b4714448de47498c",
+  "files": [
+    "app/blocks/search.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/search/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:18Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "search",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Without a key the query goes to public engines in turn, Yandex among them as the last. The product can leave any out with engines.",
+    "From this machine DuckDuckGo gave no result. Brave and Yahoo did.",
+    "Serper was tried with a stand-in only.",
+    "provider 'mock' gives a made-up result only where ENV is test. Sent by a request it is ignored."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "The real Serper service"
+    ],
+    "passed": 22,
+    "ran": 22
+  },
+  "verdict": "pass_with_limits"
+}

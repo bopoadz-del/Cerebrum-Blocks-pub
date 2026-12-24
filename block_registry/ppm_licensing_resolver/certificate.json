@@ -1,0 +1,43 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "0541535980ee5f628b0dbf184c37d1488ef36ba3d5b7c2bbe57577267333094d",
+  "files": [
+    "app/blocks/ppm_licensing_resolver.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/own_answer.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/ppm_licensing_resolver/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:13Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "ppm_licensing_resolver",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The copy needs app/knowledge/ppm_markets.json, which the card does not name. Without that file run() stops with FileNotFoundError; the checks ran with the file added.",
+    "Through run() a refusal gives only a code: 'unknown_id' does not say which id.",
+    "UAE and generic only."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "Whether the licence list itself matches today's UAE rules was not checked."
+    ],
+    "passed": 52,
+    "ran": 52
+  },
+  "verdict": "pass_with_limits"
+}

@@ -1,0 +1,48 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "7b08f132fcca6821819a6c0ec8efe0b10375a3d0a16d5841a23d06254e31c710",
+  "files": [
+    "app/blocks/email.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/email/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:07Z",
+  "graded_by": "fleet manager's certifier (AI), first round",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "email",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "SendGrid was tried only with a false key: the real service refused it and the block said so. A message taken by a real account was not tried.",
+    "AWS SES was not tried: it needs an account and the boto3 package, which was not installed.",
+    "SMTP was tried with a local server over STARTTLS. A server that speaks TLS from the first byte (port 465) is not served: the block waits 30 seconds and gives an error.",
+    "One recipient only. cc in a request is passed over: the answer says sent and names only 'to', and does not say that the cc got nothing.",
+    "'sent' means the provider took the message, not that it arrived (the block says so itself)."
+  ],
+  "needs_account": [
+    "SendGrid, or AWS SES, or an SMTP server"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), first round",
+  "testing": {
+    "not_covered": [
+      "a message taken by a real SendGrid account",
+      "sending through AWS SES",
+      "arrival in a real mailbox"
+    ],
+    "passed": 25,
+    "ran": 25
+  },
+  "verdict": "pass_with_limits"
+}
