@@ -411,7 +411,7 @@ def test_a_drawing_with_no_unit_is_refused_with_its_size_and_read_when_the_unit_
 
 @pytest.mark.parametrize("given,said", [
     (None, "No file_path"), ({}, "No file_path"), ({"file_path": "   "}, "No file_path"), ("  ", "No file_path"), (12345, "not 12345"),
-    ([], "not []"), ({"file_path": 7}, "not 7"), ({"file_path": ["a.dxf"]}, "must be the path"), ({"file_path": True}, "not True"),
+    ([], "not []"), ({"file_path": 7}, "not 7"), ({"file_path": ["a.dxf"]}, "the program's to say"), ({"file_path": True}, "the program's to say"),
     ({"file_path": "missing.dxf"}, "not found"), ({"file_path": "plan.DWG"}, "DWG is not supported. Export DXF or PDF"),
 ])
 def test_a_call_without_a_drawing_is_refused(given, said):

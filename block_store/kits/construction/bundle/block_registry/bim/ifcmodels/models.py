@@ -49,18 +49,20 @@ TAKES = {
     "spatial_query": ("file_path", "bbox", "timeout_s", "element_types"), "compare_versions": ("old_version", "new_version"),
 }
 #: Names of one field: a Store that is handed a bare text puts the path under ``text``.
+#: What only the program can say.
+PLACES = {"file_path": "", "folder_path": "", "old_version": "", "new_version": ""}
 SAME = (("file_path", "path", "text", "input", "url"), ("bbox", "bounding_box"))
 
 
 def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
     """``(action, inputs)`` of a call. ``inside`` is the input, a model's path or an object, and may be what a request sent;
     ``beside`` is what the product says. Where the two differ the call is refused."""
-    if isinstance(inside, str):
+    if isinstance(inside, (str, os.PathLike)):
         inside = {"file_path": inside}
     elif inside is not None and not isinstance(inside, dict):
         raise ModelError(f"The input must be a model's path or an object with file_path, not {inside!r}.")
     try:
-        given = one_call(inside, beside, ("action", *(name for names in TAKES.values() for name in names)), SAME)
+        given = one_call(inside, beside, ("action", *(name for names in TAKES.values() for name in names)), SAME, PLACES)
     except NotOneCall as exc:
         raise ModelError(f"{exc}.") from None
     return given.pop("action", None), given

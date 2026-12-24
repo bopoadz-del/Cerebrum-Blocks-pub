@@ -28,7 +28,7 @@ class ConstructionBoqMixin:
         p = dict(params or {})
         file_path = (
             data.get("file_path") if isinstance(data, dict) else None
-        ) or p.get("file_path") or (input_data if isinstance(input_data, str) else None)
+        ) or p.get("file_path")
         block = self._resolve_block("boq_processor")
         if block is None:
             return {"status": "error", "doc_type": "bom", "error": "boq_processor block unavailable"}

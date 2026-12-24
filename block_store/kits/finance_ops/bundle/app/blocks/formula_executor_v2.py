@@ -22,7 +22,7 @@ import httpx
 
 from app.core.one_call import NotOneCall, one_call
 from app.core.universal_base import UniversalBlock
-from app.core.sandbox import BAD_INPUT, NOT_RUN, run_request_code, why_code_cannot_run
+from app.core.sandbox import BAD_INPUT, NOT_RUN, no_figure, run_request_code, why_code_cannot_run
 from app.core.formula_definitions import (
     definitions_prompt_block,
     grounding_report,
@@ -234,7 +234,7 @@ class FormulaExecutorV2Block(UniversalBlock):
         if session is not None and key in session.code_cache:
             cached_code = session.code_cache[key]
             sandbox = await run_request_code(cached_code, variables, timeout_seconds)
-            if sandbox.success:
+            if sandbox.success and not no_figure(sandbox.result):
                 return {
                     "status": "success",
                     "generated_code": cached_code,
@@ -288,7 +288,8 @@ class FormulaExecutorV2Block(UniversalBlock):
             code = _strip_fences(raw)
             last_code = code
             sandbox = await run_request_code(code, variables, timeout_seconds)
-            if sandbox.success:
+            why = no_figure(sandbox.result) if sandbox.success else ""
+            if sandbox.success and not why:
                 if session is not None:
                     # Caching contract: this mutates the SAME ProjectSession
                     # object the caller passed in (threaded by reference
@@ -309,13 +310,13 @@ class FormulaExecutorV2Block(UniversalBlock):
                     "grounding": grounding,
                 }
             # failed — carry context into the next attempt
-            last_error = sandbox.error or "Sandbox execution failed"
-            last_error_type = sandbox.error_type
+            last_error = why or sandbox.error or "Sandbox execution failed"
+            last_error_type = "NoResult" if why else sandbox.error_type
             if last_error_type in (NOT_RUN, BAD_INPUT):  # not the code's fault: other code would not run either
                 out = _error(last_error, generated_code=code, error_type=last_error_type, attempts=attempt, task=task, grounding=grounding)
                 return {**out, "error_kind": UNAVAILABLE} if last_error_type == NOT_RUN else out
             prior_code = code
-            prior_error = sandbox.error or last_error
+            prior_error = last_error
 
         return _error(
             last_error,

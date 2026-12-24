@@ -9,7 +9,7 @@ and nowhere else (``app/core/sandbox.py``). The formulas themselves need neither
 import re
 from typing import Any, Dict, Optional
 
-from app.core.sandbox import NOT_RUN, run_request_code
+from app.core.sandbox import NOT_RUN, no_figure, run_request_code
 from app.core.http_errors import UNAVAILABLE
 from app.core.universal_base import UniversalBlock
 from block_registry.formula_executor.kformulas import SAME, TAKES, NotOneCall, ask, gather, list_formulas
@@ -104,8 +104,8 @@ class FormulaExecutorBlock(UniversalBlock):
             return {"status": "error", "error": run.error, "error_kind": UNAVAILABLE, "input_values": variables}
         if not run.success:
             return {"status": "error", "error": f"Execution error: {run.error}", "input_values": variables}
-        if run.result is None:
-            return {"status": "error", "error": "the code ran and set no result", "input_values": variables}
+        if why := no_figure(run.result):
+            return {"status": "error", "error": why, "input_values": variables}
         return {
             "status": "success",
             "generated_code": code,

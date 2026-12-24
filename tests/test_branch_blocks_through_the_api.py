@@ -77,6 +77,9 @@ def api(tmp_path, monkeypatch):
     client = TestClient(app, headers={"Authorization": "Bearer cb_dev_key"})
 
     def post(block, given, params=None):
+        # where a file is stands beside the input, also for the operator's key
+        params = {**(params or {}), **{k: v for k, v in given.items() if k == "file_path"}}
+        given = {k: v for k, v in given.items() if k != "file_path"}
         answer = client.post("/execute", json={"block": block, "input": given, "params": params or {}})
         assert answer.status_code == 200, answer.text[:600]
         return answer.json()

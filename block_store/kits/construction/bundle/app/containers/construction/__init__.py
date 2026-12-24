@@ -15,7 +15,7 @@ from block_registry.primavera.kprimavera.programme import open_schedule
 from .boq import ConstructionBoqMixin
 from .chat import ConstructionChatMixin
 from .documents import ConstructionDocumentsMixin
-from .helpers import _parse_money_str, _safe_float, handed_on, one_call
+from .helpers import PLACES, GivenPath, _parse_money_str, _safe_float, handed_on, one_call
 from .qto import ConstructionQtoMixin
 from .schedule import ConstructionScheduleMixin
 
@@ -30,6 +30,7 @@ class ConstructionContainer(
     ConstructionQtoMixin,
     UniversalContainer,
 ):
+    places = PLACES
     def _looks_like_file(self, input_data: Any, params: Dict) -> bool:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -114,7 +115,7 @@ class ConstructionContainer(
         p = params or {}
         file_path = (
             data.get("file_path") if isinstance(data, dict) else None
-        ) or p.get("file_path") or (input_data if isinstance(input_data, str) else None)
+        ) or p.get("file_path")
         if not file_path:
             return {"status": "error", "doc_type": "report", "error": "No file_path provided"}
         block = self._resolve_block("document_engine")
@@ -153,7 +154,7 @@ class ConstructionContainer(
                 response = await client.get(url)
                 with open(path, "wb") as f:
                     f.write(response.content)
-            return path
+            return GivenPath(path)
         except Exception:
             return ""
     async def _process_image(self, file_path: str, params: Dict) -> Dict:
@@ -720,7 +721,7 @@ class ConstructionContainer(
         return self._drawing_reader().fields_from_text((sheet_data or {}).get("raw_text") or "")
     async def _read_title_block(self, file_path: str, sheet_data: Dict) -> Dict:
         """The title block of a drawing's first page by where its labels stand, or from its text when only that is at hand."""
-        read = await self._drawing_reader().process({"file_path": file_path}, {"action": "title_block"})
+        read = await self._drawing_reader().process(None, {"action": "title_block", "file_path": Path(file_path)})
         return read if read.get("status") == "success" else self._extract_title_block(sheet_data)
     def _extract_scale(self, text: str) -> Optional[str]:
         scale_match = re.search(r'\b\d+\s*:\s*\d+\b', text)
@@ -1450,7 +1451,7 @@ class ConstructionContainer(
         # Route to the real schedule parser (Primavera P6 / XER).
         p = dict(params or {})
         p["file_path"] = file_path
-        return await self.parse_primavera_schedule({"file_path": file_path}, p)
+        return await self.parse_primavera_schedule({}, p)
     async def qa_inspection(self, input_data: Any, params: Dict) -> Dict:
         """Legacy QA inspection wrapper"""
         p = params or {}
@@ -1666,9 +1667,9 @@ class ConstructionContainer(
             return {"status": "error", "error": refusal}
         action = said.get("action") or action
         # An action finds each field in either place, whichever of the two it looks in.
-        p = {**(params or {}), **said}
+        p = said
         if isinstance(input_data, dict):
-            input_data = {**input_data, **{k: v for k, v in said.items() if k != "action"}}
+            input_data = {k: v for k, v in said.items() if k != "action"}
 
         if not action:
             return {"status": "error", "error": "No action specified"}

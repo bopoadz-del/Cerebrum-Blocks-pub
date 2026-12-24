@@ -193,7 +193,7 @@ def test_parse_primavera_schedule_dispatches_xlsx():
     try:
         result = asyncio.run(
             container.parse_primavera_schedule(
-                {"file_path": path}, {"include_details": True}
+                {}, {"file_path": path, "include_details": True}
             )
         )
     finally:

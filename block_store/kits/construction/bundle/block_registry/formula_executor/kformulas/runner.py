@@ -20,7 +20,7 @@ from .base.concrete import _CONCRETE_SHAPE_DIMENSIONS, _CONCRETE_SHAPE_WORDS
 from .base.units import CONVERSION_CONTEXT, normalise_rate, parse_unit, unit_key
 from .currencies import CODES
 from .exact import Exact, as_plain, worked_exactly
-from .onecall import NotOneCall, one_call
+from .onecall import NotOneCall, one_call, plain_name
 from .registry import (
     _AMOUNT_UNITS,
     _PAST_FLOAT,
@@ -302,7 +302,13 @@ def calculate(name: Any, inputs: Any = None) -> dict[str, Any]:
     if known is None:
         near = nearest(asked)
         return _refused(f"no formula is named {asked[:80]!r}" + (f"; the nearest are {', '.join(near)}" if near else ""), nearest=near)
-    given = {str(k).strip(): _clean(v) for k, v in (inputs or {}).items()}
+    names = [parameters(s) for s in (get(known), get(ALIASES[known][0]) if known in ALIASES else None) if s is not None]
+    words = {*(k for held in names for k in held), *(ALIASES[known][1] if known in ALIASES else ()), *CONVERSION_CONTEXT, "currency"}
+    try:  # each name as it is written in the formula; what the formula does not have keeps its own
+        given = _as_named(inputs or {}, words)
+    except NotOneCall as exc:
+        return _refused(str(exc))
+    given = {k: _clean(v) for k, v in given.items()}
     given = {k: v for k, v in given.items() if v is not None}
 
     target, renamed, headline = known, {}, None
@@ -600,12 +606,28 @@ def gather(inside: Any, beside: Any, takes: Any = TAKES) -> dict[str, Any]:
     both = [{} if place is None else dict(place) for place in (inside, beside)]
     figures = [place.get("input_values") for place in both]
     if all(isinstance(values, dict) for values in figures):
+        asked, product = ({plain_name(k) for k, v in values.items() if v is not None} for values in figures)
+        reads = sorted(k for k in asked - product if k.endswith("_unit") and k.removesuffix("_unit") in product)
         try:
+            if reads:
+                raise NotOneCall(f"{', '.join(reads)} would give another meaning to a figure that is said beside the input, which is not the request's to change")
             together = one_call(*figures)
         except NotOneCall as exc:
             raise NotOneCall(f"input_values: {exc}") from None
         both[0]["input_values"] = both[1]["input_values"] = together
     return one_call(*both, takes, SAME)
+
+
+def _as_named(values: dict[Any, Any], words: set[str]) -> dict[str, Any]:
+    plain = {plain_name(word): word for word in words}
+    out: dict[str, Any] = {}
+    seen: dict[str, Any] = {}
+    for raw, value in values.items():
+        name = raw if raw in words else plain.get(plain_name(raw), str(raw).strip())
+        if name in out:
+            raise NotOneCall(f"{name} is written in two ways, {str(seen[name])[:60]!r} and {str(raw)[:60]!r}: only one can count, so give one")
+        out[name], seen[name] = value, raw
+    return out
 
 
 def ask(request: Any) -> dict[str, Any]:

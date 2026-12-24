@@ -25,6 +25,7 @@ import asyncio
 import builtins as _py_builtins
 import copy
 import json
+import math
 import logging
 import os
 import signal
@@ -548,3 +549,18 @@ def _child_main() -> None:
 
 if __name__ == "__sandbox_child__":
     _child_main()
+
+
+def no_figure(result: Any) -> str:
+    """Why what a code set is no answer, or "". Nothing, nan and infinity are what is left when a calculation did not come
+    to a figure, wherever in the result they stand. A nan from the separate runner arrives as None."""
+    if result is None:
+        return "the code ran and set no result, or one that is no number: assign the answer to the variable result"
+    if isinstance(result, float) and not math.isfinite(result) or isinstance(result, str) and result.strip().lower().lstrip("+-") in ("nan", "inf", "infinity"):
+        return f"the result is {result}, which is no figure: the calculation did not come to an answer"
+    if isinstance(result, (dict, list, tuple)):
+        parts = list(result.values() if isinstance(result, dict) else result)
+        if all(part is None for part in parts):
+            return "the result holds nothing: the calculation did not come to an answer"
+        return next((why for part in parts if part is not None and (why := no_figure(part))), "")
+    return ""
