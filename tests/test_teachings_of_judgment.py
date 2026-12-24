@@ -84,3 +84,16 @@ def test_every_method_shows_a_case_on_made_up_numbers_and_what_to_say_without_a_
                 assert example["formula"].startswith(f"enterprise.{field}_"), kernel["name"]
         names = json.dumps(taught(field))
         assert not any(word in names for word in ("GN16", "GL16", "HKIA", "Basel", "MiFID", "HIPAA")), field
+
+
+def test_no_list_of_the_store_names_a_block_that_is_not_there():
+    here = {p.stem for p in (ROOT / "app" / "blocks").glob("*.py")} | {p.name for p in (ROOT / "app" / "blocks").iterdir() if p.is_dir()}
+    named = {b["block"] for b in json.loads((ROOT / "control_delete_gate.json").read_text(encoding="utf-8"))["blocks"]}
+    for shelf, key in (("virgin_domains", "editions"), ("source_packs", "packs"), ("rag_packs", "packs")):
+        for entry in json.loads((ROOT / "block_store" / "shelves" / f"{shelf}.json").read_text(encoding="utf-8"))[key]:
+            named |= set(entry.get("blocks") or []) | set(entry.get("recommended_with_blocks") or [])
+            assert "source_kit" not in entry or (ROOT / entry["source_kit"]).is_file(), entry["id"]
+    for card in (ROOT / "block_registry").glob("*/block.json"):
+        named |= {r for r in json.loads(card.read_text(encoding="utf-8")).get("requires") or [] if isinstance(r, str)}
+    # hal is the runtime's own layer, not a block
+    assert not {n for n in named - here - {"hal"} if not (ROOT / "block_registry" / n).is_dir()}

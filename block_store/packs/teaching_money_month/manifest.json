@@ -4,7 +4,7 @@
   "type": "pack",
   "name": "Teaching: one month of money",
   "version": "1.0.0",
-  "description": "How an AI assistant helps to close one month of money, as teaching: taking in the rows, foreign money, comparing and explaining, closing and locking, and what software never does by itself. 5 methods in plain steps and 6 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no company's figures: each one is read from the customer's own files, or asked for.",
+  "description": "How an AI assistant helps to close one month of money, as teaching: taking in the rows, foreign money, comparing and explaining, closing and locking, and what software never does by itself. 5 methods in plain steps and 6 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no site's figures: each one is read from the customer's own files, or asked for.",
   "author": "Cerebrum Team",
   "tags": [
     "teaching",

@@ -74,12 +74,7 @@ _CLASS_NAME_OVERRIDES = {
 }
 
 # Domains whose source filenames don't follow the default pattern.
-_FILE_NAME_OVERRIDES = {
-    "hotel_management": {
-        "block": "hotel",
-        "knowledge": "hotel",
-        "types": "hotel",
-    },
+_FILE_NAME_OVERRIDES: dict[str, dict[str, str]] = {
 }
 
 

@@ -55,9 +55,7 @@ def test_each_edition_contains_base_blocks_and_one_domain_block():
         assert {"pdf", "ocr", "chat", "image"}.issubset(blocks)
         domain_block = edition.domain_v2_block
         assert domain_block.endswith("_v2")
-        assert domain_block == f"{edition.domain}_v2" or (
-            edition.domain == "hotel_management" and domain_block == "hotel_management_v2"
-        )
+        assert domain_block == f"{edition.domain}_v2"
 
 
 def test_get_edition_for_each_domain():
