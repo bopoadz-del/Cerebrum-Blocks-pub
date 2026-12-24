@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.asked import asked, only, rows, same, text
 from app.core.http_errors import error_kind
+from app.core.money_steps import decimals
 from app.core.product_says import number
 from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
@@ -207,7 +208,7 @@ class BudgetControlBlock(UniversalBlock):
             {"name": "currency", "type": "string", "description": "The currency of the total, or of rows that name none"},
             {"name": "shares", "type": "array", "actions": ["split"], "description": "Rows of name and share; the parts are in proportion to the shares"},
             {"name": "equal", "type": "array", "actions": ["split"], "description": "Names, for equal parts"},
-            {"name": "places", "type": "number", "actions": ["split"], "description": "Digits after the point of each part; 2, or as many as the total has, when none is said"},
+            {"name": "places", "type": "number", "actions": ["split"], "description": "Digits after the point of each part; as many as the currency has, or the total where it has more, when none is said"},
             {"name": "note", "type": "string", "actions": ["create", "change", "discard"], "description": "Why; kept with the version"},
         ],
     }
@@ -281,8 +282,9 @@ class BudgetControlBlock(UniversalBlock):
         return kind
 
     @staticmethod
-    def _new(count: int, replaces: Optional[int], name: Optional[str], lines: List[Line], by: str, note: Any) -> Dict[str, Any]:
-        return {"version": count, "state": "draft", "revision": 1, "replaces": replaces, "replaced_by": None, "name": name, "lines": lines,
+    def _new(count: int, replaces: Optional[int], name: Optional[str], lines: List[Line], by: str, note: Any, revision: int = 1) -> Dict[str, Any]:
+        """The revisions of a budget count on from version to version, so that one that was read never stands for two contents."""
+        return {"version": count, "state": "draft", "revision": revision, "replaces": replaces, "replaced_by": None, "name": name, "lines": lines,
                 "approval": None, "history": [{"at": _now(), "by": by, "did": "drafted", **_note(note)}]}
 
     def _create(self, tenant: str, said: Dict[str, Any]) -> Dict[str, Any]:
@@ -331,7 +333,8 @@ class BudgetControlBlock(UniversalBlock):
             raise ValueError("nothing would change: the budget says this already")
         changes = _changes(before["lines"], lines)
         if draft is None:
-            version = self._new(len(budget["versions"]) + 1, locked and locked["version"], name, lines, by, said.get("note"))
+            version = self._new(len(budget["versions"]) + 1, locked and locked["version"], name, lines, by, said.get("note"),
+                                1 + max(version["revision"] for version in budget["versions"]))
             budget["versions"].append(version)
         else:
             version, event = draft, {"at": _now(), "by": by, "did": "changed", "changes": changes, **_note(said.get("note"))}
@@ -488,7 +491,7 @@ class BudgetControlBlock(UniversalBlock):
         if not whole:
             raise ValueError("every share is zero; there is no proportion to split by")
         own = max(0, -total.normalize().as_tuple().exponent)
-        places = max(2, own) if said.get("places") is None else _count(said["places"], "places")
+        places = max(decimals(currency), own) if said.get("places") is None else _count(said["places"], "places")
         if not 0 <= places <= 8:
             raise ValueError("places is a whole number from 0 to 8")
         if own > places:

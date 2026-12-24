@@ -171,3 +171,12 @@ def test_proposals_at_once_have_numbers_of_their_own():
                                    {"action": "check", "codes": [{"code": "1"}], "mappings": [{"from": "1", "to": "1", "status": "maybe"}]}, {"action": "grade"}])
 def test_nothing_or_nonsense_is_an_error(input):
     assert refused(input, tenant_id="t1")
+
+
+def test_a_gap_counts_only_the_days_that_are_needed():
+    def gaps(first_ends):
+        answer = run(input={"action": "check", "codes": [{"code": "N"}], "needed_from": "2027-01-01", "needed_to": "2027-12-31", "mappings": [
+            {"from": "A", "to": "N", "valid_from": "2027-01-01", "valid_to": first_ends}, {"from": "A", "to": "N", "valid_from": "2029-01-01"}]})
+        return [(fact["first_day"], fact["last_day"], fact["days"]) for fact in answer["facts"] if fact["fact"] == "mapping_gap"]
+    assert gaps("2027-12-31") == []
+    assert gaps("2027-11-30") == [("2027-12-01", "2027-12-31", 31)]

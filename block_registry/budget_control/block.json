@@ -193,7 +193,7 @@
       "actions": [
         "split"
       ],
-      "description": "Digits after the point of each part; 2, or as many as the total has, when none is said",
+      "description": "Digits after the point of each part; as many as the currency has, or the total where it has more, when none is said",
       "name": "places",
       "required": false,
       "type": "number"

@@ -134,7 +134,9 @@ def _mapping_facts(mappings: List[Row], before: Optional[Tree], after: Tree, nee
                 facts.append({"fact": "mapping_overlap", **its, "mappings": [number, other], "first_day": later if later != FIRST else None,
                               "last_day": None if min(ends, later_ends) == LAST else min(ends, later_ends)})
         reached = _next(needed_from, -1) if needed_from is not None and needed_from > FIRST else None
-        for begins, ends, _ in [*windows, *([(_next(needed_to, 1), LAST, 0)] if needed_to is not None and needed_to < LAST else [])]:
+        over = _next(needed_to, 1) if needed_to is not None and needed_to < LAST else None
+        for begins, ends, _ in [*windows, *([(over, LAST, 0)] if over else [])]:
+            begins = min(begins, over or begins)  # what is open after the last needed day is no gap
             if reached is not None and begins > reached and _next(reached, 1) < begins:
                 first, last = _next(reached, 1), _next(begins, -1)
                 facts.append({"fact": "mapping_gap", **its, "first_day": first, "last_day": last,

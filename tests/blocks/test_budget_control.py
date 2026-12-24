@@ -44,6 +44,27 @@ def locked(tenant="t1", **more):
     return run(input={"action": "lock", "budget_id": made["budget_id"]}, tenant_id=tenant, approval=approval(made))["budget"]
 
 
+# -- repaired by the checker ----------------------------------------------------------------------------------------------------
+
+def test_a_split_without_places_goes_as_fine_as_the_currency_does():
+    def parts(total, currency):
+        return [part["amount"] for part in run(input={"action": "split", "total": total, "currency": currency, "equal": ["a", "b", "c"]})["parts"]]
+    assert parts("100000", "JPY") == ["33334", "33333", "33333"]
+    assert parts("10", "KWD") == ["3.334", "3.333", "3.333"]
+    assert parts("10", "EUR") == ["3.34", "3.33", "3.33"]
+
+
+def test_a_revision_read_from_the_locked_version_does_not_pass_for_the_next_draft():
+    read = locked()
+    change = {"action": "change", "budget_id": read["budget_id"], "revision": read["revision"]}
+    first = run(input={**change, "by": "Bo", "set_lines": [{**LINES[0], "amount": "2000"}]}, tenant_id="t1")["budget"]
+    assert "since you read it" in refused({**change, "by": "Cy", "lines": [{**LINES[0], "amount": "3000"}]}, tenant_id="t1")
+    assert run(input={**change, "revision": first["revision"], "by": "Cy", "name": "Again"}, tenant_id="t1")["budget"]["version"] == 2
+    run(input={"action": "discard", "budget_id": read["budget_id"], "by": "Bo"}, tenant_id="t1")
+    third = run(input={**change, "by": "Bo", "name": "Third"}, tenant_id="t1")["budget"]
+    assert third["version"] == 3 and third["revision"] > first["revision"] + 1
+
+
 # -- approval -----------------------------------------------------------------------------------------------------------------
 
 def test_a_draft_is_locked_by_the_gates_recorded_approval():
@@ -96,7 +117,7 @@ def test_a_change_to_a_locked_budget_is_the_next_version_and_one_is_current():
     assert [row["code"] for row in changed["changes"]["removed"]] == ["C-200"]
     # a second change goes into the one draft; the current version stands as it was
     again = run(input={"action": "change", "budget_id": first["budget_id"], "by": "Ben", "name": "after the meeting"}, tenant_id="t1")["budget"]
-    assert (again["version"], again["revision"]) == (2, 2)
+    assert (again["version"], again["revision"]) == (2, 3)
     now = run(input={"action": "get", "budget_id": first["budget_id"]}, tenant_id="t1")
     assert (now["budget"]["version"], now["budget"]["lines"]) == (1, first["lines"])
     run(input={"action": "lock", "budget_id": first["budget_id"]}, tenant_id="t1", approval=approval(again))
@@ -190,7 +211,7 @@ def test_a_draft_is_compared_only_when_it_is_named():
     ({"total": "0.001", "equal": ["a", "b"]}, ["0.001", "0.000"]),
 ])
 def test_the_parts_add_up_to_the_total(call, parts):
-    done = run(input={"action": "split", "currency": "JPY", **call})
+    done = run(input={"action": "split", "currency": "EUR", **call})
     assert [part["amount"] for part in done["parts"]] == parts
     assert float(done["sum_of_parts"]) == float(call["total"])
 
