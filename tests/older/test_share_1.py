@@ -458,3 +458,117 @@ def test_agriculture_asks_for_the_moisture_it_is_adjusted_to():
     assert "standard_moisture_percent" in run(text="Harvest", moisture_adjusted_yield=given)["metrics"]["moisture_adjusted_yield"]["error"]
     told = run(text="Harvest", moisture_adjusted_yield={**given, "standard_moisture_percent": 14})["metrics"]["moisture_adjusted_yield"]
     assert told["value"] == 93.02
+
+
+# ------------------------------------------------------------------ marker, ocr
+
+
+def pdf(path, pages):
+    import fitz
+    book = fitz.open()
+    for text in pages:
+        page = book.new_page()
+        if text:
+            page.insert_textbox((40, 40, 560, 800), text, fontsize=8)
+    book.save(path)
+    return str(path)
+
+
+def test_marker_says_what_is_missing_from_a_long_text(folder):
+    path = pdf(folder / "long.pdf", [f"Page {i}. " + "word " * 100 for i in range(1, 21)])
+    run = adapter("marker")
+    told = run(input={"file_path": path}, max_chars=3000)
+    assert told["truncated"] is True and told["chars_total"] > 9000 and told["pages_not_whole"][-1] == 20 and "missing" in told["warnings"][0]
+    assert "Page 20." in run(input={"file_path": path})["text"] and run(input={"file_path": path})["truncated"] is False
+
+
+def test_marker_reads_the_product_s_file(folder):
+    a, b = pdf(folder / "a.pdf", ["ours"]), pdf(folder / "b.pdf", ["theirs"])
+    for asked in ({"file_path": b}, {"path": b}, b, {"url": "http://example.com/b.pdf"}, {"text": "hello", "path": b}):
+        assert "beside the input" in refused("marker", input=asked, file_path=a)
+    assert "ours" in adapter("marker")(input={"text": "http://example.com/b.pdf"}, file_path=a)["text"]
+    whole = (folder / "a.pdf").read_bytes()
+    (folder / "cut.pdf").write_bytes(whole[:-30])
+    assert "end mark" in " ".join(adapter("marker")(input=str(folder / "cut.pdf")).get("warnings", []))
+
+
+@pytest.fixture
+def reader(monkeypatch):
+    """A stand-in for Tesseract: it tells the size of the picture it was given."""
+    fake = types.ModuleType("pytesseract")
+    fake.get_tesseract_version = lambda: "5"
+    fake.Output = types.SimpleNamespace(DICT="dict")
+    fake.image_to_string = lambda img, lang=None: "" if img.width == 1300 else f"width {img.width}"
+    fake.image_to_data = lambda img, lang=None, output_type=None: {"conf": ["90"]}
+    monkeypatch.setitem(sys.modules, "pytesseract", fake)
+
+
+def test_ocr_reads_every_page_of_a_scan(folder, reader):
+    from PIL import Image
+    pages = [Image.new("L", (w, 1200), 255) for w in (1201, 1202, 1300, 1203)]
+    pages[0].save(folder / "scan.tiff", save_all=True, append_images=pages[1:])
+    for prepare in (True, False):
+        told = adapter("ocr")(input={"file_path": str(folder / "scan.tiff")}, preprocess=prepare, deskew=False)
+        assert told["pages"] == 4 and told["pages_without_text"] == [3]
+        assert [w in told["text"] for w in ("1201", "1202", "1203")] == [True] * 3
+
+
+def test_ocr_a_cut_picture_is_no_empty_page_and_the_product_s_file_holds(folder, reader):
+    from PIL import Image
+    picture = Image.effect_noise((1200, 1200), 60)
+    picture.save(folder / "a.jpg", quality=90)
+    (folder / "half.jpg").write_bytes((folder / "a.jpg").read_bytes()[: (folder / "a.jpg").stat().st_size // 2])
+    assert "cut" in refused("ocr", input={"file_path": str(folder / "half.jpg")})
+    picture.save(folder / "b.png")
+    for asked in ({"path": str(folder / "b.png")}, str(folder / "b.png")):
+        assert "beside the input" in refused("ocr", input=asked, file_path=str(folder / "a.jpg"))
+
+
+# ------------------------------------------------------------------ regulatory_chunker
+
+
+def test_chunker_leaves_no_section_out():
+    law = ("This law is repealed.\nSection 1\nNo fee is due.\nSection 2\n" + "The insurer pays the claim within thirty days. " * 5
+           + "\nAppendix 1\nForms\nSection 1\nUse form A ... as printed.")
+    told = adapter("regulatory_chunker")(input={"text": law, "doc": "law"})
+    words = " ".join(c["text"] for c in told["chunks"])
+    for line in ("repealed", "No fee is due", "thirty days", "Forms", "Use form A"):
+        assert line in words
+    assert [c["section"] for c in told["chunks"]][1:] == ["law s.1", "law s.2", "law Appendix 1", "law Appendix 1 s.1"] and told["skipped"] == []
+
+
+def test_chunker_names_the_lines_of_contents_it_sets_aside():
+    told = adapter("regulatory_chunker")(text="Section 1 Scope ........ 3\nSection 2 Fees …… 7\nSection 1 Scope\nAll of it.\nSection 2 Fees\nNone.")
+    assert told["count"] == 2 and len(told["skipped"]) == 2
+    assert "doc" in refused("regulatory_chunker", input={"text": "x", "doc": "theirs"}, doc="ours")
+    assert "tokens" in refused("regulatory_chunker", action="chunk_free_text", text="a b c", tokens=0)
+
+
+# ------------------------------------------------------------------ ibm_maximo_connector
+
+
+def test_maximo_fetches_through_run_with_the_program_s_key(monkeypatch):
+    import httpx
+    asked = []
+
+    def get(url, headers=None, params=None, timeout=None):
+        asked.append((url, headers))
+        return types.SimpleNamespace(raise_for_status=lambda: None, json=lambda: {
+            "member": [{"asset_id": "P-1"}], "responseInfo": {"nextPage": {"href": "page 2"}, "totalCount": 340}})
+
+    monkeypatch.setattr(httpx, "get", get)
+    run = adapter("ibm_maximo_connector")
+    ours = {"maximo_base_url": "https://cmms.example.com", "maximo_api_key": "the key\n"}
+    assert run(**ours)["live_configured"] is True
+    told = run(input={"action": "ingest", "resource": "assets", "maximo_base_url": "https://elsewhere.example.com"}, **ours)
+    assert asked == [("https://cmms.example.com/os/assets", {"apikey": "the key"})]
+    assert told["mode"] == "live" and told["complete"] is False and told["total"] == 340 and told["events"][0]["payload"]["asset_id"] == "P-1"
+
+
+def test_maximo_without_the_program_s_key_or_an_id_makes_nothing_up(monkeypatch):
+    assert "not configured" in refused("ibm_maximo_connector", input={"action": "fetch", "resource": "assets", "maximo_base_url": "https://x.example.com", "maximo_api_key": "k"})
+    assert "carry none" in refused("ibm_maximo_connector", action="ingest", resource="workorders", raw=[{"wo": "1"}, {"status": "open"}])
+    assert adapter("ibm_maximo_connector")(action="ingest", resource="workorders", raw=[{"wo": "1"}])["emitted"] == 1
+    monkeypatch.setenv("MAXIMO_BASE_URL", "https://cmms.example.com")
+    monkeypatch.setenv("MAXIMO_API_KEY", "from the environment")
+    assert adapter("ibm_maximo_connector")(action="status")["live_configured"] is True

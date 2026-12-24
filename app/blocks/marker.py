@@ -12,6 +12,10 @@ What the block does NOT do: OCR. A page with no text layer (a scanned
 image) yields no text. That is never silent: such pages are listed in
 ``pages_without_text``, a document where no page has text is an error, and
 the error says OCR is not provided here.
+
+A text longer than ``max_chars`` is cut and says so: ``truncated``, how long
+the whole is, and the pages that are not whole in it. Which file is read is
+the product's when it names one beside the input.
 """
 
 import logging
@@ -19,6 +23,7 @@ import os
 import tempfile
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from app.core.one_source import one_source
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 logger = logging.getLogger(__name__)
@@ -97,6 +102,7 @@ def extract(pdf_path: str) -> Tuple[Optional[Dict[str, Any]], str]:
         return (
             {
                 "text": "\n\n".join(t for t in pages if t),
+                "page_lengths": [len(t) for t in pages],
                 "pages": len(pages),
                 "engine": name,
                 "pages_without_text": [i + 1 for i, t in enumerate(pages) if not t],
@@ -133,6 +139,9 @@ class MarkerBlock(TypedBlock):
 
     default_config = {"max_chars": 200000}
 
+    #: The names a source comes under: a file, an address or the file's own content.
+    SOURCES = ("file_path", "path", "url", "content", "file", "pdf_bytes", "bytes")
+
     input_schema = Schema(
         content_type=ContentType.FILE,
         required_fields=["file_path"],
@@ -143,7 +152,7 @@ class MarkerBlock(TypedBlock):
     output_schema = Schema(
         content_type=ContentType.TEXT,
         required_fields=["text"],
-        optional_fields=["pages", "filename", "status", "engine", "pages_without_text", "warnings"],
+        optional_fields=["pages", "filename", "status", "engine", "pages_without_text", "warnings", "truncated", "chars_total", "pages_not_whole"],
         format_hints={"max_chars": 200000},
     )
 
@@ -175,10 +184,19 @@ class MarkerBlock(TypedBlock):
         ],
     }
 
+    async def execute(self, input_data: Any, params: Dict = None) -> Dict:
+        if isinstance(input_data, str) and not input_data.startswith("http"):  # a path alone is the file
+            input_data = {"file_path": input_data}
+        return await super().execute(input_data, params)
+
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Extract the text layer of a PDF."""
         params = params or {}
-        max_chars = params.get("max_chars", 200000)
+        inside = input_data if isinstance(input_data, dict) else {}
+        max_chars = params.get("max_chars", inside.get("max_chars", self.config.get("max_chars", 200000)))
+        if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 1:
+            return {"status": "error", "text": "", "pages": 0, "error": "max_chars must be a whole number from 1"}
+        input_data = one_source(input_data, params, self.SOURCES)
 
         # Resolve URL input
         url = None
@@ -186,7 +204,7 @@ class MarkerBlock(TypedBlock):
             url = input_data.get("url")
             if not url:
                 raw = input_data.get("text") or input_data.get("input") or ""
-                if raw.startswith("http"):
+                if isinstance(raw, str) and raw.startswith("http"):
                     url = raw
         elif isinstance(input_data, str) and input_data.startswith("http"):
             url = input_data
@@ -247,8 +265,25 @@ class MarkerBlock(TypedBlock):
             "engine": result["engine"],
             "pages_without_text": blank,
         }
-        if blank:
-            out["warnings"] = [f"pages {blank} have no text layer: {NO_OCR}"]
+        warnings = [f"pages {blank} have no text layer: {NO_OCR}"] if blank else []
+        whole = len(result["text"])
+        out["truncated"] = whole > max_chars
+        if out["truncated"]:
+            end, cut_pages = 0, []
+            for number, length in enumerate(result["page_lengths"], 1):
+                if length:
+                    end += length
+                    if end > max_chars:
+                        cut_pages.append(number)
+                    end += 2  # the empty line between two pages
+            out.update(chars_total=whole, chars_returned=max_chars, pages_not_whole=cut_pages)
+            warnings.append(f"the text is cut: {max_chars} of {whole} characters; pages {cut_pages[0]} to {cut_pages[-1]} are missing or not whole. Ask for more with max_chars")
+        with open(pdf_path, "rb") as fh:
+            fh.seek(max(0, os.path.getsize(pdf_path) - 2048))
+            if b"%%EOF" not in fh.read():
+                warnings.append("the file has no end mark: it may be cut, and pages may be missing")
+        if warnings:
+            out["warnings"] = warnings
         return out
 
     def _get_pdf_path(self, input_data: Any) -> str:

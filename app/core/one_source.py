@@ -29,7 +29,7 @@ def one_source(inside: Any, beside: Mapping | None, names: Sequence[str] = FILES
         for name, value in theirs.items():
             if not any(alike(value, mine) for mine in ours.values()):
                 raise NotOneCall(f"{next(iter(ours))} is said beside the input and {name} names another; which file is read is not the request's to change")
-        source = {**inside, **ours} if isinstance(inside, Mapping) and theirs else ours
+        source = ours
     folder = beside.get("files_dir")
     if folder:
         named = [source] if isinstance(source, str) else [source.get(n) for n in ("file_path", "path")] if isinstance(source, Mapping) else []

@@ -71,10 +71,12 @@ class BOQProcessorBlock(UniversalBlock):
         params = params or {}
         if params.get("action") in ("status", "health"):
             return {"status": "success", "ready": True}
-        input_data = one_source(input_data, params, ("file_path",))
-        data = input_data if isinstance(input_data, dict) else {}
+        inside = input_data if isinstance(input_data, dict) else {}
         # Said inside the input it counts too; where the two differ the base has refused the call.
-        params = {**{k: data[k] for k in ("sheet_name", "currency", "include_zero_qty") if data.get(k) is not None}, **params}
+        settings = {k: inside[k] for k in ("sheet_name", "currency", "include_zero_qty") if inside.get(k) is not None}
+        input_data = one_source(input_data, params, ("file_path",))
+        params = {**settings, **params}
+        data = input_data if isinstance(input_data, dict) else {}
 
         file_path = data.get("file_path") or data.get("text") or data.get("input") or (input_data if isinstance(input_data, str) else "")
         if not file_path or not os.path.exists(str(file_path)):

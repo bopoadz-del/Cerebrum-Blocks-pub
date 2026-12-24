@@ -5,6 +5,7 @@ import os
 import io
 import tempfile
 from typing import Any, Dict
+from app.core.one_source import one_source
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 logger = logging.getLogger(__name__)
@@ -37,9 +38,17 @@ def _sniff_ocr_input(path: str):
 
         with Image.open(path) as img:
             img.verify()
-        return "image", None
     except Exception:
         return None, "Not an image or PDF: content is not a format the OCR block reads"
+    # What opens may still be half a picture: every page is decoded to its end.
+    try:
+        with Image.open(path) as img:
+            for page in range(getattr(img, "n_frames", 1)):
+                img.seek(page)
+                img.load()
+        return "image", None
+    except Exception as e:
+        return None, f"The image is damaged or cut, so its text would not be whole: {e}"
 
 
 class OCRBlock(TypedBlock):
@@ -61,6 +70,8 @@ class OCRBlock(TypedBlock):
     # Image-preparation tunables a caller may set per call. The OCR language
     # is the deployment's (RAG_OCR_LANG: the tesseract packs installed).
     call_config_keys = ("preprocess", "deskew", "contrast_factor")
+
+    SOURCES = ("file_path", "path", "url")
     
     # Type schemas for chain validation
     input_schema = Schema(
@@ -101,6 +112,7 @@ class OCRBlock(TypedBlock):
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Extract text from image (or PDF) with preprocessing"""
         params = params or {}
+        input_data = one_source(input_data, params, self.SOURCES)
 
         # Download from URL if needed (handles bare URL strings and InputAdapter {"text": "url"} wrapping)
         url = None
@@ -185,6 +197,7 @@ class OCRBlock(TypedBlock):
         
         # Try pytesseract first, then fall back to PyMuPDF text-layer extraction.
         all_texts = []
+        blank = []
         all_confs = []
         engine_used = None
         tesseract_available = True
@@ -206,11 +219,13 @@ class OCRBlock(TypedBlock):
                 from PIL import Image
                 engine_used = "pytesseract"
 
-                for page_img_path in page_images:
+                for page_no, page_img_path in enumerate(page_images, 1):
                     img = Image.open(page_img_path)
                     text = pytesseract.image_to_string(img, lang=_ocr_lang())
                     if text.strip():
                         all_texts.append(text.strip())
+                    else:
+                        blank.append(page_no)
                     # Capture REAL per-word confidence (Roadmap V2 · Epic 5 / 1)
                     # instead of the old hardcoded 0.85.
                     try:
@@ -233,7 +248,7 @@ class OCRBlock(TypedBlock):
             except Exception as e:
                 tesseract_available = False
                 tesseract_error = f"tesseract failed: {type(e).__name__}: {e}"
-                all_texts, word_confidences, confidence_errors = [], [], []
+                all_texts, word_confidences, confidence_errors, blank = [], [], [], []
 
         if not tesseract_available:
             # Local-only fallback: PyMuPDF text extraction (text-layer PDFs only).
@@ -241,6 +256,7 @@ class OCRBlock(TypedBlock):
             pdf_errors: list = []
             pdf_text = self._extract_pdf_text(image_path, errors=pdf_errors)
             if pdf_text:
+                no_layer = self._pages_without_layer(image_path)
                 return {
                     "status": "success",
                     "text": pdf_text,
@@ -250,8 +266,10 @@ class OCRBlock(TypedBlock):
                     "word_count": len(pdf_text.split()),
                     "engine": "pymupdf_fallback",
                     "preprocessed": False,
-                    "pages": 1,
+                    "pages": len(page_images),
+                    "pages_without_text": no_layer,
                     "note": f"{tesseract_error}; used PyMuPDF text extraction",
+                    **({"warning": f"pages {no_layer} have no text layer and were not read"} if no_layer else {}),
                 }
             return {
                 "status": "error",
@@ -273,6 +291,7 @@ class OCRBlock(TypedBlock):
             return {
                 "status": "success", "text": "", "confidence": 0,
                 "quality": quality, "message": "No text detected",
+                "pages": len(page_images), "pages_without_text": blank,
                 "has_markup": markup["has_markup"],
                 "markup": markup,
             }
@@ -289,7 +308,8 @@ class OCRBlock(TypedBlock):
             "word_count": len(full_text.split()),
             "engine": engine_used or "unknown",
             "preprocessed": preprocess,
-            "pages": len(page_images)
+            "pages": len(page_images),
+            "pages_without_text": blank,
         }
     
     def _get_image_path(self, input_data: Any) -> str:
@@ -304,7 +324,8 @@ class OCRBlock(TypedBlock):
         """Detect coloured markup / redlines on the input (Roadmap V2 · Epic 5).
 
         Run on the ORIGINAL colour image, before preprocessing converts it to
-        greyscale. For PDFs the first page is rendered and checked. Returns the
+        greyscale. Only the first page of a file is checked, and
+        ``pages_checked`` says so. Returns the
         `summarize_markup` verdict (`has_markup`, `coverage`, `region_count`,
         `regions`, `caveat`) — annotated regions are flagged for the user, not
         merged into the extracted text. Failures degrade gracefully to "clean".
@@ -313,7 +334,7 @@ class OCRBlock(TypedBlock):
 
         clean = {
             "has_markup": False, "coverage": 0.0, "region_count": 0,
-            "regions": [], "caveat": None,
+            "regions": [], "caveat": None, "pages_checked": [1],
         }
         try:
             from PIL import Image
@@ -338,9 +359,10 @@ class OCRBlock(TypedBlock):
             result = detect_redlines(img)
             summary = summarize_markup(result)
             summary["regions"] = result["regions"]
+            summary["pages_checked"] = [1]
             return summary
-        except Exception:
-            return clean
+        except Exception as e:
+            return {**clean, "pages_checked": [], "caveat": f"markup was not checked: {type(e).__name__}"}
 
     def _prepare_images(self, file_path: str, preprocess: bool = True, errors: list | None = None,
                         is_pdf: bool = None) -> list:
@@ -356,11 +378,18 @@ class OCRBlock(TypedBlock):
         if not is_pdf:
             # Try to open as image; if it fails, try as PDF via PyMuPDF
             try:
-                Image.open(file_path)
-                # It's a valid image
-                if preprocess:
-                    return [self._preprocess_image(file_path)]
-                return [file_path]
+                with Image.open(file_path) as img:
+                    pages = getattr(img, "n_frames", 1)
+                    paths = [file_path]
+                    if pages > 1:  # a scan of several sheets in one file: each is a page
+                        paths = []
+                        for page_num in range(pages):
+                            img.seek(page_num)
+                            fd, one = tempfile.mkstemp(suffix=f"_page{page_num + 1}.png")
+                            os.close(fd)
+                            (img if img.mode in ("1", "L", "RGB", "RGBA") else img.convert("RGB")).save(one, "PNG")
+                            paths.append(one)
+                return [self._preprocess_image(one) for one in paths] if preprocess else paths
             except Exception:
                 is_pdf = True
         
@@ -393,6 +422,15 @@ class OCRBlock(TypedBlock):
         
         return []
     
+    @staticmethod
+    def _pages_without_layer(file_path: str) -> list:
+        try:
+            import fitz
+            with fitz.open(file_path) as doc:
+                return [n for n, page in enumerate(doc, 1) if not page.get_text().strip()]
+        except Exception:
+            return []
+
     def _extract_pdf_text(self, file_path: str, errors: list | None = None) -> str:
         """Extract text from a PDF using PyMuPDF (fallback when OCR is unavailable).
 
