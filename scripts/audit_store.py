@@ -10,9 +10,9 @@ all_blocks = sorted([f.name for f in BLOCKS_DIR.glob("*.py") if f.name != "__ini
 print(f"Total .py files in app/blocks/: {len(all_blocks)}")
 
 # 2. Define categories (based on naming convention)
-generic = [f for f in all_blocks if not f.endswith("_v2.py") and not f.startswith("container_") and f != "historical_benchmark.py"]
+generic = [f for f in all_blocks if not f.endswith("_v2.py") and not f.startswith("container_")]
 domain_v2 = [f for f in all_blocks if f.endswith("_v2.py")]
-legacy = [f for f in all_blocks if f.startswith("container") or f == "historical_benchmark.py"]
+legacy = [f for f in all_blocks if f.startswith("container")]
 
 print(f"\n[OK] Generic platform blocks: {len(generic)}")
 print(f"[OK] Domain v2 blocks: {len(domain_v2)}")

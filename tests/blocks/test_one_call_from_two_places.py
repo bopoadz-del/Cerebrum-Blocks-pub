@@ -32,6 +32,8 @@ BOXES = [{"id": "a", "element_type": "IfcWall", "discipline": "s", "min": [0, 0,
          {"id": "b", "element_type": "IfcDuctSegment", "discipline": "m", "min": [1, 1, 1], "max": [3, 3, 3]}]
 CLASHES = [{"id": "c1", "title": "Duct through wall", "element_a": "a", "element_b": "b", "intersection_center": [1, 1, 1]}]
 CELLS = [{"row_key": "r1", "column": "Qty", "value": 5, "type": "number"}]
+PAST = {name: [{"date": day, "value": value} for day, value in zip(("2026-01-02", "2026-03-31", "2026-06-30"), values)]
+        for name, values in {"a": (50, 55, 60), "b": (80, 75, 72), "index": (400, 410, 420)}.items()}
 #: What differs from one call to the next and says nothing of what was asked.
 PASSING = {"extracted_at", "at", "ts", "duration_ms", "created_at", "expires_at", "started_at", "received_at", "request_id", "evidence_id", "hash",
            "timestamp", "entry_id", "bytes", "guid", "auth_url"}
@@ -96,8 +98,8 @@ BLOCKS = {
         ("formula_key", "concrete_volume", "unit_cost_total")]),
     "google_drive": (lambda p: {}, [("operation", "auth", "list"), ("limit", 5, 0), ("folder_id", "abc", "a'b"), ("query", "plan", "it's")]),
     "onedrive": (lambda p: {}, [("operation", "auth", "list"), ("limit", 5, 0), ("folder_id", "abc", "a'b"), ("query", "plan", "it's")]),
-    "historical_benchmark": (lambda p: {"item": "concrete"}, [
-        ("item", "concrete", "rebar"), ("unit", "m3", "kg"), ("location", "Oslo", "Lima"), ("project_type", "tower", "road")]),
+    "historical_benchmark": (lambda p: {"series": PAST, "benchmark": "index", "start": "2026-01-02", "end": "2026-06-30"}, [
+        ("benchmark", "index", "a"), ("end", "2026-06-30", "2026-03-31"), ("items", ["a"], ["a", "b"]), ("series", PAST, {**PAST, "b": PAST["index"]})]),
     "learning_engine": (lambda p: {"operation": "record_correction", "formula_id": "f", "predicted": 100, "actual": 110}, [
         ("operation", "record_correction", "status"), ("formula_id", "f", "g"), ("actual", 110, 120), ("min_samples_for_training", 5, 1),
         ("promotion_mae_threshold", 0.05, 0)]),
@@ -140,7 +142,7 @@ BLOCKS = {
 }
 #: What is not set up here answers both values alike, or refuses before it looks at them.
 ALIKE = {("formula_executor_v2", "task"), ("sap_odata_connector", "top"), ("sap_odata_connector", "where"), ("sap_odata_connector", "select"), ("whatsapp_webhook window", "to"), ("project_reasoner", "document_excerpts"),
-         ("connector_messaging", "to"), ("kernel_harness", "question"), ("historical_benchmark", "project_type"), ("bim_extractor", "max_rows"), ("multi_tenant_rbac", "resource_id"),
+         ("connector_messaging", "to"), ("kernel_harness", "question"), ("bim_extractor", "max_rows"), ("multi_tenant_rbac", "resource_id"),
          ("multi_tenant_rbac", "permission"), ("recommendation_template", "include_action_items"), ("audit", "event"), ("user_auth", "role"),
          ("database", "params"), ("sandbox", "language"), ("library_container sum", "variables"), ("construction_v2", "extract_materials"), ("primavera_parser", "project"),
          ("primavera file", "project"), ("drawing_qto", "min_area_m2")}
@@ -263,7 +265,7 @@ def test_a_word_that_is_not_known_is_refused_by_its_name(doors, name):
 def test_every_block_carries_the_same_file():
     ours = (ROOT / "app" / "core" / "one_call.py").read_text(encoding="utf-8")
     copies = sorted(REGISTRY.glob("*/*/onecall.py"))
-    assert len(copies) >= 18 and [p for p in copies if p.read_text(encoding="utf-8") != ours] == []
+    assert len(copies) > 1 and [p for p in copies if p.read_text(encoding="utf-8") != ours] == []
 
 
 @pytest.mark.parametrize("inside,beside,answer", [

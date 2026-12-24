@@ -17,7 +17,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "845332ecb13f0256eecf52f55971ae94adfd86ee8f80ba5ebc23054756983012",
     "block.py": "7b7bf4b22f83a3243c7f14c092c946604e5b929d313637802056d5f59592bfe5",
-    "certificate.json": "aaaf1950981f973c2474a9943067c5c2793b00e91dd747a7e9c1e2f84d221270"
+    "certificate.json": "326579449d215688ed6e721e954c3a6bcb31060dc23ce5cdf19f9ef1c519264a"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -221,7 +221,7 @@
   "requires": [
     "notification"
   ],
-  "signature": "tGzjLau1G9bYurRc/sGut9Bdx2DeZlxNbOZhhn8ujzFSVhX6XPX/OWBg48qFWGts7r8eiDJJa4fDT3P5jjw8DQ==",
+  "signature": "Zt6fpWBb1ikghtYZUwgb/c9zEZMJZSwn+H//G1YSayIvOSMtKodvItVWNgrZ1jLSS2AWzctmMPJl28xQ7xRTAA==",
   "tags": [
     "monitoring",
     "alert",

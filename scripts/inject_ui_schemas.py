@@ -68,7 +68,7 @@ def _schema() -> dict:
         ),
         "email": action_ui_schema(["send", "send_template", "validate_address"], placeholder="Recipient, subject, body, template data"),
         "error_tracking": action_ui_schema(
-            ["capture_exception", "capture_message", "get_issue", "resolve_issue", "performance_trace", "end_trace", "get_issues", "get_stats", "add_breadcrumb"],
+            ["capture_exception", "capture_message", "get_issue", "resolve_issue", "get_issues", "get_stats"],
         ),
         "failover": payload_ui_schema(
             input_fields=[

@@ -93,7 +93,7 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "video_metadata_ingest": ("app.blocks.video_metadata_ingest", "VideoMetadataIngestBlock"),
     "construction_advisor": ("app.blocks.construction_advisor", "ConstructionAdvisorBlock"),
     "historical_benchmark": ("app.blocks.historical_benchmark", "HistoricalBenchmarkBlock"),
-    # historical_benchmark's record keeps its samples in it: a server only finds a sibling that is listed here
+    # a server only finds a sibling that is listed here
     "learning_engine": ("app.blocks.learning_engine", "LearningEngineBlock"),
     # no kit declares these, so without an entry nobody could reach their Store class
     "audit_chain": ("app.blocks.audit_chain", "AuditChainBlock"),

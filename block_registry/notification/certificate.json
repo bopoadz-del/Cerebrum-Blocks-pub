@@ -1,0 +1,60 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "97906e3b6e68b03652958256421114e0a4d022f4b475651da58f203bacf163e7",
+  "files": [
+    "app/blocks/notification.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/metric_utils.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "app/core/url_guard.py",
+    "block_registry/notification/block.py"
+  ],
+  "graded_at": "2026-12-24T11:49:13Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "notification",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A receiver that takes a notice but answers too late is not recognised. In the trial the same notice arrived three times within one try, was then recorded as failed, and send_open sent it a fourth time. The card's 'one that may be out is shown as unsure and not sent twice' therefore holds when the program stops in between, not for a late answer. Every copy carries the same notice_id, so a receiver can tell a repeat.",
+    "A subject with a line break in it sends nothing, but the notice stays 'unsure' until somebody settles it, although nothing left.",
+    "Called through run(), a broadcast where one channel fails ends as an error that names only the failed channel. That the other channels did send is not in that error, so sending the whole broadcast again would reach them twice.",
+    "The text of every mail ends with a technical list (the envelope: id, event, payload, notice_id), which the person can read under the message.",
+    "The block has no clock: the program must call send_open for notices that are still open.",
+    "5,000 notices are kept for each customer; the oldest that are done make room, and the answer says how many.",
+    "Without DATA_DIR or store_path everything is in memory only, and the answer says so."
+  ],
+  "needs_account": [
+    "SendGrid, for the email channel (or a mail server instead)",
+    "Slack, for the slack channel",
+    "a mail server, for the smtp channel",
+    "a web address that takes the message, for the webhook channel",
+    "a WhatsApp provider, wired into connector_messaging, for the whatsapp channel"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "a real SendGrid account and a real Slack address",
+      "a real WhatsApp provider: connector_messaging was wired to a played provider",
+      "a person's own web address on the real internet: only addresses inside, which are refused, were tried",
+      "a mail server that asks for sign-in over a protected line",
+      "PostgreSQL: the block keeps its records in a SQLite file only"
+    ],
+    "passed": 119,
+    "ran": 119
+  },
+  "verdict": "pass_with_limits"
+}

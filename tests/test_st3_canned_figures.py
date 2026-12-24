@@ -3,7 +3,6 @@ and per-product publish scripts give way to the generic publisher."""
 
 from __future__ import annotations
 
-import asyncio
 import json
 import subprocess
 import sys
@@ -19,106 +18,6 @@ def _write(tmp_path, name, doc):
     p = tmp_path / name
     p.write_text(json.dumps(doc), encoding="utf-8")
     return p
-
-
-# -- historical_benchmark location factors ---------------------------------------------------
-
-
-def _lookup(config, location):
-    from app.blocks.historical_benchmark import HistoricalBenchmarkBlock
-
-    block = HistoricalBenchmarkBlock(config=config)
-    return asyncio.run(block.process({"item": "concrete", "location": location}, {}))
-
-
-def _row(factor, publication="Test Index 2026, table 3", evidence_class="A"):
-    return {"factor": factor, "source": {"publication": publication, "evidence_class": evidence_class}}
-
-
-def test_no_unsourced_factor_table_ships():
-    assert not (KNOWLEDGE / "location_factors.json").exists()
-    from app.blocks import historical_benchmark as hb
-
-    assert not hasattr(hb, "_LOCATION_FACTORS") and not hasattr(hb, "_DEFAULT_LOCATION_FACTORS_PATH")
-
-
-@pytest.mark.parametrize("place", ["Dubai", "London"])
-def test_without_a_configured_table_no_figure_is_given(place):
-    out = _lookup({}, place)
-    assert out["status"] == "no_location_factor"
-    assert "no location factor table is configured" in out["reason"]
-    assert "rates" not in out and "adjusted_usd" not in json.dumps(out)
-
-
-@pytest.mark.parametrize("place,factor", [("Atlantis", 0.5), ("North Pole", 2.25)])
-def test_sourced_factors_come_from_the_data_file_with_their_source(tmp_path, place, factor):
-    path = _write(tmp_path, "f.json", {"source": {"origin": f"test index {place}"},
-                                       "factors": {place: _row(factor, f"pub {place}")}})
-    out = _lookup({"location_factors_path": str(path)}, place)
-    assert out["status"] == "success"
-    f = out["factors"]
-    assert f["location_factor"] == factor
-    assert f["location_factor_source"]["origin"] == f"test index {place}"
-    assert f["location_factor_source"]["publication"] == f"pub {place}"
-    assert out["rates"]["adjusted_usd"] == round(out["rates"]["base_usd"] * factor, 2)
-
-
-@pytest.mark.parametrize("cls", ["A", "unverified"])
-def test_the_row_evidence_class_is_carried_into_the_surfaced_source(tmp_path, cls):
-    path = _write(tmp_path, "f.json", {"source": {"origin": "o"}, "factors": {"x": _row(1.2, evidence_class=cls)}})
-    out = _lookup({"location_factors_path": str(path)}, "x")
-    assert out["factors"]["location_factor_source"]["evidence_class"] == cls
-
-
-@pytest.mark.parametrize("row", [1.4, {"factor": 1.4}, {"factor": 1.4, "source": {}},
-                                 {"factor": 1.4, "source": {"publication": "  "}}])
-def test_a_row_without_a_published_source_gives_no_figure(tmp_path, row):
-    path = _write(tmp_path, "f.json", {"source": {"origin": "o"},
-                                       "factors": {"dubai": row, "elsewhere": _row(3.0)}})
-    out = _lookup({"location_factors_path": str(path)}, "Dubai")
-    assert out["status"] == "no_location_factor"
-    assert "names no published source" in out["reason"]
-    assert "rates" not in out
-    assert _lookup({"location_factors_path": str(path)}, "elsewhere")["status"] == "success"
-
-
-@pytest.mark.parametrize("place", ["Atlantis", "Nowhere"])
-def test_an_unlisted_location_is_no_location_factor_not_priced(tmp_path, place):
-    path = _write(tmp_path, "f.json", {"source": {"origin": "x"}, "factors": {"elsewhere": _row(3.0)}})
-    out = _lookup({"location_factors_path": str(path)}, place)
-    assert out["status"] == "no_location_factor"
-    assert "rates" not in out and "adjusted_usd" not in json.dumps(out)
-    assert place in out["reason"] and "not listed" in out["reason"]
-
-
-@pytest.mark.parametrize("doc,msg", [
-    ({"source": {"origin": "o"}, "factors": {}}, "missing or empty"),
-    ({"source": {"origin": "o"}}, "missing or empty"),
-    ({"source": {"origin": "o"}, "factors": {"a": _row(-1)}}, "finite positive"),
-    ({"source": {"origin": "o"}, "factors": {"a": _row(0)}}, "finite positive"),
-    ({"source": {"origin": "o"}, "factors": {"a": _row("nan")}}, "finite positive"),
-    ({"source": {"origin": "o"}, "factors": {"a": _row("inf")}}, "finite positive"),
-    ({"source": {"origin": "o"}, "factors": {"a": _row("cheap")}}, "not a number"),
-])
-def test_bad_factor_tables_are_refused(tmp_path, doc, msg):
-    from app.blocks.historical_benchmark import load_location_factors
-
-    p = _write(tmp_path, "f.json", doc)
-    with pytest.raises(ValueError, match=msg):
-        load_location_factors(p)
-    out = _lookup({"location_factors_path": str(p)}, "a")
-    assert out["status"] == "error" and "location factors unavailable" in out["error"]
-
-
-@pytest.mark.parametrize("doc", [{"factors": {"a": _row(1.1)}}, {"source": {}, "factors": {"a": _row(1.1)}}])
-def test_sourceless_factors_are_refused(tmp_path, doc):
-    out = _lookup({"location_factors_path": str(_write(tmp_path, "f.json", doc))}, "a")
-    assert out["status"] == "error" and "no source record" in out["error"]
-
-
-def test_a_missing_factor_file_is_refused(tmp_path):
-    out = _lookup({"location_factors_path": str(tmp_path / "absent.json")}, "a")
-    assert out["status"] == "error" and "location factors unavailable" in out["error"]
 
 
 # -- ppm_licensing_resolver markets ----------------------------------------------------------

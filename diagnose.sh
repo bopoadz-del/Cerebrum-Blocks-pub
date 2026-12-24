@@ -35,7 +35,7 @@ mods = [
     ("QuantLib",      "QuantLib (optional library backend)"),
     ("mlflow",        "MLflow (optional tracker)"),
     ("prometheus_client", "Prometheus client (metrics endpoint)"),
-    ("asyncpg",       "asyncpg (Postgres backend for historical_benchmark)"),
+    ("asyncpg",       "asyncpg (PostgreSQL driver)"),
 ]
 for mod, desc in mods:
     try:
