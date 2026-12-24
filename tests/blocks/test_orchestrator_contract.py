@@ -244,15 +244,14 @@ def test_catalogue_step_after_a_differently_typed_output_is_a_valid_chain(second
 
 
 def test_step_whose_params_give_every_required_field_takes_none_of_the_flow():
-    # spec_analyzer gives an analysis and requires 'text', which the second
-    # step gives itself -- it analyses that text, not the flowed analysis.
-    env = _exec({"steps": [
-        {"block": "spec_analyzer"},
-        {"block": "spec_analyzer", "params": {"text": "Lay 45 m of kerb."}},
-    ], "initial_input": _SITE_DOC},
-        persist_steps=False)
+    # stock_position requires rows and takes no facts of a text: with rows of its own the chain runs on those,
+    # and without them the facts would flow into it, which is refused.
+    chain = lambda params: _exec({"steps": [{"block": "spec_analyzer"}, {"block": "stock_position", "params": params}],  # noqa: E731
+                                  "initial_input": _SITE_DOC}, persist_steps=False)
+    env = chain({"rows": [{"item": "kerb", "on_hand": 45}]})
     assert env["status"] == "success", env
-    assert [m["value"] for m in env["result"]["final_output"]["facts"]] == [45]
+    assert [row["on_hand"] for row in env["result"]["final_output"]["positions"]] == [45]
+    assert chain({})["status"] == "error"
 
 
 @pytest.mark.parametrize("second", [
