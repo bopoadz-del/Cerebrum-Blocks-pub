@@ -1,3 +1,4 @@
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, Optional, List
 import hashlib
@@ -126,13 +127,16 @@ class AuthBlock(UniversalBlock):
 
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Auth operations"""
-        params = params if isinstance(params, dict) else {}
-        if input_data is None:
-            input_data = {}
-        if not isinstance(input_data, dict):
+        if input_data is not None and not isinstance(input_data, dict):
             return self._refuse(
                 f"input must be an object (got {type(input_data).__name__})"
             )
+        return await self._act(input_data, params)
+
+    @only_what_is_said
+    async def _act(self, input_data: Dict, params: Dict = None) -> Dict:
+        params = params if isinstance(params, dict) else {}
+        input_data = {**params, **input_data}
         action = params.get("action") or input_data.get("action")
         if action not in self.ACTIONS:
             return self._refuse(
@@ -162,10 +166,13 @@ class AuthBlock(UniversalBlock):
                     f"Unknown role {role_name!r}. Valid roles: "
                     + ", ".join(r.value for r in Role)
                 )
+            name, owner = input_data.get("name"), input_data.get("owner", "system")
+            if not isinstance(name, str) or not isinstance(owner, str) or not name.strip() or not owner.strip():
+                return self._refuse("create_key needs a name (a text) for the key, and an owner that is a text where one is given")
             if self.memory_block is None:
                 return self._refuse("no key store available: cannot persist a new key")
             return await self.create_api_key(
-                input_data.get("name"), role, input_data.get("owner") or "system"
+                name, role, owner
             )
         elif action == "revoke_key":
             return await self._revoke_key(api_key)
@@ -292,9 +299,13 @@ class AuthBlock(UniversalBlock):
             "allowed": False,
             "reason": "insufficient_permissions",
             "role": role.value,
-            "required_role": "pro"  # Suggest upgrade
+            "required_role": self._least_role(block_name)
         }
     
+    def _least_role(self, block_name: str) -> str:
+        """The role with the fewest rights that may use this block; an admin may use every one."""
+        return next((role.value for role in (Role.READONLY, Role.BASIC, Role.PRO) if block_name in self.block_permissions[role]), Role.ADMIN.value)
+
     async def create_api_key(self, name: str, role: Role, owner: str) -> Dict:
         """Generate new API key"""
         # Use the full URL-safe random token rather than hashing a smaller

@@ -26,5 +26,6 @@ def run(**kwargs):
     params = {k: v for k, v in kwargs.items() if k != "input"}
     envelope = _run_async(instance.execute(input_data, params))
     if envelope.get("status") in ("error", "refused"):
-        raise RuntimeError(envelope.get("error") or "contract_retrieval block failed")
+        inner = envelope.get("result") if isinstance(envelope.get("result"), dict) else {}
+        raise RuntimeError(envelope.get("error") or inner.get("error") or "contract_retrieval block failed")
     return envelope.get("result", envelope)

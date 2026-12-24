@@ -86,6 +86,10 @@ class BillingBlock(UniversalBlock):
         for field in self.PROGRAMS_OWN:
             if inside.get(field) is not None and params.get(field) is None:
                 return {"error": f"{field} is the program's to say, beside the input or in the config, not the request's"}
+        names = [str(params[field]).strip() for field in self.OWNER if params.get(field) is not None]
+        for field in self.OWNER if names else ():
+            if inside.get(field) is not None and str(inside[field]).strip() not in names:
+                return {"error": f"the program says who the customer is; {field} in the request names another"}
         input_data = {**inside, **{k: v for k, v in params.items() if v is not None}}
         action = input_data.get("action")
         if action == "record_usage":
@@ -110,6 +114,9 @@ class BillingBlock(UniversalBlock):
     
     # What a request may not say about itself: what it costs, and what it has paid for.
     PROGRAMS_OWN = ("rates", "plan", "free_tier_requests", "pro_tier_requests")
+
+    # Two names of one thing: whose account it is.
+    OWNER = ("api_key", "user_id")
 
     @staticmethod
     def _owner(data: Dict) -> str:

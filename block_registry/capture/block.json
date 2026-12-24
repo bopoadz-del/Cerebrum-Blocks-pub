@@ -33,35 +33,28 @@
     },
     {
       "default": "ara+eng",
-      "description": "Configuration parameter: ocr_languages",
+      "description": "The languages the OCR reads, as Tesseract names them, joined by +",
       "name": "ocr_languages",
       "required": false,
       "type": "string"
     },
     {
       "default": "tesseract",
-      "description": "Configuration parameter: ocr_engine",
+      "description": "tesseract or easyocr",
       "name": "ocr_engine",
       "required": false,
       "type": "string"
     },
     {
-      "default": "http://localhost:8001",
-      "description": "Configuration parameter: vector_db_url",
-      "name": "vector_db_url",
-      "required": false,
-      "type": "string"
-    },
-    {
       "default": true,
-      "description": "Configuration parameter: store_captures",
+      "description": "False: nothing of this capture goes to the vector store",
       "name": "store_captures",
       "required": false,
       "type": "boolean"
     },
     {
       "default": "cerebrum_captures",
-      "description": "Configuration parameter: capture_collection",
+      "description": "The collection it is stored in, and searched in",
       "name": "capture_collection",
       "required": false,
       "type": "string"
@@ -201,11 +194,6 @@
     {
       "label": "Ocr Engine",
       "name": "ocr_engine",
-      "widget": "text"
-    },
-    {
-      "label": "Vector Db Url",
-      "name": "vector_db_url",
       "widget": "text"
     },
     {

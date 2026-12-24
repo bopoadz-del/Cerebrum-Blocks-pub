@@ -89,6 +89,8 @@ class CaptureBlock(TypedBlock):
         "store_captures": True,
         "capture_collection": "cerebrum_captures",
     }
+    # said beside the input, or in it, for one call; where the vector database and the model are is the deployment's
+    call_config_keys = ("ocr_languages", "ocr_engine", "store_captures", "capture_collection")
 
     ui_schema = {
         "input": {
@@ -132,6 +134,12 @@ class CaptureBlock(TypedBlock):
         fields = input_data if isinstance(input_data, dict) else {}
         action = params.get("action") or fields.get("action") or "capture"
         beside, params = params, {**fields, **params}
+        if params.get("vector_db_url") is not None:
+            return {"status": "error", "error": "vector_db_url is set for the deployment (VECTOR_DB_URL), not in a call"}
+        if not isinstance(self._setting(params, "store_captures"), bool):
+            return {"status": "error", "error": "store_captures must be true or false"}
+        if self._setting(params, "ocr_engine") not in ("tesseract", "easyocr"):
+            return {"status": "error", "error": "ocr_engine is tesseract or easyocr"}
 
         if action == "capture":
             return await self._capture(input_data, params, beside)
@@ -143,6 +151,10 @@ class CaptureBlock(TypedBlock):
             return await self._search_captures(input_data, params)
         else:
             return {"status": "error", "error": f"Unknown action: {action}"}
+
+    def _setting(self, params: Dict, name: str) -> Any:
+        """A setting as this call says it, else as the block is set."""
+        return params[name] if params.get(name) is not None else self.config.get(name, self.default_config[name])
 
     async def _capture(self, input_data: Any, params: Dict, beside: Dict) -> Dict:
         """Full pipeline: image → vision/OCR → structure → store."""
@@ -225,8 +237,8 @@ class CaptureBlock(TypedBlock):
             result["incomplete"] = "; ".join(filter(None, (unread, result.get("incomplete"))))
 
         # 5. Vector store
-        if self.config.get("store_captures", True):
-            stored_id = await self._store_in_vector_db(capture_id, result)
+        if self._setting(params, "store_captures"):
+            stored_id = await self._store_in_vector_db(capture_id, result, self._setting(params, "capture_collection"))
             result["memory_id"] = stored_id
             result["stored"] = stored_id is not None
 
@@ -315,8 +327,8 @@ class CaptureBlock(TypedBlock):
     # ── OCR ────────────────────────────────────────────────────────────────────
 
     async def _run_ocr(self, image_path: str, params: Dict) -> Dict:
-        languages = params.get("languages", self.config.get("ocr_languages", "ara+eng"))
-        engine = self.config.get("ocr_engine", "tesseract")
+        languages = params.get("languages") or self._setting(params, "ocr_languages")
+        engine = self._setting(params, "ocr_engine")
 
         if engine == "tesseract":
             return await self._ocr_tesseract(image_path, languages)
@@ -556,9 +568,9 @@ Return JSON with exactly these keys:
 
     # ── Vector Store ───────────────────────────────────────────────────────────
 
-    async def _store_in_vector_db(self, capture_id: str, capture_result: Dict) -> Optional[str]:
+    async def _store_in_vector_db(self, capture_id: str, capture_result: Dict, collection: Optional[str] = None) -> Optional[str]:
         vector_block = self.get_dep("vector_search")
-        collection = self.config.get("capture_collection", "cerebrum_captures")
+        collection = collection or self.config.get("capture_collection", "cerebrum_captures")
         content = capture_result.get("clean_text", "") or capture_result.get("raw_text", "")
         metadata = {
             "capture_id": capture_id,
@@ -603,7 +615,7 @@ Return JSON with exactly these keys:
 
     async def _search_vectors(self, query: str, params: Dict) -> Dict:
         vector_block = self.get_dep("vector_search")
-        collection = params.get("collection", self.config.get("capture_collection", "cerebrum_captures"))
+        collection = params.get("collection") or self._setting(params, "capture_collection")
         n_results = params.get("n_results", 5)
 
         if vector_block:
