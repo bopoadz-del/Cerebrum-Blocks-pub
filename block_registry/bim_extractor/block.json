@@ -4,12 +4,12 @@
   "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. The whole code is in the block's folder; it needs the ifcopenshell package. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "8ea6d4aa1cd82f65391f25033152e247b1a2e54c92d5642d81a04036529f9395",
-    "block.json": "3dcb4f9f6b9d84fbfe8c0cbd23ae29760e32b585aee3f29ac703729892983236",
+    "block.json": "f10a2beeffbfe89d976bf4bbdba11804d8546fbcd45576a7e0108b90554f834f",
     "block.py": "49a2862956f2e4966da667cfbdd3a6c55ff7265839599a4916b86dc3c8f797ff",
     "ifcread/__init__.py": "10ba0bff3be0e14b219f1b3a01b9a2435c4a38c0fe79be2de02c2c12b9f4877b",
-    "ifcread/extract.py": "09a7735ae79b221fa7b228acfe6887aebd348f2805b578907d0b3a5cb3449ba0",
+    "ifcread/extract.py": "61bc09b94784441ddc69ef538e87425fa27d2f9dc2cf7db9290092f08e174838",
     "ifcread/model.py": "a8b605204001c8db13f8a120cf4ba55405b1359c6ecf254e2ef0da2644681cbf",
-    "ifcread/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "ifcread/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
     "requirements.txt": "80227bebe99a9af2db8a2bb8c23a76807a731c7e6cf286dbdc0a9801b4a6edb0"
   },
   "execution": {
@@ -165,7 +165,7 @@
     }
   ],
   "requires": [],
-  "signature": "iQadLg59Bic0ptlMN/EF0caGJkJ0wA3OlLLTDWRCmYgUvWKtjsmH+1udQ91fJOg2UHlYZTwylpIbs1R8e0qQBw==",
+  "signature": "tNH9Z1yuV1Pe7M+O2Mzpkd2dzINXWIq+oLvZ3VMCOIN8ySLSv3EzNcjqLcEJNgR8b57H7y8y/yHWgturnjETDw==",
   "tags": [
     "domain",
     "construction",

@@ -8,7 +8,7 @@
     "block.py": "0674326e0ddc917b981cd1579b9d05fa1b6506bc41014d58a82b9b78aea44f95",
     "kunitrates/__init__.py": "7eae91c16eb619b710611c25ed5f9913d107cce5ed91971b59b75b10e5b2c3da",
     "kunitrates/lookup.py": "5679c95d4574c0a490b13847f91ff731b99d7db7e2ce8ba680c545692d5d5e97",
-    "kunitrates/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "kunitrates/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
     "kunitrates/rates.py": "4c39112f779c8ec0456fc9be06e0cc271bb894546e2cc8992e0763d174968616",
     "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
@@ -124,7 +124,7 @@
     }
   ],
   "requires": [],
-  "signature": "CNr0J5zl2rqovf7e58c6uC3AibFICYvzi2KZGS+BE2VG5w2yHiPAe6WmXC2NtvpAyxPg1G1HwERuKhGct5aMBA==",
+  "signature": "h+ccE7SNQ2gl4Od6vTI8gM3QHIvQvM9ElX6REHDmHst2Zd/kFU8z06uh16dh9xcN//sNxHZTGPMRE4Mk+bWPCg==",
   "tags": [
     "construction",
     "cost",

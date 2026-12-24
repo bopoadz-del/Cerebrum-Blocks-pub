@@ -20,7 +20,7 @@
   "description": "Parse Primavera P6 .xer schedule files: critical path, low-float activities, milestones, resource definitions. Days are those of each activity's own calendar. The critical path is worked out the way Primavera does, with calendars, constraints and progress, and set against Primavera's own finish and float in the file; where they do not agree the answer says so first. It runs on the primavera block's code: take the folders of both blocks and keep them side by side. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1361beab85d89282ea2f06cfa3e83486b758abc081f2a815b7a2107b942ae815",
-    "block.json": "740c496d28e040965cd957f835cdb43d21bd85f62526b267fb68a54398a9c806",
+    "block.json": "98c31c53f9b1649d5bbaa69ef6a510b695ef8c5870fa085b28ec111f14ccf303",
     "block.py": "ccf0913632129e27c883e6e159a7084bfff1342c9957c695c6ef5df26435e261",
     "requirements.txt": "178fa95abd3a19fd73b9500c992f6dc80759bfb2445b32c709d9c056494a4b48"
   },
@@ -171,7 +171,7 @@
   "requires": [
     "primavera"
   ],
-  "signature": "PaEOOYsFdUISGCrDXJtJZMb7rDTuNcB3+wU1UGEFfKrXa2ZbAmG/dihicsT4s9vNHgfqlkbUFn/jqNHxeEQADA==",
+  "signature": "d8z+auTeTN9fgggwS/VfJ9xiuHElCZ+tJz5MMhUpCYBTHQEDcJiGuUHRWWXlqK/F9Um06Z/8gfmMYwR2+WEODg==",
   "tags": [
     "domain",
     "construction",

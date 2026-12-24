@@ -15,13 +15,14 @@
   "description": "Learns from corrections to a formula's results: records what was predicted and what it turned out to be, fits the correction (scale and bias), and promotes a formula from bronze to platinum only with enough runs and an error under the limit, saying what holds it back. It notes drift. The product hands it the storage, a file or a store of its own; callers on one file take turns and lose nothing, in one process or several. Without a storage it keeps to memory, each call through run() to its own, and says that nothing is saved. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "7adcc32e3e4a85bf10987e7a21774cc631655942f05d3d6d8ba8a8f6cbdc3da2",
-    "block.json": "7b2518702e9dc3082d5c515369997b39f18a95b92a030aeda16eb6f3606237f9",
+    "block.json": "e70b3ce13023fe365a402c0aff467e79378876ecf709be8ce0d815991dc058ef",
     "block.py": "ea5e22ed883dc98b4e48845401edd3d4f7d02e87952e1200296daea9d25241d8",
     "learning_core/__init__.py": "42fc45ed7c02bdc5dc8da8ac792cf636a6cea29115c5db2bc5572890216bcf91",
     "learning_core/credibility.py": "0bf00f18a2bb07b75d7ae353c3392848da8619c047b36d9cb8988b0b0248e7f3",
-    "learning_core/engine.py": "ad636f6b4bb6e61c020618ebfd3f6a5892989384d8eb9b7bf73def6e95e22a3d",
-    "learning_core/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "learning_core/engine.py": "9b98396a0b3b446202e8ac6dc20a5178079f6974df03e46a4b337ec12e4dd9ac",
+    "learning_core/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
     "learning_core/stores.py": "c5dd5475a14ff79ca661180256dfa04ad09ca4cc90678bd5c3fde590d5eddbcc",
+    "learning_core/units.py": "6ffce11d8a2e046bba5eff13da006e6ce1117eb8abd587090daf19c4908a5141",
     "requirements.txt": "0bab3fb52127d08790409fbcfef6049b3256c478850d0112b8ca5a0278e8b653"
   },
   "execution": {
@@ -135,7 +136,7 @@
     }
   ],
   "requires": [],
-  "signature": "iYNbco8Ep/h4WFqnmC67mVlUeXysA6WpVbg2Ovsz4/K6r3htIZG0qiPegjE2EiTYai3PyzOCpsE385Lu9J2RDg==",
+  "signature": "JH6i9gH0PAyNFLStU+sjEsrClBYCZUPNMBa5iT4OyczrwQxqukPTio3kBUoPDtwe1YU6ZDsvvrXLev/RvikuAw==",
   "tags": [
     "domain",
     "construction",

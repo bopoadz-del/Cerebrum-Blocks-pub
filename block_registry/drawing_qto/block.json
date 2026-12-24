@@ -10,15 +10,15 @@
   "description": "Reads a construction drawing, DXF or PDF, and gives facts with their units. measure: lengths, areas and a count of placed blocks by name and layer in metres from a DXF, with arcs, holes in hatches and everything inside placed blocks; from a PDF the lines and closed shapes in page points and the room sizes it writes. sheet: a PDF page's texts and shapes with their places, its printed scale checked against its own dimensions, and square metres only when they agree. title_block: number, title, revision, scale, date and names by their labels; what no label tells is null, with the texts it could be beside it. tables: ruled schedules cell by cell, with a hint of their kind. markups: review comments with their author; they are not measured and not among the notes. read: all of these but sheet in one answer, and every text written on the sheet in one place of it: a field, a note, a dimension, a tag, a table, or a list of what was not placed. What cannot be measured or read is listed with the reason. A DWG is refused: export DXF or PDF. A scan is read only where the tesseract program is installed, and its answer says that it was read from a picture. No key is needed. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "65cbf29d6dea054547e152643cbba7fbecd2d5897006776b583bce1208477ec2",
-    "block.json": "e4a5e5280764d893da6088d3ae3dae5305b28e8c4bfd85cb2c8c3d90e00acf98",
+    "block.json": "c8cdff56390b7baa2492c200b095f2d93015bd5a05a4da6adee88c1534da5add",
     "block.py": "0fea13a958bf0ec7f96bf3904f5597431797d9ad005b41a2f7e213013982cc6d",
-    "drawtakeoff/__init__.py": "c79a9976ff3c2a1f79be3e5a8ef14c3bf83743e9b8fa7e8cf80e9266e0439199",
+    "drawtakeoff/__init__.py": "a8cd59a9f4326e625b39c73229cb5ec82b8bf466a5644c0dadd05b2ac21395be",
     "drawtakeoff/cells.py": "6763c1a7b33f6c17084c0187dd748da357318dda7ef55d17d511457b3559d5cf",
     "drawtakeoff/checks.py": "025d6b300e564eaeda141a9dd562f616a29c8a13d9cfd5cf5f5b000b468c84ef",
     "drawtakeoff/dxf.py": "209567297f08cd7c47ad3d251839e0ae5f961493be059f46570e1c089357cc8f",
     "drawtakeoff/dxftext.py": "8ce43a41e358658540f2105fffd95f05ef5bd8a8061fc8042406a51eb7f3d966",
     "drawtakeoff/labels.py": "42fbca706e1e85b3faf7e4b9de1f012dc7c94510cb6beeb8533a09375e318e94",
-    "drawtakeoff/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "drawtakeoff/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
     "drawtakeoff/outline.py": "06f13197dc2decbd6d268e06c3975ea8aea5cc7506218634cf3ce7ba0d0e8db3",
     "drawtakeoff/pdf.py": "e8f3cbe709e0899350d76ebe1630c02531c76a15ddd1b880476399887b651580",
     "drawtakeoff/references.py": "72b1fce3436bd3a5e0b59d563ca321c53329551bf7984d7316cf141d1cb96007",
@@ -323,7 +323,7 @@
     }
   ],
   "requires": [],
-  "signature": "zUhh4TzT/tZR47/wDe/EfNkujMuY11zBcnRvoBE6oiYzzcYEA5aiLWg6Eli7QfKTt4q9NhrNnxHb083bu3IiCg==",
+  "signature": "Y6WLVaHQfkomNVLMEcZTn1bprfp5ZALxAnn3jisDfdlSisYtF9vtUPoFJjbSmNnzVBwpy72y6ULBfknz9oe5Dg==",
   "tags": [
     "domain",
     "construction",

@@ -37,7 +37,7 @@
     "kmigration/errors.py": "27aafd281b117ad5896ccf46c3df5968c219c91a5cfea387b69aab9777490f77",
     "kmigration/files.py": "40e5f62ba2d163d012a64289db6cd3ffa016f12bb426cc925b935c7360d2a71c",
     "kmigration/migrations.py": "86e341a17e32c2ac95497d2651483292f51eaef2412612d0509e10844b21b1b2",
-    "kmigration/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "kmigration/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
     "kmigration/steps.py": "fa151b7228d453efdcd008d7084934f9a39161a541873723f8edf33c05eab2d6",
     "requirements.txt": "d2f45645070a168fe968cb5d193119b1aa567857290a2de72e83b61a89d3ae8f"
   },
@@ -269,7 +269,7 @@
     }
   ],
   "requires": [],
-  "signature": "lfDXJyL70mwt4yOacrjqBa0woDBzHUfdYr/1FE88kJUYV19Evkey9sdQbDRcCLxBXQDCqhvfcPmhw0+qdt+TDQ==",
+  "signature": "g7xAIDOVySdj0WayoVn1PsqYdrK/RuiN8Ys0J1+Bt37zPIiI2Z4kzM/g9RwZXhlYEDHkuUi83XoAtiof5kEXCQ==",
   "tags": [
     "infra",
     "database",
