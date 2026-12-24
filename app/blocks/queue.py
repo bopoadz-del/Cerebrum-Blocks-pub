@@ -26,7 +26,7 @@ from collections import deque
 from enum import Enum
 from typing import Any, Callable, Dict, Optional
 
-from app.core.kept import kept, place
+from app.core.kept import CannotKeep, kept, pack, place
 from app.core.universal_base import UniversalBlock
 
 logger = logging.getLogger(__name__)
@@ -495,6 +495,10 @@ class QueueBlock(UniversalBlock):
 
         try:
             result = await handler(job["payload"])
+            try:
+                pack(result)
+            except CannotKeep:
+                result = str(result)  # what cannot be written to the file is kept as its text
             job["status"] = JobStatus.COMPLETED.value
             job["result"] = result
             job["completed_at"] = time.time()
