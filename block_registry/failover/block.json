@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Runs a block and, when it fails or is too slow, the next one of a chain; the answer names each attempt. A block that failed so many times in a row is left out for a while, and that is known to later calls and other processes under DATA_DIR. The chain is the product's when it stands beside the input: a request then adds no block to it. A block that runs code or calls other blocks is never run from a request's chain.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "fd81c908a7914786fb28da90029c7f6c8dbb6bd44f0bf4d62b7855de9c6358e9",
@@ -86,7 +86,7 @@
       "config",
       "monitoring"
     ],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -103,6 +103,10 @@
     {
       "kind": "llm",
       "scope": "provider"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
     }
   ],
   "requires": [
@@ -163,6 +167,10 @@
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
     }
   ]
 }

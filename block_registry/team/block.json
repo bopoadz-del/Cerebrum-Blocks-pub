@@ -8,7 +8,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "membership",
-  "description": "",
+  "description": "Teams, members, roles and invitations, kept under DATA_DIR (else STORAGE_PATH). Who acts is 'user_id': the product says it beside the input after it has checked the person; this block does not. An invitation is not sent: its token comes back for the product to deliver. Single sign-on, a second factor and the use of blocks are not handled here",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "1e8877d1e0abd4c0292e5f16c35d560626eb5d033bea0d7b8073a7f9d58e986a",
@@ -27,8 +27,7 @@
       "type": "json"
     },
     {
-      "default": "create_team",
-      "description": "Action",
+      "description": "What the block does; one of: create_team, delete_team, invite_member, accept_invitation, remove_member, set_role, get_team, list_teams, get_members, get_team_context, switch_team, check_permission, update_team, leave_team",
       "name": "action",
       "options": [
         "create_team",
@@ -42,52 +41,46 @@
         "get_members",
         "get_team_context",
         "switch_team",
-        "check_permission"
+        "check_permission",
+        "update_team",
+        "leave_team"
       ],
       "required": false,
       "type": "string"
     },
     {
+      "description": "Who acts, as the product has checked it",
+      "name": "user_id",
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": 50,
-      "description": "Configuration parameter: max_members_per_team",
+      "description": "Per-call override of the block setting 'max_members_per_team'",
       "name": "max_members_per_team",
       "required": false,
       "type": "number"
     },
     {
       "default": 10,
-      "description": "Configuration parameter: max_teams_per_org",
+      "description": "Teams one person may have",
       "name": "max_teams_per_org",
       "required": false,
       "type": "number"
     },
     {
       "default": "member",
-      "description": "Configuration parameter: default_role",
+      "description": "Role of an invitation that names none",
       "name": "default_role",
       "required": false,
       "type": "string"
     },
     {
       "default": 48,
-      "description": "Configuration parameter: invitation_expiry_hours",
+      "description": "Per-call override of the block setting 'invitation_expiry_hours'",
       "name": "invitation_expiry_hours",
       "required": false,
       "type": "number"
-    },
-    {
-      "default": false,
-      "description": "Configuration parameter: enable_sso",
-      "name": "enable_sso",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: require_2fa_for_admins",
-      "name": "require_2fa_for_admins",
-      "required": false,
-      "type": "boolean"
     }
   ],
   "layer": 3,
@@ -102,7 +95,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -154,11 +147,7 @@
       "scope": "state"
     }
   ],
-  "requires": [
-    "auth",
-    "database",
-    "billing"
-  ],
+  "requires": [],
   "signature": "9lLb39FMQ+5ASb4wxSzeAJ06RmWsN/LTvOZleGuL0Hh95djlGLpBk6srCDR8iro63EqlGVqLnahXo7PacKQhDA==",
   "tags": [
     "platform",
@@ -169,7 +158,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "JSON payload for the selected action",
+      "label": "Input",
       "name": "input",
       "widget": "json"
     },
@@ -188,9 +177,16 @@
         "get_members",
         "get_team_context",
         "switch_team",
-        "check_permission"
+        "check_permission",
+        "update_team",
+        "leave_team"
       ],
       "widget": "select"
+    },
+    {
+      "label": "User Id",
+      "name": "user_id",
+      "widget": "text"
     },
     {
       "label": "Max Members Per Team",
@@ -211,16 +207,6 @@
       "label": "Invitation Expiry Hours",
       "name": "invitation_expiry_hours",
       "widget": "number"
-    },
-    {
-      "label": "Enable Sso",
-      "name": "enable_sso",
-      "widget": "toggle"
-    },
-    {
-      "label": "Require 2Fa For Admins",
-      "name": "require_2fa_for_admins",
-      "widget": "toggle"
     }
   ],
   "version": "1.0.0",

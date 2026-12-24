@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Extract text from PDF files with typed output",
+  "description": "Extract the text of a PDF, from a file under the folder the product opens to requests (LOCAL_DRIVE_ROOT, else DATA_DIR) or from a public address. The answer says which pages and how many characters are missing from it, which pages hold no text, and that a damaged file was mended. Tables are not read as tables",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "5bf230b56586d263f5f875a852f9cf0849ef6685760eb9fb998ac12d6de7413c",
@@ -26,30 +26,28 @@
       "type": "file"
     },
     {
-      "default": true,
-      "description": "Configuration parameter: extract_tables",
-      "name": "extract_tables",
+      "description": "A PDF under the folder the product opens to requests",
+      "name": "file_path",
       "required": false,
-      "type": "boolean"
+      "type": "string"
+    },
+    {
+      "description": "Or a PDF at a public address",
+      "name": "url",
+      "required": false,
+      "type": "string"
     },
     {
       "default": 100,
-      "description": "Configuration parameter: max_pages",
+      "description": "Pages read at most; the answer names those left out",
       "name": "max_pages",
       "required": false,
       "type": "number"
     },
     {
       "default": 20000,
-      "description": "Configuration parameter: text_limit",
+      "description": "Characters given back at most; the answer says how many were left out",
       "name": "text_limit",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 200,
-      "description": "Configuration parameter: ocr_fallback_min_chars",
-      "name": "ocr_fallback_min_chars",
       "required": false,
       "type": "number"
     }
@@ -75,10 +73,12 @@
     }
   ],
   "permissions": {
-    "blocks": [],
-    "filesystem": false,
+    "blocks": [
+      "ocr"
+    ],
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -116,14 +116,19 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Upload PDF...",
+      "label": "Input",
       "name": "input",
       "widget": "file"
     },
     {
-      "label": "Extract Tables",
-      "name": "extract_tables",
-      "widget": "toggle"
+      "label": "File Path",
+      "name": "file_path",
+      "widget": "text"
+    },
+    {
+      "label": "Url",
+      "name": "url",
+      "widget": "text"
     },
     {
       "label": "Max Pages",
@@ -133,11 +138,6 @@
     {
       "label": "Text Limit",
       "name": "text_limit",
-      "widget": "number"
-    },
-    {
-      "label": "Ocr Fallback Min Chars",
-      "name": "ocr_fallback_min_chars",
       "widget": "number"
     }
   ],

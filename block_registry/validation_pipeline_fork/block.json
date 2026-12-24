@@ -32,7 +32,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real (clone of The_Fork app/blocks/validation_pipeline.py + config/empirical_ranges.json): runnable 5-stage validation (syntactic / dimensional / physical / empirical / operational) for numeric results, with Pint dimensional analysis and file-backed empirical ranges. Returns per-stage pass/fail plus an overall verdict so the agent can refuse to report numbers that failed validation. Envelope status is ok/failed/refused per the overall verdict - a failed validation is never returned as ok.",
+  "description": "real (clone of The_Fork app/blocks/validation_pipeline.py + config/empirical_ranges.json): runnable 5-stage validation (syntactic / dimensional / physical / empirical / operational) for numeric results, with Pint dimensional analysis and file-backed empirical ranges. Returns per-stage pass/fail plus an overall verdict so the agent can refuse to report numbers that failed validation. A cost is held only against a range in its own currency; where there is none the answer says it was not checked. A unit is read as names and small powers, never worked out as a sum. Envelope status is ok/failed/refused per the overall verdict - a failed validation is never returned as ok.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "c575436dbfdc8d48cb4cb2726a45fee3b3affff4a46f4e730dc8e37a91ff4e23",
@@ -41,13 +41,22 @@
   "id": "validation_pipeline_fork",
   "inputs": [
     {
-      "description": "validate (default): {value, unit?, context?} or a prose claim",
-      "name": "action",
-      "options": [
-        "validate"
-      ],
+      "description": "The figure to check",
+      "name": "value",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Its unit, with the currency of a rate: SAR/m3",
+      "name": "unit",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "material_type, metric, currency, bounds, slack_factor, strict",
+      "name": "context",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -84,6 +93,23 @@
     "the-fork"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Value",
+      "name": "value",
+      "widget": "number"
+    },
+    {
+      "label": "Unit",
+      "name": "unit",
+      "widget": "text"
+    },
+    {
+      "label": "Context",
+      "name": "context",
+      "widget": "json"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Sends one email through SendGrid, AWS SES or SMTP. The product sets the provider, its key and the sender in the environment (EMAIL_PROVIDER, SENDGRID_API_KEY, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, AWS_REGION, DEFAULT_FROM_EMAIL); a request cannot. A recipient said beside the input holds over the request. 'sent' means the provider took the message, not that it arrived",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "7e27e680293a9426797627b238d83a4d4efe3fcc8bedf4349d5cc7e84be459df",
@@ -31,8 +31,7 @@
       "type": "json"
     },
     {
-      "default": "send",
-      "description": "Action",
+      "description": "What the block does; one of: send, send_template, validate_address",
       "name": "action",
       "options": [
         "send",
@@ -43,25 +42,10 @@
       "type": "string"
     },
     {
-      "default": "smtp",
-      "description": "Configuration parameter: provider",
-      "name": "provider",
+      "description": "The one recipient; said beside the input it is not the request's to change",
+      "name": "to",
       "required": false,
       "type": "string"
-    },
-    {
-      "default": "localhost",
-      "description": "Configuration parameter: smtp_host",
-      "name": "smtp_host",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": 587,
-      "description": "Configuration parameter: smtp_port",
-      "name": "smtp_port",
-      "required": false,
-      "type": "number"
     }
   ],
   "layer": 5,
@@ -78,7 +62,7 @@
     "blocks": [],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -103,9 +87,7 @@
       "scope": "env"
     }
   ],
-  "requires": [
-    "config"
-  ],
+  "requires": [],
   "signature": "SLSYazLaLkpaJYrYrXtehB82QSggWPft2i8hZGpgcQdfyjtYaNlVmkAeEZmSoPk2TKIKlIqzEdBk8AwJ0gP4AQ==",
   "tags": [
     "email",
@@ -115,7 +97,7 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Recipient, subject, body, template data",
+      "label": "Input",
       "name": "input",
       "widget": "json"
     },
@@ -130,19 +112,9 @@
       "widget": "select"
     },
     {
-      "label": "Provider",
-      "name": "provider",
+      "label": "To",
+      "name": "to",
       "widget": "text"
-    },
-    {
-      "label": "Smtp Host",
-      "name": "smtp_host",
-      "widget": "text"
-    },
-    {
-      "label": "Smtp Port",
-      "name": "smtp_port",
-      "widget": "number"
     }
   ],
   "version": "1.0.0",

@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "LLM-augmented enhancement of construction quantities/risks/RFIs",
+  "description": "Asks the Kimi model for construction quantities, risks or RFIs that an earlier extraction missed. The first 50,000 characters of the text are sent, and the answer says how many were not; each addition says whether its quote stands in the text sent. Without a key, or when the model does not answer, it is an error",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "a03440e740c5dbb53b10099af79126f18dcb1f014a5b895f8fab3c70fb8e0880",
@@ -20,28 +20,46 @@
   "id": "llm_enhancer",
   "inputs": [
     {
-      "description": "{\"action\": \"status\"}  \u2014 or {\"action\": \"enhance_quantities\", \"text\": \"...\", \"baseline\": {...}}",
+      "description": "{\"action\": \"status\"}  — or {\"action\": \"enhance_quantities\", \"text\": \"...\", \"baseline\": {...}}",
       "name": "input",
       "required": false,
       "type": "json"
     },
     {
-      "default": "claude-sonnet-4-6",
-      "description": "Configuration parameter: model",
+      "description": "What the block does; one of: status, enhance_quantities, enhance_risks, enhance_rfis",
+      "name": "action",
+      "options": [
+        "status",
+        "enhance_quantities",
+        "enhance_risks",
+        "enhance_rfis"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The document text",
+      "name": "text",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "kimi-k2-0905-preview",
+      "description": "Per-call override of the block setting 'model'",
       "name": "model",
       "required": false,
       "type": "string"
     },
     {
       "default": 4000,
-      "description": "Configuration parameter: max_output_tokens",
+      "description": "Per-call override of the block setting 'max_output_tokens'",
       "name": "max_output_tokens",
       "required": false,
       "type": "number"
     },
     {
       "default": 30.0,
-      "description": "Configuration parameter: timeout_seconds",
+      "description": "Per-call override of the block setting 'timeout_seconds'",
       "name": "timeout_seconds",
       "required": false,
       "type": "number"
@@ -71,7 +89,7 @@
     "blocks": [],
     "filesystem": false,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -111,9 +129,25 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"action\": \"status\"}  \u2014 or {\"action\": \"enhance_quantities\", \"text\": \"...\", \"baseline\": {...}}",
+      "label": "Input",
       "name": "input",
       "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "status",
+        "enhance_quantities",
+        "enhance_risks",
+        "enhance_rfis"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Text",
+      "name": "text",
+      "widget": "text"
     },
     {
       "label": "Model",
