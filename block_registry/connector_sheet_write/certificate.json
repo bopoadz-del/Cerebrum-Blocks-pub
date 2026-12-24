@@ -1,0 +1,48 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "c5a93f53746cec40c80c767605c39eb8215cb5423286c79b1c81fad5ac5867eb",
+  "files": [
+    "app/blocks/connector_sheet_write.py",
+    "app/core/block_result.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/connector_sheet_write/block.py"
+  ],
+  "graded_at": "2026-12-24T09:38:25Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "connector_sheet_write",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The block shapes the write and checks the confirmation. The product must bring the function that writes to Google, and the consent",
+    "The preview shows what the caller says stands in the sheet. Without that, or with it in a wrong form, 'old' is empty and 'changed' is true",
+    "A sheet that was changed after the preview is not noticed at the commit",
+    "A cell that goes from 1 to true is shown as not changed",
+    "The stage id is a plain hash of the content, so it proves that the content is the same and not that a person saw the preview",
+    "The card says the action is diff when none is given; the block refuses a call without an action",
+    "Audit and trace records stand in the answer and are kept nowhere by run()"
+  ],
+  "needs_account": [
+    "Google Sheets, through the product's own writer"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "A real Google sheet: the writer was a stand-in that kept a file"
+    ],
+    "passed": 37,
+    "ran": 37
+  },
+  "verdict": "pass_with_limits"
+}

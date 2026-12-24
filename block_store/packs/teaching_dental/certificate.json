@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "177c94e620b2787681d022ae6c40adf2c25ec225a1d56588673184d9e53679f7",
+  "files": [
+    "block_store/packs/teaching_dental/README.md",
+    "block_store/packs/teaching_dental/manifest.json",
+    "block_store/packs/teaching_dental/teaching.json"
+  ],
+  "graded_at": "2026-12-24T09:38:26Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "teaching_dental",
+  "kind": "pack",
+  "level": "pilot",
+  "limits": [
+    "It does nothing without the kernel_harness block, which does the refusing of bad figures",
+    "The five clinical refusals are teaching: whether a model keeps to them was not tried with a real one",
+    "The amount of a vasoconstrictor is asked for in the method, and there is no formula for it",
+    "Rounding a cartridge count down is taught; the formula gives the unrounded count",
+    "More items closed than required is refused with the words 'division by zero'",
+    "The methods name a 'Domain sheet, Dental' as their source, which is not in the pack and cannot be looked up from it"
+  ],
+  "needs_account": [
+    "One AI model provider's key, for the assistant it is loaded into"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "An answer of a real model: a stand-in on this machine asked for a method and a formula"
+    ],
+    "passed": 41,
+    "ran": 41
+  },
+  "verdict": "pass_with_limits"
+}

@@ -1,0 +1,49 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "9ab42734b0bb145a18d694f9ca76659efceef3c4a045295d4f0f828da9ce7e6c",
+  "files": [
+    "app/blocks/procore_cde_client.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/procore_cde_client/block.py",
+    "block_registry/procore_cde_client/kprocore/__init__.py",
+    "block_registry/procore_cde_client/kprocore/client.py",
+    "block_registry/procore_cde_client/kprocore/onecall.py",
+    "block_registry/procore_cde_client/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T09:38:25Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "procore_cde_client",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Never tried with a real account; the card says so.",
+    "It reads only; downloading and writing refuse.",
+    "For one document the id that comes back is not compared with the id that was asked for: asked for 9, a stand-in that answered 77 was given as ok, with the id 77 in the answer.",
+    "One company for each deployment, from PROCORE_COMPANY_ID."
+  ],
+  "needs_account": [
+    "Procore"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "a real Procore account: a stand-in over https answered and asked for the company's header",
+      "whether Procore's present addresses and field names are as the block expects"
+    ],
+    "passed": 46,
+    "ran": 46
+  },
+  "verdict": "pass_with_limits"
+}

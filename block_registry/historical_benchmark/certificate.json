@@ -1,0 +1,58 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "39f11cd7946fa8318b018c190c3ac1c0aa082c0e6492b6b25b1ccd7ec82732c6",
+  "files": [
+    "app/blocks/historical_benchmark.py",
+    "app/blocks/learning_engine.py",
+    "app/core/kept.py",
+    "app/core/mlflow_tracker.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "app/tasks/learning_retrain.py",
+    "block_registry/historical_benchmark/block.py",
+    "block_registry/historical_benchmark/kunitrates/__init__.py",
+    "block_registry/historical_benchmark/kunitrates/lookup.py",
+    "block_registry/historical_benchmark/kunitrates/onecall.py",
+    "block_registry/historical_benchmark/kunitrates/rates.py",
+    "block_registry/historical_benchmark/requirements.txt",
+    "block_registry/learning_engine/learning_core/__init__.py",
+    "block_registry/learning_engine/learning_core/credibility.py",
+    "block_registry/learning_engine/learning_core/engine.py",
+    "block_registry/learning_engine/learning_core/onecall.py",
+    "block_registry/learning_engine/learning_core/stores.py",
+    "block_registry/learning_engine/learning_core/units.py"
+  ],
+  "graded_at": "2026-12-24T09:38:25Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "historical_benchmark",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The eleven rates are general knowledge from no publication and without a date; every answer says so.",
+    "USD only; another currency is refused.",
+    "No figure without the operator's own table of sourced location factors.",
+    "A place that stands twice with a full stop, a long dash or another form of the same accent (St. John and St John, New York with a hyphen and with a long dash) counts as two places: the row spelled as asked is used, with no word of the other.",
+    "The Store's record action keeps samples in memory until a storage is given, and says so."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "a published table of location factors: the tables were made for the test",
+      "keeping recorded samples in a database"
+    ],
+    "passed": 63,
+    "ran": 63
+  },
+  "verdict": "pass_with_limits"
+}

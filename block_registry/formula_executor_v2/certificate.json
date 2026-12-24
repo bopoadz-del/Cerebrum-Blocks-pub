@@ -1,0 +1,53 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "d27ba8ffa8ed1c063afc6e32d15ed9a5b8769b1954ee40e39d080af109940da3",
+  "files": [
+    "app/blocks/formula_executor_v2.py",
+    "app/core/formula_definitions.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/llm_config.py",
+    "app/core/one_call.py",
+    "app/core/sandbox.py",
+    "app/core/universal_base.py",
+    "app/prompts/codegen_system.py",
+    "block_registry/formula_executor_v2/block.py"
+  ],
+  "graded_at": "2026-12-24T09:38:25Z",
+  "graded_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "formula_executor_v2",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "Whose code: the model's, steered by the caller's text. Where: the separate runner, or this machine with SANDBOX_ALLOW_IN_PROCESS=1. The jail on this machine can be left (sympy ran a text as Python in the try), so whoever may send a task then holds what the server can reach",
+    "The card does not mark the block as the operator's only, so an ordinary key can call it",
+    "On this machine 'total += q' is refused ('_inplacevar_ is not defined'), so an ordinary running total fails until the model writes it another way. In the runner it works",
+    "On this machine the decimal module is not allowed: money is worked in binary floats and must be rounded by the code. In the runner exact decimals work",
+    "The model is told it may use numpy, sympy, pint and the platform's own modules; the runner has none of them, and such code fails there",
+    "KIMI_MODEL is not followed: the block always asks for kimi-k2-0905-preview unless the product builds it with another model",
+    "The Store holds no set of definitions, so every named quantity comes back as the model's own derivation, and the answer says so"
+  ],
+  "needs_account": [
+    "Kimi (Moonshot) API key"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), who neither wrote nor repaired it",
+  "testing": {
+    "not_covered": [
+      "A real model: a stand-in on this machine wrote the code",
+      "The runner on Linux in its own container, and how it ends endless code"
+    ],
+    "passed": 33,
+    "ran": 33
+  },
+  "verdict": "pass_with_limits"
+}
