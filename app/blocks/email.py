@@ -1,20 +1,45 @@
-"""Email Block - SendGrid/AWS SES integration"""
+"""Email Block - SendGrid, AWS SES or SMTP, set up by the product.
+
+The provider, its key and the sender come from the block's config or from the environment, never from a request.
+"""
+import asyncio
+import base64
+import os
+import re
+from typing import Any, Dict, List, Optional
+
+from app.core.http_errors import UNAVAILABLE, error_kind
 from app.core.universal_base import UniversalBlock
-from typing import Dict, Any, List
-from app.core.http_errors import UNAVAILABLE
+
+#: setting -> the environment variable that holds it when the config does not
+_SETTINGS = {
+    "provider": "EMAIL_PROVIDER",
+    "sendgrid_key": "SENDGRID_API_KEY",
+    "from_email": "DEFAULT_FROM_EMAIL",
+    "smtp_host": "SMTP_HOST",
+    "smtp_port": "SMTP_PORT",
+    "smtp_user": "SMTP_USER",
+    "smtp_pass": "SMTP_PASS",
+    "ses_region": "AWS_REGION",
+}
+_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+
 
 class EmailBlock(UniversalBlock):
     """Email sending - SendGrid, AWS SES, SMTP"""
     name = "email"
     version = "1.0.0"
-    requires = ["config"]
+    description = (
+        "Sends one email through SendGrid, AWS SES or SMTP. The product sets the provider, its key and the sender in the "
+        "environment (EMAIL_PROVIDER, SENDGRID_API_KEY, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, AWS_REGION, "
+        "DEFAULT_FROM_EMAIL); a request cannot. A recipient said beside the input holds over the request. 'sent' means "
+        "the provider took the message, not that it arrived"
+    )
+    requires = []
+    one_call = True
     layer = 5  # Integration layer
     tags = ["email", "notification", "integration"]
-    default_config = {
-        "provider": "smtp",
-        "smtp_host": "localhost",
-        "smtp_port": 587
-    }
+    default_config = {}
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'Recipient, subject, body, template data', 'multiline': True},
@@ -22,213 +47,161 @@ class EmailBlock(UniversalBlock):
         'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['send', 'send_template', 'validate_address'], 'default': 'send'}],
         'quick_actions': [],
     }
-    
-    PROVIDERS = {
-        "sendgrid": {"url": "https://api.sendgrid.com/v3/mail/send"},
-        "ses": {"region": "us-east-1"},
-        "smtp": {}
+
+    TEMPLATES = {
+        "welcome": "Welcome {name}! Your API key is {api_key}",
+        "alert": "Alert: {message}",
+        "report": "Daily report for {date}: {summary}",
     }
-    
+
     def __init__(self, hal_block=None, config: Dict[str, Any] = None):
         super().__init__(hal_block, config)
-        self.provider = (config or {}).get("provider", "sendgrid")
-        self.api_key = (config or {}).get("sendgrid_key") or (config or {}).get("ses_key")
-        self.from_email = (config or {}).get("from_email", "noreply@cerebrum.io")
-        
-        # SMTP settings
-        self.smtp_host = (config or {}).get("smtp_host")
-        self.smtp_port = (config or {}).get("smtp_port", 587)
-        self.smtp_user = (config or {}).get("smtp_user")
-        self.smtp_pass = (config or {}).get("smtp_pass")
-        
+        given = {name: (config or {}).get(name) or os.getenv(env) for name, env in _SETTINGS.items()}
+        self.api_key = given["sendgrid_key"]
+        self.smtp_host = given["smtp_host"]
+        self.smtp_port = int(given["smtp_port"] or 587)
+        self.smtp_user = given["smtp_user"]
+        self.smtp_pass = given["smtp_pass"]
+        self.ses_region = given["ses_region"]
+        self.from_email = given["from_email"]
+        self.provider = given["provider"] or ("sendgrid" if self.api_key else "smtp" if self.smtp_host else None)
+
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        data, problem = self.input_object(input_data)
+        if problem:
+            return {"error": problem}
+        action = (params or {}).get("action") or data.get("action")
         if action == "send":
-            return await self._send_email(input_data)
+            return await self._send_email(data)
         elif action == "send_template":
-            return await self._send_template(input_data)
+            return await self._send_template(data)
         elif action == "validate_address":
-            return await self._validate_address(input_data)
-        return {"error": "Unknown action"}
-    
+            return await self._validate_address(data)
+        return {"error": f"Unknown action: {action}. It takes send, send_template, validate_address"}
+
+    def _not_set_up(self) -> Optional[str]:
+        missing = {
+            None: "EMAIL_PROVIDER, or SENDGRID_API_KEY, or SMTP_HOST",
+            "sendgrid": None if self.api_key else "SENDGRID_API_KEY",
+            "smtp": None if self.smtp_host else "SMTP_HOST",
+            "ses": None if self.ses_region else "AWS_REGION",
+        }
+        if self.provider not in missing:
+            return f"Unknown provider: {self.provider}. It takes sendgrid, ses, smtp"
+        lacks = missing[self.provider] or (None if self.from_email else "DEFAULT_FROM_EMAIL")
+        return f"email is not set up: the product sets {lacks}" if lacks else None
+
     async def _send_email(self, data: Dict) -> Dict:
         """Send email"""
-        to = data.get("to")
-        subject = data.get("subject")
-        body = data.get("body")
-        html = data.get("html")
-        attachments = data.get("attachments", [])
-        
-        if self.provider == "sendgrid":
-            return await self._send_sendgrid(to, subject, body, html, attachments)
-        elif self.provider == "ses":
-            return await self._send_ses(to, subject, body, html)
-        elif self.provider == "smtp":
-            return await self._send_smtp(to, subject, body, html, attachments)
-        
-        return {"error": f"Unknown provider: {self.provider}"}
-    
-    async def _send_sendgrid(self, to: str, subject: str, body: str, html: str = None, attachments: List = None) -> Dict:
+        to, subject, body, html = (data.get(n) for n in ("to", "subject", "body", "html"))
+        attachments = data.get("attachments") or []
+        if not isinstance(to, str) or not _ADDRESS.fullmatch(to.strip()):
+            return {"error": "'to' must be one email address"}
+        if not isinstance(subject, str) or not subject.strip() or "\n" in subject or "\r" in subject:
+            return {"error": "'subject' must be one line of text"}
+        if not any(isinstance(t, str) and t.strip() for t in (body, html)):
+            return {"error": "'body' or 'html' is required: an empty message is not sent"}
+        if not isinstance(attachments, list) or not all(
+                isinstance(a, dict) and a.get("filename") and isinstance(a.get("content"), (str, bytes)) for a in attachments):
+            return {"error": "each attachment needs 'filename' and 'content' (text, or bytes)"}
+        if problem := self._not_set_up():
+            return {"error": problem, "error_kind": UNAVAILABLE}
+        files = [{**a, "content": a["content"].encode("utf-8") if isinstance(a["content"], str) else a["content"]} for a in attachments]
+        send = {"sendgrid": self._send_sendgrid, "ses": self._send_ses, "smtp": self._send_smtp}[self.provider]
+        try:
+            return await send(to.strip(), subject, body, html, files)
+        except ImportError as e:
+            return {"error": f"{e.name} is not installed", "error_kind": UNAVAILABLE}
+        except Exception as e:  # noqa: BLE001 - whatever the provider's library raises
+            return {"error": f"{self.provider} did not take the message: {type(e).__name__}: {e}", "error_kind": error_kind(e)}
+
+    async def _send_sendgrid(self, to: str, subject: str, body: str, html: str, attachments: List[Dict]) -> Dict:
         """Send via SendGrid"""
-        if not self.api_key:
-            return {"error": "SendGrid API key not configured", "error_kind": UNAVAILABLE}
-        
-        try:
-            import aiohttp
-            
-            payload = {
-                "personalizations": [{"to": [{"email": to}]}],
-                "from": {"email": self.from_email},
-                "subject": subject,
-                "content": []
-            }
-            
+        import httpx
+
+        content = [{"type": "text/plain", "value": body}] if body else []
+        content += [{"type": "text/html", "value": html}] if html else []
+        payload = {
+            "personalizations": [{"to": [{"email": to}]}],
+            "from": {"email": self.from_email},
+            "subject": subject,
+            "content": content,
+        }
+        if attachments:
+            payload["attachments"] = [{"filename": a["filename"], "content": base64.b64encode(a["content"]).decode(),
+                                       "type": a.get("type", "application/octet-stream")} for a in attachments]
+        async with httpx.AsyncClient(timeout=30) as client:
+            resp = await client.post(
+                "https://api.sendgrid.com/v3/mail/send",
+                headers={"Authorization": f"Bearer {self.api_key.strip()}"},
+                json=payload,
+            )
+        if resp.status_code in (200, 202):
+            return {"sent": True, "provider": "sendgrid", "to": to}
+        return {"error": f"SendGrid error: {resp.text[:500]}", "http_status": resp.status_code}
+
+    def _message(self, to: str, subject: str, body: str, html: str, attachments: List[Dict]):
+        from email.message import EmailMessage
+
+        msg = EmailMessage()
+        msg["From"], msg["To"], msg["Subject"] = self.from_email, to, subject
+        if body:
+            msg.set_content(body)
             if html:
-                payload["content"].append({"type": "text/html", "value": html})
-            else:
-                payload["content"].append({"type": "text/plain", "value": body})
-            
-            # Handle attachments
-            if attachments:
-                payload["attachments"] = []
-                for att in attachments:
-                    import base64
-                    payload["attachments"].append({
-                        "filename": att.get("filename"),
-                        "content": base64.b64encode(att.get("content")).decode(),
-                        "type": att.get("type", "application/octet-stream")
-                    })
-            
-            async with aiohttp.ClientSession(
-                timeout=aiohttp.ClientTimeout(total=30)
-            ) as session:
-                async with session.post(
-                    self.PROVIDERS["sendgrid"]["url"],
-                    headers={
-                        "Authorization": f"Bearer {self.api_key}",
-                        "Content-Type": "application/json"
-                    },
-                    json=payload
-                ) as resp:
-                    if resp.status == 202:
-                        return {"sent": True, "provider": "sendgrid", "to": to}
-                    else:
-                        error = await resp.text()
-                        return {"error": f"SendGrid error: {error}", "status": resp.status}
-                        
-        except ImportError:
-            return {"error": "aiohttp not installed"}
-        except Exception as e:
-            return {"error": f"Send failed: {str(e)}"}
-    
-    async def _send_ses(self, to: str, subject: str, body: str, html: str = None) -> Dict:
+                msg.add_alternative(html, subtype="html")
+        else:
+            msg.set_content(html, subtype="html")
+        for a in attachments:
+            kind, _, sub = str(a.get("type") or "application/octet-stream").partition("/")
+            msg.add_attachment(a["content"], maintype=kind, subtype=sub or "octet-stream", filename=str(a["filename"]))
+        return msg
+
+    async def _send_ses(self, to: str, subject: str, body: str, html: str, attachments: List[Dict]) -> Dict:
         """Send via AWS SES"""
-        try:
-            import boto3
-            from botocore.exceptions import ClientError
-            
-            client = boto3.client('ses', region_name=self.PROVIDERS["ses"]["region"])
-            
-            msg = {
-                "Source": self.from_email,
-                "Destination": {"ToAddresses": [to]},
-                "Message": {
-                    "Subject": {"Data": subject},
-                    "Body": {}
-                }
-            }
-            
-            if html:
-                msg["Message"]["Body"]["Html"] = {"Data": html}
-            else:
-                msg["Message"]["Body"]["Text"] = {"Data": body}
-            
-            response = client.send_email(**msg)
-            
-            return {
-                "sent": True,
-                "provider": "ses",
-                "message_id": response["MessageId"]
-            }
-            
-        except ImportError:
-            return {"error": "boto3 not installed. Run: pip install boto3"}
-        except ClientError as e:
-            return {"error": f"SES error: {str(e)}"}
-    
-    async def _send_smtp(self, to: str, subject: str, body: str, html: str = None, attachments: List = None) -> Dict:
-        """Send via SMTP"""
-        try:
-            import smtplib
-            from email.mime.text import MIMEText
-            from email.mime.multipart import MIMEMultipart
-            from email.mime.base import MIMEBase
-            from email import encoders
-            
-            msg = MIMEMultipart()
-            msg["From"] = self.from_email
-            msg["To"] = to
-            msg["Subject"] = subject
-            
-            if html:
-                msg.attach(MIMEText(html, 'html'))
-            else:
-                msg.attach(MIMEText(body, 'plain'))
-            
-            # Attachments
-            for att in attachments or []:
-                part = MIMEBase("application", "octet-stream")
-                part.set_payload(att["content"])
-                encoders.encode_base64(part)
-                part.add_header(
-                    "Content-Disposition",
-                    f"attachment; filename= {att['filename']}"
-                )
-                msg.attach(part)
-            
-            server = smtplib.SMTP(self.smtp_host, self.smtp_port)
-            server.starttls()
-            server.login(self.smtp_user, self.smtp_pass)
-            server.send_message(msg)
-            server.quit()
-            
-            return {"sent": True, "provider": "smtp", "to": to}
-            
-        except Exception as e:
-            return {"error": f"SMTP error: {str(e)}"}
-    
+        import boto3
+
+        client = boto3.client("ses", region_name=self.ses_region)
+        raw = self._message(to, subject, body, html, attachments).as_bytes()
+        response = await asyncio.to_thread(client.send_raw_email, Source=self.from_email, Destinations=[to], RawMessage={"Data": raw})
+        return {"sent": True, "provider": "ses", "to": to, "message_id": response["MessageId"]}
+
+    async def _send_smtp(self, to: str, subject: str, body: str, html: str, attachments: List[Dict]) -> Dict:
+        """Send via SMTP, over TLS"""
+        import smtplib
+        import ssl
+
+        def send() -> None:
+            with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=30) as server:
+                server.starttls(context=ssl.create_default_context())
+                if self.smtp_user:
+                    server.login(self.smtp_user, self.smtp_pass or "")
+                server.send_message(self._message(to, subject, body, html, attachments))
+
+        await asyncio.to_thread(send)
+        return {"sent": True, "provider": "smtp", "to": to}
+
     async def _send_template(self, data: Dict) -> Dict:
         """Send using template"""
-        template_id = data.get("template_id")
-        to = data.get("to")
-        variables = data.get("variables", {})
-        
-        # Template rendering
-        templates = {
-            "welcome": "Welcome {name}! Your API key is {api_key}",
-            "alert": "Alert: {message}",
-            "report": "Daily report for {date}: {summary}"
-        }
-        
-        template = templates.get(template_id, "")
-        body = template.format(**variables)
-        
-        return await self._send_email({
-            "to": to,
-            "subject": data.get("subject", "Notification"),
-            "body": body
-        })
-    
+        template = self.TEMPLATES.get(data.get("template_id"))
+        if template is None:
+            return {"error": f"Unknown template_id. It takes {', '.join(self.TEMPLATES)}"}
+        variables = data.get("variables") or {}
+        needed = re.findall(r"{(\w+)}", template)
+        lacking = [n for n in needed if not isinstance(variables, dict) or variables.get(n) is None]
+        if lacking:
+            return {"error": f"the template needs {', '.join(lacking)} in 'variables'"}
+        if not data.get("subject"):
+            return {"error": "'subject' is required"}
+        return await self._send_email({**data, "body": template.format(**{n: variables[n] for n in needed}), "html": None})
+
     async def _validate_address(self, data: Dict) -> Dict:
         """Validate email address format"""
-        import re
         email = data.get("email")
         if not isinstance(email, str) or not email.strip():
             return {"error": "a non-empty 'email' string is required", "valid": False, "email": email}
 
-        pattern = r'^[\w\.-]+@[\w\.-]+\.\w+$'
-        is_valid = re.match(pattern, email) is not None
-        
+        is_valid = _ADDRESS.fullmatch(email.strip()) is not None
+
         return {
             "email": email,
             "valid": is_valid,
@@ -238,5 +211,5 @@ class EmailBlock(UniversalBlock):
     def health(self) -> Dict:
         h = {"name": self.name, "version": self.version}
         h["provider"] = self.provider
-        h["configured"] = self.api_key is not None or self.smtp_host is not None
+        h["configured"] = self._not_set_up() is None
         return h

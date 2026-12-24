@@ -3,8 +3,8 @@
 import hashlib
 import os
 import mimetypes
-from pathlib import Path
 from typing import Any, Dict, Optional
+from app.core.files_root import OutsideTheFolder, in_the_folder
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -14,7 +14,11 @@ class FileHasherBlock(UniversalBlock):
 
     name = "file_hasher"
     version = "1.0.0"
-    description = "SHA256/MD5 hashing and metadata extraction for files"
+    description = (
+        "SHA256/MD5 hashing and metadata extraction for files under the folder the product opens to requests "
+        "(LOCAL_DRIVE_ROOT, else DATA_DIR); any other path is refused"
+    )
+    one_call = True
     layer = 0
     tags = ["infrastructure", "security", "hash", "metadata"]
     requires = []
@@ -40,14 +44,14 @@ class FileHasherBlock(UniversalBlock):
         },
         "quick_actions": [
             {"icon": "#️⃣", "label": "Hash File", "prompt": "/path/to/file.pdf"},
-            {"icon": "✅", "label": "Verify Hash", "prompt": '{"action":"verify","file_path":"/path/to/file","expected_hash":"abc123"}'}
+            {"icon": "✅", "label": "Compare Files", "prompt": '{"action":"compare","file_a":"a.pdf","file_b":"b.pdf"}'}
         ]
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Route to appropriate hasher action."""
         params = params or {}
-        action = params.get("action") or (input_data.get("action") if isinstance(input_data, dict) else "hash")
+        action = params.get("action") or (input_data.get("action") if isinstance(input_data, dict) else None) or "hash"
         handlers = {
             "hash": self.hash_file,
             "metadata": self.metadata,
@@ -57,7 +61,10 @@ class FileHasherBlock(UniversalBlock):
         handler = handlers.get(action)
         if not handler:
             return {"status": "error", "error": f"Unknown action: {action}"}
-        return await handler(input_data, params)
+        try:
+            return await handler(input_data, params)
+        except OutsideTheFolder as exc:
+            return {"status": "error", "error": str(exc)}
 
     async def hash_file(self, input_data: Any, params: Dict) -> Dict:
         """Compute file hash(es)."""
@@ -65,17 +72,21 @@ class FileHasherBlock(UniversalBlock):
         if not file_path:
             return {"status": "error", "error": "No file path provided"}
 
-        path = Path(file_path)
+        path = in_the_folder(file_path)
         if not path.exists():
             return {"status": "error", "error": f"File not found: {file_path}"}
         if not path.is_file():
             return {"status": "error", "error": f"Path is not a file: {file_path}"}
 
-        algorithms = params.get("algorithms", ["sha256"])
+        algorithms = params.get("algorithms") or [self.config.get("default_algorithm", "sha256")]
+        # A digest of a length the caller must choose (shake) is not offered.
+        known = {a for a in hashlib.algorithms_available if not a.startswith("shake")}
+        if not isinstance(algorithms, list) or any(a not in known for a in algorithms):
+            return {"status": "error", "error": f"algorithms is a list out of: {', '.join(sorted(known))}"}
         chunk_size = self.config.get("chunk_size", 8192)
         results = {}
 
-        hashers = {alg: hashlib.new(alg) for alg in algorithms if alg in hashlib.algorithms_available}
+        hashers = {alg: hashlib.new(alg) for alg in algorithms}
 
         try:
             with open(path, "rb") as f:
@@ -88,7 +99,7 @@ class FileHasherBlock(UniversalBlock):
 
             return {
                 "status": "success",
-                "file": str(path),
+                "file": str(file_path),
                 "size": path.stat().st_size,
                 "hashes": results
             }
@@ -101,7 +112,7 @@ class FileHasherBlock(UniversalBlock):
         if not file_path:
             return {"status": "error", "error": "No file path provided"}
 
-        path = Path(file_path)
+        path = in_the_folder(file_path)
         if not path.exists():
             return {"status": "error", "error": f"File not found: {file_path}"}
 
@@ -110,7 +121,7 @@ class FileHasherBlock(UniversalBlock):
 
         return {
             "status": "success",
-            "file": str(path),
+            "file": str(file_path),
             "name": path.name,
             "extension": path.suffix.lower(),
             "size": stat.st_size,

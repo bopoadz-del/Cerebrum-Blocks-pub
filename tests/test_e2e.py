@@ -1029,8 +1029,9 @@ class TestInfrastructureBlocks:
         assert _r(get_r).get("value") == "hello"
 
     @pytest.mark.asyncio
-    async def test_file_hasher(self):
+    async def test_file_hasher(self, monkeypatch):
         import tempfile, os
+        monkeypatch.setenv("LOCAL_DRIVE_ROOT", tempfile.gettempdir())
         from app.blocks.file_hasher import FileHasherBlock
         b = FileHasherBlock()
         # FileHasher requires a real file_path
