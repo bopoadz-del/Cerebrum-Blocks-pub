@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "c40bc884d36fd6f878f12e68e5721431a5f4b0bc8e549d0c324ac86517e583f8",
+  "content_hash": "43b7fc2a0736fdcfe0b68fa20ade6afd249910b5deb3ac90853695b0e0999eb7",
   "files": [
     "app/blocks/notification.py",
     "app/blocks/video_anomaly_trigger.py",
@@ -17,7 +17,7 @@
     "block_registry/notification/block.py",
     "block_registry/video_anomaly_trigger/block.py"
   ],
-  "graded_at": "2026-12-24T07:10:17Z",
+  "graded_at": "2026-12-24T08:51:02Z",
   "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
   "grading": {
     "does_its_job": "pass",

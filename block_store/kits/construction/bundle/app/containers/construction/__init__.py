@@ -831,17 +831,15 @@ class ConstructionContainer(
                     "context": combined_text[max(0, match.start()-30):match.end()+30]
                 })
         return issues
-    def _extract_manpower_from_voice(self, transcriptions: List[Dict]) -> Dict:
-        return {"total": 0, "by_trade": {}, "absent": 0}
     def _extract_equipment_from_photos(self, photo_analysis: List[Dict]) -> List[Dict]:
         return []
     def _generate_daily_narrative(self, date: str, activities: List, issues: List, weather: Dict, manpower: Dict) -> str:
         parts = []
         parts.append(f"DAILY SITE REPORT - {date}")
-        parts.append(f"Weather: {weather.get('conditions', 'N/A')}, High: {weather.get('temperature_high')}°C")
+        parts.append(f"Weather: {weather.get('conditions', 'not given')}" + (f", High: {weather['temperature_high']}°C" if weather.get("temperature_high") is not None else ""))
         parts.append("")
         parts.append("MANPOWER:")
-        parts.append(f"Total: {manpower.get('total', 0)} workers present")
+        parts.append(f"Total: {manpower['total']} workers present" if manpower.get("total") is not None else "Not counted")
         for trade, count in manpower.get("by_trade", {}).items():
             parts.append(f"  - {trade}: {count}")
         parts.append("")
@@ -849,7 +847,7 @@ class ConstructionContainer(
         for act in activities:
             parts.append(f"• {act['description']} at {act.get('location', 'site')}")
         if not activities:
-            parts.append("• General site activities ongoing")
+            parts.append("• None was reported")
         parts.append("")
         if issues:
             parts.append("ISSUES/CONSTRAINTS:")

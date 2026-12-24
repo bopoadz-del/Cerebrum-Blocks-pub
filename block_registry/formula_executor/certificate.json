@@ -1,0 +1,70 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "69692f66f06a921411891d54a4a6a75a50f7a7dcfb45decaaa2f68f8a95a784c",
+  "files": [
+    "app/blocks/formula_executor.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/sandbox.py",
+    "app/core/universal_base.py",
+    "block_registry/formula_executor/block.py",
+    "block_registry/formula_executor/kformulas/__init__.py",
+    "block_registry/formula_executor/kformulas/base/__init__.py",
+    "block_registry/formula_executor/kformulas/base/arithmetic.py",
+    "block_registry/formula_executor/kformulas/base/calendar_dates.py",
+    "block_registry/formula_executor/kformulas/base/concrete.py",
+    "block_registry/formula_executor/kformulas/base/costs.py",
+    "block_registry/formula_executor/kformulas/base/diaphragm_wall.py",
+    "block_registry/formula_executor/kformulas/base/earthwork.py",
+    "block_registry/formula_executor/kformulas/base/tolerance.py",
+    "block_registry/formula_executor/kformulas/base/unit_tokens.py",
+    "block_registry/formula_executor/kformulas/base/units.py",
+    "block_registry/formula_executor/kformulas/commercial/__init__.py",
+    "block_registry/formula_executor/kformulas/commercial/claims.py",
+    "block_registry/formula_executor/kformulas/commercial/labour_material_reconciliation.py",
+    "block_registry/formula_executor/kformulas/commercial/leed.py",
+    "block_registry/formula_executor/kformulas/commercial/payments.py",
+    "block_registry/formula_executor/kformulas/commercial/returns.py",
+    "block_registry/formula_executor/kformulas/currencies.py",
+    "block_registry/formula_executor/kformulas/exact.py",
+    "block_registry/formula_executor/kformulas/onecall.py",
+    "block_registry/formula_executor/kformulas/quantities/__init__.py",
+    "block_registry/formula_executor/kformulas/quantities/cost_buildups.py",
+    "block_registry/formula_executor/kformulas/quantities/earthwork.py",
+    "block_registry/formula_executor/kformulas/quantities/materials.py",
+    "block_registry/formula_executor/kformulas/quantities/takeoff.py",
+    "block_registry/formula_executor/kformulas/registry.py",
+    "block_registry/formula_executor/kformulas/runner.py",
+    "block_registry/formula_executor/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T08:50:55Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "formula_executor",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The interim payment is rounded to two decimals in every currency: 1000.125 KWD less 10 % gives 900.11 where 900.113 is exact. Only the five build-ups follow the currency's decimals.",
+    "Without a currency the build-ups round to two decimals."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "four of the 34 formulas were not tried: cost_per_area, interior_finishes_takeoff, labour_productivity_report_line, material_consumption"
+    ],
+    "passed": 124,
+    "ran": 124
+  },
+  "verdict": "pass_with_limits"
+}

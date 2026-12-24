@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "c8b404092475b935fa2d3c1c946eb4b1c6b50fa6e1c9f14407773cc4cc3fae88",
+  "content_hash": "73a24671808a91511a9049a82bf437d7b2c6d005d47d6fceae8002814259305d",
   "files": [
     "app/blocks/jetson_gateway.py",
     "app/core/kept.py",
@@ -10,7 +10,7 @@
     "app/core/universal_base.py",
     "block_registry/jetson_gateway/block.py"
   ],
-  "graded_at": "2026-12-24T07:10:16Z",
+  "graded_at": "2026-12-24T08:51:01Z",
   "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
   "grading": {
     "does_its_job": "pass",

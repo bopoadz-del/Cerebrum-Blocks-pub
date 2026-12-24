@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "d9e17c2f8294b71b6b946cf0193b169f2af497704b6917b61ba2bd23b1f0f854",
+  "content_hash": "9ffc814292d6a349e7284285d2ca83b676bc3f6d9e76f4bcb5a572eb20c52fe6",
   "files": [
     "app/blocks/project_reasoner.py",
     "app/core/http_errors.py",
@@ -32,7 +32,7 @@
     "block_registry/primavera/kprimavera/xer.py",
     "block_registry/project_reasoner/block.py"
   ],
-  "graded_at": "2026-12-24T07:10:17Z",
+  "graded_at": "2026-12-24T08:51:02Z",
   "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
   "grading": {
     "does_its_job": "pass",

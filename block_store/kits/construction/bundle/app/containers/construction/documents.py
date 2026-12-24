@@ -15,6 +15,7 @@ from .helpers import (
     _safe_float,
     _safe_iso_date,
     for_block,
+    needs,
 )
 
 logger = logging.getLogger(__name__)
@@ -845,6 +846,7 @@ class ConstructionDocumentsMixin:
             "by_discipline": by_discipline,
             "coordination_meeting_agenda": self._generate_coordination_agenda(clashes),
         }
+    @needs(("equipment_list",), say="a manual is of equipment that is there: give equipment_list, a list of objects with tag, description, system_type, manufacturer, model")
     async def om_manual_generator(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -853,17 +855,6 @@ class ConstructionDocumentsMixin:
         as_built_drawings = data.get("drawings") or p.get("drawings", [])
         commissioning_data = data.get("commissioning") or p.get("commissioning", {})
         project_name = p.get("project_name", "Project")
-    
-        if not equipment_list:
-            equipment_list = [
-                {"tag": "HVAC-01", "description": "AHU-1 Air Handling Unit", "system_type": "HVAC", "manufacturer": "TBC", "model": "TBC", "location": "Roof Level", "warranty_years": 2},
-                {"tag": "HVAC-02", "description": "Chiller Unit CHL-1", "system_type": "HVAC", "manufacturer": "TBC", "model": "TBC", "location": "Plant Room", "warranty_years": 2},
-                {"tag": "ELEC-01", "description": "Main LV Switchboard", "system_type": "Electrical", "manufacturer": "TBC", "model": "TBC", "location": "Ground Floor", "warranty_years": 1},
-                {"tag": "ELEC-02", "description": "Emergency Generator", "system_type": "Electrical", "manufacturer": "TBC", "model": "TBC", "location": "Basement", "warranty_years": 2},
-                {"tag": "PLMB-01", "description": "Booster Pump Set", "system_type": "Plumbing", "manufacturer": "TBC", "model": "TBC", "location": "Pump Room", "warranty_years": 1},
-                {"tag": "FIRE-01", "description": "Fire Alarm Panel", "system_type": "Fire Protection", "manufacturer": "TBC", "model": "TBC", "location": "Reception", "warranty_years": 1},
-                {"tag": "LIFT-01", "description": "Passenger Lift 1", "system_type": "Vertical Transport", "manufacturer": "TBC", "model": "TBC", "location": "Core", "warranty_years": 2},
-            ]
     
         sections = []
         sections.append({
@@ -943,6 +934,7 @@ class ConstructionDocumentsMixin:
                 "Equipment Data Sheets", "Test Reports", "Certificates", "Spare Parts Lists", "Supplier Contacts"
             ]
         }
+    @needs(("data",), say="there is nothing to sync: give data, the elements with their properties")
     async def digital_twin_sync(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -996,6 +988,7 @@ class ConstructionDocumentsMixin:
                 "scope": "Digital Twin Read/Write"
             }
         }
+    @needs(("goal", "prompt", "file_path", "url"), say="give goal, what is wanted in words, or a file_path")
     async def intelligent_workflow(self, input_data: Any, params: Dict) -> Dict:
         """Smart orchestrator - auto-detects user intent and chains actions"""
         user_goal = params.get("goal") or params.get("prompt", "process document")
@@ -1013,6 +1006,7 @@ class ConstructionDocumentsMixin:
                 results.append({
                     "step": step["action"],
                     "status": result.get("status"),
+                    **({"error": result.get("error") or "no reason was given"} if result.get("status") == "error" else {}),
                     "key_findings": self._extract_key_findings(result)
                 })
                 current_data = {**(current_data if isinstance(current_data, dict) else {}), "previous_result": result}
@@ -1020,7 +1014,8 @@ class ConstructionDocumentsMixin:
         next_action = self._suggest_next_action(results, user_goal)
     
         return {
-            "status": "success",
+            "status": "success" if any(r["status"] != "error" for r in results) else "error",
+            **({} if any(r["status"] != "error" for r in results) else {"error": "; ".join(f"{r['step']}: {r['error']}" for r in results)}),
             "action": "intelligent_workflow",
             "workflow_executed": [s["action"] for s in chain_steps],
             "step_results": results,
@@ -1512,7 +1507,7 @@ class ConstructionDocumentsMixin:
 
         # Risks → risk register
         risks = doc_result.get("risks") or doc_result.get("identified_risks") or []
-        if risks or doc_type in ("contract", "drawing", "specification"):
+        if risks:
             try:
                 risk_result = await self.risk_register_auto_populate(
                     {"auto_risks": risks, "project_type": p.get("project_type", "general_building")},
@@ -1531,7 +1526,7 @@ class ConstructionDocumentsMixin:
 
         # Specifications → submittal log
         specs = doc_result.get("specifications") or doc_result.get("spec_sections") or []
-        if specs or doc_type == "specification":
+        if specs:
             try:
                 submittal_result = await self.submittal_log_generator(
                     {"specifications": specs, "file_path": file_path},

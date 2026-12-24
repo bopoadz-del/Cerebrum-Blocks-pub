@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "039497838b2dcb814a0d5501321b2daa521ee33812666d26d058a0d910c2936b",
+  "content_hash": "464f71519b68c7947c190fc09841393f8e82b26409c6bb1e6fb55dd351217fa2",
   "files": [
     "app/blocks/auth.py",
     "app/blocks/billing.py",
@@ -27,7 +27,7 @@
     "block_registry/review/block.py",
     "block_registry/team/block.py"
   ],
-  "graded_at": "2026-12-24T07:10:16Z",
+  "graded_at": "2026-12-24T08:51:01Z",
   "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
   "grading": {
     "does_its_job": "pass",

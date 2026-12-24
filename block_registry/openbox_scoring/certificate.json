@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "649c3a62c4c3ae92e576c0d92eda4eb689a6e139f4bd2f2361d6e6e7884f32e0",
+  "content_hash": "fdf31f54ebe62be217dedc0288b59c5e46cba6dde6813910b26ccd32e600bdff",
   "files": [
     "app/blocks/openbox_scoring.py",
     "app/core/kept.py",
@@ -9,7 +9,7 @@
     "app/core/universal_base.py",
     "block_registry/openbox_scoring/block.py"
   ],
-  "graded_at": "2026-12-24T07:10:13Z",
+  "graded_at": "2026-12-24T08:50:56Z",
   "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
   "grading": {
     "does_its_job": "pass",

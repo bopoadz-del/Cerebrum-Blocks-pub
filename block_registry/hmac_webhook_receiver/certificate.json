@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "43538582f2b155af52845739714dfb93f5c9f6307b14490b925c9855ca9e2f35",
+  "content_hash": "ee783c505fae90f04392bcfe7d5d8782125034f98452e2e52a39781cd5e05b31",
   "files": [
     "app/blocks/hmac_webhook_receiver.py",
     "app/core/kept.py",
@@ -10,7 +10,7 @@
     "app/core/universal_base.py",
     "block_registry/hmac_webhook_receiver/block.py"
   ],
-  "graded_at": "2026-12-24T07:10:10Z",
+  "graded_at": "2026-12-24T08:50:52Z",
   "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
   "grading": {
     "does_its_job": "pass",
