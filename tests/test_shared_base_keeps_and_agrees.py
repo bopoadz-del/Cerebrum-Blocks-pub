@@ -172,6 +172,7 @@ def test_an_answer_does_not_repeat_a_secret(name):
 def test_in_a_group_each_field_is_looked_at_by_itself(inside, beside, name):
     answer = say(Jobs(), inside, action="list", **beside)
     if name is None:
+        assert "code" not in answer["result"]
         assert answer["result"]["saw"]["figures"] == {"quantity": 10, "rate": 100}
     else:
         assert answer["status"] == "error" and name in answer["result"]["error"]
