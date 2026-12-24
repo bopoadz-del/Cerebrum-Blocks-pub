@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Ask questions across stored captures and swarm runs using RAG. The collection or project named beside the input is the only one read; without one the block's default collections are read. A project is searched by meaning and by words, a collection by words alone, and the answer says which",
+  "description": "Ask questions across stored captures and swarm runs using RAG. The collection or project named beside the input is the only one read; without one the block's default collections are read. With a customer named only a project of his is read, never a collection. A project is searched by meaning and by words, a collection by words alone, and the answer says which",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "b5d9f5c1a40d0a09f26359be1ea70dabf3c228e5adc0edd7addc821e6e063b54",
@@ -87,7 +87,7 @@
       "type": "string"
     },
     {
-      "description": "The customer the project must belong to; the program says it beside the input",
+      "description": "The customer the project must belong to; the program says it beside the input. With it a project_id is needed, and no collection is read",
       "name": "tenant_id",
       "required": false,
       "type": "string"

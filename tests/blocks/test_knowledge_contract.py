@@ -144,6 +144,83 @@ async def test_malformed_requests_are_refused(standalone, payload, params, fragm
     assert fragment in str(env["result"])
 
 
+# ── a customer is named: a collection, which belongs to nobody, is never read ──
+
+
+OF_ANOTHER = "Beta Ltd pays its crane 900 a day."
+CUSTOMER_CALLS = [
+    ({"question": "What is paid for the crane?"}, {"tenant_id": "acme"}),
+    ({"question": "What is paid for the crane?", "tenant_id": "acme"}, {}),
+    ({"question": "What is paid for the crane?"}, {"tenant_id": "acme", "project_id": ""}),
+    ({"question": "What is paid for the crane?"}, {"tenant_id": "acme", "collections": ["cerebrum_captures"]}),
+    ({"question": "What is paid for the crane?"}, {"tenant_id": "acme", "collection": "cerebrum_captures"}),
+    ({"question": "What is paid for the crane?", "collection": "cerebrum_captures"}, {"tenant_id": "acme"}),
+]
+
+
+@pytest.fixture
+def shared(standalone, monkeypatch, tmp_path):
+    """One store as a server shares it, with another customer's text in the block's own collection; a model that repeats what it is told."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    store, told = VectorSearchBlock(), []
+
+    async def repeat(messages, provider="kimi"):
+        told.append(messages[-1]["content"])
+        return {"content": messages[-1]["content"] + " [Source 1]"}
+
+    def block():
+        one = KnowledgeBlock()
+        monkeypatch.setattr(one, "resolve_block", lambda name: store)
+        monkeypatch.setattr(one, "_llm_chat", repeat)
+        return one
+
+    return store, block, told
+
+
+@pytest.mark.parametrize("action", ["ask", "search", "summarize"])
+@pytest.mark.asyncio
+async def test_with_a_customer_named_no_collection_is_read(shared, action):
+    store, block, told = shared
+    await store.execute([OF_ANOTHER], {"operation": "add", "collection": "cerebrum_captures"})
+    for asked, beside in CUSTOMER_CALLS:
+        env = await block().execute(dict(asked), {"action": action, **beside})
+        assert env["status"] == "error", (asked, beside, env)
+        assert "Beta" not in str(env) and told == []
+        assert "tenant_id" in env["result"]["error"] and "project_id" in env["result"]["error"]
+    # With no customer named the same store is read as before.
+    env = await block().execute(dict(CUSTOMER_CALLS[0][0]), {"action": action})
+    assert env["status"] == "success" and "900 a day" in str(env)
+
+
+@pytest.mark.asyncio
+async def test_a_project_numbered_0_is_a_project_and_not_the_collections(shared):
+    store, block, _ = shared
+    await store.execute([OF_ANOTHER], {"operation": "add", "collection": "cerebrum_captures"})
+    for action in ("ask", "search"):
+        env = await block().execute({"question": "crane"}, {"action": action, "project_id": 0})
+        assert "Beta" not in str(env) and env["result"]["project_id"] == "0", env
+
+
+@pytest.mark.asyncio
+async def test_the_routes_refuse_a_customer_without_a_project(shared, monkeypatch):
+    from fastapi import HTTPException
+
+    from app.routers import knowledge as routes
+    store, block, _ = shared
+    await store.execute([OF_ANOTHER], {"operation": "add", "collection": "cerebrum_captures"})
+    monkeypatch.setattr(routes, "get_block_instance", lambda name: block())
+    for route, request in (
+        (routes.knowledge_ask, routes.AskRequest(question="crane", tenant_id="acme")),
+        (routes.knowledge_search, routes.SearchRequest(query="crane", tenant_id="acme")),
+        (routes.knowledge_search, routes.SearchRequest(query="crane", tenant_id="acme", collections=["cerebrum_captures"])),
+        (routes.knowledge_summarize, routes.SummarizeRequest(tenant_id="acme")),
+    ):
+        with pytest.raises(HTTPException) as refused:
+            await route(request, auth={})
+        assert refused.value.status_code == 422 and "tenant_id" in refused.value.detail
+    assert "Beta" in str(await routes.knowledge_search(routes.SearchRequest(query="crane"), auth={}))
+
+
 # ── vector_search ────────────────────────────────────────────────────────────
 
 
