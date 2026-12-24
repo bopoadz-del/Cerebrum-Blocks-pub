@@ -239,6 +239,20 @@ def test_chunker_keeps_a_list_in_its_section():
     assert [c["section"] for c in told["chunks"]][0] == "g s.1" and "g s.2" in [c["section"] for c in told["chunks"]]
 
 
+@pytest.mark.parametrize("number", ["5", "5A", "5.2", "5.2A", "64ZZH", "80CCD", "115JB", "45-IA", "2-201", "3(1)", "3(1)(a)", "12A.3", "7Xyz", "5bis"])
+def test_chunker_keeps_the_whole_number_of_a_section(number):
+    for law, label in ((f"Section {number} Title\nBody.\nSection 200 Last\nEnd.", f"act s.{number}"), (f"Section {number}. Title\nBody.\nSection 200\nEnd.", f"act s.{number}"),
+                       (f"Section 1\nOne.\nAppendix {number}\nForms", f"act Appendix {number}"), (f"Section 1\nOne.\nAnnex {number}\nForms", f"act Annex {number}")):
+        told = run("regulatory_chunker", {"text": law, "doc": "act"})
+        assert label in [c["section"] for c in told["chunks"]] and told["count"] == 2 and "labels_used_more_than_once" not in told
+
+
+def test_chunker_takes_no_title_for_a_number():
+    for law, label in (("Section 5.Duties\nBody.", "act s.5"), ("SECTION 5-FEES\nBody.", "act s.5"), ("Section 5(Repealed)\nBody.", "act s.5"),
+                       ("Annex to the contract\nBody.", "act Annex"), ("Annex\nA broker shall act.", "act Annex"), ("80CCD. Pension\nBody.", "act s.80CCD")):
+        assert [c["section"] for c in run("regulatory_chunker", {"text": law, "doc": "act"})["chunks"]] == [label]
+
+
 def test_a_token_opens_the_estate_it_was_issued_for():
     who = {"action": "issue", "principal_id": "cara", "tenant_id": "acme", "estate_id": "e1"}
     first = run("estate_bearer_auth", who, pepper="p")["token"]

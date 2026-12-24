@@ -27,12 +27,20 @@ def _envelope(status, result=None, error=None, detail=None):
 CHUNK_TOKENS = 800
 CHUNK_OVERLAP_RATIO = 0.15
 
+_LETTERS = r"(?:[A-Z]{1,6}|[a-z]{1,2}|bis|ter|quater)(?![^\W\d_])"
+#: The number of a section, whole, for a citation names it: 5, 5.2, 80CCD, 5.2A, 45-IA, 2-201, 3(1)(a). What is written
+#: otherwise ("7Xyz") is taken as the word it is.
+_NUMBER = (
+    rf"(?:\d+(?:{_LETTERS})?(?:\.\d+(?:{_LETTERS})?|\.[A-Z](?![^\W_])|-\d+(?:{_LETTERS})?|-[A-Z]{{1,2}}(?![^\W_]))*"
+    r"(?:\((?:\d{1,3}[A-Z]{0,2}|[a-z]{1,2}|[ivxl]{1,5}|[A-Z]{1,2})\))*(?![^\W_])"
+    r"|\d+(?:\.\d+)*[^\W_]*)"
+)
 _SECTION_RE = re.compile(
     r"(?m)^(?:"
-    r"(?:Section|SECTION)\s+(\d+(?:[A-Za-z]{1,2}\b)?(?:\.\d+)*)"
-    r"|(Appendix\s+\d+(?:[A-Za-z]\b)?)"
-    r"|(Annex(?:-[a-z0-9]+)?)"
-    r"|(\d+[A-Z]{0,2})\.\s+[A-Z]"
+    rf"(?:Section|SECTION)\s+({_NUMBER})"
+    rf"|(Appendix\s+{_NUMBER})"
+    rf"|(Annex(?:-[a-z0-9]+(?![^\W_])|(?:-|[ \t]+)(?:{_NUMBER}|[IVX]{{1,5}}(?![^\W_])|[A-Z]{{1,2}}(?![^\W_])))?)"
+    r"|(\d+[A-Z]{0,6}(?:-[A-Z]{1,2})?)\.\s+[A-Z]"
     r")"
 )
 #: After "Section 5": the line ends or a title begins. "Section 133 of the Ordinance" at a line's start is a sentence.
@@ -178,7 +186,7 @@ class RegulatoryChunkerBlock(UniversalBlock):
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}, {"name": "chunks", "type": "json", "label": "Chunks"}]},
     }
 
-    @only_what_is_said
+    @only_what_is_said(beside=True)
     async def process(self, input_data, params=None):
         payload = {**(params or {}), **input_data}
         for name in ("text", "doc", "question", "answer", "doc_id"):
