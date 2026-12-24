@@ -3,7 +3,7 @@
   "description": "Answer construction-engineering questions from the curated knowledge base (buildings/concrete/roads-earthworks-geotech/procurement), returning cited rules with provenance + credibility tier + warnings. Values for a formula are numbers in the units the rule names; a text among them is refused, never read as a formula.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "d8dae2564265766855bd96d06b439a4c6b726982255a05199ae887c144f37f18",
+    "block.json": "eee672404ebbde3f88c44da9d1a348d666a60d59829aed3feec6ad19bebef143",
     "block.py": "3793e4b84eba79b79b41df51c8a3eb22c2e50fdc00c0cdcc4231d7b100a1c20c"
   },
   "id": "construction_advisor",
@@ -63,7 +63,7 @@
     }
   ],
   "requires": [],
-  "signature": "k9M6tHLJ6pOrmjK0tyRK7J1BQAMyiPVQU/SDnx/EqnwCBsMIdhdsKvZW5uHO1dB6kGe3ge2rpodCNm3hNXSrDQ==",
+  "signature": "3dZ0KQkxEG82bv1Y+3CY7v9C+8b4pt+/dDHKOKdaUTh5/hKxlkK4mUGO/dRecT/1/j7kurcqiXqPcNVyPBKLBw==",
   "trust_tier": "platform",
   "ui_schema": [
     {

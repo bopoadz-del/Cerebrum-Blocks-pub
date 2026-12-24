@@ -10,7 +10,7 @@
   "description": "Tamper-evident SHA-256 evidence chain ported from <private-repo> audit/service.py with the missing full-walk verifier added: record, verify (walks every link), get_latest. The chain is kept in one file under DATA_DIR. verify finds a changed or missing record inside the chain; that the end was cut off it finds only when the caller says how many records there should be (expected_count) or which hash was the last (expected_head).",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "3ed8e34cc5f90bc1c09a7b2eeaecdc6353895a01de6afaf50fa2864254be868f",
+    "block.json": "f0818ef3b1e2e136807252070bc6093a8fa10475e814d31f545a617bb3cf2647",
     "block.py": "f1d064e3d5ff62f6991154c061bda62b505a2d8726bcc69a72bbc2ed128a157b"
   },
   "id": "evidence_chain",
@@ -69,7 +69,7 @@
     }
   ],
   "requires": [],
-  "signature": "gFw/OlGNEo2DyDQKhdL5h5UfMQBKpYBd4X4t0aKeXrH/FzLlL/FA1WE030ZHtmkKvfekva8pIzDeQIMk/OSVAg==",
+  "signature": "DYJ0meCdzX7A15FwQj+3feqU/jNIaEzQgTNVJEGEQl68tzds2UIvyNioK7W5Gbexrj1Z9nCXuaGJlyGk3fIEBA==",
   "tags": [
     "audit",
     "evidence",

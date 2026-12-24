@@ -15,7 +15,7 @@
   "description": "Copies an IFC model (never touching the original) into a folder and writes the proposed moves beside the copy: change_set.json and a .proposals.json. The moves are not carried out in the copy; the engineer does that. Nothing is sent to Speckle and nothing is written over. Paths said beside the input are the product's; one said only in the input must lie under the folder MODEL_CLONE_ROOT or DATA_DIR names.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3d477595e0dd2f8284ab7cbab0c2c601fca8a254e3ac3ba8fc96b1861126bd2b",
+    "block.json": "c704d6f264f1fce14f5f339b98e1cac7008f0b91fbcb0d007737779acd5cce2c",
     "block.py": "d8c38f5720d239e1114bcea3cfcab89240ba461dd1b1a83b4e22bbc84cef510b"
   },
   "id": "model_clone",
@@ -97,7 +97,7 @@
     }
   ],
   "requires": [],
-  "signature": "eBcwy3xsdp0Je586aQcSIz5FSt3gYWpgd5dH5Rhp8sx8TwOlPCdxp4ckJSIoiPuydlNmYN3Q7Olob0HjZaDEAA==",
+  "signature": "JvpjPiKnk68yxc8qBBvr2cxr34R4lwnTL4kEtlBKfGMf+uOke0VuOTMC8PZzVMu6AOEYWar5qQD6h5CPdDReBw==",
   "tags": [
     "mep",
     "construction",

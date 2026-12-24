@@ -25,8 +25,8 @@
   "description": "real (clone of The_Fork app/core/subprocess_env.py): the denylist that scrubs SECRET_KEY / DATABASE_URL / *_API_KEY / *_TOKEN / *_PASSWORD / *_DSN / *_KEY family names (case-insensitive) from the environment handed to subprocesses, keeping functional system env (PATH, HOME, LANG, LC_*, TMPDIR, TESSDATA_PREFIX, PYTHON*, NODE_*). Fail-closed hardening: an extra that re-injects a secret-bearing name is refused rather than applied, and a value that is an address with a password in it is removed whatever its name. It is a list of what is left out: a secret under a name that says nothing passes, and classify and audit see names only.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "3e4faa66f1ec57c034339cadc88e6952d2adf8baeb2cde68738fff62ea24c979",
-    "block.py": "749523d56fe8514bbc939d22a587bc226eb5c926d9e4ba4aefc45ad9490cf2be"
+    "block.json": "89fbff16e2b825bdb3b708feb171586d6660ea48a1832d28d5cf7991eccd7c76",
+    "block.py": "3070a4f9e06f1a722209014252c14717acba8ab904cef91f6c093a4a768592fe"
   },
   "id": "subprocess_env_guard",
   "inputs": [
@@ -84,7 +84,7 @@
     }
   ],
   "requires": [],
-  "signature": "ecjqIAH0dtB1d2XwAkB0GbTX3X+6MCGq+dql6yQQzwwqSuB99kz0gIy8MkUQ/syLJOdWaeoIFWXvWKXeauygBQ==",
+  "signature": "LjG2TWmk19SHru8KIueSuq1wbWoUtx6aSdt86Jr7EfsDgZ87avMI/nz6bpufoeMYWaGaNywEXPHYxx0iFrq/DQ==",
   "tags": [
     "security",
     "process-isolation",

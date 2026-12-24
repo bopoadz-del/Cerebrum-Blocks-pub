@@ -10,7 +10,7 @@
   "description": "One-time approvals with a time limit: SHA-256 digest over (tenant, action, principal), one hour unless the product says another limit (a request may ask for less, not for more), consumed once, a replay refused. Approvals are kept in one file (store_path or DATA_DIR), so the next call and another process know them; without either they are in memory only and the answer says so.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "8c417b1a27fc837ab6f505f25a9936f54f392a9d01df526ffcd3d87f9c965c30",
+    "block.json": "bb3d27d30a0d93787794b2e91b2ada69ebdb9face334609fda44886c7b972654",
     "block.py": "ab8469efb292e5144e22acddf74e286a4f8c1d5f3bf21dcceebe0ca81f561849"
   },
   "id": "heal_approval",
@@ -86,7 +86,7 @@
     }
   ],
   "requires": [],
-  "signature": "r+tvXkEM0d8DxuJFUgRr0u3iFL+QAYAU3QdpgXCCFxoFaxnL8K4vMXFnxcrWcXsgvcEIfNd0ahOd+/+lTAUKBw==",
+  "signature": "O35O+qvOyL/QdTfzpl520xpTAf1o6FTxfYoFugnwhRLJ34ckrXS8QPi1+OqVt3uMbQjUiROSG6ZK6P5RdDVmCQ==",
   "tags": [
     "governance",
     "approval",

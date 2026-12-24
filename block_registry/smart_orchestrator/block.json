@@ -5,8 +5,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "33fbf8a12de70ba14249c2a734aac7a49a0a7bd9f0dfab51d9c099679bc02905",
-    "block.py": "bd495852e0d87716d6f4c50389bb300c02e0618056d9fa0073343718b748bf42",
-    "certificate.json": "603d5b9e2a3b2fb0dc30ffed4a5b84a786e63f01ea7c79e12dac1564ec8879d6"
+    "block.py": "bd495852e0d87716d6f4c50389bb300c02e0618056d9fa0073343718b748bf42"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/smart_orchestrator:latest",
@@ -68,7 +67,7 @@
     }
   ],
   "requires": [],
-  "signature": "GCcOV9OMAGbeaQTQZGAxgfXs8SA+kNwdr9uvtIJNa/MvLmz5hhJkPkmZlHd5gsLCJgSikt6T7OnFPSqLPSWrCA==",
+  "signature": "XJjws0RQpq4SyfXlb6HfDu9UKm3xLXJkqlqsGZG7edpdwh/E+jJKExLRB3fSlyPIAHLL4PcjY13tTiVAIqlIBw==",
   "tags": [
     "infrastructure",
     "construction",

@@ -15,7 +15,7 @@
   "description": "Two things. validate_pipeline looks at one data item in five stages and names those that had nothing to compare with. The others look at the source of a block as text, never running it: syntax, structure, dangerous patterns, quality, imports. Results and certifications are kept in one file under DATA_DIR. A block is certified only when every check passes. No tests are run and no speed is measured here; asked for that, the block refuses.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "26c694d948ad7a065d12d6b213165c6e9b9e78fd6d6dc6cbba438e139d177064",
+    "block.json": "d4bd84cc030b6b8948a0a3417c3b708e198f111dccbcf673d37295bba2eb0a5d",
     "block.py": "629d9f19c525017a296e82ed1a891935bdcda9e961450774f26954fd4cce84cb"
   },
   "execution": {
@@ -131,7 +131,7 @@
     "sandbox",
     "database"
   ],
-  "signature": "QAmT2PyrOPLoUiJM2T/eXS/MkiOCtvibccbQWs0+DZgK87T5tMmG3n4ucfUzk6Zb5CznlHGJkbJPtlLmlLLyBA==",
+  "signature": "9S4U0rjzTAV+M/3RuRZJNuZp+auF6Ui7qcW8hP/JFJ1YqcyT0CNlOaYEpJ8Eaf9S7/1Mhdw4aJmb/0beGsbVDg==",
   "tags": [
     "store",
     "security",

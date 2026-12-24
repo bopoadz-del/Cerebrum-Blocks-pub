@@ -15,7 +15,7 @@
   "description": "Ask questions across stored captures and swarm runs using RAG. The collection or project named beside the input is the only one read; without one the block's default collections are read",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "6f3d347ce528eb7cb57e651ccc1a3d49d006ad0b45462df31c64f8ffa491944a",
+    "block.json": "b5d9f5c1a40d0a09f26359be1ea70dabf3c228e5adc0edd7addc821e6e063b54",
     "block.py": "d1dea88780e5c8a02184b6d4c55fa88fb63fed4d3656466bb76e31b66bc7192c"
   },
   "execution": {
@@ -257,7 +257,7 @@
   "requires": [
     "vector_search"
   ],
-  "signature": "W37ZCgZBrHOwUodaNmkvu7M4L1TFiYTZMJ/lPKeVNcRpuOdWsOUVn14xq5eyEGYO5cyGNThtOXFhpmc8ngQHDw==",
+  "signature": "if22IiKzTcty8v6w+vHWgIUctHeTwf1iBTxLUysWJU82px3kCHxuwYGzhEn9Uxuw6gcfd4pRt+fPX7PHkBunBQ==",
   "tags": [
     "knowledge",
     "rag",

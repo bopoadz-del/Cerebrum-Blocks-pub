@@ -10,7 +10,7 @@
   "description": "Extract the whole text of a PDF, Word or Excel file, tables included; a cut file is refused, and pages without text are named",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "69c196e3abb1db32a3f5091976948531c8f2a92c94531076c0519ec86d00f9a0",
+    "block.json": "cb39f9572d163a8347c71a47ca7ee46f489524a0b07d8e10a96deaa6062485b8",
     "block.py": "8fcd5aab23db85e34e9beadcf65a0dfd5c8ff0d29fa79bc04aacdd8b0268a537"
   },
   "execution": {
@@ -143,7 +143,7 @@
     }
   ],
   "requires": [],
-  "signature": "TrWfYEKpREDStEjcOj0YJSlpzJ4FpTN6Wuf4qxW8d47nBGjHFMwFO41K4DCkIipiDG0AUSrWssT/cAyJXOE0Ag==",
+  "signature": "E1QHGX99LqyEYGnSChIjwNf5VGpciyAuKraGW3PDiF3y7fOWxf3PrSj+lZ5Z7CDvPgCV6LtXTm0SpFpuM+0YBg==",
   "tags": [
     "domain",
     "documents",

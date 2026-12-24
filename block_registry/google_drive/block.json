@@ -10,12 +10,12 @@
   "description": "Reads Google Drive: lists a folder or searches by name (every page, shared drives too), walks a whole folder tree, and downloads a file, following a shortcut and exporting Google's own documents. Sign in with GOOGLE_SERVICE_ACCOUNT_JSON, or GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET + GOOGLE_REFRESH_TOKEN, or GOOGLE_ACCESS_TOKEN. A file that arrives damaged is refused, and so is a sign-in page or any other answer that is not Google Drive's: it is neither a file nor an empty list. A folder that is named keeps a download to itself and to what is below it. A product's own code can save a file of any size straight to disk. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "f43c69fc2751d7ea8d80c037678205019a774212485ba373a76880324beae391",
-    "block.json": "bedba962cb5fdaaf9f39d8b346ca19c496f9bc1846935d22121a18947bbaf416",
+    "block.json": "555c679a36e5f47995fb4e3ce889b34af3e2f54b5f02839f9c788001e97d04b9",
     "block.py": "40ef5e95fd166a8ce6c694b169bafda68dd70162c3beeba7f880b8fcdbe4fad2",
     "kgdrive/__init__.py": "fcd864d8669389aa1afaafbf8d979cd878c38b39c9d6b3fd5d50e09534b6fb38",
     "kgdrive/drive.py": "258d0f80370162971c4d37c466d77cd9ffce1ee510975ceb7f3b3fcbac0c57a3",
     "kgdrive/files.py": "856bf4ffac8959e563cccdcd4ef142f9d2d9f73f402dba441522168e9bad0c68",
-    "kgdrive/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "kgdrive/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
     "kgdrive/signin.py": "5151fc4cdb055181f62630ce5923364e0ac339f1591ddafbd038745bb58a7407",
     "requirements.txt": "f8fcf5b1b434e464c245e6d4d2c4062f12b13ead96c1836a1ed31428a015ce66"
   },
@@ -67,7 +67,9 @@
   "layer": 4,
   "name": "Google Drive",
   "never": [],
-  "operator_sign_in": ["access_token"],
+  "operator_sign_in": [
+    "access_token"
+  ],
   "outputs": [
     {
       "description": "Files",
@@ -127,7 +129,7 @@
     }
   ],
   "requires": [],
-  "signature": "njB+9jSyxVAvjmAPYc2EcNCsgQG3AhpMkikzKz8irQxk0kCxinAExSkv2CXXWVqtBiHI8tlYmtQqf5n7Qyb8DQ==",
+  "signature": "gyZ8dy2+GIKAnhjwBqfTapAMJBWvAJHW6S58LyhTwjniCTQcy2rBZiThqu6ACoP1lWSvZfS+K0wzEb4sZdKbBA==",
   "tags": [
     "integration",
     "storage",

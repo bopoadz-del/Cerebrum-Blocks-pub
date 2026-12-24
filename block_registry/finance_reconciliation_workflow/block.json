@@ -20,7 +20,7 @@
   "description": "real: reconciliation run/exception state machine ported from <private-repo> backend/app/reconciliation/service.py. pending->processing->completed/failed ReconciliationRun lifecycle across run_type in {actuals_vs_budget, actuals_vs_forecast, bank_vs_ledger, intercompany}; bank_vs_ledger/intercompany fail the run honestly (not supported); per-scope tolerance rules; Decimal control totals; idempotent open-exception dedup; block-level variances merged from the Store finance_reconciliation block. Runs, rules and exceptions are kept in a file under DATA_DIR, per tenant; a run waits for process_run, no worker takes it up. Actuals/plans supplied by the caller.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "a8b71547f3687a53d993aa2eae9cadf8a8d939bb613cce448819312df8a76499",
+    "block.json": "ee8aec2d3d933910e1fbe252a3fdd0b0b2417d6603ff43ce526cc9e75d1db677",
     "block.py": "02081f21169622810b6b97b456d11bc2cad5199d715b40b9fa41fd1ac5169943"
   },
   "id": "finance_reconciliation_workflow",
@@ -150,7 +150,7 @@
     }
   ],
   "requires": [],
-  "signature": "/Pak3aXajvpojIkU191pVYPJvj+I8Fhd1QuTl09bKXd27eesiZoOygih7DqTNoh2caxCKndzuLete5TSghfjCg==",
+  "signature": "YKeCWeLZBb5oG1IlXSPlYXscVSfcqhKv7zAN8tBGRTnxCdRenWB2IdETjn6kZ2FcwHKylGHn4fQ/V9hRcOkcAA==",
   "tags": [
     "finance",
     "reconciliation",

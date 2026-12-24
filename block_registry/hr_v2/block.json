@@ -15,8 +15,8 @@
   "description": "Reads people, dates and amounts out of an HR document: each amount as stated, with its currency and what it is per, and none left out. Its flags and scores count fixed words; what a sentence means is for the product's model",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "8e10693387e1da2c9450a68fc959829727e71cb53b01d4775c3a848349d9adf5",
-    "block.py": "00b2be44d3e3bc71a6a83b6cb354ebc67969c61fd131cb4d525d673084b8d9d8"
+    "block.json": "f43c21c83a387f2f4411e86b7736eae2eaa7148c62c75db6789fd1fa7da00975",
+    "block.py": "6d644d904be37b5feeb23c6d2c1418085b10aef8c67cdcc1f9035cc0277c7c69"
   },
   "id": "hr_v2",
   "inputs": [
@@ -57,7 +57,7 @@
     }
   ],
   "requires": [],
-  "signature": "jlSE+Psdjm0UOflO3js5H7DFWYSEabyhHX5YsHdO8TpjH1sD3FwLpCJoMES6Dmk1X6aeWotVUrVW1gJAK75zAw==",
+  "signature": "4UoyfH/s9kOScVYYtMK/HhEA6lB30F1N0A8vkjGnYH7lqAiS1l+Bhjx3Ve8IGljWZ2GV5gD2KrMlTiuK1ra0CQ==",
   "tags": [
     "domain",
     "vertical",

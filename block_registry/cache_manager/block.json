@@ -10,7 +10,7 @@
   "description": "Cache with get/set/delete/exists/flush, each tenant, project and source class apart. In Redis where one is set; without it in a file under DATA_DIR, or in memory, and the answer says which.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "326f534fdf0e128e974b3a3348ea1d467a3cf879b8258558aedc49047890059a",
+    "block.json": "574377083440282c8d31245e121ae883907bb85fb57cf1049a29009948c5fb76",
     "block.py": "95fbc979227cc91b5be38265f135511319515da4dada01234eefb75cd6765497"
   },
   "execution": {
@@ -98,7 +98,7 @@
     }
   ],
   "requires": [],
-  "signature": "5zsP1j2y+i+MTHpG5SIBmy1udw+nS6sm8HlACANsWbEudcI+xM2XAl7V7jrkYCWepwE866MFKX/4wGcreRsICQ==",
+  "signature": "/UiMx2Cq/Bb/PWYGyvoai6ZaiJNL1eLMq7pTH8c0V80drlCJCnE28MIppUHoI0vnEtnYwDr56pl61FBDynxsBA==",
   "tags": [
     "infrastructure",
     "cache",

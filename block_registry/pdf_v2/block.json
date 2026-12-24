@@ -10,7 +10,7 @@
   "description": "Extract the text of a PDF, from a file under the folder the product opens to requests (LOCAL_DRIVE_ROOT, else DATA_DIR) or from a public address. The answer says which pages and how many characters are missing from it, which pages hold no text, and that a damaged file was mended. Tables are not read as tables",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "5bf230b56586d263f5f875a852f9cf0849ef6685760eb9fb998ac12d6de7413c",
+    "block.json": "bba093e1cd2ae5971b49f2c329ad4041c3de65ea989165352689c8781174046a",
     "block.py": "d05c40cd290741db3e4774e0175023dec0459daac874aa7adf9710805fe7ea3f"
   },
   "execution": {
@@ -106,7 +106,7 @@
   "requires": [
     "ocr"
   ],
-  "signature": "qqo597ZZkNozh+qAk9IiJ2QupptS5wis2GYWU0XW7iYRBPPaj2AjsMC7XeDnx7kXv7MbqRnN0HZVJiQgp9jDDw==",
+  "signature": "k3nPCIld0VP5aiBhg9xmtEKc+OjaNDHOd0WIql9+kd67+XQwktfLbO9ZHGKKgr16beYl1UVKx1Cb5FtV124sCg==",
   "tags": [
     "domain",
     "documents",

@@ -15,8 +15,8 @@
   "description": "Reads guests, rooms, revenue and rates out of a hotel document, each amount in the currency the document states; an amount without one says so. Its flags and scores count fixed words; what a sentence means is for the product's model",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "c751faaa2ea9c6b51db7e570480d775fb5e8bc6ecfc407f822a6e8406cfed421",
-    "block.py": "e9f8b5bdcd7791ddb6f55fa72135985b3e0f4eb2064640d48a53455973bcb28e"
+    "block.json": "3196aab4bbad1e98b849b40801c0049a6d86fbafcdbd73ebd9e8e73f00602c65",
+    "block.py": "d85d960726ac01de8c2cc446a9a0a3a8ffbc7efa0f715562ade1100721b947aa"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/hotel_v2:latest",
@@ -236,7 +236,7 @@
     }
   ],
   "requires": [],
-  "signature": "rD+a/QAPIYZeSWro90p1BJzt24jJ6Pm/gWS3LzEZu1/pNDeoCj5MR+hCgGg85mfYwErPSpa/HPmUvrRZbKkqAA==",
+  "signature": "scaqGIyGq2WLXUFHluss6vB2YOsWzC7kjyhbNWPDVL9Qqvy8SEH+owhPbXF0feHhAjw6L+DUWnsBxXgfb6roBg==",
   "tags": [
     "domain",
     "vertical",

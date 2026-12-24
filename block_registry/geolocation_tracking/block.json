@@ -20,7 +20,7 @@
   "description": "Deterministic geolocation tracking: sequence-numbered position updates, haversine distance traveled, circular geofence enter/exit events, and ETA estimates from caller-supplied distance and speed. Keeps positions and zones from call to call.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "28d55dc958da0dca3784516edc308760beae73a21306cae794782500c4474320",
+    "block.json": "afab226d2f206aff3d223cd70891d300ffede329a8e789f6306dc9a3aa70b662",
     "block.py": "65e44d38d2aea5dd559bc85f5680f4624703ec3b42908169b7839c9cd24561d2"
   },
   "execution": {
@@ -79,7 +79,7 @@
     }
   ],
   "requires": [],
-  "signature": "tTZV+LDQnqV/xL+SKw2UMJbwL9CnRyhw1lfJRy5RV8O4EmhHiCHdgUneRmOptEgGZKWBYqANSpnlZkLny/vEBQ==",
+  "signature": "9EOKRr0iOmp9x0G/T2AYWBNPM1t68iD9oq2LNbJ7EqK2kx+0XX8YIyB0YNrHYkY7AbnHizFk7/1cnDf/Fw2zAg==",
   "tags": [
     "domain",
     "marketplace",

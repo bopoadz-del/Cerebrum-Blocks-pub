@@ -15,8 +15,8 @@
   "description": "Reads wells, names, depths, pressures and temperatures out of an oil and gas document: each figure whole and with its unit, and none left out. Its flags and scores count fixed words; what a sentence means is for the product's model",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "8d4000a0205dae28ec88f817db314776cf0500704eb3d2f5a45f6bf9afc7753e",
-    "block.py": "de9ba18dbe6956f6209eefcb9e5251cac214a3eb379d5b1ad1a03df5b403d8e9"
+    "block.json": "d6016a0a7a8db86da20d1184c940f64dc7ed8cd4dc0e3b00e1185e98b28408d1",
+    "block.py": "98dc1768fa792d6d31c9cf51d22e459bcae073fbf31cc7a7b451d99b03867b55"
   },
   "id": "oil_gas_v2",
   "inputs": [
@@ -57,7 +57,7 @@
     }
   ],
   "requires": [],
-  "signature": "18uCfWw744E5Zqo+lkFMXLT0X/LAv8PC06rVvtVsRXM4Raba0hJ6GOMH2Fsz1dSOtmysZlwvgSzQ+NHGDzLqBw==",
+  "signature": "eZwUpYtsXHzpjkfhX9X3KGrI6ibFwKF1J5AU2rVbrBkL3tnk2uRIV+zrHB4oDhl1EU62GaO0cOYBubW5Epu0AA==",
   "tags": [
     "domain",
     "vertical",

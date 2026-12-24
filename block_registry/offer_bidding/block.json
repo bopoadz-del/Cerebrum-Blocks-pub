@@ -20,7 +20,7 @@
   "description": "Deterministic task-marketplace bidding: provider offers, customer accept/decline/counter, budget guards, and an auditable weighted ranking of open offers. Keeps the offers from call to call. An offer placed with its customer_id is decided by that customer alone.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "eeceecc0fe78c0c9e18cf4501da6ffddeb19448d9bea63987cce28d8197f3bdd",
+    "block.json": "451d6d4b5047c5d87a7a2c1e1896869d9f08a0310291bc21b77aec997a42e5a7",
     "block.py": "2d473b916e7308daf6bfd57d9117be83686289ac84256537b996a5ca9e270938"
   },
   "execution": {
@@ -94,7 +94,7 @@
     }
   ],
   "requires": [],
-  "signature": "bRgqwhzKjV6Qb+p0P4cZLMu5N1a0mfr/Tz61H1UC6Sfa6lBpSwCOAn4nDQvtlQviHkAP8cFHyf6/Elk9BRFJCQ==",
+  "signature": "Wr9nrVylHpnNKesYsBPnzac1oQXkkw2E45lsJdY82RnSzAuHrguAZg+62qtxvqrpwc9Hex70uk6IDGjf++92BA==",
   "tags": [
     "domain",
     "marketplace",

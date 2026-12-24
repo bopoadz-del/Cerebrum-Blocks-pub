@@ -4,7 +4,7 @@
   "description": "Looks through video metadata, one event or the video store, for anomalies at or above a severity, and hands them to the notification block. A recipient (to, url), channel or limit said beside the input is the product's: a request that names another is refused. The answer says whether the message went out (notified) and how many anomalies are not listed (left_out). The video store lives in the memory of one program unless DATABASE_URL names a database.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "30dc8dc1a07f1bc67aff3e75b9a58e662a0bf3f28cc4f689da3bf04d9a36f9d8",
+    "block.json": "5d1b47f8a4563c707c22b6cdd545742ed3c6dcbbb59fc1bc4ed8ba79aaed1bf1",
     "block.py": "1f1cfebdf24a5a0e9c61845323f37a3d147c33be81ec7a3e97912e03db78846d"
   },
   "execution": {
@@ -146,7 +146,7 @@
   "requires": [
     "notification"
   ],
-  "signature": "Nwz0jxAzHqJg9cyVkBQ4dT5zhEKarDtor72101CUd9ufmD9ZHwMcyLZrICPztBwR3lDb6SrVZCgciDPQ3NQqCQ==",
+  "signature": "dSMmpZcM35DQaJMulVSYNTxKZaXp3WbB1aE3UwfJA2PPmWeYaf+taz56nIeYlZQLuNxgHZBnRgmt/M52Jxc6DQ==",
   "tags": [
     "connector",
     "video",

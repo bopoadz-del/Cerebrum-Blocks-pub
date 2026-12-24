@@ -15,7 +15,7 @@
   "description": "Looks at the shape of an answer for a silent failure: empty or shorter than minimum_answer_chars, worded like a status line, tool-call markup that reached the reader, no end mark. It gives a verdict with what it saw and the text it saw it in. It reads no meaning: whether the answer is right is for the product's model.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "1ca4b01f520270b8b2a954cf11a43f512652e89fcfa67b7613adc190e41dcbb3",
+    "block.json": "8dc8ff17f2ce4faa0294200ece8746b27d2ff0878a13312fc05b3d76300d2d32",
     "block.py": "0f28173dd0d583b0651b6a4b8d95c8250dc2500149d84fc724554d96f664efc5"
   },
   "id": "answer_quality_scorer",
@@ -82,7 +82,7 @@
     }
   ],
   "requires": [],
-  "signature": "PAbrkz1SQZblgq1tosizs7XZVtPj2vVhnPzL6UYWqqGD1PqbsMu+PJI/8ic5YctsKfUTMNByx9vNZgmKC/wzBQ==",
+  "signature": "OObU8z8a0uLOZasohzXCX9rLmwTC7QzJtDiao6/nl2ZAxpkWDXPInYrnXVxk3iz3ExYTmDfVi8SAGS+Tlti3CQ==",
   "tags": [
     "eval",
     "quality",

@@ -15,8 +15,8 @@
   "description": "Verified outcome learning ported from <client> retailops/learning/engine.py: per-module payload validation, verified-only profile updates (unverified events are stored but never applied), deterministic deduplication keys, tenant scoping. Kept in a file under DATA_DIR. A profile is the list of a tenant's verified events by module: nothing is computed from them, and no model is trained.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "1231d8685bbe5d5c95481095189125d6fb0ef67f8b4f0ffa0ba1f0fb8fd9855a",
-    "block.py": "29f9f5c3f1f7d6be816fb82b7a85bdd6acdfe0cdfcdff7f60474079b8ed3828b"
+    "block.json": "a4d33db84c1ff2e339b41c6e6e49285cbe3a1c2fc8f10df853d179b52dfc812b",
+    "block.py": "ba41c1e5153b955167755f0a4f1d25be04a6f403e4bc92a9facaacf64175f07e"
   },
   "id": "verified_outcome_learning",
   "inputs": [
@@ -67,7 +67,7 @@
     }
   ],
   "requires": [],
-  "signature": "p3ZBFb3XU3EPCnruJRVEshnv4UR5YLh1gMno9OUqFhgqIo86BT5LrivFbewrcZJsKsSOmW/rRHlU33BTPe9eDg==",
+  "signature": "ltel3Yjc+uxqzFIQUJaXxP/hs/4kqD+bsQ/T1EVbx36DrIqu0fQNPBOAxMmEx5XGuhT2a96pGOGw3eUM4fQkDg==",
   "tags": [
     "learning",
     "verified-outcome",

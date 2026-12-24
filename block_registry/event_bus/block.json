@@ -11,8 +11,8 @@
   "description": "Event bus inside one program: publish to functions that subscribed in it, request and response with a timeout. Subscriptions are in memory and end with the program; an event nobody hears is not kept for later.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "9e4f8a9affedcd9d773ab3abbde2315ef5b3637358a30fcb9b431e295eafc81c",
-    "block.py": "03c69b640fbd3ea92422766add606c5267ebbbdab65e7f7b8a34202d0472620f"
+    "block.json": "2fdcf31f02a0154a66bfb04849518862513331d418ff5c966c7c087e74950b49",
+    "block.py": "f518ef3be2135549683367073f2d3b32898d449c6848db419fb06c85c1308c9a"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/event_bus:latest",
@@ -98,7 +98,7 @@
     }
   ],
   "requires": [],
-  "signature": "x5nt+dp1HEpafgV0sOwDyWov9wNl1t7vkC8Ajlk5Ys5SVDfbicYILH51Na8ryv2CHd6afJFEcwd1HRgLeB8iAg==",
+  "signature": "9OhtQeE/51mwGwWRzH7WLTm/NkPokqicJvgbnH11Ep40SQMrtSxG15kCLuDjFel5zQbzzeNnmeFrmLCPixYnCQ==",
   "tags": [
     "interface",
     "messaging",

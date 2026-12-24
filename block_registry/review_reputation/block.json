@@ -20,7 +20,7 @@
   "description": "Deterministic two-sided reputation scoring on top of the review block: recency-decayed weighted ratings, volume-confidence smoothing, and rule-based fraud weighting (duplicate comments, same-pair floods, rating bursts). Reviews are kept in a file under DATA_DIR; without any there is no score.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "c808b0ae2a0deaaf8a2484da356a62d2eeaab4d81b82785b5edf95591885b3be",
+    "block.json": "c6c63950a0c764b9cabb4972ffd3a36eb95a56b238e4f006360b51eed8ec0f79",
     "block.py": "aab41e19fc15af78ba450717e3ecda4ab5fdb800be220bc6dea6b29468e76b44"
   },
   "execution": {
@@ -109,7 +109,7 @@
   "requires": [
     "review"
   ],
-  "signature": "TlJxVuIw+iKF6pUhseCsgUvtCC0TaFOhanHMbL/FABnyor7PsF2dELNqLnIApLtKgdJzfokkoGiu7kWriV+6Ag==",
+  "signature": "JF4OiZDNjlY+U/hpGwakCWLA9XuZl6FXnF8lgLP+e4MkqjYoR6FR8J97x3s3mhcAEieywB5jPXh5AWJ2/tuSAA==",
   "tags": [
     "domain",
     "marketplace",

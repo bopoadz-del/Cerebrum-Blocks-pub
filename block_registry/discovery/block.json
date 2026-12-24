@@ -10,7 +10,7 @@
   "description": "Suggests blocks for a goal or a stack out of the block profiles given to it with index_block, searches them and finds alternatives. Matching is by the words of a profile, by meaning only where a vector block is wired; the answer says which. Ratings and installs are the product's own figures and are never made up. The index is kept in one file (store_path or DATA_DIR); without either in memory only and the answer says so.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "7539422f8ecb43a0add27e93e5784bf5a01c268f69d461d8e55bcd0ec3f1ae49",
+    "block.json": "73d6c64dc14e7c171fc19d4af5ca90274799f7f54e12284d5841e290faf736ef",
     "block.py": "3b24555f515848fa7ab1a27162de719e3be35153be5f3aefb92bdbd151c2e965"
   },
   "execution": {
@@ -112,7 +112,7 @@
     "vector",
     "analytics"
   ],
-  "signature": "ApAaOflo69n+sTt162ur6R2wO++3DfB0TZ2azNOW0IfqtevCJCTeGs4uUkMipZKHCSGzETrAQ2WZbMickzUzDQ==",
+  "signature": "7J5hkbD926I9IoE8jAT5Ec6iGyoHWTmYkVQCxpEbN8YP6KXJMa1d9Xd0jXYxYt6t/0pKJfx4Kw53GYRA+Lg0BQ==",
   "tags": [
     "store",
     "ai",

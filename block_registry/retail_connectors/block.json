@@ -20,7 +20,7 @@
   "description": "One contract for eight retail systems (tills, warehouse, loyalty, supplier EDI, Entra ID, Power BI, SAP, store twin). With an address and a key in the settings, pos, inventory_wms and supplier_edi read from a generic REST service. Without them pull gives sample records marked fictional. SAP, Entra ID and the store twin are not built and refuse. A Power BI export writes the rows given and refuses without any: it never fills a file with made-up figures.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "e330e4c8ecb606f33119728d0cefcccd5db9ec19d6d48be8482db0042bdde461",
+    "block.json": "4a750f41c08fd954345779919f34b0c23826bcea13211b4f8259725381c82e95",
     "block.py": "f9596e77e8854e64e8fce07d20bc07a39ec36d2f17db6d3ba173afda3fc6e1f9"
   },
   "id": "retail_connectors",
@@ -63,7 +63,7 @@
     }
   ],
   "requires": [],
-  "signature": "zlJvEUzJCUrULJJBtHA13uTSMa4W8bXmaKYX9Pvcdk3IbEJRhG/E9Q1pj8jf5zMn/omXg939wENaXn0C6YJ6Bg==",
+  "signature": "uA1D8ufBRcRPkMaoxIkdm31w187LM2+DF+953HagLgXnwkVgGpzN+Rzmi3gPDhNUBcKuP2sNCFpAot+z84nHDg==",
   "tags": [
     "retail",
     "connector",

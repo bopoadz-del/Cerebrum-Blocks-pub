@@ -30,8 +30,8 @@
   "description": "real (clone of <private-repo> level/certify/gates.py + level/grader/independence.py + level/battery/canary.py + level/core/taxonomy.py): fraction-exact certification gates with CERTIFIED/PROVISIONAL/NOT_CERTIFIED/VOID tiers and recorded waivers (never floats, never rounded), a grader-independence check that REFUSES a run where grader identity == target fingerprint, content-stable canary minting/detection (a canary hit voids the run), and the 11-class failure taxonomy. Scorer implementations and the harness runner are not ported; the gate action takes explicit counts, each of them given. A threshold said beside the input is the product's and a request cannot lower it; the answer shows every threshold and names those nobody gave.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "73d7bfd13e977fe95ccf10e64e0e12f075d5589ec1ade3010f5c70c99c725dd0",
-    "block.py": "cb3d4da2b40ed855402e679daed1a738d93e8e7e09963f2dca4c72db4415345c"
+    "block.json": "bc211f4034ad389d38941d418866cca2e4ee249bcd498345f26676993a67deb1",
+    "block.py": "8fb10d79b74f76ca7afb42b4c0f56d5f94228b5293fef5b5b4e880740f1c7e23"
   },
   "id": "level_certifier",
   "inputs": [
@@ -157,7 +157,7 @@
     }
   ],
   "requires": [],
-  "signature": "GDl2RSKd/x/1zHvnr8gk9V4vky7mz+QRqBqjfM2s7Zf30LB3OAejBh0B47V9f82+xCiCznLpGXGEzTiDbJlyCQ==",
+  "signature": "8OQYaammPlHTyMfiWOaOHtOFJt9jd4Xe42mnZjrWoXwwWNZDbfkWU8Yp7HKQ7nJX+qBMMPD7nZrVn51VPS0+CA==",
   "tags": [
     "evaluation",
     "certification",

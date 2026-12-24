@@ -10,7 +10,7 @@
   "description": "Search the web via DuckDuckGo (no key required) or Serper API",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3b1ee4dada981fc41704f9d22f6eb218a7fc65d294b40b62503b30fbad3573e7",
+    "block.json": "7bab1ea2839035dc0ab97f1b07a8f10fc143bb999addb3e16c3da8a7153bd0a9",
     "block.py": "88f9d04e94b93619c1c4585a99226b78cb5835c820e903e2fc2f7fd060b2794c"
   },
   "execution": {
@@ -74,7 +74,7 @@
     }
   ],
   "requires": [],
-  "signature": "U8f8COWDJ4gHMFpjVmVwis4UoUbW0NYcYMhA3FrUJGbr/nw9JAwUdvZgSz7hPe2xE0U4eIMjeSy6T7BNQCyXAQ==",
+  "signature": "uXDiqrGNTD/Y9ATzEKEEo99ZgTFT93B3Buskat/FpqvivauYCWfwZvf92Eo/4VsdUfaWGj7H/GRTxd2KbwqnAQ==",
   "tags": [
     "domain",
     "search",

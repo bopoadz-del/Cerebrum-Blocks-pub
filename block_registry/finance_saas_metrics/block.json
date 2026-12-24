@@ -15,7 +15,7 @@
   "description": "SaaS metrics engine for MRR, ARR, ACV, TCV, renewal rate, ARR waterfalls, NRR, GRR, churn, expansion, contraction, and FX-separated movements.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "ef110d1583409b0ea1fc86e3bd552a393a8a776ab9256630bae01e1fbe1c2788",
+    "block.json": "419eef7fec5355844cc305d9fba40cc95393e6b4e42f0b3d53aa30d9c22a7042",
     "block.py": "370e193d0540d1cbb76c40fde89301fe21b059f196f7fc8c3a96992c1846c1ae"
   },
   "id": "finance_saas_metrics",
@@ -55,7 +55,7 @@
       "scope": "input"
     }
   ],
-  "signature": "HcVffRmhjrYntuoRmlEIlNrBjyt+Z7Afibp0Oh+L8yzkVdWEmNaIr8+nlQJ14MUyl85dkF3FnlsXZuS4ney/CQ==",
+  "signature": "CmA1KbkO6EfIcNLLRA8K3r21eYb89RA9WpPeGjHmXmt9AAeYbhyLlRpbSjnrfbh0c3by3ox122ZfACf1kI1gCg==",
   "tags": [
     "domain",
     "finance_ops",

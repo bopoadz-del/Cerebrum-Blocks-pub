@@ -25,7 +25,7 @@
   "description": "real: Microsoft 365 Graph integration (Teams meetings/messages, SharePoint folders/files, Outlook calendar events) ported from Cerebrum backend/app/integrations/microsoft_365.py. Connections are kept from call to call; their tokens only encrypted, with DATA_ENCRYPTION_KEY, and otherwise given again beside each call. Requests go to graph.microsoft.com only with a usable token. Unconfigured calls fail closed with a structured refusal.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "096892548bbcdad4c54e6a2bb5bd92a41fcccf5ee73c1c1df85c63a6a3fb3c15",
+    "block.json": "1a4af45716089d24d909f75e87cd0aa9dd39e4d27426ee4b465669fd0d28fa21",
     "block.py": "fa58af4f06fa315e9b98a49d44c31f7d0eb47fb0cf47ebf9b49267df3a61763e"
   },
   "id": "microsoft_365",
@@ -66,7 +66,7 @@
     }
   ],
   "requires": [],
-  "signature": "fWfx9FEGnrkog0qmJTrm46eQkzKeuZ0/71X+bah24U1V0EACrkvPvajs+Roa3VYOOeUAyh5KyaAtsWFgR+fUBg==",
+  "signature": "eCJ/TpYssL/L1yc0EEUBZCGgNOIMT7UXiy8nEz/dd/Y18Z3g6GpsU27CBdBJVCdu3B9gkLeEDMOMT19V3BdaAQ==",
   "tags": [
     "microsoft365",
     "teams",

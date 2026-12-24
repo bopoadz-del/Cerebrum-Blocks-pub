@@ -15,7 +15,7 @@
   "description": "RAG tenant isolation ported from <private-repo> app/core/rag/retriever.py STEP 0: the master/client fallback corpus is structurally unreachable from another project's populated query (disclosed fallback only when the project is empty/thin); the general-knowledge merge never contains the master corpus; a named-contract query keeps only that contract's documents, failing closed to empty rather than filling with another year's contract. Which projects are read is said beside the input: the input then adds none.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "f22439b06d9cf7dad5de5dcdc3b255e133e5c41807892d32c07c6fe2390fbb29",
+    "block.json": "94cf78944e5de7dd66a50874f96594590f35712e4fb2a338db73b2734e591b2e",
     "block.py": "b299288a30d883205453641f5d2598b1a1cc52dee5ee5d305b741306b7828d82"
   },
   "id": "rag_tenant_isolation",
@@ -93,7 +93,7 @@
     }
   ],
   "requires": [],
-  "signature": "7MIZNGFUPgrRyPMDilx9jR6oxPfrniEOggBcI/rI5kO4eqkMV9Jd3ap0R+unGTY9ood+PuRNsR3nSEIUQ045Cg==",
+  "signature": "obdHZ7NHH0B9ec2MjohREUY5ARZIthcp2Ktxp0OTsprVXfvPPirxRnaxsm/3x4p12xurIJtmHgGgF+wnX4NDCg==",
   "tags": [
     "rag",
     "tenant-isolation",

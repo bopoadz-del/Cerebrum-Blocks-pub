@@ -25,8 +25,8 @@
   "description": "Reads assets and work orders from an IBM Maximo service at <address>/os/<resource> and gives them as events. The address and the key are the program's: maximo_base_url and maximo_api_key beside the input, or MAXIMO_BASE_URL and MAXIMO_API_KEY. Without them fetch and ingest refuse: no records are made up. ingest and normalise also take records given in raw. A list that Maximo gives in pages is marked not complete with its next page. Records without an id, and assets from Aconex, Procore or BIM, are refused.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "7375b596f6c3a71157e21c5ac7ed0eeafb7e633fa6a2f7e9fbf2c23a74502a1d",
-    "block.py": "cb5e2ad01c051b6488f59d6e04837bcfb7535bf7f8162105c5d8cd3c5c2c6ba0"
+    "block.json": "ba9a6e6af680d8ddf393d473987d7093621c1e02a537742d3efdbdde3e5a07e4",
+    "block.py": "b1dd5a387a99adaa2cb006093754b2c91846106bc8d7735e1df2d31514be3a98"
   },
   "id": "ibm_maximo_connector",
   "inputs": [
@@ -104,7 +104,7 @@
     }
   ],
   "requires": [],
-  "signature": "jKCSBZPEbK7TFkmPcw8YMpKlDOH/TcYMpbBdeNpNoEWAuxlTKcox8tjtPeExkmfSDh9WXZVfRTYvSCbtDnhRCA==",
+  "signature": "Zp9dXi6DiIUNpVAJPvNmB8DJ2aKnGc+qcqIdGhCdqvcA7mJLt4vS5QHXjUzqpydkfKYSwcCOqD9HGJaXiyzqCg==",
   "tags": [
     "connector",
     "maximo",

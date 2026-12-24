@@ -10,7 +10,7 @@
   "description": "Picks a provider by the results recorded with it: success rate, latency and cost, by hour of the week. Records are kept in a file under DATA_DIR. Without records it says so and gives no estimate; costs keep their currency.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "fd0587f6e5ed8a8877b57676542c4fd109ba6d424435eef6679482a91cd5c487",
+    "block.json": "72ae610349e9d7e52115184f07a158e31eb2d2d4acb899b05bded77dc55c2e9b",
     "block.py": "5784803a38e82d3a3f87c74b76e0d5da27a9fed156636877bcb5c7b33c529b3e"
   },
   "execution": {
@@ -122,7 +122,7 @@
     }
   ],
   "requires": [],
-  "signature": "3JW/yiIpKjaHMv2PwYjkg3Pzjn/8uzxbcOMxqLN6twO0Pv+Q/fPzDn8y93rGn3iRSnprCQKEmXdy65Thtk83Bg==",
+  "signature": "K9qBX09WSvfdmtENSVDR/quoty7npBN1Sf6CJIwhYT6sRUTNJ3YJ1Bq8vFULgL1wDOMvqSk1YlEZrE6Rh1xYDQ==",
   "tags": [
     "ai",
     "optimization",

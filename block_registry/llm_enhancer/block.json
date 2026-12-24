@@ -10,7 +10,7 @@
   "description": "Asks the Kimi model for construction quantities, risks or RFIs that an earlier extraction missed. The first 50,000 characters of the text are sent, and the answer says how many were not; each addition says whether its quote stands in the text sent. Without a key, or when the model does not answer, it is an error",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "a03440e740c5dbb53b10099af79126f18dcb1f014a5b895f8fab3c70fb8e0880",
+    "block.json": "504a5ca0696bf603ef20c46857b4a39fbef97da0417ec5722126cde8228ebea4",
     "block.py": "a29a78456245f9a49a92dd90525555df9e906404f2826fdb9e53d7eebc221f49"
   },
   "execution": {
@@ -20,7 +20,7 @@
   "id": "llm_enhancer",
   "inputs": [
     {
-      "description": "{\"action\": \"status\"}  — or {\"action\": \"enhance_quantities\", \"text\": \"...\", \"baseline\": {...}}",
+      "description": "{\"action\": \"status\"}  \u2014 or {\"action\": \"enhance_quantities\", \"text\": \"...\", \"baseline\": {...}}",
       "name": "input",
       "required": false,
       "type": "json"
@@ -119,7 +119,7 @@
     }
   ],
   "requires": [],
-  "signature": "gp80Y/Kh+4KzNPwoWI7us+rH0yK10xQoMdq+vGRyuehDt8UK+bTEdswgCBIAIGL//ISDDEukSI+j2nVzo4cFAA==",
+  "signature": "/pIVP+n/r8bVL//Oo1SuBZRQ5cladd+X/EQg7oenzi0dogHUfpFYWanm7wuNvAyHqH9tcLw9tYhNk2/V6hoUDA==",
   "tags": [
     "domain",
     "construction",

@@ -20,8 +20,8 @@
   "description": "real: MEP coordination zoning ported from <private-repo> app/agents/zoning.py (plan_zones / buffer_gids / neighbours_of) with zone_key ported from the vendored mep_coordination kit vendor/mep_coordination/ifc_loader.py. Deterministic cell merging under an element ceiling (a single cell above it stays one zone and is named in over_limit), riser/shaft and corridor dedicated zones, bbox buffers and buffer-owner neighbour maps. Elements are JSON dicts (global_id/name/level/system/bbox).",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "3bdd06dc72874a8ad72b4b564764614ea0cae889c001204cc2a6d4fd192cda51",
-    "block.py": "a058d70193bdf74fbd98c50c74e92d37691ded7ef22137dd36a804b8947bcfef"
+    "block.json": "e94b786e774a68ada4a912acf8d6533cac85882d7e88b8e49cc2e8caa0c049c4",
+    "block.py": "046fbcd1934b131c83bafc4ae220c8538abd8666448aa8e8e015ddf18348cfec"
   },
   "id": "mep_zoning",
   "inputs": [
@@ -62,7 +62,7 @@
     }
   ],
   "requires": [],
-  "signature": "mSOWvATmQdxoUWTdBFrkZmlQnoWqdVpo9toFiDd7tNsAP77SPedaOYG3FdyntiSd4+ReatzL0CvS3EKtVY6uAQ==",
+  "signature": "ALuRfPsE0/XLFAoZGxzQJsACFaoXDg0Wd6SCC6a0eOA8iq5q+9PT2WCW+izYt/VLne2uSefF9MkNHoAZ/22cDQ==",
   "tags": [
     "bim",
     "mep",

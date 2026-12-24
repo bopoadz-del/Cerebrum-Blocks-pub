@@ -4,7 +4,7 @@
   "description": "Invokes the Kimi CLI with a brief, captures edits inside mutable_paths, and returns a diff plus validation gate report. The paths must lie under the folder the product opens to requests (LOCAL_DRIVE_ROOT or DATA_DIR), and paths and time limit said beside the input hold over the request. The tool gets a folder that holds only those paths, but it runs as this server's user: it is no jail.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "091f391f47c414875f6ed9e7cc671609312e4bd4b21cbb6403adcb5346273d1c",
+    "block.json": "45af3a40d29999ab2a2595ca76ce3bfd0d10d1f5630af919885dc3ba053b4047",
     "block.py": "6eb618303831cd625586e414815fadbd7e83f8efff27fbcc39d22afa9395d006"
   },
   "id": "workbench",
@@ -72,7 +72,7 @@
     }
   ],
   "requires": [],
-  "signature": "XKwGEOP+RgtCZh9qinAUzEgI9fThN7xUZDXp4FvLLRHz54zzkVftso8ASpT6EaDnePV2mXlrBYwyuriDG1ZcDg==",
+  "signature": "2Zs6N0boUrc1QbQW0N9NAAnoa7zcwqh+cnLMnBQhyfNcudfJpFwlEBoO/uV9ro2aPmLIYm9/xu0Pfvqi5DPzAg==",
   "tags": [
     "workbench",
     "agent",

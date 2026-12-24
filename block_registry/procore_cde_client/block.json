@@ -7,7 +7,7 @@
     "block.py": "40db8ea83b90e0125a196ec0cfa725666a2a7dd7673426a33c1756cc5fa49df3",
     "kprocore/__init__.py": "91d5cca427203ab33c00a4fb588f8e1abf153ce69f855a9cb2c481917f5b896c",
     "kprocore/client.py": "2a59ffce5388325cb684d1069e1b5f58c04f4833b5b57fdc6afad4a7aa6cdc62",
-    "kprocore/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "kprocore/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
     "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "id": "procore_cde_client",
@@ -97,7 +97,7 @@
     }
   ],
   "requires": [],
-  "signature": "RkQIoYQ2pOY1E3LYHCWpYfycN61O4liNAFKglDaMs/uCQqyO/j+hQqriZVz9Tl5qv9WMrqE7C9c+4hoAeb2RAA==",
+  "signature": "V7l9T5D3/2M5awKX/CmYrV+T7GWGNHLDyHnTXa3XrtuNvD7+l4qApXI6iifbmFm15diJwv+zwc23YZgnyf7ZDQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": [

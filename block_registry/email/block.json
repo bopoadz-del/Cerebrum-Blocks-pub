@@ -15,7 +15,7 @@
   "description": "Sends one email through SendGrid, AWS SES or SMTP. The product sets the provider, its key and the sender in the environment (EMAIL_PROVIDER, SENDGRID_API_KEY, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, AWS_REGION, DEFAULT_FROM_EMAIL); a request cannot. A recipient said beside the input holds over the request. 'sent' means the provider took the message, not that it arrived",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "7e27e680293a9426797627b238d83a4d4efe3fcc8bedf4349d5cc7e84be459df",
+    "block.json": "39541df37baab1f385ff7fb68f779b803a79d70f891a85e2add8336da46aa3c2",
     "block.py": "aa761b7316fbe5a5f96db989ed800460bd412965a5aef689861767c4589e4227"
   },
   "execution": {
@@ -88,7 +88,7 @@
     }
   ],
   "requires": [],
-  "signature": "SLSYazLaLkpaJYrYrXtehB82QSggWPft2i8hZGpgcQdfyjtYaNlVmkAeEZmSoPk2TKIKlIqzEdBk8AwJ0gP4AQ==",
+  "signature": "b18ABQIK7lkZbeOvGoDHyjeiHtIDhq08l0dHwZ2oSOLuVZLGkM/09lOSLrI0gXGZxKeyqCswVcNZEsnGKSU7Cw==",
   "tags": [
     "email",
     "notification",

@@ -11,7 +11,7 @@
   "description": "Chain blocks into pipelines with variable interpolation. Pipelines, schedules and the last 100 runs are kept in one file under DATA_DIR. A schedule runs by itself only while the program that made it stays alive; elsewhere the product calls run_due on its own timer.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "98b0bd48a839e76810d48e230a977b8f856e0e177e5d4e949765f7b136dcd754",
+    "block.json": "10c37e0c50183713fa63a98a812c924c3929b991bc4b2e0364d3f28e077401d0",
     "block.py": "e988d40c86822c769b033d8ed299e4fe63dfe278324169510dc36ad7f8cec26e"
   },
   "execution": {
@@ -200,7 +200,7 @@
     }
   ],
   "requires": [],
-  "signature": "DiGfIkxkhj9IzI7SU2fibg63iFXG2ZZwD8nVKXoY0aZESzbIZsH0/0/OCK7JzMStvFpNSW400NbQRQ82JrbJCA==",
+  "signature": "Ysek36tQtsAEFACFCOnffItALgtmavz6mvASbv1A1BUdOr1Mkz9liFwMlxlQUQAytRConCQoFnH8a3mdQCurAg==",
   "tags": [
     "workflow",
     "pipeline",

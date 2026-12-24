@@ -3,8 +3,8 @@
   "description": "Runs any structured program: tracks, terms, weeks, sessions, rubric grading, calendar, faculty prompts. Pure engine: all track content comes from the caller's track.v1 document, given in the call or as a file the product names or keeps in its folder.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "19a723f410e7cc7af2671d8bb4cf476484688c9da46b63d5698bd4d8ae026919",
-    "block.py": "204f96ceca5457f49b92e7641c1822c4fd3cc08da054e9e4c2dd8d2cafbdec49"
+    "block.json": "00eec748d6a0bd721bb9aa23d2cd66fccc5129679e6c9af9e3287b480b979cde",
+    "block.py": "87a5d16e8e7380834796e165fa65d3c92884a9479a7427587a33de1db2405a81"
   },
   "id": "program_engine",
   "inputs": [
@@ -47,7 +47,7 @@
     }
   ],
   "requires": [],
-  "signature": "mkrVXZwvD1/nzBKiOldfE7+Zx8qS35OQY/b0G6T+YA7t6AL0X1q23hhsRLKErAU4n2nSV9Uhqx/vj4v9pAxrAw==",
+  "signature": "vVrO2SOksLTnwtdBS1nYvkrXJzU6NE10817Fm+z+VtHqgK7iPR6QcuXVPdisHPaQsqkVF1kkQ3QGZVr1nwkIAw==",
   "tags": [
     "domain",
     "program",

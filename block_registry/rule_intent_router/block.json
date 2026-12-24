@@ -15,8 +15,8 @@
   "description": "Rule-based intent router ported from <private-repo> src/commands/chat.ts + learning.ts + db.ts nl_logs (real): deterministic $TICKER / uppercase-word extraction, ticker-only detection, the ordered regex intent ladder (help, portfolio, watchlist, simulate, metrics, mimic, alert, watchlist add/remove, news, score, search, default score), the pending-flow / expired mimic checks, and the fallback path (web search first, then log + correction keyboard with the donor's correct_intent callback data). Command handlers are not executed \u00e2\u20ac\u201d route() returns the donor's command strings. Company search and DuckDuckGo fallback are injected (wire search/web_search); unwired, the router logs the fallback and refuses to invent an answer. The intent log is kept in a file under DATA_DIR. It goes by fixed words and does not understand a sentence (\"do not alert me\" reads as an alert): the answer carries the sentence, and the product's model decides before a command is run. NEVER the backtest.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "593e246b559d990d81026d8368a6b90e6d079c384862b41fa919bfd544ce0ed1",
-    "block.py": "245066871e98062cbcd13812c2394eec6b85ee9e746c0edf95e9076dbeb246f6"
+    "block.json": "b327953b9787457752fdf36861e6822e866ae98587c176c7158e81567799a3f3",
+    "block.py": "c70cc77fe8ee135a9ff6e53f9f996b513c5228c9d9d8631104f9f2e85d4f676c"
   },
   "id": "rule_intent_router",
   "inputs": [
@@ -63,7 +63,7 @@
     }
   ],
   "requires": [],
-  "signature": "U8eXVn2QbEmmJ2Rn7aG12E+mNJv1ZdGkbiN+iyhjPniwn9cAQsbmSjkLu+HcrzneQjdLy0MI6TZeIYA2RylIBA==",
+  "signature": "E3khzDcubJwuFz30tervqSRykJmfamzDgWDJ7vQmYkF1rvMHhDDGbYbjrxI3Z2an8qbeRaPDm6hWZz75ao1OAw==",
   "tags": [
     "nlp",
     "intent",

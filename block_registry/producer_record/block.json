@@ -15,7 +15,7 @@
   "description": "Insurance producer records with licenses, agency, status and carrier appointments, kept in one file under DATA_DIR. The status of a producer and of each license has to be said; none is taken to be active. An upsert replaces the whole record.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "e10fca2d456eabf5de4278ca801ae8d3e124dd54e93b7d3c2ce1b343559ecf10",
+    "block.json": "bbd4588fba4885b28f2dccafe2ab539c5e6fb25b7aafe6615426e8fb404639b5",
     "block.py": "20ec5a7e3f431c30a43d92ccbe2b26235bd0046a3bae014121f1d280aba8c0c0"
   },
   "execution": {
@@ -72,7 +72,7 @@
     }
   ],
   "requires": [],
-  "signature": "c4VadJ+Vgg/83Cnk8qkHnK+zi5uLKcG0IRNtTMrTSMTwvd3vgCSOSpxBTZe4iVjQbaSmjVNe9++ZkbHi59YaAw==",
+  "signature": "jxDNomYV+XTyPnA519ys4R0FZtDgurgz8R0Qg1CsVuOnvK3geOfVscrcoRJFP/mfczi5fm8V1UpJGWtRn3+DAA==",
   "tags": [
     "domain",
     "insurance",

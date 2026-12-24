@@ -10,7 +10,7 @@
   "description": "Normalizes tabular ERP, CRM, HCM, budget, forecast and project-cost rows, from the call or a CSV/XLSX file, and keeps which records were taken in so that none counts twice. Refused rows, changed records, cut lines and sheets not read are named.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "ab9c283763edcc7a1ff0b340ae49c4fc8d0cd7810389a1fea7d3a00e0bf1d1ff",
+    "block.json": "e246ea9d925b93627fd773d21b0a4ad8608731af75d517f0f623d89018ba742c",
     "block.py": "2772f9953c1cd27c815fd7ced9965caf54cba88e800d5526c1af0742bda053c4"
   },
   "id": "finance_import",
@@ -73,7 +73,7 @@
       "scope": "input"
     }
   ],
-  "signature": "p/ta7QjkcsZapnQ90Fb+AjwiL0Jt7U9S3PJO4TV378M3i05YKsCOnJBU5CdMM0TBetH0XYk/SMV0dQeyV8Q3BA==",
+  "signature": "kggqBlokQqQLfffZzEQtgLEzrhfAs3kKD56dzD1IDJwrsq0MxCV4WbAZZVCkxSVqZGaVBQTX1Jp//G1KiblUAw==",
   "tags": [
     "domain",
     "finance_ops",

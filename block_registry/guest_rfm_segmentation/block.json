@@ -15,7 +15,7 @@
   "description": "RFM guest segmentation ported from <private-repo>-v2 guest_intelligence/segmentation.py: rfm_score() bucket ladder over recency, frequency and monetary with the champions/loyal/promising/at_risk segment labels. The thresholds and their currency are the product's (r_thresholds, f_thresholds, m_thresholds, currency); an amount in another currency is refused. Every result is marked advisory (no trained model); non-numeric or missing inputs are refused, never guessed.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "0de0edbd6e68381cc740cf6ef68cda77992cdd8d23ff2bcd6b225555a86b9b89",
+    "block.json": "3e934b2c14ab9a4215d5900d6fb74fdea2e2d8fe27fc5690e82196a247acd221",
     "block.py": "718afc70dbc1abdd62194dc553cbe0a2428c72036a80ae89036578f781f4a570"
   },
   "id": "guest_rfm_segmentation",
@@ -103,7 +103,7 @@
     }
   ],
   "requires": [],
-  "signature": "m3YWR2SIOBQb5l1qEHVyMdIIWiZbAlmawdTHF5LJQiiUwUdy3+jS//iYN05g8lXQQztG0lrBb9JCdxdeQbIOAw==",
+  "signature": "1Hwj4QeBw35bWXDBORo6BUWZMTfc5fxNOhJg9Hoj+1qfvnGJMCjWx0FRgqMSQ1KVDgDkGuUAHFbpy67mJeryAg==",
   "tags": [
     "hotel",
     "crm",

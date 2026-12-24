@@ -20,7 +20,7 @@
   "description": "PPM + licensing compliance resolver ported from <private-repo> reasoning/ppm_resolver.py + licensing.py + market_router.py + guard.py: UAE + generic only (KSA refused), Aconex/Procore/BIM sources refused, generic frequency tables refused as authority, unnamed operator SOP refused (frequencies are never estimated from the sheet), and a three-valued FAIL > UNPROVABLE > PASS fold over the real prerequisite graph with a computed master pacer. Real; domain data vendored from the donor's domain_kit licensing/ppm JSON (Class B evidence metadata).",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "5678ebfedc34a47521bb71beb15e5f455f193080e7baca48b6e76113968dc399",
+    "block.json": "761ddd74c3da1cc3c365315a9e785f50aff2fc8b0e61a4fa5ac3bb85d3f7f7ff",
     "block.py": "48b41df5cbe4c39d0c14130cd98faead83687438b3e92e6d7c6ba4e5df651b58"
   },
   "id": "ppm_licensing_resolver",
@@ -117,7 +117,7 @@
     }
   ],
   "requires": [],
-  "signature": "OKD5wNJ12eaCzcyh89cNMbgfeyLrEb/oEZ68gK064IL3bTn2dEpg1yAeevgGK/OxemlnyJxFAVs1VGg+p1wxDw==",
+  "signature": "l0/BBf3yB6A3XKLr3Kn7t2algVDB3AFuouFkNrc3uzxdEpqeEEBaQWmR3yjM4b+bgXdhsS754oMUijNtL9a3DQ==",
   "tags": [
     "hotel",
     "compliance",

@@ -10,7 +10,7 @@
   "description": "Cuts a law or guideline into its sections, each whole and labelled with its number and appendix. Nothing is left out without a word: the text before the first section is a chunk, short sections are kept, and lines of a table of contents are listed under skipped. Also cuts free text into windows of 800 words with 15% overlap, and keeps a question with its answer.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "7449af2eac9782a39fa5a22af32dd58a028503952002ccba5d3a8999b67042e3",
+    "block.json": "567d5ec50dd720c4756978924974053a43266f62cf2df9135af6264e5b9fea8c",
     "block.py": "813e74b92e4e77dc0d1e14bbbf9c180c937b38b735a730f9dac188e0c3f4e7ba"
   },
   "id": "regulatory_chunker",
@@ -87,7 +87,7 @@
     }
   ],
   "requires": [],
-  "signature": "UXM5C5qXGyWfKIxXA7bWf4/27y0MfbJin1R5d0qCsrTgaeMPyENBvFNd4XlbCu9/wapJrlVedz510plieOjlBg==",
+  "signature": "pWrN5C8+GG0dwok5R3+Ip275kgf9cgVTERb33t+gkIAjMe4Oh7iosmmNyAkSbRKQ2MNNkRnBDL2S51gg9M5vAg==",
   "tags": [
     "rag",
     "chunking",

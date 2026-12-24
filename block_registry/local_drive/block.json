@@ -10,7 +10,7 @@
   "description": "Lists, reads and writes text files in one folder of this machine (LOCAL_DRIVE_ROOT, or DATA_DIR). Nothing outside it can be named. A folder_path beside the input is the limit for that call: a request may name a place inside it, never one outside. A list longer than limit says so and gives the total.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "7c922d20a270ac1fdceed1fab20874a9cd0bb4bb3fe7f7a96c374541ac1dcda7",
+    "block.json": "e56ec91d5edd28f627e731b4b2aca30496ce8eba09d0789a5e41db10598e2824",
     "block.py": "b7afc7394fe677973b4db66e138afa049b6214a65e0b77916500a864f43c423a"
   },
   "execution": {
@@ -99,7 +99,7 @@
     }
   ],
   "requires": [],
-  "signature": "cwdd6b1vh3kOfBVGVp7gObl5/R+OwUsmwL5E/4ebm1mGmjYgRT8TnFnnyPdLuOyaRABg5MuCjf1cNWHxXKuIBw==",
+  "signature": "EjlV/Hd6N5BmKWE8SB/Cs+FpKM8PhdUzHIaoTe/PknbTKIRwhq3VFuMnd45cekkQf8ZyX/rLd/GM+NPWU8l+Dw==",
   "tags": [
     "integration",
     "storage",

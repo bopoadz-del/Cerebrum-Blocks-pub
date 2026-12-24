@@ -10,7 +10,7 @@
   "description": "Reads the text of an image, every page of it, with the EasyOCR reader. A file that cannot be read whole is an error. A file named beside the input is the product's and a request cannot change it; one named only in the request must lie under DATA_DIR. Coloured markup is looked for on the first page only.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "ae8144f851996d699412949b2428b68b9b82248db57f5e9f4a8725c858f4e965",
+    "block.json": "c258227d7045f11d352bb4674e50f2fbb1288cbd178c1d5df26682d6c01ed861",
     "block.py": "57cd7cb560221a7c89568a64e548eca3cacad038848dfde8d3a2d2dabb96b427"
   },
   "execution": {
@@ -97,7 +97,7 @@
     }
   ],
   "requires": [],
-  "signature": "OS+EpCYNeDeTbbTZX8hwW7JN+2WPGraUClBF1Dosui1ib7O7VsEjqqB4vyMmCJS+ltgSgRWRtEKmFwPvq80TCA==",
+  "signature": "k9Lk/ApSKv9S3inY0aDfYCF5SWTBd97eINJGIAwnKlweYpGziMtKaV0FMbWfAax8ecAlvv49UyQfK7wPU5ajCg==",
   "tags": [
     "domain",
     "vision",

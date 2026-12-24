@@ -20,7 +20,7 @@
   "description": "Deterministic task-marketplace listing logic: fail-closed creation and validation, haversine geo-qualification, category/budget/keyword filtering. Listings are kept under DATA_DIR. A budget is compared only with a budget_max in its own currency; the others are named. A price band is the product's (price_bands): the block has none of its own.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "962ece6916c9f9bfaf529bc38b1811b7c0f1a320bad9256405902c1b2449db9d",
+    "block.json": "cfb3bebf2eb6a133449f11be1c61d226e82ba02bd2b82fe2d47479b3e41b67a3",
     "block.py": "be59ce266d00418a247b8fd69e2529bd7be35c65360d104d91e56c95d20eabb4"
   },
   "execution": {
@@ -90,7 +90,7 @@
     }
   ],
   "requires": [],
-  "signature": "HNjJcSTxLF5ikAOlPIeeXRfMaDvfM9HAOG3wxRpeWEBXaC8Y1Z6404LgRPLuHDKT7fwBHPEvDW2EJNFTzPZBCA==",
+  "signature": "MOXqCW5l+cW1Ds0DC5P7cg8JtrB3Xk35mYiQCthJUFqtMnUP0gh8uXUYNOgnZh3pFpG2m3KkesFgwrono8rWAg==",
   "tags": [
     "domain",
     "marketplace",

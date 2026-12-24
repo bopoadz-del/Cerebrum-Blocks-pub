@@ -25,7 +25,7 @@
   "description": "SHA-256 tamper evidence: hashes content into chained integrity records (store), verifies them and lists them. verify fails when the content, the record or its place in the chain was changed. The records, with their content, are kept in one file (store_path or DATA_DIR), so a new process knows them; without either in memory only and the answer says so. A fingerprint proves that a text is the same as the one stored, not that it is true.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "0d13691c29ec2aa9bfc78a7fd8a68c27b323610b3dbf7e74272b10fa39aa85a7",
+    "block.json": "18a10756086fed06910da732f058f247b47860fc75217e29a81723f61b276596",
     "block.py": "7ea96ebe5a7edeb37f31e8f9304b857356505d6e68c831a4a59f65bfb971293e"
   },
   "execution": {
@@ -91,7 +91,7 @@
     }
   ],
   "requires": [],
-  "signature": "0D6pcQT3yp9kt/95hacjHguk8HGXHdgdK01+uZ6GP8tHm3syVH1ZHkym2bumJLdqySQHj2Qxcn752LOSyYeEDQ==",
+  "signature": "WjL/ucalYPHblm8zubcAbioZNu4VdNJ2+noJQJhKPQRCFbSzY91Uyth43K85ozNLSduD/VF556atZdpRr3xzBw==",
   "tags": [
     "estate",
     "private_estate_operations",

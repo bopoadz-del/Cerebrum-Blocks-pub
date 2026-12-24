@@ -10,7 +10,7 @@
   "description": "SHA256/MD5 hashing and metadata extraction for files under the folder the product opens to requests (LOCAL_DRIVE_ROOT, else DATA_DIR); any other path is refused",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "19d3aed4142a94413cd7e37096404cd38f6e27c3ef7ef585bf8947c6734fc2aa",
+    "block.json": "5e26b24b55c2d5b18cf93450806de1e078fd0a62dff1d0d9e046d84608ff966c",
     "block.py": "5eaf59ba17e4b9b71041b8b9b8e6be0c444fd5c53d317f96880a647af639f86f"
   },
   "execution": {
@@ -88,7 +88,7 @@
     }
   ],
   "requires": [],
-  "signature": "Rlc0CZJLohYnbgH42jpfP8Z8KJ3yc8jQc2JPGyNYZv4E9kthrqBv91eCdfjV60QsIVf1x4JGb6VOtNIeACigAg==",
+  "signature": "Y0vCacUOEPbJkM7OGg8LCb4qSbix82UMRGVqPOzmGzAAJs3Jd7zFgHLVCb9vbFtovxclj0GfSfqcgouLcoJDCg==",
   "tags": [
     "infrastructure",
     "security",

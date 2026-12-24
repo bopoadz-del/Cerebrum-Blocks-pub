@@ -15,8 +15,8 @@
   "description": "Reads a logistics document: container and seal numbers, HS codes, Incoterms, ports, vessels and parties, all of them, and the figures asked for by name from the numbers given with the call. For compliance and risk it gives the sentences in which certain words stand, and passes no judgement: whether a rule applies or a risk is real is for the reader. Rules given with a call hold for that call only.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "9b29f361fec5d0583904ca41660464b00354be97adca06020862228c1f0d2bf1",
-    "block.py": "9a39c6bcdc64de464f2de29b6cc3b125c4ab1c15bc5935736de74f69fb7c95c3"
+    "block.json": "ab975354fccaa290e3cc497d4fba11d9d36bffee5cfe6c40400ab315b53483bf",
+    "block.py": "04d41d1b566d37f7e170bc7f957010beb9c424ba333d55255d56a3dcb97b4167"
   },
   "id": "supply_chain_v2",
   "inputs": [
@@ -81,7 +81,7 @@
     }
   ],
   "requires": [],
-  "signature": "2HRmvKB1MQehX6++PhbAuU+Kw1eYCl0FuMdItUmiCmE79EfQ2Fj9fbIWhk/jaOorPDD0CBxIeOgB2RjbIzswCA==",
+  "signature": "jcb55M2dDB5RFFmm/e6aIjxfzUS8WiXttT/FajLLAlxac5L5G8WZeyXKgakZOVYpSkz6JmjmFOiql8tm4PZRCw==",
   "tags": [
     "domain",
     "vertical",

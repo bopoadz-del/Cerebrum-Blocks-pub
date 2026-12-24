@@ -15,7 +15,7 @@
   "description": "Runs tasks on several agents of one LLM, in the order of their dependencies. A task that failed, was skipped or was cut is named. execute_async runs in a thread of the program that took the call and keeps the job in a file under DATA_DIR; it does not finish if that program is stopped. Which blocks agents may call is the product's to say.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "e5af603c24c8227222c223653af53bbacaff4d59794df00720e2fdf91af5f447",
+    "block.json": "f6bfec5132efe3566d491276afd274c4a9ffe490758495dd08064003789c1371",
     "block.py": "1f624da9a908b9ea9ee718b808bcd9aa5ed9dd7cc1145353b00dfb2b745c1489"
   },
   "execution": {
@@ -155,7 +155,7 @@
   "requires": [
     "vector_search"
   ],
-  "signature": "dGtHHlTndvTiJM9XCeKbri2t+ipqwFDlLdrvLS7OP7XVipZESc5e2LA9E0efWwQ1lEwYvDn2+Wr4PsnKmIBWCA==",
+  "signature": "oWaT+urJe/1LFskrty0GC/hBpBDJ/iqH9KUfeP6iHkhHkhPGsAdMXnLNNGmgdyxfIXbGkNGREEWq3sOcNXVGDA==",
   "tags": [
     "agents",
     "swarm",

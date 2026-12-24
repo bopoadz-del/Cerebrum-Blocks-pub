@@ -4,7 +4,7 @@
   "description": "Compares two sets of finance records by group in exact decimals: matched, variances, on one side only. Amounts of two currencies are never added; each currency has its own totals. A record without an amount is refused, not counted as zero.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "c0956dd5004300e4907dff4696f8d5d57455d3901d1f3d866a3d1f2fc5852123",
+    "block.json": "ae26370405c0575f760e36e71880d14b345937b2bfa94968ecd8d5654638d225",
     "block.py": "e7c6dd873eb6b9f408b234ae6eec50b2330f8a2b14246057bd870d487e59ccf8"
   },
   "id": "finance_reconciliation",
@@ -70,7 +70,7 @@
       "scope": "runtime"
     }
   ],
-  "signature": "0/Ldaggvjt/+Uor1JHosxwDD83CC4+buckWWtlw7BOTn6x/csA6Hl2Z/WFiDla9/XIdnWx+4qNGUVSm2H33WBA==",
+  "signature": "zA6/UMm490YPNWsaRLZ58L07uYLTkxsDhkEdGyR8+nT5a66e8wjnUm0r9w60ZwiiB+wcjIjsdb96dz4ZT2+pCg==",
   "tags": [
     "domain",
     "finance_ops",

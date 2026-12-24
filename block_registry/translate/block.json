@@ -10,7 +10,7 @@
   "description": "Translates a whole text through the public Google Translate service, without a key: the text leaves the server. A long text is sent in parts of 5,000 characters and comes back joined; if one part fails the call fails. The target said beside the input is the product's; none said is Spanish.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "4bf9e5a2c7f3458508b70f23f14959f84e5fdc0c3ace65675d90dfb9b47bd538",
+    "block.json": "14f716389a3bae2429e7be740bd2d7e16ddbbfc109349cb806cd8019b53f629e",
     "block.py": "444b2cf0909a6d334092036987e9a81b16f3853a7583fa14f96447a21e54a657"
   },
   "execution": {
@@ -74,7 +74,7 @@
     }
   ],
   "requires": [],
-  "signature": "tkvxL4hLCg8k5sBTykcu1oa8pY/rstpmbk6dNxFcEeraFep+iG3t9uCryWOK/yef7HwFRqsn2wSAzDNiRLKkAA==",
+  "signature": "ArVV95ReqHaD7+CDGmGQQ+C8zfXgALA9buNfymkJb9M5jaNvX4r2nL1Rm7rUR4SSNDvyZrhceJtQYb008RyQDw==",
   "tags": [
     "domain",
     "nlp",

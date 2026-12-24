@@ -15,8 +15,8 @@
   "description": "Reads parts, machines, suppliers, batches and quantities with their units from manufacturing documents; its risk and compliance entries count words and give the sentence, they are no judgement",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "ff868b654ff1559c8f9db73fc875f76c7316752930b487cd423a8abfe60a49a6",
-    "block.py": "e463ebe95a70a0b4be1681d5ae1cb376cfbba6a89371e9c878eda476f3941a69"
+    "block.json": "d2b541df72bb67929fe25a09d0131ff854766e0d844f9e612444b52d1a491d00",
+    "block.py": "274cf25fae95d5104af57b9ba483d8c8a80b84a9167ac4c18dd17b8b22c5908e"
   },
   "id": "manufacturing_v2",
   "inputs": [
@@ -69,7 +69,7 @@
     }
   ],
   "requires": [],
-  "signature": "BTc8W5D9LkeqR+jJcObkBIEWmu+TEVef/dBhfKvRg52+0ku5SIlCxKjQ60W+oZyp8y+ixXP8bgdz+A3X+LW3CA==",
+  "signature": "r25c3BM3Vued/bsuKTMYHze8EuJQsWVYxOXnHJU7YJc9CR8Qn7pKnDgEyPXNT5eAVUcCZB5u++x+OR5WvUUuDA==",
   "tags": [
     "domain",
     "vertical",

@@ -8,7 +8,7 @@
     "block.py": "0d5a6f9a6e75ac0a9206c7fd38f9651700d85662a77d1f643800c6e766d9d568",
     "kadvise/__init__.py": "c495b77ee440a5dd6f2409781fff05e7289ee1203a85e19ab4c89ccde5afd0ad",
     "kadvise/advise.py": "43a54f2e7c0a006470f2360990fb95b139ad2fe8b850230fb9c5802c591fec16",
-    "kadvise/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "kadvise/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
     "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "execution": {
@@ -123,7 +123,7 @@
     }
   ],
   "requires": [],
-  "signature": "+E6hHwaRNRCATkeeSX8Aa4defOY9YVQlG+2prDMzhUhc4SP8g1i8TinEfOO9E/JBpLIemv6W3k2Pav6yamw0DA==",
+  "signature": "RyyDBkLGtWG8l/jPDMrSES3w4dgxsiTgRuZr83pr5JonzlzZWxoBA8c3ACPP088F6FxCYhtYarCGai5AVUFiDQ==",
   "tags": [
     "domain",
     "construction",

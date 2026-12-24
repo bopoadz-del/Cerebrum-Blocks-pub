@@ -4,7 +4,7 @@
   "description": "Keeps files, text or bytes, in the program's folder (data_dir beside the input names one below it, per customer say) or in memory for an hour; each stored file has an id of its own",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "a025503c1daadb940d15d5add5902246ad48727066c5e750c17fc286eecb58ee",
+    "block.json": "cbaa6e3611c4bbe0135a8f7eb0bc6d652706b6058dc00cbf49ff0fce7dfa4bc1",
     "block.py": "c1c629e04d0806e0b80fa7e4d586b7c52a67c24776b14d89e2935bfe98559e56"
   },
   "execution": {
@@ -101,7 +101,7 @@
   "requires": [
     "config"
   ],
-  "signature": "DAi3/lyzv3cnOOzKPNeRiBM7cp0nczrG62RqpG5+f1+mMhXVuT3ypYvNTr2M9vIagqrtgtwHOQ9SH/EVWamoCA==",
+  "signature": "rjGAB6Xrm2NxbSKGr/2fHuPILp9Og/oii3ObZLstZ/D2nrwfAKAj8H2Rc53Ng8bNi4pSHm7Ux636G8xbXczoDg==",
   "tags": [
     "storage",
     "files",

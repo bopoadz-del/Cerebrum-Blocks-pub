@@ -11,7 +11,7 @@
   "description": "Teams, members, roles and invitations, kept under DATA_DIR (else STORAGE_PATH). Who acts is 'user_id': the product says it beside the input after it has checked the person; this block does not. An invitation is not sent: its token comes back for the product to deliver. Single sign-on, a second factor and the use of blocks are not handled here",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "1e8877d1e0abd4c0292e5f16c35d560626eb5d033bea0d7b8073a7f9d58e986a",
+    "block.json": "9b6fbb4576f35a64505bb373cf904b9328c8492a4ddbbb50a4a785028510576c",
     "block.py": "f06ad42e2d9dc04a0de160c8faa54086eabdbcd21f6a2dc5a5cf1328528e032d"
   },
   "execution": {
@@ -148,7 +148,7 @@
     }
   ],
   "requires": [],
-  "signature": "9lLb39FMQ+5ASb4wxSzeAJ06RmWsN/LTvOZleGuL0Hh95djlGLpBk6srCDR8iro63EqlGVqLnahXo7PacKQhDA==",
+  "signature": "hvpBF2gwc6R7sqS0C7ygXc2Y7wupyMoKuaIg8KQcEtrm8ZM5uhk2i33d9x4Q00Aq6flfC0OWD3a2itLcJT/RBQ==",
   "tags": [
     "platform",
     "multi-tenant",

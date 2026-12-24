@@ -20,7 +20,7 @@
   "description": "Deterministic delivery catalog: vendor registration with service areas, item management with exact Decimal pricing, availability toggles, keyword/category/budget search, and status snapshots. Inactive vendors cannot list items. Kept in a file under DATA_DIR. A price keeps its currency; a budget meets only prices of its own currency.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "ff5ffb7750f3bbafdc19226ffe34332db524264cde596e297c6fe9e768a9d821",
+    "block.json": "084a0fd9772a64f24833f1011c360410e94d21851fb2662baa1924d781e71352",
     "block.py": "b7c1c059780874ba22cc7329e5acb0ee9c15fe7cd762c774b0d45be03d70a922"
   },
   "execution": {
@@ -145,7 +145,7 @@
     }
   ],
   "requires": [],
-  "signature": "v2RwO9/mq6apNSlssn+g+U0EcJqdTjKDGmHv+8ZRo6E8xYB2EL3jDNcVmtdYbbkkbtIfDeRz+qg1XYhO7DoaAg==",
+  "signature": "m2H6gXNkGeFcYdyfYcG1aV2yYp/uPQ4l4AOODzpsGvoq6n9+uPC/L7pYmQIGm8Bm4x3EECbg/XO0tq0aNVefDQ==",
   "tags": [
     "domain",
     "marketplace",

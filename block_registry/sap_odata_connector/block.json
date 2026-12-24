@@ -27,7 +27,7 @@
     "kodata/answers.py": "ff183c475d4d6401d98688176863e424e7923e226c0b55523f6a7542f57c212b",
     "kodata/client.py": "498e3ed291f1d423b1de0fd694bdaf9939709d7580d0122c54c3c2413cb7d449",
     "kodata/errors.py": "24f2d55d619a4f913d7c62614d87fe43b97e263537ecbb2c08c83099e8456872",
-    "kodata/onecall.py": "9db9d9d101dd9b5e05f9305770499f710868fcefbc394fa5d578a2fc50cf825f",
+    "kodata/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
     "kodata/query.py": "543fd2175b742adefbb7f2f4bd94c7c5185e13f4659aa63ccdd950b19570dd0e",
     "kodata/sap.py": "94bbc27671ce8a069afba449a4bbfa28727840cd791a3c31a0f932e49bf658ee",
     "requirements.txt": "08e1f5211f5bd01635a967109f7ce29203a784c574d3ebcb537d1831cd07292c"
@@ -219,7 +219,7 @@
     }
   ],
   "requires": [],
-  "signature": "Sz5/TPMMt6LHSB+j3JhTQye4FjvyX8naERFiyChC47YT2wOln4CSAe6EgOfEBbC/2Qt8ahqN3VuknaKU9XASDg==",
+  "signature": "ivIesD+R2lvzf532sCfYCWJL6BTR/sRxcGWE3/ak7QwplJJABIiSLhRV3MRH6azRMkFyXYna8fZIuKKfkjG1Dg==",
   "tags": [
     "connector",
     "sap",

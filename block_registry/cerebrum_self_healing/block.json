@@ -20,8 +20,8 @@
   "description": "Decides what may happen with a patch for an error: refuse it, ask a person, or let the product apply it, by its confidence, the threshold and the auto-heal switch. Threshold, switch, layer and the history of decisions are kept under DATA_DIR. It writes no patch, applies none and heals nothing: the product applies what is allowed. A threshold said beside the input holds over the request.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "b9e84196a8981e99104709bdc5e1e7e101950037fdacbae5055428fdb773b37c",
-    "block.py": "3fc8f7a8f0bbddcd4d60153e19715b5d2abd70023f9e0e7aa65f885f5960c81a"
+    "block.json": "eead626648cad96b68a9512bbfaf39c06f0e0117507c212fbee5939a7cccb0ca",
+    "block.py": "9ef84f694f82b941d177671cdc587e4f7ec78e6415f3b2233a3397c772b522a5"
   },
   "id": "cerebrum_self_healing",
   "inputs": [
@@ -72,7 +72,7 @@
     }
   ],
   "requires": [],
-  "signature": "Mtb+BcIVdqRbEQ97RXOv5LnuNIv7u6w6JD0l42ktZOKAGqrb+ZlyN+gUdHQoS9MtohaKDM0fNMiQxMlRnYv2DA==",
+  "signature": "qbNCJE1SSD4u5A8LtZ3Jk/jP13mXw/wc3CJIjGA61kUZwpjG2nlqG/XuzLQC7mxxcJG3S0am4t6CCN6AfJcpBA==",
   "tags": [
     "cerebrum",
     "self-healing",

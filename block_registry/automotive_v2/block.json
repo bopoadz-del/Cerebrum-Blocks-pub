@@ -15,8 +15,8 @@
   "description": "Reads vehicles, parts, dealers, mileage with its unit and stated figures from automotive documents; its risk and compliance entries count words and give the sentence, they are no judgement",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "c8f7a662c4b7c99079d77090b342a367d7122667258126a181b396483a43e44c",
-    "block.py": "eb3a05efc4de39351ec2020d360f9e29200ffb480fad7561d4dffece9f208bff"
+    "block.json": "006403c48d7c2963accef44102f2110550797d0381fb02f066363d86826e21d3",
+    "block.py": "d5551b4010001e4d368a8bdc61486864d27b4aa5fede0821936bcfb9416cfaa8"
   },
   "id": "automotive_v2",
   "inputs": [
@@ -69,7 +69,7 @@
     }
   ],
   "requires": [],
-  "signature": "TQCZljj29FFbXnK3xi77QDxqAxdkoptTFAUYcpYDfWvyHOdY2UlHuj2klka/BZeK8/uUcueAlRac+7E0VdPpBw==",
+  "signature": "80HGTtUv2x3awCfGXrJ8MYE0fGovew3N6eksgjkSXZpyRnx0jiRiiXz2EXke+DLdHnftJJZ0z0Nqec/aWf3cBg==",
   "tags": [
     "domain",
     "vertical",

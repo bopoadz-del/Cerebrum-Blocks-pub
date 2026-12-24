@@ -15,7 +15,7 @@
   "description": "Proposes collision-free moves for clash items, preserving fall direction; batch verification against zone elements. Elements come as objects or as JSON with a mesh in metres. Each move says its required gap, the margin that was given (none is added by itself), what it was checked against, and what stays nearer than the gap; without geometry it is not a proposal.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "4d7e74a53d7d8a5115ba91929bc12d726442402e084916228c1baa1783b1a441",
+    "block.json": "f4ccba20d6f18aa23848f31cff89c4797fef447cb1d1dcea41cf585993d4892a",
     "block.py": "c1db4b39cb5549c88d195baa42d26a686b3416202c238cab09e6119154a629dd"
   },
   "id": "clash_resolver",
@@ -133,7 +133,7 @@
     }
   ],
   "requires": [],
-  "signature": "9Ihp2Plc9MQrYYmqeP4Y05W3prsEqd016H5FGSkpsfXjg0sHcrMwkvfc0TBcnu7KFJKGSBWAMDJAhitDAMIyCA==",
+  "signature": "pMvu6hyQu1cc1u0A7d4grnRLRER3xV5vl3Gf52Z5FqVmTMZ2zIPe+6KNr1fyd4q9xLkiegwSDV7cEKmmxBfiAA==",
   "tags": [
     "mep",
     "construction",

@@ -10,7 +10,7 @@
   "description": "Cache with time limits (TTL) and least-recently-used eviction, in namespaces. With a file (store_path or DATA_DIR) a stored value is known to the next call, to another process and after a restart; without one it is in memory only and the answer says so. Plain values only. No timer runs: what has expired is dropped at the next call. When max_size is reached the oldest are dropped and counted in evicted.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3eebdeac6f2b103387295ed27fafa3bc90b5cacb20bc8a32b477afd28cc06006",
+    "block.json": "6237b81a55ae5d95f4dd9fbf3fe07794ab419cedf740fe7c1b05f6eda18d1c97",
     "block.py": "f388a7e4103d8cb4bd3250f15fe4f76201215b178fc7dafcb7513d4e24a7925c"
   },
   "execution": {
@@ -94,7 +94,7 @@
   "requires": [
     "config"
   ],
-  "signature": "j7xAU9S8bgr4+GSOXa8e+Nd90NfRPhLTogJDTfdiEtxDV7Whk+opeUut2Ja6wB/ZdGgG3H/A63/QoD8Uj98aCA==",
+  "signature": "P8LUDrIwHKGoECilWjEifS4CqMNWOfZekDuysW6i2VNpMIAA1J2ArrI9IpSTPLVa6lQuG1qXDSNfbFN2OkukDQ==",
   "tags": [
     "security",
     "cache",

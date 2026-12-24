@@ -25,8 +25,8 @@
   "description": "real (clone of <private-repo> app/rules/approval.py): extracted clearance-rule candidates are inert until a NAMED reviewer approves them one at a time by id - no approve_all, no approval by count; an anonymous approval is refused and every decision is a ledger row (who, when, against what text). approved_rules() only returns what a person individually approved, in the kit loader's shape. Sets and ledger are kept in a file under DATA_DIR.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "28778f4427f1359aebdb8701a925ecd992b15e9bf27f5aba187538066383cba1",
-    "block.py": "1f4ba64749933b1e0abaf19d1325f68e26d4c6fbfd3e97d3619ff256aab26492"
+    "block.json": "d9a77b25fa0c978c5bd01ff0c687d0e908ab6b10ec96a8fa592c8c30e1459ce0",
+    "block.py": "7f1b77b7e3a9ac603cce08682ba53b191acbdd33f758949467769755d04a372e"
   },
   "id": "approval_rules",
   "inputs": [
@@ -110,7 +110,7 @@
     }
   ],
   "requires": [],
-  "signature": "Cb/ZMWi4CgAdKmUpz5CdGIJyxWgkf5BaJpo8DTHptahbihCFHBY51uHM2kJWcfoFplARv/1YJOsHVtTVoMIYBA==",
+  "signature": "kDFKzeMCy11F0I3aIXbXMU0DAyN/B+WnPzcsYejaSOrrrXxDmQrq6s+O67cBlodrOztvjX17YERuPD+6kkuQBQ==",
   "tags": [
     "bim",
     "approval",

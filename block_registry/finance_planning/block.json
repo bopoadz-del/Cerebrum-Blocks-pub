@@ -15,8 +15,8 @@
   "description": "Finance planning ported from <private-repo> planning/service.py: draft budgets lock behind an approved governance request; locked budgets are immutable (edits create version N+1); allocation splits total/count quantized to 0.0001 with the remainder routed to the first member so the total stays exact. Budgets are kept in a file under DATA_DIR, each tenant's apart. Whether a lock is approved is the program's to say, beside the input; a request that approves itself is refused.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "22e63799b3ce4f95a23bc18e40cf0695ce9c24565f50a3495d3a704a22315d30",
-    "block.py": "4f45e76707586087a8d5a2ebc7535496b48ef85ad971b0773d3621297e777da9"
+    "block.json": "c438020150b719d5626b641329c93a1cc6af28ba3b1d37a9a0264f435dc84a6c",
+    "block.py": "409dec4598f1584c7f4e1d5d91b2aa36f4fde28cdca70fdedc97a09439f3e5d3"
   },
   "id": "finance_planning",
   "inputs": [
@@ -74,7 +74,7 @@
     }
   ],
   "requires": [],
-  "signature": "t/aqBcBDyL1yfcUsMZb2CccTDOjxKvaAMFFNFaoJnhXsayXI5/eQcrvwap3yyvq/Yrjc4t8xaliyqfls0w4uBQ==",
+  "signature": "y+et1vIeXcGK//q9F84A2g8gkzY8kl982DHw96WKklSSXNxh1k0uflTXFrPWmGYTqqIzQrn2ji2qiglL3hnqAQ==",
   "tags": [
     "finance",
     "planning",

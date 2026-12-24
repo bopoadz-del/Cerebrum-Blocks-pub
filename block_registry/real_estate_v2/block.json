@@ -15,8 +15,8 @@
   "description": "Reads addresses, parties, rents, deposits and terms out of a property document: each figure as stated, with its currency or unit, and none left out. Its flags and scores count fixed words; what a sentence means is for the product's model",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "cc703127d96e71bcd09978a17207c6559907009c09dd361165d8dbeab92dbcb2",
-    "block.py": "0d94e69d446272231c34ab4d150fd5b17030b2ed33e98ced4bd77896313f4491"
+    "block.json": "4de941ea4e700c90f23402ae7008dec3525ea83e2fdbfcd95a5c6838783d8ea0",
+    "block.py": "2c5e8de53e50a3ffa85423edda23b3dde13e93fddf2157438bb3782a5c0d2548"
   },
   "id": "real_estate_v2",
   "inputs": [
@@ -57,7 +57,7 @@
     }
   ],
   "requires": [],
-  "signature": "qkngWxBzwUkPorKVoQvMsP9X3jpUmzYnypoEa+PSd+dIb+YToftah+GDBlLDzeY843pLpQAb6mOxC8OAMKL0Cg==",
+  "signature": "8QwleJqWst8Mk+mVMvtkZcaP/Bgfg/IZ4GcfZVXWGR2xYsrMoec0H7YYR07/MuM/r1sGIAouHv6q2cA7Y2aCBA==",
   "tags": [
     "domain",
     "vertical",

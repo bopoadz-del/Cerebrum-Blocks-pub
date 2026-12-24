@@ -10,7 +10,7 @@
   "description": "Groups errors into issues, times traces and says when an alert is due. Kept in a file under DATA_DIR: the last 10,000 events of the days in retention_days. It sends an alert only where the program wired a notification block.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "67d30335da2ddba0688665309efddbf787c56fde1c97ffef552833f5d534f5f3",
+    "block.json": "9ea0c9d2b87f9696f360ba844e06787b53e60d0c031ae93e810fd43906064e55",
     "block.py": "b837d813ad93a58638525af586e836e4be1b170ca5a41f23961c3dd38f0e568b"
   },
   "execution": {
@@ -107,7 +107,7 @@
     "database",
     "notification"
   ],
-  "signature": "L6ErOJp30A1HAgChh88wfIryeqfyfN2Jx3i8VDwOFQCaE9SJ3YSwyBWCcCzrG0acKq6zzf2MFVbTpZasK8DcAw==",
+  "signature": "Cmw9dsb0n+5IqVxHgDcqszl97KuW4bxaWTm82q1mvL/xLggevCbcq3iFnf1jtorbnkcvD5my8l9mfFag7CU3Dg==",
   "tags": [
     "observability",
     "debugging",

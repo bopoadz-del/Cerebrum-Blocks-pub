@@ -4,7 +4,7 @@
   "description": "Edge gateway: sends construction actions to the devices of an NVIDIA Jetson fleet, asks for their health and deploys a named version. Where no device answers, an action runs on this machine only if the product names it in local_actions, in the construction container only, with files only from the product's folder. A request cannot choose a block to run.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "c4d33db7187c19ff9069c48547ff60ac2ddcf26fe1ea90e9499f05ab00760c30",
+    "block.json": "feed859522d9d93bb459318ac8dc39fd424f7bd6afe8cf0062f3553516605773",
     "block.py": "a807dbcac46c5cf4c66347ed3dbbbca3a7bb80bd29f36d050b2d5f53dc3e1f1e"
   },
   "execution": {
@@ -104,7 +104,7 @@
     }
   ],
   "requires": [],
-  "signature": "sGfCZj4ddQgqN4wktbKdIpmLgT0wGC6xG5ntzomryoQbRdAmt6A4Y/valyePY6Uqhl7qSjvdPoswxLuFzZCWDg==",
+  "signature": "VoDsu7YO/SBZdtMIsLV2WRwOyQ5tW8vwRWJz2hF6fPfdfdip46Ofax9Tqc0ZKqgTLjQsSAEF9Hn22NAZtUKtBw==",
   "tags": [
     "infrastructure",
     "edge",
