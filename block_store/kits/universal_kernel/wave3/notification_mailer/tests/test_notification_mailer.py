@@ -24,7 +24,7 @@ def test_email_fallback_when_no_smtp_host():
     result = mailer.send(Message("a@example.com", NotificationChannel.email, "hi", "body"))
     assert result["sent"] is False
     assert result["honesty"] == "no_transport_fallback"
-    assert result["queued"] is True
+    assert result["queued"] is False, "there is no queue"
 
 
 def test_webhook_fallback_when_no_url():

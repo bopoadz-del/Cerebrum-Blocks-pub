@@ -184,7 +184,7 @@ def test_trust_chain_end_to_end():
     assert "block_executed" in event_types
 
     # 9. Verify audit chain integrity.
-    assert verify_chain(audit_records) is True
+    assert verify_chain(audit_records, **_default_log.head()) is True
 
     # 10. Tamper with one audit record hash; verify AuditIntegrityError.
     tampered_records = [dict(r) for r in audit_records]

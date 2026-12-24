@@ -1,12 +1,18 @@
-"""Neutral sliding-window rate limiter with in-memory and optional Redis backends."""
+"""Neutral sliding-window rate limiter with in-memory and optional Redis backends.
+
+Without a Redis address each process counts alone: two servers allow twice the limit. Every answer says where it was counted
+(``counted_in``). An address that was given is used or refused, never dropped.
+"""
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
+import uuid
 from collections import deque
-from typing import Deque, Dict, Optional
+from typing import Any, Deque, Dict, Optional, Tuple
 
 
 class RateLimitError(Exception):
@@ -15,6 +21,9 @@ class RateLimitError(Exception):
 
 class RateLimitBackend:
     """Abstract rate-limit backend."""
+
+    #: Whose requests are counted together.
+    counted_in = "the given backend"
 
     def record_and_check(
         self,
@@ -33,9 +42,12 @@ class RateLimitBackend:
 class InMemoryBackend(RateLimitBackend):
     """Thread-safe in-memory sliding-window backend."""
 
+    counted_in = "this process only"
+
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._buckets: Dict[str, Deque[float]] = {}
+        # A limit is of one identity, one action and one window: a short window must not empty a long one.
+        self._buckets: Dict[Tuple[str, str, float], Deque[float]] = {}
 
     def record_and_check(
         self,
@@ -45,7 +57,7 @@ class InMemoryBackend(RateLimitBackend):
         max_requests: int,
         now: float,
     ) -> Dict[str, Any]:
-        key = f"{identity}:{action}"
+        key = (identity, action, float(window_seconds))
         cutoff = now - window_seconds
         with self._lock:
             bucket = self._buckets.get(key)
@@ -71,7 +83,7 @@ class InMemoryBackend(RateLimitBackend):
                 stale = [
                     k
                     for k, b in self._buckets.items()
-                    if not b or b[-1] < cutoff
+                    if not b or b[-1] < now - k[2]
                 ]
                 for k in stale:
                     self._buckets.pop(k, None)
@@ -90,7 +102,9 @@ class InMemoryBackend(RateLimitBackend):
 class RedisBackend(RateLimitBackend):
     """Optional Redis sorted-set sliding-window backend."""
 
-    _PREFIX = "ratelimit:"
+    counted_in = "redis"
+
+    _PREFIX = "kernel:ratelimit:"
 
     _SLIDING_WINDOW_LUA = """
     local key = KEYS[1]
@@ -121,11 +135,11 @@ class RedisBackend(RateLimitBackend):
         max_requests: int,
         now: float,
     ) -> Dict[str, Any]:
-        key = f"{self._PREFIX}{identity}:{action}"
+        key = self._PREFIX + json.dumps([identity, action, float(window_seconds)])
         try:
             allowed = self._script(
                 keys=[key],
-                args=[now, window_seconds, max_requests, action],
+                args=[now, window_seconds, max_requests, uuid.uuid4().hex],  # two requests of one moment are two
             )
             if allowed:
                 # Approximate remaining using ZCARD after insertion.
@@ -151,7 +165,11 @@ class RedisBackend(RateLimitBackend):
             raise RateLimitError(f"redis backend failed: {exc}") from exc
 
     def reset(self) -> None:
-        pass
+        try:
+            for key in self._client.scan_iter(match=f"{self._PREFIX}*"):
+                self._client.delete(key)
+        except Exception as exc:
+            raise RateLimitError(f"redis backend failed: {exc}") from exc
 
 
 class RateLimiter:
@@ -173,8 +191,9 @@ class RateLimiter:
         if url:
             try:
                 return RedisBackend(url)
-            except Exception:
-                pass
+            except Exception as exc:
+                # Counting alone instead would let each server allow the whole limit.
+                raise RateLimitError(f"the Redis address cannot be used (redis://host:port/db is one): {exc}") from exc
         return InMemoryBackend()
 
     def record_and_check(
@@ -186,28 +205,42 @@ class RateLimiter:
     ) -> Dict[str, Any]:
         """Record a request and return allowance metadata.
 
-        Returns ``{allowed: bool, remaining: int, reset_at: float}``.
+        Returns ``{allowed: bool, remaining: int, reset_at: float, counted_in: str}``.
         """
         if window_seconds <= 0:
             raise ValueError("window_seconds must be positive")
         if max_requests <= 0:
             raise ValueError("max_requests must be positive")
         now = time.time()
-        return self._backend.record_and_check(
+        answer = self._backend.record_and_check(
             identity, action, window_seconds, max_requests, now
         )
+        return {**answer, "counted_in": self._backend.counted_in}
 
     def reset(self) -> None:
         self._backend.reset()
 
 
-# Module-level default limiter.
-_default_limiter = RateLimiter()
+# Module-level default limiter, made at its first use: a wrong address is that call's error, not the import's.
+_default_limiter: Optional[RateLimiter] = None
+_default_lock = threading.Lock()
+
+
+def _default() -> RateLimiter:
+    global _default_limiter
+    with _default_lock:
+        if _default_limiter is None:
+            _default_limiter = RateLimiter()
+        return _default_limiter
 
 
 def reset_rate_limiter() -> None:
     """Reset the module-level rate limiter (tests only)."""
-    _default_limiter.reset()
+    global _default_limiter
+    with _default_lock:
+        if _default_limiter is not None:
+            _default_limiter.reset()
+        _default_limiter = None
 
 
 def record_and_check(
@@ -217,6 +250,6 @@ def record_and_check(
     max_requests: int = 100,
 ) -> Dict[str, Any]:
     """Record a request and return allowance metadata."""
-    return _default_limiter.record_and_check(
+    return _default().record_and_check(
         identity, action, window_seconds, max_requests
     )

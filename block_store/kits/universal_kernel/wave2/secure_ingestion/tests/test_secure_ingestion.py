@@ -54,11 +54,27 @@ def test_unknown_type_allowed_when_configured():
 
 
 def test_extension_mime_mismatch_warns():
-    req = _req("report.txt", b"%PDF-1.4 fake", "text/plain")
+    req = _req("report.txt", b"%PDF-1.4\nstartxref\n0\n%%EOF", "text/plain")
     result = validate(req)
     assert result.ok is True
     assert len(result.warnings) == 1
     assert "mismatch" in result.warnings[0]
+
+
+def test_a_cut_file_is_refused():
+    with pytest.raises(IngestionRejected, match="cut"):
+        validate(_req("report.pdf", b"%PDF-1.4 half", "application/pdf"))
+    with pytest.raises(IngestionRejected, match="cut"):
+        validate(_req("config.json", b'{"a": [1, 2', "application/json"))
+
+
+def test_a_text_says_that_nothing_shows_its_end():
+    result = validate(_req("notes.txt", b"hello", "text/plain"))
+    assert result.whole is None and "whole" in result.warnings[0]
+    request = _req("notes.txt", b"hello", "text/plain")
+    request.expected_size = 9
+    with pytest.raises(IngestionRejected, match="5 bytes came of 9"):
+        validate(request)
 
 
 def test_json_detection():

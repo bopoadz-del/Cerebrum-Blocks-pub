@@ -24,6 +24,11 @@ class HRContainer(DomainContainer):
     layer = 3
     tags = ["domain", "container", "hr"]
     requires = ["hr_v2"]
+    one_call = True
+
+    #: The parts of a reading. A narrower action gives its own and leaves the others; what the block says of the reading
+    #: itself (what is missing, the sentence behind a score) goes with every part.
+    PARTS = ("entities", "metrics", "financials", "compliance_flags", "custom_rule_hits", "risk_scores")
 
     default_config = {
         "confidence_threshold": 0.85,
@@ -71,6 +76,11 @@ class HRContainer(DomainContainer):
     # HANDLERS
     # ------------------------------------------------------------------
 
+    async def process(self, input_data: Any, params: Dict = None) -> Dict:
+        """Route by the action, also where the call says everything in its input and nothing beside it."""
+        inside = input_data if isinstance(input_data, dict) else {}
+        return await super().process(input_data, {**inside, **(params or {})})
+
     async def _analyze(self, input_data: Any, params: Dict) -> Dict:
         """Run full HRBlockV2 analysis."""
         block = self._resolve_block("hr_v2")
@@ -83,49 +93,37 @@ class HRContainer(DomainContainer):
         result = await self._analyze(input_data, params)
         if result.get("status") == "error":
             return result
-        return {
-            "status": "success",
-            "entities": result.get("entities", {}),
-            "confidence": result.get("confidence", 0),
-        }
+        return self._only(result, "entities")
 
     async def _calculate_metrics(self, input_data: Any, params: Dict) -> Dict:
         """Calculate hr metrics only."""
         result = await self._analyze(input_data, params)
         if result.get("status") == "error":
             return result
-        return {
-            "status": "success",
-            "metrics": result.get("metrics", {}),
-            "financials": result.get("financials", {}),
-            "confidence": result.get("confidence", 0),
-        }
+        return self._only(result, "metrics", "financials")
 
     async def _check_compliance(self, input_data: Any, params: Dict) -> Dict:
         """Check compliance flags only."""
         result = await self._analyze(input_data, params)
         if result.get("status") == "error":
             return result
-        return {
-            "status": "success",
-            "compliance_flags": result.get("compliance_flags", {}),
-            "custom_rule_hits": result.get("custom_rule_hits", []),
-            "confidence": result.get("confidence", 0),
-        }
+        return self._only(result, "compliance_flags", "custom_rule_hits")
 
     async def _score_risk(self, input_data: Any, params: Dict) -> Dict:
         """Score hr risks only."""
         result = await self._analyze(input_data, params)
         if result.get("status") == "error":
             return result
-        return {
-            "status": "success",
-            "risk_scores": result.get("risk_scores", {}),
-            "confidence": result.get("confidence", 0),
-        }
+        return self._only(result, "risk_scores")
+
+    def _only(self, result: Dict, *parts: str) -> Dict:
+        """The asked parts of a reading and all that the block says about it."""
+        return {name: value for name, value in result.items() if name in parts or name not in self.PARTS}
 
     async def _health(self, input_data: Any, params: Dict) -> Dict:
-        """Container health check."""
+        """Container health check: healthy only where the block that does the reading is there."""
+        if self._resolve_block("hr_v2") is None:
+            return {"status": "error", "error": "hr_v2 block unavailable"}
         return {
             "status": "healthy",
             "container": self.name,

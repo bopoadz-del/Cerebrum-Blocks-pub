@@ -49,6 +49,14 @@ def test_root_hash_mismatch_raises(tmp_path):
         verify_kit(manifest_path)
 
 
+def test_a_file_the_manifest_does_not_name(tmp_path):
+    (tmp_path / "code.py").write_text("print('neutral')", encoding="utf-8")
+    build_provenance(tmp_path)
+    (tmp_path / "added.py").write_text("print('added')", encoding="utf-8")
+    with pytest.raises(ProvenanceMismatch, match="added.py"):
+        verify_kit(tmp_path / "provenance.json")
+
+
 def test_sha256_of_file_helper(tmp_path):
     path = tmp_path / "sample.txt"
     path.write_text("hello", encoding="utf-8")
