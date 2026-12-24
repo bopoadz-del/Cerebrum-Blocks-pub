@@ -16,7 +16,8 @@ from pathlib import Path
 from .errors import MigrationError, Refused
 
 _MARK = b"SQLite format 3\x00"
-#: One row: what tells this database from every other of the same name. Its copies carry it in their names.
+#: What tells this database from every other of the same name: a word of its own for each copy that was made of it, and
+#: each copy carries its word in its name. A database that was laid down from the same template does not hold them.
 MARK_TABLE = "migration_mark"
 _COPY = r"-(?P<place>[0-9a-f]{8})-(?P<mark>[0-9a-f]{12})-(?P<at>\d{8}T\d{12}Z)-[a-z0-9-]+\.db"
 _UNMARKED_COPY = r"-\d{8}T\d{12}Z-[a-z0-9-]+\.db"
@@ -52,22 +53,30 @@ def new_mark() -> str:
     return secrets.token_hex(6)
 
 
-def mark_of(connection: sqlite3.Connection) -> str | None:
-    """The mark in a database; None when it has none yet."""
+def marks_of(connection: sqlite3.Connection) -> set[str]:
+    """The marks in a database; none before its first change."""
     try:
         there = [row[1] for row in connection.execute(f"PRAGMA table_info({MARK_TABLE})")]
         found = connection.execute(f"SELECT mark FROM {MARK_TABLE}").fetchall() if there == ["mark"] else []
     except sqlite3.DatabaseError as exc:
         raise MigrationError(f"the database cannot be read: {exc}") from None
-    if there and not (len(found) == 1 and isinstance(found[0][0], str) and re.fullmatch(r"[0-9a-f]{12}", found[0][0])):
+    if there and not (found and all(isinstance(mark, str) and re.fullmatch(r"[0-9a-f]{12}", mark) for (mark,) in found)):
         raise Refused(f"the table {MARK_TABLE} is there and is not this block's")
-    return found[0][0] if found else None
+    return {mark for (mark,) in found}
 
 
-def write_mark(connection: sqlite3.Connection, mark: str) -> None:
+def add_marks(connection: sqlite3.Connection, marks: set[str]) -> None:
     connection.execute(f"CREATE TABLE IF NOT EXISTS {MARK_TABLE} (mark TEXT NOT NULL)")
-    connection.execute(f"DELETE FROM {MARK_TABLE}")
-    connection.execute(f"INSERT INTO {MARK_TABLE} VALUES (?)", (mark,))
+    connection.executemany(f"INSERT INTO {MARK_TABLE} VALUES (?)", [(mark,) for mark in sorted(marks - {m for (m,) in connection.execute(f"SELECT mark FROM {MARK_TABLE}")})])
+
+
+def marks_held(copy: Path) -> set[str]:
+    """The marks inside a copy: of the copies that were made before it."""
+    try:
+        with closing(sqlite3.connect(f"{copy.resolve().as_uri()}?mode=ro", uri=True)) as opened:
+            return marks_of(opened)
+    except (sqlite3.Error, MigrationError):
+        return set()
 
 
 def _place(path: Path) -> str:
@@ -80,13 +89,13 @@ def mark_in(copy: str) -> str:
     return re.search(_COPY, copy, re.ASCII)["mark"]
 
 
-def copies_of(path: Path, folder: Path, mark: str | None, any_mark: bool = False) -> tuple[list[str], list[str]]:
+def copies_of(path: Path, folder: Path, marks: set[str], any_mark: bool = False) -> tuple[list[str], list[str]]:
     """The copies of this very database, oldest first; and those of another database of the same name, which are never
     this one's. With ``any_mark`` every copy taken at this place is its own: for a database that is gone."""
     own, others = [], []
     for name in (f.name for f in folder.iterdir()) if folder.is_dir() else ():
         if found := re.fullmatch(re.escape(path.name) + _COPY, name, re.ASCII):
-            mine = found["place"] == _place(path) and (any_mark or found["mark"] == mark)
+            mine = found["place"] == _place(path) and (any_mark or found["mark"] in marks)
             (own if mine else others).append((found["at"], name))
         elif re.fullmatch(re.escape(path.name) + _UNMARKED_COPY, name, re.ASCII):
             others.append(("", name))

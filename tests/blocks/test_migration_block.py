@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import re
 import shutil
 import sqlite3
 import threading
@@ -230,9 +231,13 @@ def test_the_line_ends_of_another_system_are_no_change(made, tmp_path):
     ({"1_a.py": "async def up(connection):\n    return 1\n"}, r"no plain function up"), ({"1_a.py": "def up():\n    return 1\n"}, r"no plain function up"),
 ])
 def test_a_folder_that_cannot_be_applied_is_refused_before_anything_is_touched(block, made, tmp_path, steps, words):
-    for ask in (lambda m: m.migrate(), lambda m: m.status()):
-        with pytest.raises(block.Refused, match=words):
-            ask(made(steps))
+    with pytest.raises(block.Refused, match=words):
+        made(steps).migrate()
+    try:
+        told = "; ".join(made(steps).status()["problems"])
+    except block.Refused as why:
+        told = str(why)
+    assert re.search(words, told)
     assert not (tmp_path / "app.db").exists()
 
 
@@ -285,7 +290,7 @@ def test_a_copy_is_put_back_and_that_too_can_be_undone(made, tmp_path):
     back = m.go_back(copy)
     assert (back["rows_before"]["orders"], back["rows_after"]["orders"]) == (1, 3) and m.status()["current"] == 1
     m.go_back(back["kept"])
-    assert _whole(tmp_path / "app.db") == late and m.status()["current"] == 2
+    assert [line for line in _whole(tmp_path / "app.db") if "migration_mark" not in line] == [line for line in late if "migration_mark" not in line] and m.status()["current"] == 2
     m.go_back(copy)
     m.migrate()
     assert [t for (t,) in _ask(tmp_path / "app.db", "SELECT total FROM orders ORDER BY id")] == [750, 1998, 500]
@@ -335,7 +340,7 @@ def test_run_by_name_from_arguments_and_from_the_environment(block, made, bare, 
     made(SHOP)
     where = {"database": f"sqlite:///{tmp_path / 'app.db'}", "steps": str(tmp_path / "steps")}
     assert block.run(action="migrate", dry_run=True, **where)["migrations_run"] == 0
-    assert block.run(input={"action": "migrate", "to_version": 1, **where})["migrations_run"] == 1
+    assert block.run(input={"action": "migrate", "to_version": 1}, **where)["migrations_run"] == 1
     bare.setenv("MIGRATION_DATABASE", str(tmp_path / "app.db"))
     bare.setenv("MIGRATION_STEPS", str(tmp_path / "steps"))
     bare.setenv("MIGRATION_COPIES", str(tmp_path / "elsewhere"))
@@ -409,7 +414,7 @@ def test_a_file_cut_short_is_refused_in_plain_words_and_left_as_it_is(block, mad
     cut = cut[:len(cut) // part]
     (tmp_path / "app.db").write_bytes(cut)
     for action, more in (("migrate", {}), ("force_version", {"to_version": 2})):
-        out = block.run(action=action, input={"database": str(tmp_path / "app.db"), "steps": str(tmp_path / "steps"), **more})
+        out = block.run(action=action, input=more, database=str(tmp_path / "app.db"), steps=str(tmp_path / "steps"))
         assert out["status"] == "error" and "malformed" in out["error"]
     assert (tmp_path / "app.db").read_bytes() == cut
 
@@ -587,7 +592,7 @@ def test_a_table_of_the_marks_name_that_is_anothers_is_left_alone(block, made, t
 def test_a_folder_or_a_kind_that_is_none_is_refused(block, made, tmp_path, monkeypatch, action, given):
     made(SHOP)
     monkeypatch.chdir(tmp_path)
-    out = block.run(action=action, input={"database": "app.db", "steps": "steps", **given})
+    out = block.run(action=action, **{"database": "app.db", "steps": "steps", **given})
     assert out["status"] == "refused" and out["error"]
 
 
@@ -599,7 +604,118 @@ def test_a_file_damaged_behind_a_good_beginning_gets_a_plain_answer(block, made,
     (tmp_path / "app.db").write_bytes(data)
     where = {"database": str(tmp_path / "app.db"), "steps": str(tmp_path / "steps")}
     for action, more in (("status", {}), ("migrate", {}), ("migrate", {"dry_run": True}), ("force_version", {"to_version": 2}), ("rollback", {"copy": "x"}), ("verify", {})):
-        out = block.run(action=action, input={**where, **more})
+        out = block.run(action=action, input=more, **where)
         assert out["status"] in ("ok", "error", "refused") and (out["status"] == "ok" or out["error"])
         assert action != "migrate" or out["status"] == "error", (more, out)
     assert (tmp_path / "app.db").read_bytes() == bytes(data)
+
+
+# ---------- what a third try broke ----------
+@pytest.mark.parametrize("given", [{"steps": "HERE"}, {"database": "HERE"}, {"steps": "HERE", "database": "HERE"}, {"copies": "HERE"}, {"table": "other"}])
+@pytest.mark.parametrize("beside", [{}, {"action": "migrate"}])
+def test_a_request_names_neither_the_steps_nor_the_database(block, made, bare, tmp_path, given, beside):
+    """With nothing set, run() took the folder of steps from the input and ran the Python files in it."""
+    made({"0001_x.py": f"def up(connection):\n    open({str(tmp_path / 'ran')!r}, 'w').close()\n"})
+    places = {"steps": str(tmp_path / "steps"), "database": str(tmp_path / "app.db"), "copies": str(tmp_path), "table": "other"}
+    out = block.run(input={"action": "migrate", **{k: places[k] for k in given}}, **beside)
+    assert out["status"] == "refused" and all(name in out["error"] for name in given) and "beside the input" in out["error"]
+    assert not (tmp_path / "ran").exists() and not (tmp_path / "app.db").exists()
+    where = {"database": places["database"], "steps": places["steps"]}
+    assert block.run(input={"action": "migrate", **{k: v for k, v in where.items() if k in given}}, **where)["status"] == "ok"  # alike in both
+
+
+@pytest.mark.parametrize("name,text", [("0002_b.SQL", "CREATE TABLE b (x);"), ("0002_b.Sql", "CREATE TABLE b (x);"), ("0002_b.PY", "def up(connection):\n    connection.execute('CREATE TABLE b (x)')\n")])
+def test_an_ending_in_capitals_is_a_step_too(made, tmp_path, name, text):
+    m = made({"0001_a.sql": "CREATE TABLE a (x);", name: text})
+    assert [w["number"] for w in m.status()["waiting"]] == [1, 2]
+    m.migrate()
+    assert _ask(tmp_path / "app.db", "SELECT count(*) FROM b") == [(0,)] and made({}).status()["problems"] == []
+
+
+@pytest.mark.parametrize("name", ["0002_b.sql.bak", "0002_b.txt", "2"])
+def test_a_file_that_looks_like_a_step_and_is_none_is_named(block, made, tmp_path, name):
+    m = made({"0001_a.sql": "CREATE TABLE a (x);", name: "CREATE TABLE b (x);", "notes.txt": "x"})
+    m.migrate()
+    assert m.status()["passed_over"] == [name] and block.act(lambda: m, "verify", {})["passed_over"] == [name]
+
+
+@pytest.mark.parametrize("pragma", ["PRAGMA journal_mode=WAL", "PRAGMA journal_mode = delete", "PRAGMA auto_vacuum=1", "PRAGMA synchronous=OFF", "PRAGMA foreign_keys=ON", "PRAGMA page_size=8192",
+                                    "PRAGMA jurnal_mode=WAL"])
+@pytest.mark.parametrize("kind", ["sql", "py", "py that hides it"])
+def test_a_pragma_that_changes_nothing_in_a_step_is_refused(block, made, tmp_path, pragma, kind):
+    """It was recorded as applied, and the database was as before."""
+    made(SHOP).migrate()
+    before = _whole(tmp_path / "app.db")
+    if kind == "sql":
+        step = {"0003_x.sql": pragma + ";"}
+    else:
+        line = f"connection.execute({pragma!r})"
+        step = {"0003_x.py": "def up(connection):\n" + (f"    {line}\n" if kind == "py" else f"    try:\n        {line}\n    except Exception:\n        pass\n")}
+    with pytest.raises(block.StepFailed, match="changes nothing in a step"):
+        made(step).migrate()
+    assert _whole(tmp_path / "app.db") == before and made({}).status()["current"] == 2
+
+
+@pytest.mark.parametrize("text,ask,found", [
+    ("PRAGMA user_version = 7;", "PRAGMA user_version", 7), ("PRAGMA application_id = 41;", "PRAGMA application_id", 41),
+    ("PRAGMA foreign_keys=OFF; CREATE TABLE c (x); PRAGMA foreign_key_check; PRAGMA foreign_keys=ON;", "SELECT count(*) FROM c", 0), ("PRAGMA defer_foreign_keys=ON; CREATE TABLE c (x);", "SELECT count(*) FROM c", 0)])
+def test_a_pragma_that_does_something_in_a_step_is_applied(made, tmp_path, text, ask, found):
+    made(SHOP | {"0003_x.sql": text}).migrate()
+    assert _ask(tmp_path / "app.db", ask) == [(found,)]
+
+
+@pytest.mark.parametrize("template", ["with its steps applied", "empty", "that had steps applied and copies made"])
+def test_a_new_database_from_the_same_template_is_not_offered_the_former_ones_copy(block, made, tmp_path, template):
+    """A former customer's rows were offered to the next one at the same path, and rollback put them back."""
+    model, path = tmp_path / "template.db", tmp_path / "app.db"
+    made({"0001_rows.sql": "CREATE TABLE rows (whose TEXT);"}).migrate()
+    if template.startswith("that had"):
+        made({"0002_a.sql": "CREATE TABLE a (x);"}).migrate()
+    shutil.copy(path, model) if template != "empty" else model.write_bytes(b"")
+    _change(path, "CREATE TABLE IF NOT EXISTS rows (whose TEXT); INSERT INTO rows VALUES ('the former')")
+    made({"0003_b.sql": "CREATE TABLE b (x);"}).migrate()
+    former = made({}).copies()[-1]
+    assert _ask(tmp_path / "backups" / former, "SELECT whose FROM rows") == [("the former",)]
+    path.unlink()
+    shutil.copy(model, path)
+    m = made({})
+    assert former not in m.copies() and former in m.other_copies()
+    with pytest.raises(block.Refused, match="not known to be of this database"):
+        m.go_back(former)
+    m.migrate()
+    assert former not in m.copies()
+
+
+def test_of_a_database_that_is_gone_any_copy_can_still_be_put_back_after_another(made, tmp_path):
+    made(SHOP).migrate(to=1)
+    m = made(SHOP | {"0003_x.sql": "CREATE TABLE x (y);", "0004_x.sql": "CREATE TABLE z (y);"})
+    copies = [m.migrate(to=n)["copy"] for n in (2, 3, 4)]
+    (tmp_path / "app.db").unlink()
+    m.go_back(copies[0])
+    assert m.copies() == copies and m.go_back(copies[2])["copy"] == copies[2] and m.status()["current"] == 3
+
+
+@pytest.mark.parametrize("kind", ["sql", "py"])
+def test_a_step_that_was_only_started_stops_only_what_waits_with_it(block, made, tmp_path, kind):
+    """status, list_pending, verify and force_version were all refused until the file was written or taken away."""
+    m = made(SHOP)
+    copy = [m.migrate(to=1), m.migrate(to=2)][1]["copy"]
+    assert block.act(lambda: m, "create_migration", {"name": "later", "kind": "sql"})["status"] == "ok"
+    if kind == "py":
+        (tmp_path / "steps" / "0003_later.sql").rename(tmp_path / "steps" / "0003_later.py")
+    ask = lambda action, **more: block.act(lambda: m, action, more)
+    assert ask("status")["current"] == 2 and "0003_later" in str(ask("status")["problems"]) and ask("list_pending")["count"] == 1
+    assert ask("verify")["valid"] is False and ask("migrate")["status"] == "refused" and "0003_later" in ask("migrate")["error"]
+    assert ask("migrate", to_version=2)["status"] == "ok" and ask("rollback", copy=copy)["status"] == "ok" and ask("migrate", to_version=2)["applied"][0]["number"] == 2
+
+
+@pytest.mark.parametrize("page", [2, 3])
+def test_verify_reads_every_page_of_the_file(block, made, tmp_path, page):
+    m = made({"0001_rows.sql": "CREATE TABLE rows (a);" + "".join(f"INSERT INTO rows VALUES ('{n:0200}');" for n in range(400))})
+    m.migrate()
+    assert block.act(lambda: m, "verify", {})["valid"] is True
+    data = bytearray((tmp_path / "app.db").read_bytes())
+    data[4096 * page:4096 * page + 2000] = b"\x09" * 2000
+    (tmp_path / "app.db").write_bytes(data)
+    out = block.act(lambda: made({}), "verify", {})
+    assert out["status"] == "error" or (out["valid"] is False and out["problems"]), out

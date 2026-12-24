@@ -27,6 +27,7 @@ if _HERE not in sys.path:
 
 from kmigration import (
     ACTIONS,
+    WHERE,
     MigrationError,
     Migrations,
     NotSetUp,
@@ -37,17 +38,17 @@ from kmigration import (
 )
 
 __all__ = ["ACTIONS", "MigrationError", "Migrations", "NotSetUp", "Refused", "StepFailed", "act", "run"]
-_WHERE = ("database", "steps", "copies", "table")
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
     """One action: ``run(action="migrate", database="data/app.db", steps="steps")``, or on what the environment names. What a request sent goes in
-    ``input``; what stands beside it is the product's word, and where the two differ the call is refused."""
+    ``input``; what stands beside it is the product's word, and where the two differ the call is refused. Which database and
+    which folder of steps, copies and table can only stand beside it: the steps are code, and it runs here."""
     try:
         action, given = gather(kwargs.pop("input", None), kwargs)
     except Refused as error:
         return {"status": error.status, "error": str(error)}
-    where = {k: given.pop(k) for k in _WHERE if k in given}
+    where = {k: given.pop(k) for k in WHERE if k in given}
 
     def opens() -> Migrations:
         if not where:

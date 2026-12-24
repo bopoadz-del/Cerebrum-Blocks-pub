@@ -24,9 +24,14 @@ def _list_pending(m: Migrations) -> dict[str, Any]:
 
 
 def _verify(m: Migrations) -> dict[str, Any]:
-    now = m.status()
-    return {"valid": not now["problems"], "problems": now["problems"], "checked": len(now["applied"]) + len(now["waiting"])}
+    now, damage = m.status(), m.damage()
+    problems = [*now["problems"], *([damage] if damage else [])]
+    return {"valid": not problems, "problems": problems, "checked": len(now["applied"]) + len(now["waiting"]),
+            **({"passed_over": now["passed_over"]} if now["passed_over"] else {})}
 
+
+#: Where the files are. A folder of steps is code that runs here, so a request can name none of these.
+WHERE = ("database", "steps", "copies", "table")
 
 ACTIONS: dict[str, Callable[..., dict[str, Any]]] = {
     "migrate": _migrate,
@@ -44,6 +49,8 @@ def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
     says. Where the two differ the call is refused."""
     if inside is not None and not isinstance(inside, dict):
         raise Refused("the input has to be an object with an action")
+    if alone := [name for name in WHERE if (inside or {}).get(name) is not None and (beside or {}).get(name) is None]:
+        raise Refused(f"{' and '.join(alone)} cannot stand in the input: which database, and whose code runs on it, is the product's to say, beside the input")
     try:
         given = one_call(inside, beside)
     except NotOneCall as exc:

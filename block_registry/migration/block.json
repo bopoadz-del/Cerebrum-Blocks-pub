@@ -16,7 +16,7 @@
       "status": "refused"
     },
     {
-      "check": "a folder without a step, or a step without a statement, is refused",
+      "check": "a folder without a step is refused, and with a step without a statement nothing is applied",
       "id": "no_steps",
       "status": "refused"
     },
@@ -27,7 +27,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Changes the tables of a product's SQLite file from one version to the next, whole: numbered steps in one folder, SQL statements or a Python function, each applied once. Before every change of a database that holds something, a copy is made and checked; then all steps that wait are applied, or none. When one fails, the reason names the step and says whether the database is as it was: also when a step saved something by itself, since the copy is then put back. What was applied is recorded in the database itself, with a checksum, so a step that was changed later is found. It tells what is applied and what waits, tries steps out on a copy that is thrown away, and puts a copy back. Each database holds a mark of its own in a small table, migration_mark, so two of one name that share a folder for copies never take each other's. What a step did outside the database it cannot take back. For any product that keeps its records in SQLite and will change. Not for PostgreSQL. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Changes the tables of a product's SQLite file from one version to the next, whole: numbered steps in one folder, SQL statements or a Python function, each applied once. Before every change of a database that holds something, a copy is made and checked; then all steps that wait are applied, or none. When one fails, the reason names the step and says whether the database is as it was: also when a step saved something by itself, since the copy is then put back. What was applied is recorded in the database itself, with a checksum, so a step that was changed later is found. It tells what is applied and what waits, tries steps out on a copy that is thrown away, and puts a copy back. Each database holds the marks of the copies made of it in a small table, migration_mark, so it is offered no copy of another: not of one of the same name, nor of one that stood in its place before and was laid down from the same template. A PRAGMA that changes nothing inside a transaction, such as journal_mode, is refused in a step: the product sets it where it opens the database. A step that was started and is not written yet is named, and only what waits with it is held up. What a step did outside the database it cannot take back. For any product that keeps its records in SQLite and will change. Not for PostgreSQL. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "c07043d8759eb1ade68e3b720eea7d5bfcca6f1a4b78e79a03b319ec0fcfec0a",
     "block.json": "20cab6733a104a54d28dc6c795fc6c2314b4c708e78c88af8c5ac3fd37cdbfe2",
@@ -62,25 +62,25 @@
       "type": "string"
     },
     {
-      "description": "The SQLite file, when the block is called as a function; the operator's setting in a running service",
+      "description": "The SQLite file, when the block is called as a function; the operator's setting in a running service. Only beside the input: a request cannot name it",
       "name": "database",
       "required": false,
       "type": "string"
     },
     {
-      "description": "The folder of numbered steps, in the same way",
+      "description": "The folder of numbered steps, in the same way and only beside the input: the steps are code that runs here",
       "name": "steps",
       "required": false,
       "type": "string"
     },
     {
-      "description": "Where copies go; without it, a folder named backups beside the database",
+      "description": "Where copies go; without it, a folder named backups beside the database. Only beside the input",
       "name": "copies",
       "required": false,
       "type": "string"
     },
     {
-      "description": "The table that holds the record; schema_migrations when not given",
+      "description": "The table that holds the record; schema_migrations when not given. Only beside the input",
       "name": "table",
       "required": false,
       "type": "string"
@@ -161,8 +161,14 @@
       "type": "number"
     },
     {
-      "description": "Where the folder and the record do not agree; no step is applied while there is one",
+      "description": "Where the folder and the record do not agree, and steps that wait and cannot run as they stand; for verify also damage in the file, after every page was read",
       "name": "problems",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "For status and verify: files that begin with a number as a step does and are none by their ending, such as 0003_x.sql.bak",
+      "name": "passed_over",
       "required": false,
       "type": "list"
     },
@@ -203,7 +209,7 @@
       "type": "string"
     },
     {
-      "description": "For status: copies of a database of the same name that are not known to be of this one: it stood elsewhere, was made anew, or its first step failed. They are never put back",
+      "description": "For status: copies of a database of the same name that are not known to be of this one: it stood elsewhere, was made anew, or no change followed the copy. They are never put back",
       "name": "other_copies",
       "required": false,
       "type": "list"
