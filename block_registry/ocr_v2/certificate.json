@@ -1,0 +1,48 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "4a6c0de60cee511b1449fb60f146a3f883db31dfe08e5443670fc66739e8aa29",
+  "files": [
+    "app/blocks/ocr_v2.py",
+    "app/core/file_crypto.py",
+    "app/core/kept.py",
+    "app/core/metric_utils.py",
+    "app/core/one_call.py",
+    "app/core/redline.py",
+    "app/core/schema_registry.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "app/core/url_guard.py",
+    "block_registry/ocr_v2/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:17Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "ocr_v2",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "It needs the packages EasyOCR and torch. Without them it says 'EasyOCR not installed'.",
+    "Spaces or a folder in place of a file are refused, but with a system message about permission."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "Handwriting",
+      "Arabic text",
+      "Photos taken at an angle"
+    ],
+    "passed": 27,
+    "ran": 27
+  },
+  "verdict": "pass_with_limits"
+}

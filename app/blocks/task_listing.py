@@ -17,6 +17,7 @@ import json
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -40,11 +41,11 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 
 def valid_lat(lat: float) -> bool:
-    return isinstance(lat, (int, float)) and -90.0 <= lat <= 90.0
+    return isinstance(lat, (int, float)) and not isinstance(lat, bool) and -90.0 <= lat <= 90.0
 
 
 def valid_lng(lng: float) -> bool:
-    return isinstance(lng, (int, float)) and -180.0 <= lng <= 180.0
+    return isinstance(lng, (int, float)) and not isinstance(lng, bool) and -180.0 <= lng <= 180.0
 
 
 def _figure(value: Any) -> bool:
@@ -74,6 +75,7 @@ class TaskListingBlock(UniversalBlock):
     requires: List[str] = []
     author = "Cerebrum Team"
     default_config: Dict[str, Any] = {}
+    OPERATIONS = ("create", "validate", "distance_match", "filter_search", "suggest_price_band")
     ui_schema = {
         "input": {"type": "json"},
         "output": {"type": "json"},
@@ -86,6 +88,7 @@ class TaskListingBlock(UniversalBlock):
         self.listings: Dict[str, Dict[str, Any]] = {}
 
     # ------------------------------------------------------------------ api
+    @only_what_is_said
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
         data = input_data if isinstance(input_data, dict) else {}

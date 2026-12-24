@@ -1,0 +1,39 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "bc58b07bb81e1c06666e055c81d362d128a04d66ee651ea616e661472e9ca18e",
+  "files": [
+    "app/blocks/estate_maintenance.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/estate_maintenance/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:13Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "estate_maintenance",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Dates are taken only as year-month-day; 01/10/2026 is refused",
+    "A bare text is taken as the title of a new order, as the code says"
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [],
+    "passed": 28,
+    "ran": 28
+  },
+  "verdict": "pass_with_limits"
+}

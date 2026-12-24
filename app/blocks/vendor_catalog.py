@@ -13,24 +13,24 @@ there already is not given to something else; category values are a closed set s
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
+from app.core.money_steps import exact
+from app.core.product_says import number
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
-
-CENT = Decimal("0.01")
 
 CATEGORIES = ("food", "grocery", "pharmacy", "retail", "other")
 
 
-def money(value: Any) -> Decimal:
-    if isinstance(value, Decimal):
-        return value.quantize(CENT, rounding=ROUND_HALF_UP)
-    try:
-        return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
-    except (InvalidOperation, ValueError):
-        raise ValueError(f"invalid money value: {value!r}")
+def money(value: Any, currency: Optional[str]) -> Decimal:
+    """A price as it was said, in its currency's own decimals; a finer one is refused, not rounded. Where no currency is
+    said, it keeps the decimals it came with."""
+    price = number(value, "price")
+    if currency:
+        return exact(price, currency, "price")
+    return price if price.as_tuple().exponent < -2 else price.quantize(Decimal("0.01"))
 
 
 class VendorCatalogBlock(UniversalBlock):
@@ -137,6 +137,8 @@ class VendorCatalogBlock(UniversalBlock):
         missing = self._require(data, ["vendor_id", "name"])
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
+        if not isinstance(data["name"], str):
+            return {"status": "error", "error": "name: a text"}
         categories = data.get("categories") or []
         if not isinstance(categories, list) or not categories:
             return {"status": "error", "error": "categories: non-empty list required"}
@@ -183,10 +185,10 @@ class VendorCatalogBlock(UniversalBlock):
             return {"status": "error", "error": "vendor_not_found"}
         if not vendor["active"]:
             return {"status": "error", "error": "vendor_inactive"}
-        try:
-            price = money(data["price"])
-        except ValueError as exc:
-            return {"status": "error", "error": str(exc), "error_kind": error_kind(exc)}
+        if not isinstance(data["name"], str):
+            return {"status": "error", "error": "name: a text"}
+        currency = self._currency(data)
+        price = money(data["price"], currency)
         if price <= 0:
             return {"status": "error", "error": "price: must be positive"}
         category = data.get("category") or "other"
@@ -198,7 +200,7 @@ class VendorCatalogBlock(UniversalBlock):
             "vendor_id": data["vendor_id"],
             "name": data["name"],
             "price": price,
-            "currency": self._currency(data),
+            "currency": currency,
             "category": category,
             "available": self._flag(data, "available"),
         }
@@ -240,10 +242,7 @@ class VendorCatalogBlock(UniversalBlock):
             return {"status": "error", "error": f"category: closed set {list(CATEGORIES)}"}
         price_max = data.get("price_max")
         if price_max is not None:
-            try:
-                price_max = money(price_max)
-            except ValueError as exc:
-                return {"status": "error", "error": str(exc), "error_kind": error_kind(exc)}
+            price_max = number(price_max, "price_max")
         currency = self._currency(data)
         results: List[Dict[str, Any]] = []
         other_currency: List[str] = []
@@ -253,7 +252,7 @@ class VendorCatalogBlock(UniversalBlock):
                 continue
             if category and item["category"] != category:
                 continue
-            if keyword and keyword not in item["name"].lower():
+            if keyword and keyword not in str(item["name"]).lower():
                 continue
             if currency is not None or price_max is not None:
                 if item["currency"] != currency:

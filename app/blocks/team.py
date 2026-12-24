@@ -416,6 +416,8 @@ class TeamBlock(UniversalBlock):
         
         if not team:
             return {"error": "Team not found"}
+        if refusal := self._not_a_member(team_id, data.get("user_id")):
+            return refusal
             
         # Add member count
         team_data = team.copy()
@@ -426,6 +428,8 @@ class TeamBlock(UniversalBlock):
     async def _list_teams(self, data: Dict) -> Dict:
         """List teams for a user"""
         user_id = data.get("user_id")
+        if not user_id:
+            return {"error": "user_id required"}
         teams = await self._get_user_teams(user_id)
         
         return {
@@ -440,6 +444,8 @@ class TeamBlock(UniversalBlock):
         team = self.teams.get(team_id)
         if not team:
             return {"error": "Team not found"}
+        if refusal := self._not_a_member(team_id, data.get("user_id")):
+            return refusal
         members = [dict(m) for m in self.memberships.get(team_id, [])]
         
         # Enrich with team name
@@ -540,6 +546,8 @@ class TeamBlock(UniversalBlock):
         # Owner cannot leave, must transfer ownership first
         if team["owner_id"] == user_id:
             return {"error": "Owner cannot leave team. Transfer ownership first."}
+        if refusal := self._not_a_member(team_id, user_id):
+            return refusal
             
         # Remove membership
         self.memberships[team_id] = [
@@ -553,6 +561,14 @@ class TeamBlock(UniversalBlock):
         return {"left": True, "team_id": team_id}
         
     # Helper methods
+    def _not_a_member(self, team_id: str, user_id: Any) -> Optional[Dict]:
+        """A team is its members' to read and to leave: the refusal for anybody else, or None."""
+        if not user_id:
+            return {"error": "user_id required"}
+        if self.teams[team_id].get("owner_id") == user_id or self._get_membership(team_id, user_id):
+            return None
+        return {"error": "Team access denied"}
+
     async def _has_permission(self, team_id: str, user_id: str, permission: str) -> bool:
         """Check if user has permission"""
         membership = self._get_membership(team_id, user_id)

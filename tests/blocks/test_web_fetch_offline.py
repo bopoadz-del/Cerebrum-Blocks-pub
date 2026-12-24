@@ -139,15 +139,15 @@ async def test_fetch_extracts_title_description_text_and_absolute_links(monkeypa
     assert "enable javascript" not in out["text"]
     assert out["word_count"] == len(out["text"].split())
     urls = [link["url"] for link in out["links"]]
-    # _clean_text() decomposes <nav> before _extract_links() walks the soup, so
-    # on the fetch path the nav href is gone and the duplicate /docs/guide is
-    # collapsed. (extract_links skips _clean_text and therefore keeps 3 - see
-    # test_extract_links_operation_returns_links_without_the_body_text.)
+    # The links are those of the whole page, the menu's too, as extract_links
+    # gives them; the text is without the menu, and the answer says so.
+    assert out["not_in_text"] == ["footer", "nav"]
     assert urls == [
+        "https://example.com/nav-should-be-dropped",
         "https://example.com/docs/guide",
         "https://cdn.example.org/asset.js",
     ], "relative hrefs are resolved against the final URL and de-duplicated"
-    assert out["links"][0]["text"] == "Guide"
+    assert out["links"][1]["text"] == "Guide"
     assert transport.calls == ["https://example.com/"]
 
 

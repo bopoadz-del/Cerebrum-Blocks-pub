@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "e7f2f9e4eeb4abfad10888efd45203b392a602acfab6aed6b711d37be59a8172",
+  "files": [
+    "app/blocks/local_drive.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/local_drive/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:20Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "local_drive",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "On Windows a file that another program holds open is not replaced: after about two seconds the write is refused and the old text stays.",
+    "Texts only: a file that is no text is refused."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "a full disk",
+      "a network drive"
+    ],
+    "passed": 27,
+    "ran": 27
+  },
+  "verdict": "pass_with_limits"
+}

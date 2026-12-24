@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -171,3 +172,25 @@ def test_one_call_with_nothing_in_it_is_refused(block, given):
 def test_one_call_answers_for_a_person(block, tmp_path):
     out = block.run(folder=str(tmp_path / "one"), company="Harbour Works", user="7", question="What is the revenue?")
     assert out["status"] == "unavailable"
+
+
+def test_people_told_of_by_several_calls_at_once_are_all_kept(block, tmp_path):
+    several = [block.Assistant(tmp_path / "one", "Harbour Works") for _ in range(4)]
+    with ThreadPoolExecutor(4) as pool:
+        told = list(pool.map(lambda n: several[n % 4].person(f"u{n}", groups=["yard"]), range(8)))
+        same = list(pool.map(lambda a: a.person("same", groups=["yard"]), several))
+    assert all(out["status"] == "ok" for out in told + same)
+    there = block.Assistant(tmp_path / "one", "Harbour Works").harness.settings.users
+    assert {*(f"u{n}" for n in range(8)), "same"} <= set(there)
+
+
+@pytest.mark.parametrize("groups", [5, "finance", ["finance", None]])
+def test_groups_that_are_no_list_of_names_are_refused(block, tmp_path, groups):
+    made = _assistant(block, tmp_path)
+    assert "groups" in made.person("9", groups=groups)["reason"]
+
+
+def test_a_folder_of_something_else_is_refused(block, tmp_path):
+    (tmp_path / "notes.txt").write_text("x")
+    out = block.run(folder=str(tmp_path), company="Harbour Works", user="7", question="What is the revenue?")
+    assert out["status"] == "refused" and "not an empty folder" in out["reason"]

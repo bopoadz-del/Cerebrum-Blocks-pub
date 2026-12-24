@@ -20,8 +20,9 @@
   "description": "Deterministic escrow lifecycle for marketplace payments: hold, fee quote, release, partial release, refund, and dispute freeze, with exact Decimal fee math frozen at hold time. The fee rate and the currency are the product's, never assumed. Keeps the escrows from call to call. It moves no money: capture and settlement are billing's and payment_split's.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "6f1e74cc8b15dd105ec15e21c315e5b0446542333acf974028cdb027a800f32f",
-    "block.py": "71d9eccfda8a9c6b7e29cb4230a99650d93fd8ac4edb23027e07af013a9cd1d5"
+    "block.json": "3f21e8d4d5d4a4a0e1966cad5fcf4a80a543da9983954db8bd77f047c12e97b8",
+    "block.py": "71d9eccfda8a9c6b7e29cb4230a99650d93fd8ac4edb23027e07af013a9cd1d5",
+    "certificate.json": "b6a24e04bd618870a4d462563cdbe75883996fe9ce127aadb7467ca4d3252fe7"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -38,7 +39,7 @@
     },
     {
       "default": "status",
-      "description": "Escrow operation",
+      "description": "What the block does; one of: hold, fee_quote, release, partial_release, refund, freeze, unfreeze, status",
       "name": "operation",
       "options": [
         "hold",
@@ -85,11 +86,15 @@
     {
       "description": "Escrow operation result (hold record, fee quote, disbursement, refund, freeze, status snapshot)",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "billing",
+      "payment_split"
+    ],
     "filesystem": true,
     "imports": [
       "decimal",
@@ -112,7 +117,7 @@
     "billing",
     "payment_split"
   ],
-  "signature": "7mkmsjvdtoAkgz8uUDMdMyUFG+rn6M0cTgl/ByDaKYG6tshTs8bgeNAC1gACjVh9PZs1ENFseDtxxCCG8Hr5AQ==",
+  "signature": "r41Rjxl+vZo8vbDIgA5ub3Dv/7HFIlbUBiWFI+390PVrBk2fi79fPV7ZwEVOYFPLhWT5L6svqOOjaoQarVfgAw==",
   "tags": [
     "domain",
     "marketplace",

@@ -1,9 +1,12 @@
 """Payment Split Block - Revenue sharing for Block Store
 
-Handles payouts to block creators, platform fees, referrals,
-and financial reporting for marketplace transactions.
+Works out what the platform, the creator and a referrer get of a sale, and keeps
+the creators, sales, balances and payouts asked for from call to call. It moves
+no money: a payout is written down as pending for the product to pay.
 """
 
+from app.core.product_says import number
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timedelta
@@ -23,10 +26,15 @@ class PayoutStatus(Enum):
 class PaymentSplitBlock(UniversalBlock):
     """
     Revenue sharing for Block Store.
-    Handles payouts to block creators, platform fees, referrals.
+    Splits sales between platform, creator and referrer, and keeps the ledger.
     """
     name = "payment_split"
     version = "1.0.0"
+    description = (
+        "Splits a sale in whole cents between the platform, the block's creator and a referrer, and keeps creators, sales, "
+        "earnings, balances and payouts asked for from call to call. The fee, the bonus, the hold period and the minimum payout "
+        "are the product's, beside the input or in the config. It moves no money: a payout stays pending until the product pays it."
+    )
     requires = ["billing", "team", "database"]
     layer = 5
     tags = ["store", "payments", "marketplace", "revenue"]
@@ -34,11 +42,12 @@ class PaymentSplitBlock(UniversalBlock):
     default_config = {
         "platform_fee_percent": 20,  # Platform takes 20%
         "referral_bonus_percent": 5,
-        "payout_schedule": "monthly",  # daily, weekly, monthly
         "minimum_payout_cents": 5000,  # $50 minimum
         "hold_period_days": 14,  # Hold earnings for refunds
-        "stripe_connect_enabled": True
     }
+    #: The product's terms, beside the input or in the config. A request that says another is refused.
+    call_config_keys = ("platform_fee_percent", "referral_bonus_percent", "minimum_payout_cents", "hold_period_days")
+    keeps = ("creators", "transactions", "payouts", "balances", "earnings")
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': 'JSON payload for the selected action', 'multiline': True},
@@ -55,23 +64,35 @@ class PaymentSplitBlock(UniversalBlock):
         self.balances: Dict[str, int] = {}  # creator_id -> balance in cents
         self.earnings: Dict[str, Dict] = {}  # creator_id -> earnings by period
         
-    async def _legacy_initialize(self) -> bool:
-        """Initialize payment split system"""
-        print("💰 Payment Split Block initializing...")
-        print(f"   Platform fee: {self.config['platform_fee_percent']}%")
-        print(f"   Payout schedule: {self.config['payout_schedule']}")
-        print(f"   Minimum payout: ${self.config['minimum_payout_cents'] / 100:.2f}")
-        
-        # TODO: Connect to Stripe Connect
-        # TODO: Setup payout schedules (cron jobs)
-        # TODO: Load creator balances from database
-        
-        self.initialized = True
-        return True
-        
+    def _terms(self, data: Dict) -> Dict[str, Any]:
+        """The product's terms for this call: from the config, or beside the input."""
+        terms = {}
+        for name in self.call_config_keys:
+            value = number(self.config[name], name)
+            if data.get(name) is not None and number(data[name], name) != value:
+                raise ValueError(f"{name} is the product's to set and is {value}; it is not the request's to change")
+            if value < 0:
+                raise ValueError(f"{name} must not be negative")
+            terms[name] = value
+        if terms["platform_fee_percent"] + terms["referral_bonus_percent"] > 100:
+            raise ValueError("platform_fee_percent and referral_bonus_percent are together more than 100")
+        return terms
+
+    @staticmethod
+    def _cents(value: Any, name: str = "amount_cents") -> int:
+        cents = number(value, name)
+        if cents != int(cents) or cents <= 0:
+            raise ValueError(f"{name} is a whole number of cents above 0, not {value}")
+        return int(cents)
+
+    @only_what_is_said
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute payment split actions"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        params = params or {}
+        action = params.get("action") or input_data.get("action")
+        # what stands beside the input is said as well; a term of the product is read from the config, where the base puts it
+        beside = {k: v for k, v in params.items() if v is not None and k != "input" and k not in self.call_config_keys}
+        input_data = {**input_data, **beside}
         
         actions = {
             "calculate_split": self._calculate_split,
@@ -89,8 +110,11 @@ class PaymentSplitBlock(UniversalBlock):
         }
         
         if action in actions:
-            return await actions[action](input_data)
-            
+            try:
+                return await actions[action](input_data)
+            except ValueError as said:
+                return {"status": "error", "error": str(said)}
+
         return {"error": f"Unknown action: {action}", "available": list(actions.keys())}
         
     async def _calculate_split(self, data: Dict) -> Dict:
@@ -100,17 +124,19 @@ class PaymentSplitBlock(UniversalBlock):
         referrer_id = data.get("referrer_id")
         block_id = data.get("block_id")
         
-        if not amount_cents or not block_creator_id:
+        if amount_cents is None or not block_creator_id:
             return {"error": "amount_cents and creator_id required"}
-            
+        amount_cents = self._cents(amount_cents)
+        terms = self._terms(data)
+
         # Calculate splits
-        platform_fee = int(amount_cents * self.config["platform_fee_percent"] / 100)
+        platform_fee = int(amount_cents * terms["platform_fee_percent"] / 100)
         creator_amount = amount_cents - platform_fee
         referral_amount = 0
         
         # Apply referral bonus
         if referrer_id and referrer_id != block_creator_id:
-            referral_amount = int(amount_cents * self.config["referral_bonus_percent"] / 100)
+            referral_amount = int(amount_cents * terms["referral_bonus_percent"] / 100)
             creator_amount -= referral_amount
             
         return {
@@ -134,15 +160,12 @@ class PaymentSplitBlock(UniversalBlock):
         buyer_id = data.get("buyer_id")
         referrer_id = data.get("referrer_id")
         
-        if not all([amount_cents, block_id, creator_id]):
+        if amount_cents is None or not all([block_id, creator_id]):
             return {"error": "amount_cents, block_id, creator_id required"}
-            
+
         # Calculate split
-        split = await self._calculate_split({
-            "amount_cents": amount_cents,
-            "creator_id": creator_id,
-            "referrer_id": referrer_id
-        })
+        split = await self._calculate_split(data)
+        amount_cents = split["gross_amount_cents"]
         
         # Create transaction record
         transaction_id = f"txn_{hashlib.sha256(f'{block_id}:{buyer_id}:{datetime.utcnow()}'.encode()).hexdigest()[:16]}"
@@ -161,7 +184,7 @@ class PaymentSplitBlock(UniversalBlock):
             "created_at": datetime.utcnow().isoformat(),
             "status": "completed",
             "hold_until": (datetime.utcnow() + timedelta(
-                days=self.config["hold_period_days"]
+                days=float(self._terms(data)["hold_period_days"])
             )).isoformat(),
             "released": False
         }
@@ -201,8 +224,6 @@ class PaymentSplitBlock(UniversalBlock):
             self.earnings[referrer_id][period_key]["referrals"] += 1
             self.earnings[referrer_id][period_key]["referral_earnings_cents"] += split["referral_bonus_cents"]
         
-        print(f"   ✓ Sale processed: ${amount_cents/100:.2f} - Creator earns ${split['creator_earns']/100:.2f}")
-        
         return {
             "transaction_id": transaction_id,
             "processed": True,
@@ -213,8 +234,9 @@ class PaymentSplitBlock(UniversalBlock):
     async def _process_payout(self, data: Dict) -> Dict:
         """Process a payout to a creator"""
         creator_id = data.get("creator_id")
-        force_amount = data.get("amount_cents")  # Optional: force specific amount
-        
+        force_amount = None if data.get("amount_cents") is None else self._cents(data["amount_cents"])  # a part of the balance
+        minimum = self._terms(data)["minimum_payout_cents"]
+
         if creator_id not in self.creators:
             return {"error": "Creator not registered"}
             
@@ -224,17 +246,15 @@ class PaymentSplitBlock(UniversalBlock):
         if not creator.get("stripe_account_id"):
             return {"error": "Creator has no connected payout account"}
             
-        # Calculate payout amount
-        available_balance = self.balances.get(creator_id, 0)
-        
-        # Release held funds that are past hold period
+        # Release held funds that are past hold period, then see what there is
         released = await self._release_available_funds(creator_id)
-        
+        available_balance = self.balances.get(creator_id, 0)
+
         payout_amount = force_amount or available_balance
         
-        if payout_amount < self.config["minimum_payout_cents"]:
+        if payout_amount < minimum or payout_amount <= 0:
             return {
-                "error": f"Minimum payout is ${self.config['minimum_payout_cents'] / 100:.2f}",
+                "error": f"Minimum payout is ${minimum / 100:.2f}",
                 "available_balance": available_balance,
                 "released_from_hold": released
             }
@@ -253,7 +273,7 @@ class PaymentSplitBlock(UniversalBlock):
             "creator_id": creator_id,
             "amount_cents": payout_amount,
             "amount": f"${payout_amount / 100:.2f}",
-            "status": PayoutStatus.PROCESSING.value,
+            "status": PayoutStatus.PENDING.value,
             "method": "stripe_connect",
             "destination": creator["stripe_account_id"],
             "created_at": datetime.utcnow().isoformat(),
@@ -265,21 +285,14 @@ class PaymentSplitBlock(UniversalBlock):
             self.payouts[creator_id] = []
         self.payouts[creator_id].append(payout)
         
-        # Deduct from balance
+        # Taken off the balance, so that it is not asked for twice
         self.balances[creator_id] -= payout_amount
-        
-        # TODO: Actually process via Stripe Connect
-        # stripe.payouts.create(...)
-        
-        payout["status"] = PayoutStatus.COMPLETED.value
-        payout["completed_at"] = datetime.utcnow().isoformat()
-        
-        print(f"   ✓ Payout processed: ${payout_amount/100:.2f} to {creator_id[:8]}...")
-        
+
         return {
             "payout_id": payout_id,
             "amount": payout["amount"],
             "status": payout["status"],
+            "note": "written down, not paid: this block moves no money, the product pays it to the creator's account",
             "remaining_balance": self.balances.get(creator_id, 0)
         }
         
@@ -292,7 +305,9 @@ class PaymentSplitBlock(UniversalBlock):
         
         if not user_id or not email:
             return {"error": "user_id and email required"}
-            
+        if user_id in self.creators:  # what she has earned stays
+            return {"error": "Creator already registered; update_creator changes what is known of her", "creator_id": user_id}
+
         creator = {
             "id": user_id,
             "email": email,
@@ -307,9 +322,7 @@ class PaymentSplitBlock(UniversalBlock):
         }
         
         self.creators[user_id] = creator
-        self.balances[user_id] = 0
-        
-        print(f"   ✓ Creator registered: {email}")
+        self.balances.setdefault(user_id, 0)
         
         return {
             "registered": True,
@@ -392,7 +405,8 @@ class PaymentSplitBlock(UniversalBlock):
             },
             "payouts": {
                 "count": len(period_payouts),
-                "total": f"${total_payouts / 100:.2f}"
+                "total": f"${total_payouts / 100:.2f}",
+                "status": "asked for; this block pays none itself"
             },
             "balance": {
                 "available": f"${self.balances.get(creator_id, 0) / 100:.2f}",
@@ -445,7 +459,7 @@ class PaymentSplitBlock(UniversalBlock):
             "balance": {
                 "available_cents": self.balances.get(creator_id, 0),
                 "available": f"${self.balances.get(creator_id, 0) / 100:.2f}",
-                "next_payout_eligible": self.balances.get(creator_id, 0) >= self.config["minimum_payout_cents"]
+                "next_payout_eligible": self.balances.get(creator_id, 0) >= max(1, self._terms(data)["minimum_payout_cents"])
             },
             "recent_transactions": recent
         }
@@ -456,18 +470,14 @@ class PaymentSplitBlock(UniversalBlock):
         from_creator = data.get("from_creator_id")
         to_creator = data.get("to_creator_id")
         
-        if to_creator not in self.creators:
-            return {"error": "New owner must be a registered creator"}
-            
-        # TODO: Update block ownership in database
-        # TODO: Transfer pending earnings or wait for hold period?
-        
+        if not block_id or to_creator not in self.creators:
+            return {"error": "New owner must be a registered creator, and the block named by block_id"}
+        # Who owns a block is not written down here: each sale names its creator.
         return {
-            "transferred": True,
+            "error": "nothing was transferred: this block keeps no owner of a block; name the new owner as creator_id in the sales to come",
             "block_id": block_id,
             "from": from_creator,
             "to": to_creator,
-            "note": "Future earnings will go to new owner"
         }
         
     async def _get_transaction(self, data: Dict) -> Dict:

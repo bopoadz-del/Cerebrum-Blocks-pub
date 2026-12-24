@@ -178,38 +178,28 @@ class LLMEnhancerBlock(UniversalBlock):
         return str(self.config.get("model", DEFAULT_MODEL) or DEFAULT_MODEL)
 
     def _max_tokens(self) -> int:
+        said = self.config.get("max_output_tokens", MAX_OUTPUT_TOKENS)
         try:
-            return int(self.config.get("max_output_tokens", MAX_OUTPUT_TOKENS))
+            most = 0 if isinstance(said, bool) else int(said)
         except (TypeError, ValueError):
-            return MAX_OUTPUT_TOKENS
+            most = 0
+        if most < 1:
+            raise ValueError("max_output_tokens must be a whole number of 1 or more")
+        return most
 
     def _skipped(self, reason: str) -> Dict[str, Any]:
         return {"additions": [], "skipped": True, "reason": reason}
 
     @staticmethod
     def _parse_json_payload(raw: str) -> Dict[str, Any]:
-        """Tolerant JSON parse: trim code-fences, find the first JSON object."""
+        """The JSON object of the answer, also where a code fence or words stand around it."""
         if not raw:
             raise ValueError("empty response")
-        text = raw.strip()
-        # Strip ```json ... ``` fences if present.
-        if text.startswith("```"):
-            text = text.split("```", 2)[-1] if text.endswith("```") else text
-            # remove leading 'json' tag and any leading newline
-            if text.lower().startswith("json"):
-                text = text[4:]
-            text = text.strip("`").strip()
-        # Direct parse first.
-        try:
-            return json.loads(text)
-        except json.JSONDecodeError:
-            pass
-        # Fallback: locate the first balanced JSON object.
-        start = text.find("{")
-        end = text.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            return json.loads(text[start : end + 1])
-        raise ValueError("no JSON object found in response")
+        start = raw.find("{")
+        end = raw.rfind("}")
+        if start == -1 or end < start:
+            raise ValueError("no JSON object found in response")
+        return json.loads(raw[start : end + 1])
 
     async def _call_kimi(
         self, system_prompt: str, user_prompt: str
@@ -268,6 +258,9 @@ class LLMEnhancerBlock(UniversalBlock):
         if result.get("error") or result.get("skipped"):
             return result
         sent = " ".join(text[:MAX_TEXT_CHARS].split())
+        no_object = sum(not isinstance(item, dict) for item in result["additions"])
+        if no_object:
+            result["left_out_as_no_object"] = no_object
         result["additions"] = [
             {**item, "quote_found": bool(str(item.get("source_quote") or "").strip()) and " ".join(str(item["source_quote"]).split()) in sent}
             for item in result["additions"] if isinstance(item, dict)]
@@ -359,6 +352,14 @@ class LLMEnhancerBlock(UniversalBlock):
         baseline = data.get("baseline")
         if baseline is None:
             baseline = params.get("baseline")
+        wanted = {"enhance_quantities": dict, "enhance_risks": list, "enhance_rfis": list}.get(action)
+        if wanted and baseline and not isinstance(baseline, wanted):
+            return {"status": "error", "error": f"baseline must be {'an object' if wanted is dict else 'a list'} for {action}, not {type(baseline).__name__}"}
+        if wanted:
+            try:
+                self._max_tokens()
+            except ValueError as exc:
+                return {"status": "error", "error": str(exc)}
 
         if action == "enhance_quantities":
             result = await self.enhance_quantities(text, baseline or {})

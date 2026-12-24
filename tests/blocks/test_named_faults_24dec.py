@@ -1,0 +1,154 @@
+"""The faults an independent certifier named on 24 Dec 2026, one line or two for each block."""
+
+from __future__ import annotations
+
+import asyncio
+import importlib
+import zipfile
+from types import SimpleNamespace
+
+import pytest
+
+from app.core import money_steps
+
+
+@pytest.fixture(autouse=True)
+def own_folder(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+
+
+def run(block: str, said=None, **beside):
+    module = importlib.import_module(f"app.blocks.{block}")
+    name = "".join(part.capitalize() for part in block.split("_")) + "Block"
+    cls = next(v for k, v in vars(module).items() if k.lower() == name.lower())
+    answer = asyncio.run(cls().process(said, beside))
+    return answer["result"] if answer.get("status") == "ok" and "block_id" in answer else answer
+
+
+def refused(answer) -> bool:
+    return answer.get("status") in ("error", "refused") or bool(answer.get("error"))
+
+
+def test_what_stands_beside_the_input_is_read():
+    out = run("contract_retrieval", {"text": "Clause 5 does not exist."}, action="coverage", excerpts=[{"document_id": "d1"}], project_document_total=10)
+    assert "1 of 10" in out["text"]
+    assert run("ticker_ocr_fuzzy", {"text": "$AAPL $MSFT\nJ8"}, valid_tickers=["AAPL"])["tickers"] == ["AAPL"]
+    assert run("ticker_ocr_fuzzy", {"candidate": "FOX"}, action="validate")["corrected"] == "FOX"
+
+
+@pytest.mark.parametrize("block,said", [
+    ("contract_retrieval", {"action": "contract_ids", "text": ""}),
+    ("ticker_ocr_fuzzy", {"text": 5}),
+    ("auth", {"action": "create_key"}),
+    ("zone_resolver", {"action": "run"}),
+    ("audit_fail_closed", {"action": "record"}),
+    ("memory", {"action": "set", "key": "k", "value": 1, "ttl": -5}),
+    ("task_messaging", {"task_id": "T", "participants": ["a", "a"]}),
+    ("task_messaging", {"task_id": "T", "participants": ["a", None]}),
+    ("model_governance", {"tenant_id": "t", "use_case_name": None, "model_name": None, "risk_tier": "low"}),
+    ("ingestion_provenance", {"action": "record_source", "source": None}),
+    ("estate_maintenance", 5),
+    ("estate_maintenance", {"title": "Roof", "due": "whenever"}),
+    ("scim_provisioning", {"provider": {"name": "a", "bearer_token": None, "scim_base_url": "https://x"}}),
+    ("openbox_scoring", {}),
+])
+def test_nothing_is_done_for_nobody(block, said):
+    assert refused(run(block, said))
+
+
+def test_a_saml_address_or_certificate_that_does_not_fit_is_refused():
+    good = {"name": "okta", "idp_entity_id": "e", "idp_sso_url": "https://a", "idp_x509_cert": "PEM", "sp_entity_id": "s", "sp_acs_url": "https://b"}
+    assert not refused(run("sso_saml", {"provider": good}))
+    for wrong in ({"idp_x509_cert": None}, {"idp_x509_cert": 5}, {"idp_slo_url": "http://a/slo"}):
+        assert refused(run("sso_saml", {"provider": {**good, **wrong}}))
+
+
+def test_money_keeps_the_decimals_of_its_currency():
+    assert [money_steps.decimals(c) for c in ("KWD", "BHD", "OMR", "JPY", "SAR")] == [3, 3, 3, 0, 2]
+    quote = run("pricing_surge", {"distance_km": 3, "duration_min": 0}, base_fare="0.500", per_km="0.125", per_min="0", currency="KWD")
+    assert quote["total"] == "0.875"
+    row = {"premium": "1.235", "producer_code": "a", "channel": "b", "period": "2026-01", "currency": "KWD"}
+    assert run("distribution_analytics", {"records": [row, row]})["metrics"]["total_gwp"] == 2.47
+    assert refused(run("distribution_analytics", {"records": [{**row, "premium": "12,50"}]}))
+    assert refused(run("distribution_analytics", "premium,producer_code,channel,period\n1,a,b,2026-01,000\n"))
+
+
+def test_a_request_does_not_stand_in_for_somebody_else():
+    run("billing", {"block": "chat"}, action="record_usage", user_id="alice")
+    assert refused(run("billing", {"api_key": "alice"}, action="check_quota", user_id="carol"))
+    assert run("billing", {}, action="check_quota", user_id="alice")["used"] == 1
+    run("memory", {"action": "set", "key": "x", "value": 1}, _namespace="b")
+    run("memory", {"action": "set", "key": "mine", "value": 1, "max_size": 1}, _namespace="a")
+    assert run("memory", {"action": "get", "key": "x"}, _namespace="b")["hit"]
+
+
+def test_the_role_named_is_one_that_has_the_block():
+    key = run("auth", {"name": "web"}, action="create_key", role="pro")["api_key"]
+    assert run("auth", {"api_key": key, "block": "billing"}, action="check_permission")["required_role"] == "admin"
+
+
+def test_a_clash_is_committed_once_and_only_on_a_clear_yes():
+    clash = {"id": 1, "clash_key": "c", "a_gid": "d", "b_gid": "p", "zone_gids": ["d"], "kind": "hard"}
+    elements = {"d": {"discipline": "mechanical"}, "p": {"discipline": "plumbing"}}
+    passed = lambda word: [{"vector_mm": [0, 0, -60], "monitors": {m: {"passed": word} for m in ("geometry", "boundary", "integrity")}}]
+    assert refused(run("zone_resolver", {"action": "resolve", "clash": clash, "elements": elements, "candidates": passed("no")}))
+    for _ in range(2):
+        run("zone_resolver", {"action": "run", "elements": elements, "clashes": [{**clash, "candidates": passed(True)}]})
+    assert run("zone_resolver", {"action": "committed"})["count"] == 1
+
+
+def test_a_refused_bcf_export_leaves_no_file(tmp_path):
+    from app.blocks.bcf_export import export_bcf
+
+    good = SimpleNamespace(kind="clash", element_a="a", element_b="b", method="m")
+    out = tmp_path / "x.bcfzip"
+    with pytest.raises((TypeError, ValueError)):
+        export_bcf([good, SimpleNamespace(kind="clearance", element_a="a", element_b="b", method="m", distance_m="0.05", required_clearance_m=0.3)], out, "T")
+    assert not out.exists()
+    export_bcf([good], out, "T")
+    assert zipfile.ZipFile(out).testzip() is None
+
+
+@pytest.mark.parametrize("choice", [{"message": {"content": "50 t at 12 m, and"}, "finish_reason": "length"}, {"message": {"content": ""}, "finish_reason": "stop"}])
+def test_a_cut_or_empty_model_answer_is_no_answer(monkeypatch, choice):
+    import httpx
+
+    from app.blocks.knowledge import KnowledgeBlock
+
+    async def post(self, url, **_):
+        return httpx.Response(200, json={"choices": [choice]}, request=httpx.Request("POST", url))
+
+    monkeypatch.setenv("KIMI_API_KEY", "k")
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    assert asyncio.run(KnowledgeBlock()._llm_chat([]))["status"] == "error"
+
+
+def test_an_answer_in_a_code_fence_is_read():
+    from app.blocks.llm_enhancer import LLMEnhancerBlock
+
+    assert LLMEnhancerBlock._parse_json_payload('```json\n{"additions": []}\n```') == {"additions": []}
+
+
+def test_two_trees_have_two_hashes(tmp_path):
+    from app.blocks.ingestion_provenance import hash_tree
+
+    for folder, name, content in (("one", "a", "bc"), ("two", "ab", "c")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / name).write_text(content)
+    assert hash_tree(str(tmp_path / "one")) != hash_tree(str(tmp_path / "two"))
+
+
+def test_pipes_clash_by_their_outside_diameter():
+    from app.blocks.piping_digital_thread.tables import outside_radius_m
+
+    assert [round(outside_radius_m(b) * 2000, 1) for b in ('6"', "DN100", 'DN350', '36"')] == [168.3, 114.3, 355.6, 914.4]
+    with pytest.raises(ValueError):
+        outside_radius_m('5"')
+
+
+def test_an_event_goes_to_graph_in_the_zone_it_names():
+    from datetime import datetime
+
+    from app.blocks.microsoft_365 import _in_utc
+
+    assert _in_utc(datetime.fromisoformat("2026-12-27T10:00:00+03:00")) == "2026-12-27T07:00:00"

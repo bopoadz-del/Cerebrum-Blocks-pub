@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "b21768929d351e6acbacb94935e5179e88b1e7a86c17065e7436d2e9f2c74337",
+  "files": [
+    "app/blocks/mep_zoning.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/own_envelope.py",
+    "app/core/universal_base.py",
+    "block_registry/mep_zoning/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:19Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "mep_zoning",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Tried with small models worked by hand, not with a real one.",
+    "It zones and names neighbours; it moves nothing."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "a real building model"
+    ],
+    "passed": 31,
+    "ran": 31
+  },
+  "verdict": "pass_with_limits"
+}

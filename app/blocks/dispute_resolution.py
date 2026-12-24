@@ -73,7 +73,7 @@ class DisputeResolutionBlock(UniversalBlock):
             if operation == "escalate":
                 return self._escalate(merged, window)
             if operation == "resolve":
-                return self._resolve(merged)
+                return self._resolve({**merged, "platform": (params or {}).get("platform")})  # the program's word too
             if operation == "status":
                 return self._status(merged)
         except ValueError as exc:
@@ -172,19 +172,19 @@ class DisputeResolutionBlock(UniversalBlock):
         if record["state"] != "open":
             return {"status": "error", "error": f"cannot_escalate: state={record['state']}"}
         step = data.get("step")
-        elapsed = None
-        if step is not None:
-            try:
-                elapsed = int(step) - int(record["opened_step"])
-            except (TypeError, ValueError):
-                return {"status": "error", "error": "step: must be an integer"}
-            if elapsed <= window:
-                return {
-                    "status": "error",
-                    "error": "escalate_too_early",
-                    "elapsed_steps": elapsed,
-                    "window_steps": window,
-                }
+        if step is None:
+            return {"status": "error", "error": "missing_required_input: step", "window_steps": window}
+        try:
+            elapsed = int(step) - int(record["opened_step"])
+        except (TypeError, ValueError):
+            return {"status": "error", "error": "step: must be an integer"}
+        if elapsed <= window:
+            return {
+                "status": "error",
+                "error": "escalate_too_early",
+                "elapsed_steps": elapsed,
+                "window_steps": window,
+            }
         record["state"] = "under_review"
         self._record(record, "escalate", {"step": step})
         return {
@@ -192,15 +192,16 @@ class DisputeResolutionBlock(UniversalBlock):
             "operation": "escalate",
             "dispute_id": data["dispute_id"],
             "state": "under_review",
-            "auto": step is None,
+            "elapsed_steps": elapsed,
         }
 
     def _resolve(self, data: Dict[str, Any]) -> Dict[str, Any]:
-        missing = self._require(data, ["dispute_id", "platform", "resolution", "reason"])
+        missing = self._require(data, ["dispute_id", "resolution", "reason"])
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
         if data["platform"] != "platform":
-            return {"status": "error", "error": "resolver_not_platform"}
+            return {"status": "error", "error": "resolver_not_platform",
+                    "message": "only the platform resolves; the program says so beside the input: platform='platform'"}
         if data["resolution"] not in RESOLUTIONS:
             return {
                 "status": "error",

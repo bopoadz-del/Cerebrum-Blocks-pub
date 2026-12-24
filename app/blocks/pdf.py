@@ -179,23 +179,88 @@ def _as_shown(cell: Any) -> str:
     return f"{before}{value}{after}"
 
 
-def _word_text(doc: Any) -> str:
-    """Paragraphs and tables in their order; a table row is its cells with tabs between."""
-    from docx.table import Table
-    from docx.text.paragraph import Paragraph
+_WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_WORD_MARKS = {_WORD + "tab": "\t", _WORD + "br": "\n", _WORD + "cr": "\n", _WORD + "noBreakHyphen": "-"}
+#: Not text of the page: settings, what was moved away, and the second copy of a text box that Word keeps for old programs.
+_WORD_NOT_TEXT = (_WORD + "pPr", _WORD + "rPr", _WORD + "moveFrom", "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback")
+#: What a Word file holds beside its body: a part's name, and how it is headed in the text.
+_WORD_PARTS = (("header", "Page header"), ("footer", "Page footer"), ("footnotes", "Footnotes"), ("endnotes", "Endnotes"), ("comments", "Comments"))
 
-    parts = []
-    for child in doc.element.body.iterchildren():
-        if child.tag.endswith("}p"):
-            parts.append(Paragraph(child, doc).text)
-        elif child.tag.endswith("}tbl"):
+
+def _word_lines(element: Any, doc: Any) -> list:
+    """The lines of a Word element in their order: paragraphs, table rows (cells with tabs between), text boxes and content controls."""
+    from docx.table import Table
+
+    lines: list = []
+    for child in element.iterchildren():
+        if child.tag in _WORD_NOT_TEXT or not isinstance(child.tag, str):
+            continue
+        if child.tag == _WORD + "p":
+            words, boxes, todo = [], [], [child]
+            while todo:
+                inner = todo.pop()
+                if inner.tag == _WORD + "t":
+                    words.append(inner.text or "")
+                elif inner.tag in _WORD_MARKS:
+                    words.append(_WORD_MARKS[inner.tag])
+                elif inner.tag == _WORD + "txbxContent":
+                    boxes.append(inner)
+                elif inner.tag not in _WORD_NOT_TEXT:
+                    todo.extend(reversed(inner))
+            lines.append("".join(words))
+            for box in boxes:
+                lines.extend(_word_lines(box, doc))
+        elif child.tag == _WORD + "tbl":
             for row in Table(child, doc).rows:
-                cells = []
+                cells: list = []
                 for cell in row.cells:
                     if not cells or cell._tc is not cells[-1]._tc:  # a merged cell is one
                         cells.append(cell)
-                parts.append("\t".join(" ".join(cell.text.split()) for cell in cells))
-    return "\n".join(part for part in parts if part.strip())
+                lines.append("\t".join(" ".join(" ".join(_word_lines(cell._tc, doc)).split()) for cell in cells))
+        else:
+            lines.extend(_word_lines(child, doc))
+    return lines
+
+
+def _word_text(doc: Any) -> str:
+    """The body, and what stands beside it: page headers, footers, notes and comments, each under its name."""
+    from lxml import etree
+
+    beside: Dict[str, list] = {}
+    for part in doc.part.package.iter_parts():
+        name = os.path.basename(str(part.partname)).split(".")[0].rstrip("0123456789")
+        if str(part.partname).startswith("/word/") and str(part.partname).endswith(".xml") and name in dict(_WORD_PARTS):
+            text = "\n".join(line for line in _word_lines(etree.fromstring(part.blob), doc) if line.strip())
+            if text and text not in beside.setdefault(name, []):  # each section may repeat the same header
+                beside[name].append(text)
+    parts = [line for line in _word_lines(doc.element.body, doc) if line.strip()]
+    for name, heading in _WORD_PARTS:
+        if beside.get(name):
+            parts += [f"=== {heading} ===", *beside[name]]
+    return "\n".join(parts)
+
+
+def _without_result(path: str, sheets: list) -> str:
+    """The cells that hold a formula and no stored result: a program wrote the file and nothing has calculated it yet."""
+    import zipfile
+    from xml.etree.ElementTree import iterparse
+
+    found = []
+    with zipfile.ZipFile(path) as book:
+        for name, inside in sheets:
+            with book.open(inside) as source:
+                for _, element in iterparse(source):
+                    tag = element.tag.rsplit("}", 1)[-1]
+                    if tag == "c":
+                        held = {child.tag.rsplit("}", 1)[-1]: child.text for child in element}
+                        if "f" in held and not held.get("v") and not (element.get("t") == "str" and "v" in held):  # an empty text is a result
+                            found.append(f"{name}!{element.get('r')}" + (f" (={held['f'][:40]})" if held["f"] else ""))
+                    if tag == "row":
+                        element.clear()
+    if not found:
+        return ""
+    return (f"{len(found)} cell(s) hold a formula and no stored result, so they are empty in the text: "
+            + ", ".join(found[:20]) + (f" and {len(found) - 20} more" if len(found) > 20 else ""))
 
 
 class PDFBlock(TypedBlock):
@@ -359,6 +424,7 @@ class PDFBlock(TypedBlock):
                 from app.core.file_crypto import open_plaintext
                 with open_plaintext(pdf_path) as plain_path:
                     wb = openpyxl.load_workbook(plain_path, read_only=True, data_only=True)
+                    not_calculated = _without_result(plain_path, [(ws.title, ws._worksheet_path) for ws in wb.worksheets])
                 parts = []
                 for sheet_name in wb.sheetnames:
                     ws = wb[sheet_name]
@@ -376,7 +442,7 @@ class PDFBlock(TypedBlock):
                     "filename": os.path.basename(pdf_path),
                     "file_path": pdf_path,
                     "engine": "openpyxl",
-                })
+                }, not_calculated)
             except Exception as e:
                 return {"status": "error", "text": "", "pages": 0, "error": f"Excel read failed: {str(e)}"}
 

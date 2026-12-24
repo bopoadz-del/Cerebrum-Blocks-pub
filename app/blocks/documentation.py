@@ -9,6 +9,7 @@ Features:
 The docs and the examples are kept from call to call.
 """
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 from typing import Dict, Any, List, Optional
 import html
@@ -68,6 +69,7 @@ class DocumentationBlock(UniversalBlock):
         self.initialized = True
         return True
         
+    @only_what_is_said
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute documentation actions"""
         params = params or {}
@@ -113,6 +115,7 @@ class DocumentationBlock(UniversalBlock):
             "generated_at": datetime.utcnow().isoformat(),
             "class_docs": {},
             "methods": [],
+            "functions": [self._extract_method_docs(item) for item in self._functions(tree)],
             "config_options": [],
             "examples": []
         }
@@ -131,9 +134,9 @@ class DocumentationBlock(UniversalBlock):
                         if method_doc:
                             docs["methods"].append(method_doc)
                             
-            elif isinstance(node, ast.Assign):
-                # Look for default_config
-                for target in node.targets:
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+                # Look for default_config, with a type written to it or without
+                for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
                     if isinstance(target, ast.Name) and target.id == "default_config":
                         docs["config_options"] = self._parse_config(node.value)
                         
@@ -156,6 +159,7 @@ class DocumentationBlock(UniversalBlock):
             "generated": True,
             "block_id": block_id,
             "methods_count": len(docs["methods"]),
+            "functions_count": len(docs["functions"]),
             "markdown": markdown,
             "markdown_length": len(markdown),
             "preview": markdown[:500] + "..." if len(markdown) > 500 else markdown
@@ -174,19 +178,20 @@ class DocumentationBlock(UniversalBlock):
         except SyntaxError as e:
             return {"error": f"Invalid syntax: {e}"}
             
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ClassDef):
-                for item in node.body:
-                    if (isinstance(item, (ast.AsyncFunctionDef, ast.FunctionDef)) and 
-                        item.name == method_name):
-                        return {
-                            "method_name": method_name,
-                            "signature": self._method_signature(item),
-                            "docstring": ast.get_docstring(item),
-                            "parameters": self._extract_params(item),
-                            "returns": self._extract_returns(item)
-                        }
-                        
+        in_classes = [
+            item for node in ast.walk(tree) if isinstance(node, ast.ClassDef)
+            for item in node.body if isinstance(item, (ast.AsyncFunctionDef, ast.FunctionDef))
+        ]
+        for item in in_classes + self._functions(tree):
+            if item.name == method_name:
+                return {
+                    "method_name": method_name,
+                    "signature": self._method_signature(item),
+                    "docstring": ast.get_docstring(item),
+                    "parameters": self._extract_params(item),
+                    "returns": self._extract_returns(item)
+                }
+
         return {"error": f"Method {method_name} not found"}
         
     async def _create_playground(self, data: Dict) -> Dict:
@@ -254,7 +259,7 @@ class DocumentationBlock(UniversalBlock):
                 matches.append("class_description")
                 
             # Search in methods
-            for method in docs.get("methods", []):
+            for method in [*docs.get("methods", []), *docs.get("functions", [])]:
                 if query_lower in method.get("name", "").lower():
                     score += 0.3
                     matches.append(f"method:{method['name']}")
@@ -310,7 +315,10 @@ class DocumentationBlock(UniversalBlock):
         """Get usage examples for a block"""
         block_id = data.get("block_id")
         limit = data.get("limit", self.config["examples_per_block"])
-        
+
+        if not block_id:
+            return {"error": "block_id required"}
+
         examples = self.examples_db.get(block_id, [])
         
         # Sort by votes
@@ -363,7 +371,11 @@ class DocumentationBlock(UniversalBlock):
                         if not item.name.startswith("_"):
                             if not ast.get_docstring(item):
                                 issues.append(f"Method {item.name} missing docstring")
-                                
+
+        for item in self._functions(tree):
+            if not item.name.startswith("_") and not ast.get_docstring(item):
+                issues.append(f"Function {item.name} missing docstring")
+
         return {
             "valid": len(issues) == 0,
             "issues": issues,
@@ -371,6 +383,18 @@ class DocumentationBlock(UniversalBlock):
         }
         
     # Helper methods
+    @staticmethod
+    def _functions(tree: ast.AST) -> list:
+        """The functions of the file itself: not those of a class, nor those inside another function."""
+        found, todo = [], [tree]
+        while todo:
+            for node in ast.iter_child_nodes(todo.pop(0)):
+                if isinstance(node, (ast.AsyncFunctionDef, ast.FunctionDef)):
+                    found.append(node)
+                elif not isinstance(node, ast.ClassDef):
+                    todo.append(node)
+        return found
+
     def _parse_docstring(self, docstring: str) -> Dict:
         """Parse docstring into structured format"""
         lines = docstring.strip().split("\n")
@@ -400,11 +424,17 @@ class DocumentationBlock(UniversalBlock):
         params = []
         
         args = node.args
-        defaults = [None] * (len(args.args) - len(args.defaults)) + list(args.defaults)
-        
-        for arg, default in zip(args.args, defaults):
+        plain = [*args.posonlyargs, *args.args]
+        defaults = [None] * (len(plain) - len(args.defaults)) + list(args.defaults)
+        said = [("positional", arg, default) for arg, default in zip(plain, defaults)]
+        said += [("*", args.vararg, None)] if args.vararg else []
+        said += [("keyword", arg, default) for arg, default in zip(args.kwonlyargs, args.kw_defaults)]
+        said += [("**", args.kwarg, None)] if args.kwarg else []
+
+        for kind, arg, default in said:
             param_info = {
                 "name": arg.arg,
+                "kind": kind,
                 "default": ast.unparse(default) if default else None,
                 "annotation": ast.unparse(arg.annotation) if arg.annotation else None
             }
@@ -434,17 +464,8 @@ class DocumentationBlock(UniversalBlock):
         
     def _method_signature(self, node) -> str:
         """Generate method signature string"""
-        name = node.name
-        args = []
-        
-        for arg in node.args.args:
-            arg_str = arg.arg
-            if arg.annotation:
-                arg_str += f": {ast.unparse(arg.annotation)}"
-            args.append(arg_str)
-            
-        sig = f"{name}({', '.join(args)})"
-        
+        sig = f"{node.name}({ast.unparse(node.args)})"
+
         if node.returns:
             sig += f" -> {ast.unparse(node.returns)}"
             
@@ -475,7 +496,15 @@ class DocumentationBlock(UniversalBlock):
                 md += f"### `{method['name']}`\n\n"
                 if method.get("docstring"):
                     md += f"{method['docstring']}\n\n"
-                    
+
+        # Functions of the file itself
+        if docs.get("functions"):
+            md += "## Functions\n\n"
+            for function in docs["functions"]:
+                md += f"### `{function['name']}`\n\n"
+                if function.get("docstring"):
+                    md += f"{function['docstring']}\n\n"
+
         return md
         
     def _generate_basic_playground(self, block_id: str) -> str:

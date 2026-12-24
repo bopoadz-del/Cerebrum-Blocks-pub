@@ -1,0 +1,52 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "5836176b1f8198a45b4fe1a1cbaf04fc89f937b63cce2dcc0b00139cf62f1546",
+  "files": [
+    "app/blocks/ocr.py",
+    "app/blocks/pdf_v2.py",
+    "app/core/file_crypto.py",
+    "app/core/files_root.py",
+    "app/core/image_quality.py",
+    "app/core/kept.py",
+    "app/core/metric_utils.py",
+    "app/core/one_call.py",
+    "app/core/one_source.py",
+    "app/core/product_says.py",
+    "app/core/redline.py",
+    "app/core/schema_registry.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "app/core/url_guard.py",
+    "block_registry/ocr/block.py",
+    "block_registry/pdf_v2/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:08Z",
+  "graded_by": "fleet manager's certifier (AI), first round",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "pdf_v2",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Scanned pages are not read when it is called through run(): a file of pictures only is refused and says so, a picture page in a longer file is named.",
+    "Tables are not read as tables, as its card says."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), first round",
+  "testing": {
+    "not_covered": [
+      "reading scanned pages through a wired OCR block"
+    ],
+    "passed": 27,
+    "ran": 27
+  },
+  "verdict": "pass_with_limits"
+}

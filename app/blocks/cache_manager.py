@@ -6,6 +6,7 @@ from typing import Any, Dict, Optional
 from app.core.universal_base import UniversalBlock
 from app.core.block_config import Config, fallback_note
 from app.core.kept import place
+from app.core.said import only_what_is_said
 from app.core.http_errors import error_kind
 
 try:
@@ -109,6 +110,7 @@ class CacheManagerBlock(UniversalBlock):
         """Which rung of the ladder this block actually landed on."""
         return "redis" if self._redis is not None else "memory"
 
+    @only_what_is_said(keep=("value",))
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Route to appropriate cache action."""
         params = params or {}
@@ -153,6 +155,8 @@ class CacheManagerBlock(UniversalBlock):
         if error:
             return error
 
+        if params.get("value") is None and not (isinstance(input_data, dict) and "value" in input_data):
+            return {"status": "error", "error": "set needs a value; null is one where it is said"}
         value = params["value"] if params.get("value") is not None else (input_data.get("value") if isinstance(input_data, dict) else None)
         ttl = params.get("ttl", self.config.get("default_ttl", 3600))
 

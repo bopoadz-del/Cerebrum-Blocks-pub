@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "a8dd4273a73d59c2ecc4c8d1928f92afbeee324788fa0bd16c5bb4c8ff1f11d0",
+  "files": [
+    "app/blocks/config.py",
+    "app/blocks/storage.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/config/block.py",
+    "block_registry/storage/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:07Z",
+  "graded_by": "fleet manager's certifier (AI), first round",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "storage",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The memory backend needs the memory block, which the card's 'requires' does not name; without it the call is refused and says why. With the memory block added beside it, the next call found the file.",
+    "Memory backend: for one hour at most and gone when the program ends; the answer says so.",
+    "It keeps files on this machine's disk only, no cloud storage.",
+    "An empty text is kept as an empty file, with size 0 said."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), first round",
+  "testing": {
+    "not_covered": [
+      "the memory backend's one-hour end"
+    ],
+    "passed": 19,
+    "ran": 19
+  },
+  "verdict": "pass_with_limits"
+}

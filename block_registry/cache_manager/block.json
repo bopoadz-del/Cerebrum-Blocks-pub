@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "574377083440282c8d31245e121ae883907bb85fb57cf1049a29009948c5fb76",
-    "block.py": "95fbc979227cc91b5be38265f135511319515da4dada01234eefb75cd6765497"
+    "block.py": "95fbc979227cc91b5be38265f135511319515da4dada01234eefb75cd6765497",
+    "certificate.json": "32d48cf07ae95a5801f929ad9a43d0f23ad1e9729042508c82c0217f29500053"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/cache_manager:latest",
@@ -98,7 +99,7 @@
     }
   ],
   "requires": [],
-  "signature": "/UiMx2Cq/Bb/PWYGyvoai6ZaiJNL1eLMq7pTH8c0V80drlCJCnE28MIppUHoI0vnEtnYwDr56pl61FBDynxsBA==",
+  "signature": "rj032ylUjZJFZl0IxNS6hsG1PsYGv3ZuGMW1EyobRfbxtWAIarEsZwIL0WMZGnuyWRS1SRAbPhmoDchLIt4CCg==",
   "tags": [
     "infrastructure",
     "cache",

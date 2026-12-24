@@ -1,0 +1,63 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "51dda89d1a1644af3108840d2806db4b9cbfad71cfde65da81990969c97737e0",
+  "files": [
+    "app/blocks/auth.py",
+    "app/blocks/billing.py",
+    "app/blocks/config.py",
+    "app/blocks/database.py",
+    "app/blocks/payment_split.py",
+    "app/blocks/team.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/product_says.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/auth/block.py",
+    "block_registry/billing/block.py",
+    "block_registry/config/block.py",
+    "block_registry/database/block.py",
+    "block_registry/database/kdatabase/__init__.py",
+    "block_registry/database/kdatabase/actions.py",
+    "block_registry/database/kdatabase/columns.py",
+    "block_registry/database/kdatabase/errors.py",
+    "block_registry/database/kdatabase/opening.py",
+    "block_registry/database/kdatabase/store.py",
+    "block_registry/database/requirements.txt",
+    "block_registry/payment_split/block.py",
+    "block_registry/team/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:08Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "payment_split",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "It moves no money: a payout is written down as pending, for the product to pay.",
+    "Amounts are written with $ whatever the currency; the block keeps no currency.",
+    "process_sale has no key against one sale sent twice: it is recorded twice.",
+    "It keeps no owner of a block: transfer_ownership refuses.",
+    "A creator_id of spaces said by the product beside the input is taken as a name and the sale is recorded for it (seen, not counted); in the request it is refused."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "Paying through Stripe Connect: the block does not do it."
+    ],
+    "passed": 36,
+    "ran": 36
+  },
+  "verdict": "pass_with_limits"
+}

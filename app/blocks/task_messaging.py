@@ -18,6 +18,7 @@ import hashlib
 import json
 from typing import Any, Dict, List, Optional
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -64,10 +65,9 @@ class TaskMessagingBlock(UniversalBlock):
         self.threads: Dict[str, Dict[str, Any]] = {}
 
     # ------------------------------------------------------------------ api
+    @only_what_is_said
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        params = params or {}
-        data = input_data if isinstance(input_data, dict) else {}
-        merged = {**params, **data}
+        merged = {**(params or {}), **input_data}
         operation = merged.get("operation") or merged.get("action") or "thread"
 
         try:
@@ -105,7 +105,9 @@ class TaskMessagingBlock(UniversalBlock):
         return None
 
     def _check_moderation(self, text: str) -> List[str]:
-        blocklist = self.config.get("blocklist") or DEFAULT_BLOCKLIST
+        blocklist = self.config.get("blocklist")
+        if blocklist is None:  # an empty list is the program's word: nothing is flagged
+            blocklist = DEFAULT_BLOCKLIST
         lowered = text.lower()
         return [term for term in blocklist if term and term.lower() in lowered]
 
@@ -115,7 +117,7 @@ class TaskMessagingBlock(UniversalBlock):
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
         participants = data["participants"]
-        if not isinstance(participants, list) or len(participants) < 2:
+        if not isinstance(participants, list) or len({str(p).strip() for p in participants if p is not None} - {""}) < 2:
             return {"status": "error", "error": "participants: at least two required"}
         thread_id = data.get("thread_id") or f"thread:{data['task_id']}"
         existing = self.threads.get(thread_id)

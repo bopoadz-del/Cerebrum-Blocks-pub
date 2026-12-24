@@ -46,6 +46,7 @@ NEVER   invents a clearance value or a citation. Every rule in
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -186,6 +187,8 @@ def _parse_rule(raw: dict) -> Rule:
         min_gap_mm = float(min_gap_mm)
     except (TypeError, ValueError) as exc:
         raise InvalidRule(f"rule {rule_id!r} has non-numeric min_gap_mm {min_gap_mm!r}") from exc
+    if not math.isfinite(min_gap_mm):
+        raise InvalidRule(f"rule {rule_id!r} has a min_gap_mm that is no number")
     if min_gap_mm <= 0:
         raise InvalidRule(f"rule {rule_id!r} has non-positive min_gap_mm {min_gap_mm!r}")
 
@@ -394,6 +397,8 @@ def _judged(findings: Any, rules: list[Rule]) -> dict[str, Any]:
             why = f"kind {kind!r} is not one of {', '.join(JUDGEABLE_KINDS)}"
         elif isinstance(distance, bool) or not isinstance(distance, (int, float)):
             why = "distance_m, a number in metres, is missing"
+        elif not math.isfinite(distance):
+            why = "distance_m is not a number"
         elif find_applicable_rule(rules, getattr(f, "category_a", None), getattr(f, "category_b", None), axis) is None:
             why = "no rule given covers this pair and axis"
         else:

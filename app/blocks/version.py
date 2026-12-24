@@ -27,6 +27,7 @@ class VersionBlock(UniversalBlock):
     """
     keeps = ("versions", "dependencies", "changelogs", "deprecated")
     one_call = True
+    call_config_keys = ("auto_update_patch", "breaking_change_threshold_days", "max_versions_kept", "require_changelog")
     name = "version"
     version = "1.0.0"
     requires = ["database", "storage"]
@@ -72,7 +73,8 @@ class VersionBlock(UniversalBlock):
         
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Execute version management actions"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
+        params = params or {}
+        action = params.get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
         
         actions = {
             "publish_version": self._publish_version,
@@ -89,6 +91,10 @@ class VersionBlock(UniversalBlock):
             "yank_version": self._yank_version
         }
         
+        most = self.config["max_versions_kept"]
+        if isinstance(most, bool) or not isinstance(most, int) or most < 1:
+            return {"error": "max_versions_kept is a whole number, 1 or more"}
+
         if action in actions:
             return await actions[action](input_data if isinstance(input_data, dict) else {})
             
@@ -431,10 +437,9 @@ class VersionBlock(UniversalBlock):
             if block_id not in self.versions:
                 continue
                 
-            versions = self.versions[block_id]
-            latest = max(versions, key=lambda x: pkg_version.parse(x["version"]))
+            latest = self._latest_to_use(block_id)
             
-            if pkg_version.parse(latest["version"]) > pkg_version.parse(current_version):
+            if latest and pkg_version.parse(latest["version"]) > pkg_version.parse(current_version):
                 update_type = self._get_version_type(latest["version"], current_version)
                 
                 suggestions.append({
@@ -524,6 +529,11 @@ class VersionBlock(UniversalBlock):
         else:
             return "patch"
             
+    def _latest_to_use(self, block_id: str) -> Optional[Dict]:
+        """The highest version that was neither yanked nor rolled back, or None."""
+        usable = [v for v in self.versions.get(block_id, []) if not v.get("yanked") and v.get("status") != "rolled_back"]
+        return max(usable, key=lambda x: pkg_version.parse(x["version"]), default=None)
+
     def _get_version_info(self, block_id: str, version: str) -> Optional[Dict]:
         """Get version info by block and version"""
         for v in self.versions.get(block_id, []):
@@ -546,9 +556,12 @@ class VersionBlock(UniversalBlock):
             elif constraint.startswith("<"):
                 return v < pkg_version.parse(constraint[1:])
             elif constraint.startswith("^"):
-                # Compatible version (^1.2.3 means >=1.2.3 <2.0.0)
+                # Compatible version: the first number that is not zero stays
+                # (^1.2.3 is >=1.2.3 <2.0.0, ^0.2.3 is <0.3.0, ^0.0.3 is <0.0.4)
                 min_ver = pkg_version.parse(constraint[1:])
-                return v >= min_ver and v.major == min_ver.major
+                numbers = (min_ver.major, min_ver.minor, min_ver.micro)
+                stays = next((i for i, n in enumerate(numbers) if n), 2) + 1
+                return v >= min_ver and (v.major, v.minor, v.micro)[:stays] == numbers[:stays]
             elif constraint.startswith("~"):
                 # Approximately equivalent (~1.2.3 means >=1.2.3 <1.3.0)
                 min_ver = pkg_version.parse(constraint[1:])
@@ -577,12 +590,8 @@ class VersionBlock(UniversalBlock):
         
         for dep_name, constraint in deps.items():
             # Find matching version
-            dep_versions = self.versions.get(dep_name, [])
-            if dep_versions:
-                latest = max(
-                    dep_versions,
-                    key=lambda x: pkg_version.parse(x["version"])
-                )
+            latest = self._latest_to_use(dep_name)
+            if latest:
                 dep_key = f"{dep_name}@{latest['version']}"
                 tree["dependencies"][dep_name] = {
                     "constraint": constraint,
@@ -593,7 +602,7 @@ class VersionBlock(UniversalBlock):
                 tree["dependencies"][dep_name] = {
                     "constraint": constraint,
                     "resolved": None,
-                    "error": "Block not found"
+                    "error": "Every version of it was yanked or rolled back" if self.versions.get(dep_name) else "Block not found"
                 }
                 
         return tree

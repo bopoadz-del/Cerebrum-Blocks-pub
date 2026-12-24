@@ -17,6 +17,7 @@ import tempfile
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Dict, Optional
+from app.core.product_says import NotOpened, in_folder
 from app.core.universal_base import UniversalBlock
 
 
@@ -32,7 +33,9 @@ class DocumentEngineBlock(UniversalBlock):
     version = "1.1.0"
     description = ("Reads PDF, DOCX and XLSX and gives the text, tables, requirements, constraints and dates in them; a cell comes with the "
                    "currency or unit of its format. It says what is missing (a damaged file, a page that is a picture, a formula without "
-                   "a result) and refuses a file that is none. With documents_dir in the config, or DOCUMENTS_DIR, it opens only files in that folder")
+                   "a result) and refuses a file that is none. A path that only the request says is opened only in the product's folder (documents_dir in the config, "
+                   "DOCUMENTS_DIR, or DATA_DIR); with documents_dir or DOCUMENTS_DIR no other file is opened at all. The lead time of equipment the "
+                   "document does not name is a built-in one and marked ontology_default; it goes into no schedule")
     layer = 3
     tags = ["domain", "construction", "documents", "reasoning", "scheduling"]
     requires = ["pdf", "ocr"]
@@ -141,12 +144,37 @@ class DocumentEngineBlock(UniversalBlock):
             return "xlsx"
         return "docx" if b"word/document" in content else "pdf"
 
-    def _may_open(self, path: str) -> bool:
-        """With a folder named by the program, only what is in it, and the bytes that came with the call."""
+    #: The names a file can be said by.
+    _WAYS = ("file_path", "path", "pdf_path", "docx_path", "xlsx_path", "pdf", "docx", "xlsx", "text", "input")
+
+    def _one_call(self, input_data: Any, params: Dict) -> Any:
+        """Which paths the program itself said, before its words and the request's are put together."""
+        beside = params if isinstance(params, dict) else {}
+        self._said_by_program.set(frozenset(str(beside[way]) for way in self._WAYS if isinstance(beside.get(way), (str, os.PathLike))))
+        return super()._one_call(input_data, params)
+
+    def _opened(self, path: Any) -> str:
+        """The path, if it may be opened: the bytes that came with the call, a file the program itself named, or one in its
+        folder. A path that only the request says is looked for in that folder and nowhere else."""
+        path = str(path)
         folder = self.config.get("documents_dir") or os.environ.get("DOCUMENTS_DIR")
-        if not folder or path in self._came_as_bytes.get():
-            return True
-        return Path(str(folder)).resolve() in Path(path).resolve().parents
+        if path in self._came_as_bytes.get():
+            return path
+        if folder:
+            if Path(str(folder)).resolve() not in Path(path).resolve().parents:
+                raise NotOpened("the file is not in the folder the program named")
+            return path
+        if path in self._said_by_program.get():
+            return path
+        try:
+            return in_folder(path, None, None)
+        except NotOpened as exc:
+            if "outside" not in str(exc):
+                raise
+            raise NotOpened(f"{path} is outside the folder files are opened in here; name the folder with documents_dir in the config, "
+                            "DOCUMENTS_DIR or DATA_DIR, or name the file itself beside the input") from None
+
+    _said_by_program: ContextVar[frozenset] = ContextVar("cerebrum_document_paths", default=frozenset())
 
     #: Files made of the bytes of this call; gone when it ends.
     _came_as_bytes: ContextVar[tuple] = ContextVar("cerebrum_document_bytes", default=())
@@ -185,9 +213,13 @@ class DocumentEngineBlock(UniversalBlock):
 
         # Validate paths exist
         for ftype, fpath in file_paths.items():
-            if fpath and not self._may_open(fpath):
-                return {"status": "error", "error": f"{ftype.upper()} file is not in the folder the program named"}
-            if fpath and not os.path.exists(fpath):
+            if not fpath:
+                continue
+            try:
+                fpath = file_paths[ftype] = self._opened(fpath)
+            except NotOpened as exc:
+                return {"status": "error", "error": f"{ftype.upper()}: {exc}"}
+            if not os.path.exists(fpath):
                 return {"status": "error", "error": f"{ftype.upper()} file not found: {fpath}"}
 
         try:

@@ -225,22 +225,29 @@ def export_bcf(
     out_path = Path(out_path)
     exportable = [f for f in findings if f.kind in _EXPORTABLE_KINDS]
 
-    # "x": a file that is there is never written over.
-    with zipfile.ZipFile(out_path, "x", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("bcf.version", _build_version_xml())
-        for finding in exportable:
-            issue_guid = str(uuid.uuid4())
-            folder = issue_guid
-            markup_xml = _build_markup_xml(finding, issue_guid, model_name, rule_lookup)
-            zf.writestr(f"{folder}/markup.bcf", markup_xml)
-            if viewpoints:
-                viewpoint_xml = _build_viewpoint_xml(finding, str(uuid.uuid4()))
-                zf.writestr(f"{folder}/viewpoint.bcfv", viewpoint_xml)
+    # Every part is made before the file is: a finding that cannot be put in words leaves no half package.
+    parts = [("bcf.version", _build_version_xml())]
+    for finding in exportable:
+        folder = str(uuid.uuid4())
+        parts.append((f"{folder}/markup.bcf", _build_markup_xml(finding, folder, model_name, rule_lookup)))
+        if viewpoints:
+            parts.append((f"{folder}/viewpoint.bcfv", _build_viewpoint_xml(finding, str(uuid.uuid4()))))
 
-    # Self-check: a writer that silently drops a required member is worse
-    # than one that raises, because a broken export otherwise looks fine
-    # until it is opened in a real BCF viewer, far from here.
-    validate_bcf_zip(out_path)
+    # "x": a file that is there is never written over.
+    with open(out_path, "xb") as made:
+        try:
+            with zipfile.ZipFile(made, "w", zipfile.ZIP_DEFLATED) as zf:
+                for name, content in parts:
+                    zf.writestr(name, content)
+            made.close()
+            # Self-check: a writer that silently drops a required member is worse
+            # than one that raises, because a broken export otherwise looks fine
+            # until it is opened in a real BCF viewer, far from here.
+            validate_bcf_zip(out_path)
+        except BaseException:
+            made.close()
+            out_path.unlink()
+            raise
     return out_path
 
 

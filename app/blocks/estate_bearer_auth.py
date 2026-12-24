@@ -46,7 +46,7 @@ class EstateBearerAuthBlock(UniversalBlock):
     layer = 1
     tags = ["auth", "estate", "rbac"]
     default_config = {}
-    keeps = ("principals", "tokens", "access")
+    keeps = ("principals", "tokens", "access", "roles")
     one_call = True
     ui_schema = {"input": {"type": "json"}, "output": {"type": "json"}, "params": [], "quick_actions": []}
 
@@ -54,7 +54,9 @@ class EstateBearerAuthBlock(UniversalBlock):
         super().__init__(hal_block, config)
         self.principals = {}
         self.tokens = {}
+        # (principal, tenant, estate) -> what they are there. A role of one estate is none of another.
         self.access = {}
+        self.roles = {}
 
     def _pepper(self) -> Optional[str]:
         pepper = (self.config or {}).get("pepper") or os.environ.get("ESTATE_BEARER_PEPPER")
@@ -75,14 +77,16 @@ class EstateBearerAuthBlock(UniversalBlock):
         estate_role = data.get("estate_role") or "viewer"
         self.principals[principal_id] = {
             "display_name": data.get("display_name") or principal_id,
-            "role": role,
             "enabled": True,
         }
         self.access[(principal_id, tenant_id, estate_id)] = estate_role
+        self.roles[(principal_id, tenant_id, estate_id)] = role
         raw = secrets.token_urlsafe(32)
         expires = datetime.now(timezone.utc) + timedelta(hours=1)
         self.tokens[hash_token(raw, pepper)] = {
             "principal_id": principal_id,
+            "tenant_id": tenant_id,
+            "estate_id": estate_id,
             "expires_at": expires,
             "revoked": False,
         }
@@ -106,14 +110,16 @@ class EstateBearerAuthBlock(UniversalBlock):
         estate = (data.get("estate_id") or "").strip()
         if not tenant or not estate:
             return {"status": "error", "error": "estate_scope_required", "code": 400}
-        estate_role = self.access.get((row["principal_id"], tenant, estate))
-        if estate_role is None:
+        scope = (row["principal_id"], tenant, estate)
+        estate_role = self.access.get(scope)
+        # The token opens the one estate it was issued for, also where its holder has another token for another one.
+        if estate_role is None or (row.get("tenant_id"), row.get("estate_id")) != (tenant, estate):
             return {"status": "error", "error": "estate_access_denied", "code": 403}
         return {
             "status": "ok",
             "principal_id": row["principal_id"],
             "display_name": principal["display_name"],
-            "role": principal["role"],
+            "role": self.roles.get(scope, "viewer"),
             "tenant_id": tenant,
             "estate_id": estate,
             "estate_role": estate_role,

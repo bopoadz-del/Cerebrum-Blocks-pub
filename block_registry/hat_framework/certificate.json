@@ -1,0 +1,42 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "2c6fb80f7e1eaf6e51e101a40061f2df01cbdb2b79658393f6709be370b28cac",
+  "files": [
+    "app/blocks/hat_framework.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/own_envelope.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/hat_framework/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:20Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "hat_framework",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "It keeps and joins descriptions of agents; it runs none.",
+    "A hat may be registered before its base is there; it is refused only when composed."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "running a composed agent"
+    ],
+    "passed": 26,
+    "ran": 26
+  },
+  "verdict": "pass_with_limits"
+}

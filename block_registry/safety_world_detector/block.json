@@ -4,13 +4,14 @@
   "description": "YOLO-Worldv2 detector surfacing what the model sees (vest, hat, person, crack...) \u2014 class, confidence, box. Deliberately judgment-free: no violation/non-compliance vocabulary; application-layer judgments stay with the operator in the loop. Refuses honestly when SAFETY_WORLD_WEIGHTS is unset.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "ebfea2d9091a355b45b7f6555861d83dce2c18b802796ee12322241ff70d32d9",
-    "block.py": "aaf0eab62dcde9cd83925542f87801bf17c48fe394656f5c2cf8c4733dce484c"
+    "block.json": "9e84ce479d4da7a9b05d8aef249db01b14a578737d8fdaee9c46773fa0eba298",
+    "block.py": "aaf0eab62dcde9cd83925542f87801bf17c48fe394656f5c2cf8c4733dce484c",
+    "certificate.json": "1907a70518d28c5ee79c2084be46d139027bc7061ae5628ef3a92708a1ba10b3"
   },
   "id": "safety_world_detector",
   "inputs": [
     {
-      "description": "Path to the image file to run detection on",
+      "description": "Path to the image file to run detection on. Beside the input it may be anywhere; in the input it must be inside the product's folder (files_dir beside the input, or DATA_DIR)",
       "name": "file_path",
       "required": true,
       "type": "string"
@@ -56,7 +57,7 @@
     }
   ],
   "requires": [],
-  "signature": "xfZVfljle0MDhnqSk/0dlI8AhSFpoBMiabSRhMQAeNhvNbYlVoPbA+cb+EtrmGLjls73Fgbdv7VKsHour5StCA==",
+  "signature": "vYN6UiSU9D0Ofa32EyibzbucDiYi9zysb/NzsPs19dbO5D5whLyOnm/rqnJKeIbLMNMlvlCDEgB5LcU/7Tb3BQ==",
   "tags": [
     "vision",
     "safety",

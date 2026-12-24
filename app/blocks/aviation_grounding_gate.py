@@ -20,6 +20,7 @@ SAFETY_CRITICAL_DOMAINS = {"fare", "weight", "fuel", "capacity", "cargo", "reven
 
 # Units/currencies we recognise and normalise.
 _WEIGHT_UNITS = {
+    "kgs",
     "kg", "kilogram", "kilograms",
     "lb", "lbs", "pound", "pounds",
     "ton", "tons", "tonne", "tonnes",
@@ -60,6 +61,19 @@ _UNIT_CATEGORY_MAP = {
     "ratio": _RATIO_UNITS,
     "loyalty": _LOYALTY_UNITS,
     "time": _TIME_UNITS,
+}
+
+#: One name for each unit. Two units of one kind are not one unit: 500 kg is not 500 lb, 2,500 USD is not 2,500 SAR.
+_SAME_UNIT = {
+    word: name
+    for name, words in {
+        "SAR": "sar ﷼", "USD": "usd $", "EUR": "eur €", "GBP": "gbp £", "AED": "aed", "QAR": "qar", "BHD": "bhd",
+        "KWD": "kwd", "OMR": "omr", "kg": "kg kgs kilogram kilograms", "lb": "lb lbs", "ton": "ton tons", "tonne": "tonne tonnes",
+        "litre": "litre litres liter liters ltr ltrs", "gallon": "gallon gallons gal", "%": "% pct percent percentage",
+        "passenger": "pax passenger passengers", "seat": "seat seats", "mile": "mile miles", "point": "point points",
+        "hour": "hour hours hr hrs", "minute": "minute minutes min mins", "second": "second seconds sec secs",
+    }.items()
+    for word in words.split()
 }
 
 
@@ -188,18 +202,18 @@ class AviationGroundingGateBlock(TypedBlock):
             term in query.lower() for term in SAFETY_CRITICAL_DOMAINS
         )
 
-        # Build a single corpus string from citations for fast substring checks.
-        corpus_text = "\n".join(_chunk_text(c) for c in citations).lower()
+        # The figures the citations hold, each with its unit.
+        sources = [(figure, text) for text in map(_chunk_text, citations) for figure in _extract_figures(text)]
 
         # Extract candidate figures from the answer.
-        figures = _extract_figures(answer)
+        figures = _extract_figures(_without_marks(answer, len(citations)))
 
         figure_checks: List[Dict[str, Any]] = []
         worst_verdict = "pass"
         blocked_reasons: List[str] = []
 
         for figure in figures:
-            check = self._check_figure(figure, corpus_text, threshold)
+            check = self._check_figure(figure, sources, threshold)
             figure_checks.append(check)
             verdict = check["verdict"]
             if verdict == "block":
@@ -256,34 +270,32 @@ class AviationGroundingGateBlock(TypedBlock):
     # ------------------------------------------------------------------
 
     def _check_figure(
-        self, figure: Dict[str, Any], corpus_text: str, threshold: float
+        self, figure: Dict[str, Any], sources: List[Tuple[Dict[str, Any], str]], threshold: float
     ) -> Dict[str, Any]:
-        """Return a verdict for a single extracted figure."""
+        """Return a verdict for a single extracted figure.
+
+        A figure is traced to a figure of the sources: the same number and the
+        same unit. The number alone, where one of the two has no unit, is weak
+        coverage. The number with another unit only is another figure.
+        """
         value = figure["value"]
         unit = figure.get("unit")
         category = _unit_category(unit)
+        mine = _SAME_UNIT.get(unit or "")
 
-        # Normalise corpus so "$2,500", "2,500", and "2500" match each other.
-        normalised_corpus = _normalise_corpus(corpus_text)
-
-        # Search the corpus for the raw value.
-        value_in_corpus = _value_present(value, corpus_text) or _value_present(
-            value, normalised_corpus
-        )
-
-        # Search for value near compatible units.
-        unit_compatible = False
-        if unit and category:
-            unit_compatible = _unit_compatible_in_corpus(
-                value, unit, category, corpus_text
-            ) or _unit_compatible_in_corpus(value, unit, category, normalised_corpus)
+        same_value = [(_SAME_UNIT.get(f["unit"] or "") or _unit_near(f, text, mine)) for f, text in sources if f["value"] == value]
+        value_in_corpus = bool(same_value)
+        unit_compatible = bool(mine) and mine in same_value
+        other_units = sorted({u for u in same_value if u})
 
         # Build an evidence score.
         score = 0.0
-        if value_in_corpus:
-            score += 0.5
         if unit_compatible:
-            score += 0.5
+            score = 1.0
+        elif value_in_corpus and (not mine or None in same_value):
+            score = 0.5
+        elif not value_in_corpus and not unit and value.is_integer() and 1900 <= value <= 2100:
+            score = 0.5  # a year as likely as a figure: not blocked, and not passed as traced
 
         if score >= threshold:
             verdict = "pass"
@@ -299,6 +311,7 @@ class AviationGroundingGateBlock(TypedBlock):
             reason = (
                 f"Figure {value} could not be traced to a retrieved chunk "
                 f"with matching unit/currency semantics (unit={unit})."
+                + (f" The sources hold it as {', '.join(other_units)}." if value_in_corpus and other_units else "")
             )
 
         return {
@@ -338,8 +351,19 @@ def _chunk_text(citation: Any) -> str:
     if isinstance(citation, str):
         return citation
     if isinstance(citation, dict):
-        return citation.get("text", citation.get("content", ""))
+        return str(citation.get("text") or citation.get("content") or "")
     return str(citation)
+
+
+def _without_marks(answer: str, citations: int) -> str:
+    """The answer with blanks in place of the numbers that are no figure: "[2]" or "[1, 3]", which
+    name a citation that was given, and the number of a list's line."""
+    def blank(mark: re.Match) -> str:
+        named = [int(n) for n in re.findall(r"\d+", mark.group(0))]
+        return " " * len(mark.group(0)) if all(1 <= n <= citations for n in named) else mark.group(0)
+
+    answer = re.sub(r"\[\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]", blank, answer)
+    return re.sub(r"(?m)^\s*\d{1,2}[.)](?=\s)", lambda mark: " " * len(mark.group(0)), answer)
 
 
 def _extract_figures(text: str) -> List[Dict[str, Any]]:
@@ -352,18 +376,20 @@ def _extract_figures(text: str) -> List[Dict[str, Any]]:
 
     currency_symbols = r"\$|€|£|﷼"
     currency_codes = r"USD|EUR|GBP|SAR|AED|QAR|BHD|KWD|OMR"
-    physical_units = r"kg|lbs?|tons?|tonnes?|pax|passengers?|seats?|litres?|liters?|gallons?|gal|ltrs?"
+    physical_units = r"kgs?|lbs?|tons?|tonnes?|pax|passengers?|seats?|litres?|liters?|gallons?|gal|ltrs?"
     ratio_units = r"%|pct|percent|percentage"
     loyalty_units = r"miles?|points?"
     time_units = r"hours?|hrs?|minutes?|mins?|seconds?|secs?"
 
     # Number with optional thousands separator and decimal.
-    value_re = r"[+-]?\d{1,3}(?:,\d{3})*(?:\.\d+)?|\.\d+"
-    unit_re = f"(?:{currency_codes}|{currency_symbols}|{physical_units}|{ratio_units}|{loyalty_units}|{time_units})"
+    # The whole number, with separators or without; a sign is one only where no word or number stands before it.
+    value_re = r"(?:(?<![\w.,])[+-])?(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?|\.\d+"
+    currency_re = f"(?:(?<![^\\W\\d_])(?:{currency_codes})|{currency_symbols})"
+    unit_re = f"(?:(?:{currency_codes}|{physical_units}|{ratio_units}|{loyalty_units}|{time_units})(?![^\\W\\d_])|{currency_symbols}|%)"
 
     # Pattern: optional leading unit, value, optional trailing unit.
     pattern = re.compile(
-        rf"(?P<pre_unit>{unit_re})?\s*(?P<value>{value_re})\s*(?P<post_unit>{unit_re})?",
+        rf"(?P<pre_unit>{currency_re})?\s*(?P<value>{value_re})\s*(?P<post_unit>{unit_re})?",
         re.IGNORECASE,
     )
 
@@ -374,14 +400,10 @@ def _extract_figures(text: str) -> List[Dict[str, Any]]:
         except ValueError:
             continue
 
-        # Skip bare integers that are likely years, counts in prose, etc.
-        if value.is_integer() and 1900 <= value <= 2100:
-            continue
-
         # Skip fiscal periods (Q1, Q2, H1, H2) and ordinals (1st, 2nd, 3rd).
-        start = match.start()
+        start, end = match.span("value")
         prefix = text[start - 1 : start] if start > 0 else ""
-        suffix = text[match.end() : match.end() + 2] if match.end() < len(text) else ""
+        suffix = text[end : end + 2]
         if prefix.upper() in {"Q", "H"}:
             continue
         if suffix.lower() in {"st", "nd", "rd", "th"}:
@@ -411,75 +433,15 @@ def _unit_category(unit: Optional[str]) -> Optional[str]:
     return None
 
 
-def _value_present(value: float, corpus_text: str) -> bool:
-    """Check whether the numeric value appears in the corpus."""
-    str_value = _format_value(value)
-    return str_value in corpus_text
-
-
-def _unit_compatible_in_corpus(
-    value: float, unit: str, category: str, corpus_text: str
-) -> bool:
-    """Check whether value appears near a compatible unit in the corpus.
-
-    Uses a positional window check so currency symbols (e.g. "$") and
-    comma-formatted numbers do not fail on regex word-boundary rules.
-    """
-    str_value = _format_value(value)
-    compatible_units = _UNIT_CATEGORY_MAP.get(category, set())
-    lower_text = corpus_text.lower()
-    normalised_text = _normalise_corpus(corpus_text)
-
-    for compat in compatible_units:
-        # Find every occurrence of the compatible unit in the original text.
-        start = 0
-        while True:
-            idx = lower_text.find(compat, start)
-            if idx == -1:
-                break
-            window_start = max(0, idx - 50)
-            window_end = min(len(lower_text), idx + len(compat) + 50)
-            window = lower_text[window_start:window_end]
-            normalised_window = _normalise_corpus(window)
-            if str_value in window or str_value in normalised_window:
-                return True
-            start = idx + len(compat)
-
-        # Also find every occurrence of the value and check for a nearby unit.
-        start = 0
-        while True:
-            idx = normalised_text.find(str_value, start)
-            if idx == -1:
-                break
-            window_start = max(0, idx - 50)
-            window_end = min(len(normalised_text), idx + len(str_value) + 50)
-            window = normalised_text[window_start:window_end]
-            if compat in window:
-                return True
-            start = idx + len(str_value)
-
-    return False
-
-
-def _format_value(value: float) -> str:
-    """Format a value the same way it likely appears in text."""
-    if value.is_integer():
-        return str(int(value))
-    return str(value)
-
-
-def _normalise_corpus(text: str) -> str:
-    """Return a stripped version of corpus text for fuzzy value matching.
-
-    Removes common currency symbols and thousands separators so "$2,500",
-    "2,500", and "2500" all collapse to the same searchable form.
-    """
-    text = text.lower()
-    # Drop currency symbols (ASCII and Arabic riyal sign).
-    text = re.sub(r"[\$\€\£\﷼]", "", text)
-    # Strip thousands separators.
-    text = text.replace(",", "")
-    return text
+def _unit_near(figure: Dict[str, Any], text: str, unit: Optional[str]) -> Optional[str]:
+    """``unit`` when a source figure with no unit of its own has it close by, as under a
+    heading "Fare (SAR)"; a word of it, never a part of another word."""
+    if not unit or figure["unit"]:
+        return None
+    start, end = figure["span"]
+    near = text[max(0, start - 50):end + 50].lower()
+    words = [re.escape(word) for word, name in _SAME_UNIT.items() if name == unit]
+    return unit if re.search(rf"(?<![^\W\d_])(?:{'|'.join(words)})(?![^\W\d_])", near) else None
 
 
 def _implies_numeric_answer(query: str) -> bool:

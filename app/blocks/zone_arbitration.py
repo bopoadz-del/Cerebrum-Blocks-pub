@@ -13,6 +13,7 @@ from __future__ import annotations
 import time
 from typing import Any, Dict, List
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -50,6 +51,7 @@ class ZoneArbitrationBlock(UniversalBlock):
         super().__init__(hal_block=hal_block, config=config)
         self._committed: List[Dict[str, Any]] = []
 
+    @only_what_is_said
     async def process(self, input_data, params=None):
         payload = input_data if isinstance(input_data, dict) else {}
         action = str(payload.get("action", "arbitrate")).lower()
@@ -75,7 +77,10 @@ class ZoneArbitrationBlock(UniversalBlock):
         clash_id = str(payload.get("clash_id", ""))
         if not clash_id:
             return _envelope("error", error="clash_id is required")
-        if not payload.get("has_proposal", False):
+        proposal = payload.get("has_proposal", False)
+        if not isinstance(proposal, bool):
+            return _envelope("error", error=f"has_proposal is true or false, not {str(proposal)[:20]!r}")
+        if not proposal:
             return _envelope("refused", error="no proposal to arbitrate", detail={"clash_id": clash_id})
         zones = payload.get("zones") or []
         if not isinstance(zones, list) or not all(isinstance(z, dict) and z.get("zone_key") for z in zones):
@@ -92,6 +97,11 @@ class ZoneArbitrationBlock(UniversalBlock):
         failing = [k for k, v in verdicts.items() if v != "pass"]
         if failing:
             return _envelope("refused", error="single pass refused — at least one zone monitor failed", detail={"zones_failed": failing, "zones_checked": sorted(verdicts)})
+        there = next((r for r in self._committed if r["clash_id"] == clash_id), None)
+        if there is not None:
+            if there["zones_checked"] != sorted(verdicts):
+                return _envelope("refused", error="this clash is committed already, by other zones", detail={"committed": there})
+            return _envelope("ok", {"committed": True, "already_committed": True, "arbitration": there})
         record = {"clash_id": clash_id, "zones_checked": sorted(verdicts), "committed_at": time.time()}
         self._committed.append(record)
         return _envelope("ok", {"committed": True, "arbitration": record})

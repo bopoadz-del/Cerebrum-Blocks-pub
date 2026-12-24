@@ -26,7 +26,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "89fbff16e2b825bdb3b708feb171586d6660ea48a1832d28d5cf7991eccd7c76",
-    "block.py": "3070a4f9e06f1a722209014252c14717acba8ab904cef91f6c093a4a768592fe"
+    "block.py": "3070a4f9e06f1a722209014252c14717acba8ab904cef91f6c093a4a768592fe",
+    "certificate.json": "8f4750c050acdf2c8b498800c9cafc66f509286da1be9980207cba11d7f92f0e"
   },
   "id": "subprocess_env_guard",
   "inputs": [
@@ -84,7 +85,7 @@
     }
   ],
   "requires": [],
-  "signature": "LjG2TWmk19SHru8KIueSuq1wbWoUtx6aSdt86Jr7EfsDgZ87avMI/nz6bpufoeMYWaGaNywEXPHYxx0iFrq/DQ==",
+  "signature": "CU6ayJUKEXoc0ewC9NEROwdbuWbxbOUlv18MDDfiW9WxbF2R+wVBvN5G+hb5xW2lSXvIbXdurebE6Axsd6NrCA==",
   "tags": [
     "security",
     "process-isolation",

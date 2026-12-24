@@ -16,6 +16,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from app.core.typed_block import TypedBlock, Schema, ContentType
+from app.core.universal_base import result_is_refusal
 
 
 logger = logging.getLogger(__name__)
@@ -152,6 +153,7 @@ class AviationCargoKitBlock(TypedBlock):
             "citations": [],
             "grounding": None,
             "blocked_reason": message,
+            "error": message,
             "disclaimers": [
                 "Verify before operational use.",
                 "Cargo weights and dimensions are safety-critical.",
@@ -171,7 +173,7 @@ class AviationCargoKitBlock(TypedBlock):
                 return await self.hal.get_block(name)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("HAL resolution failed for %s: %s", name, exc)
-        return None
+        return self.resolve_block(name)
 
     async def _retrieve(self, query: str, project_id: str, k: int) -> List[Dict]:
         vector_search = await self._resolve_block("vector_search")
@@ -180,10 +182,12 @@ class AviationCargoKitBlock(TypedBlock):
 
         result = await vector_search.process(
             {"query": query},
-            params={"operation": "search", "collection": project_id, "n": k},
+            params={"operation": "search", "collection": project_id, "n_results": k},
         )
         if not isinstance(result, dict):
             return []
+        if result_is_refusal(result):
+            raise RuntimeError(f"vector_search: {result.get('error') or result.get('status')}")
 
         results = result.get("results", result.get("result", {}).get("results", []))
         citations = []
@@ -220,7 +224,10 @@ class AviationCargoKitBlock(TypedBlock):
         )
         if not isinstance(result, dict):
             return str(result)
-        return result.get("text") or result.get("response") or result.get("answer") or str(result)
+        said = result.get("text") or result.get("response") or result.get("answer")
+        if result_is_refusal(result) or not isinstance(said, str) or not said.strip():
+            raise RuntimeError(f"chat gave no answer: {result.get('error') or result.get('status') or 'its answer is empty'}")
+        return said
 
     async def _ground(
         self, query: str, answer: str, citations: List[Dict]

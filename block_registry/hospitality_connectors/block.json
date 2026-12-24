@@ -20,11 +20,22 @@
   "description": "Hospitality enterprise connectors ported from <private-repo> connectors/base.py + connectors/{opera,micros,maximo,grms,gaming_cms,loyalty_lms}.py + hotelops/event_bus.py (real): connect->fetch->normalise->emit with automatic fixture-vs-live switching, typed HotelEvent topics on a bus kept in a file under DATA_DIR, the maximo aconex/procore/bim out-of-scope refusal, and the donor's GRMS room-map evidence branch. Live mode is httpx and fails closed (refused) when an address or key is missing: the sample never stands in for it, and says that it is one. Fixture records vendored from the donor fixtures/.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "b711b5781f8ce2302bccfb113a960cee70890044524909f7a5428c685a6a887f",
-    "block.py": "9e9a711086e68109aa4d0fc3884caf6d310d08f8cd8889c27e23e6a9260fcf89"
+    "block.json": "b68f0d10a7fadfbc7260b090bf5330520f1c0c66d0e539d29b8fd1e8cda12ef8",
+    "block.py": "9e9a711086e68109aa4d0fc3884caf6d310d08f8cd8889c27e23e6a9260fcf89",
+    "certificate.json": "90a6b0f57f86a25ae02451b52fae5c069a469b18d90dcc4ae31e6944f747f6b2"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/hospitality_connectors:latest",
+    "type": "docker"
   },
   "id": "hospitality_connectors",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "default": "ingest",
       "description": "What the block does; one of: systems, connect, fetch, normalise, ingest, bus",
@@ -116,6 +127,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -130,10 +142,14 @@
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "network",
+      "scope": "http.outbound"
     }
   ],
   "requires": [],
-  "signature": "93IHM/TGdW9BXkQBdZt2R9VvpDtJroqbPOdvu7I5rW8IgtPcuSEXirMa2biuaCdvkfdtsU2Hmhl8lmNggx0cCA==",
+  "signature": "02BaSj6icinALV05Yi61YBS82U88YXZj11TjHHsDKsEoxt3h4XmchpDEOU9scL0FRcuwlug3IEZ1rSAwvBh9Aw==",
   "tags": [
     "connector",
     "hotel",
@@ -144,6 +160,69 @@
     "hotelops"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "systems",
+        "connect",
+        "fetch",
+        "normalise",
+        "ingest",
+        "bus"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "System",
+      "name": "system",
+      "options": [
+        "opera",
+        "micros",
+        "maximo",
+        "grms",
+        "gaming_cms",
+        "loyalty_lms"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Resource",
+      "name": "resource",
+      "widget": "text"
+    },
+    {
+      "label": "Id",
+      "name": "id",
+      "widget": "text"
+    },
+    {
+      "label": "Raw",
+      "name": "raw",
+      "widget": "json"
+    },
+    {
+      "label": "Surface",
+      "name": "surface",
+      "widget": "text"
+    },
+    {
+      "label": "Topic Prefix",
+      "name": "topic_prefix",
+      "widget": "text"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "number"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

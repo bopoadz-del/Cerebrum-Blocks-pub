@@ -32,6 +32,7 @@ import time
 from typing import Any, Dict
 
 from app.core.own_answer import own_answer
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -143,6 +144,7 @@ class HmacWebhookReceiverBlock(UniversalBlock):
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}]},
     }
 
+    @only_what_is_said(keep=("body", "payload"))
     async def process(self, input_data, params=None):
         payload = input_data if isinstance(input_data, dict) else {}
         action = str(payload.get("action", "verify")).lower()
@@ -167,6 +169,9 @@ class HmacWebhookReceiverBlock(UniversalBlock):
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
 
     async def execute(self, input_data, params=None):
+        if isinstance(params, dict) and "secret" in params and not str(params["secret"] or "").strip():
+            # the product's own secret is not set: nobody else's is taken in its place
+            return _envelope("refused", error="secret is said beside the input and is empty: set it, nothing is signed or verified without one")
         answer = await own_answer(self, input_data, params)
         if answer["status"] == "ok" and answer["result"].get("verified"):
             beside = isinstance(params, dict) and params.get("secret")

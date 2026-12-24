@@ -12,8 +12,9 @@ import hashlib
 import math
 import time
 import uuid
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -24,8 +25,13 @@ def _envelope(status, result=None, error=None, detail=None):
 _APPROVAL_TTL_S = 3600
 
 
+#: Who asks, for which customer, for what.
+_NAMES = ("tenant_id", "principal_id", "action_id")
+
+
 def heal_approval_digest(*, tenant_id: str, action_id: str, principal_id: str) -> str:
-    payload = f"{tenant_id}:{action_id}:{principal_id}"
+    # A colon inside a name is marked, so that a:b with c is not a with b:c.
+    payload = ":".join(name.replace("\\", "\\\\").replace(":", "\\:") for name in (tenant_id, action_id, principal_id))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -59,8 +65,9 @@ class HealApprovalBlock(UniversalBlock):
         super().__init__(hal_block=hal_block, config=config)
         self._approvals: Dict[str, Dict[str, Any]] = {}
 
+    @only_what_is_said
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(params or {}), **input_data}
         action = str(payload.get("action", "create")).lower()
         try:
             if action == "create":
@@ -68,11 +75,8 @@ class HealApprovalBlock(UniversalBlock):
             if action == "consume":
                 return self._consume(payload)
             if action == "digest":
-                return _envelope("ok", {"digest": heal_approval_digest(
-                    tenant_id=str(payload.get("tenant_id", "")),
-                    action_id=str(payload.get("action_id", "")),
-                    principal_id=str(payload.get("principal_id", "")),
-                )})
+                names, wrong = self._names(payload)
+                return _envelope("error", error=wrong) if wrong else _envelope("ok", {"digest": heal_approval_digest(**names)})
             return _envelope("error", error=f"unknown action: {action}", detail={"known": ["create", "consume", "digest"]})
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
@@ -85,25 +89,30 @@ class HealApprovalBlock(UniversalBlock):
             told["result"] = {**(told["result"] or {}), "kept": told.pop("kept")}
         return told
 
+    @staticmethod
+    def _names(payload: Dict[str, Any]) -> Tuple[Dict[str, str], str]:
+        """The three names as text, or what is wrong with them. A number is a name, a list or a yes is none."""
+        if any(isinstance(payload.get(n), bool) or not isinstance(payload.get(n), (str, int)) for n in _NAMES):
+            return {}, "tenant_id, principal_id and action_id are required, each as a text"
+        return {n: str(payload[n]) for n in _NAMES}, ""
+
     def _create(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        tenant_id = str(payload.get("tenant_id", ""))
-        principal_id = str(payload.get("principal_id", ""))
-        action_id = str(payload.get("action_id", ""))
-        if not (tenant_id and principal_id and action_id):
-            return _envelope("error", error="tenant_id, principal_id and action_id are required")
+        names, wrong = self._names(payload)
+        if wrong:
+            return _envelope("error", error=wrong)
         longest = self.config.get("ttl_seconds")
         ttl = payload.get("ttl_seconds", longest)
         if isinstance(ttl, bool) or not isinstance(ttl, (int, float)) or not math.isfinite(ttl):
             return _envelope("error", error="ttl_seconds must be a number of seconds")
+        if ttl <= 0:
+            return _envelope("error", error="ttl_seconds must be above 0: an approval that is over when it is given is none")
         if ttl > longest:
             return _envelope("refused", error=f"ttl_seconds {ttl} is more than the {longest} seconds the product allows")
         approval_id = str(uuid.uuid4())
         record = {
             "approval_id": approval_id,
-            "tenant_id": tenant_id,
-            "principal_id": principal_id,
-            "action_id": action_id,
-            "digest": heal_approval_digest(tenant_id=tenant_id, action_id=action_id, principal_id=principal_id),
+            **names,
+            "digest": heal_approval_digest(**names),
             "expires_at": time.time() + ttl,
             "consumed": False,
         }
@@ -119,7 +128,7 @@ class HealApprovalBlock(UniversalBlock):
             return _envelope("refused", error="approval already consumed (replay refused)", detail={"approval_id": approval_id})
         if time.time() > record["expires_at"]:
             return _envelope("refused", error="approval expired", detail={"approval_id": approval_id, "expires_at": record["expires_at"]})
-        for field in ("tenant_id", "principal_id", "action_id"):
+        for field in _NAMES:
             if str(payload.get(field, "")) != record[field]:
                 return _envelope("refused", error=f"approval {field} mismatch", detail={"approval_id": approval_id})
         record["consumed"] = True

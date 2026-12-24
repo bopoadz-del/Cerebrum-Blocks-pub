@@ -473,6 +473,16 @@ class ValidationBlock(UniversalBlock):
 
         budget = ctx.get("budget")
         cost = item.get("cost")
+        not_compared = [name for name, one, other in (("duration", duration, project_total_days), ("cost", cost, budget)) if one is None or other is None]
+        if len(not_compared) == 2:
+            return {
+                "stage": "operational",
+                "status": "skipped",
+                "issues": [],
+                "details": {"reason": "nothing to compare with: neither a duration with project_total_days nor a cost with a budget"},
+            }
+        if not_compared:
+            details["not_compared"] = not_compared
         unlike = item.get("currency"), ctx.get("currency")
         if budget is not None and cost is not None and None not in unlike and str(unlike[0]).upper() != str(unlike[1]).upper():
             issues.append(f"cost is in {unlike[0]} and the budget in {unlike[1]}: they are not compared")
@@ -486,6 +496,14 @@ class ValidationBlock(UniversalBlock):
                 }
             except (TypeError, ValueError):
                 issues.append("non-numeric cost or budget")
+            if not issues and unlike.count(None) == 1:
+                named, bare = ("cost", "budget") if unlike[1] is None else ("budget", "cost")
+                return {
+                    "stage": "operational",
+                    "status": "warn",
+                    "issues": [f"the {named} is in {unlike[0] or unlike[1]} and the {bare} names no currency: they were compared as if it were the same"],
+                    "details": details,
+                }
 
         return {
             "stage": "operational",
@@ -805,6 +823,40 @@ def test_the_block_answers_in_its_envelope():
             "errors": errors
         }
         
+    @staticmethod
+    def _names_used(code: str) -> set:
+        """Every name the source imports or uses, in full: ``from os import system as s; s()`` is os.system."""
+        try:
+            tree = ast.parse(code)
+        except (SyntaxError, ValueError):
+            return set()
+        stands_for: Dict[str, str] = {}
+        whole_modules: List[str] = []
+        used = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for one in node.names:
+                    used.add(one.name)
+                    if one.asname:
+                        stands_for[one.asname] = one.name
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                for one in node.names:
+                    if one.name == "*":
+                        whole_modules.append(node.module)
+                        continue
+                    used.add(f"{node.module}.{one.name}")
+                    stands_for[one.asname or one.name] = f"{node.module}.{one.name}"
+        for node in ast.walk(tree):
+            path, inner = [], node
+            while isinstance(inner, ast.Attribute):
+                path.append(inner.attr)
+                inner = inner.value
+            if isinstance(inner, ast.Name):
+                rest = path[::-1]
+                used.add(".".join([stands_for.get(inner.id, inner.id), *rest]))
+                used.update(".".join([module, inner.id, *rest]) for module in whole_modules)
+        return used
+
     async def _do_security_scan(self, code: str) -> Dict:
         """Security scan for dangerous patterns"""
         findings = []
@@ -821,9 +873,10 @@ def test_the_block_answers_in_its_envelope():
                 })
                 score -= 0.2
                 
-        # Check for forbidden imports
+        # Check for forbidden imports, also under the name the source gives them
+        used = self._names_used(code)
         for forbidden in self.config["forbidden_imports"]:
-            if re.search(rf"(?<![\w.]){re.escape(forbidden)}(?!\w)", code):
+            if re.search(rf"(?<![\w.]){re.escape(forbidden)}(?!\w)", code) or any(name == forbidden or name.startswith(forbidden + ".") for name in used):
                 findings.append({
                     "type": "forbidden_import",
                     "import": forbidden,

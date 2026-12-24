@@ -12,11 +12,12 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "SCIM 2.0 provider registry ported from Cerebrum enterprise/scim.py: auth_type bearer/oauth, provider tokens stored as SHA-256 hashes (the donor's plaintext column is deliberately not ported), sync status tracking, user upsert attribute mapping. Providers and users are kept in a file under DATA_DIR, each customer's (tenant_id) apart. It keeps the register; it calls no directory and syncs nobody by itself.",
+  "description": "SCIM 2.0 provider registry ported from Cerebrum enterprise/scim.py: auth_type bearer_token (oauth is not ported and is refused), provider tokens stored as SHA-256 hashes (the donor's plaintext column is deliberately not ported), sync status tracking, user upsert attribute mapping. Providers and users are kept in a file under DATA_DIR, each customer's (tenant_id) apart. It keeps the register; it calls no directory and syncs nobody by itself.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "763d84b3aff6a9a4a1d166955ee6922db610986c7c44adf73eca762c21493e61",
-    "block.py": "3b55a5dd19862609e9e41c3fd193299f2d6bac116a357f52a99950442b67eb7f"
+    "block.json": "c5569c399a64fb3398690b1a37bdf6b51246ecf881e7d0152bf55c2c4879b4ae",
+    "block.py": "3b55a5dd19862609e9e41c3fd193299f2d6bac116a357f52a99950442b67eb7f",
+    "certificate.json": "af4893a37d559dbd318832e665a631a8c9e1e8789a8dd662ddbb57b1356154b1"
   },
   "id": "scim_provisioning",
   "inputs": [
@@ -68,7 +69,7 @@
     }
   ],
   "requires": [],
-  "signature": "1TmSaauP300MIuTXYW5RxLQgDwMKHZPyckSs7CiT5qw0h2B3Qnk+oRFr0EjNjHT8YbZsOdQwtpQnTkAd+ABgDA==",
+  "signature": "7f5JzhWr+4qMz98MIUw96qUqR9rwf9Rp0QEjLh2xwtOsbeGYVW36rSueGNv0bHL3MBVEf3Qmx8X3s1llphUNBg==",
   "tags": [
     "scim",
     "enterprise",

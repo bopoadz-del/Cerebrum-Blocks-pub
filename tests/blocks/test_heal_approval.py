@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 
 os.environ.setdefault("ENV", "test")
 
@@ -40,8 +41,9 @@ def test_field_mismatch_refused():
 
 def test_expiry_refused():
     b = HealApprovalBlock()
-    c = _run(b.process({"action": "create", "tenant_id": "t1", "principal_id": "u1", "action_id": "heal-x", "ttl_seconds": -1}))
+    c = _run(b.process({"action": "create", "tenant_id": "t1", "principal_id": "u1", "action_id": "heal-x", "ttl_seconds": 0.01}))
     aid = c["result"]["approval"]["approval_id"]
+    time.sleep(0.05)
     r = _run(b.process({"action": "consume", "approval_id": aid, "tenant_id": "t1", "principal_id": "u1", "action_id": "heal-x"}))
     assert r["status"] == "refused"
     assert "expired" in r["error"]

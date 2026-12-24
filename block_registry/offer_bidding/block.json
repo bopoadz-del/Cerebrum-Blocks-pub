@@ -20,8 +20,9 @@
   "description": "Deterministic task-marketplace bidding: provider offers, customer accept/decline/counter, budget guards, and an auditable weighted ranking of open offers. Keeps the offers from call to call. An offer placed with its customer_id is decided by that customer alone.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "451d6d4b5047c5d87a7a2c1e1896869d9f08a0310291bc21b77aec997a42e5a7",
-    "block.py": "2d473b916e7308daf6bfd57d9117be83686289ac84256537b996a5ca9e270938"
+    "block.json": "2cd7d8bd319142cd4ca805b9a837d47de290353759e64fda6bf2565d19290b9e",
+    "block.py": "2d473b916e7308daf6bfd57d9117be83686289ac84256537b996a5ca9e270938",
+    "certificate.json": "ee2c614a2d31b34ef888161ece48ff422eda4bac2b97495ff91b423644835881"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -38,7 +39,7 @@
     },
     {
       "default": "place",
-      "description": "Bidding operation",
+      "description": "What the block does; one of: place, accept, decline, counter, rank, status",
       "name": "operation",
       "options": [
         "place",
@@ -71,6 +72,7 @@
     {
       "description": "Bidding operation result (placed offer, decision, counter, ranked offers, offer status)",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -94,7 +96,7 @@
     }
   ],
   "requires": [],
-  "signature": "Wr9nrVylHpnNKesYsBPnzac1oQXkkw2E45lsJdY82RnSzAuHrguAZg+62qtxvqrpwc9Hex70uk6IDGjf++92BA==",
+  "signature": "y1V8BZVncIrcHKsRPgU7+SefUoXgzuD3bjFlIbdKZq+RUFQ83a8p3v0fGtLUljMFu7Ke8QtezLWS/ZoBmgm5Dw==",
   "tags": [
     "domain",
     "marketplace",

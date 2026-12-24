@@ -20,14 +20,20 @@
   "description": "real: MEP review discipline ported from <private-repo> app/review.py (approve/reject/edit rules), app/review_package.py (verification_of / enrich_change_set / annotate_bcf) and app/monitors/base.py (three-valued monitor contract: fail > conditional > pass, never conflating \"nothing objected\" with \"everything passed\"). Approve refuses while unacknowledged unprovable checks remain; reject reopens eligible clashes; edit maps a re-monitored verdict to verified / verified_conditional / escalated. The ledger is kept in a file under DATA_DIR, each review (`ledger`: the project and zone it is about) apart. Monitor implementations are the caller's. A BCF package is annotated in place, and only in the folder the program named (bcf_dir in the config, else DATA_DIR).",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "28b4fc04dee901114fd92e31e48203e10824c1574e5600baabdf38ea12df449d",
-    "block.py": "b16c7b403af3b8364b7b38f4877f026f4aff38a7642f849e46cd36be2caff547"
+    "block.json": "ec65bf99a4ecd2614e96e9d41fb74f2fd276f2c64f4becec55dd3898906f8f7b",
+    "block.py": "b16c7b403af3b8364b7b38f4877f026f4aff38a7642f849e46cd36be2caff547",
+    "certificate.json": "1191a5e4f27c8b9763d8e8a5746601bc7e6aeeecbc048c70bea1197d9ac1c334"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/mep_review_ledger:latest",
+    "type": "docker"
   },
   "id": "mep_review_ledger",
   "inputs": [
     {
       "description": "action + clashes/results/change_set",
       "name": "input",
+      "required": false,
       "type": "json"
     },
     {
@@ -44,6 +50,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -65,7 +72,7 @@
     }
   ],
   "requires": [],
-  "signature": "7YUZrES2a5ftu+PXxVGpC9n7y2IWovMBhUf9jVPcIPryvrlGnbKjIrmjP6HyC2l2gbKWkIZy/NVnGxjSjdhFDw==",
+  "signature": "9+IeSCnZNLsSQFB2xI39ZB/vezHT/ZmkCa281jAmxM9GoumoHW+htujcy+fKUN9d4qBaxW26zUq5G8LfpLLxAQ==",
   "tags": [
     "bim",
     "mep",
@@ -76,6 +83,18 @@
     "bim-manager"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Ledger",
+      "name": "ledger",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

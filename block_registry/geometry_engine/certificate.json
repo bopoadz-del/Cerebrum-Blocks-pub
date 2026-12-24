@@ -1,0 +1,39 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "e9d011f8ebd86f7ae953ecf2f551f170b8e0d4cfa985994a22a84486d7372bc7",
+  "files": [
+    "app/blocks/geometry_engine.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/geometry_engine/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:16Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "geometry_engine",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Without the package manifold3d, touching or crossing bodies are proven to clash but the depth is not measured. The answer says so."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "The exact volume of an overlap, which needs manifold3d"
+    ],
+    "passed": 37,
+    "ran": 37
+  },
+  "verdict": "pass_with_limits"
+}

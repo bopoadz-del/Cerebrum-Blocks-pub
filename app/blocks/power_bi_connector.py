@@ -82,8 +82,20 @@ def power_bi_kpi_rows(seed_key: str, count: int = 14) -> List[Dict[str, Any]]:
     return rows
 
 
+#: The fields of the shared KPI shape, and where each is read.
+_KPI_FIELDS = {"date": "date", "store": "store_id", "total_sales": "total_sales", "transaction_count": "transaction_count",
+               "stockout_events": "stockout_events", "supplier_delay_events": "supplier_delay_events"}
+
+#: The most signs one cell of an XLSX file holds.
+_CELL = 32767
+
+
 class NothingToExport(ValueError):
     """An export was asked for and no rows were given."""
+
+
+class TooLongForACell(ValueError):
+    """A text that an XLSX cell cannot hold whole."""
 
 
 def _columns(rows: List[Dict[str, Any]]) -> List[str]:
@@ -96,6 +108,9 @@ def _fill(ws, rows: List[Dict[str, Any]]) -> None:
     headers = _columns(rows)
     for r, values in enumerate([headers, *([row.get(h) for h in headers] for row in rows)], 1):
         for c, value in enumerate(values, 1):
+            if isinstance(value, str) and len(value) > _CELL:
+                raise TooLongForACell(f"{'the name of column' if r == 1 else f'row {r - 1},'} {str(headers[c - 1])[:60]!r} has {len(value)} characters and a cell of an "
+                                      f"XLSX file holds {_CELL}: nothing is cut; use export_csv, or give it in parts")
             cell = ws.cell(row=r, column=c, value=value)
             if isinstance(value, str):
                 cell.data_type = "s"
@@ -206,7 +221,7 @@ class PowerBiConnectorBlock(UniversalBlock):
                     "publish_dataset", "refresh_semantic_model", "get_embed_url",
                 ]},
             )
-        except NothingToExport as exc:
+        except (NothingToExport, TooLongForACell) as exc:
             return _envelope("refused", error=str(exc))
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers
             return _envelope("error", error=str(exc), detail={"type": type(exc).__name__})
@@ -290,19 +305,14 @@ class PowerBiConnectorBlock(UniversalBlock):
         records = payload.get("records")
         if not isinstance(records, list) or not records or not all(isinstance(r, dict) for r in records):
             return _envelope("error", error="records must be a list of objects, with at least one")
-        return _envelope("ok", {
-            "records": [
-                {
-                    "date": rec.get("date"),
-                    "store": rec.get("store_id"),
-                    "total_sales": rec.get("total_sales"),
-                    "transaction_count": rec.get("transaction_count"),
-                    "stockout_events": rec.get("stockout_events"),
-                    "supplier_delay_events": rec.get("supplier_delay_events"),
-                }
-                for rec in records
-            ],
-        })
+        empty = [at for at, rec in enumerate(records) if all(rec.get(name) is None for name in _KPI_FIELDS.values())]
+        if empty:
+            return _envelope("error", error=f"record {empty[0]} has none of the fields {', '.join(_KPI_FIELDS.values())}", detail={"records_without_a_field": empty[:100]})
+        told = []
+        for rec in records:
+            other = {name: value for name, value in rec.items() if name not in _KPI_FIELDS.values()}
+            told.append({**{field: rec.get(name) for field, name in _KPI_FIELDS.items()}, **({"other": other} if other else {})})
+        return _envelope("ok", {"records": told})
 
     def _not_implemented(self, action: str) -> Dict[str, Any]:
         # Ported from power_bi.py push(): these stay honest stubs.

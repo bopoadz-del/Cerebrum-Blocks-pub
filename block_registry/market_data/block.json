@@ -7,11 +7,12 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Market data ported from <private-repo> stockPriceService.ts/alertService.ts: dual-provider failover (Twelve Data -> Alpha Vantage -> cached), per-provider quote normalization, alert evaluation (ABOVE/BELOW/EQUALS). Live quotes need provider API keys via env; unconfigured calls are refused by name. NEVER the backtest.",
+  "description": "Puts a quote that the caller got from Twelve Data or Alpha Vantage into one shape, and holds alerts (ABOVE/BELOW/EQUALS a value) against the quotes the caller gives; an alert without a quote is named. It fetches nothing and has no failover: provider_order is only the order to ask them in. NEVER the backtest.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "f7fc00af785481ed024cf36ab08b5817a3c8001c884e3d62ee1835b9ac23e339",
-    "block.py": "756d47fa692d0c8f936c8faa28288280e77f7ab8cc8d0b4e24af0eb2e703e19b"
+    "block.json": "a8735bf954a6d578ab220c49bd5ab6d4fef8e2eed811d5a623575982358dd4b5",
+    "block.py": "756d47fa692d0c8f936c8faa28288280e77f7ab8cc8d0b4e24af0eb2e703e19b",
+    "certificate.json": "91ddc038eb732d814f6d01821b1b1e19459560cc13e91d2633c7c12a336ea002"
   },
   "id": "market_data",
   "inputs": [
@@ -51,7 +52,7 @@
     }
   ],
   "requires": [],
-  "signature": "y8rSgpx/lG8dvG0aCEnS8luMbn5a8aR9Ob160WSI7BhvJ8CQRWRBgdiTUqR4E8+XslWRSc2XxZn36cVGlkuBAw==",
+  "signature": "iQvwZUCee/fNIxUTicIGEuM5hxSy4EHR2dePVTI/0x1aZBLEiF3Su2xSVpjRnEdDlr+BdpmDrX4quE0PukvDAQ==",
   "tags": [
     "market-data",
     "finance",

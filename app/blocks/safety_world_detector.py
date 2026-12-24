@@ -31,8 +31,9 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from app.core.one_call import NotOneCall, one_call
+from app.core.product_says import NotOpened, in_folder
 from app.core.universal_base import UniversalBlock
-
 try:
     from ultralytics import YOLO
 except ImportError:
@@ -156,28 +157,30 @@ class SafetyWorldDetectorBlock(UniversalBlock):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
-        action = params.get("action")
-        if isinstance(input_data, dict) and not action:
-            action = input_data.get("action")
-        if action and action != "detect":
-            return {"error": f"Unknown action: {action}", "available": ["detect"]}
-
         if not isinstance(input_data, dict):
             return {"error": "input must be a dict with file_path"}
-        file_path = input_data.get("file_path")
-        if not file_path:
-            return {"error": "file_path required"}
-        path = Path(file_path)
+        try:
+            said = one_call(input_data, params, same=(("confidence", "conf"),))
+            action = said.get("action")
+            if action and action != "detect":
+                return {"error": f"Unknown action: {action}", "available": ["detect"]}
+            file_path = said.get("file_path")
+            if not file_path:
+                return {"error": "file_path required"}
+            # The program's own file may be anywhere; one that only the request names is in the product's folder.
+            path = Path(file_path if params.get("file_path") else in_folder(file_path, params, self.config))
+        except (NotOneCall, NotOpened) as why:
+            return {"error": str(why)}
         if not path.is_file():
             return {"error": f"file not found: {file_path}"}
 
-        conf_raw = input_data.get("confidence", input_data.get("conf"))
+        conf_raw = said.get("confidence")
         try:
-            conf = float(conf_raw) if conf_raw is not None else float(
-                self.config["confidence_threshold"]
-            )
+            conf = float(self.config["confidence_threshold"] if conf_raw is None else conf_raw)
+            if isinstance(conf_raw, bool) or not 0 <= conf <= 1:
+                raise ValueError
         except (TypeError, ValueError):
-            return {"error": f"confidence must be a number, got {conf_raw!r}"}
+            return {"error": f"confidence must be a number from 0 to 1, got {conf_raw!r}"}
 
         detector = self._ensure_detector()
         if detector is None:

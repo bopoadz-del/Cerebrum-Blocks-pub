@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "f0818ef3b1e2e136807252070bc6093a8fa10475e814d31f545a617bb3cf2647",
-    "block.py": "f1d064e3d5ff62f6991154c061bda62b505a2d8726bcc69a72bbc2ed128a157b"
+    "block.py": "f1d064e3d5ff62f6991154c061bda62b505a2d8726bcc69a72bbc2ed128a157b",
+    "certificate.json": "9b2169aacf44a7df71526fe9081dabadd7c298ad92f25fdfb863a20968bd8646"
   },
   "id": "evidence_chain",
   "inputs": [
@@ -69,7 +70,7 @@
     }
   ],
   "requires": [],
-  "signature": "DYJ0meCdzX7A15FwQj+3feqU/jNIaEzQgTNVJEGEQl68tzds2UIvyNioK7W5Gbexrj1Z9nCXuaGJlyGk3fIEBA==",
+  "signature": "ZvsKKpCXqhnyh8/L1exOXt0XC0E74Ix2M51pgjiIrMU7c8TeoIs7rFUDZLI1o9leKkXTkZCJyUcFpN7CzdiRAQ==",
   "tags": [
     "audit",
     "evidence",

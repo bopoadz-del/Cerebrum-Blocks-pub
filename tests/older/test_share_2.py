@@ -378,7 +378,7 @@ def test_dispute_resolution_an_opened_dispute_is_there_later():
     run("dispute_resolution", input={"operation": "open", **DISPUTE})
     assert run("dispute_resolution", input={"operation": "add_evidence", "dispute_id": "d1", "party": "b", "digest": "x"})["evidence_count"] == 1
     refused("dispute_resolution", "escalate_too_early", escalate_after_steps=10, input={"operation": "escalate", "dispute_id": "d1", "step": 5})
-    run("dispute_resolution", input={"operation": "resolve", "dispute_id": "d1", "platform": "platform", "resolution": "released", "reason": "r"})
+    run("dispute_resolution", input={"operation": "resolve", "dispute_id": "d1", "resolution": "released", "reason": "r"}, platform="platform")
     assert run("dispute_resolution", input={"operation": "open", **DISPUTE})["state"] == "resolved"
     refused("dispute_resolution", "dispute_id_in_use", input={"operation": "open", **DISPUTE, "task_id": "t2"})
     refused("dispute_resolution", "two names", operation="status", input={"action": "resolve", "dispute_id": "d1"})
@@ -478,19 +478,19 @@ def pdf(tmp_path):
 
 def test_document_engine_says_what_a_damaged_file_lacks(pdf, tmp_path):
     whole = pdf([f"The contractor shall finish part {n}." for n in range(1, 9)])
-    assert run("document_engine", input={"pdf_path": str(whole)})["complete"] is True
+    assert run("document_engine", input={}, pdf_path=str(whole))["complete"] is True
     half = tmp_path / "half.pdf"
     half.write_bytes(whole.read_bytes()[: whole.stat().st_size * 2 // 3])
     try:
-        found = run("document_engine", input={"pdf_path": str(half)})
+        found = run("document_engine", input={}, pdf_path=str(half))
     except RuntimeError as said:
         assert "readable" in str(said)
     else:
         assert found["complete"] is False and "damaged" in found["parse_warnings"][0]
     junk = tmp_path / "junk.pdf"
     junk.write_text("password: not a pdf at all")
-    refused("document_engine", "not a readable PDF", input={"pdf_path": str(junk)})
-    seen = run("document_engine", input={"pdf_path": str(pdf(["one", "", "three"]))})
+    refused("document_engine", "not a readable PDF", input={}, pdf_path=str(junk))
+    seen = run("document_engine", input={}, pdf_path=str(pdf(["one", "", "three"])))
     assert seen["complete"] is False and "page(s) 2 of 3" in seen["parse_warnings"][0]
 
 
@@ -502,12 +502,12 @@ def test_document_engine_a_cell_keeps_its_currency_and_a_formula_without_a_resul
         book.active[place].number_format = form
     book.active["A7"] = "=A1*2"
     book.save(tmp_path / "b.xlsx")
-    found = run("document_engine", input={"xlsx_path": str(tmp_path / "b.xlsx")})
+    found = run("document_engine", input={}, xlsx_path=str(tmp_path / "b.xlsx"))
     assert found["raw_text"].split("---\n")[1].split("\n")[:6] == ["AED 100", "€ 100", "12 m3", "12.5%", "7", "5"]
     assert "A7" in found["parse_warnings"][0]
     whole = (tmp_path / "b.xlsx").read_bytes()
     (tmp_path / "half.xlsx").write_bytes(whole[: len(whole) // 2])
-    refused("document_engine", "XLSX", input={"xlsx_path": str(tmp_path / "half.xlsx")})
+    refused("document_engine", "XLSX", input={}, xlsx_path=str(tmp_path / "half.xlsx"))
     assert run("document_engine", input={"bytes": whole})["documents_parsed"] == 1
 
 
@@ -519,14 +519,31 @@ def test_document_engine_reads_a_table_in_a_word_file_where_it_stands(tmp_path):
     table.cell(0, 0).text, table.cell(0, 1).text = "Pump", "AED 900"
     doc.add_paragraph("after")
     doc.save(tmp_path / "w.docx")
-    assert "before\nPump\tAED 900\nafter" in run("document_engine", input={"docx_path": str(tmp_path / "w.docx")})["raw_text"]
+    assert "before\nPump\tAED 900\nafter" in run("document_engine", input={}, docx_path=str(tmp_path / "w.docx"))["raw_text"]
 
 
 def test_document_engine_opens_only_what_is_in_the_programs_folder(pdf, tmp_path, monkeypatch):
     path = pdf(["text of another"])
     monkeypatch.setenv("DOCUMENTS_DIR", str(tmp_path / "mine"))
     refused("document_engine", "not in the folder", input={"pdf_path": str(path)})
+    monkeypatch.delenv("DOCUMENTS_DIR")  # DATA_DIR is the folder then
+    refused("document_engine", "outside the folder", input={"pdf_path": str(path)})
     assert "text of another" in run("document_engine", input={"pdf": path.read_bytes()})["raw_text"]
+
+
+def test_document_engine_weeks_are_weeks_and_nothing_is_bought_that_the_document_does_not_name():
+    found = run("document_engine", input={"text": "The generator has a lead time of 20 weeks; the chiller needs 95 days."})
+    bought = {a["activity_name"]: a["duration"] for a in found["downstream"]["schedule_engine"]["procurement_activities"]}
+    assert bought == {"Procure Generator": 140, "Procure Chiller": 95}
+
+
+def test_document_engine_a_footer_of_a_word_file_is_in_the_text(tmp_path):
+    docx = pytest.importorskip("docx")
+    paper = docx.Document()
+    paper.sections[0].footer.paragraphs[0].text = "All prices are in SAR."
+    paper.add_paragraph("Raft 125000")
+    paper.save(tmp_path / "f.docx")
+    assert "[footer] All prices are in SAR." in run("document_engine", input={}, docx_path=str(tmp_path / "f.docx"))["raw_text"]
 
 
 # -- settings -----------------------------------------------------------------

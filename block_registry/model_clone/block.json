@@ -15,8 +15,13 @@
   "description": "Copies an IFC model (never touching the original) into a folder and writes the proposed moves beside the copy: change_set.json and a .proposals.json. The moves are not carried out in the copy; the engineer does that. Nothing is sent to Speckle and nothing is written over. Paths said beside the input are the product's; one said only in the input must lie under the folder MODEL_CLONE_ROOT or DATA_DIR names.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "c704d6f264f1fce14f5f339b98e1cac7008f0b91fbcb0d007737779acd5cce2c",
-    "block.py": "d8c38f5720d239e1114bcea3cfcab89240ba461dd1b1a83b4e22bbc84cef510b"
+    "block.json": "80462c502b74a16eb0dcc28f6339fcddfbc8ce34d47501393e8a77c5e6d1765b",
+    "block.py": "d8c38f5720d239e1114bcea3cfcab89240ba461dd1b1a83b4e22bbc84cef510b",
+    "certificate.json": "66e089044e37194a9f93f3832a37077e16837f67468890bad46ba5a34c2b6a1f"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/model_clone:latest",
+    "type": "docker"
   },
   "id": "model_clone",
   "inputs": [
@@ -76,6 +81,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -94,16 +100,42 @@
     {
       "kind": "file",
       "scope": "local.read"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:SPECKLE_TOKEN"
     }
   ],
   "requires": [],
-  "signature": "JvpjPiKnk68yxc8qBBvr2cxr34R4lwnTL4kEtlBKfGMf+uOke0VuOTMC8PZzVMu6AOEYWar5qQD6h5CPdDReBw==",
+  "signature": "VGOxeIIXxxedcAS/atfKY9/KEo+5f8Jd5I1v1a7TWnMQHX2FSpNxIMnH/aztz87nh/XpnV6d/7wRlspAhQ7mAQ==",
   "tags": [
     "mep",
     "construction",
     "coordination"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "apply",
+        "write_change_set",
+        "backend"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Proposals",
+      "name": "proposals",
+      "widget": "json"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

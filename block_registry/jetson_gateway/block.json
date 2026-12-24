@@ -1,11 +1,12 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Edge gateway: sends construction actions to the devices of an NVIDIA Jetson fleet, asks for their health and deploys a named version. Where no device answers, an action runs on this machine only if the product names it in local_actions, in the construction container only, with files only from the product's folder. A request cannot choose a block to run.",
+  "description": "Edge gateway: sends construction actions to the devices of an NVIDIA Jetson fleet, asks for their health and deploys a named version. A device that does not answer is passed over for the next one, unless the call names its device. Where no device answers, an action runs on this machine only if the product names it in local_actions, in the construction container only, with files only from the product's folder. A request cannot choose a block to run.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "feed859522d9d93bb459318ac8dc39fd424f7bd6afe8cf0062f3553516605773",
-    "block.py": "a807dbcac46c5cf4c66347ed3dbbbca3a7bb80bd29f36d050b2d5f53dc3e1f1e"
+    "block.json": "c50ad9a2929d8a3ff214cd052d255520d15c3a156c801e5a0b7215d24a86ecd2",
+    "block.py": "a807dbcac46c5cf4c66347ed3dbbbca3a7bb80bd29f36d050b2d5f53dc3e1f1e",
+    "certificate.json": "cba831eca18780c652a82f76e8b528d74b0d2ea9a116dc55e764889fa73e7e17"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/jetson_gateway:latest",
@@ -104,7 +105,7 @@
     }
   ],
   "requires": [],
-  "signature": "VoDsu7YO/SBZdtMIsLV2WRwOyQ5tW8vwRWJz2hF6fPfdfdip46Ofax9Tqc0ZKqgTLjQsSAEF9Hn22NAZtUKtBw==",
+  "signature": "HAQzEhxBfvYaZ5ZK2fB9K+x/x52+5QqWsvj4nq97PeUSgzXZTbdcDykdKp46ZUQFUhRxyO5QC0YrJP80fOnlAg==",
   "tags": [
     "infrastructure",
     "edge",

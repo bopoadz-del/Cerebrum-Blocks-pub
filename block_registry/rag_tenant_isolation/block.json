@@ -15,13 +15,22 @@
   "description": "RAG tenant isolation ported from <private-repo> app/core/rag/retriever.py STEP 0: the master/client fallback corpus is structurally unreachable from another project's populated query (disclosed fallback only when the project is empty/thin); the general-knowledge merge never contains the master corpus; a named-contract query keeps only that contract's documents, failing closed to empty rather than filling with another year's contract. Which projects are read is said beside the input: the input then adds none.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "94cf78944e5de7dd66a50874f96594590f35712e4fb2a338db73b2734e591b2e",
+    "block.json": "72fac9d7d55f06830cd925a5145cea38ea7535dec0d3fb7d45141e088cf76b3d",
     "block.py": "b299288a30d883205453641f5d2598b1a1cc52dee5ee5d305b741306b7828d82"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/rag_tenant_isolation:latest",
+    "type": "docker"
   },
   "id": "rag_tenant_isolation",
   "inputs": [
     {
-      "default": "plan",
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "What the block does; one of: plan, scope_contract, fallback",
       "name": "action",
       "options": [
@@ -76,6 +85,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -93,13 +103,60 @@
     }
   ],
   "requires": [],
-  "signature": "obdHZ7NHH0B9ec2MjohREUY5ARZIthcp2Ktxp0OTsprVXfvPPirxRnaxsm/3x4p12xurIJtmHgGgF+wnX4NDCg==",
+  "signature": "JcF4kQWIZ1O7V1/AQ88owwCkS/UDPodLQdgzRIqRubjuIr2Ka8/W4do7XQa2wDN+jZ78t8M8TACHYuLvGYJsDw==",
   "tags": [
     "rag",
     "tenant-isolation",
     "retrieval"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "plan",
+        "scope_contract",
+        "fallback"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Project Id",
+      "name": "project_id",
+      "widget": "text"
+    },
+    {
+      "label": "Gk Projects",
+      "name": "gk_projects",
+      "widget": "json"
+    },
+    {
+      "label": "Master Corpus Id",
+      "name": "master_corpus_id",
+      "widget": "text"
+    },
+    {
+      "label": "Query",
+      "name": "query",
+      "widget": "text"
+    },
+    {
+      "label": "Docs",
+      "name": "docs",
+      "widget": "json"
+    },
+    {
+      "label": "Project Chunks",
+      "name": "project_chunks",
+      "widget": "number"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

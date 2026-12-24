@@ -10,6 +10,8 @@ drive for that call: a request may name a place inside it, never one outside.
 """
 
 import os
+import time
+import uuid
 from typing import Any, Dict, Optional
 
 from app.core.one_call import NotOneCall, one_call
@@ -43,6 +45,26 @@ def _safe_path(requested: str) -> Optional[str]:
     if target == root or target.startswith(root + os.sep):
         return target
     return None
+
+
+def _write_whole(target: str, content: str) -> None:
+    """The new text is written beside the file and then takes its place, so a write that fails leaves the old one."""
+    data = content.encode("utf-8")
+    beside = os.path.join(os.path.dirname(target), f".{uuid.uuid4().hex}.part")
+    try:
+        with open(beside, "wb") as f:
+            f.write(data)
+        for left in range(100, -1, -1):
+            try:
+                os.replace(beside, target)
+                return
+            except PermissionError:  # on Windows while another call reads or replaces it
+                if not left:
+                    raise
+                time.sleep(0.02)
+    finally:
+        if os.path.exists(beside):
+            os.remove(beside)
 
 
 class LocalDriveBlock(UniversalBlock):
@@ -122,8 +144,7 @@ class LocalDriveBlock(UniversalBlock):
                 if not isinstance(content, str):
                     return {"status": "error", "operation": "write", "error": "content is required, as text"}
                 os.makedirs(os.path.dirname(target), exist_ok=True)
-                with open(target, "w", encoding="utf-8", newline="") as f:
-                    f.write(content)
+                _write_whole(target, content)
                 return {"status": "success", "operation": "write",
                         "file_path": requested, "bytes_written": os.path.getsize(target)}
 

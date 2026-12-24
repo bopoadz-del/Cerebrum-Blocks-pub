@@ -14,6 +14,7 @@ import re
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 from app.core.one_source import one_source
+from app.core.product_says import NotOpened, in_folder
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -79,6 +80,11 @@ class BOQProcessorBlock(UniversalBlock):
         data = input_data if isinstance(input_data, dict) else {}
 
         file_path = data.get("file_path") or data.get("text") or data.get("input") or (input_data if isinstance(input_data, str) else "")
+        if file_path and not params.get("file_path"):
+            try:
+                file_path = in_folder(file_path, params, self.config)
+            except NotOpened as why:
+                return {"status": "error", "error": str(why)}
         if not file_path or not os.path.exists(str(file_path)):
             return {
                 "status": "error",
@@ -139,9 +145,11 @@ class BOQProcessorBlock(UniversalBlock):
             wanted = list(sheets)[wanted]
         if wanted is not None and wanted not in sheets:
             return {"status": "error", "error": f"there is no sheet {str(wanted)[:60]!r} in this file", "sheets": list(sheets)}
-        # A bill opens with cover sheets and banner rows: the first sheet that has a table of items is read.
+        # A bill opens with cover sheets and banner rows: the first sheet that has a table of items is read, and one with
+        # quantities before one of amounts alone, which is a summary of the others.
         bills = [name for name, rows in sheets.items() if self._has_items(rows)]
-        name = wanted if wanted is not None else (bills or list(sheets))[0]
+        measured = [name for name in bills if "quantity" in self._columns_of(sheets[name])]
+        name = wanted if wanted is not None else (measured or bills or list(sheets))[0]
         others = [n for n in bills if n != name]
         told = self._bill(sheets[name], params, problems=[p for n, p in problems if n == name],
                           left=[f"sheet {n!r} also has items and was not read: name it with sheet_name" for n in others])
@@ -186,10 +194,12 @@ class BOQProcessorBlock(UniversalBlock):
         books = pd.read_excel(file_path, sheet_name=None, engine="xlrd", header=None)
         return {str(name): df.values.tolist() for name, df in books.items()}, []
 
+    def _columns_of(self, rows: List[List[Any]]) -> Dict[str, str]:
+        return self._resolve_columns([_text(c) for c in rows[self._detect_header_row(rows)]]) if rows else {}
+
     def _has_items(self, rows: List[List[Any]]) -> bool:
-        hdr = self._detect_header_row(rows)
-        resolved = self._resolve_columns([_text(c) for c in rows[hdr]]) if rows else {}
-        return "description" in resolved and len(resolved) >= 2 and len(rows) > hdr + 1
+        resolved = self._columns_of(rows)
+        return "description" in resolved and len(resolved) >= 2 and len(rows) > self._detect_header_row(rows) + 1
 
     # How many leading rows to scan for the real column header. Contract
     # volumes open with project/employer/bill-number banner rows; 60 covers
@@ -381,10 +391,12 @@ class BOQProcessorBlock(UniversalBlock):
             # Pass 2: substring match (longest alias first so "unit_rate" beats "unit").
             if chosen_idx is None:
                 for c in sorted(candidates, key=len, reverse=True):
-                    for i, ncol in enumerate(normalized):
-                        if c in ncol.split("_") or ncol.startswith(c + "_") or ncol.endswith("_" + c):
-                            chosen_idx = i
-                            break
+                    fits = [i for i, ncol in enumerate(normalized)
+                            if c in ncol.split("_") or ncol.startswith(c + "_") or ncol.endswith("_" + c)]
+                    if fits:
+                        # "Quantity/unit" beside "Total quantity": the whole of it is what the bill counts.
+                        whole = [i for i in fits if "total" in normalized[i].split("_")] if field == "quantity" else []
+                        chosen_idx = (whole or fits)[0]
                     if chosen_idx is not None:
                         break
             if chosen_idx is not None:
@@ -393,6 +405,9 @@ class BOQProcessorBlock(UniversalBlock):
         if "quantity" in resolved and resolved["quantity"] == resolved.get("total"):
             money = "rate" in resolved or "unit" not in resolved or _currency_in(resolved["total"])
             resolved.pop("quantity" if money else "total")
+        # A table that counts and prices, and names what it counts only by its category, has no other column of descriptions.
+        if "description" not in resolved and "section" in resolved and {"quantity", "unit"} <= resolved.keys() and resolved.keys() & {"rate", "total"}:
+            resolved["description"] = resolved.pop("section")
         return resolved
 
     @staticmethod
@@ -414,7 +429,7 @@ class BOQProcessorBlock(UniversalBlock):
             flags=re.IGNORECASE,
         )
         n = n.rstrip(" .,:;")
-        n = n.lower().replace(" ", "_").replace("/", "_").replace("-", "_")
+        n = re.sub(r"\s", "_", n.lower()).replace("/", "_").replace("-", "_")
         n = re.sub(r"_+", "_", n).strip("_")
         return n
 

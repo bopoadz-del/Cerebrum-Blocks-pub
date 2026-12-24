@@ -1,6 +1,6 @@
 """Jetson Gateway Block - Edge computing gateway for construction actions on NVIDIA Jetson fleet
 
-An action goes to a device. Where none answers it may run on this machine, but only when the product names it in
+An action goes to a device; where that one does not answer, to the next. Where none answers it may run on this machine, but only when the product names it in
 ``local_actions``: a request never chooses what runs here. It then goes to the construction container and to nothing else,
 with a file only from ``files_folder`` (or DATA_DIR).
 """
@@ -11,6 +11,7 @@ import uuid
 import asyncio
 from typing import Any, Dict, List, Optional
 from app.core.one_source import in_folder
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -81,17 +82,20 @@ class JetsonGatewayBlock(UniversalBlock):
                 device_id = key[len("JETSON_DEVICE_"):].lower()
                 self._fleet[device_id] = {"url": val, "status": "unknown"}
 
+    @only_what_is_said(bare="action_name")
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
         data = input_data if isinstance(input_data, dict) else {}
 
-        action_name = data.get("action_name") or params.get("action_name") or data.get("text") or data.get("input") or (input_data if isinstance(input_data, str) else "")
+        action_name = data.get("action_name") or params.get("action_name") or data.get("text") or data.get("input")
         file_path = data.get("file_path") or params.get("file_path")
         parameters = data.get("parameters") or {}
         if not isinstance(parameters, dict):
             return {"status": "error", "error": "parameters must be an object"}
 
         if not action_name:
+            return {"status": "error", "error": "action_name is required: an action for a device, or fleet_status, fleet_health, ota_deploy, parallel_execute, help"}
+        if action_name == "help":
             devices = [{"id": device_id, **d} for device_id, d in self._fleet.items()]
             return {
                 "status": "success",
@@ -131,19 +135,21 @@ class JetsonGatewayBlock(UniversalBlock):
     ) -> Dict:
         start_ms = int(time.time() * 1000)
 
-        # Select device
         if not isinstance(action_name, str) or not action_name.strip():
             return {"status": "error", "error": "action_name is required"}
         if preferred_device and preferred_device not in self._fleet:
             return {"status": "error", "error": f"device {preferred_device!r} is not in the fleet", "devices": sorted(self._fleet)}
-        device = self._select_device(preferred_device)
-
         said = self._fleet_problem or "no device is set up or fit"
-        if device:
-            result = await self._call_device(device, action_name, file_path, parameters)
+        without_answer = []
+        for device_id in [preferred_device] if preferred_device else list(self._fleet):
+            result = await self._call_device({**self._fleet[device_id], "id": device_id}, action_name, file_path, parameters)
             if result.get("status") == "success":
-                return result
-            said = f"device {device['id']} answered: {result.get('error') or result.get('status')}"
+                return {**result, "devices_without_answer": without_answer} if without_answer else result
+            if result.get("mode") == "edge":  # it had the action and says what became of it: no other device repeats it
+                said = "; ".join([*without_answer, f"device {device_id} answered: {result.get('error') or result.get('status')}"])
+                break
+            without_answer.append(f"device {device_id} answered: {result.get('error')}")
+            said = "; ".join(without_answer)
 
         # On this machine: only what the product named.
         if action_name in (self.config.get("local_actions") or ()):
@@ -350,15 +356,3 @@ class JetsonGatewayBlock(UniversalBlock):
             "devices_targeted": len(target_devices),
             "results": results,
         }
-
-    def _select_device(self, preferred: Optional[str] = None) -> Optional[Dict]:
-        if not self._fleet:
-            return None
-        if preferred and preferred in self._fleet:
-            d = self._fleet[preferred]
-            return {**d, "id": preferred}
-        # Pick first healthy or unknown device
-        for device_id, device in self._fleet.items():
-            if not str(device.get("status") or "").startswith(("error", "unreachable")):
-                return {**device, "id": device_id}
-        return None

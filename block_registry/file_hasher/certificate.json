@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "dcd1afb735d3e46d36b3a34be89cbc776159d9a4b3eb775f9d3e15ade0d2e599",
+  "files": [
+    "app/blocks/file_hasher.py",
+    "app/core/files_root.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/file_hasher/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:10Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "file_hasher",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "algorithms must be a list; a single name as text is refused."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "Restart and callers at once: it keeps nothing."
+    ],
+    "passed": 29,
+    "ran": 29
+  },
+  "verdict": "pass_with_limits"
+}

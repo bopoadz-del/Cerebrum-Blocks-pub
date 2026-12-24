@@ -91,7 +91,7 @@ async def test_close_redis_client_closes_async_client(monkeypatch):
     await redis_infra.close_redis_client()
 
     fake.close.assert_awaited_once()
-    assert redis_infra._async_client is None
+    assert not redis_infra._async_clients
 
 
 @pytest.mark.asyncio

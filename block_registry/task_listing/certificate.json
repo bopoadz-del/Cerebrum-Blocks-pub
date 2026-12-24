@@ -1,0 +1,39 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "7c8884b8096e9823f2d3b01260706f7ca16fe6b984370f9182839e415cc36b4e",
+  "files": [
+    "app/blocks/task_listing.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/task_listing/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:08Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "task_listing",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A category of spaces only, with the operation beside the input, finds no listing; with the operation inside the input the blank is passed over and all are listed."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [],
+    "passed": 35,
+    "ran": 35
+  },
+  "verdict": "pass_with_limits"
+}

@@ -10,8 +10,9 @@
   "description": "Sends webhooks at once, with retries, to public addresses only. Registered endpoints are kept under DATA_DIR, their signing secrets with them. The signature is the HMAC-SHA256 of the body as sent, by the secret of the endpoint, of the call, or of the product (config, or WEBHOOK_SECRET); without one nothing is signed. An event answers for each endpoint whether it was delivered",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "4fe9ad1beb957bf5f4fc5f8e1240393fb5e24bdf88c841ddb107aa73baf7416c",
-    "block.py": "d44e65ff847d77df69a80979fa9ee4beef3640fcf24628a893f12b9325e24b25"
+    "block.json": "40e4b6f550aa9fd7d8d5d760ddc4e0e5e076efb562e328720c258c906146f2b6",
+    "block.py": "d44e65ff847d77df69a80979fa9ee4beef3640fcf24628a893f12b9325e24b25",
+    "certificate.json": "2b4961a16dc88e698fdc37155fed0e7378d50cbd4cd84fccc75da85882746d7a"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/webhook:latest",
@@ -39,14 +40,14 @@
     },
     {
       "default": 30,
-      "description": "Seconds one attempt may take",
+      "description": "Per-call override of the block setting 'timeout'",
       "name": "timeout",
       "required": false,
       "type": "number"
     },
     {
       "default": 3,
-      "description": "Attempts at most",
+      "description": "Per-call override of the block setting 'retries'",
       "name": "retries",
       "required": false,
       "type": "number"
@@ -57,7 +58,9 @@
   "never": [],
   "outputs": [
     {
+      "description": "Result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -88,10 +91,14 @@
     {
       "kind": "file",
       "scope": "local.read"
+    },
+    {
+      "kind": "credential",
+      "scope": "env:WEBHOOK_SECRET"
     }
   ],
   "requires": [],
-  "signature": "x63cjO++QrDZVkrXwBmlLaml/3wO+Sxr6I5r9PhG8dgaLKT5weo5PbL4HGu6FFqw3HjlV4WvM3zTVK2x1iBHCQ==",
+  "signature": "/twx/o6LLQWEJpU9A2i5ooDX3PzkQNMn5wkeISKiJ2vtRuxCQPAaFjHCSWLS+0n6ybrdqIB5O0yAlDf6XSsaDg==",
   "tags": [
     "webhook",
     "http",

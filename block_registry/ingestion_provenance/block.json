@@ -7,11 +7,12 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Ingestion provenance ported from <private-repo> cerebrum_product_kernel/provenance.py: factory provenance payloads, SHA-256 content hash trees, and page/sheet/row source labels for ingested documents, kept in a file under DATA_DIR. A root that came in the input is hashed only inside the folder the product names.",
+  "description": "Ingestion provenance ported from <private-repo> cerebrum_product_kernel/provenance.py: factory provenance payloads, SHA-256 content hash trees (over each file's name and content, each with its length before it), and page/sheet/row source labels for ingested documents, kept in a file under DATA_DIR. A root that came in the input is hashed only inside the folder the product names.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "0744a86902029485df30f9643384a13dffa7cbc74a6edf95ac914eb1b1effa91",
-    "block.py": "5f17c2b1593a4b59eac59e41a0a38acfb846edd60947eedc9729c90303c07e0b"
+    "block.json": "cef59929db43ceab792a61b88df0a7295f8516bd3fae00e71f808355dd92525e",
+    "block.py": "5f17c2b1593a4b59eac59e41a0a38acfb846edd60947eedc9729c90303c07e0b",
+    "certificate.json": "13b8ad5ee96345d2b6231932dd456ceb5d4f25845bbbfae636468f69a66318db"
   },
   "id": "ingestion_provenance",
   "inputs": [
@@ -137,7 +138,7 @@
     }
   ],
   "requires": [],
-  "signature": "nfVQaFoYFCLZugkOsmwEZze5JDnW87LV8cdTydsilBM7bcBk2bk3Y3A1eG5e3r0iKEofowa8/IUPfpwUvVJpCg==",
+  "signature": "mRvig5iS0o1pr8O4jNcuYUsmgSoiQTY0peO8l9GtVwXJZUAt4i9hdjqDX4cEOUhEaPmS8e85NOoLdAGsgOi7Bg==",
   "tags": [
     "provenance",
     "ingestion",

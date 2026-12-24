@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -28,13 +29,18 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 from kharness.company import SCOPE, start_company
+from kharness.config import ConfigError
 from kharness.harness import Harness, load_config
 from kharness.onecall import NotOneCall, one_call
+from kharness.people import PeopleError
+from kharness.state import StateError
 from kharness.types import NotAllowedError, PolicyError, ProviderError
 
 OK, UNAVAILABLE, REFUSED = "ok", "unavailable", "refused"
 #: The assistant's own first admin: it adds the product's people and publishes formulas. Nobody signs in as it.
 KEEPER = "assistant-keeper"
+#: One start of a new customer's folder at a time.
+_STARTING = threading.Lock()
 
 
 def _refused(reason: object) -> dict[str, Any]:
@@ -48,29 +54,46 @@ class Assistant:
         self.folder = Path(folder)
         self._lock = threading.Lock()
         config = self.folder / "harness.json"
-        if not config.is_file():
-            # the keeper's token is made, hashed into the config and dropped: no one holds it
-            start_company(self.folder, company, scope, admin=KEEPER)
+        with _STARTING:
+            if not config.is_file():
+                try:
+                    # the keeper's token is made, hashed into the config and dropped: no one holds it
+                    start_company(self.folder, company, scope, admin=KEEPER)
+                except ConfigError:
+                    # another process may be at the same start: its folder is there before its config
+                    until = time.monotonic() + (5 if (self.folder / "data").is_dir() else 0)
+                    while not config.is_file():
+                        if time.monotonic() >= until:
+                            raise
+                        time.sleep(0.05)
         self.harness: Harness = load_config(config)
 
     # ---------- who is asking ----------
     def person(self, user: str, name: str = "", groups: list[str] | None = None, admin: bool = False) -> dict[str, Any]:
         """Tell the assistant about a person of the product, or that their name, groups or role changed."""
-        people, keeper, wanted = self.harness.people, self._user(KEEPER), sorted(set(groups or []))
+        if groups is not None and not (isinstance(groups, (list, tuple, set)) and all(isinstance(g, str) and g.strip() for g in groups)):
+            return _refused(f"groups is a list of group names, not {str(groups)[:60]!r}")
         if user == KEEPER:
             return _refused("that id is the assistant's own")
+        wanted, name = sorted(set(groups or [])), name or user
         try:
             with self._lock:
-                known = self.harness.settings.users.get(user)
-                if known is None and any(p["id"] == user for p in people.view()):
-                    people.change(keeper, user, name=name or user, groups=wanted, admin=admin, disabled=False)
-                elif known is None:
-                    people.add(keeper, user, name or user, wanted, admin)
-                elif (known.name, known.groups, known.admin) != (name or user, set(wanted), admin):
-                    people.change(keeper, user, name=name or user, groups=wanted, admin=admin)
-        except (ValueError, KeyError) as exc:
+                try:
+                    self._tell(user, name, wanted, admin)
+                except PeopleError:  # another call told of the same person first, and that is known here now
+                    self._tell(user, name, wanted, admin)
+        except (ValueError, KeyError, PeopleError, StateError) as exc:
             return _refused(exc)
         return {"status": OK}
+
+    def _tell(self, user: str, name: str, groups: list[str], admin: bool) -> None:
+        people, keeper, known = self.harness.people, self._user(KEEPER), self.harness.settings.users.get(user)
+        if known is None and any(p["id"] == user for p in people.view()):
+            people.change(keeper, user, name=name, groups=groups, admin=admin, disabled=False)
+        elif known is None:
+            people.add(keeper, user, name, groups, admin)
+        elif (known.name, known.groups, known.admin) != (name, set(groups), admin):
+            people.change(keeper, user, name=name, groups=groups, admin=admin)
 
     def remove_person(self, user: str) -> dict[str, Any]:
         """A person who left the product: they are asked for no more and answered no more."""
@@ -142,6 +165,9 @@ def run(**kwargs: Any) -> dict[str, Any]:
     missing = [k for k in ("folder", "company", "user", "question") if not isinstance(given.get(k), str) or not given[k].strip()]
     if missing:
         return _refused(f"needs {', '.join(missing)}")
-    assistant = Assistant(given["folder"], given["company"])
+    try:
+        assistant = Assistant(given["folder"], given["company"])
+    except (ConfigError, StateError) as exc:
+        return _refused(exc)
     known = assistant.person(given["user"], groups=given.get("groups"))
     return known if known["status"] != OK else assistant.ask(given["user"], given["question"])

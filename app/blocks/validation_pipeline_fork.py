@@ -56,6 +56,7 @@ import os
 import re
 from typing import Any, Dict, Optional, Tuple
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 import logging
 
@@ -439,13 +440,41 @@ def _check_syntactic(value: Any) -> Dict[str, Any]:
         return {"pass": False, "reason": "value is a bool, not a numeric"}
     if not isinstance(value, (int, float)):
         try:
-            float(value)
+            number = float(value)
         except Exception:
             return {"pass": False, "reason": f"value is not numeric (got {type(value).__name__})"}
+        if not math.isfinite(number):
+            return {"pass": False, "reason": f"value is non-finite ({number})"}
         return {"pass": True, "reason": "value is string-numeric; coerce before reporting"}
     if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
         return {"pass": False, "reason": f"value is non-finite ({value})"}
     return {"pass": True, "reason": "value is finite numeric"}
+
+
+#: The unit each metric's ranges are written in, a cost's without its currency.
+_METRIC_UNITS = {
+    "rate_usd_per_m3": "1/m**3", "rate_usd_per_kg": "1/kg", "rate_usd_per_m2": "1/m**2", "cost_usd": "1",
+    "volume_m3": "m**3", "area_m2": "m**2", "length_m": "m", "weight_kg": "kg", "compressive_mpa": "MPa",
+    "temperature_degc": "degC", "duration_weeks": "week", "percent": "percent",
+}
+
+
+def _in_the_metrics_unit(value: float, unit: str, metric: str) -> Tuple[Optional[float], str]:
+    """(value in the unit the metric's ranges are in, or None; why not). An empty reason with None: it cannot be told."""
+    wanted = _METRIC_UNITS.get(metric)
+    ureg = _get_ureg() if wanted else None
+    if ureg is None:
+        return None, ""
+    physical = _CURRENCY_RE.sub("1", _normalise_unit(unit))
+    physical = re.sub(r"\b(m|mm|cm|km|in|ft|yd)([2-4])\b", r"\1**\2", physical.replace("³", "**3").replace("²", "**2"))
+    physical = {"%": "percent", "pct": "percent", "°C": "degC", "°F": "degF"}.get(physical, physical)
+    try:
+        said, target = (ureg.parse_units(re.sub(r"^1\s*(/|per\b)", "dimensionless/", u) if u != "1" else "") for u in (physical, wanted))
+        if metric == "temperature_degc" and "delta" in str(said):
+            target = ureg.parse_units("delta_degC")
+        return float(ureg.Quantity(float(value), said).to(target).magnitude), ""
+    except Exception as exc:  # noqa: BLE001 - whatever pint makes of it, the figure is not in the metric's unit
+        return None, f"'{unit}' is no unit of {metric}, whose ranges are in {wanted} ({type(exc).__name__})"
 
 
 def _check_dimensional(value: Any, unit: Optional[str]) -> Dict[str, Any]:
@@ -680,6 +709,7 @@ class ValidationPipelineForkBlock(UniversalBlock):
         ],
     }
 
+    @only_what_is_said(keep=("value",))
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Store envelope over the donor's pipeline. The donor's verdict is
         preserved verbatim in ``result``; the envelope status is ``ok`` on an
@@ -697,6 +727,25 @@ class ValidationPipelineForkBlock(UniversalBlock):
         if outcome.get("overall") == "fail":
             return _envelope("failed", result=outcome)
         return _envelope("ok", result=outcome)
+
+    @staticmethod
+    def _empirical_in_its_unit(v: float, unit: Optional[str], ctx: Dict[str, Any]) -> Dict[str, Any]:
+        """The table's ranges are in the metric's own unit: a figure in another is converted before it is held against one.
+        A range the caller gives whole is in the unit of the caller's figure."""
+        metric = str(ctx.get("metric") or "").lower().strip()
+        given = ctx.get("empirical_min") is not None and ctx.get("empirical_max") is not None
+        material = str(ctx.get("material_type") or "").lower().strip()
+        if not unit or given or not _lookup_range(material, metric, ctx.get("currency")):
+            return _check_empirical(v, ctx)
+        there, why = _in_the_metrics_unit(v, str(unit), metric)
+        if why:
+            return {"pass": False, "reason": why}
+        if there is None:
+            return {"pass": True, "checked": False, "reason": f"the unit of the range of {metric} is not known here — '{unit}' not held against it, not checked"}
+        found = _check_empirical(there, ctx)
+        if not math.isclose(there, v, rel_tol=1e-9):
+            found["reason"] = f"{v:g} {unit} is {there:g} {_METRIC_UNITS[metric]}: {found['reason']}"
+        return found
 
     def _pipeline(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
@@ -800,7 +849,7 @@ class ValidationPipelineForkBlock(UniversalBlock):
             dimensional = {"pass": False, "reason": two}
         ctx["currency"] = currency
         physical = _check_physical(v, ctx)
-        empirical = _check_empirical(v, ctx)
+        empirical = self._empirical_in_its_unit(v, unit, ctx) if dimensional["pass"] else _check_empirical(v, ctx)
         operational = _check_operational(ctx)
 
         stages = {

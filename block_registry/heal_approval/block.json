@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "bb3d27d30a0d93787794b2e91b2ada69ebdb9face334609fda44886c7b972654",
-    "block.py": "ab8469efb292e5144e22acddf74e286a4f8c1d5f3bf21dcceebe0ca81f561849"
+    "block.py": "ab8469efb292e5144e22acddf74e286a4f8c1d5f3bf21dcceebe0ca81f561849",
+    "certificate.json": "15c936f8fb839679db46212c26ce1be6d16d5d6968fee97d5680c29130faffd0"
   },
   "id": "heal_approval",
   "inputs": [
@@ -86,7 +87,7 @@
     }
   ],
   "requires": [],
-  "signature": "O35O+qvOyL/QdTfzpl520xpTAf1o6FTxfYoFugnwhRLJ34ckrXS8QPi1+OqVt3uMbQjUiROSG6ZK6P5RdDVmCQ==",
+  "signature": "KHqv9kNgbfXQfFX9UeIJ0QNFUT/nDuq0SIEeJSVD4ovEOg91TIqHow+HfDtHXqPej6MDZlhWZ1/tQPfx5frJCQ==",
   "tags": [
     "governance",
     "approval",

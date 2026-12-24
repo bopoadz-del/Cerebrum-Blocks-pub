@@ -22,12 +22,14 @@ import logging
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app.core.files_root import OutsideTheFolder, in_the_folder
+from app.core.said import only_what_is_said
 from app.core.typed_block import TypedBlock, Schema, ContentType
 
 logger = logging.getLogger(__name__)
@@ -115,6 +117,7 @@ class WorkbenchBlock(TypedBlock):
         # {"returncode": int, "stdout": str, "stderr": str}.
         self._cli_runner: Optional[Any] = None
 
+    @only_what_is_said
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Run the workbench agent."""
         params = params or {}
@@ -217,9 +220,8 @@ class WorkbenchBlock(TypedBlock):
 
             after = self._snapshot(workspace, resolved)
             diff = self._compute_diff(before, after)
-            changed_paths = sorted(
-                {p for p in diff.keys() if diff[p]["before"] != diff[p]["after"]}
-            )
+            changed_paths = sorted(p for p in diff if before.get(p) != after.get(p))
+            not_utf8 = [p for p in changed_paths if any(not self._is_utf8(side.get(p, "")) for side in (before, after))]
 
             gate_report = self._run_gates(workspace, changed_paths)
             promotable = all(g.get("pass") for g in gate_report.values())
@@ -235,6 +237,8 @@ class WorkbenchBlock(TypedBlock):
                 "result": {
                     "diff": self._format_unified_diff(diff),
                     "changed_paths": changed_paths,
+                    # Their bytes that are no UTF-8 stand in the diff as \xNN.
+                    **({"not_utf8": not_utf8} if not_utf8 else {}),
                     "gate_report": gate_report,
                     "promotable": promotable,
                     "cli_stdout": cli_stdout,
@@ -263,25 +267,30 @@ class WorkbenchBlock(TypedBlock):
         )
 
     def _snapshot(self, workspace: Path, sources: List[Path]) -> Dict[str, str]:
-        """Return a map of relative path -> content for every mutable path."""
+        """Return a map of relative path -> content for every mutable path.
+
+        A byte that is no UTF-8 is kept as a surrogate, so that no change is lost
+        in a file of another encoding, nor one of line ends only.
+        """
         snapshot: Dict[str, str] = {}
         for src in sources:
             link = workspace / src.name
             if link.is_dir():
                 for path in link.rglob("*"):
                     if path.is_file():
-                        rel = path.relative_to(workspace).as_posix()
-                        try:
-                            snapshot[rel] = path.read_text(encoding="utf-8")
-                        except UnicodeDecodeError:
-                            snapshot[rel] = ""
-            else:
-                rel = link.relative_to(workspace).as_posix()
-                try:
-                    snapshot[rel] = link.read_text(encoding="utf-8")
-                except UnicodeDecodeError:
-                    snapshot[rel] = ""
+                        snapshot[path.relative_to(workspace).as_posix()] = path.read_bytes().decode("utf-8", "surrogateescape")
+            elif link.is_file():
+                snapshot[link.relative_to(workspace).as_posix()] = link.read_bytes().decode("utf-8", "surrogateescape")
         return snapshot
+
+    @staticmethod
+    def _is_utf8(text: str) -> bool:
+        return not any("\ud800" <= letter <= "\udfff" for letter in text)
+
+    @staticmethod
+    def _shown(text: str) -> str:
+        """The text as it can be written down: a byte that is no UTF-8 as \\xNN."""
+        return text.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
 
     def _compute_diff(self, before: Dict[str, str], after: Dict[str, str]) -> Dict[str, Dict[str, str]]:
         """Return per-path before/after maps."""
@@ -291,10 +300,13 @@ class WorkbenchBlock(TypedBlock):
     def _format_unified_diff(self, diff: Dict[str, Dict[str, str]]) -> str:
         lines: List[str] = []
         for path in sorted(diff.keys()):
-            before = diff[path]["before"].splitlines(keepends=True)
-            after = diff[path]["after"].splitlines(keepends=True)
-            if before == after:
+            if diff[path]["before"] == diff[path]["after"]:
                 continue
+            if "\0" in diff[path]["before"] + diff[path]["after"]:
+                lines.append(f"Binary files a/{path} and b/{path} differ\n")
+                continue
+            before = self._shown(diff[path]["before"]).splitlines(keepends=True)
+            after = self._shown(diff[path]["after"]).splitlines(keepends=True)
             # Ensure lines end with newline for difflib.
             before = [ln if ln.endswith("\n") else ln + "\n" for ln in before] or ["\n"]
             after = [ln if ln.endswith("\n") else ln + "\n" for ln in after] or ["\n"]
@@ -360,6 +372,16 @@ class WorkbenchBlock(TypedBlock):
 
         return gate_report
 
+    @staticmethod
+    def _end_with_all_it_started(pid: int) -> None:
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, timeout=10)
+            else:
+                os.killpg(pid, signal.SIGKILL)
+        except (OSError, subprocess.SubprocessError) as exc:
+            logger.warning("workbench: process group %s was not ended: %s", pid, exc)
+
     async def _run_cli(self, cmd: List[str], cwd: str, timeout: float) -> Dict[str, Any]:
         """Run the Kimi CLI in a subprocess and capture output."""
         proc = await asyncio.create_subprocess_exec(
@@ -367,18 +389,29 @@ class WorkbenchBlock(TypedBlock):
             cwd=cwd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            start_new_session=os.name != "nt",  # its own group, so that what it starts is ended with it
         )
         try:
             stdout, stderr = await asyncio.wait_for(
                 proc.communicate(), timeout=timeout
             )
         except asyncio.TimeoutError:
-            proc.kill()
-            stdout, stderr = await proc.communicate()
+            await asyncio.to_thread(self._end_with_all_it_started, proc.pid)
+            if proc.returncode is None:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+            said = f"Timed out after {timeout}s\n"
+            try:
+                stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=5)
+            except asyncio.TimeoutError:
+                stdout = stderr = b""
+                said += "a process it started could not be ended and may still run\n"
             return {
                 "returncode": -1,
                 "stdout": stdout.decode("utf-8", errors="replace"),
-                "stderr": f"Timed out after {timeout}s\n" + stderr.decode("utf-8", errors="replace"),
+                "stderr": said + stderr.decode("utf-8", errors="replace"),
             }
 
         return {

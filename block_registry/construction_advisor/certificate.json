@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "aadee9639b3e6d3fffbf52e2b62f6f1a8a0ef36b5f578d2ed33d577097b9e9dc",
+  "files": [
+    "app/blocks/_knowledge.py",
+    "app/blocks/construction_advisor.py",
+    "app/core/credibility.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/construction_advisor/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:14Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "construction_advisor",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Rules are found by shared words, so the first is not always the best one.",
+    "A division by zero or a missing value is refused with a technical sentence ('did not reduce to a scalar').",
+    "The copy needs app/knowledge/construction_kb.json; the card says so."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "The rules themselves were not checked against the standards; most are marked as site experience."
+    ],
+    "passed": 40,
+    "ran": 40
+  },
+  "verdict": "pass_with_limits"
+}

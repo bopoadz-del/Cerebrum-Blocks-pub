@@ -1,0 +1,40 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "97ae16e4569b85db2da1f1b1f850b3f9a72cd3404a604c6099b579cf84092e82",
+  "files": [
+    "app/blocks/agent_state_sync.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/agent_state_sync/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:14Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "agent_state_sync",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A put with an explicit null is taken as a value.",
+    "A conflict is kept for somebody to settle; the block settles none itself."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "Several machines on one file."
+    ],
+    "passed": 36,
+    "ran": 36
+  },
+  "verdict": "pass_with_limits"
+}

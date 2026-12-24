@@ -500,6 +500,12 @@ class OrchestratorBlock(UniversalBlock):
                     "input must be an object with 'steps' (and optionally "
                     f"'initial_input'), got {type(input_data).__name__}"
                 )
+        elif params.get("initial_input") is not None:
+            input_data = params["initial_input"]
+        elif isinstance(input_data, dict) and ("initial_input" in input_data or "steps" in input_data):
+            # The input is the call itself, and names what the first step gets.
+            of_the_chain = {"steps", "max_steps", "continue_on_error", *self.call_config_keys}
+            input_data = input_data["initial_input"] if "initial_input" in input_data else {k: v for k, v in input_data.items() if k not in of_the_chain} or None
         if steps is None:
             return self._refuse("orchestrator requires 'steps': a list of {block, params}")
         problem = self._check_steps(steps)

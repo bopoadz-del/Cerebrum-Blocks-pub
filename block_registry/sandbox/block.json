@@ -26,11 +26,12 @@
     "max_cpu_time": 5,
     "max_memory_mb": 512
   },
-  "description": "Runs a caller's Python, JavaScript or one listed command in the separate sandbox runner (SANDBOX_RUNNER_URL), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither it refuses, at every level; level isolated takes the runner only, and where the operator's default_level says it no call can say less. The runner has Python's own library only. A time limit always holds. The check for risky calls before a run catches the careless only. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Runs a caller's Python, JavaScript or one listed command in the separate sandbox runner (SANDBOX_RUNNER_URL), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither it refuses, at every level; level isolated takes the runner only, and where the operator's default_level says it no call can say less. The runner has Python's own library only. A time limit always holds. The check for risky calls before a run catches the careless only. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name. A policy made with create_policy is kept in a file under DATA_DIR.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "f5bd19858eec8b62e3c62921e5c19702ebb3ba1a01fcc22fac58324e38e5823d",
-    "block.py": "a9242fc174eb2f177d836019405304fd3b16906d850eca4bdbf6079c2da0a9fe"
+    "block.json": "4e2c489bedd140e421e5711ea735f5948d04fbefed4ad75e7cb73bf65cbeb2d0",
+    "block.py": "a9242fc174eb2f177d836019405304fd3b16906d850eca4bdbf6079c2da0a9fe",
+    "certificate.json": "8640294417cca7b5689c165418a11efaff6ea8d75496bde37177fc8a896ffc6b"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/sandbox:latest",
@@ -101,7 +102,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": true
   },
@@ -132,7 +133,7 @@
     "memory",
     "config"
   ],
-  "signature": "X+U1YLSwXXnh9Xorjih/cOHvAEiqe58toZIaEMqy6o6kTJ+pp/WnxHXOnY6lkDd/+Jr6RSIQ81yXGHWOhpqBDg==",
+  "signature": "DFCfhNPPtdIEWmRqUzZjdc9D4A/Oz7fH+tkrVpZenpHyLopLg36LOvHVNB31FZeWsUErs1FLDa1GzHV3pUQnBA==",
   "tags": [
     "security",
     "isolation",

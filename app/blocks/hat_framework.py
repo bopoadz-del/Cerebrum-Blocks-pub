@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+from app.core.own_envelope import own_envelope
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -18,12 +20,16 @@ def _envelope(status, result=None, error=None, detail=None):
 _MANIFEST_FIELDS = {"id", "name", "kind", "base_agent_id"}
 
 
+def _named(value: Any) -> bool:
+    return value is not None and bool(str(value).strip())
+
+
 def _validate_manifest(m: Dict[str, Any]) -> Optional[str]:
     if m.get("kind") not in ("base", "hat"):
         return "kind must be 'base' or 'hat'"
-    if not str(m.get("id", "")).strip():
+    if not _named(m.get("id")):
         return "id is required"
-    if m.get("kind") == "hat" and not str(m.get("base_agent_id", "")).strip():
+    if m.get("kind") == "hat" and not _named(m.get("base_agent_id")):
         return "hat manifests require base_agent_id"
     return None
 
@@ -56,6 +62,7 @@ class HatFrameworkBlock(UniversalBlock):
         super().__init__(hal_block=hal_block, config=config)
         self._manifests: Dict[str, Dict[str, Any]] = {}
 
+    @only_what_is_said
     async def process(self, input_data, params=None):
         payload = input_data if isinstance(input_data, dict) else {}
         action = str(payload.get("action", "register")).lower()
@@ -88,8 +95,7 @@ class HatFrameworkBlock(UniversalBlock):
 
     async def execute(self, input_data, params=None):
         """The block's own envelope."""
-        answer = (await super().execute(input_data, params))["result"]
-        return answer if "block_id" in answer else _envelope("error", error=answer["error"])
+        return own_envelope(await super().execute(input_data, params), "hat_framework")
 
     def _compose(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         hat_id = str(payload.get("hat_id", ""))

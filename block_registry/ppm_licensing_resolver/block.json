@@ -20,11 +20,22 @@
   "description": "PPM + licensing compliance resolver ported from <private-repo> reasoning/ppm_resolver.py + licensing.py + market_router.py + guard.py: UAE + generic only (KSA refused), Aconex/Procore/BIM sources refused, generic frequency tables refused as authority, unnamed operator SOP refused (frequencies are never estimated from the sheet), and a three-valued FAIL > UNPROVABLE > PASS fold over the real prerequisite graph with a computed master pacer. Real; domain data vendored from the donor's domain_kit licensing/ppm JSON (Class B evidence metadata).",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "761ddd74c3da1cc3c365315a9e785f50aff2fc8b0e61a4fa5ac3bb85d3f7f7ff",
-    "block.py": "48b41df5cbe4c39d0c14130cd98faead83687438b3e92e6d7c6ba4e5df651b58"
+    "block.json": "e22ed3e9a58bb0240683119ee89add76ee0ec9fd0f506b3420b9ec903bee1847",
+    "block.py": "48b41df5cbe4c39d0c14130cd98faead83687438b3e92e6d7c6ba4e5df651b58",
+    "certificate.json": "66e95fbe4c7295d04c90852378884c5f144422d1429a9b3414ce0e08bc716281"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/ppm_licensing_resolver:latest",
+    "type": "docker"
   },
   "id": "ppm_licensing_resolver",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "default": "resolve_ppm",
       "description": "What the block does; one of: resolve_ppm, evaluate_licensing, guard, normalize_market",
@@ -100,12 +111,13 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -117,7 +129,7 @@
     }
   ],
   "requires": [],
-  "signature": "l0/BBf3yB6A3XKLr3Kn7t2algVDB3AFuouFkNrc3uzxdEpqeEEBaQWmR3yjM4b+bgXdhsS754oMUijNtL9a3DQ==",
+  "signature": "uI0MT5MV6EYFejGQcR/o1f8STr8UMT2wUp3+EBAjey/5wtZ+Mr4AYF31HWKSbcxZic4snfyBh2Idm/uHzOvbCg==",
   "tags": [
     "hotel",
     "compliance",
@@ -127,6 +139,69 @@
     "hotelops"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "resolve_ppm",
+        "evaluate_licensing",
+        "guard",
+        "normalize_market"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Market",
+      "name": "market",
+      "widget": "text"
+    },
+    {
+      "label": "Asset Type",
+      "name": "asset_type",
+      "widget": "text"
+    },
+    {
+      "label": "Operator Sop",
+      "name": "operator_sop",
+      "widget": "text"
+    },
+    {
+      "label": "Task Id",
+      "name": "task_id",
+      "widget": "text"
+    },
+    {
+      "label": "Satisfied",
+      "name": "satisfied",
+      "widget": "json"
+    },
+    {
+      "label": "Source System",
+      "name": "source_system",
+      "widget": "text"
+    },
+    {
+      "label": "Asset Sources",
+      "name": "asset_sources",
+      "widget": "json"
+    },
+    {
+      "label": "Construction Pm",
+      "name": "construction_pm",
+      "widget": "toggle"
+    },
+    {
+      "label": "Demo Only",
+      "name": "demo_only",
+      "widget": "toggle"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

@@ -50,7 +50,7 @@ def test_xlsx_with_banner_rows_parses_items():
     with tempfile.TemporaryDirectory() as td:
         path = os.path.join(td, "boq_banner.xlsx")
         _make_banner_xlsx(path)
-        out = asyncio.run(block.process({"file_path": path}))
+        out = asyncio.run(block.process({}, {"file_path": path}))
     assert out["status"] == "success", out.get("error")
     assert out["item_count"] >= 2
     assert out["total_cost"] > 0
@@ -74,7 +74,7 @@ def test_pdf_input_is_accepted_and_disclosed():
         doc.save(text_pdf)
         doc.close()
 
-        out = asyncio.run(block.process({"file_path": text_pdf}))
+        out = asyncio.run(block.process({}, {"file_path": text_pdf}))
         assert out["status"] in ("success", "partial"), out.get("error")
         if out["status"] == "partial":
             assert out.get("page_texts"), "partial result must carry page text"
@@ -104,7 +104,7 @@ def test_pdf_input_is_accepted_and_disclosed():
         doc.save(grid_pdf)
         doc.close()
 
-        out = asyncio.run(block.process({"file_path": grid_pdf}))
+        out = asyncio.run(block.process({}, {"file_path": grid_pdf}))
         # Either pdfplumber found the grid (success with items) or it
         # degraded honestly (partial). Never a crash or silent zero-rows
         # with a fabricated success.

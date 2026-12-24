@@ -8,10 +8,10 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "document_extraction",
-  "description": "Reads PDF, DOCX and XLSX and gives the text, tables, requirements, constraints and dates in them; a cell comes with the currency or unit of its format. It says what is missing (a damaged file, a page that is a picture, a formula without a result) and refuses a file that is none. With documents_dir in the config, or DOCUMENTS_DIR, it opens only files in that folder",
+  "description": "Reads PDF, DOCX and XLSX and gives the text, tables, requirements, constraints and dates in them; a cell comes with the currency or unit of its format. It says what is missing (a damaged file, a page that is a picture, a formula without a result) and refuses a file that is none. A path that only the request says is opened only in the product's folder (documents_dir in the config, DOCUMENTS_DIR, or DATA_DIR); with documents_dir or DOCUMENTS_DIR no other file is opened at all. The lead time of equipment the document does not name is a built-in one and marked ontology_default; it goes into no schedule. Requirements, risks and their severity are found by words, for a reader to judge",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "e5a06c3ea648ab687270e085974138595a141e857ab5c64fcc8ff874ecbdd8e2",
+    "block.json": "f1c1fdf60810c3b5557fecac73006d8f896c2166fcc579894bf3e5c68ad7d236",
     "block.py": "cd38b29fc7f53f8eac94f33d9367098ccadb15a3dc93a3bd9a2ed6884ea91b91"
   },
   "execution": {
@@ -28,14 +28,14 @@
     },
     {
       "default": true,
-      "description": "Configuration parameter: use_platform_pdf",
+      "description": "Per-call override of the block setting 'use_platform_pdf'",
       "name": "use_platform_pdf",
       "required": false,
       "type": "boolean"
     },
     {
       "default": true,
-      "description": "Configuration parameter: use_platform_ocr",
+      "description": "Per-call override of the block setting 'use_platform_ocr'",
       "name": "use_platform_ocr",
       "required": false,
       "type": "boolean"
@@ -46,39 +46,10 @@
   "never": [],
   "outputs": [
     {
-      "description": "Glossary Terms",
-      "name": "glossary",
-      "type": "list"
-    },
-    {
-      "description": "Requirements",
-      "name": "requirements",
-      "type": "list"
-    },
-    {
-      "description": "Constraints",
-      "name": "constraints",
-      "type": "list"
-    },
-    {
-      "description": "Schedule Targets",
-      "name": "schedule_targets",
-      "type": "list"
-    },
-    {
-      "description": "Equipment Specs",
-      "name": "equipment_specs",
-      "type": "list"
-    },
-    {
-      "description": "Risks",
-      "name": "risks",
-      "type": "list"
-    },
-    {
-      "description": "Downstream Feed",
-      "name": "downstream",
-      "type": "object"
+      "description": "The block's result payload",
+      "name": "result",
+      "required": true,
+      "type": "json"
     }
   ],
   "permissions": {
@@ -128,7 +99,7 @@
       "why": "document_engine parses a document. With no path or text field it answers 'No input files provided (pdf/docx/xlsx). Pass file_path as pdf_path, docx_path, or xlsx_path.'"
     }
   ],
-  "signature": "89R7AgUxbjlwbZKoW67sc+1T6P1w+t8fdKREQxN8MjExcIldZJKYnwSFjXX7rT7uMg5LMzmbkzoXupNnsmr1BQ==",
+  "signature": "U8g6jrFhr6L4lrVVX0CIXlmh32aPYs2g3JCQDi3tUIENxs3xSMQkCOmA9FtG7zzvT/E4/PivL3L9KHoBD1WMDg==",
   "tags": [
     "domain",
     "construction",

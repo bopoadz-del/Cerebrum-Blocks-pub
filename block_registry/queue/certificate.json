@@ -1,0 +1,52 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "34bca398a6532a8d5e5f05df8880c2b7a87fa824363f426b5089c696bbffd166",
+  "files": [
+    "app/blocks/queue.py",
+    "app/core/__init__.py",
+    "app/core/block.py",
+    "app/core/chain.py",
+    "app/core/client.py",
+    "app/core/data_transformer.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/metric_utils.py",
+    "app/core/one_call.py",
+    "app/core/redis_infra.py",
+    "app/core/response.py",
+    "app/core/said.py",
+    "app/core/schema_registry.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "block_registry/queue/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:09Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "queue",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A job not acknowledged in time is handed out again, so a worker may see one job twice.",
+    "If Redis cannot be reached at the start of a call, the job goes to the file queue and the answer says so; those jobs are not in Redis afterwards."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "A real Redis server: a stand-in that speaks its protocol was used."
+    ],
+    "passed": 51,
+    "ran": 51
+  },
+  "verdict": "pass_with_limits"
+}

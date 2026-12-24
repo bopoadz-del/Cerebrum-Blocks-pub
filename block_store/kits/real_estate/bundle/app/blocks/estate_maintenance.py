@@ -16,10 +16,11 @@ with ``error``/``detail`` added on failure.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Dict
 
 from app.core.one_call import one_call
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 BLOCK_ID = "estate_maintenance"
@@ -49,8 +50,11 @@ def _create(_orders: Dict[str, Dict[str, Any]], payload: Dict[str, Any]) -> Dict
             detail={"missing": "title"},
         )
     due = payload.get("due")
-    if due is not None and not isinstance(due, str):
-        return _envelope("error", error="due must be a date as text, such as 2026-10-01")
+    if due is not None:
+        try:
+            due = (datetime if len(due.strip()) > 10 else date).fromisoformat(due.strip()).isoformat()
+        except (AttributeError, ValueError):
+            return _envelope("error", error="due must be a date as text, such as 2026-10-01", detail={"due": due})
     order_id = str(payload.get("id") or uuid.uuid4().hex[:12])
     if order_id in _orders:
         return _envelope(
@@ -72,8 +76,8 @@ def _list(_orders: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     orders = sorted(
         _orders.values(),
         key=lambda o: (
-            o.get("due") is None,
-            o.get("due") if o.get("due") is not None else "",
+            not o.get("due"),
+            o.get("due") or "",
             o.get("created_at") or "",
         ),
     )
@@ -143,10 +147,9 @@ class EstateMaintenanceBlock(UniversalBlock):
         ],
     }
 
+    @only_what_is_said(bare="title")
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        """Execute the estate_maintenance block."""
-        if input_data is not None and not isinstance(input_data, dict):
-            input_data = {"title": str(input_data)}
+        """Execute the estate_maintenance block. A bare text is the title of a new order."""
         payload = one_call(input_data, params)
         action = str(payload.get("action", "create")).lower()
         try:

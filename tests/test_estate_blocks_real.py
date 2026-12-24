@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Dict
 
+import pytest
+
 from app.blocks import evidence_verifier as ev_mod
 from app.blocks.evidence_verifier import EvidenceVerifierBlock
 from app.blocks.estate_maintenance import EstateMaintenanceBlock
@@ -25,6 +27,17 @@ def run(block_cls, payload: Any, **params: Any) -> Dict[str, Any]:
 
 
 class TestEvidenceVerifier:
+    @pytest.fixture(autouse=True)
+    def _in_memory_only(self, monkeypatch):
+        """The module's own store is used where the program names no folder; with one, only that folder's records are."""
+        monkeypatch.delenv("DATA_DIR", raising=False)
+
+    def test_two_folders_hold_two_customers(self, tmp_path):
+        first, second = (EvidenceVerifierBlock(config={"store_path": str(tmp_path / name)}) for name in ("a.db", "b.db"))
+        asyncio.run(first.execute({"action": "store", "content": "signed"}))
+        assert asyncio.run(first.execute({"action": "list"}))["result"]["count"] == 1
+        assert asyncio.run(second.execute({"action": "list"}))["result"]["count"] == 0
+
     def test_tampered_evidence_fails_verification(self):
         ev_mod.reset_state()
         content = "signed statement"

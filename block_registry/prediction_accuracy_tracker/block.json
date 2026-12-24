@@ -15,11 +15,22 @@
   "description": "Self-evaluating signal-accuracy tracker ported from <private-repo> src/services/insights.ts (real): predictedDirection (>=70 up, <45 down, mid-band makes no call), time-ordered evaluateSeries over each ticker's score/price rows, hitRate null when nothing is evaluable (never fabricated), score trends, top gainers/losers, most-alerted, and the model-ready context pack. Rows arrive as input; the donor's SQLite db.ts layer is not ported. NEVER the backtest.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "b1c4512178d589e4f72ab47d50f0c5b31ad9fa7df7d54283603d4fafed6207a8",
-    "block.py": "01a6f879bd08394775483cf0b8eada26873542a4396c462bb590156f6b45a423"
+    "block.json": "97bc82a7fcdca51ab1c329c490114c44637a0e59a3deb33adde5dd4e187aeb30",
+    "block.py": "01a6f879bd08394775483cf0b8eada26873542a4396c462bb590156f6b45a423",
+    "certificate.json": "950e59d2105fc4e616c107ffcd062844c72360ee966bc61d658c27b87c53758a"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/prediction_accuracy_tracker:latest",
+    "type": "docker"
   },
   "id": "prediction_accuracy_tracker",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "description": "market | ticker | context",
       "name": "action",
@@ -39,6 +50,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -56,7 +68,7 @@
     }
   ],
   "requires": [],
-  "signature": "JEjAiX5Plo0MIlBQBJvN0+lWyM+JNQSZ4vLaM5/N+19dzFFY/IKSBqNOqNBAUrAlF4b0IPlC2V3jAjtSF9bcAw==",
+  "signature": "AbMEkKb8iBeXDj95oz3ivxhvIN5p/eX1zzbDFFJBKfEVj0wgbWsCOMzBbQEqcgMgA7TIjjhCP0CWgLPamQFvCA==",
   "tags": [
     "finance",
     "analytics",
@@ -65,6 +77,23 @@
     "<private-repo>"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "market",
+        "ticker",
+        "context"
+      ],
+      "widget": "select"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

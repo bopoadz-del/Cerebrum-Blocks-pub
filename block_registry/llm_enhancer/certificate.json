@@ -1,0 +1,44 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "a4fe91e5904b04a064c708b8035bb44c19d35f777f37a204300709715c9e5bc5",
+  "files": [
+    "app/blocks/llm_enhancer.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/llm_config.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/llm_enhancer/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:11Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "llm_enhancer",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Only the first 50,000 characters of a text are read; the answer says how many were not",
+    "What the model adds is a proposal: the block says only whether the quoted words stand in the text"
+  ],
+  "needs_account": [
+    "Kimi / Moonshot API key"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "The real model: a stand-in answered"
+    ],
+    "passed": 46,
+    "ran": 46
+  },
+  "verdict": "pass_with_limits"
+}

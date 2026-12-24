@@ -4,6 +4,7 @@ from datetime import date
 from typing import Any, Dict, List, Optional, TypedDict
 
 from app.core.one_call import one_call
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -42,6 +43,11 @@ class ProducerRecordResult(TypedDict, total=False):
     errors: List[str]
     error: str
     message: str
+
+
+def _text(value: Any) -> str:
+    """The field as text; null is no text."""
+    return "" if value is None else str(value).strip()
 
 
 class ProducerRecordBlock(UniversalBlock):
@@ -87,6 +93,7 @@ class ProducerRecordBlock(UniversalBlock):
         super().__init__(hal_block, config)
         self._producers: Dict[str, ProducerRecord] = {}
 
+    @only_what_is_said
     async def process(self, input_data: Any, params: Dict = None) -> ProducerRecordResult:
         """Route producer Store operations."""
 
@@ -235,18 +242,18 @@ class ProducerRecordBlock(UniversalBlock):
             raw_carriers = [raw_carriers]
 
         return {
-            "producer_id": str(raw_producer.get("producer_id", raw_producer.get("id", ""))).strip(),
-            "name": str(raw_producer.get("name", "")).strip(),
+            "producer_id": _text(raw_producer.get("producer_id")) or _text(raw_producer.get("id")),
+            "name": _text(raw_producer.get("name")),
             "licenses": [self._normalize_license(item) for item in raw_licenses if isinstance(item, dict)],
-            "agency_id": str(raw_producer.get("agency_id", "")).strip(),
+            "agency_id": _text(raw_producer.get("agency_id")),
             "status": str(raw_producer.get("status") or "").strip().lower(),
             "appointed_carriers": [str(carrier) for carrier in raw_carriers if str(carrier)],
         }
 
     def _normalize_license(self, raw_license: Dict[str, Any]) -> ProducerLicense:
         return {
-            "jurisdiction": str(raw_license.get("jurisdiction", "")).strip().upper(),
-            "number": str(raw_license.get("number", "")).strip(),
+            "jurisdiction": _text(raw_license.get("jurisdiction")).upper(),
+            "number": _text(raw_license.get("number")),
             "status": str(raw_license.get("status") or "").strip().lower(),
             "expires": self._normalize_date_value(raw_license.get("expires")),
         }

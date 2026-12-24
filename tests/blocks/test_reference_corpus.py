@@ -191,7 +191,7 @@ def test_every_chunk_is_labelled_by_the_corpus_it_came_from():
         {"project_id": REF, "text": "London 2012 outturn"},
         {"text": "no project at all"},
     ])
-    assert [c["corpus"] for c in labelled] == ["tenant", "reference", "tenant"]
+    assert [c["corpus"] for c in labelled] == ["tenant", "reference", "unknown"]
 
 
 # ── the block surface ─────────────────────────────────────────────────────

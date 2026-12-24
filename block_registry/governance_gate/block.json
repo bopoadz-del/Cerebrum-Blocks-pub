@@ -10,13 +10,24 @@
   "description": "Fail-closed governance gate ported from <private-repo>: an action executes only when an approved request exists for (tenant, action_type, target_id). Requests and approvals are kept in a file under DATA_DIR. Who asks and who approves is as the call says it: the program names both beside the input, from its own sign-in.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "cca7d3b4a6bbed5b115ac02e83674666afd050fd039b849450cf2e7e7300d2d2",
-    "block.py": "666cb97ee331bcec1f1a25d4eb0cd80c1443803544165e8e5566df969fc49285"
+    "block.json": "879eb21e35f8c96ca99d50f55ab1b16819a4ad505488d069fb87f8a9e1249da7",
+    "block.py": "666cb97ee331bcec1f1a25d4eb0cd80c1443803544165e8e5566df969fc49285",
+    "certificate.json": "10573ee159acddd0ccb3c94ccbae2647ba8c99ad135af66d73d0b662cc994e2d"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/governance_gate:latest",
+    "type": "docker"
   },
   "id": "governance_gate",
   "inputs": [
     {
-      "description": "create_request | approve | require_approved | list_requests",
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "What the block does; one of: create_request, approve, require_approved, list_requests",
       "name": "action",
       "options": [
         "create_request",
@@ -41,6 +52,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -62,7 +74,7 @@
     }
   ],
   "requires": [],
-  "signature": "903Ib/ujC+kbZmHxY2K4nW1trQ04mVJOlVrrQSgzzqpXkUiMzUIamvMQL/thqRy7KjjFbxRuzTix5TtcPecwAg==",
+  "signature": "ZGyR4Xbpe1gJ3HIZIvifdGotZ3kvcG/2z7qKWSo+kwdlpr/tVG4pGTWPGyqV1t934c2eFKjg4J1uS+dIos19Cw==",
   "tags": [
     "governance",
     "approval",
@@ -70,6 +82,29 @@
     "finance_ops"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "create_request",
+        "approve",
+        "require_approved",
+        "list_requests"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

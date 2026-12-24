@@ -16,7 +16,7 @@ class MonitoringBlock(UniversalBlock):
         "Records the calls made to providers and ranks them by failures and latency, with a formula of its own. Providers and the last 1,000 calls of each are kept "
         "in one file under DATA_DIR. A provider without a recorded call has no score and is not recommended. It reroutes nothing itself."
     )
-    keeps = ("providers", "latency_history", "error_history", "uptime_history", "reliability_scores")
+    keeps = ("providers", "latency_history", "error_history", "uptime_history", "reliability_scores", "calls_recorded")
     
     name = "monitoring"
     version = "1.0.0"
@@ -58,6 +58,8 @@ class MonitoringBlock(UniversalBlock):
         self.latency_history = {}
         self.error_history = {}
         self.uptime_history = {}
+        # provider -> how many calls were ever recorded; the histories hold the last of them
+        self.calls_recorded = {}
 
         # Reliability scores (0-100); None until a call is recorded
         self.reliability_scores = {}
@@ -203,6 +205,8 @@ class MonitoringBlock(UniversalBlock):
                 "ttl": 86400  # 24 hour retention
             })
         
+        self.calls_recorded[provider] = self._recorded(provider) + 1
+
         # Update in-memory windows
         for history, value in ((self.latency_history, latency_ms), (self.error_history, 0 if success else 1), (self.uptime_history, 1 if success else 0)):
             history.setdefault(provider, deque(maxlen=self.MAX_HISTORY)).append(value)
@@ -212,6 +216,10 @@ class MonitoringBlock(UniversalBlock):
         
         return {"recorded": True, "provider": provider}
     
+    def _recorded(self, provider: str) -> int:
+        """Every call of this provider; records kept before they were counted have at least their histories."""
+        return max(self.calls_recorded.get(provider, 0), len(self.latency_history.get(provider) or ()))
+
     async def _calculate_reliability(self, provider: str):
         """Calculate provider reliability score (0-100)"""
         errors = self._window(self.error_history.get(provider))
@@ -277,7 +285,8 @@ class MonitoringBlock(UniversalBlock):
                 "reliability_score": score,
                 "avg_latency_ms": round(statistics.mean(latencies), 2) if latencies else None,
                 "error_rate_percent": round(sum(errors) / len(errors) * 100, 2) if errors else None,
-                "total_calls": len(latencies),
+                "total_calls": self._recorded(provider_id),
+                "calls_scored": len(latencies),  # the last window_size: score, latency and error rate are of these
                 "status": status,
                 "color": color,
                 "recommendation": "no_calls_recorded" if score is None else "use" if score >= 70 else "avoid" if score >= 40 else "emergency_only"

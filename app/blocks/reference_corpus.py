@@ -221,13 +221,14 @@ def label_chunks(chunks: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Label every chunk by the corpus it came from.
 
     An unlabelled chunk is the failure mode: it reads as the tenant's own document
-    once it is in an answer, and nothing downstream can tell otherwise.
+    once it is in an answer, and nothing downstream can tell otherwise. One that names
+    no project is therefore "unknown", never the tenant's.
     """
     out: List[Dict[str, Any]] = []
     for chunk in chunks or []:
         item = dict(chunk or {})
-        project = str(item.get("project_id") or "")
-        item["corpus"] = "reference" if is_reference_project(project) else "tenant"
+        project = str(item.get("project_id") or "").strip()
+        item["corpus"] = "unknown" if not project else "reference" if is_reference_project(project) else "tenant"
         out.append(item)
     return out
 
@@ -307,6 +308,7 @@ class ReferenceCorpusBlock(UniversalBlock):
                 "chunks": labelled,
                 "reference_count": sum(1 for c in labelled if c["corpus"] == "reference"),
                 "tenant_count": sum(1 for c in labelled if c["corpus"] == "tenant"),
+                "unknown_count": sum(1 for c in labelled if c["corpus"] == "unknown"),
             })
 
         return _envelope("refused",

@@ -26,7 +26,7 @@ from typing import Any, Optional
 
 from .graph import TopologyGraph
 from .models import ArtefactDescriptor, ArtefactKind, DesignVolume, Pipeline
-from .tables import support_span_m as table_support_span
+from .tables import outside_radius_m, support_span_m as table_support_span
 
 
 def _aid(prefix: str) -> str:
@@ -331,7 +331,7 @@ def collect_obstacles(
         if r.get("line_id") == exclude_line:
             continue
         pts = [(p["x"], p["y"], p["z"]) for p in r.get("points") or []]
-        radius = bore_to_mm(r.get("nominal_bore")) / 2000.0 + clearance  # OD/2 approx + clearance
+        radius = outside_radius_m(r.get("nominal_bore")) + clearance
         for a, b in zip(pts, pts[1:]):
             capsules.append({"a": a, "b": b, "radius": radius, "line_id": r.get("line_id")})
     volumes = [v for v in graph.volumes.values()]

@@ -1,0 +1,39 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "58519b950a823352f1d5b8c8aa8ca46dcd5f293b9f5cc259bf35e78e36fcc2ac",
+  "files": [
+    "app/blocks/zone_arbitration.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/zone_arbitration/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:10Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "zone_arbitration",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A clash is committed once: a later, second proposal for the same clash cannot be told apart and is answered already_committed.",
+    "A clash_id that is a list is taken as its text (seen, not counted)."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [],
+    "passed": 38,
+    "ran": 38
+  },
+  "verdict": "pass_with_limits"
+}

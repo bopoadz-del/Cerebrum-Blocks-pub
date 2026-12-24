@@ -21,11 +21,17 @@ from pydantic import BaseModel, Field
 
 from app.core.file_crypto import decrypt_bytes, encrypt_bytes, encryption_enabled
 from app.core.kept import place
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
 MICROSOFT_GRAPH_BASE_URL = "https://graph.microsoft.com/v1.0"
 TIMEOUT_SECONDS = 20
+
+
+def _in_utc(moment: datetime) -> str:
+    """A moment as Graph takes it beside "timeZone": "UTC". One without a zone of its own is taken as UTC."""
+    return (moment.astimezone(timezone.utc).replace(tzinfo=None) if moment.tzinfo else moment).isoformat()
 
 
 def _part(value: Any, name: str) -> str:
@@ -74,7 +80,7 @@ class TeamsMeetingRequest(BaseModel):
 
 class TeamsMeetingResponse(BaseModel):
     id: str
-    join_url: str
+    join_url: Optional[str] = None
     start_time: datetime
     end_time: datetime
 
@@ -201,7 +207,7 @@ class Microsoft365Service:
         
         return TeamsMeetingResponse(
             id=result.get("id"),
-            join_url=result.get("joinUrl"),
+            join_url=result.get("joinWebUrl") or result.get("joinUrl"),
             start_time=request.start_time,
             end_time=request.end_time
         )
@@ -213,6 +219,8 @@ class Microsoft365Service:
         message: str
     ) -> Dict[str, Any]:
         """Send a message to a Teams channel."""
+        if not message.strip():
+            raise ValueError("message is required")
         endpoint = f"/teams/{connection.settings.get('team_id')}/channels/{_part(channel_id, 'channel_id')}/messages"
         
         data = {
@@ -284,11 +292,11 @@ class Microsoft365Service:
         data = {
             "subject": request.subject,
             "start": {
-                "dateTime": request.start_time.isoformat(),
+                "dateTime": _in_utc(request.start_time),
                 "timeZone": "UTC"
             },
             "end": {
-                "dateTime": request.end_time.isoformat(),
+                "dateTime": _in_utc(request.end_time),
                 "timeZone": "UTC"
             }
         }
@@ -314,13 +322,21 @@ class Microsoft365Service:
     def get_teams_channels(
         self,
         connection: Microsoft365Connection
-    ) -> List[Dict[str, Any]]:
-        """Get Teams channels."""
-        team_id = connection.settings.get("team_id")
-        endpoint = f"/teams/{team_id}/channels"
-        
-        result = self._make_request(connection, "GET", endpoint)
-        return result.get("value", [])
+    ) -> Dict[str, Any]:
+        """The channels of the team, every page of them. ``more`` says that there are some that were not read."""
+        endpoint = f"/teams/{connection.settings.get('team_id')}/channels"
+        channels: List[Dict[str, Any]] = []
+        read = set()
+        while endpoint and endpoint not in read:
+            read.add(endpoint)
+            result = self._make_request(connection, "GET", endpoint)
+            channels += result.get("value", [])
+            link = str(result.get("@odata.nextLink") or "")
+            if not link:
+                return {"channels": channels}
+            # the token goes to Graph alone
+            endpoint = link[len(MICROSOFT_GRAPH_BASE_URL):] if link.startswith(MICROSOFT_GRAPH_BASE_URL + "/") else ""
+        return {"channels": channels, "more": "the service has more channels than these: its link to the next page could not be followed"}
     
     def sync_project_to_teams(
         self,
@@ -352,22 +368,23 @@ class Microsoft365Service:
         """Send project notification to Teams."""
         # Format message based on notification type
         if notification_type == "task_assigned":
-            message = f"""
-            <h3>New Task Assigned</h3>
-            <p><b>Task:</b> {data.get('task_title')}</p>
-            <p><b>Assigned to:</b> {data.get('assignee_name')}</p>
-            <p><b>Due:</b> {data.get('due_date')}</p>
-            """
+            message = self._notice("New Task Assigned", data, task_title="Task", assignee_name="Assigned to", due_date="Due")
         elif notification_type == "rfi_created":
-            message = f"""
-            <h3>New RFI Submitted</h3>
-            <p><b>Subject:</b> {data.get('rfi_subject')}</p>
-            <p><b>From:</b> {data.get('submitter_name')}</p>
-            """
+            message = self._notice("New RFI Submitted", data, rfi_subject="Subject", submitter_name="From")
+        elif data.get("message"):
+            message = f"<p>{data['message']}</p>"
         else:
-            message = f"<p>{data.get('message', 'New notification')}</p>"
+            raise ValueError("data.message is required")
         
         return self.send_teams_message(connection, channel_id, message)
+
+    @staticmethod
+    def _notice(title: str, data: Dict[str, Any], **lines: str) -> str:
+        """The lines that are given. The first is what the notice is about, and is needed."""
+        about = next(iter(lines))
+        if not data.get(about):
+            raise ValueError(f"data.{about} is required")
+        return f"<h3>{title}</h3>" + "".join(f"<p><b>{label}:</b> {data[name]}</p>" for name, label in lines.items() if data.get(name))
 
 # ---------------------------------------------------------------------------
 # Store block facade (adapter glue over the ported donor service)
@@ -427,8 +444,9 @@ class Microsoft365Block(UniversalBlock):
             os.getenv("MICROSOFT365_CLIENT_SECRET", ""),
         )
 
+    @only_what_is_said(keep=("file_content", "is_active"))
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(params or {}), **input_data}
         action = str(payload.get("action", "status")).lower()
         try:
             if action == "status":
@@ -565,7 +583,7 @@ class Microsoft365Block(UniversalBlock):
         if action == "get_teams_channels":
             if not conn.settings.get("team_id"):
                 return _envelope("refused", error="connection settings must carry team_id for Teams channels", detail={"connection_id": conn.id})
-            return _envelope("ok", {"channels": self._service.get_teams_channels(conn)})
+            return _envelope("ok", self._service.get_teams_channels(conn))
         if action == "sync_project_to_teams":
             if not conn.settings.get("team_id"):
                 return _envelope("refused", error="connection settings must carry team_id for Teams sync", detail={"connection_id": conn.id})

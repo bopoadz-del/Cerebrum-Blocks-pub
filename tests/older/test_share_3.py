@@ -416,11 +416,12 @@ def test_search_the_products_query_and_the_number_asked(monkeypatch):
     from app.blocks import search
     asked = []
 
-    async def found(query, num):
+    async def found(query, num, engines, sent_to):
         asked.append((query, num))
+        sent_to.append(engines[0])
         return []
 
-    monkeypatch.setattr(search, "_search_duckduckgo", found)
+    monkeypatch.setattr(search, "_search_engines", found)
     assert run("search", {"query": "q", "num_results": 3})["asked"] == 3
     assert "beside the input" in refused("search", {"text": "theirs"}, query="ours")
     assert "from 1 to 20" in refused("search", "q", num_results=50)

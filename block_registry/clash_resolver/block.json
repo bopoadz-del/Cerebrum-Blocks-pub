@@ -15,8 +15,9 @@
   "description": "Proposes collision-free moves for clash items, preserving fall direction; batch verification against zone elements. Elements come as objects or as JSON with a mesh in metres. Each move says its required gap, the margin that was given (none is added by itself), what it was checked against, and what stays nearer than the gap; without geometry it is not a proposal.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "f4ccba20d6f18aa23848f31cff89c4797fef447cb1d1dcea41cf585993d4892a",
-    "block.py": "c1db4b39cb5549c88d195baa42d26a686b3416202c238cab09e6119154a629dd"
+    "block.json": "5fe6e22b6c4d94c150c1d2768f680f6fbc50d7a75fa525a924f2f7c0f7b8a030",
+    "block.py": "c1db4b39cb5549c88d195baa42d26a686b3416202c238cab09e6119154a629dd",
+    "certificate.json": "3b107f70a1b99ba7cccdf03c60b14705cd9992edc820d0ca1e5f23ee6a9a2bc9"
   },
   "id": "clash_resolver",
   "inputs": [
@@ -116,7 +117,9 @@
     }
   ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "geometry_engine"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
@@ -132,8 +135,10 @@
       "scope": "local.read"
     }
   ],
-  "requires": [],
-  "signature": "pMvu6hyQu1cc1u0A7d4grnRLRER3xV5vl3Gf52Z5FqVmTMZ2zIPe+6KNr1fyd4q9xLkiegwSDV7cEKmmxBfiAA==",
+  "requires": [
+    "geometry_engine"
+  ],
+  "signature": "FH3Gp+JFMqmMtk1FTK78Ew3UJ54ZIm2S/YP37D04YqI4yl9c2BGPhnKlkIdc+QykSqWyF8fkCYGzoi4lXcTHBQ==",
   "tags": [
     "mep",
     "construction",

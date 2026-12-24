@@ -1,0 +1,39 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "50e19519a9cac329ab8c24f942f053fcb81acd8ef66202b036946e997fc44167",
+  "files": [
+    "app/blocks/evidence_chain.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/evidence_chain/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:20Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "evidence_chain",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "A chain that is cut at its end is found only when the product says the expected count or the last hash."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "PostgreSQL"
+    ],
+    "passed": 33,
+    "ran": 33
+  },
+  "verdict": "pass_with_limits"
+}

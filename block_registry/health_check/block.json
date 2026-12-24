@@ -11,7 +11,8 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "94c8e98479f8269ef0bf214cb959283ba34df5033dfdc89b6732b5cbe9be08a9",
-    "block.py": "bbdd3e3219b82b451e591ec9123615a11f42d259d7f91932e4548bd8993dca01"
+    "block.py": "bbdd3e3219b82b451e591ec9123615a11f42d259d7f91932e4548bd8993dca01",
+    "certificate.json": "5b5ec19450e6cfb83bef655ef9dc8276cb579e6878c5d3efe21407e6fb9f3a2e"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/health_check:latest",
@@ -114,7 +115,7 @@
     "memory",
     "config"
   ],
-  "signature": "CK2eCHMYsQMA5W9Y6TYExsylvudrbEqBa0DgsBmt/tyL69Mz9Q566McaOrwJbWkx1Jm+qBP7RLzPnVZR5o2CCQ==",
+  "signature": "AW3/QBCO/xq48OyWpoa8mcbuXpWtua7q86rOLSswxO48hLGOsst4bYRf1WqBlixVARQpXGsuPD7HRR0lC/rvCw==",
   "tags": [
     "observability",
     "infra",

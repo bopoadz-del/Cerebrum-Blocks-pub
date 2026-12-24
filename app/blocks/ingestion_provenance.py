@@ -19,6 +19,7 @@ from typing import Any, Dict, List
 
 from app.core.own_answer import own_answer
 from app.core.product_folder import path_of
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -55,13 +56,15 @@ def tree_files(root: str, ignore_names: set = None) -> List[Path]:
 
 
 def hash_tree(root: str, ignore_names: set = None) -> str:
+    """SHA-256 over every file by path: its name, then its content, each with its length before it ("5:a.txt3:one"), so
+    that no two trees run together into the same bytes."""
     h = hashlib.sha256()
     files = tree_files(root, ignore_names)
     if not files:
         raise ValueError("no file to hash: the folder is empty, or every file in it is ignored")
     for path in files:
-        h.update(path.relative_to(root).as_posix().encode())
-        h.update(path.read_bytes())
+        for part in (path.relative_to(root).as_posix().encode(), path.read_bytes()):
+            h.update(b"%d:" % len(part) + part)
     return h.hexdigest()
 
 
@@ -99,6 +102,10 @@ class IngestionProvenanceBlock(UniversalBlock):
                 "error",
                 error=f"input must be an object (got {type(input_data).__name__})",
             )
+        return await self._act(input_data, params)
+
+    @only_what_is_said(keep=("plan",))
+    async def _act(self, input_data, params=None):
         beside = {k: v for k, v in (params or {}).items() if v is not None}
         payload = {**input_data, **beside}
         action = str(payload.get("action", "build")).lower()
@@ -129,7 +136,7 @@ class IngestionProvenanceBlock(UniversalBlock):
                 ignored = set(payload.get("ignore") or []) or None
                 digest = hash_tree(str(root), ignore_names=ignored)
                 every, counted = sum(1 for p in root.rglob("*") if p.is_file()), len(tree_files(str(root), ignored))
-                return _envelope("ok", {"digest": digest, "files": counted, "files_ignored": every - counted})
+                return _envelope("ok", {"digest": digest, "of": "sha256 of each file's name and content, each with its length before it", "files": counted, "files_ignored": every - counted})
             if action in ("record_source", "record"):
                 label = {
                     "source": str(payload.get("source", "")),

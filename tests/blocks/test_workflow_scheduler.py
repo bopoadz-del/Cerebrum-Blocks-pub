@@ -125,7 +125,7 @@ def test_fire_refuses_when_not_due():
     block = WorkflowSchedulerBlock()
     _schedule(block, idem="k", trigger_at=FUTURE)
     block.wire_executor(lambda ref: "x")
-    res = _result(block, {"idempotency_key": "k", "now": PAST}, {"action": "fire"})
+    res = _result(block, {"idempotency_key": "k"}, {"action": "fire", "now": PAST})
     assert res["status"] == "refused"
     assert "not due" in res["reason"]
 
@@ -255,8 +255,24 @@ def test_a_now_that_is_no_time_is_refused():
     block.wire_executor(lambda ref: "sent")
     for bad in ("tomorrow", "", 5):
         assert _result(block, {"now": bad}, {"action": "due"})["status"] == "failed"
-        assert _result(block, {"idempotency_key": "k1", "now": bad}, {"action": "fire"})["status"] == "failed"
+        assert _result(block, {"idempotency_key": "k1"}, {"action": "fire", "now": bad})["status"] == "failed"
     assert block.schedules()[0]["state"] == "scheduled"
+
+
+def test_a_request_does_not_say_what_time_it_is_and_an_async_worker_is_awaited():
+    block, ran = WorkflowSchedulerBlock(), []
+
+    async def work(ref):
+        ran.append(ref)
+        return "sent"
+
+    block.wire_executor(work)
+    _schedule(block, idem="far", trigger_at=FUTURE)
+    refused = _result(block, {"idempotency_key": "far", "now": "2999-01-01T00:00:00+00:00"}, {"action": "fire"})
+    assert refused["status"] == "error" and "now" in refused["error"] and ran == []
+    _schedule(block, idem="k1")
+    res = _result(block, {"idempotency_key": "k1"}, {"action": "fire"})
+    assert res["status"] == "ok" and res["data"]["result"] == "sent" and ran == ["ref-1"]
 
 
 def _adapter(name):

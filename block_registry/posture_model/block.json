@@ -10,8 +10,9 @@
   "description": "Final-answer sampler pinned to <private-repo>@4e167a7. Calls sample_posture against the Tinker posture checkpoint (TINKER_API_KEY). Retrieval stays on The Fork: refuses when fork_context is not attached.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "f4727fa51cb435c0dd629847cc6ff7a899c2031ab9955784ef58d366ca7a3fae",
-    "block.py": "f9312c4063012c437a24ada02a23f367ad19e9979d4637736d7e10ac84999343"
+    "block.json": "6beb96761bbc644b4939223779d2ce01a7c458eddb8c2f7492fe380fd8542ba6",
+    "block.py": "f9312c4063012c437a24ada02a23f367ad19e9979d4637736d7e10ac84999343",
+    "certificate.json": "1f567d945e001f29dba4c97ff18642baeea756ce2f977508c33b5349bbebb3ae"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/posture_model:latest",
@@ -112,9 +113,7 @@
       "scope": "fork_context"
     }
   ],
-  "requires": [
-    "fork_context"
-  ],
+  "requires": [],
   "requires_inputs": [
     {
       "name": "fork_context",
@@ -133,7 +132,7 @@
       "type": "array"
     }
   ],
-  "signature": "mEQAMxnUTlPOLakO/35mI3Un5e2vRkwtW8Bf+zsE4b15ICJ2c3MwENmXkxe3LXfQ8fL00HjKnBgi6uf/MZvaAQ==",
+  "signature": "e4l5GukOf2VMS3awrxojHG48+6+Y79yeOZUFdeNehtFB/BJu4AtnJbcxz4lFOeLXGZ7SiZNxFueDFtqJKoN1Bw==",
   "source_commit": {
     "repo": "https://github.com/bopoadz-del/<private-repo>",
     "sha": "4e167a7"

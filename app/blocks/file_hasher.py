@@ -78,7 +78,8 @@ class FileHasherBlock(UniversalBlock):
         if not path.is_file():
             return {"status": "error", "error": f"Path is not a file: {file_path}"}
 
-        algorithms = params.get("algorithms") or [self.config.get("default_algorithm", "sha256")]
+        inside = input_data if isinstance(input_data, dict) else {}
+        algorithms = params.get("algorithms") or inside.get("algorithms") or [self.config.get("default_algorithm", "sha256")]
         # A digest of a length the caller must choose (shake) is not offered.
         known = {a for a in hashlib.algorithms_available if not a.startswith("shake")}
         if not isinstance(algorithms, list) or any(a not in known for a in algorithms):

@@ -85,7 +85,7 @@ def is_secret_env_name(name: str) -> bool:
     if up in ("PWD", "OLDPWD"):  # the shell's working folder
         return False
     words = set(re.split(r"[^A-Z0-9]+", up))
-    if words & _FORBIDDEN_WORDS or {"CONNECTION", "STRING"} <= words or {"CONN", "STR"} <= words or "CONNECTIONSTRING" in up:
+    if words & _FORBIDDEN_WORDS or any(word.endswith("TOKEN") for word in words) or {"CONNECTION", "STRING"} <= words or {"CONN", "STR"} <= words or "CONNECTIONSTRING" in up:
         return True
     return any(sub in up for sub in _FORBIDDEN_SUBSTRINGS)
 
@@ -156,25 +156,22 @@ class SubprocessEnvGuardBlock(UniversalBlock):
                 return self._scrub(payload)
             if action == "classify":
                 name = payload.get("name")
-                if name is None or not str(name).strip():
+                if not isinstance(name, str) or not name.strip():
                     return _envelope(
-                        "refused", error="classify needs an env var name to judge"
+                        "refused", error="classify needs an env var name to judge, as text"
                     )
-                return _envelope(
-                    "ok",
-                    {"name": str(name), "secret": is_secret_env_name(str(name))},
-                )
+                return _envelope("ok", {"name": name, "secret": is_secret_env_name(name)})
             if action == "audit":
                 names = payload.get("names")
                 if not isinstance(names, list) or not names:
                     return _envelope(
                         "refused", error="audit needs a non-empty list of env var names"
                     )
-                secret = [str(n) for n in names if is_secret_env_name(str(n))]
-                return _envelope(
-                    "ok",
-                    {"secret": secret, "clean": [str(n) for n in names if str(n) not in secret]},
-                )
+                wrong = [at for at, n in enumerate(names) if not isinstance(n, str) or not n.strip()]
+                if wrong:
+                    return _envelope("refused", error=f"names[{wrong[0]}] is no env var name; nothing was judged", detail={"not_names": wrong[:100]})
+                secret = [n for n in names if is_secret_env_name(n)]
+                return _envelope("ok", {"secret": secret, "clean": [n for n in names if n not in secret]})
             return _envelope(
                 "error", error=f"unknown action: {action or '(none)'}",
                 detail={"known": ["scrub", "classify", "audit"]},

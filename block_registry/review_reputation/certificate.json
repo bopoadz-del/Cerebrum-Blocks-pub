@@ -1,0 +1,61 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "f2caf85964851e6d142659ada37f06d445c571c2fae0ed5b5afe48634bf8887d",
+  "files": [
+    "app/blocks/auth.py",
+    "app/blocks/billing.py",
+    "app/blocks/config.py",
+    "app/blocks/database.py",
+    "app/blocks/review.py",
+    "app/blocks/review_reputation.py",
+    "app/blocks/team.py",
+    "app/core/http_errors.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/auth/block.py",
+    "block_registry/billing/block.py",
+    "block_registry/config/block.py",
+    "block_registry/database/block.py",
+    "block_registry/database/kdatabase/__init__.py",
+    "block_registry/database/kdatabase/actions.py",
+    "block_registry/database/kdatabase/columns.py",
+    "block_registry/database/kdatabase/errors.py",
+    "block_registry/database/kdatabase/opening.py",
+    "block_registry/database/kdatabase/store.py",
+    "block_registry/database/requirements.txt",
+    "block_registry/review/block.py",
+    "block_registry/review_reputation/block.py",
+    "block_registry/team/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:20Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "review_reputation",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "The signs of fraud and the steps of 0.25 by which they lower the weight are the block's own judgment.",
+    "A flag lowers the weight of all reviews of that person, not only of the suspicious ones."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "PostgreSQL"
+    ],
+    "passed": 29,
+    "ran": 29
+  },
+  "verdict": "pass_with_limits"
+}

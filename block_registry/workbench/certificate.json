@@ -1,0 +1,47 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "a311300a671d633cf3020d578df7b88c1ba7a0dc37ece6eccc2c10481ca4f46a",
+  "files": [
+    "app/blocks/workbench.py",
+    "app/core/files_root.py",
+    "app/core/kept.py",
+    "app/core/metric_utils.py",
+    "app/core/one_call.py",
+    "app/core/said.py",
+    "app/core/typed_block.py",
+    "app/core/universal_base.py",
+    "block_registry/workbench/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:17Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "workbench",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "Tried with a stand-in for the Kimi command, on Windows only.",
+    "When a Python file was changed and passed the check, the gate's reason still reads 'no changed Python files'. The check itself is done: broken Python and shell calls were caught."
+  ],
+  "needs_account": [
+    "A licence for the Kimi command"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "The real Kimi command",
+      "Linux: ending the tool with everything it started"
+    ],
+    "passed": 34,
+    "ran": 34
+  },
+  "verdict": "pass_with_limits"
+}

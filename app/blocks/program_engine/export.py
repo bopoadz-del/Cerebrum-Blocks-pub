@@ -70,8 +70,7 @@ def markdown(track: Track, state: State) -> str:
     ]
     for n in range(1, track.length_weeks + 1):
         ws = week_states.get(n, WeekState())
-        term_no = (n - 1) // 4 + 1
-        week = track.terms[term_no - 1].weeks[(n - 1) % 4]
+        term, week = track.at(n)
         lines.extend(
             [
                 f"## Week {n} \u2014 {week.theme}",
@@ -95,7 +94,7 @@ def markdown(track: Track, state: State) -> str:
                 lines.append(f"- {criterion.name}: {score}/20 \u2014 {verdict}")
             lines.append("")
         if ws.defense:
-            lines.append(f"Term {term_no} defense: {ws.defense}")
+            lines.append(f"Term {term.number} defense: {ws.defense}")
             lines.append("")
         if ws.jury:
             lines.append(f"Capstone jury: {ws.jury}")

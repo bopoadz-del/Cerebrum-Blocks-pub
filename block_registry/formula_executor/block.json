@@ -44,11 +44,11 @@
     "kformulas/commercial/leed.py": "442351f99b50a59d269840095dcc9d2ffc7417b3da87c83b385f072c45cfd114",
     "kformulas/commercial/payments.py": "cf3a4fea5eea20472f84b1685a8cf5431b8a47b21eed8627b7dbe522397209b5",
     "kformulas/commercial/returns.py": "f1fef565405c55091e4676b538e61f8a20e146f8abf35820b26898160afa4daa",
-    "kformulas/currencies.py": "21e6bf6284877470bae9e37cce87e030d33588158f110abb735d552d2b82f0f9",
+    "kformulas/currencies.py": "c763e16a34dbd57569522760e68599aafd68e9130bf737271d5cb1f7472d0832",
     "kformulas/exact.py": "bc0be75f55ee594ee29465945570353d4271de5fa83cfaa331314b8efd984fa8",
     "kformulas/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
     "kformulas/quantities/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "kformulas/quantities/cost_buildups.py": "60ebdba2b1ea86e8b521ed090c1099ab7a804afae89abbb97d4fa4c075380103",
+    "kformulas/quantities/cost_buildups.py": "123feb3d4893d62bf2ffafa293b0892cc44dda9aa630d5f3f3656c79563db33c",
     "kformulas/quantities/earthwork.py": "58e4b797ebf23dacdb6ed84cc0a3028d9b307f00958a77775539949a4e5081ac",
     "kformulas/quantities/materials.py": "d9db0d393aafad3f3faade98c105729b1dc786f5a0ddbf5e429a7b57822aca16",
     "kformulas/quantities/takeoff.py": "07b9b205e3de5cc745568ba6aa0bde259bea07e9868dc8f948245e5aa59b1d57",
@@ -237,7 +237,7 @@
     }
   ],
   "requires": [],
-  "signature": "ZX30+bt8qPfswi8fwis97ZOUPipOt64h7zIxWVXSvfCTFSEwtyl+6pjCW1lqwWfMV8NDbT5pouO3URRaXZMTDg==",
+  "signature": "jjxS7dgljIVj37Y0ck97ckWq3Ou2sy+CtTB3yJe3sGA5R1M+scFSviZkzQ3bAuVhTeNJzmvYGZXf/3v6T9woBA==",
   "tags": [
     "domain",
     "construction",

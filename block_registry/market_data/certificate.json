@@ -1,0 +1,43 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "691bc1bbc878b25726e932712f26bfad0b6960816b43b3afc2ab7ee36508e58d",
+  "files": [
+    "app/blocks/market_data.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/own_answer.py",
+    "app/core/said.py",
+    "app/core/universal_base.py",
+    "block_registry/market_data/block.py"
+  ],
+  "graded_at": "2026-12-24T07:10:20Z",
+  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "market_data",
+  "kind": "block",
+  "level": "prototype",
+  "limits": [
+    "It fetches no quote and has no failover: the product brings the provider's answer; the card says so.",
+    "EQUALS means within 0.01.",
+    "Its card was changed and must be signed again; until then the Store leaves the block out of its list."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "testing": {
+    "not_covered": [
+      "live answers of Twelve Data or Alpha Vantage"
+    ],
+    "passed": 29,
+    "ran": 29
+  },
+  "verdict": "pass_with_limits"
+}

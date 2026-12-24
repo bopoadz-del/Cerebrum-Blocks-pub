@@ -17,11 +17,12 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic marketplace dispute lifecycle: party-gated opening and evidence submission by digest, platform-only resolution with recorded reasoning, escalation after a window of steps when the program asks for it (no timer runs), and an auditable history. Kept in a file under DATA_DIR. Who a party or the platform is, the program says beside the input.",
+  "description": "Deterministic marketplace dispute lifecycle: party-gated opening and evidence submission by digest, platform-only resolution with recorded reasoning, escalation after a window of steps (escalate needs the step it is asked at; no timer runs), and an auditable history. Kept in a file under DATA_DIR. Who a party or the platform is, the program says beside the input: resolve needs platform='platform' there.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "7096eb60f3837ccfde0d7367fed5af73da462d46ad3434304c29d2eb04d8f6bf",
-    "block.py": "a53328a1044d70eca1476cd5bd4e8ff2cccc847c69036189b7ba9910cea278b2"
+    "block.json": "77c04d51c167fa17c7cd35913beff66f15bd26dac63147fd5f4844c4470aeefc",
+    "block.py": "a53328a1044d70eca1476cd5bd4e8ff2cccc847c69036189b7ba9910cea278b2",
+    "certificate.json": "d7a2539bc729d1b60e51b5399e10308afbc3c1a52508458950acc0b15492806b"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -94,7 +95,7 @@
   "requires": [
     "evidence_or_refuse"
   ],
-  "signature": "lGPuF+etGnyaCoKnYQHIDKIqZP0ujewRW1VRGJrrxbwOYeJJotRFSPJ/ZSQ1JDRZmmBGTHeg3IZXcWqWY3AaAQ==",
+  "signature": "1HDfYEn+bx+wWq/25Zkj614Sb60OVKF8UcXe11mXrJyFoTsNIstgvLqQNVQ6pxuiGMdjwraxbGgQ6RLYLyYyCg==",
   "tags": [
     "domain",
     "marketplace",

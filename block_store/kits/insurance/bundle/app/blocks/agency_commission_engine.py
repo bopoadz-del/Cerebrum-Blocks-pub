@@ -326,6 +326,30 @@ class AgencyCommissionEngineBlock(UniversalBlock):
     def _product_said(data: Dict[str, Any], *names: str) -> bool:
         return bool(data.get("_said_by_the_product", set()) & set(names))
 
+    def _first_said(self, data: Dict[str, Any], *names: str, inner: Optional[Dict[str, str]] = None) -> Tuple[Any, Any]:
+        """One question that several fields can answer, the first of ``names`` that is said. Where the product answered it by
+        any of them, a request that answers it differently by another is refused. ``inner``: the name within a group."""
+        said = []
+        for name in names:
+            value = data.get(name)
+            if inner and name in inner:
+                value = value.get(inner[name]) if isinstance(value, dict) else None
+            if value not in (None, ""):
+                said.append((name, value))
+        if not said:
+            return None, None
+        ours = next(((name, value) for name, value in said if self._product_said(data, name)), None)
+        if ours and ours != said[0] and not self._same_word(ours[1], said[0][1]):
+            raise ValueError(f"{ours[0]} is said beside the input and {said[0][0]} says another in it; what the product says is not the request's to change")
+        return said[0]
+
+    @staticmethod
+    def _same_word(one: Any, other: Any) -> bool:
+        try:
+            return Decimal(str(one)) == Decimal(str(other))
+        except InvalidOperation:
+            return str(one).strip().casefold() == str(other).strip().casefold()
+
     def _apply_chargeback(self, data: Dict[str, Any]) -> Dict[str, Any]:
         schedule_key, line = self._normalize_product(data)
         original = data.get("original_commission")
@@ -378,7 +402,7 @@ class AgencyCommissionEngineBlock(UniversalBlock):
             raise ValueError(f"No chargeback rule configured for {schedule_key}")
 
         effective_date = self._parse_date(
-            data.get("issue_date") or data.get("effective_date") or data.get("transaction_date"),
+            self._first_said(data, "issue_date", "effective_date", "transaction_date")[1],
             "effective_date",
         )
         cancellation_date = self._parse_date(data.get("cancellation_date"), "cancellation_date")
@@ -565,16 +589,35 @@ class AgencyCommissionEngineBlock(UniversalBlock):
 
     def _premium_for_schedule(self, data: Dict[str, Any], schedule: Dict[str, Any]) -> Decimal:
         basis = schedule.get("basis", "premium")
-        for key in (basis, "premium"):
-            if key in data and data[key] is not None:
-                premium = self._money_decimal(self._decimal(data[key], key))
-                if premium < 0:
-                    raise ValueError("premium cannot be negative")
-                return premium
+        key, value = self._first_said(data, basis, "premium")
+        if key:
+            premium = self._money_decimal(self._decimal(value, key))
+            if premium < 0:
+                raise ValueError("premium cannot be negative")
+            return premium
         other = [k for k in ("annualized_premium", "written_premium", "renewal_premium") if data.get(k) is not None]
         raise ValueError(f"{basis} or premium is required" + (f"; {', '.join(other)} is another basis" if other else ""))
 
     def _normalize_product(self, data: Dict[str, Any]) -> Tuple[str, str]:
+        """The schedule and the line of business. A request may complete what the product said of them, not turn it into another."""
+        schedule, line = self._read_product(data)
+        fields = ("schedule_key", "product_type", "line_of_business", "transaction_type")
+        ours = {name: data[name] for name in fields if self._product_said(data, name) and data.get(name)}
+        if ours and any(data.get(name) for name in fields if name not in ours):
+            if "schedule_key" in ours or "product_type" in ours:
+                alike = self._read_product(ours)[0] == schedule
+            else:
+                alike = "line_of_business" not in ours or self._line_of(str(ours["line_of_business"])) == line
+            if not alike:
+                raise ValueError(f"{next(iter(ours))} is said beside the input and the input makes it {schedule}; what the product says is not the request's to change")
+        return schedule, line
+
+    @staticmethod
+    def _line_of(text: str) -> str:
+        word = text.strip().lower().replace("&", "").replace("-", "_").replace(" ", "_")
+        return "pc" if word in ("pc", "p_c", "property_casualty") else "life" if word == "life" else word
+
+    def _read_product(self, data: Dict[str, Any]) -> Tuple[str, str]:
         raw = str(
             data.get("schedule_key")
             or data.get("product_type")
@@ -602,15 +645,12 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         raise ValueError(f"Unsupported product_type or schedule_key: {raw}")
 
     def _agent_level(self, data: Dict[str, Any]) -> str:
-        agent = data.get("agent") if isinstance(data.get("agent"), dict) else {}
-        return str(data.get("agent_level") or agent.get("level") or "").strip()
+        return str(self._first_said(data, "agent_level", "agent", inner={"agent": "level"})[1] or "").strip()
 
     def _resolve_effective_date(self, data: Dict[str, Any]) -> date:
         rules = self.formulas.get("effective_dating", {})
-        for field in rules.get("date_field_precedence", []):
-            if data.get(field):
-                return self._parse_date(data[field], field)
-        return date.today()
+        field, value = self._first_said(data, *rules.get("date_field_precedence", []))
+        return self._parse_date(value, field) if field else date.today()
 
     def _parse_date(self, value: Any, field: str) -> date:
         if isinstance(value, date) and not isinstance(value, datetime):
@@ -674,11 +714,9 @@ class AgencyCommissionEngineBlock(UniversalBlock):
     def _currency(self, data: Dict[str, Any]) -> Optional[str]:
         """The currency said with the call or in the product's own schedule; None when nobody said it, never assumed."""
 
-        policy = data.get("policy") if isinstance(data.get("policy"), dict) else {}
-        for source in (data, policy):
-            value = source.get("currency")
-            if value:
-                return str(value).upper()
+        value = self._first_said(data, "currency", "policy", inner={"policy": "currency"})[1]
+        if value:
+            return str(value).upper()
         if self.formula_source == "embedded":
             return None
         return str(self.formulas["currency"]).upper() if self.formulas.get("currency") else None

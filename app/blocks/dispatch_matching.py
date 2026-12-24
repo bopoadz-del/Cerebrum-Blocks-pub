@@ -16,8 +16,10 @@ workers, and capacity violations.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Optional
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
 
@@ -64,6 +66,7 @@ class DispatchMatchingBlock(UniversalBlock):
         self.jobs: Dict[str, Dict[str, Any]] = {}
 
     # ------------------------------------------------------------------ api
+    @only_what_is_said
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = params or {}
         data = input_data if isinstance(input_data, dict) else {}
@@ -107,6 +110,29 @@ class DispatchMatchingBlock(UniversalBlock):
                 return key
         return None
 
+    @staticmethod
+    def _skills(data: Dict[str, Any], name: str) -> List[str]:
+        """The skills as a list: a bare text is one skill or many, and is not taken apart."""
+        value = data.get(name)
+        if value is None:
+            return []
+        if not isinstance(value, (list, tuple, set)) or not all(isinstance(s, str) and s.strip() for s in value):
+            raise ValueError(f"{name} must be a list of texts")
+        return list(value)
+
+    @staticmethod
+    def _number(data: Dict[str, Any], name: str, default: float, least: float, most: float = math.inf) -> float:
+        value = data.get(name)
+        if value is None:
+            return default
+        try:
+            number = float("nan") if isinstance(value, bool) else float(value)
+        except (TypeError, ValueError):
+            number = float("nan")
+        if not math.isfinite(number) or not least <= number <= most:
+            raise ValueError(f"{name} must be a number, {least:g} or more" + (f", up to {most:g}" if most < math.inf else ""))
+        return number
+
     def _worker_load(self, worker: Dict[str, Any]) -> float:
         assigned = sum(
             1 for job in self.jobs.values()
@@ -148,17 +174,28 @@ class DispatchMatchingBlock(UniversalBlock):
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
         worker_id = data["worker_id"]
-        existing = self.workers.get(worker_id)
-        if existing is not None:
-            return {**existing["public"], "idempotent": True}
+        capacity = self._number(data, "capacity", 1, 1)
+        if capacity != int(capacity):
+            raise ValueError("capacity must be a whole number of jobs")
+        if not isinstance(data.get("active", True), bool):
+            raise ValueError("active must be true or false")
         record = {
             "worker_id": worker_id,
-            "skills": list(data.get("skills") or []),
+            "skills": self._skills(data, "skills"),
             "location": data.get("location") or {},
-            "capacity": max(1, int(data.get("capacity") or 1)),
-            "reputation": float(data.get("reputation", 0.5)),
-            "active": bool(data.get("active", True)),
+            "capacity": int(capacity),
+            "reputation": self._number(data, "reputation", 0.5, 0, 1),
+            "active": data.get("active", True),
         }
+        existing = self.workers.get(worker_id)
+        if existing is not None:
+            # What is said again replaces what was there; what is not said stays.
+            changed = [name for name in ("skills", "location", "capacity", "reputation", "active") if data.get(name) is not None and record[name] != existing[name]]
+            if not changed:
+                return {**existing["public"], "idempotent": True}
+            existing.update({name: record[name] for name in changed})
+            existing["public"] = {**existing["public"], "skills": existing["skills"], "capacity": existing["capacity"]}
+            return {**existing["public"], "changed": changed}
         public = {
             "status": "success",
             "operation": "register_worker",
@@ -175,17 +212,20 @@ class DispatchMatchingBlock(UniversalBlock):
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
         job_id = data["job_id"]
-        existing = self.jobs.get(job_id)
-        if existing is not None:
-            return {**existing["public"], "idempotent": True}
         record = {
             "job_id": job_id,
-            "required_skills": list(data.get("required_skills") or []),
+            "required_skills": self._skills(data, "required_skills"),
             "location": data.get("location") or {},
-            "distance_km": float(data.get("distance_km") or 0.0),
+            "distance_km": self._number(data, "distance_km", 0.0, 0),
             "state": "open",
             "worker_id": None,
         }
+        existing = self.jobs.get(job_id)
+        if existing is not None:
+            other = [name for name in ("required_skills", "location", "distance_km") if data.get(name) is not None and record[name] != existing[name]]
+            if other:
+                raise ValueError(f"job {str(job_id)[:60]!r} is registered already with another {', '.join(other)}; nothing was changed")
+            return {**existing["public"], "idempotent": True}
         public = {
             "status": "success",
             "operation": "register_job",

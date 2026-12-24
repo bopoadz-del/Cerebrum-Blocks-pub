@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from app.core.own_envelope import own_envelope
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -57,8 +58,9 @@ class SubAgentRuntimeBlock(UniversalBlock):
         "TEST_MODE/DATA_DIR/OLLAMA_*), the process cap is enforced, and the "
         "payload validates before any spawn is admitted. It starts no process: it "
         "admits or refuses, gives the environment, and keeps the count under "
-        "DATA_DIR until the program says reap. A request may lower the cap, "
-        "never raise it."
+        "DATA_DIR until the program says reap. A request may lower the cap of "
+        "the block's setting, never raise it; a cap said beside the input is the "
+        "program's, and a request that names another is refused."
     )
     layer = 3
     tags = ["agent", "spawn", "isolation", "<private-repo>"]
@@ -77,8 +79,9 @@ class SubAgentRuntimeBlock(UniversalBlock):
         self._running: Dict[str, Dict[str, Any]] = {}
         self._admitted = 0
 
+    @only_what_is_said(keep=("env",))
     async def process(self, input_data, params=None):
-        inside = input_data if isinstance(input_data, dict) else {}
+        inside = input_data
         beside = {k: v for k, v in (params or {}).items() if k != "input" and v is not None}
         payload = {**inside, **beside}
         action = str(payload.get("action", "spawn")).lower()
@@ -90,7 +93,9 @@ class SubAgentRuntimeBlock(UniversalBlock):
             if action == "spawn":
                 return self._spawn(payload, cap)
             if action == "reap":
-                aid = str(payload.get("agent_id", ""))
+                aid = str(payload.get("agent_id", "")).strip()
+                if not aid:
+                    return _envelope("error", error="agent_id is required: the one spawn gave")
                 rec = self._running.pop(aid, None)
                 return _envelope("ok", {"agent_id": aid, "existed": rec is not None})
             if action == "running":

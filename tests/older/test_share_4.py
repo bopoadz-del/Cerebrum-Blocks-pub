@@ -221,7 +221,8 @@ def test_an_invitation_says_that_nothing_was_sent_and_can_be_taken_up():
     assert invited["sent"] is False
     assert run("team", input={"token": invited["token"]}, action="accept_invitation", user_id="u2")["joined"]
     refuses("Only the owner", "team", input={"team_id": team, "target_user_id": "u2", "role": "owner"}, action="set_role", user_id="u2")
-    assert run("team", input={"team_id": team}, action="get_members")["count"] == 2
+    assert run("team", input={"team_id": team}, action="get_members", user_id="u2")["count"] == 2
+    refuses("Team access denied", "team", input={"team_id": team}, action="get_members", user_id="stranger")
 
 
 def test_teams_made_at_once_are_all_kept():

@@ -10,11 +10,22 @@
   "description": "Agent state sync ported from <private-repo> agent/memory.py: deltas carry (key, origin, vector_clock, operation); a delta applies when its clock dominates the stored one; incomparable clocks on the same key are archived as conflicts, never silently dropped; an older one is counted as stale. The state is kept in one file under DATA_DIR.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "c5862721e648be5de4ab25dea35b33155e51d99efd063122661cc98646bc448c",
-    "block.py": "196c2bd12646d30a3453cac4f97e8e43146a1a48bf28f32ea4a41bdc66b9fbdb"
+    "block.json": "7d94ec4c5d84ccda9dbb2358be93b09279c364672bbce3a96894b0ca19ccd945",
+    "block.py": "196c2bd12646d30a3453cac4f97e8e43146a1a48bf28f32ea4a41bdc66b9fbdb",
+    "certificate.json": "2b0fec74fd3fe0df9e39036b52e36058fe7146edd49f20266f5a520c3469dd15"
+  },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/agent_state_sync:latest",
+    "type": "docker"
   },
   "id": "agent_state_sync",
   "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
     {
       "description": "apply | get | conflicts",
       "name": "action",
@@ -34,6 +45,7 @@
     {
       "description": "Capability result",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -51,7 +63,7 @@
     }
   ],
   "requires": [],
-  "signature": "ArgD0Tx+2c+pHlJc5abAtfl3usJd5vS71EYh16XnIpHrfm7PSjGEgV8BCUiPDPBibx3LvntNGjzZR9bGM1rPBg==",
+  "signature": "XO7GtrTNGqBsX/1DK9dCFQV79Ga29OMWV5+XPeCezP2DXy4rS53kwtw8jG0zaCKPSsnz2QL3oqRskWwKShvnCg==",
   "tags": [
     "agent",
     "state-sync",
@@ -59,6 +71,23 @@
     "<private-repo>"
   ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "apply",
+        "get",
+        "conflicts"
+      ],
+      "widget": "select"
+    }
+  ],
   "version": "1.0.0",
   "writes": [
     {

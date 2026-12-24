@@ -137,6 +137,25 @@ def od_mm(nominal_bore: Optional[str]) -> float:
     return NPS_OD_MM[nearest]
 
 
+def outside_radius_m(nominal_bore: Optional[str]) -> float:
+    """Half the outside diameter, in metres: the room a pipe takes, which is more than its nominal bore says. From NPS 14
+    up the outside diameter is the nominal size itself (ASME B36.10M). No bore given is read as 4 inch; one that is not in
+    the tables is refused, for its size is not known here."""
+    text = str(nominal_bore or "").strip().upper()
+    if not text:
+        return NPS_OD_MM[4.0] / 2000.0
+    digits = text.replace('"', "").replace("DN", "").replace("NB", "").replace("NPS", "").strip()
+    try:
+        value = float(digits)
+    except ValueError:
+        value = 0.0
+    if "DN" in text or (value > 30 and '"' not in text):
+        value /= 25.0  # DN 350 is NPS 14
+    if value >= 14:
+        return value * 25.4 / 2000.0
+    return NPS_OD_MM[table_nps(nominal_bore)] / 2000.0
+
+
 def wall_thickness_mm(nominal_bore: Optional[str], schedule: str = "40") -> float:
     """Wall thickness mm — ASME B36.10M schedule table (selected)."""
     nps = parse_nps_inch(nominal_bore)

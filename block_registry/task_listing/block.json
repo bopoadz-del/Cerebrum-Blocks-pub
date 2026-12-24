@@ -20,8 +20,9 @@
   "description": "Deterministic task-marketplace listing logic: fail-closed creation and validation, haversine geo-qualification, category/budget/keyword filtering. Listings are kept under DATA_DIR. A budget is compared only with a budget_max in its own currency; the others are named. A price band is the product's (price_bands): the block has none of its own.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "cfb3bebf2eb6a133449f11be1c61d226e82ba02bd2b82fe2d47479b3e41b67a3",
-    "block.py": "be59ce266d00418a247b8fd69e2529bd7be35c65360d104d91e56c95d20eabb4"
+    "block.json": "ec6b1ae3b4875ef96ea5c47c445ddf40c4366b7c57586199df1395aa201b18d8",
+    "block.py": "be59ce266d00418a247b8fd69e2529bd7be35c65360d104d91e56c95d20eabb4",
+    "certificate.json": "a43c0d715c44a01c6bf3966cae9a4bbff8cb7b39b28d2679ece63b64d6171a74"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -64,6 +65,7 @@
     {
       "description": "Listing operation result (created listing, validation report, geo matches, filtered results, price band)",
       "name": "result",
+      "required": false,
       "type": "json"
     }
   ],
@@ -90,7 +92,7 @@
     }
   ],
   "requires": [],
-  "signature": "MOXqCW5l+cW1Ds0DC5P7cg8JtrB3Xk35mYiQCthJUFqtMnUP0gh8uXUYNOgnZh3pFpG2m3KkesFgwrono8rWAg==",
+  "signature": "oWuBWuyt3jQiJXwhTnml0y/gwZtZFx6wlxdOkwxRq9MsbKnuf0Reo/dG8xHaDktf1JIatZsdjUkTQ1ZrCT0ZDQ==",
   "tags": [
     "domain",
     "marketplace",

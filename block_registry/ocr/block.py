@@ -26,7 +26,7 @@ def run(**kwargs):
     Returns the standardized block result payload.
     """
     block_cls = get_block("ocr")
-    instance = block_cls()
+    instance = block_cls(config={"input_is_a_request": True})
 
     input_data = kwargs.get("input", kwargs)
     params = {k: v for k, v in kwargs.items() if k != "input"}

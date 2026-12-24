@@ -3,22 +3,141 @@
   "description": "Read-only cargo intelligence: weights, dimensions, limits, and handling rules grounded in project documents.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "7342b8584bf82f9a796bc74cadcac880136fac339c2e3dcacf2f34258f4afc7d",
+    "block.json": "327d30ab6d67b64f65630e7ee33b2d6d7f3937069539d18fa8d49daccc2b769d",
     "block.py": "e7276b4aff4e3e89d7e5b816765b404403d5160e4aa0005efb172fc7ab0fb9ea"
   },
+  "execution": {
+    "image": "ghcr.io/cerebrum-blocks/aviation_cargo_kit:latest",
+    "type": "docker"
+  },
   "id": "aviation_cargo_kit",
+  "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Query",
+      "name": "query",
+      "required": true,
+      "type": "json"
+    },
+    {
+      "description": "Project Id",
+      "name": "project_id",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Rag K",
+      "name": "rag_k",
+      "required": false,
+      "type": "json"
+    }
+  ],
+  "layer": 3,
   "name": "Aviation Cargo Kit",
   "never": [],
+  "outputs": [
+    {
+      "description": "Status",
+      "name": "status",
+      "required": true,
+      "type": "json"
+    },
+    {
+      "description": "Domain",
+      "name": "domain",
+      "required": true,
+      "type": "json"
+    },
+    {
+      "description": "Verdict",
+      "name": "verdict",
+      "required": true,
+      "type": "json"
+    },
+    {
+      "description": "Answer",
+      "name": "answer",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Citations",
+      "name": "citations",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Grounding",
+      "name": "grounding",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Blocked Reason",
+      "name": "blocked_reason",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Disclaimers",
+      "name": "disclaimers",
+      "required": false,
+      "type": "json"
+    }
+  ],
   "permissions": {
-    "blocks": [],
+    "blocks": [
+      "aviation_grounding_gate",
+      "chat",
+      "vector_search"
+    ],
     "filesystem": false,
     "imports": [],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "lJ5RhtNTw3x0tRKUAqHUG9mf3Hqt6RewawVzaB964QDrlBkvfcGr44tYAfRpooAS5Epm2DLnkRPxdpngisuIDg==",
+  "requires": [
+    "vector_search",
+    "chat",
+    "aviation_grounding_gate"
+  ],
+  "signature": "O/+k1hnpTwDUrM1XV+rymIK7RbPxLCtg5JtNizfvYsPie6vTzTOpgl3xjMaC0tShirDXYdlRYMm8r0OfGICGDQ==",
+  "tags": [
+    "aviation",
+    "cargo",
+    "domain",
+    "intelligence",
+    "safety"
+  ],
   "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Query",
+      "name": "query",
+      "widget": "json"
+    },
+    {
+      "label": "Project Id",
+      "name": "project_id",
+      "widget": "json"
+    },
+    {
+      "label": "Rag K",
+      "name": "rag_k",
+      "widget": "json"
+    }
+  ],
   "version": "1.0.0",
   "writes": []
 }

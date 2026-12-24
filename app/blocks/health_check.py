@@ -70,6 +70,7 @@ class HealthCheckBlock(UniversalBlock):
         beside = params or {}
         data = one_call(input_data, beside)
         data["_target_is_the_product_s"] = beside.get("target") is not None
+        data["_probe_named_by_the_product"] = beside.get("probe_id") is not None
         action = data.get("action")
         
         actions = {
@@ -174,6 +175,9 @@ class HealthCheckBlock(UniversalBlock):
             return {"error": "probe_id and target required"}
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 30:
             return {"error": "timeout must be a number of seconds, at most 30"}
+        there = self.probes.get(probe_id)
+        if there and not there["public_only"] and not (data["_target_is_the_product_s"] or data["_probe_named_by_the_product"]):
+            return {"error": f"probe {probe_id!r} is the product's; a request does not put another in its place"}
         wrong = self._unfit(check_type, str(target), data["_target_is_the_product_s"])
         if wrong:
             return {"error": wrong}
@@ -196,7 +200,8 @@ class HealthCheckBlock(UniversalBlock):
             "registered": True,
             "probe_id": probe_id,
             "name": name,
-            "type": check_type
+            "type": check_type,
+            **({"replaced": there["target"]} if there else {}),
         }
         
     async def _unregister_probe(self, data: Dict) -> Dict:
@@ -205,7 +210,9 @@ class HealthCheckBlock(UniversalBlock):
         
         if probe_id not in self.probes:
             return {"error": "Probe not found"}
-            
+        if not self.probes[probe_id]["public_only"] and not data["_probe_named_by_the_product"]:
+            return {"error": f"probe {probe_id!r} is the product's; the product takes it away by naming it beside the input"}
+
         del self.probes[probe_id]
         
         return {"unregistered": True, "probe_id": probe_id}

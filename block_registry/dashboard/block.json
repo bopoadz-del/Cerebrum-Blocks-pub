@@ -8,11 +8,12 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "layout",
-  "description": "Widgets and a layout for each user, kept in one file under DATA_DIR, and their data on demand. Data comes from the monitoring block; a widget with another source gets the answer no_data. There is no live stream: the page asks again. The user (user_id) said beside the input is the product's and a request cannot take another's place.",
+  "description": "Widgets and a layout for each user, kept in one file under DATA_DIR, and their data on demand. Data comes from the monitoring block; a widget with another source gets the answer no_data. There is no live stream: the page asks again. The user (user_id) said beside the input is the product's and a request cannot take another's place. Widgets added without a user are everybody's to see, and only a call without a user changes them.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "6a25a7be656c982795f1b7cd73b32c486281ae6aefb0aaf958f658b0c70d37b8",
-    "block.py": "0ce849faca61cb5c9bb12fa1a3250f73ce0ccc19c53a2fe67f0e54ec27784349"
+    "block.json": "c7d10447ededde69af7a4f5252f60c432b5b2db8da9326e094db058159ef55b5",
+    "block.py": "0ce849faca61cb5c9bb12fa1a3250f73ce0ccc19c53a2fe67f0e54ec27784349",
+    "certificate.json": "2e597386e64682696d54376a4624bf6e3e7e9f6819e7e3459607b57e35132552"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/dashboard:latest",
@@ -46,7 +47,7 @@
       "type": "string"
     },
     {
-      "description": "whose layout; said beside the input it is the product's",
+      "description": "whose widgets and layout; said beside the input it is the product's",
       "name": "user_id",
       "required": false,
       "type": "string"
@@ -104,7 +105,7 @@
     "auth",
     "monitoring"
   ],
-  "signature": "EMSNuA7AiD9IgV6nszLipC+ndyixcqr15uQ3rLMCYgZbGHndEMgpLDkj/TU2kvE/7zrxx0wD6oWLpv4HNSgQBA==",
+  "signature": "pHREocwvtOKAl9KTXWkruyYxW/8R4gDVaBC9S+p/xiSoCGNLR8GGHz6wx9MNbvml64TEmvv9zZ3Yox4plN77Bg==",
   "tags": [
     "ui",
     "platform",

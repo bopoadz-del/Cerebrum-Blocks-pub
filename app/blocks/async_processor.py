@@ -52,6 +52,8 @@ class AsyncProcessorBlock(UniversalBlock):
         "allowed_tasks": [],  # what a request may ask for: "block.action"
     }
 
+    call_config_keys = ("default_timeout",)
+
     ui_schema = {
         "input": {
             "type": "json",
@@ -139,13 +141,13 @@ class AsyncProcessorBlock(UniversalBlock):
         allowed = beside.get("allowed_tasks") or self.config.get("allowed_tasks") or []
         if beside.get("task") != task and task not in allowed:
             return {"status": "error", "error": f"task {task[:80]!r} is not among those the product allows a request (allowed_tasks)"}
-        timeout = beside.get("timeout") or self.config.get("default_timeout")
+        timeout = beside["timeout"] if beside.get("timeout") is not None else self.config.get("default_timeout")
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
             return {"status": "error", "error": "timeout must be a number of seconds above 0"}
 
         job_id = f"job-{uuid.uuid4().hex[:12]}"
         if said["_celery"] is not None:
-            sent = said["_celery"].send_task(task, kwargs=args)
+            sent = said["_celery"].send_task(task, kwargs=args, time_limit=timeout)
             await self._write(job_id, task=task, status="queued", celery_task_id=sent.id, created_at=time.time(), result=None)
             return {"status": "success", "job_id": job_id, "job_status": "queued", "backend": "celery"}
 

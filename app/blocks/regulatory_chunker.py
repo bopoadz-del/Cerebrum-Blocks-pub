@@ -16,6 +16,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, List, Optional
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -28,12 +29,14 @@ CHUNK_OVERLAP_RATIO = 0.15
 
 _SECTION_RE = re.compile(
     r"(?m)^(?:"
-    r"(?:Section|SECTION)\s+(\d+(?:\.\d+)*)"
-    r"|(Appendix\s+\d+)"
+    r"(?:Section|SECTION)\s+(\d+(?:[A-Za-z]{1,2}\b)?(?:\.\d+)*)"
+    r"|(Appendix\s+\d+(?:[A-Za-z]\b)?)"
     r"|(Annex(?:-[a-z0-9]+)?)"
-    r"|(\d+)\.\s+[A-Z]"
+    r"|(\d+[A-Z]{0,2})\.\s+[A-Z]"
     r")"
 )
+#: After "Section 5": the line ends or a title begins. "Section 133 of the Ordinance" at a line's start is a sentence.
+_TITLE_RE = re.compile(r"[ \t.:\u2013\u2014-]*(?:[^\sa-z]|$)", re.MULTILINE)
 #: A line of a table of contents: dots that lead to a page number.
 _TOC_LINE_RE = re.compile(r"(?:(?:\.\s?){3,}|…)[\s.…]*(?:\d{1,4}|[ivxlc]{1,7})\s*$", re.IGNORECASE)
 
@@ -86,6 +89,21 @@ def _looks_like_main_guideline_intro(body: str) -> bool:
     return "section 133" in head or "insurance ordinance" in head
 
 
+def _headings(text: str) -> List[re.Match]:
+    """Where sections begin. A part (the main text, each appendix or annex) that writes its headings as "Section 5"
+    numbers its lists as "1.", "2.": there such a line belongs to the section it stands in."""
+    parts: List[List[re.Match]] = [[]]
+    for match in _SECTION_RE.finditer(text):
+        if match.group(2) or match.group(3):
+            parts.append([])
+        parts[-1].append(match)
+    out: List[re.Match] = []
+    for part in parts:
+        written_out = any(m.group(1) and _TITLE_RE.match(text, m.end()) for m in part)
+        out += [m for m in part if not (written_out and m.group(4))]
+    return out
+
+
 def _label_for_match(doc: str, match: re.Match, *, appendix_prefix: Optional[str]):
     if match.group(2):
         prefix = f"{doc} {match.group(2).strip()}"
@@ -108,7 +126,7 @@ def chunk_regulatory_by_section(text: str, *, doc: str, skipped: Optional[List[d
     def chunk(body: str, label: str) -> TextChunk:
         return TextChunk(text=body, section=label, meta={"doc": doc, "section": label})
 
-    matches = list(_SECTION_RE.finditer(text))
+    matches = _headings(text)
     if not matches:
         return [chunk(text, f"{doc} s.1")]
     chunks: List[TextChunk] = []
@@ -160,13 +178,12 @@ class RegulatoryChunkerBlock(UniversalBlock):
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}, {"name": "chunks", "type": "json", "label": "Chunks"}]},
     }
 
+    @only_what_is_said
     async def process(self, input_data, params=None):
-        if not isinstance(input_data, dict):
-            return _envelope(
-                "error",
-                error=f"input must be an object with a 'text' field (got {type(input_data).__name__})",
-            )
-        payload = input_data
+        payload = {**(params or {}), **input_data}
+        for name in ("text", "doc", "question", "answer", "doc_id"):
+            if name in payload and not isinstance(payload[name], str):
+                return _envelope("error", error=f"{name} must be a text (got {type(payload[name]).__name__})")
         action = str(payload.get("action", "chunk_regulatory")).lower()
         try:
             if action in ("chunk_regulatory", "regulatory", "by_section"):
@@ -175,7 +192,11 @@ class RegulatoryChunkerBlock(UniversalBlock):
                     return _envelope("error", error="text must be a non-empty string")
                 skipped: List[dict] = []
                 chunks = chunk_regulatory_by_section(text, doc=str(payload.get("doc", "doc")), skipped=skipped)
-                return _envelope("ok", {"chunks": [{"text": c.text, "section": c.section, "meta": c.meta} for c in chunks], "count": len(chunks), "skipped": skipped})
+                labels = [c.section for c in chunks]
+                twice = sorted({label for label in labels if labels.count(label) > 1})
+                return _envelope("ok", {"chunks": [{"text": c.text, "section": c.section, "meta": c.meta} for c in chunks], "count": len(chunks), "skipped": skipped,
+                                        # a text numbered with bare numbers alone: a list inside a section looks like the next section
+                                        **({"labels_used_more_than_once": twice} if twice else {})})
             if action in ("chunk_free_text", "free_text"):
                 text = str(payload.get("text", ""))
                 if not text.strip():
