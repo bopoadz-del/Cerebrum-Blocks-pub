@@ -69,10 +69,16 @@ async def _get_access_token() -> str:
             )
             if resp.status_code == 200:
                 try:
-                    return resp.json()["access_token"]
+                    token = resp.json()["access_token"]
                 except (ValueError, KeyError, TypeError):
-                    raise BlockUnavailable("Token refresh gave no token: what answered is not Microsoft's sign-in") from None
-            raise BlockUnavailable(f"Token refresh failed ({resp.status_code}): {resp.text[:500]}")
+                    token = None
+                if not isinstance(token, str) or not token.strip():
+                    raise BlockUnavailable("Token refresh gave no token: what answered is not Microsoft's sign-in")
+                return token.strip()
+            said = resp.text
+            for secret in sorted((refresh_token, client_secret), key=len, reverse=True):
+                said = said.replace(secret, "***")  # before it is cut: a secret at the cut would show its first part
+            raise BlockUnavailable(f"Token refresh failed ({resp.status_code}): {said[:500]}")
 
     access_token = os.getenv("ONEDRIVE_ACCESS_TOKEN", "")
     if access_token:
@@ -82,6 +88,52 @@ async def _get_access_token() -> str:
         "No OneDrive credentials configured. Set ONEDRIVE_CLIENT_ID + ONEDRIVE_CLIENT_SECRET + ONEDRIVE_REFRESH_TOKEN, "
         "or set ONEDRIVE_ACCESS_TOKEN directly."
     )
+
+
+_ELSE = "what answered is not OneDrive: the network may ask for a sign-in of its own"
+_MOST_ABOVE = 200  # folders asked for on the way up from a file
+
+
+def _record(resp: Any) -> Dict[str, Any]:
+    """The record OneDrive answered. A sign-in page, or a message of something in between, is none."""
+    resp.raise_for_status()
+    try:
+        found = resp.json()
+    except ValueError:
+        found = None
+    if not isinstance(found, dict):
+        raise BlockUnavailable(_ELSE)
+    return found
+
+
+async def _item(client: Any, headers: Dict[str, str], item_id: str) -> Dict[str, Any]:
+    """What OneDrive says of one file or folder."""
+    about = _record(await client.get(f"{_GRAPH_API}/me/drive/items/{item_id}", headers=headers,
+                                     params={"$select": "id,name,size,file,folder,parentReference"}))
+    if not isinstance(about.get("id"), str):
+        raise BlockUnavailable(_ELSE)
+    return about
+
+
+async def _inside(client: Any, headers: Dict[str, str], about: Dict[str, Any], folder_id: str) -> bool:
+    """Whether a file lies in a folder or in one below it, by the folders above it, one after another."""
+    folder_id = (await _item(client, headers, folder_id))["id"]  # "root" is another name of a folder with an id of its own
+    for _ in range(_MOST_ABOVE):
+        above = (about.get("parentReference") or {}).get("id")
+        if above == folder_id:
+            return True
+        if not isinstance(above, str) or not above:
+            return False
+        about = await _item(client, headers, above)
+    return False
+
+
+def _is_the_file(resp: Any, about: Dict[str, Any]) -> bool:
+    """A page or a message where a file was asked for is the sign-in of something in between, unless it is as large as the
+    file OneDrive holds: a file can be a page too."""
+    kind = resp.headers.get("content-type", "").lower()
+    page = "html" in kind or "json" in kind or resp.content[:300].lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith((b"<!doctype html", b"<html"))
+    return not page or about.get("size") == len(resp.content)
 
 
 TAKES = ("operation", "query", "folder_id", "file_id", "limit", "access_token")
@@ -196,19 +248,21 @@ class OneDriveBlock(UniversalBlock):
                             "$top": limit,
                         },
                     )
-                    resp.raise_for_status()
-                    found = resp.json()
+                    found = _record(resp)
+                rows = found.get("value")
+                if not isinstance(rows, list) or not all(isinstance(i, dict) and isinstance(i.get("id"), str) for i in rows):
+                    raise BlockUnavailable(_ELSE)  # OneDrive names the list also when it is empty
 
                 items = [
                     {
                         "id": i.get("id"),
                         "name": i.get("name"),
-                        "type": "folder" if "folder" in i else i.get("file", {}).get("mimeType", "file").split("/")[-1],
+                        "type": "folder" if "folder" in i else str((i.get("file") or {}).get("mimeType") or "file").split("/")[-1],
                         "size_bytes": i.get("size", 0),
                         "modified": (i.get("lastModifiedDateTime") or "")[:10],
                         "url": i.get("webUrl", ""),
                     }
-                    for i in found.get("value", [])
+                    for i in rows
                 ]
                 # One page is read. When OneDrive has more, the answer says so rather than passing it for all.
                 return {"status": "success", "operation": "list", "mode": mode, "files": items, "total": len(items),
@@ -223,22 +277,32 @@ class OneDriveBlock(UniversalBlock):
                 return {"status": "error", "error": "file_id required for download"}
             if not self._is_id(item_id):
                 return {"status": "error", "error": "file_id must be the id of a OneDrive file", "operation": "download"}
+            folder_id = setting("folder_id")
+            if folder_id is not None and not self._is_id(folder_id):
+                return {"status": "error", "error": "folder_id must be the id of a OneDrive folder", "operation": "download"}
             try:
                 access_token, mode = await self._token(setting("access_token"))
             except (RuntimeError, httpx.HTTPError) as e:
                 return {"status": "error", "error": str(e), "error_kind": error_kind(e), "operation": "download"}
             try:
+                headers = {"Authorization": f"Bearer {access_token}"}
                 async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
-                    resp = await client.get(
-                        f"{_GRAPH_API}/me/drive/items/{item_id}/content",
-                        headers={"Authorization": f"Bearer {access_token}"},
-                    )
+                    about = await _item(client, headers, item_id)
+                    if "folder" in about:
+                        return {"status": "error", "error": f"'{about.get('name') or item_id}' is a folder, not a file: list it and download its files",
+                                "error_kind": INPUT, "operation": "download", "is_folder": True}
+                    if folder_id is not None and not await _inside(client, headers, about, folder_id):
+                        return {"status": "error", "error": "this file is not in the folder that was named, nor in one below it", "error_kind": INPUT, "operation": "download"}
+                    resp = await client.get(f"{_GRAPH_API}/me/drive/items/{item_id}/content", headers=headers)
                     resp.raise_for_status()
+                if not _is_the_file(resp, about):
+                    raise BlockUnavailable("what answered is a web page or a message and not the file: the network may ask for a sign-in of its own")
                 return {
                     "status": "success",
                     "operation": "download",
                     "mode": mode,
                     "file_id": item_id,
+                    "name": about.get("name"),
                     "size_bytes": len(resp.content),
                     "content_base64": base64.b64encode(resp.content).decode(),
                 }

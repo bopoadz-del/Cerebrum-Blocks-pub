@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Reads Google Drive: lists a folder or searches by name (every page, shared drives too), walks a whole folder tree, and downloads a file, following a shortcut and exporting Google's own documents. Sign in with GOOGLE_SERVICE_ACCOUNT_JSON, or GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET + GOOGLE_REFRESH_TOKEN, or GOOGLE_ACCESS_TOKEN. A file that arrives damaged is refused. A product's own code can save a file of any size straight to disk. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Reads Google Drive: lists a folder or searches by name (every page, shared drives too), walks a whole folder tree, and downloads a file, following a shortcut and exporting Google's own documents. Sign in with GOOGLE_SERVICE_ACCOUNT_JSON, or GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET + GOOGLE_REFRESH_TOKEN, or GOOGLE_ACCESS_TOKEN. A file that arrives damaged is refused, and so is a sign-in page or any other answer that is not Google Drive's: it is neither a file nor an empty list. A folder that is named keeps a download to itself and to what is below it. A product's own code can save a file of any size straight to disk. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "f43c69fc2751d7ea8d80c037678205019a774212485ba373a76880324beae391",
     "block.json": "ae6be81e4d287f5f8a428bd48122cfbdb9e64f592c00515aafb5b254c37eeb04",
@@ -38,7 +38,7 @@
       "type": "string"
     },
     {
-      "description": "The folder to list or walk; the top level without one",
+      "description": "The folder to list or walk; the top level without one. For download: only a file in this folder or below it",
       "name": "folder_id",
       "required": false,
       "type": "string"

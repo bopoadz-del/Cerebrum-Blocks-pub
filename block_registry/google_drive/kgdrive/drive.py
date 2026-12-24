@@ -176,7 +176,9 @@ class DriveReader:
     async def _download(self, file_id: Any, setting: Any) -> dict[str, Any]:
         if not file_id:
             return {"status": "error", "operation": "download", "error": "file_id required for download"}
-        file_id = drive.check_id(file_id)
+        file_id, folder_id = drive.check_id(file_id), setting("folder_id")
+        if folder_id is not None:  # a folder that was named keeps the download to itself, whoever named the file
+            folder_id = drive.check_id(folder_id, "folder_id")
         token, _mode = await self._token(setting("access_token"))
-        content, about = await drive.read_file(token, file_id)
+        content, about = await drive.read_file(token, file_id, folder_id)
         return {"status": "success", "operation": "download", **about, "content_base64": base64.b64encode(content).decode()}

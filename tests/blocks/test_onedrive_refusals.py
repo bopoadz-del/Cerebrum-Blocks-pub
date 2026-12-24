@@ -94,7 +94,7 @@ def test_a_search_text_stays_inside_its_place_in_the_address(monkeypatch, graph,
 @pytest.mark.parametrize("given,params", [({"operation": "download", "file_id": "01A"}, {}), (None, {"operation": "download", "file_id": "01A"})])
 def test_a_file_is_downloaded_by_its_id(monkeypatch, graph, given, params):
     monkeypatch.setenv("ONEDRIVE_ACCESS_TOKEN", "t")
-    graph["answer"] = lambda _request: httpx.Response(200, content=b"plan")
+    graph["answer"] = lambda request: httpx.Response(200, content=b"plan") if request.url.path.endswith("/content") else httpx.Response(200, json={"id": "01A", "size": 4})
     out = _ask(given, **params)
     assert (out["status"], out["size_bytes"], out["content_base64"]) == ("success", 4, "cGxhbg==")
 
@@ -123,8 +123,10 @@ def test_a_token_answer_without_a_token_is_an_error_and_no_crash(graph, monkeypa
 # ── whose OneDrive it is ──────────────────────────────────────────────────────
 
 
-def _file(_request):
-    return httpx.Response(200, json={"value": [{"id": "1", "name": "a.pdf"}]})
+def _file(request):
+    if request.url.path.endswith("/content"):
+        return httpx.Response(200, content=b"plan")
+    return httpx.Response(200, json={"id": "01A", "name": "a.pdf", "size": 4} if "/items/" in request.url.path else {"value": [{"id": "1", "name": "a.pdf"}]})
 
 
 @pytest.mark.parametrize("given,params", [({"access_token": "theirs"}, {}), (None, {"access_token": " theirs "})])
@@ -135,7 +137,7 @@ def test_a_callers_own_token_opens_the_callers_own_files(monkeypatch, graph, giv
     listed = _ask(given, **params)
     got = _ask({**(given or {}), "operation": "download", "file_id": "01A"}, **params)
     assert (listed["status"], listed["mode"], got["status"], got["mode"]) == ("success", "caller_token", "success", "caller_token")
-    assert [r.headers["authorization"] for r in graph["requests"]] == ["Bearer theirs"] * 2
+    assert [r.headers["authorization"] for r in graph["requests"]] == ["Bearer theirs"] * 3
     assert _ask()["mode"] == "deployment_token" and graph["requests"][-1].headers["authorization"] == "Bearer the-deployments"
 
 

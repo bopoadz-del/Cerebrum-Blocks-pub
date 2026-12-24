@@ -70,7 +70,10 @@ async def _asked(url: str, form: dict[str, str], what: str) -> str:
     async with httpx.AsyncClient(timeout=20) as client:
         response = await client.post(url, data=form)
     if response.status_code != 200:
-        raise RuntimeError(f"{what} failed ({response.status_code}): {response.text[:500]}")
+        said = response.text
+        for secret in sorted((form.get(name) or "" for name in ("refresh_token", "client_secret", "assertion")), key=len, reverse=True):
+            said = said.replace(secret, "***") if secret else said  # before it is cut: a secret at the cut would show its first part
+        raise RuntimeError(f"{what} failed ({response.status_code}): {said[:500]}")
     try:
         token = response.json()["access_token"]
     except (ValueError, KeyError, TypeError):
