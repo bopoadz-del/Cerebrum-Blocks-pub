@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Exports findings to a BCF 2.1 zip (markup XML + viewpoints when provided) and validates a produced zip.",
+  "description": "Exports clash and clearance findings to a new BCF 2.1 zip (markup XML + viewpoints) and validates a produced zip. It never writes over a file, and opens a path that came in the input only under the folder the product names (folder beside the input, or DATA_DIR). Clear and unjudged findings are not issues: the answer counts them.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "11bf98e1663022426bcc21984ab968ac9fa023c68fb826f188dbdab3e825c6a3",
@@ -21,12 +21,55 @@
   "id": "bcf_export",
   "inputs": [
     {
-      "description": "export | validate",
+      "default": "export",
+      "description": "What the block does; one of: export, validate",
       "name": "action",
       "options": [
         "export",
         "validate"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Findings as objects or JSON: kind, element_a, element_b, method, and for a clearance distance_m and required_clearance_m",
+      "name": "findings",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "export: a new file; one that is there is not written over",
+      "name": "out_path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "export: in the title of each issue",
+      "name": "model_name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "export: write viewpoints",
+      "name": "viewpoints",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "export: rule_id -> clause text",
+      "name": "rule_lookup",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "validate: the package",
+      "name": "path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Beside the input: the folder a path in the input must be in; else DATA_DIR/bcf_export",
+      "name": "folder",
       "required": false,
       "type": "string"
     }

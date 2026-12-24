@@ -1,7 +1,6 @@
 """Per-source HMAC webhook signature receivers (Procore/GitHub/Slack/Maximo).
 
-Core verification ported from C:\\Users\\<owner>\\Cerebrum\\backend\\app\\core\\
-security\\webhook_security.py: WebhookSignature (HMAC-SHA256, "t=<ts>,v1=<hex>"
+Core verification ported from Cerebrum webhook_security.py: WebhookSignature (HMAC-SHA256, "t=<ts>,v1=<hex>"
 header scheme, 5-minute replay window, constant-time compare) and
 WebhookManager.verify_incoming_webhook.
 
@@ -119,14 +118,14 @@ class HmacWebhookReceiverBlock(UniversalBlock):
     name = "hmac_webhook_receiver"
     version = "1.0.0"
     description = (
-        "real — per-source HMAC webhook receivers ported from "
-        "C:\\Users\\<owner>\\Cerebrum\\backend\\app\\core\\security\\webhook_security.py "
+        "Per-source HMAC webhook receivers ported from Cerebrum webhook_security.py "
         "(WebhookSignature sign/verify with 5-minute replay window and "
         "constant-time compare, WebhookManager.verify_incoming_webhook), plus the "
         "documented vendor header schemes for GitHub (X-Hub-Signature-256), Slack "
         "(X-Slack-Signature v0), Procore (X-Procore-Signature); Maximo uses the "
         "ported donor v1 scheme. Missing signature, missing secret, malformed "
-        "header, stale timestamp, or mismatched signature is refused."
+        "header, stale timestamp, or mismatched signature is refused. The secret is the "
+        "product's, beside the input; the answer says where it came from."
     )
     layer = 2
     tags = ["webhook", "security", "hmac", "signature", "procore", "github", "slack", "maximo"]

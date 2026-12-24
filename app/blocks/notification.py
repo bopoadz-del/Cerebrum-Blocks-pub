@@ -132,7 +132,11 @@ class NotificationBlock(TypedBlock):
 
     name = "notification"
     version = "1.1.0"
-    description = "Send notifications via Email, signed Webhook, SMTP, Slack, or MCP; undeliverable ones land in a declared outbox"
+    description = (
+        "Sends a message by email, signed webhook, SMTP or Slack, or to another block (mcp). What cannot be sent goes "
+        "to an outbox kept in a file under DATA_DIR; nothing sends it later. The channel and the recipient said beside "
+        "the input hold; which block mcp calls is the product's to say, beside the input or in NOTIFY_MCP_BLOCKS."
+    )
     layer = 2
     tags = ["notification", "messaging", "integration", "core"]
     requires = []

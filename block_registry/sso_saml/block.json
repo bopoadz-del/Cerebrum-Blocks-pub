@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "SSO SAML provider registry ported from Cerebrum enterprise/sso_saml.py: provider configuration contract (entity ids, SSO/SLO URLs, X.509 cert required, HTTPS-only endpoints, attribute/role mapping). The python3-saml assertion-validation layer is NOT ported. Store is in-process.",
+  "description": "SSO SAML provider registry ported from Cerebrum enterprise/sso_saml.py: provider configuration contract (entity ids, SSO/SLO URLs, X.509 cert required, HTTPS-only endpoints, attribute/role mapping). The python3-saml assertion-validation layer is NOT ported: it signs nobody in. Kept in a file under DATA_DIR.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "eda53f927667ce595afbfbf14267ee57a05130b8586328cb734a4a31fcf39e57",
@@ -21,13 +21,26 @@
   "id": "sso_saml",
   "inputs": [
     {
-      "description": "register | deactivate | list",
+      "default": "register",
+      "description": "What the block does; one of: register, deactivate, list",
       "name": "action",
       "options": [
         "register",
         "deactivate",
         "list"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "register: name, idp_entity_id, idp_sso_url, idp_x509_cert, sp_entity_id, sp_acs_url",
+      "name": "provider",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "deactivate: which",
+      "name": "name",
       "required": false,
       "type": "string"
     }
@@ -44,7 +57,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Ingestion provenance ported from <private-repo> cerebrum_product_kernel/provenance.py: factory provenance payloads, SHA-256 content hash trees, and page/sheet/row source labels for ingested documents.",
+  "description": "Ingestion provenance ported from <private-repo> cerebrum_product_kernel/provenance.py: factory provenance payloads, SHA-256 content hash trees, and page/sheet/row source labels for ingested documents, kept in a file under DATA_DIR. A root that came in the input is hashed only inside the folder the product names.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "b157ba5cf6d7d1ec7c3ca883063f6d4998a9e6d34f5d477b240b857234fa6d3e",
@@ -16,7 +16,8 @@
   "id": "ingestion_provenance",
   "inputs": [
     {
-      "description": "build | hash_tree | record_source | list_labels",
+      "default": "build",
+      "description": "What the block does; one of: build, hash_tree, record_source, list_labels",
       "name": "action",
       "options": [
         "build",
@@ -26,6 +27,90 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "record_source: the document",
+      "name": "source",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "record_source",
+      "name": "page",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "record_source",
+      "name": "sheet",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "record_source",
+      "name": "row_start",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "record_source",
+      "name": "row_end",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "hash_tree: the folder",
+      "name": "root",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "hash_tree: names to leave out",
+      "name": "ignore",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Beside the input: the folder a root in the input must be in; else DATA_DIR/ingestion_provenance",
+      "name": "folder",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "build",
+      "name": "product_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "build",
+      "name": "blueprint_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "build",
+      "name": "factory_commit",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "build",
+      "name": "blocks_commit",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "build",
+      "name": "inputs_hash",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "build",
+      "name": "plan",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -40,7 +125,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

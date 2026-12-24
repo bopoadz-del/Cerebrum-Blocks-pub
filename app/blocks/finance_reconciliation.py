@@ -47,7 +47,11 @@ class FinanceReconciliationBlock(TypedBlock):
 
     name = "finance_reconciliation"
     version = "1.0.0"
-    description = "Source-to-ledger, voucher-to-GL, and GL-to-management reconciliation with governed grouping keys, Decimal tolerance, and evidence digests."
+    description = (
+        "Compares two sets of finance records by group in exact decimals: matched, variances, on one side only. Amounts "
+        "of two currencies are never added; each currency has its own totals. A record without an amount is refused, "
+        "not counted as zero."
+    )
     layer = 3
     tags = ["domain", "finance_ops", "reconciliation", "controls", "deterministic"]
     requires: List[str] = []

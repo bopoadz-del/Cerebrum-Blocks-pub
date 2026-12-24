@@ -25,6 +25,11 @@ class VectorBlock(UniversalBlock):
     
     name = "vector"
     version = "1.0.0"
+    description = (
+        "Similarity search over texts or vectors, in collections, kept in a file under DATA_DIR. Embeds with the model "
+        "the server loaded, else with a hash that is no semantic similarity; the answer says which, and vectors of two "
+        "embeddings are not compared."
+    )
     requires = ["config", "memory"]
     layer = 3  # Core infrastructure
     tags = ["ai", "vector", "search", "core"]

@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Hospitality enterprise connectors ported from <private-repo> connectors/base.py + connectors/{opera,micros,maximo,grms,gaming_cms,loyalty_lms}.py + hotelops/event_bus.py (real): connect->fetch->normalise->emit with automatic fixture-vs-live switching, typed HotelEvent topics on an in-process bus, maximo aconex/procore/bim out-of-scope refusal, donor GRMS room-map evidence branch. Live mode is httpx and fails closed when the base URL is unconfigured; fixtures vendored from the donor fixtures/ directory.",
+  "description": "Hospitality enterprise connectors ported from <private-repo> connectors/base.py + connectors/{opera,micros,maximo,grms,gaming_cms,loyalty_lms}.py + hotelops/event_bus.py (real): connect->fetch->normalise->emit with automatic fixture-vs-live switching, typed HotelEvent topics on a bus kept in a file under DATA_DIR, the maximo aconex/procore/bim out-of-scope refusal, and the donor's GRMS room-map evidence branch. Live mode is httpx and fails closed (refused) when an address or key is missing: the sample never stands in for it, and says that it is one. Fixture records vendored from the donor fixtures/.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "7ae6320a42cf1b8c78335dac8d8b63ab9d37a74709d21ef090378820927e1eec",
@@ -26,18 +26,87 @@
   "id": "hospitality_connectors",
   "inputs": [
     {
-      "description": "ingest | fetch | connect | normalise | bus | systems",
+      "default": "ingest",
+      "description": "What the block does; one of: systems, connect, fetch, normalise, ingest, bus",
       "name": "action",
       "options": [
-        "ingest",
-        "fetch",
+        "systems",
         "connect",
+        "fetch",
         "normalise",
-        "bus",
-        "systems"
+        "ingest",
+        "bus"
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Which",
+      "name": "system",
+      "options": [
+        "opera",
+        "micros",
+        "maximo",
+        "grms",
+        "gaming_cms",
+        "loyalty_lms"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What of it, such as reservations or checks",
+      "name": "resource",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "One record",
+      "name": "id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "normalise: the records",
+      "name": "raw",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Beside the input: false asks the live system; true, the default, gives the built-in sample",
+      "name": "fixture_mode",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Beside the input: the live address",
+      "name": "<system>_base_url",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Beside the input: its key (opera: opera_client_id and opera_client_secret)",
+      "name": "<system>_api_key",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "bus: ops, guest or both",
+      "name": "surface",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "bus",
+      "name": "topic_prefix",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "bus: the newest so many; the total is said",
+      "name": "limit",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -52,7 +121,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": true
   },

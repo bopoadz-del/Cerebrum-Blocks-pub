@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Readiness gate: evaluates a checklist ({id, required}) against a state map and passes only when every required item is satisfied, else fails listing unmet items.",
+  "description": "Readiness gate: evaluates a checklist ({id, required}) against a state map and passes only when every required item is satisfied, else fails listing unmet items. A value that is no plain yes or no is listed as unclear and does not pass; an item may name the values it accepts.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ef24e09379392f19cd3f0d37727f3cde6cb70ad9dd7fd038181ce229636d9644",
@@ -31,7 +31,7 @@
   "inputs": [
     {
       "default": "evaluate",
-      "description": "evaluate",
+      "description": "What the block does; one of: evaluate",
       "name": "action",
       "options": [
         "evaluate"
@@ -40,15 +40,15 @@
       "type": "string"
     },
     {
-      "description": "[{id, required}] checklist",
+      "description": "[{id, required, accept?}]: the product's, beside the input. accept names the values that count",
       "name": "checklist",
       "required": true,
       "type": "json"
     },
     {
-      "description": "Map of item id -> state",
+      "description": "Item id -> true, false, or a value",
       "name": "state",
-      "required": false,
+      "required": true,
       "type": "json"
     }
   ],

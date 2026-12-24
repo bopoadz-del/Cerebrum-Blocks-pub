@@ -13,7 +13,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "messaging",
-  "description": "Send notifications via Email, Webhook, Slack, or MCP",
+  "description": "Sends a message by email, signed webhook, SMTP or Slack, or to another block (mcp). What cannot be sent goes to an outbox kept in a file under DATA_DIR; nothing sends it later. The channel and the recipient said beside the input hold; which block mcp calls is the product's to say, beside the input or in NOTIFY_MCP_BLOCKS.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "3312137f547cf8206b6ef82bb7be43c21238dfaf870c20d080c696f48ce9fe1c",
@@ -41,6 +41,23 @@
       "description": "Message",
       "name": "message",
       "required": true,
+      "type": "string"
+    },
+    {
+      "default": "send",
+      "description": "What the block does; one of: send, broadcast, health, outbox; take no input payload: health, outbox",
+      "input_free": [
+        "health",
+        "outbox"
+      ],
+      "name": "action",
+      "options": [
+        "send",
+        "broadcast",
+        "health",
+        "outbox"
+      ],
+      "required": false,
       "type": "string"
     },
     {
@@ -94,23 +111,6 @@
     {
       "description": "Source",
       "name": "source",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "send",
-      "description": "What the block does; one of: send, broadcast, health, outbox; take no input payload: health, outbox",
-      "input_free": [
-        "health",
-        "outbox"
-      ],
-      "name": "action",
-      "options": [
-        "send",
-        "broadcast",
-        "health",
-        "outbox"
-      ],
       "required": false,
       "type": "string"
     }
@@ -204,15 +204,27 @@
       "type": "json"
     },
     {
+      "description": "Shown",
+      "name": "shown",
+      "required": false,
+      "type": "json"
+    },
+    {
       "description": "Entries",
       "name": "entries",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Outbox Kept",
+      "name": "outbox_kept",
       "required": false,
       "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": true
   },
@@ -289,6 +301,17 @@
       "widget": "text"
     },
     {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "send",
+        "broadcast",
+        "health",
+        "outbox"
+      ],
+      "widget": "select"
+    },
+    {
       "label": "To",
       "name": "to",
       "widget": "text"
@@ -332,17 +355,6 @@
       "label": "Source",
       "name": "source",
       "widget": "text"
-    },
-    {
-      "label": "Action",
-      "name": "action",
-      "options": [
-        "send",
-        "broadcast",
-        "health",
-        "outbox"
-      ],
-      "widget": "select"
     }
   ],
   "version": "1.1.0",

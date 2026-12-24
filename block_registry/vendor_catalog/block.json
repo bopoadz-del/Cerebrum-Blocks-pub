@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic delivery catalog: vendor registration with service areas, item management with exact Decimal pricing, availability toggles, keyword/category/budget search, and status snapshots. Inactive vendors cannot list items.",
+  "description": "Deterministic delivery catalog: vendor registration with service areas, item management with exact Decimal pricing, availability toggles, keyword/category/budget search, and status snapshots. Inactive vendors cannot list items. Kept in a file under DATA_DIR. A price keeps its currency; a budget meets only prices of its own currency.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "ff5ffb7750f3bbafdc19226ffe34332db524264cde596e297c6fe9e768a9d821",
@@ -31,14 +31,8 @@
   "id": "vendor_catalog",
   "inputs": [
     {
-      "description": "JSON payload for the selected operation",
-      "name": "input",
-      "required": false,
-      "type": "json"
-    },
-    {
       "default": "register_vendor",
-      "description": "Catalog operation",
+      "description": "What the block does; one of: register_vendor, add_item, list_items, search_items, set_availability, status",
       "name": "operation",
       "options": [
         "register_vendor",
@@ -48,6 +42,78 @@
         "set_availability",
         "status"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Which vendor",
+      "name": "vendor_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Of the vendor or the item",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "register_vendor: of food, grocery, pharmacy, retail, other",
+      "name": "categories",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "register_vendor; null when not said",
+      "name": "service_radius_km",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "register_vendor",
+      "name": "active",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Which item",
+      "name": "item_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "add_item",
+      "name": "price",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Of the price, or of price_max",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "add_item, search_items",
+      "name": "category",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "add_item, set_availability",
+      "name": "available",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "search_items",
+      "name": "keyword",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "search_items: only against prices in its own currency",
+      "name": "price_max",
       "required": false,
       "type": "string"
     }
@@ -64,7 +130,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "decimal",
       "typing"
@@ -90,11 +156,6 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "JSON payload for the selected operation",
-      "name": "input",
-      "widget": "json"
-    },
-    {
       "label": "Operation",
       "name": "operation",
       "options": [
@@ -106,6 +167,66 @@
         "status"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Vendor Id",
+      "name": "vendor_id",
+      "widget": "text"
+    },
+    {
+      "label": "Name",
+      "name": "name",
+      "widget": "text"
+    },
+    {
+      "label": "Categories",
+      "name": "categories",
+      "widget": "json"
+    },
+    {
+      "label": "Service Radius Km",
+      "name": "service_radius_km",
+      "widget": "number"
+    },
+    {
+      "label": "Active",
+      "name": "active",
+      "widget": "toggle"
+    },
+    {
+      "label": "Item Id",
+      "name": "item_id",
+      "widget": "text"
+    },
+    {
+      "label": "Price",
+      "name": "price",
+      "widget": "text"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
+    },
+    {
+      "label": "Category",
+      "name": "category",
+      "widget": "text"
+    },
+    {
+      "label": "Available",
+      "name": "available",
+      "widget": "toggle"
+    },
+    {
+      "label": "Keyword",
+      "name": "keyword",
+      "widget": "text"
+    },
+    {
+      "label": "Price Max",
+      "name": "price_max",
+      "widget": "text"
     }
   ],
   "version": "1.0.0",

@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Similarity search over texts or vectors, in collections, kept in a file under DATA_DIR. Embeds with the model the server loaded, else with a hash that is no semantic similarity; the answer says which, and vectors of two embeddings are not compared.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "87ca82328f31911ffc3bf10d36aeeb256e707be687b9026597a1deb0e65ef4ad",
@@ -155,7 +155,7 @@
       "config",
       "memory"
     ],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

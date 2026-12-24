@@ -22,7 +22,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real (clone of <private-repo> app/rules/approval.py): extracted clearance-rule candidates are inert until a NAMED reviewer approves them one at a time by id - no approve_all, no approval by count; an anonymous approval is refused and every decision is a ledger row (who, when, against what text). approved_rules() only returns what a person individually approved, in the kit loader's shape. Ledger kept in-process; the donor's SQLAlchemy session is not ported.",
+  "description": "real (clone of <private-repo> app/rules/approval.py): extracted clearance-rule candidates are inert until a NAMED reviewer approves them one at a time by id - no approve_all, no approval by count; an anonymous approval is refused and every decision is a ledger row (who, when, against what text). approved_rules() only returns what a person individually approved, in the kit loader's shape. Sets and ledger are kept in a file under DATA_DIR.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "28778f4427f1359aebdb8701a925ecd992b15e9bf27f5aba187538066383cba1",
@@ -31,7 +31,7 @@
   "id": "approval_rules",
   "inputs": [
     {
-      "description": "ingest | decide | approved | list | ledger",
+      "description": "What the block does; one of: ingest, decide, approved, list, ledger",
       "name": "action",
       "options": [
         "ingest",
@@ -40,6 +40,48 @@
         "list",
         "ledger"
       ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The project",
+      "name": "project_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The document the rules are from",
+      "name": "source_doc",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "ingest: the candidate rules, each with a rule_id of its own",
+      "name": "extracted",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "decide: which",
+      "name": "rule_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "decide: true or false; not assumed",
+      "name": "approve",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "decide: the person",
+      "name": "reviewer",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "decide: a remark",
+      "name": "note",
       "required": false,
       "type": "string"
     }
@@ -56,7 +98,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real: reconciliation run/exception state machine ported from <private-repo> backend/app/reconciliation/service.py. pending->processing->completed/failed across run_type in {actuals_vs_budget, actuals_vs_forecast, bank_vs_ledger, intercompany}; unsupported run types fail the run honestly; per-scope tolerance rules; Decimal control totals; idempotent open-exception dedup; block-level variances merged from the Store finance_reconciliation block. In-process store.",
+  "description": "real: reconciliation run/exception state machine ported from <private-repo> backend/app/reconciliation/service.py. pending->processing->completed/failed ReconciliationRun lifecycle across run_type in {actuals_vs_budget, actuals_vs_forecast, bank_vs_ledger, intercompany}; bank_vs_ledger/intercompany fail the run honestly (not supported); per-scope tolerance rules; Decimal control totals; idempotent open-exception dedup; block-level variances merged from the Store finance_reconciliation block. Runs, rules and exceptions are kept in a file under DATA_DIR, per tenant; a run waits for process_run, no worker takes it up. Actuals/plans supplied by the caller.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "a8b71547f3687a53d993aa2eae9cadf8a8d939bb613cce448819312df8a76499",
@@ -26,9 +26,104 @@
   "id": "finance_reconciliation_workflow",
   "inputs": [
     {
-      "description": "action + run_id + records",
-      "name": "input",
-      "type": "json"
+      "default": "create_run",
+      "description": "What the block does; one of: create_run, get_run, list_runs, create_match_rule, list_match_rules, set_run_data, process_run, list_exceptions, resolve_exception",
+      "name": "action",
+      "options": [
+        "create_run",
+        "get_run",
+        "list_runs",
+        "create_match_rule",
+        "list_match_rules",
+        "set_run_data",
+        "process_run",
+        "list_exceptions",
+        "resolve_exception"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Whose records; every action needs it",
+      "name": "tenant_id",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "create_run: which comparison",
+      "name": "run_type",
+      "options": [
+        "actuals_vs_budget",
+        "actuals_vs_forecast",
+        "bank_vs_ledger",
+        "intercompany"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_run: the period",
+      "name": "source_period",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Of the run, or of a rule that is for one project only",
+      "name": "project_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Which run",
+      "name": "run_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Records: account_id, legal_entity_id, period, currency_code, amount",
+      "name": "actuals",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The same for the budget or forecast",
+      "name": "plans",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "create_match_rule: its name",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_match_rule",
+      "name": "tolerance_amount",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_match_rule: of the plan",
+      "name": "tolerance_percent",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "resolve_exception: which",
+      "name": "exception_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "resolve_exception",
+      "name": "status",
+      "options": [
+        "resolved",
+        "ignored"
+      ],
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -43,7 +138,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

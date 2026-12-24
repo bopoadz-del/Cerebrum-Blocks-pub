@@ -72,7 +72,12 @@ class AgentSwarmBlock(TypedBlock):
 
     name = "agent_swarm"
     version = "1.0.0"
-    description = "Multi-agent task orchestration with dependency resolution and LLM routing"
+    description = (
+        "Runs tasks on several agents of one LLM, in the order of their dependencies. A task that failed, was skipped "
+        "or was cut is named. execute_async runs in a thread of the program that took the call and keeps the job in a "
+        "file under DATA_DIR; it does not finish if that program is stopped. Which blocks agents may call is the "
+        "product's to say."
+    )
     layer = 3
     tags = ["agents", "swarm", "orchestration", "ai", "multi-agent"]
     requires = ["vector_search"]

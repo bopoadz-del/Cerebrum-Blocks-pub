@@ -209,7 +209,7 @@ def scan_module(source: str) -> Dict[str, Any]:
             top = node.module.split(".")[0]
             if top in NETWORK_MODULES or node.module in NETWORK_DOTTED:
                 facts["network"] = True
-            if top in FILESYSTEM_MODULES:
+            if top in FILESYSTEM_MODULES or node.module == "app.core.kept":
                 facts["filesystem"] = True
             if node.module == "app.core.url_guard":
                 facts["network"] = True
@@ -612,7 +612,8 @@ def derive(block_id: str, manifest: Dict[str, Any]) -> Dict[str, Any]:
     requires = list(getattr(cls, "requires", []) or [])
     permissions = dict(manifest.get("permissions") or {})
     permissions["network"] = bool(facts["network"])
-    permissions["filesystem"] = bool(facts["filesystem"])
+    # ``keeps``: the shared base writes the block's records to its file.
+    permissions["filesystem"] = bool(facts["filesystem"] or getattr(cls, "keeps", ()))
     permissions["blocks"] = sorted(set(requires) | facts["resolved"])
     permissions.setdefault("imports", [])
 

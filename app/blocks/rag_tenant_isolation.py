@@ -1,5 +1,5 @@
 """RAG Tenant Isolation — structural isolation contract for RAG retrieval,
-ported from The_Fork ``app/core/rag/retriever.py`` (STEP 0 isolation).
+ported from <private-repo> ``app/core/rag/retriever.py`` (STEP 0 isolation).
 
 Ported: the isolation machinery, not the vector store. The master/client
 fallback corpus is structurally unreachable from another project's
@@ -49,15 +49,16 @@ class RagTenantIsolationBlock(UniversalBlock):
     name = "rag_tenant_isolation"
     version = "1.0.0"
     description = (
-        "RAG tenant isolation ported from The_Fork app/core/rag/retriever.py STEP 0: "
+        "RAG tenant isolation ported from <private-repo> app/core/rag/retriever.py STEP 0: "
         "the master/client fallback corpus is structurally unreachable from another "
         "project's populated query (disclosed fallback only when the project is "
         "empty/thin); the general-knowledge merge never contains the master corpus; "
         "a named-contract query keeps only that contract's documents, failing closed "
-        "to empty rather than filling with another year's contract."
+        "to empty rather than filling with another year's contract. Which projects are "
+        "read is said beside the input: the input then adds none."
     )
     layer = 3
-    tags = ["rag", "tenant-isolation", "retrieval", "the-fork"]
+    tags = ["rag", "tenant-isolation", "retrieval"]
     requires = []
 
     default_config = {}
