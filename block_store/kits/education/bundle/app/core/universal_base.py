@@ -151,6 +151,34 @@ class ConfigAccessor(dict):
 #: Names of what is never repeated in an answer.
 _SECRET = re.compile(r"secret|password|passwd|token|api_?key|private_?key|credential|authorization", re.IGNORECASE)
 
+def _at_odds(program: Dict[str, Any], request: Dict[str, Any], under: str = "") -> str:
+    """The first field both say and not alike, or nothing. In a group of fields each is
+    looked at by itself: the program may give one figure of a group and the request another."""
+    for name, value in program.items():
+        other = request.get(name)
+        if value is None or other is None or name not in request:
+            continue
+        where = f"{under}{str(name)[:60]}"
+        if isinstance(value, dict) and isinstance(other, dict):
+            deeper = _at_odds(value, other, f"{where}.")
+            if deeper:
+                return deeper
+        elif not alike(value, other):
+            return where
+    return ""
+
+
+def _together(program: Dict[str, Any], request: Dict[str, Any]) -> Dict[str, Any]:
+    """Every field of both, once they are not at odds."""
+    out = {name: value for name, value in request.items() if value is not None}
+    for name, value in program.items():
+        if value is None:
+            continue
+        there = out.get(name)
+        out[name] = _together(value, there) if isinstance(value, dict) and isinstance(there, dict) else value
+    return out
+
+
 def not_shown(said: Dict[str, Any]) -> Dict[str, Any]:
     """What was said beside the input, for the answer's metadata, less every secret."""
     return {name: "(not shown)" if _SECRET.search(str(name)) else value for name, value in said.items()}
@@ -175,7 +203,9 @@ def _guarded(process: Any) -> Any:
             input_data, params = self._one_call(input_data, params)
             async with kept(self):
                 return await process(self, input_data, params, *more, **named)
-        except (NotOneCall, CannotKeep, TryAgain) as said:
+        except NotOneCall as said:
+            return self.not_one_call({"status": "error", "error": str(said), "code": 400}, params if isinstance(params, dict) else {})
+        except (CannotKeep, TryAgain) as said:
             return {"status": "error", "error": str(said)}
         finally:
             _UNDER_WAY.reset(under_way)
@@ -325,19 +355,22 @@ class UniversalBlock(ABC):
         local[name] = instance
         return instance
 
+    def not_one_call(self, refusal: Dict[str, Any], params: Dict[str, Any]) -> Dict[str, Any]:
+        """The answer to a call that says one thing in two ways. A block whose callers
+        look for a word of its own in every answer adds it here."""
+        return refusal
+
     def _one_call(self, input_data: Any, params: Dict[str, Any]) -> Tuple[Any, Dict[str, Any]]:
         """The input and what stands beside it, never at odds."""
         if not isinstance(input_data, dict) or not params:
             return input_data, params
-        both = [name for name in params if name in input_data and params[name] is not None and input_data[name] is not None]
-        for name in both:
-            if not alike(params[name], input_data[name]):
-                raise NotOneCall(f"{str(name)[:60]} is said beside the input and differently in it; what the program says is not the request's to change")
+        at_odds = _at_odds(params, input_data)
+        if at_odds:
+            raise NotOneCall(f"{at_odds} is said beside the input and differently in it; what the program says is not the request's to change")
         if not self.one_call:
             return input_data, params
-        beside = {name: value for name, value in params.items() if name != "input" and value is not None}
-        inside = {name: value for name, value in input_data.items() if value is not None}
-        return {**input_data, **beside}, {**params, **inside}
+        both = _together(params, input_data)
+        return {**input_data, **{name: value for name, value in both.items() if name != "input"}}, {**params, **both}
 
     def _call_config_overrides(self, params: Any) -> Dict[str, Any]:
         """Declared configuration inputs supplied for this call via params."""
