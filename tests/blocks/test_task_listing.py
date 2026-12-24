@@ -110,7 +110,7 @@ async def test_filter_search_by_category_keyword_and_budget():
     assert by_budget["count"] == 1  # only the 10..40 delivery task
 
 
-PRICE_BANDS = {"cleaning": {"min": 40, "max": 200, "currency": "AED", "unit": "visit", "source": "the product's price list"}}
+PRICE_BANDS = {"cleaning": {"min": 40, "max": 200, "currency": "AED", "unit": "hour", "source": "the product's price list"}}
 
 
 async def test_suggest_price_band_and_duration_scaling():
@@ -131,6 +131,7 @@ async def test_suggest_price_band_and_duration_scaling():
     )
     assert scaled["band"]["min"] == 80
     assert scaled["band"]["max"] == 400
+    assert scaled["band"]["unit"] == "2 hours"
 
 
 async def test_unknown_category_and_operation_fail_loud():

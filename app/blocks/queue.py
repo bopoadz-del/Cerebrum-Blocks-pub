@@ -4,12 +4,14 @@ REDIS_URL set   -> Redis (redis-py, connection-pooled). Jobs survive a
                    restart. A reserved (dequeued) job that is not acked
                    reappears at the head of its queue once the visibility
                    timeout elapses.
-REDIS_URL unset -> the in-process deque this block has always had. Jobs are
-                   lost on restart, and every result says so.
+REDIS_URL unset -> a queue in this process, kept in a file under DATA_DIR:
+                   jobs survive a restart and other processes on this machine
+                   see them. Without DATA_DIR they are lost on restart, and
+                   every result says so. Reservations run out here as well.
 
 The backend is chosen once, on first use, and every result names it:
 ``backend`` is ``"memory"`` or ``"redis"``; ``persistence`` is
-``"in_process"`` or ``"redis"``. If REDIS_URL is set but Redis cannot be
+``"in_process"``, ``"file"`` or ``"redis"``. If REDIS_URL is set but Redis cannot be
 reached the block falls back to memory and declares ``redis:
 "configured_but_unreachable"`` rather than pretending.
 """
@@ -24,6 +26,7 @@ from collections import deque
 from enum import Enum
 from typing import Any, Callable, Dict, Optional
 
+from app.core.kept import kept, place
 from app.core.universal_base import UniversalBlock
 
 logger = logging.getLogger(__name__)
@@ -43,7 +46,7 @@ _DEFAULT_VISIBILITY_TIMEOUT = 30.0
 class QueueBlock(UniversalBlock):
     """
     Job queue. Redis backend when REDIS_URL is set (durable, visibility
-    timeout on reserve); in-process deque otherwise (lost on restart).
+    timeout on reserve); a file under DATA_DIR otherwise.
     """
 
     name = "queue"
@@ -54,7 +57,13 @@ class QueueBlock(UniversalBlock):
     #: does not consume the previous step's output).
     INPUT_FREE_ACTIONS = ('list',)
     BACKENDS = ("auto", "memory", "redis")
-    requires = ["config", "memory"]
+    description = (
+        "A job queue: enqueue, dequeue, ack, status, list. In Redis where REDIS_URL is set, else in a file under DATA_DIR. "
+        "It runs no job by itself: the product takes a job with dequeue, does it and acks it; one that is not acked in "
+        "time is handed out again. Only a program that holds the block and starts its worker has jobs run here"
+    )
+    one_call = True
+    requires = []
     layer = 2  # Core layer
     tags = ["queue", "jobs", "async", "core"]
     default_config = {
@@ -108,6 +117,11 @@ class QueueBlock(UniversalBlock):
         self._running = False
         self._worker_task = None
 
+    @property
+    def keeps(self) -> tuple:
+        """The queue is kept in our file only where it is not in Redis."""
+        return ("_queues", "_jobs") if self._backend == "memory" else ()
+
     # ── backend resolution ──────────────────────────────────────────────
 
     @property
@@ -159,7 +173,7 @@ class QueueBlock(UniversalBlock):
     def _backend_fields(self) -> Dict[str, Any]:
         fields = {
             "backend": self._backend or "unresolved",
-            "persistence": "redis" if self._backend == "redis" else "in_process",
+            "persistence": "redis" if self._backend == "redis" else "file" if place(self) else "in_process",
         }
         if self._backend == "redis":
             fields["visibility_timeout"] = self.visibility_timeout
@@ -184,7 +198,8 @@ class QueueBlock(UniversalBlock):
     async def _save_job(self, job: Dict) -> None:
         if self._backend == "redis":
             await self._redis.set(self._jkey(job["id"]), json.dumps(job, default=str))
-        # memory: the dict in self._jobs is the record; nothing to do.
+        else:
+            self._jobs[job["id"]] = job
 
     async def _load_job(self, job_id: str) -> Optional[Dict]:
         if self._backend == "redis":
@@ -244,7 +259,10 @@ class QueueBlock(UniversalBlock):
             await self._resolve_backend()
         except RuntimeError as exc:
             return self._refuse(str(exc))
+        async with kept(self):
+            return await self._act(action, queue_name, job_id, input_data)
 
+    async def _act(self, action: str, queue_name: str, job_id: Optional[str], input_data: Dict) -> Dict:
         if action == "enqueue":
             return await self._enqueue(input_data)
         elif action == "dequeue":
@@ -264,9 +282,7 @@ class QueueBlock(UniversalBlock):
     async def _enqueue(self, data: Dict) -> Dict:
         """Add job to queue"""
         await self._resolve_backend()
-        job_id = f"job_{int(time.time() * 1000)}"
-        if self._backend == "redis":
-            job_id = f"{job_id}_{uuid.uuid4().hex[:8]}"
+        job_id = f"job_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}"
         job = {
             "id": job_id,
             "type": data.get("job_type"),
@@ -292,18 +308,27 @@ class QueueBlock(UniversalBlock):
             if queue_name not in self._queues:
                 self._queues[queue_name] = deque()
             if job["priority"] > 0:
-                self._queues[queue_name].appendleft(job)
+                self._queues[queue_name].appendleft(job_id)
             else:
-                self._queues[queue_name].append(job)
+                self._queues[queue_name].append(job_id)
         self._jobs[job["id"]] = job
 
         return {"enqueued": True, "job_id": job["id"], **self._backend_fields()}
 
     async def _reclaim_expired(self, queue_name: str) -> int:
-        """Redis: move every reservation past its deadline back to the head
-        of the queue. Returns how many were re-delivered."""
-        r = self._redis
+        """Move every reservation past its deadline back to the head of the
+        queue. Returns how many were re-delivered."""
         now = time.time()
+        if self._backend != "redis":
+            late = [j for j in self._jobs.values() if j["queue"] == queue_name
+                    and j["status"] == JobStatus.RUNNING.value and j.get("reserved_until", now) < now]
+            for job in late:
+                job["status"] = JobStatus.PENDING.value
+                job["redelivered"] = int(job.get("redelivered", 0)) + 1
+                job.pop("reserved_until", None)
+                self._queues.setdefault(queue_name, deque()).appendleft(job["id"])
+            return len(late)
+        r = self._redis
         expired = await r.zrangebyscore(self._rkey(queue_name), "-inf", now)
         reclaimed = 0
         for job_id in expired:
@@ -341,10 +366,15 @@ class QueueBlock(UniversalBlock):
             self._jobs[job_id] = job
             return job
 
-        if queue_name in self._queues and self._queues[queue_name]:
-            job = self._queues[queue_name].popleft()
+        await self._reclaim_expired(queue_name)
+        waiting = self._queues.get(queue_name) or ()
+        while waiting:
+            job = self._jobs.get(waiting.popleft())
+            if job is None or job["status"] not in (JobStatus.PENDING.value, JobStatus.RETRYING.value):
+                continue  # finished after its reservation had run out
             job["status"] = JobStatus.RUNNING.value
             job["started_at"] = time.time()
+            job["reserved_until"] = job["started_at"] + self.visibility_timeout
             return job
 
         return None
@@ -360,15 +390,18 @@ class QueueBlock(UniversalBlock):
 
         if self._backend == "redis":
             removed = await self._redis.zrem(self._rkey(job["queue"]), job_id)
-            if not removed:
-                return {
-                    "status": "error",
-                    "error": "job is not reserved",
-                    "acked": False,
-                    "job_id": job_id,
-                    "reason": "not_reserved (never dequeued, already acked, or visibility timeout expired and re-delivered)",
-                    **self._backend_fields(),
-                }
+        else:
+            await self._reclaim_expired(job["queue"])
+            removed = job["status"] == JobStatus.RUNNING.value
+        if not removed:
+            return {
+                "status": "error",
+                "error": "job is not reserved",
+                "acked": False,
+                "job_id": job_id,
+                "reason": "not_reserved (never dequeued, already acked, or visibility timeout expired and re-delivered)",
+                **self._backend_fields(),
+            }
         job["status"] = JobStatus.COMPLETED.value
         job["completed_at"] = time.time()
         job.pop("reserved_until", None)
@@ -391,6 +424,7 @@ class QueueBlock(UniversalBlock):
                 "status": job["status"],
                 "type": job["type"],
                 "created_at": job["created_at"],
+                **{k: job[k] for k in ("result", "error") if k in job},
             }
         return self._refuse("job_not_found", job_id=job_id)
 
@@ -412,8 +446,10 @@ class QueueBlock(UniversalBlock):
                 "reserved": await r.zcard(self._rkey(queue_name)),
                 "jobs": jobs,
             }
+        await self._reclaim_expired(queue_name)
         if queue_name in self._queues:
-            jobs = list(self._queues[queue_name])
+            jobs = [self._jobs[i] for i in self._queues[queue_name] if i in self._jobs
+                    and self._jobs[i]["status"] in (JobStatus.PENDING.value, JobStatus.RETRYING.value)]
             return {
                 "queue": queue_name,
                 "pending": len(jobs),
@@ -431,8 +467,13 @@ class QueueBlock(UniversalBlock):
         while self._running:
             try:
                 # Try each queue
-                for queue_name in await self._known_queues():
-                    job = await self._dequeue(queue_name)
+                # The records are held while a job is taken and while its
+                # end is written, never while it runs.
+                async with kept(self):
+                    names = await self._known_queues()
+                for queue_name in names:
+                    async with kept(self):
+                        job = await self._dequeue(queue_name)
                     if job:
                         await self._process_job(job)
                         await self._release(job)
@@ -448,7 +489,8 @@ class QueueBlock(UniversalBlock):
         if not handler:
             job["status"] = JobStatus.FAILED.value
             job["error"] = "no_handler"
-            await self._save_job(job)
+            async with kept(self):
+                await self._save_job(job)
             return
 
         try:
@@ -457,19 +499,22 @@ class QueueBlock(UniversalBlock):
             job["result"] = result
             job["completed_at"] = time.time()
         except Exception as e:
+            job["error"] = str(e)
             job["retry_count"] += 1
             if job["retry_count"] >= job["max_retries"]:
                 job["status"] = JobStatus.FAILED.value
-                job["error"] = str(e)
             else:
                 job["status"] = JobStatus.RETRYING.value
-                # Re-queue
-                await self._enqueue({
-                    "job_type": job["type"],
-                    "payload": job["payload"],
-                    "queue": job["queue"],
-                })
-        await self._save_job(job)
+        job.pop("reserved_until", None)
+        async with kept(self):
+            await self._save_job(job)
+            if job["status"] == JobStatus.RETRYING.value:
+                # The same job goes to the end of its queue, with its count: a
+                # new one would be tried for ever.
+                if self._backend == "redis":
+                    await self._redis.rpush(self._qkey(job["queue"]), job["id"])
+                else:
+                    self._queues.setdefault(job["queue"], deque()).append(job["id"])
 
     def health(self) -> Dict[str, Any]:
         """Health check"""

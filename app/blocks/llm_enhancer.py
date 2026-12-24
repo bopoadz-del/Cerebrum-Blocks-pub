@@ -22,6 +22,7 @@ import logging
 import os
 from typing import Any, Dict, List, Optional
 
+from app.core.http_errors import UNAVAILABLE
 from app.core.universal_base import UniversalBlock
 
 logger = logging.getLogger(__name__)
@@ -111,7 +112,13 @@ class LLMEnhancerBlock(UniversalBlock):
 
     name = "llm_enhancer"
     version = "1.0"
-    description = "LLM-augmented enhancement of construction quantities/risks/RFIs"
+    description = (
+        "Asks the Kimi model for construction quantities, risks or RFIs that an earlier extraction missed. The first "
+        "50,000 characters of the text are sent, and the answer says how many were not; each addition says whether its "
+        "quote stands in the text sent. Without a key, or when the model does not answer, it is an error"
+    )
+    one_call = True
+    call_config_keys = ("model", "max_output_tokens", "timeout_seconds")
     layer = 3
     tags = ["domain", "construction", "llm", "enhancement"]
     requires: List[str] = []
@@ -238,6 +245,8 @@ class LLMEnhancerBlock(UniversalBlock):
                 resp.raise_for_status()
                 data = resp.json()
             raw = data["choices"][0]["message"].get("content", "") or ""
+            if data["choices"][0].get("finish_reason") == "length":
+                return {"additions": [], "error": "the model's answer was cut at its length limit (max_output_tokens)"}
         except Exception as exc:
             logger.warning("llm_enhancer: Kimi call failed: %s", exc)
             return {"additions": [], "error": f"api_call_failed: {exc}"}
@@ -251,8 +260,19 @@ class LLMEnhancerBlock(UniversalBlock):
         if not isinstance(additions, list):
             return {"additions": [], "error": "missing_additions_array"}
 
-        # Cap defensively even if the model ignored the rule.
-        return {"additions": additions[:30]}
+        return {"additions": additions}
+
+    @staticmethod
+    def _with_what_was_read(result: Dict[str, Any], text: str) -> Dict[str, Any]:
+        """Say what part of the text the model saw, and which quotes stand in it."""
+        if result.get("error") or result.get("skipped"):
+            return result
+        sent = " ".join(text[:MAX_TEXT_CHARS].split())
+        result["additions"] = [
+            {**item, "quote_found": bool(str(item.get("source_quote") or "").strip()) and " ".join(str(item["source_quote"]).split()) in sent}
+            for item in result["additions"] if isinstance(item, dict)]
+        unread = max(0, len(text) - MAX_TEXT_CHARS)
+        return {**result, "characters_total": len(text), "characters_not_read": unread, "truncated": bool(unread)}
 
     # ── public enhance_* surface ────────────────────────────────────────
 
@@ -268,7 +288,7 @@ class LLMEnhancerBlock(UniversalBlock):
             f"BASELINE: {json.dumps(baseline)}\n\n"
             f"DOCUMENT TEXT:\n{text[:MAX_TEXT_CHARS]}"
         )
-        return await self._call_kimi(_QUANTITIES_SYSTEM_PROMPT, user_prompt)
+        return self._with_what_was_read(await self._call_kimi(_QUANTITIES_SYSTEM_PROMPT, user_prompt), text)
 
     async def enhance_risks(
         self, text: str, baseline: List[Dict[str, Any]]
@@ -282,7 +302,7 @@ class LLMEnhancerBlock(UniversalBlock):
             f"BASELINE: {json.dumps(baseline)}\n\n"
             f"DOCUMENT TEXT:\n{text[:MAX_TEXT_CHARS]}"
         )
-        return await self._call_kimi(_RISKS_SYSTEM_PROMPT, user_prompt)
+        return self._with_what_was_read(await self._call_kimi(_RISKS_SYSTEM_PROMPT, user_prompt), text)
 
     async def enhance_rfis(
         self, text: str, baseline: List[Dict[str, Any]]
@@ -315,7 +335,9 @@ class LLMEnhancerBlock(UniversalBlock):
                 continue
             cleaned.append(item)
         result["additions"] = cleaned
-        return result
+        if len(cleaned) < len(additions):
+            result["left_out_as_no_question"] = len(additions) - len(cleaned)
+        return self._with_what_was_read(result, text)
 
     # ── universal block dispatch ───────────────────────────────────────
 
@@ -332,25 +354,34 @@ class LLMEnhancerBlock(UniversalBlock):
             }
 
         text = data.get("text") or params.get("text") or ""
+        if action in ("enhance_quantities", "enhance_risks", "enhance_rfis") and (not isinstance(text, str) or not text.strip()):
+            return {"status": "error", "error": "'text' is required: a non-empty text"}
         baseline = data.get("baseline")
         if baseline is None:
             baseline = params.get("baseline")
 
         if action == "enhance_quantities":
             result = await self.enhance_quantities(text, baseline or {})
-            return {"status": "success", **result}
+            return self._answer(result)
         if action == "enhance_risks":
             result = await self.enhance_risks(text, baseline or [])
-            return {"status": "success", **result}
+            return self._answer(result)
         if action == "enhance_rfis":
             result = await self.enhance_rfis(text, baseline or [])
-            return {"status": "success", **result}
+            return self._answer(result)
 
         return {
             "status": "error",
             "error": f"Unknown action {action!r}. "
                      "Expected: status | enhance_quantities | enhance_risks | enhance_rfis",
         }
+
+    @staticmethod
+    def _answer(result: Dict[str, Any]) -> Dict[str, Any]:
+        """The model did not work: that is no empty finding."""
+        if result.get("error") or result.get("skipped"):
+            return {**result, "status": "error", "error": result.get("error") or result["reason"], "error_kind": UNAVAILABLE}
+        return {"status": "success", **result}
 
     def get_actions(self) -> Dict[str, Any]:
         """Expose actions for the block registry / SPA."""

@@ -287,7 +287,7 @@ class TaskListingBlock(UniversalBlock):
                 "error": f"no price band for {category}: the product gives price_bands[{category!r}] with min, max, currency, unit and source",
             }
         duration = data.get("duration_hours")
-        if duration is not None and band.get("unit") in ("hour", "visit"):
+        if duration is not None and band["unit"].strip().lower() == "hour":
             try:
                 hours = float(duration)
             except (TypeError, ValueError):
@@ -295,6 +295,7 @@ class TaskListingBlock(UniversalBlock):
             if hours > 0:
                 band["min"] = round(band["min"] * hours, 2)
                 band["max"] = round(band["max"] * hours, 2)
+                band["unit"] = f"{hours:g} hours"
         return {
             "status": "success",
             "operation": "suggest_price_band",

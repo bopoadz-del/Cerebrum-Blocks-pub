@@ -26,7 +26,7 @@ def the_products_folder(tmp_path, monkeypatch):
     return tmp_path / "data"
 
 
-def run(block, **given):
+def run(block, /, **given):
     """The adapter, loaded anew: each call is a new block, as in a product."""
     spec = importlib.util.spec_from_file_location(f"adapter_{block}", ROOT / "block_registry" / block / "block.py")
     adapter = importlib.util.module_from_spec(spec)
@@ -34,7 +34,7 @@ def run(block, **given):
     return adapter.run(**given)
 
 
-def refuses(words, block, **given):
+def refuses(words, block, /, **given):
     with pytest.raises(Exception, match=words):
         run(block, **given)
 
@@ -422,3 +422,249 @@ def test_a_long_page_says_what_is_missing(the_web):
     assert run("web", input={"url": "https://short.example/"})["truncated"] is False
     assert run("web", input={}, url="https://data.example/")["text"] == '{"a": 1}'
     refuses("beside the input", "web", input={"url": "https://short.example/"}, url="https://long.example/")
+
+
+# ---- saved, and known to the next call -------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("block,save,ask,known", [
+    ("config", {"action": "set", "block": "chat", "key": "max_tokens", "value": 7}, {"action": "get", "block": "chat"},
+     lambda a: a["max_tokens"] == 7 and a["streaming"] is True),
+    ("config", {"action": "set", "block": "of_the_product", "key": "k", "value": [1]}, {"action": "get_all"}, lambda a: a["of_the_product"] == {"k": [1]}),
+    ("audit_fail_closed", {"action": "record", "actor": "operator", "path": "/x", "status_code": 200}, {"action": "ledger"},
+     lambda a: [r["path"] for r in a["rows"]] == ["/x"]),
+    ("cerebrum_self_healing", {"action": "set_confidence_threshold", "threshold": 0.95}, {"action": "status"}, lambda a: a["confidence_threshold"] == 0.95),
+    ("cerebrum_self_healing", {"action": "move_layer", "to": "healing"}, {"action": "status"}, lambda a: a["current_layer"] == "healing"),
+    ("hat_framework", {"action": "register", "manifest": {"id": "b", "kind": "base"}}, {"action": "get", "id": "b"}, lambda a: a["manifest"]["kind"] == "base"),
+    ("task_listing", {"operation": "create", "title": "Clean", "category": "cleaning", "location": {"address": "a"}}, {"operation": "filter_search"},
+     lambda a: a["count"] == 1),
+    ("task_messaging", {"operation": "thread", "task_id": "t", "participants": ["a", "b"]}, {"operation": "status", "thread_id": "thread:t"},
+     lambda a: a["message_count"] == 0),
+    ("queue", {"action": "enqueue", "job_type": "x", "payload": {"n": 1}}, {"action": "list"}, lambda a: a["pending"] == 1),
+    ("webhook", {"action": "register", "name": "w", "url": "https://hooks.example.com/a"}, {"action": "list"}, lambda a: a["count"] == 1),
+])
+def test_what_is_saved_is_known_to_the_next_call(block, save, ask, known):
+    run(block, input=save)
+    answer = run(block, input=ask)
+    answer = answer["result"] if "block_id" in answer else answer
+    assert known(answer), answer
+
+
+@pytest.mark.parametrize("block", ["config", "audit_fail_closed", "cerebrum_self_healing", "hat_framework", "task_listing", "task_messaging"])
+def test_without_a_place_the_answer_says_that_nothing_is_kept(block, monkeypatch):
+    monkeypatch.delenv("DATA_DIR")
+    given = {"config": {"action": "get_all"}, "audit_fail_closed": {"action": "ledger"}, "cerebrum_self_healing": {"action": "status"},
+             "hat_framework": {"action": "bases"}, "task_listing": {"operation": "filter_search"},
+             "task_messaging": {"operation": "thread", "task_id": "t", "participants": ["a", "b"]}}[block]
+    from app.blocks import get_block
+    assert "in memory only" in str(asyncio.run(get_block(block)().execute(given)))
+
+
+def test_the_product_says_which_action_and_threshold():
+    refuses("beside the input", "cerebrum_self_healing", input={"action": "enable_auto_heal", "enabled": True}, action="status")
+    refuses("beside the input", "audit_fail_closed", input={"action": "record", "actor": "operator"}, actor="guest")
+    refuses("beside the input", "config", input={"block": "secret"}, action="get", block="chat")
+
+
+def test_a_low_patch_is_held_by_the_kept_threshold_and_nothing_is_said_to_be_applied():
+    heal = {"action": "handle_error", "error_event": {"event_id": "e"}, "auto_apply": True}
+    run("cerebrum_self_healing", input={"action": "set_confidence_threshold", "threshold": 0.95})
+    run("cerebrum_self_healing", input={"action": "enable_auto_heal", "enabled": True})
+    low = run("cerebrum_self_healing", input={**heal, "patch": {"success": True, "confidence": 0.85}})
+    assert "below threshold" in low["message"]
+    high = run("cerebrum_self_healing", input={**heal, "patch": {"success": True, "confidence": 0.99}})
+    assert high["may_apply"] is True and high["applied"] is False and high["healed"] is False
+    refuses("threshold must be a number", "cerebrum_self_healing", input={"action": "set_confidence_threshold", "threshold": float("nan")})
+    refuses("true or false", "cerebrum_self_healing", input={"action": "enable_auto_heal", "enabled": "false"})
+
+
+def test_the_audit_of_a_web_program_is_in_the_file(monkeypatch):
+    from app.blocks.audit_fail_closed import AuditFailClosedBlock
+    monkeypatch.setenv("AUDIT_OPERATOR_TOKEN", "op")
+    monkeypatch.setenv("AUDIT_REVIEWER_TOKEN", "rev")
+    assert run("audit_fail_closed", input={"action": "require_operator", "authorization": "Bearer op"})["actor"] == "operator"
+    refuses("operator_role_required", "audit_fail_closed", input={"action": "require_operator", "authorization": "Bearer rev"})
+
+    async def app(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    async def ask():
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+        scope = {"type": "http", "method": "POST", "path": "/orders", "headers": [(b"authorization", b"Bearer op")]}
+        await AuditFailClosedBlock().make_middleware(app)(scope, None, send)
+        return sent[0]["status"]
+
+    assert asyncio.run(ask()) == 200
+    assert [(r["actor"], r["path"]) for r in run("audit_fail_closed", input={"action": "ledger"})["rows"]] == [("operator", "/orders")]
+    refuses("injected", "audit_fail_closed", input={"action": "record", "persist_error": True})
+
+
+def test_a_thread_opens_to_its_participants_and_says_what_a_limit_leaves_out():
+    run("task_messaging", input={"operation": "thread", "task_id": "t", "participants": ["a", "b"]})
+    refuses("thread_exists", "task_messaging", input={"operation": "thread", "task_id": "t", "participants": ["a", "evil"]})
+    for body in ("one", "two", "three"):
+        run("task_messaging", input={"thread_id": "thread:t", "body": body}, operation="send", sender="a")
+    refuses("beside the input", "task_messaging", input={"thread_id": "thread:t", "body": "x", "sender": "a"}, operation="send", sender="evil")
+    refuses("reader_not_participant", "task_messaging", input={"thread_id": "thread:t"}, operation="list", reader="evil")
+    answer = run("task_messaging", input={"thread_id": "thread:t", "limit": 2}, operation="list", reader="b")
+    assert answer["count"] == 2 and answer["left_out"] == 1
+    refuses("message_refused", "task_messaging", input={"thread_id": "thread:t", "body": "a scam"}, operation="send", sender="a", strict_moderation=True)
+
+
+def test_budgets_in_two_currencies_are_not_compared_and_no_price_is_made_up():
+    for title, currency in (("A", "AED"), ("B", "USD")):
+        run("task_listing", input={"operation": "create", "title": title, "category": "moving", "location": {"address": "a"},
+                                   "budget": {"min": 10, "max": 20, "currency": currency}})
+    answer = run("task_listing", input={"operation": "filter_search", "budget_max": 15, "budget_currency": "aed"})
+    assert [r["title"] for r in answer["results"]] == ["A"] and [n["currency"] for n in answer["not_compared"]] == ["USD"]
+    refuses("price_bands", "task_listing", input={"operation": "suggest_price_band", "category": "moving"})
+    band = {"min": 5, "max": 9, "currency": "AED", "unit": "job", "source": "list of 2026"}
+    assert run("task_listing", input={"category": "moving"}, operation="suggest_price_band", price_bands={"moving": band})["band"] == band
+
+
+def test_a_job_is_taken_once_and_comes_back_when_it_is_not_acked(monkeypatch):
+    ids = [run("queue", input={"job_type": "x", "payload": {"n": n}}, action="enqueue")["job_id"] for n in range(3)]
+    first = run("queue", input={}, action="dequeue")
+    assert first["id"] == ids[0] and run("queue", action="status", job_id=ids[0])["status"] == "running"
+    assert run("queue", action="ack", job_id=ids[0])["acked"] is True and run("queue", action="status", job_id=ids[0])["status"] == "completed"
+    refuses("not reserved", "queue", action="ack", job_id=ids[1])
+    monkeypatch.setenv("QUEUE_VISIBILITY_TIMEOUT", "0.01")
+    assert run("queue", input={}, action="dequeue")["id"] == ids[1]
+    time.sleep(0.05)
+    again = run("queue", input={}, action="dequeue")
+    assert again["id"] == ids[1] and again["redelivered"] == 1
+
+
+def test_a_job_that_fails_is_not_tried_for_ever():
+    from app.blocks.queue import QueueBlock
+
+    async def scenario():
+        queue, tries = QueueBlock(None, {"backend": "memory"}), []
+
+        async def fails(payload):
+            tries.append(payload)
+            raise RuntimeError("no")
+
+        queue.register_handler("x", fails)
+        await queue._legacy_initialize()
+        job = (await queue.execute({"action": "enqueue", "job_type": "x", "max_retries": 2}))["result"]["job_id"]
+        for _ in range(60):
+            await asyncio.sleep(0.05)
+            state = (await queue.execute({"action": "status", "job_id": job}))["result"]
+            if state.get("status") == "failed":
+                break
+        await asyncio.sleep(0.5)
+        queue._running = False
+        await queue._worker_task
+        return len(tries), state
+
+    tries, state = asyncio.run(scenario())
+    assert tries == 2 and state["status"] == "failed" and state["error"] == "no"
+    assert run("queue", input={}, action="list")["pending"] == 0
+
+
+@pytest.fixture
+def receivers(monkeypatch):
+    import aiohttp
+    from app.blocks import webhook
+    monkeypatch.setattr(webhook, "validate_public_url", lambda url: url)
+    got = []
+
+    class Answer:
+        def __init__(self, status):
+            self.status = status
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def text(self):
+            return "down"
+
+    class Session(Answer):
+        def __init__(self, *_, **__):
+            super().__init__(0)
+
+        def post(self, url, *, data, headers, **_):
+            got.append((url, data, headers))
+            return Answer(500 if "down" in url else 200)
+
+    monkeypatch.setattr(aiohttp, "ClientSession", Session)
+    return got
+
+
+def test_an_event_reaches_the_registered_receiver_which_can_check_the_signature(receivers):
+    import hmac
+    import json
+    run("webhook", input={"name": "a", "url": "https://hooks.example.com/a", "secret": "k", "events": ["paid"]}, action="register")
+    answer = run("webhook", input={"payload": {"n": "é"}}, action="trigger", event="paid")
+    (url, body, headers), = receivers
+    assert answer["delivered"] == 1 and json.loads(body) == {"n": "é", "event": "paid"}
+    assert headers["X-Webhook-Signature"] == hmac.new(b"k", body, hashlib.sha256).hexdigest()
+    assert abs(int(headers["X-Webhook-Timestamp"]) - time.time()) < 60
+
+
+def test_an_event_that_reached_nobody_is_no_success(receivers):
+    run("webhook", input={"name": "a", "url": "https://down.example.com/a"}, action="register")
+    refuses("not delivered to a", "webhook", input={"event": "paid"}, action="trigger", retries=1)
+    run("webhook", input={"name": "b", "url": "https://hooks.example.com/b"}, action="register")
+    answer = run("webhook", input={"event": "paid"}, action="trigger", retries=1)
+    assert answer["status"] == "partial" and answer["delivered"] == 1 and answer["triggered"] == 2
+    assert "X-Webhook-Signature" not in receivers[-1][2]
+    refuses("'name' is required", "webhook", input={"url": "https://hooks.example.com/b"}, action="register")
+
+
+@pytest.fixture
+def the_model(monkeypatch):
+    import json
+
+    import httpx
+    said = {"answer": {"additions": []}, "finish": "stop"}
+
+    class Client:
+        def __init__(self, **_):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            if said["answer"] is None:
+                raise httpx.ConnectError("unreachable")
+            said["sent"] = json["messages"][1]["content"]
+            return httpx.Response(200, json={"choices": [{"finish_reason": said["finish"], "message": {"content": dumps(said["answer"])}}]},
+                                  request=httpx.Request("POST", url))
+
+    dumps = json.dumps
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
+    monkeypatch.setenv("KIMI_API_KEY", "k")
+    return said
+
+
+def test_what_the_model_did_not_read_is_said_and_no_addition_is_dropped(the_model):
+    text = "a" * 49_990 + " 3 pumps " + "b" * 22
+    the_model["answer"] = {"additions": [{"item": f"i{n}", "quantity": 3, "source_quote": "3 pumps" if n else "4 fans"} for n in range(45)]}
+    refuses("beside the input", "llm_enhancer", input={"text": "other"}, action="enhance_quantities", text=text)
+    answer = run("llm_enhancer", input={"baseline": {}}, action="enhance_quantities", text=text)
+    assert len(answer["additions"]) == 45 and answer["characters_not_read"] == len(text) - 50_000 and answer["truncated"] is True
+    assert [a["quote_found"] for a in answer["additions"][:2]] == [False, True]
+    assert run("llm_enhancer", input={"text": "short"}, action="enhance_risks")["truncated"] is False
+
+
+@pytest.mark.parametrize("what,says", [("unreachable", "api_call_failed"), ("cut", "length limit"), ("no key", "client_unavailable"), ("no text", "non-empty")])
+def test_a_model_that_did_not_answer_is_no_empty_finding(the_model, monkeypatch, what, says):
+    if what == "unreachable":
+        the_model["answer"] = None
+    if what == "cut":
+        the_model["finish"] = "length"
+    if what == "no key":
+        monkeypatch.delenv("KIMI_API_KEY")
+    refuses(says, "llm_enhancer", input={"text": "" if what == "no text" else "t"}, action="enhance_rfis")
