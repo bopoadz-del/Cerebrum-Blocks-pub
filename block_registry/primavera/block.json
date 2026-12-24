@@ -57,6 +57,7 @@
     "Dockerfile": "919431472602d588dafa7cc3ff410fe1704bb16155b1ec03d5cc7a073ed69991",
     "block.json": "df74a84b20245ebd2be455155b08907188a82647a2fec85cba9e12713bdcb0f6",
     "block.py": "911f1a57dfda9f883b1074edd46b49d175ff7ec1eeb8589956d471263a19ac96",
+    "certificate.json": "5ad823bf1d5d4054fc25771a634ce8f40cc134588f9541b6cf5ea803b0493f76",
     "kprimavera/__init__.py": "f29cbbf522b7ecd4927ae02faa388135134e950dbad09106563781431138119a",
     "kprimavera/actions.py": "4830a66c45cfeed264225e6b5d72f46a6866d95f16740e3f434f419c61497303",
     "kprimavera/clock.py": "e698b6398b5f71755f2d2c4398e7eb270de31529f6d5711cc18879bce05e4bc4",
@@ -375,7 +376,7 @@
     }
   ],
   "requires": [],
-  "signature": "O7kMlqhR+nvrCgx6RSjmUOWgbEMBPDwxiXY1+ndioWf1xeEgmZ7UsnL/FoJ/ESGMOw7h7ShErs9ts+S6cwPUAw==",
+  "signature": "Z/SPzU1BQnDBUMs+vvlDtVIupygUFAL2krk2OcTYBKrYgzVuTeLo3jC9Rq3000m51vf4NS4qwALzPJo8U11lBA==",
   "tags": [
     "construction",
     "schedule",

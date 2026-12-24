@@ -71,7 +71,7 @@ shapely==2.1.2
 
 # Intelligence Blocks (Week 3)
 pint==0.25.3
-ifcopenshell==0.8.5
+ifcopenshell==0.9.0.post1
 # Mesh geometry backend. Imported by app/blocks/ifc_loader.py
 # (trimesh.Trimesh) and app/blocks/geometry_engine.py
 # (trimesh.proximity.ProximityQuery), which clash_resolver calls to

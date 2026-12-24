@@ -6,6 +6,7 @@
     "Dockerfile": "45f76a6698fe101e9556c4623539e9b32a7b9e90eb3388b0ad264ab75a43feb6",
     "block.json": "397c7d13a604e06ac0197b1eb0c71836c1961ba2a5ae2b123b5c6c6ea54bcdae",
     "block.py": "d0b3b2768501c2e7f366a4b39b2cdf7f979c077537b338c7c2497cad6a859dce",
+    "certificate.json": "6c9f7fca84211be3a20bb522e46d22b8e6c693a1665f95b6e7f00980869259b0",
     "ksitetext/__init__.py": "79d8c741c6129beaeb3eb6f3f963ae492c108a9170d1c15fa2c63198bf4b6589",
     "ksitetext/codes.py": "68fa37ee55d2731867c0f88e83bfc08173b5efe0d1fcb8b6e3d1a5d3df8a3ac8",
     "ksitetext/deciding.py": "545f505ca10bfed0f7495a1a69d26613e9e7927603bd521ce44a9f8e7109afe4",
@@ -132,7 +133,7 @@
     }
   ],
   "requires": [],
-  "signature": "a7+4XElWxh0jlyqQuf4+krZvjQpNz87D2Z3sbrMjPJszwhH9NCMSDkHyHjxHg1fitYqRWsA9Y+FQNMQ4Yd5VCg==",
+  "signature": "5ufu1Gqs/QYHdnu1Ww+zLZNH7gItARU86BOR5gfdLySMiMgtAGsLJAudNNCueDhiRNYsA0wgR4dURscAK4DjAw==",
   "tags": [
     "domain",
     "construction",

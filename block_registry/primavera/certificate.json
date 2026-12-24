@@ -1,0 +1,65 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "e6a38da01bcbe64d2041a9d8fe5b5d02ca1238a9c7336fe72ede810299e57e80",
+  "files": [
+    "app/blocks/primavera.py",
+    "app/core/kept.py",
+    "app/core/one_call.py",
+    "app/core/universal_base.py",
+    "block_registry/primavera/block.py",
+    "block_registry/primavera/kprimavera/__init__.py",
+    "block_registry/primavera/kprimavera/actions.py",
+    "block_registry/primavera/kprimavera/clock.py",
+    "block_registry/primavera/kprimavera/critical.py",
+    "block_registry/primavera/kprimavera/engine.py",
+    "block_registry/primavera/kprimavera/excel.py",
+    "block_registry/primavera/kprimavera/models.py",
+    "block_registry/primavera/kprimavera/network.py",
+    "block_registry/primavera/kprimavera/onecall.py",
+    "block_registry/primavera/kprimavera/p6xml.py",
+    "block_registry/primavera/kprimavera/parser.py",
+    "block_registry/primavera/kprimavera/passes.py",
+    "block_registry/primavera/kprimavera/programme.py",
+    "block_registry/primavera/kprimavera/reports.py",
+    "block_registry/primavera/kprimavera/rows.py",
+    "block_registry/primavera/kprimavera/week.py",
+    "block_registry/primavera/kprimavera/xer.py",
+    "block_registry/primavera/requirements.txt"
+  ],
+  "graded_at": "2026-12-24T04:08:22Z",
+  "graded_by": "NWIRE",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "primavera",
+  "kind": "block",
+  "level": "pilot",
+  "limits": [
+    "One real programme of 1,280 activities, not begun, was tried: start, finish and float are Primavera's on every one. A real programme under way was not tried.",
+    "hours_per_day is used only for a file whose calendars give no hours of a day; given for another file it is not used, and the answer does not say so.",
+    "Beside a break in the calendar the float of an activity can differ by the hours from one side of the break to the other.",
+    "When an Excel file cannot be written, on a full disk, the block raises an exception and leaves a cut file; with overwrite the earlier file is lost too.",
+    "Where a start-to-finish link holds a finish at the first moment of a working day, that day is shown, and not the evening before."
+  ],
+  "needs_account": [],
+  "packages": [
+    "openpyxl>=3.1.5,<4",
+    "pydantic>=2.13.4,<3"
+  ],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "NWIRE",
+  "testing": {
+    "not_covered": [
+      "a real programme under way",
+      "a .xer of many megabytes"
+    ],
+    "passed": 115,
+    "ran": 115
+  },
+  "verdict": "pass_with_limits"
+}

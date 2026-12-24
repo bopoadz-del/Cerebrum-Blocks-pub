@@ -74,7 +74,7 @@ huey==3.4.0
 huggingface_hub==1.16.1
 hyperframe==6.1.0
 idna==3.19
-ifcopenshell==0.8.5
+ifcopenshell==0.9.0.post1
 importlib_metadata==9.0.1
 iniconfig==2.3.0
 isodate==0.7.2
