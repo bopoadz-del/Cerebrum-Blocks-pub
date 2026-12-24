@@ -1,0 +1,2 @@
+# Only for reading a PDF; a text needs nothing but Python. PyMuPDF is under the AGPL: a product that is sold needs its licence.
+PyMuPDF>=1.23,<2

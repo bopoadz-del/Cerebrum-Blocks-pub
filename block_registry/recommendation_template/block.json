@@ -1,11 +1,15 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Data-driven construction recommendation engine: variance data \u2192 severity-ranked recommendations + action items",
+  "description": "Judges measured rows and lists the findings, the gravest first: cost against a benchmark (variance_pct), delay_days, test_result, risk_level and carbon_kgco2e. Each finding names the limit it is past; the limits are the block's own, from no standard, and list_rules gives them. What to do is said by your rules file (RECOMMENDATION_RULES_PATH), for its own findings and for the built-in ones, or left to a person: no step is built in. A figure is one figure however it is written (90 and 90.0), and a severity is read whatever its capitals. Where the product says a currency, a row of the input in another one is refused. A row without a figure is named as not judged, and a rules file that is missing or cannot be applied is told. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "092af1651e1e607978721702c2ca63e3a26bbcf30aef1b0616bd4e5eb40fd1b1",
-    "block.py": "f586e5038eb689fa47dd995add27cd2bc26c6fb8e155754762a7292fc1ac73ef"
+    "Dockerfile": "7a23ba30702767164e150257938996b3d16b3711b078f98da8cbdbe3e93d1073",
+    "block.json": "3aea455b862cdd20493a3d004b99ddd10e75bd961204285de1bce9b77667c9a2",
+    "block.py": "0d5a6f9a6e75ac0a9206c7fd38f9651700d85662a77d1f643800c6e766d9d568",
+    "kadvise/__init__.py": "c495b77ee440a5dd6f2409781fff05e7289ee1203a85e19ab4c89ccde5afd0ad",
+    "kadvise/advise.py": "43a54f2e7c0a006470f2360990fb95b139ad2fe8b850230fb9c5802c591fec16",
+    "kadvise/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/recommendation_template:latest",
@@ -14,31 +18,43 @@
   "id": "recommendation_template",
   "inputs": [
     {
-      "description": "{\"variance_data\": [{\"item\": \"concrete_c30\", \"variance_pct\": 18.5, \"cost_impact_usd\": 42000}]}",
+      "description": "A record with variance_data and the settings below",
       "name": "input",
       "required": false,
       "type": "json"
     },
     {
+      "description": "Rows, each with item and one or more of variance_pct, delay_days, test_result (pass, marginal, fail), risk_level (low to critical), carbon_kgco2e; cost_impact and currency beside them",
+      "name": "variance_data",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The currency of the amounts, where a row names none",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "recommend",
+      "description": "recommend, or list_rules",
+      "name": "operation",
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": 20,
-      "description": "Configuration parameter: max_recommendations",
+      "description": "The most findings to give; how many were left out is said",
       "name": "max_recommendations",
       "required": false,
       "type": "number"
     },
     {
       "default": true,
-      "description": "Configuration parameter: include_action_items",
+      "description": "Whether to give the steps of the rules file",
       "name": "include_action_items",
       "required": false,
       "type": "boolean"
-    },
-    {
-      "default": "RECOMMENDATION_RULES_PATH",
-      "description": "Configuration parameter: custom_rules_env",
-      "name": "custom_rules_env",
-      "required": false,
-      "type": "string"
     }
   ],
   "layer": 3,
@@ -46,25 +62,49 @@
   "never": [],
   "outputs": [
     {
-      "description": "Recommendation",
+      "description": "The gravest finding in words",
       "name": "recommendation_text",
-      "type": "text"
+      "type": "string"
     },
     {
-      "description": "Severity",
+      "description": "critical, high, medium, or info when no row is past a limit",
       "name": "severity",
-      "type": "text"
+      "type": "string"
     },
     {
-      "description": "Actions",
+      "description": "Every finding: text, severity, because, action_items, category, item, cost_impact, currency",
+      "name": "all_recommendations",
+      "type": "array"
+    },
+    {
+      "description": "The steps your rules file gives for the gravest finding; empty when it gives none",
       "name": "action_items",
-      "type": "list"
+      "type": "array"
+    },
+    {
+      "description": "Findings past max_recommendations",
+      "name": "recommendations_left_out",
+      "type": "number"
+    },
+    {
+      "description": "Rows without a figure to judge, with the reason",
+      "name": "not_judged",
+      "type": "array"
+    },
+    {
+      "description": "Why your rules file was not applied",
+      "name": "rules_problem",
+      "type": "string"
     }
   ],
+  "package": "kadvise",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "os",
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -74,20 +114,16 @@
       "scope": "input"
     },
     {
-      "kind": "file",
-      "scope": "local.read"
-    },
-    {
       "kind": "env",
-      "scope": "process"
+      "scope": "RECOMMENDATION_RULES_PATH"
     },
     {
-      "kind": "config",
-      "scope": "runtime"
+      "kind": "file",
+      "scope": "the operator's rules"
     }
   ],
   "requires": [],
-  "signature": "UXMBl+plyyve4YmGVqUO+cr45VO0gvX9hf7CLhfpz6SSwUywQzrfWAa+a/ZPEkW83yq7FRbHsbdXjzS4oCYGAA==",
+  "signature": "RyyDBkLGtWG8l/jPDMrSES3w4dgxsiTgRuZr83pr5JonzlzZWxoBA8c3ACPP088F6FxCYhtYarCGai5AVUFiDQ==",
   "tags": [
     "domain",
     "construction",
@@ -98,9 +134,14 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"variance_data\": [{\"item\": \"concrete_c30\", \"variance_pct\": 18.5, \"cost_impact_usd\": 42000}]}",
+      "label": "Measured rows",
       "name": "input",
       "widget": "json"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
     },
     {
       "label": "Max Recommendations",
@@ -111,11 +152,6 @@
       "label": "Include Action Items",
       "name": "include_action_items",
       "widget": "toggle"
-    },
-    {
-      "label": "Custom Rules Env",
-      "name": "custom_rules_env",
-      "widget": "text"
     }
   ],
   "version": "1.0.0",

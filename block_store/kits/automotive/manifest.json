@@ -51,6 +51,7 @@
     "app/core/document_facts.py",
     "app/core/metric_utils.py",
     "app/core/typed_block.py",
+    "app/core/one_call.py",
     "app/core/universal_base.py",
     "app/containers/base.py",
     "app/core/sandbox.py",
@@ -100,6 +101,10 @@
     {
       "src": "app/core/universal_base.py",
       "dest": "app/core/universal_base.py"
+    },
+    {
+      "src": "app/core/one_call.py",
+      "dest": "app/core/one_call.py"
     },
     {
       "src": "app/containers/base.py",

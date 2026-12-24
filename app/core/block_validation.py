@@ -16,11 +16,14 @@ import json
 import logging
 import os
 import threading
+import time
+import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Set
 
+from app.core.block_capabilities import sys_only_finds_own_folder
 from app.core.manifest_contract import check_contract_fields
 from app.core.trust_tier import check_trust_tier
 
@@ -116,6 +119,8 @@ class CertificationStore:
     """Thread-safe JSON-backed store for block validation results.
 
     Writes are atomic (temp file + rename) and protected by an in-process lock.
+    Each write has a temp file of its own: several Store processes that start
+    in one folder save at the same moment.
     """
 
     def __init__(self, path: Optional[Path] = None) -> None:
@@ -131,7 +136,7 @@ class CertificationStore:
             if not self.path.exists():
                 return
             try:
-                data = json.loads(self.path.read_text(encoding="utf-8"))
+                data = json.loads(self._read())
             except json.JSONDecodeError as exc:
                 raise ValueError(f"corrupt certification store: {self.path}") from exc
 
@@ -141,6 +146,14 @@ class CertificationStore:
                     self._results[result.block_id] = result
                 except (TypeError, ValueError) as exc:
                     raise ValueError(f"invalid certification record: {record}") from exc
+
+    def _read(self) -> str:
+        for wait in (0.01, 0.05, 0.2, 0.5):
+            try:
+                return self.path.read_text(encoding="utf-8")
+            except PermissionError:  # Windows, while another process puts a new one in its place
+                time.sleep(wait)
+        return self.path.read_text(encoding="utf-8")
 
     def _save_unlocked(self) -> None:
         """Persist the store to disk; caller must hold ``self._lock``."""
@@ -152,12 +165,20 @@ class CertificationStore:
                 result.to_dict() for result in self._results.values()
             ],
         }
-        tmp_path = self.path.with_suffix(".json.tmp")
-        tmp_path.write_text(
-            json.dumps(payload, indent=2, sort_keys=True),
-            encoding="utf-8",
-        )
-        os.replace(tmp_path, self.path)
+        tmp_path = self.path.with_name(f"{self.path.stem}.{os.getpid()}.{uuid.uuid4().hex}.json.tmp")
+        try:
+            tmp_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+            for wait in (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, None):
+                try:
+                    os.replace(tmp_path, self.path)
+                    return
+                except PermissionError:  # Windows, while another process has the file open
+                    if wait is None:
+                        raise
+                    time.sleep(wait)
+        except BaseException:
+            tmp_path.unlink(missing_ok=True)
+            raise
 
     def save(self) -> None:
         """Persist the current store to disk atomically."""
@@ -335,6 +356,8 @@ class BlockValidator:
         declared = permissions.get("imports")
         if isinstance(declared, list):
             declared_imports.update(declared)
+        if sys_only_finds_own_folder(tree):
+            declared_imports.add("sys")
 
         visitor = _ForbiddenNodeVisitor(allowed_imports=declared_imports)
         visitor.visit(tree)
@@ -449,7 +472,10 @@ class BlockValidator:
             expires_at=_default_expires_at(),
             publisher_tier=publisher_tier,
         )
-        self.certification_store.save_result(result)
+        try:
+            self.certification_store.save_result(result)
+        except OSError as exc:  # the file is a record of the result, not the result
+            logger.warning("the result for '%s' could not be written to %s: %s", block_id, self.certification_store.path, exc)
         return result
 
     def is_certified(self, block_id: str) -> bool:

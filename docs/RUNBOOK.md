@@ -70,6 +70,24 @@ that resolve to community/reviewed-unsafe tiers require it and will 503
 with "Sandbox runner unavailable" — resume the pserv and set
 `SANDBOX_RUNNER_URL` before admitting third-party blocks.
 
+Code that comes with a request runs only in this runner. With the runner off
+and `SANDBOX_ALLOW_IN_PROCESS` not set, these refuse, and that is wanted: it is
+not a fault to repair.
+
+- `code` and `sandbox`: every program, at every level.
+- `formula_executor` with `custom_code`, and `formula_executor_v2`, whose code a
+  model writes.
+- `library_container` `evaluate`, for anything but a plain sum of numbers.
+
+What goes on working with nothing set: the named formulas, the catalogue
+formulas of `library_container`, plain sums, and reading code without running it
+(`analyze`, `check_safety`).
+
+To run such code on the API machine instead, set `SANDBOX_ALLOW_IN_PROCESS=1`:
+only where every caller is trusted, since that code can read the server's files.
+The runner has Python's own library only, so code that imports numpy, sympy or
+pint needs this setting, and so do JavaScript and `library_container`.
+
 ## Alerting gap (owner action)
 
 `notifyOnFail` covers failed deploys only. An external uptime check on

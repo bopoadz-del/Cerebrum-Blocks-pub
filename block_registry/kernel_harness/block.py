@@ -29,6 +29,7 @@ if _HERE not in sys.path:
 
 from kharness.company import SCOPE, start_company
 from kharness.harness import Harness, load_config
+from kharness.onecall import NotOneCall, one_call
 from kharness.types import NotAllowedError, PolicyError, ProviderError
 
 OK, UNAVAILABLE, REFUSED = "ok", "unavailable", "refused"
@@ -132,8 +133,12 @@ class Assistant:
 
 
 def run(**kwargs: Any) -> dict[str, Any]:
-    """One call without a product around it: ``folder``, ``company``, ``user`` and ``question``."""
-    given = kwargs.get("input") if isinstance(kwargs.get("input"), dict) else kwargs
+    """One call without a product around it: ``folder``, ``company``, ``user`` and ``question``. What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    try:
+        given = one_call(kwargs.pop("input", None), kwargs, ("folder", "company", "user", "question", "groups"), places={"folder": ""})
+    except NotOneCall as exc:
+        return _refused(exc)
     missing = [k for k in ("folder", "company", "user", "question") if not isinstance(given.get(k), str) or not given[k].strip()]
     if missing:
         return _refused(f"needs {', '.join(missing)}")

@@ -7,10 +7,25 @@ tenant verified vacuously (records_walked=0, verified=True).
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 
+import pytest
+from sqlalchemy import text
+
 from app.blocks.audit import AuditBlock
-from app.blocks.audit_chain import _ledger
+
+
+@pytest.fixture(autouse=True)
+def _own_place(tmp_path, monkeypatch):
+    """The entries were kept in memory; they are saved now, here in a folder of the test's own."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+
+
+def _behind_its_back(b, tenant, number, change, **values):
+    with b.trail().engine.begin() as db:
+        done = db.execute(text(f"{change} WHERE tenant_id = :t AND number = :n"), {"t": tenant, "n": number, **values})
+        assert done.rowcount == 1
 
 
 def _run(coro):
@@ -21,8 +36,9 @@ def _tenant():
     return f"t-{uuid.uuid4().hex[:8]}"
 
 
-def _log(b, tenant, **data):
-    return _run(b.process({**data}, {"action": "log", "tenant_id": tenant}))
+def _log(b, tenant, user_id, **data):
+    """Who it was and for which customer are the program's words, beside the input."""
+    return _run(b.process({**data}, {"action": "log", "tenant_id": tenant, "user_id": user_id}))
 
 
 def _verify(b, tenant):
@@ -44,7 +60,7 @@ def test_changed_log_entry_is_caught():
     _log(b, t, event="transfer", user_id="u1", details={"amount": 100})
     assert _verify(b, t)["verified"] is True
     # Tamper: rewrite a stored log entry's content in place.
-    _ledger(t)["logs"][1]["details"] = {"amount": 1_000_000}
+    _behind_its_back(b, t, 2, "UPDATE audit_trail_entries SET details = :d", d=json.dumps({"amount": 1_000_000}))
     v = _verify(b, t)
     assert v["verified"] is False, v
     assert any("content changed" in viol["error"] for viol in v["violations"]), v
@@ -55,7 +71,7 @@ def test_removed_log_entry_is_caught():
     _log(b, t, event="login", user_id="u1")
     _log(b, t, event="delete", user_id="u1", resource_id="doc-9")
     assert _verify(b, t)["verified"] is True
-    del _ledger(t)["logs"][1]
+    _behind_its_back(b, t, 2, "DELETE FROM audit_trail_entries")
     v = _verify(b, t)
     assert v["verified"] is False, v
     assert any("removed" in viol["error"] for viol in v["violations"]), v
@@ -76,4 +92,4 @@ def test_query_and_stats_still_work():
     q = _run(b.process({"category": "auth"}, {"action": "query", "tenant_id": t}))
     assert q["status"] == "success" and q["count"] == 1, q
     s = _run(b.process({}, {"action": "get_stats", "tenant_id": t}))
-    assert s["log_count"] == 2 and s["evidence_count"] == 2, s
+    assert s["log_count"] == s["entry_count"] == 2 and s["evidence_count"] == 0, s  # evidence_count said 2 when there was no evidence

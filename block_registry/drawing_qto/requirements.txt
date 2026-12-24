@@ -1,0 +1,9 @@
+# Reading DXF and PDF, and which outline lies in which. PyMuPDF is under the AGPL: a product that is sold needs its licence.
+ezdxf>=1.4.4,<2
+PyMuPDF>=1.28,<2
+shapely>=2.1,<3
+# The ruled lines of a scan; shapely needs it as well.
+numpy>=1.26,<3
+# Only for scans, with the tesseract program installed on the machine.
+pytesseract>=0.3.13,<1
+pillow>=11

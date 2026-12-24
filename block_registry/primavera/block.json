@@ -1,0 +1,402 @@
+{
+  "acceptance": [
+    {
+      "check": "no action, or an action without its inputs, is refused with a reason",
+      "id": "nothing_given",
+      "status": "refused"
+    },
+    {
+      "check": "a file without %T tables, without TASK rows, or an XML without activities is refused, never an empty schedule",
+      "id": "not_a_schedule",
+      "status": "refused"
+    },
+    {
+      "check": "a file that holds several projects is refused until one is named, and the refusal lists them",
+      "id": "several_projects",
+      "status": "refused"
+    },
+    {
+      "check": "activities that wait for each other in a loop are refused by their ids",
+      "id": "loop",
+      "status": "refused"
+    },
+    {
+      "check": "costs without a currency are refused",
+      "id": "cost_without_currency",
+      "status": "refused"
+    },
+    {
+      "check": "people by week, or dates from a project start, without a working week from the caller or the file; no week is assumed",
+      "id": "week_declared",
+      "status": "refused"
+    },
+    {
+      "check": "a file under way that holds no data date is refused until data_date is given",
+      "id": "under_way_no_data_date",
+      "status": "refused"
+    },
+    {
+      "check": "a list with progress, constraints or several calendars is refused, never given a critical path of plain days",
+      "id": "list_with_progress",
+      "status": "refused"
+    },
+    {
+      "check": "a status that is not one of the stated words, or a percent that is not a number from 0 to 100, is refused by name",
+      "id": "status_not_known",
+      "status": "refused"
+    },
+    {
+      "check": "start or finish on an activity of a list is refused by critical_path, manpower and write_excel, never left out in silence",
+      "id": "list_with_dates",
+      "status": "refused"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "description": "Primavera schedules from files, for a product that plans or follows a programme of work. It reads a .xer or P6 XML export and works out the critical path the way Primavera does: every activity on its own calendar with its days off and short days, lags on the calendar the file names, date constraints, the must-finish date, and for work under way the actual dates and what remains from the data date, by retained logic or progress override as the file asks. Critical is what the file defines: a float limit or the longest path; the longest path is always given. A level of effort drives nothing. Where the file holds Primavera's own finish, dates and float, the answer says how many agree; when the finish or the critical activities do not, it says that first and names what was not worked out. Its dates and floats were checked against Primavera's own on files where no work had started; for work under way it follows Primavera's published rules. Not worked out, and named when a file has them: scheduling by actual dates, expected finish dates, calendars of resources, a suspension with no resume date. It also gives the activities of the coming weeks from the data date, people on site by the busiest day, and what moved between a baseline and an update. It builds a schedule from rows whose every figure says where it comes from, and writes Excel: a simple sheet with bars, or a cost-loaded workbook with an S-curve and live totals. A plain list of activities can be given with no file: it counts working days of one week, and one that holds progress, constraints or several calendars is refused. A finish, of an activity or of the project, is always the last day worked, in this block and in cpm_engine: five days from a Monday end on the Friday. Total float is what an activity can slip before the project ends later than it does (than its must-finish date, where the file has one) or a date it must keep is missed. It does not connect to a Primavera server and does not write .xer or P6 XML. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "digests": {
+    "Dockerfile": "919431472602d588dafa7cc3ff410fe1704bb16155b1ec03d5cc7a073ed69991",
+    "block.json": "df74a84b20245ebd2be455155b08907188a82647a2fec85cba9e12713bdcb0f6",
+    "block.py": "911f1a57dfda9f883b1074edd46b49d175ff7ec1eeb8589956d471263a19ac96",
+    "kprimavera/__init__.py": "f29cbbf522b7ecd4927ae02faa388135134e950dbad09106563781431138119a",
+    "kprimavera/actions.py": "4830a66c45cfeed264225e6b5d72f46a6866d95f16740e3f434f419c61497303",
+    "kprimavera/clock.py": "e698b6398b5f71755f2d2c4398e7eb270de31529f6d5711cc18879bce05e4bc4",
+    "kprimavera/critical.py": "6308c9e6fb925496eb2db69db57e056013b7a3ec754a2866c7f2d395643e91f8",
+    "kprimavera/engine.py": "d4bae2dac6397c4f80bbe6d64e64a55d73a7b2c0bed60616c03d9efd6cd106d2",
+    "kprimavera/excel.py": "7ed8bd1d691a90812ff1090899b07f52335cd97d96d171741f931d2a7828780e",
+    "kprimavera/models.py": "5e92fee4dd0613f9f3fed71e9cf094b16b305c502d09b6ba75279b7b73e30bd9",
+    "kprimavera/network.py": "b27230d7c4a7e0cf02b08d0b01ae46586478af72580530de5df502cf7b4f860e",
+    "kprimavera/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "kprimavera/p6xml.py": "c8dbcd3b914c97eeb4492b82fce88c13aaca49bc806e7cfcdae91e94672acc46",
+    "kprimavera/parser.py": "50a0bcc5bea1470bdd9ae7a6310cf05e9d4460786c5d19962416425ee27c15a7",
+    "kprimavera/passes.py": "a524534a059f56017b0ef6b02eebedb58a79ecb81d7b229bff77d803416445e6",
+    "kprimavera/programme.py": "2bbaad313e6e28caeacfd44ad78b420ae425984dd0bc4583317409e895cc397b",
+    "kprimavera/reports.py": "36d0a70f456bbeea0761e2e0e8cee42b5446910f609ebddcd294df3a53a55197",
+    "kprimavera/rows.py": "77cc29db6e5f532cb694ba4d0cecc14302309a1083e41f38d5a4fa0b5d19e79e",
+    "kprimavera/week.py": "ebff1e77850decf2df95c8e0647f030d048fb753f1e72c607c2b1d724956340e",
+    "kprimavera/xer.py": "71aa29ca21ed219fb38f442d2e687d13c0a0cfc3f407adcd239c5f04a296505b",
+    "requirements.txt": "45c683ccd3087ea6ae192c89f2cb92d224af7b14ea6d8975078c7a97cf52ae0f"
+  },
+  "id": "primavera",
+  "inputs": [
+    {
+      "description": "What to do",
+      "name": "action",
+      "options": [
+        "read",
+        "critical_path",
+        "look_ahead",
+        "manpower",
+        "compare",
+        "build",
+        "write_excel"
+      ],
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The .xer or P6 XML file. Only beside the input: a request cannot name a file here, and sends its content",
+      "name": "file_path",
+      "required": false,
+      "type": "file"
+    },
+    {
+      "description": "The text or bytes of the file, in place of file_path",
+      "name": "content",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "A list in place of a file: id, name, duration in working days, predecessors (id, type FS/SS/FF/SF, lag), type (a level of effort is left out of the network), and where they are needed resources (trade, count) or manpower, cost, wbs. A field that is not known is refused. On a list status is one of not started, in progress, complete (or Primavera's TK_NotStart, TK_Active, TK_Complete) and any other word is refused; a list on which a status, percent_complete, started, finished, an actual date or a shorter remaining_duration says that work has begun is refused, with what to give in its place. start and finish are read by look_ahead and compare; they are not date constraints, and critical_path, manpower and write_excel refuse them by name, but for the activities of an earlier answer handed back, whose dates are worked out anew",
+      "name": "activities",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The id or name of one project, when the file holds several",
+      "name": "project",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Hours of a working day, used where the file's calendars give none, and for man-hours of crews",
+      "name": "hours_per_day",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The weekdays worked, Monday=0 .. Sunday=6; in place of the file's calendars",
+      "name": "work_weekdays",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Days not worked, each YYYY-MM-DD",
+      "name": "holidays",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The first day, YYYY-MM-DD; in place of the file's data date when no work has started",
+      "name": "project_start",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "critical_path: the float within which an activity is near-critical, in days of its own calendar",
+      "name": "near_critical_band_days",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "look_ahead: how many weeks to look ahead",
+      "name": "weeks",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "description": "look_ahead: how many days, in place of weeks",
+      "name": "days",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "description": "look_ahead: the first day, YYYY-MM-DD; in place of the file's data date",
+      "name": "as_of",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "manpower: week or month",
+      "name": "period",
+      "options": [
+        "week",
+        "month"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "compare: an object with content or activities, or, beside the input only, a file's path",
+      "name": "baseline",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "compare: the same for the later state",
+      "name": "update",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "build: rows with id, name, predecessors, and duration_days or quantity, norm, crew and shift_hours; each figure is a value with its basis",
+      "name": "rows",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "True when a file that stands there already may be written over; without it that file stays. Only beside the input",
+      "name": "overwrite",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "write_excel: the .xlsx file to write, in a folder that exists. Only beside the input: a request cannot name a file here",
+      "name": "output_path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "write_excel: simple or cost_loaded",
+      "name": "kind",
+      "options": [
+        "simple",
+        "cost_loaded"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "write_excel: the currency of the costs; a .xer names its own",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "write_excel: the title on the cost-loaded sheets",
+      "name": "title",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The data date, YYYY-MM-DD, of a file under way that holds none",
+      "name": "data_date",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "layer": 3,
+  "name": "Primavera",
+  "never": [
+    {
+      "kind": "network",
+      "scope": "any"
+    }
+  ],
+  "outputs": [
+    {
+      "description": "ok or refused",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Why it was refused",
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "read, critical_path, look_ahead, build: the activities with their figures",
+      "name": "activities",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The unfinished ids that are critical by the file's own rule (a float limit, or the longest path), by start; for a list, those with no float",
+      "name": "critical_path",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The ids within the band; null when no band was given",
+      "name": "near_critical",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "Working days of the calendar named in working_week",
+      "name": "project_duration",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "manpower, cost_loaded: the most people on site on one day",
+      "name": "people_on_busiest_day",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "manpower: people, man-days and man-hours of each week or month",
+      "name": "periods",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "compare: what moved, in calendar days; with added and removed",
+      "name": "changed",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "build: the rows that could not be built, and why",
+      "name": "refused",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "write_excel: the workbook written",
+      "name": "file",
+      "required": false,
+      "type": "file"
+    },
+    {
+      "description": "What was needed and not given, so was not worked out",
+      "name": "not_given",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "What in the file was left out, not applied or not readable",
+      "name": "notes",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "Stands first when the finish or the critical activities are not Primavera's own in the file: both finishes, and what was not worked out",
+      "name": "disagreement",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "True or false against the dates in the file; null when there is nothing to check against",
+      "name": "agrees_with_primavera",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Primavera's own finish and critical activities in the file, and how many dates and floats are the same",
+      "name": "primavera",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The ids that set the finish: from what ends last back through every driving link",
+      "name": "longest_path",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The last day worked; cpm_engine gives the same",
+      "name": "project_finish",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "package": "kprimavera",
+  "permissions": {
+    "blocks": [],
+    "filesystem": true,
+    "imports": [
+      "openpyxl",
+      "pydantic",
+      "sys"
+    ],
+    "network": false
+  },
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
+    }
+  ],
+  "requires": [],
+  "signature": "sTDXVo6xqLyUQr+oQOXPMbLmDCvZBtjpxZ4P2oYzIRLGvaExGBJYRxC1EuBb+94c/8nFmJLGiXx+5+dQbp0dAg==",
+  "tags": [
+    "construction",
+    "schedule",
+    "primavera",
+    "xer",
+    "cpm",
+    "critical-path",
+    "look-ahead",
+    "manpower",
+    "excel"
+  ],
+  "trust_tier": "platform",
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+# What the block imports. psycopg is used only when the address is a PostgreSQL one.
+SQLAlchemy>=2.0.52,<2.2
+psycopg[binary]>=3.2,<4
+# For MySQL or MariaDB add PyMySQL, and give an address that starts with mysql+pymysql://

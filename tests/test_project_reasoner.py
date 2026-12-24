@@ -1,8 +1,8 @@
 """Tests for the Project Reasoner — Reasoning Engine Plan 5.
 
-HARVESTED FROM The_Fork: tests/test_project_reasoner.py.
+HARVESTED FROM the donor app: tests/test_project_reasoner.py.
 
-Adaptations to this repo's layout are marked inline. Four of The_Fork's tests
+Adaptations to this repo's layout are marked inline. Four of the donor app's tests
 are NOT harvested; each is named with its reason in the block at the end of
 this file. Nothing else was changed.
 """
@@ -10,6 +10,13 @@ this file. Nothing else was changed.
 import pytest
 
 from app.schemas.execution_plan import ExecutionPlan, PlanStep
+
+
+@pytest.fixture(autouse=True)
+def _the_operator_allows_code_here(monkeypatch):
+    """Without this setting, or a runner, code that comes with a request is refused."""
+    monkeypatch.delenv("SANDBOX_RUNNER_URL", raising=False)
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
 
 
 def test_plan_step_defaults():
@@ -46,7 +53,7 @@ def test_empty_step_type_rejected():
 
 
 from app.core.plan_executor import PlanExecutor
-# LAYOUT ADAPTATION (The_Fork -> Cerebrum-Blocks): The_Fork ships
+# LAYOUT ADAPTATION (the donor app -> Cerebrum-Blocks): the donor app ships
 # app/core/session_store.py with InMemorySessionStore; this repo has no session
 # store module, only the ProjectSession schema such a store would hold. Every
 # get_or_create() call below is therefore written as ProjectSession.new()
@@ -95,7 +102,7 @@ async def test_executor_runs_gantt_and_histogram_steps():
     plan = ExecutionPlan(steps=[
         PlanStep(type="compute_cpm"),
         PlanStep(type="gantt"),
-        PlanStep(type="resource_histogram", args={"period_unit": "week"}),
+        PlanStep(type="resource_histogram", args={"period_unit": "week", "work_weekdays": [0, 1, 2, 3, 4]}),
     ])
     result = await PlanExecutor().run(plan, session)
     assert result.status == "success"
@@ -424,7 +431,7 @@ async def test_step_result_carries_output():
 
 
 # ==========================================================================
-# NOT HARVESTED from The_Fork's tests/test_project_reasoner.py, and why.
+# NOT HARVESTED from the donor app's tests/test_project_reasoner.py, and why.
 # Nothing below was weakened, skipped or xfailed -- these four tests cannot
 # run in this repo as written, and the reasons are findings, not chores.
 #
@@ -440,12 +447,12 @@ async def test_step_result_carries_output():
 #       still imports it (inside a bare try/except), so the block's whole
 #       document-grounded fallback -- excerpt retrieval, the RAG answer when
 #       the planner emits no JSON, and the `sources` payload -- is
-#       unreachable dead code here. The_Fork's
+#       unreachable dead code here. The donor app's
 #       tests/test_reasoner_document_excerpts.py was dropped whole for the
 #       same reason.
 #
 #   test_reasoner_is_registered
-#       Asserts "project_reasoner" in BLOCK_REGISTRY. In The_Fork all 49
+#       Asserts "project_reasoner" in BLOCK_REGISTRY. In the donor app all 49
 #       blocks register unconditionally; here domain blocks register only
 #       when a domain kit is active (app/core/domain_kit_loader.py), and
 #       _BLOCK_DEFS is built once at app.blocks import time -- so the result

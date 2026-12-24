@@ -44,6 +44,7 @@ class _FakeResponse:
         self._body = body if body is not None else {}
         self.content = content
         self.text = text or ""
+        self.headers = {}
 
     def json(self):
         return self._body
@@ -165,14 +166,7 @@ async def test_graph_is_called_with_the_minted_access_token_never_the_refresh_to
 
 
 async def test_failed_refresh_reports_the_provider_status_and_body(monkeypatch, transport):
-    """A rejected grant surfaces Microsoft's status code and body, and stops.
-
-    NOTE (finding, not asserted as desirable): the block returns
-    status="success" with mode="unconfigured" here, so a *revoked* credential is
-    reported the same way as a *missing* one. The assertion below pins the
-    observable behaviour of the current code, including that no Graph call is
-    attempted once the grant fails.
-    """
+    """A rejected grant is an error with Microsoft's status code and body, and no Graph call is made."""
     _full_creds(monkeypatch)
     transport.post_response = _FakeResponse(
         401, {}, text='{"error":"invalid_grant","error_description":"AADSTS70008"}'
@@ -180,6 +174,7 @@ async def test_failed_refresh_reports_the_provider_status_and_body(monkeypatch, 
 
     out = await OneDriveBlock().process(None, {"operation": "list"})
 
+    assert out["status"] == "error" and out["error_kind"] == "unavailable"
     assert "Token refresh failed (401)" in out["error"]
     assert "invalid_grant" in out["error"]
     assert out["mode"] == "unconfigured"
@@ -307,11 +302,11 @@ async def test_graph_http_error_is_reported_as_a_list_failure(monkeypatch, trans
 async def test_download_returns_the_exact_bytes_base64_encoded(monkeypatch, transport):
     monkeypatch.setenv("ONEDRIVE_ACCESS_TOKEN", "direct-token-9")
     raw = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\nbinary-body"
-    transport.get_response = _FakeResponse(200, {}, content=raw)
+    transport.get_response = _FakeResponse(200, {"id": "01ITEMID", "size": len(raw)}, content=raw)
 
     out = await OneDriveBlock().process("01ITEMID", {"operation": "download"})
 
-    assert transport.gets[0]["url"] == (
+    assert transport.gets[-1]["url"] == (
         "https://graph.microsoft.com/v1.0/me/drive/items/01ITEMID/content"
     )
     assert out["file_id"] == "01ITEMID"
@@ -387,6 +382,7 @@ async def test_unknown_operation_names_the_supported_ones(monkeypatch):
 async def test_operation_may_arrive_in_the_input_dict(monkeypatch, transport):
     """Chained callers pass operation inside input_data, not params."""
     monkeypatch.setenv("ONEDRIVE_ACCESS_TOKEN", "direct-token-9")
+    transport.get_response = _FakeResponse(200, {"id": "01XYZ"})
 
     out = await OneDriveBlock().process({"operation": "download", "query": "01XYZ"}, {})
 

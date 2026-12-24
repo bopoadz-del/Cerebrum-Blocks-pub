@@ -1,7 +1,7 @@
 """formula_executor must reproduce REAL documents' own numbers.
 
 The fixture ``tests/fixtures/real_doc_formula_vectors.json`` (30 KB) is
-harvested from The_Fork, where it backs
+harvested from the donor app, where it backs
 ``tests/test_formulas_against_real_documents.py``. It holds vectors extracted
 from an operator's actual project documents:
 
@@ -15,7 +15,7 @@ from an operator's actual project documents:
   * an interim payment on the bill's own 15.18M validated-row valuation at the
     retention rate the real contract states (10%).
 
-The_Fork's own test drives ``app.agents.formulas.run_formula`` over these
+The donor app's own test drives ``app.agents.formulas.run_formula`` over these
 vectors. This repo has no ``app.agents`` package and no
 ``unit_cost_total`` / ``critical_path_float`` / ``calculate_interim_payment``
 bindings, so that file could not be harvested as written (reported as a
@@ -36,6 +36,13 @@ import pytest
 
 from app.blocks.formula_executor import FormulaExecutorBlock
 
+
+@pytest.fixture(autouse=True)
+def _the_operator_allows_code_here(monkeypatch):
+    """Without this setting, or a runner, code that comes with a request is refused."""
+    monkeypatch.delenv("SANDBOX_RUNNER_URL", raising=False)
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
+
 FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "real_doc_formula_vectors.json"
 
 
@@ -47,6 +54,11 @@ def vectors():
 @pytest.fixture
 def block():
     return FormulaExecutorBlock()
+
+
+async def _run_rows(block, code, rows, description):
+    """One run over every row: each run starts a process of its own."""
+    return await _run(block, f"result = [{code} for row in rows]", {"rows": rows}, description)
 
 
 async def _run(block, code, values, description):
@@ -73,14 +85,12 @@ async def test_every_real_bill_line_extension_reproduces_the_bill(block, vectors
     """247 real rows: the block's sandbox must land qty x rate on the amount
     the bill records (2% tolerance -- the same arithmetic gate the bills
     themselves passed; most rows are exact)."""
-    code = "result = quantity * unit_rate"
+    lines = vectors["line_extensions"]
+    totals = await _run_rows(block, "row['quantity'] * row['unit_rate']",
+                             [{"quantity": v["qty"], "unit_rate": v["rate"]} for v in lines], "BOQ line-item extension")
+    assert len(totals) == len(lines)
     failures = []
-    for i, v in enumerate(vectors["line_extensions"]):
-        total = await _run(
-            block, code,
-            {"quantity": v["qty"], "unit_rate": v["rate"]},
-            "BOQ line-item extension",
-        )
+    for i, (v, total) in enumerate(zip(lines, totals)):
         if abs(total - v["amount"]) > 0.02 * v["amount"]:
             failures.append(f"row {i} ({v['source']}): "
                             f"{v['qty']} x {v['rate']} = {total} != {v['amount']}")
@@ -102,15 +112,11 @@ async def test_cpm_float_reproduces_the_real_p6_scheduler(block, vectors):
     """19 real baseline activities: total float computed from P6's own dates
     must match P6's stored total float within a day, and criticality must
     agree. TF = LS - ES; negative float is critical, not merely late."""
-    code = "result = late_start - early_start"
+    rows = vectors["xer_floats"]
+    floats = await _run_rows(block, "row['ls'] - row['es']", rows, "total float from scheduler dates")
+    assert len(floats) == len(rows)
     failures = []
-    for v in vectors["xer_floats"]:
-        tf = await _run(
-            block, code,
-            {"early_start": v["es"], "early_finish": v["ef"],
-             "late_start": v["ls"], "late_finish": v["lf"]},
-            "total float from scheduler dates",
-        )
+    for v, tf in zip(rows, floats):
         if abs(tf - v["p6_total_float_days"]) > 1.0:
             failures.append(f"TF {tf} vs P6 {v['p6_total_float_days']}")
             continue
@@ -126,18 +132,12 @@ async def test_cpm_float_reproduces_the_real_p6_scheduler(block, vectors):
 async def test_lf_minus_ef_agrees_with_ls_minus_es_on_the_real_baseline(block, vectors):
     """The scheduler's own consistency check: on these 19 rows LF - EF must
     give the same total float as LS - ES."""
+    rows = vectors["xer_floats"]
+    starts = await _run_rows(block, "row['ls'] - row['es']", rows, "total float from start dates")
+    finishes = await _run_rows(block, "row['lf'] - row['ef']", rows, "total float from finish dates")
+    assert len(starts) == len(finishes) == len(rows)
     failures = []
-    for v in vectors["xer_floats"]:
-        by_start = await _run(
-            block, "result = late_start - early_start",
-            {"early_start": v["es"], "late_start": v["ls"]},
-            "total float from start dates",
-        )
-        by_finish = await _run(
-            block, "result = late_finish - early_finish",
-            {"early_finish": v["ef"], "late_finish": v["lf"]},
-            "total float from finish dates",
-        )
+    for by_start, by_finish in zip(starts, finishes):
         if abs(by_start - by_finish) > 1e-6:
             failures.append(f"LS-ES {by_start} != LF-EF {by_finish}")
     assert not failures, "\n".join(failures)

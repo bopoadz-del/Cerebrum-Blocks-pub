@@ -1,40 +1,58 @@
-#!/usr/bin/env python3
+"""Numbered changes to a product's SQLite file, applied once each, with a checked copy made first.
+
+The whole code is in ``kmigration/`` beside this file. A step is a file in one folder: ``0001_make_orders.sql`` with
+statements, or ``0002_fill_totals.py`` with ``up(connection)``. What was applied is recorded in the database itself.
+
+    steps = Migrations("data/app.db", "steps")        # copies go to data/backups
+    steps.status()                                     # {"applied": [...], "waiting": [...], "current": 1, "problems": []}
+    steps.migrate(try_only=True)                       # runs what waits and takes it all back
+    steps.migrate()                                    # when the product starts: all that waits, or nothing
+    steps.go_back(steps.copies()[-1])                  # puts a copy back, with the product stopped
+
+When a step fails, ``StepFailed`` says which and why, and that the database is as it was; only when its ``as_it_was`` is
+False could that not be done, and it says what to do. Let the product not start. ``Refused`` says what is wrong before
+anything is touched, such as a step that was changed after it was applied. A step can take back only what it did in the
+database, not a file it wrote or a message it sent.
 """
-Auto-generated adapter for Cerebrum block: migration
-Wraps app.blocks.migration into a synchronous run() function.
-"""
 
-import asyncio
-from app.blocks import get_block
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any
+
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from kmigration import (
+    ACTIONS,
+    WHERE,
+    MigrationError,
+    Migrations,
+    NotSetUp,
+    Refused,
+    StepFailed,
+    act,
+    gather,
+)
+
+__all__ = ["ACTIONS", "MigrationError", "Migrations", "NotSetUp", "Refused", "StepFailed", "act", "run"]
 
 
-def _run_async(coro):
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One action: ``run(action="migrate", database="data/app.db", steps="steps")``, or on what the environment names. What a request sent goes in
+    ``input``; what stands beside it is the product's word, and where the two differ the call is refused. Which database and
+    which folder of steps, copies and table can only stand beside it: the steps are code, and it runs here."""
     try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
+        action, given = gather(kwargs.pop("input", None), kwargs)
+    except Refused as error:
+        return {"status": error.status, "error": str(error)}
+    where = {k: given.pop(k) for k in WHERE if k in given}
 
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
+    def opens() -> Migrations:
+        if not where:
+            return Migrations.from_env()
+        return Migrations(**{"database": None, "steps": None, **where})
 
-
-def run(**kwargs):
-    """
-    Execute the migration block.
-    Accepts keyword args matching the block's inputs/params.
-    Returns the standardized block result payload.
-    """
-    block_cls = get_block("migration")
-    instance = block_cls()
-
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
-        message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "migration block failed")
-
-    return envelope.get("result", envelope)
+    return act(opens, action, given)

@@ -10,13 +10,17 @@ WHAT IT DOES
 ``receive``  Turn a provider's inbound payload into a structured turn
     ``{message_id, sender, timestamp, body, attachments[]}``. An attachment is
     emitted as a *document-ingest reference only* — this block never parses an
-    attachment's bytes; a downstream document block does that.
+    attachment's bytes; a downstream document block does that. When the number
+    of attachments the provider states and the addresses it gives differ, the
+    answer is ``partial`` and says so. ``timestamp`` is the provider's, or None;
+    ``received_at`` beside the turn is when it came here.
 
 ``send``     Egress-classed outbound. Before anything leaves, the destination
     is checked against an allowlist and a consent hook is consulted. A denied
     send writes an audit record and returns ``DENIED`` — it never sends. An
     allowed send is handed to the provider transport; the provider's own
-    message id is returned. This block never invents a message id and never
+    message id is returned, and only when nothing in the provider's answer (an
+    error, a status that is not known to mean "taken") speaks against it. This block never invents a message id and never
     reports a placeholder success.
 
 ``health``   Report which provider is configured and whether a transport is
@@ -28,6 +32,12 @@ The public turn/send shapes carry no provider-specific field. A provider is a
 small adapter (parse inbound, shape outbound) selected by one setting,
 ``provider`` (default ``whatsapp`` — the first adapter). Adding a provider is a
 new adapter, not a change to this block's contract.
+
+WHO SAYS WHAT
+-------------
+The input may be what a request sent; what stands beside it is the product's.
+A field said in both must be the same in both, or the call is refused. The
+provider and the allowlist are the product's settings alone.
 
 FAIL CLOSED
 -----------
@@ -42,6 +52,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+import unicodedata
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -218,6 +229,60 @@ def _fingerprint(destination: str) -> str:
 ConsentHook = Callable[[str, Dict[str, Any]], Optional[bool]]
 
 
+#: What each action takes beside the product's settings. Anything else is refused by its name. A provider's own delivery may
+#: be the whole input of ``receive``, and then its fields are the provider's.
+_TAKES = {"send": ("to", "body", "context_message_id"), "receive": ("payload",), "health": ()}
+
+
+def _strange(action: str, fields: Dict[str, Any], settings: Any) -> Optional[str]:
+    """Why a field this action does not have is refused, or None."""
+    if action == "receive" and "payload" not in fields:
+        return None
+    strange = sorted(str(k)[:60] for k in fields if k not in (*_TAKES[action], *settings, "action"))
+    return "%s does not take %s; it takes %s" % (action, ", ".join(strange), ", ".join(_TAKES[action]) or "nothing") if strange else None
+
+
+def _one_call(inside: Any, beside: Dict[str, Any], settings: Dict[str, Any]) -> Tuple[Dict[str, Any], Optional[str]]:
+    """The call's fields from both places, and why it is refused.
+
+    ``beside`` is what the product says, ``inside`` (the input) may be what a request sent. A field in both must say
+    the same in both. ``settings`` are the product's alone: a call may repeat one, never change it.
+    """
+    if inside is None:
+        inside = {}
+    if not isinstance(inside, dict):
+        return dict(beside), "the input must be an object, not %s" % type(inside).__name__
+    said = {k: v for k, v in beside.items() if not (k == "action" and v is None)}
+    for name in sorted(set(inside) & set(said), key=str):
+        if type(inside[name]) is not type(said[name]) or inside[name] != said[name]:
+            return {**inside, **said}, "%r is said in the input and differently beside it; what the product says is not the input's to change" % name
+    fields = {**inside, **said}
+    for name, set_to in settings.items():
+        if name in fields and fields[name] != set_to:
+            return fields, "%r is a setting of the product; a call cannot change it" % name
+    return fields, None
+
+
+def _allowlist(value: Any, name: str) -> Tuple[List[str], Optional[str]]:
+    """The entries, or what is wrong with them. A text is not taken apart into its letters, and ``*`` by itself, which
+    a list split in the wrong place holds, is refused: ``re:.*`` is how a product says "everything"."""
+    if value is None:
+        return [], None
+    if not isinstance(value, (list, tuple)):
+        return [], "%s must be a list of texts, not %s" % (name, type(value).__name__)
+    for entry in value:
+        if not isinstance(entry, str) or not entry.strip():
+            return [], "%s holds %r; every entry is a text" % (name, entry)
+        if entry.strip() == "*":
+            return [], "%s holds '*' alone, which would allow everything; write 're:.*' if that is meant" % name
+        if entry.startswith("re:"):
+            try:
+                re.compile(entry[3:])
+            except re.error as exc:
+                return [], "%s holds %r, which is not a pattern: %s" % (name, entry, exc)
+    return list(value), None
+
+
 def _allowlist_match(destination: str, allowlist: List[str]) -> bool:
     """A destination is allowed only if it matches an allowlist entry.
 
@@ -226,11 +291,8 @@ def _allowlist_match(destination: str, allowlist: List[str]) -> bool:
     """
     for entry in allowlist:
         if entry.startswith("re:"):
-            try:
-                if re.fullmatch(entry[3:], destination):
-                    return True
-            except re.error:
-                continue
+            if re.fullmatch(entry[3:], destination):
+                return True
         elif entry.endswith("*"):
             if destination.startswith(entry[:-1]):
                 return True
@@ -250,9 +312,18 @@ class InboundTurn:
 
     message_id: str
     sender: str
-    timestamp: str
+    #: The provider's own time of the message; None when it gave none.
+    timestamp: Optional[str]
     body: str
     attachments: List[Dict[str, Any]] = field(default_factory=list)
+    #: The place that was sent: latitude and longitude as the provider wrote them, with its name and address when given.
+    place: Dict[str, str] = field(default_factory=dict)
+    #: The button or the row of a list that was chosen: its label, and the product's own id of it.
+    choice: Dict[str, str] = field(default_factory=dict)
+    #: The provider's other fields, by name: what they hold is not in this turn.
+    not_read: List[str] = field(default_factory=list)
+    #: What is said of the attachments and does not agree with those that are here.
+    incomplete: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -261,6 +332,9 @@ class InboundTurn:
             "timestamp": self.timestamp,
             "body": self.body,
             "attachments": list(self.attachments),
+            **({"place": dict(self.place)} if self.place else {}),
+            **({"choice": dict(self.choice)} if self.choice else {}),
+            **({"not_read": list(self.not_read)} if self.not_read else {}),
         }
 
 
@@ -284,6 +358,82 @@ class ProviderAdapter(ABC):
         """Shape a neutral send into the provider's outbound request."""
 
 
+def _text(payload: Dict[str, Any], *names: str) -> str:
+    """The first of these fields that holds something. ValueError when it is no text: a list or a record turned into
+    text would pass for a sender or a message."""
+    for name in names:
+        value = payload.get(name)
+        if value is None or value == "":
+            continue
+        if not isinstance(value, str):
+            raise ValueError("%s must be text, not %s" % (name, type(value).__name__))
+        return value
+    return ""
+
+
+#: Letters and symbols that show nothing: the Hangul fillers and the empty braille cell.
+_EMPTY_SIGNS = frozenset("\u115f\u1160\u3164\uffa0\u2800")
+
+
+def _shows_something(text: str) -> bool:
+    """False for spaces, zero-width characters, marks without a letter and the like: the other side sees nothing."""
+    return any(unicodedata.category(c)[0] in "LNPS" and c not in _EMPTY_SIGNS or unicodedata.category(c) == "Co" for c in text)
+
+
+#: What a provider says of a message it has taken. Any other word is not known to mean that it was sent.
+_TAKEN = frozenset({"accepted", "queued", "scheduled", "sending", "sent", "delivered", "read", "ok", "success", "succeeded", "created"})
+
+
+def _why_not_taken(response: Dict[str, Any]) -> Optional[str]:
+    """What in the provider's answer speaks against the sending, or None. An id alone is given to a failed message too."""
+    against = ["%s %r" % (k, response[k]) for k in ("error", "errors", "error_code", "error_message", "errorCode", "errorMessage") if response.get(k)]
+    against += ["%s %r" % (k, response[k]) for k in ("ok", "success", "sent", "delivered", "accepted") if k in response and response[k] is not True]
+    for name in ("status", "message_status", "status_code"):
+        said = response.get(name)
+        if said is None:
+            continue
+        if isinstance(said, str) and said.strip().isdigit():
+            said = int(said)
+        fine = (200 <= said < 300) if isinstance(said, int) and not isinstance(said, bool) else (
+            said is True or isinstance(said, str) and said.strip().lower() in _TAKEN)
+        if not fine:
+            against.append("%s %r" % (name, response[name]))
+    return ", ".join(against)[:300] or None
+
+
+def _provider_id(response: Any) -> str:
+    """The id the provider gave: a text or a number, never something else written as a text."""
+    for name in ("message_id", "sid"):
+        value = response.get(name) if isinstance(response, dict) else None
+        if isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip():
+            return str(value).strip()
+    return ""
+
+
+def _media_count(value: Any) -> Optional[int]:
+    if value is None or value == "":
+        return None
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{1,6}", value.strip()):
+        return int(value)
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    raise ValueError("NumMedia must be a whole number of attachments")
+
+
+def _of(payload: Dict[str, Any], names: Dict[str, Tuple[str, ...]]) -> Dict[str, str]:
+    """The fields that hold something, by this block's own names. A number is written as text: a place may come as one."""
+    out = {}
+    for ours, theirs in names.items():
+        value = next((payload[n] for n in theirs if payload.get(n) not in (None, "")), None)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            value = str(value)
+        if value is not None and not isinstance(value, str):
+            raise ValueError("%s must be text, not %s" % (theirs[0], type(value).__name__))
+        if value:
+            out[ours] = value
+    return out
+
+
 class WhatsAppAdapter(ProviderAdapter):
     """First adapter. Parses a WhatsApp-style (Twilio-shaped) inbound webhook
     and shapes an outbound request. Reads only documented form fields; it does
@@ -291,38 +441,54 @@ class WhatsAppAdapter(ProviderAdapter):
     reference for a downstream document block."""
 
     name = "whatsapp"
+    _PLACE = {"latitude": ("Latitude",), "longitude": ("Longitude",), "name": ("Label",), "address": ("Address",)}
+    _CHOICE = {"text": ("ButtonText", "ListTitle"), "id": ("ButtonPayload", "ListId")}
+    _READ = {"MessageSid", "SmsMessageSid", "From", "Body", "timestamp", "NumMedia", *(n for names in (_PLACE, _CHOICE) for each in names.values() for n in each)}
+    #: Of the account and the delivery, and nothing the person sent.
+    _OF_THE_DELIVERY = {"AccountSid", "ApiVersion", "SmsSid", "SmsStatus", "MessageStatus", "NumSegments", "To", "WaId", "MessagingServiceSid", "ProfileName", "ChannelMetadata", "MessageType"}
 
     def parse_inbound(self, payload: Dict[str, Any]) -> InboundTurn:
-        message_id = str(
-            payload.get("MessageSid") or payload.get("SmsMessageSid") or ""
-        ).strip()
+        message_id = _text(payload, "MessageSid", "SmsMessageSid").strip()
         if not message_id:
             raise ValueError("inbound payload carries no provider message id")
-        sender = str(payload.get("From") or "").strip()
+        sender = _text(payload, "From").strip()
         if not sender:
             raise ValueError("inbound payload carries no sender")
-        body = str(payload.get("Body") or "")
-        timestamp = str(payload.get("timestamp") or _utc_now_iso())
+        body = _text(payload, "Body")
+        timestamp = _text(payload, "timestamp").strip() or None
+        incomplete = None
 
         attachments: List[Dict[str, Any]] = []
-        try:
-            num_media = int(payload.get("NumMedia") or 0)
-        except (TypeError, ValueError):
-            num_media = 0
-        for i in range(num_media):
-            url = str(payload.get("MediaUrl%d" % i) or "").strip()
+        stated = _media_count(payload.get("NumMedia"))
+        # The fields that are there, whatever number is stated.
+        given = sorted({int(m[1]) for m in (re.fullmatch(r"MediaUrl([0-9]{1,6})", str(k)) for k in payload) if m})
+        for i in given:
+            url = _text(payload, "MediaUrl%d" % i).strip()
             if not url:
                 continue
             attachments.append(
                 {
                     "kind": "document_ingest_ref",
                     "ref": url,
-                    "content_type": str(payload.get("MediaContentType%d" % i) or ""),
+                    "content_type": _text(payload, "MediaContentType%d" % i),
                     # Reference only: this block does not fetch or parse it.
                     "parse": "deferred_to_document_block",
                 }
             )
+        if stated is not None and stated != len(attachments):
+            incomplete = "the provider states %d attachments and gives the address of %d" % (stated, len(attachments))
+        elif stated is None and attachments:
+            incomplete = "the provider does not say how many attachments there are; it gives the address of %d" % len(attachments)
+        place, choice = _of(payload, self._PLACE), _of(payload, self._CHOICE)
+        not_read = sorted(str(k)[:60] for k, v in payload.items() if v not in (None, "", [], {}) and k not in self._READ | self._OF_THE_DELIVERY
+                          and not re.fullmatch(r"Media(Url|ContentType)[0-9]{1,6}", str(k)))
+        if incomplete is None and not (body.strip() or attachments or place or choice):
+            incomplete = "the message holds nothing that this block reads" + (": see not_read" if not_read else "")
         return InboundTurn(
+            incomplete=incomplete,
+            place=place,
+            choice=choice,
+            not_read=not_read,
             message_id=message_id,
             sender=sender,
             timestamp=timestamp,
@@ -373,6 +539,7 @@ class ConnectorMessagingBlock(UniversalBlock):
     layer = 3
     tags = ["connector", "messaging", "egress"]
     requires: List[str] = []
+    server_words = ()  # a word it does not know is refused, the server's too
 
     default_config: Dict[str, Any] = {
         # One provider setting selects the adapter.
@@ -413,9 +580,9 @@ class ConnectorMessagingBlock(UniversalBlock):
     # -- dispatch -----------------------------------------------------------
 
     async def process(self, input_data: Any, params: Dict[str, Any] = None) -> Dict:
-        params = params or {}
-        payload = input_data if isinstance(input_data, dict) else {}
-        action = str(params.get("action") or payload.get("action") or "").strip()
+        payload, refusal = _one_call(input_data, params or {}, {k: self.config.get(k) for k in self.default_config})
+        said = (params or {}).get("action") or payload.get("action")
+        action = said.strip() if isinstance(said, str) else ""
 
         if action not in _ACTIONS_EGRESS:
             return BlockResult.failed(
@@ -424,15 +591,21 @@ class ConnectorMessagingBlock(UniversalBlock):
                 data=spans_payload([]),
             ).to_dict()
 
+        refusal = refusal or _strange(action, payload, self.default_config)
+        if refusal is not None:
+            if _ACTIONS_EGRESS[action]:
+                to = (params or {}).get("to", payload.get("to"))
+                return self._deny(action, to if isinstance(to, str) else "", refusal, _utc_now_iso(), time.time(), consent_decision="not_reached")
+            return BlockResult.refused(refusal, data=spans_payload([])).to_dict()
         if action == "receive":
-            return self._receive(payload, params)
+            return self._receive(payload)
         if action == "send":
-            return self._send(payload, params)
-        return self._health(params)
+            return self._send(payload)
+        return self._health()
 
     # -- receive ------------------------------------------------------------
 
-    def _receive(self, payload: Dict[str, Any], params: Dict[str, Any]) -> Dict:
+    def _receive(self, payload: Dict[str, Any]) -> Dict:
         started = time.time()
         started_at = _utc_now_iso()
         adapter, err = self._adapter()
@@ -460,22 +633,23 @@ class ConnectorMessagingBlock(UniversalBlock):
         spans = [Span("message", "message_id:" + turn.message_id)]
         for att in turn.attachments:
             spans.append(Span("attachment", "ref:" + str(att.get("ref", "")), "document_ingest_ref"))
-        data = {"turn": turn.to_dict(), **spans_payload(spans)}
+        # The time it came here is this block's own word and is kept apart from the provider's.
+        data = {"turn": turn.to_dict(), "received_at": started_at, **spans_payload(spans)}
         self._emit_trace(
             "receive",
             {"action": "receive", "provider": adapter.name},
-            "ok",
+            "partial" if turn.incomplete else "ok",
             started_at,
             started,
         )
-        return BlockResult.ok(
-            data=data,
-            provenance=[{"provider": adapter.name, "source": "inbound_webhook"}],
-        ).to_dict()
+        provenance = [{"provider": adapter.name, "source": "inbound_webhook"}]
+        if turn.incomplete:
+            return BlockResult.partial(turn.incomplete, data=data, provenance=provenance).to_dict()
+        return BlockResult.ok(data=data, provenance=provenance).to_dict()
 
     # -- send (egress) ------------------------------------------------------
 
-    def _send(self, payload: Dict[str, Any], params: Dict[str, Any]) -> Dict:
+    def _send(self, payload: Dict[str, Any]) -> Dict:
         started = time.time()
         started_at = _utc_now_iso()
 
@@ -487,7 +661,8 @@ class ConnectorMessagingBlock(UniversalBlock):
             )
             return BlockResult.failed(err, data=spans_payload([])).to_dict()
 
-        destination = str(payload.get("to") or params.get("to") or "").strip()
+        destination = payload.get("to")
+        destination = destination.strip() if isinstance(destination, str) else ""
         body = payload.get("body")
         if not destination:
             self._emit_trace(
@@ -495,24 +670,24 @@ class ConnectorMessagingBlock(UniversalBlock):
                 consent_decision="not_reached", egress=True,
             )
             return BlockResult.failed(
-                "send needs a destination ('to'); none was given",
+                "send needs a destination ('to'), written as text",
                 data=spans_payload([]),
             ).to_dict()
-        if not isinstance(body, str) or body == "":
+        if not isinstance(body, str) or not _shows_something(body):
             self._emit_trace(
                 "send", {"action": "send", "to": destination}, "config_error",
                 started_at, started, consent_decision="not_reached", egress=True,
             )
             return BlockResult.failed(
-                "send needs a non-empty 'body'",
+                "send needs a 'body' with text in it, not only spaces or characters that do not show",
                 data=spans_payload([]),
             ).to_dict()
 
         # Gate 1: destination allowlist. Empty allowlist denies everything.
-        allowlist = self.config.get("destination_allowlist") or []
-        if not _allowlist_match(destination, allowlist):
+        allowlist, wrong = _allowlist(self.config.get("destination_allowlist"), "destination_allowlist")
+        if wrong is not None or not _allowlist_match(destination, allowlist):
             return self._deny(
-                "send", destination, "destination not in allowlist",
+                "send", destination, wrong or "destination not in allowlist",
                 started_at, started, consent_decision="not_reached",
             )
 
@@ -542,7 +717,7 @@ class ConnectorMessagingBlock(UniversalBlock):
                 data=spans_payload([]),
             ).to_dict()
 
-        request = adapter.shape_outbound(destination, body, params)
+        request = adapter.shape_outbound(destination, body, payload)
         try:
             response = self._transport(adapter.name, request)
         except Exception as exc:  # transport failure is a real failure, not a send
@@ -555,11 +730,17 @@ class ConnectorMessagingBlock(UniversalBlock):
                 data=spans_payload([]),
             ).to_dict()
 
-        provider_message_id = ""
-        if isinstance(response, dict):
-            provider_message_id = str(
-                response.get("message_id") or response.get("sid") or ""
-            ).strip()
+        provider_message_id = _provider_id(response)
+        against = _why_not_taken(response) if isinstance(response, dict) else None
+        if against:
+            self._emit_trace(
+                "send", {"action": "send", "to": destination}, "failed",
+                started_at, started, consent_decision="granted", egress=True,
+            )
+            return BlockResult.failed(
+                "the provider did not confirm the sending (%s); look there before sending it again" % against,
+                data={**({"message_id": provider_message_id} if provider_message_id else {}), **spans_payload([])},
+            ).to_dict()
         if not provider_message_id:
             # The transport returned nothing identifying — we do NOT invent one.
             self._emit_trace(
@@ -583,17 +764,19 @@ class ConnectorMessagingBlock(UniversalBlock):
 
     # -- health -------------------------------------------------------------
 
-    def _health(self, params: Dict[str, Any]) -> Dict:
+    def _health(self) -> Dict:
         started = time.time()
         started_at = _utc_now_iso()
         adapter, err = self._adapter()
         provider = self.config.get("provider")
+        allowlist, wrong = _allowlist(self.config.get("destination_allowlist"), "destination_allowlist")
+        err = err or wrong
         data = {
             "provider": provider,
-            "provider_supported": err is None,
+            "provider_supported": adapter is not None,
             "transport_wired": self._transport is not None,
             "consent_hook_wired": self._consent_hook is not None,
-            "allowlist_size": len(self.config.get("destination_allowlist") or []),
+            "allowlist_size": len(allowlist),
             **spans_payload([]),
         }
         self._emit_trace("health", {"action": "health"}, "ok", started_at, started)

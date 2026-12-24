@@ -1,14 +1,11 @@
 """spec_analyzer: the ADVERTISED entry point, against a real PDF.
 
-tests/blocks/test_spec_analyzer_wave1.py constructs ``SpecAnalyzerBlock()``
-and then calls the private helper ``_extract_grades`` on a string.
-``process()`` -- the method the registry advertises and the only one a caller
-ever reaches -- was never invoked, so nothing tested that the block opens a
-file, honours ``max_pages``, resolves what it extracted against the grade and
-standards tables, or refuses a request it cannot serve.
+``process()`` is the method the registry advertises and the only one a caller
+ever reaches: it opens a file, honours ``max_pages``, resolves what it read
+against the grade and standards tables, and refuses a request it cannot serve.
 
 The fixture is a real artifact: a PDF written to disk with PyMuPDF and reopened
-from disk by the block's own ``_extract_text``. Assertions are on the grades,
+from disk by the block's own reader. Assertions are on the grades,
 standards and clauses that had to come out of that file's text layer.
 """
 from __future__ import annotations
@@ -49,62 +46,61 @@ def _write_spec_pdf(path, pages):
 
 
 def _grades(result):
-    return {(g["type"], g["value"]) for g in result["grade_requirements"]}
+    return {(g["kind"], g["value"]) for g in result["facts"]}
 
 
 async def test_process_reads_a_real_spec_pdf_from_disk(tmp_path):
     """One PDF in, the citations that are actually printed on it out."""
     pdf = _write_spec_pdf(tmp_path / "spec.pdf", [SPEC_LINES])
 
-    result = await SpecAnalyzerBlock().process({"file_path": str(pdf)})
+    result = await SpecAnalyzerBlock().process({"file_path": pdf})
 
     assert result["status"] == "success"
     assert result["page_count"] == 1
 
     grades = _grades(result)
-    assert ("astm_standard", "A615-22") in grades
-    assert ("aci_standard", "318") in grades
-    assert ("bs_en_standard", "1992-1") in grades
-    assert ("grade", "C30") in grades
+    assert ("standard", "ASTM A615-22") in grades
+    assert ("standard", "ACI 318") in grades
+    assert ("standard", "BS EN 1992-1-1") in grades
+    assert ("grade", "C30/37") in grades
 
     # The section heading the file opens with.
     assert result["sections_found"] >= 1
     assert any("CONCRETE FORMWORK AND ACCESSORIES" in s for s in result["sections"])
 
-    # The obligation clauses, with the sentence each was found in.
-    flags = {f["flag_type"] for f in result["compliance_flags"]}
-    assert "conformance" in flags
-    assert "test_certificate" in flags
-    conformance = next(
-        f for f in result["compliance_flags"] if f["flag_type"] == "conformance"
-    )
-    assert "ACI 318" in conformance["context"]
+    # Each code with the sentence it stands in, whole, and the words that bear on its meaning.
+    aci = next(g for g in result["facts"] if g["value"] == "ACI 318")
+    assert aci["sentence"] == "All structural concrete shall conform to ACI 318." and aci["page"] == 1
+    assert aci["words_that_decide"] == ["shall"] and aci["meaning"] == "for the reader of the sentence"
+    assert {"concrete", "test certificate"} <= {n["name"] for n in result["named"]}
+    # The first version's fields said what is asked for. They say nothing now, and are never an empty list.
+    assert result["grade_requirements"] is result["material_specs"] is result["compliance_flags"] is None
 
 
 async def test_process_resolves_what_it_extracted_against_the_reference_tables(tmp_path):
-    """An extracted code is not left as a bare string: C30 resolves to its
+    """An extracted code is not left as a bare string: C30/37 resolves to its
     characteristic strength, ASTM A615 to what the standard covers."""
     pdf = _write_spec_pdf(tmp_path / "spec.pdf", [SPEC_LINES])
 
-    result = await SpecAnalyzerBlock().process({"file_path": str(pdf)})
+    result = await SpecAnalyzerBlock().process({"file_path": pdf})
 
     c30 = next(
-        g for g in result["grade_requirements"]
-        if g["type"] == "grade" and g["value"] == "C30"
+        g for g in result["facts"]
+        if g["kind"] == "grade" and g["value"] == "C30/37"
     )
     assert c30["resolved"]["fck_mpa"] == 30
     assert c30["resolved"]["kind"] == "concrete"
     assert c30["resolved"]["system"] == "EN"
 
-    by_value = {s["value"]: s for s in result["standards_referenced"]}
-    assert by_value["A615-22"]["resolved"]["reference"] == "ASTM A615"
-    assert by_value["A615-22"]["resolved"]["category"] == "rebar"
+    by_value = {s["reference"]: s for s in result["standards_referenced"]}
+    assert by_value["ASTM A615-22"]["resolved"]["reference"] == "ASTM A615"
+    assert by_value["ASTM A615-22"]["resolved"]["category"] == "rebar"
     assert (
-        by_value["318"]["resolved"]["covers"]
+        by_value["ACI 318"]["resolved"]["covers"]
         == "Building code requirements for structural concrete"
     )
-    # Deduplicated on (type, value).
-    keys = [(s["type"], s["value"]) for s in result["standards_referenced"]]
+    # Each once, however often it is named.
+    keys = [s["reference"] for s in result["standards_referenced"]]
     assert len(keys) == len(set(keys))
 
 
@@ -114,14 +110,14 @@ async def test_process_honours_max_pages_instead_of_reading_the_whole_file(tmp_p
     pdf = _write_spec_pdf(tmp_path / "two_page.pdf", [SPEC_LINES, PAGE_TWO_LINES])
     block = SpecAnalyzerBlock()
 
-    capped = await block.process({"file_path": str(pdf)}, {"max_pages": 1})
-    full = await block.process({"file_path": str(pdf)})
+    capped = await block.process({"file_path": pdf}, {"max_pages": 1})
+    full = await block.process({"file_path": pdf})
 
     assert capped["page_count"] == 1
-    assert ("astm_standard", "A992") not in _grades(capped)
+    assert ("standard", "ASTM A992") not in _grades(capped)
 
     assert full["page_count"] == 2
-    assert ("astm_standard", "A992") in _grades(full)
+    assert ("standard", "ASTM A992") in _grades(full)
 
 
 async def test_process_accepts_raw_spec_text_without_a_file(tmp_path):
@@ -132,8 +128,8 @@ async def test_process_accepts_raw_spec_text_without_a_file(tmp_path):
     assert result["status"] == "success"
     assert result["page_count"] == 0
     b500b = next(
-        g for g in result["grade_requirements"]
-        if g["type"] == "grade" and g["value"] == "B500B"
+        g for g in result["facts"]
+        if g["kind"] == "grade" and g["value"] == "B500B"
     )
     assert b500b["resolved"]["fy_mpa"] == 500
     assert b500b["resolved"]["kind"] == "rebar"
@@ -141,19 +137,19 @@ async def test_process_accepts_raw_spec_text_without_a_file(tmp_path):
 
 async def test_process_refuses_a_request_with_neither_file_nor_text():
     """No input is an error, not an empty spec analysis. An empty
-    grade_requirements list reported as success reads to a caller as 'this
+    list of facts reported as success reads to a caller as 'this
     specification names no grades'."""
     result = await SpecAnalyzerBlock().process({})
 
     assert result["status"] == "error"
-    assert result["error"] == "Provide file_path (PDF) or raw spec text as input"
-    assert "grade_requirements" not in result
+    assert result["error"] == "Provide the text of a specification, or a PDF as file_path from the program"
+    assert "facts" not in result
 
 
 async def test_process_refuses_a_file_path_that_does_not_exist(tmp_path):
     missing = tmp_path / "not_here.pdf"
 
-    result = await SpecAnalyzerBlock().process({"file_path": str(missing)})
+    result = await SpecAnalyzerBlock().process({"file_path": missing})
 
     assert result["status"] == "error"
     assert result["error"] == f"File not found: {missing}"
@@ -164,7 +160,7 @@ async def test_process_reports_a_pdf_it_cannot_parse_rather_than_an_empty_spec(t
     fake = tmp_path / "corrupt.pdf"
     fake.write_bytes(b"this is not a PDF at all")
 
-    result = await SpecAnalyzerBlock().process({"file_path": str(fake)})
+    result = await SpecAnalyzerBlock().process({"file_path": fake})
 
     assert result["status"] == "error"
     assert result["error"].startswith("PDF extraction failed:")
@@ -173,14 +169,14 @@ async def test_process_reports_a_pdf_it_cannot_parse_rather_than_an_empty_spec(t
 async def test_execute_carries_the_payload_process_computed(tmp_path):
     pdf = _write_spec_pdf(tmp_path / "spec.pdf", [SPEC_LINES])
 
-    envelope = await SpecAnalyzerBlock().execute({"file_path": str(pdf)})
+    envelope = await SpecAnalyzerBlock().execute({"file_path": pdf})
 
     assert envelope["block"] == "spec_analyzer"
     assert envelope["status"] == "success"
     payload = envelope["result"]
     assert payload["status"] == "success"
-    assert ("astm_standard", "A615-22") in {
-        (g["type"], g["value"]) for g in payload["grade_requirements"]
+    assert ("standard", "ASTM A615-22") in {
+        (g["kind"], g["value"]) for g in payload["facts"]
     }
 
 
@@ -191,5 +187,32 @@ async def test_execute_reports_error_when_process_refused():
     assert envelope["status"] == "error"
     assert envelope["confidence"] == 0.0
     assert envelope["result"]["error"] == (
-        "Provide file_path (PDF) or raw spec text as input"
+        "Provide the text of a specification, or a PDF as file_path from the program"
     )
+
+
+# ── a request names no file ──────────────────────────────────────────────────
+
+
+async def test_a_path_in_the_input_is_refused_whether_or_not_the_file_is_there(tmp_path):
+    """The input may be what a request sent. Through the API both places are: tests/core/test_places_are_the_programs.py."""
+    pdf = _write_spec_pdf(tmp_path / "of_another_customer.pdf", [SPEC_LINES])
+    answers = []
+    for path in (str(pdf), str(tmp_path / "none.pdf")):
+        envelope = await SpecAnalyzerBlock().execute({"file_path": path}, {})
+        assert envelope["status"] == "error" and "facts" not in envelope["result"]
+        answers.append(envelope["result"]["error"])
+    assert answers[0] == answers[1] and "the program's to say" in answers[0]  # nor does the answer tell that a file is there
+
+
+async def test_a_path_as_the_text_is_read_as_a_text_and_opens_nothing(tmp_path):
+    pdf = _write_spec_pdf(tmp_path / "spec.pdf", [SPEC_LINES])
+    result = await SpecAnalyzerBlock().process(str(pdf))
+    assert result.get("page_count", 0) == 0 and "ACI 318" not in {f["value"] for f in result.get("facts", [])}
+
+
+async def test_a_sentence_over_a_page_break_keeps_its_not(tmp_path):
+    pdf = _write_spec_pdf(tmp_path / "break.pdf", [["Cover shall be 50 mm.", "Reinforcing bars shall not be"], ["Grade 40.", "Concrete strength is not less than"], ["30 MPa."]])
+    facts = {f["raw"]: f for f in (await SpecAnalyzerBlock().process({"file_path": pdf}))["facts"]}
+    assert facts["Grade 40"]["sentence"] == "Reinforcing bars shall not be Grade 40." and facts["Grade 40"]["page"] == 2
+    assert facts["30 MPa"]["sentence"] == "Concrete strength is not less than 30 MPa." and facts["30 MPa"]["words_that_decide"] == ["not less than"]

@@ -5,8 +5,7 @@
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "006436057d0f58de9702f2db6ca2d24bd5f3f7b60459b533409051bccebb942b",
-    "block.py": "59ecdf5f90eb9f025fde0b88788492d19929734e6308050c60af3e3c1d0e9d30",
-    "certificate.json": "a82ae86a05b0ab4ab2613f6ad039828a484d15995ca656ac93674e19acd9d62e"
+    "block.py": "59ecdf5f90eb9f025fde0b88788492d19929734e6308050c60af3e3c1d0e9d30"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/orchestrator:latest",
@@ -94,7 +93,7 @@
     "memory",
     "traffic_manager"
   ],
-  "signature": "h5DVHMbDDveu9fUaP53JfGLvu2Ddh9bKIVtuzU3axxxqVIO0DG7vEz7U4FPY5WjVLbU9GvQu4jlP0MoggbC9BA==",
+  "signature": "w/1Ttpu87VeGrUxj+LxFbJcD9wR0xjPbAMYtcPxqsxyM1pIi2k6uUJD7SIEVKbf9ZDk9nCgoUgQmafQCRBzmCg==",
   "tags": [
     "ai",
     "core",

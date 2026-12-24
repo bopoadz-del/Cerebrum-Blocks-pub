@@ -28,7 +28,7 @@ class ConstructionBoqMixin:
         p = dict(params or {})
         file_path = (
             data.get("file_path") if isinstance(data, dict) else None
-        ) or p.get("file_path") or (input_data if isinstance(input_data, str) else None)
+        ) or p.get("file_path")
         block = self._resolve_block("boq_processor")
         if block is None:
             return {"status": "error", "doc_type": "bom", "error": "boq_processor block unavailable"}
@@ -633,12 +633,12 @@ class ConstructionBoqMixin:
         submittals = []
 
         # From spec sections
-        for section in spec_sections[:40]:
+        for section in spec_sections:
             item = section.get("value") or section.get("description") or str(section)
             submittals.append(self._create_submittal_item(item, "Material Submittal", contract_start))
 
         # From BOQ
-        for i, item in enumerate(boq[:30]):
+        for i, item in enumerate(boq):
             name = item.get("description") or item.get("item") or f"Item {i+1}"
             submittals.append(self._create_submittal_item(name, "Shop Drawing", contract_start))
             if any(k in name.lower() for k in ["steel", "concrete", "pipe", "cable"]):
@@ -789,7 +789,7 @@ class ConstructionBoqMixin:
         rfis = []
         rfi_num = p.get("start_number", 1)
 
-        for issue in issues[:20]:
+        for issue in issues:
             desc = issue.get("description", issue.get("context", str(issue)))[:300]
             category = issue.get("type", issue.get("category", "Design Clarification"))
             rfis.append({
@@ -1859,7 +1859,7 @@ class ConstructionBoqMixin:
                     "source": "pdf_extraction",
                     "measurements": measurements,
                     "count": len(measurements),
-                    "extracted_text": text[:500],
+                    "extracted_text": text,
                 }
             return pdf_result
 
@@ -1898,4 +1898,4 @@ class ConstructionBoqMixin:
             "location": p.get("location") or data.get("location", "US National Average"),
             "project_type": p.get("project_type") or data.get("project_type", "general_building"),
         }
-        return await block.process(data, lookup_params)
+        return await block.process({}, lookup_params)

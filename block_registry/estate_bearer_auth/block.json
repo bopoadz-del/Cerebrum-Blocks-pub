@@ -3,12 +3,13 @@
   "description": "Estate-scoped bearer auth (<private-repo> port): HMAC-SHA256 pepper-hashed tokens with an estate scope check. In-process token store; no DB, no demo bypass.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "ce918d4055f66f8c6cfd3eb48468a7ed7696ead8b427398f4b41354dec48dd1e",
+    "block.json": "84caa17f813b6e9c077dca191994898de108541f41fbd7af9eff22b07f6081bc",
     "block.py": "e377838a1035934977285e1360ae8f054a525df52d81ab0b08fd020f2c9f11eb"
   },
   "id": "estate_bearer_auth",
   "name": "Estate Bearer Auth",
   "never": [],
+  "operator_only": true,
   "permissions": {
     "blocks": [],
     "filesystem": false,
@@ -17,7 +18,7 @@
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "BxiLA/EzdJpf7H/JzeEof3swEZggok0w+ltY9Vm2J7vp5hzXbzUfwnGs7urUM2jFymvnPTMsVqjsAffypsyMDw==",
+  "signature": "LoB7eT2QpIQSn1ZfFo/ZE9dxKScOUtvKRCJielzbd1ZNwBJ1cjHnA2tLaiupHzVr2J4d7UOJxmdeFm2ZHM7AAg==",
   "trust_tier": "platform",
   "version": "1.0.0",
   "writes": []

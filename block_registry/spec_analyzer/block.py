@@ -1,40 +1,36 @@
 #!/usr/bin/env python3
+"""The facts of a specification, each with the sentence it stands in, as a part of another product.
+
+The whole code is in ``kspecread/`` beside this file. A text needs nothing but Python; a PDF needs pymupdf.
+
+    out = run(input="Grade 40 bars are not to be used. Cover shall be 50 mm.")
+    fact = out["facts"][0]
+    fact["value"], fact["sentence"], fact["words_that_decide"]     # "40", "Grade 40 bars are not to be used.", ["are not"]
+    out["not_read"]                                                # what can be read in more than one way
+    run(file_path="spec.pdf", max_pages=300)                 # a file, from the product's own code only
+
+The block does not say what a sentence means: your language model is given the list, says it and quotes the sentence, or a
+person reads the list.
 """
-Auto-generated adapter for Cerebrum block: spec_analyzer
-Wraps app.blocks.spec_analyzer into a synchronous run() function.
-"""
 
-import asyncio
-from app.blocks import get_block
+from __future__ import annotations
 
+import sys
+from pathlib import Path
+from typing import Any
 
-def _run_async(coro):
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
+from kspecread import analyse, gather, lookup_grade, lookup_standard, read_facts, read_spec
+
+__all__ = ["analyse", "lookup_grade", "lookup_standard", "read_facts", "read_spec", "run"]
 
 
-def run(**kwargs):
-    """
-    Execute the spec_analyzer block.
-    Accepts keyword args matching the block's inputs/params.
-    Returns the standardized block result payload.
-    """
-    block_cls = get_block("spec_analyzer")
-    instance = block_cls()
-
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
-        message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "spec_analyzer block failed")
-
-    return envelope.get("result", envelope)
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One call: ``input`` is the text, or a record with ``text``; ``file_path`` stands beside it (in it a path is refused, for a
+    request could name any file here) and ``max_pages`` goes with it. What stands beside ``input`` is the product's word: where a request's input
+    says otherwise the call is refused."""
+    given, refusal = gather(kwargs.pop("input", None), kwargs)
+    return refusal or analyse(given.get("file_path"), given.get("text"), given.get("max_pages", 100))

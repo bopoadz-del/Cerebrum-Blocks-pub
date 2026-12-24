@@ -1,0 +1,2 @@
+# Reading an IFC model and its shapes.
+ifcopenshell>=0.8.5,<0.10

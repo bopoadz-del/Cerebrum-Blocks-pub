@@ -23,10 +23,10 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "messaging",
-  "description": "Provider-agnostic messaging connector: inbound provider payloads to structured turns, and egress-classed outbound send gated by a destination allowlist and a consent hook.",
+  "description": "Provider-agnostic messaging connector: inbound provider payloads to structured turns, and egress-classed outbound send gated by a destination allowlist and a consent hook. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "c054018d1f8b3ef209140d262308456ab1122be34a805028c3683e13243dbfdf",
+    "block.json": "3e4dd1eaf4dcf369f14785a153a99dcb1e07a31cebdd6663707b16f27467aa86",
     "block.py": "4e479fab24fe582c4b5cc02bc37b726dd177e2dbbca313a19ef985d92edeb9e1"
   },
   "execution": {
@@ -59,6 +59,14 @@
     },
     {
       "mode": "no_provider_message_id",
+      "status": "failed"
+    },
+    {
+      "mode": "empty_or_blank_body",
+      "status": "failed"
+    },
+    {
+      "mode": "inbound_field_of_wrong_type",
       "status": "failed"
     }
   ],
@@ -107,7 +115,7 @@
   ],
   "outputs": [
     {
-      "description": "Structured inbound turn: message_id, sender, timestamp, body, attachments[]",
+      "description": "Structured inbound turn: message_id, sender, timestamp, body, attachments[]; place and choice when a place was sent or a button pressed, and not_read, the names of the provider's other fields",
       "name": "turn",
       "type": "object"
     },
@@ -172,7 +180,7 @@
       "why": "selects receive, send, or health; an unknown action is refused"
     }
   ],
-  "signature": "ahccwSyLOgnlAIvY9MgeyuhXClxzGOLgZOjLIPnWINZtxZaJJC6HyKgxnGSuzGKUs6Jw2Oq9WcuupucDjwUuBQ==",
+  "signature": "ibC1Lvwxm2kQ+fRx/S5C7gOUCrgKlYXS8KTaM6ZcI5JioCyIiqpfLJ5MbcDu0OxZL4EYi0af7Zra6gG20rlQAA==",
   "tags": [
     "connector",
     "messaging",

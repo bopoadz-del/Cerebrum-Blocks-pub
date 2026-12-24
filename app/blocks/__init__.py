@@ -110,6 +110,15 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "medical_ehr_connector": ("app.blocks.medical_ehr_connector", "MedicalEHRConnectorBlock"),
     "construction_advisor": ("app.blocks.construction_advisor", "ConstructionAdvisorBlock"),
     "historical_benchmark": ("app.blocks.historical_benchmark", "HistoricalBenchmarkBlock"),
+    # historical_benchmark's record keeps its samples in it: a server only finds a sibling that is listed here
+    "learning_engine": ("app.blocks.learning_engine", "LearningEngineBlock"),
+    # no kit declares these, so without an entry nobody could reach their Store class
+    "audit_chain": ("app.blocks.audit_chain", "AuditChainBlock"),
+    "multi_tenant_rbac": ("app.blocks.multi_tenant_rbac", "MultiTenantRbacBlock"),
+    "procore_cde_client": ("app.blocks.procore_cde_client", "ProcoreCdeClientBlock"),
+    "user_auth": ("app.blocks.user_auth", "UserAuthBlock"),
+    "vdc_bcf_export": ("app.blocks.vdc_bcf_export", "VdcBcfExportBlock"),
+    "vdc_clash_detection": ("app.blocks.vdc_clash_detection", "VdcClashDetectionBlock"),
     "mcp_adapter": ("app.blocks.mcp_adapter", "MCPAdapterBlock"),
     "geometry_engine": ("app.blocks.geometry_engine", "GeometryEngineBlock"),
     "clearance_rules": ("app.blocks.clearance_rules", "ClearanceRulesBlock"),
@@ -144,7 +153,7 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "cerebrum_self_healing": ("app.blocks.cerebrum_self_healing", "CerebrumSelfHealingBlock"),
     "sap_odata_connector": ("app.blocks.sap_odata_connector", "SapOdataConnectorBlock"),
     "ibm_maximo_connector": ("app.blocks.ibm_maximo_connector", "IbmMaximoConnectorBlock"),
-    "primavera_cloud_connector": ("app.blocks.primavera_cloud_connector", "PrimaveraCloudConnectorBlock"),
+    "primavera": ("app.blocks.primavera", "PrimaveraBlock"),
     "power_bi_connector": ("app.blocks.power_bi_connector", "PowerBiConnectorBlock"),
     "hmac_webhook_receiver": ("app.blocks.hmac_webhook_receiver", "HmacWebhookReceiverBlock"),
     "rag_tenant_isolation": ("app.blocks.rag_tenant_isolation", "RagTenantIsolationBlock"),
@@ -222,7 +231,7 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "project_reasoner": ("app.blocks.project_reasoner", "ProjectReasonerBlock"),
     "program_engine": ("app.blocks.program_engine.block", "ProgramEngineBlock"),
     # Factory cloner parses this mapping. posture_model is the Store wrapper
-    # around <private-repo>@4e167a7 sample_posture; it does not retrieve.
+    # around the trained posture model's sampling; it does not retrieve.
     "posture_model": ("app.blocks.posture_model", "PostureModelBlock"),
 }
 

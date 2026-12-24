@@ -57,7 +57,7 @@ def hello():
 
 @pytest.mark.asyncio
 async def test_code_block_lint(code_block):
-    """Test Code block lint operation."""
+    """There is no lint operation: it ran the code instead. It is refused."""
     result = await code_block.execute(
         "x = 1; y = 2",
         {"operation": "lint", "language": "python"}
@@ -65,3 +65,4 @@ async def test_code_block_lint(code_block):
     
     assert result["block"] == "code"
     assert result["result"]["operation"] == "lint"
+    assert result["status"] == "error" and "Unknown operation" in result["result"]["error"]

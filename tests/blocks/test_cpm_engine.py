@@ -1,4 +1,4 @@
-"""CPM engine tests - ported behavior from The_Fork pm_computations + cpm_engine."""
+"""CPM engine tests - ported behavior from the donor app pm_computations + cpm_engine."""
 from __future__ import annotations
 
 import asyncio
@@ -74,6 +74,7 @@ def test_resource_histogram_periods():
     b = CpmEngineBlock()
     r = _run(b.process({
         "action": "histogram", "activities": _linear(), "period_unit": "week",
+        "work_weekdays": [0, 1, 2, 3, 4],
     }))
     assert r["status"] == "ok"
     assert r["result"]["period_unit"] == "week"
@@ -154,7 +155,7 @@ def test_lookahead_bad_window_is_refused():
 def test_write_excel_round_trips(tmp_path):
     b = CpmEngineBlock()
     out = tmp_path / "schedule.xlsx"
-    r = _run(b.process({"action": "write_excel", "activities": _linear(), "path": str(out)}))
+    r = _run(b.process({"action": "write_excel", "activities": _linear()}, {"path": str(out)}))
     assert r["status"] == "ok"
     assert out.exists() and out.stat().st_size > 0
 

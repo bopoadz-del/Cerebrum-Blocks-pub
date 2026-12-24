@@ -1,6 +1,7 @@
 import logging
 import os
 import shutil
+import sqlite3
 import sys
 import uuid
 from typing import Optional
@@ -10,6 +11,8 @@ from pydantic import BaseModel
 
 from app.dependencies import require_api_key, block_instances, _create_block_instance
 from app.blocks import BLOCK_REGISTRY
+from app.core.places import remember_upload
+from app.core.trust_scope import server_scope
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +147,11 @@ async def upload_v1(file: UploadFile = File(...), auth: dict = Depends(require_a
         # Save uploaded file
         with open(filepath, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
+        # whose it is, so that the same key can name it to a block afterwards, and no other key can
+        try:
+            remember_upload(filepath, server_scope(auth)["tenant_id"])
+        except (OSError, sqlite3.Error) as exc:
+            logger.warning("upload: whose file it is could not be written down (%s); no block will open it by its path", exc)
 
         # Return URL and server path for chain processing
         base_url = os.getenv("API_BASE_URL", "https://cerebrum-platform-api.onrender.com")

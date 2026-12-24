@@ -4,14 +4,42 @@
       "check": "errors on an unknown or missing action",
       "id": "unknown_action",
       "status": "failed"
+    },
+    {
+      "check": "when a step fails, none of the steps is applied, the reason names it, and the answer says whether the database is as it was",
+      "id": "step_fails",
+      "status": "failed"
+    },
+    {
+      "check": "a step that was changed after it was applied is found, and nothing is applied",
+      "id": "step_changed",
+      "status": "refused"
+    },
+    {
+      "check": "a folder without a step is refused, and with a step without a statement nothing is applied",
+      "id": "no_steps",
+      "status": "refused"
+    },
+    {
+      "check": "a copy that was made of another database is not put back",
+      "id": "copy_of_another",
+      "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "",
+  "description": "Changes the tables of a product's SQLite file from one version to the next, whole: numbered steps in one folder, SQL statements or a Python function, each applied once. Before every change of a database that holds something, a copy is made and checked; then all steps that wait are applied, or none. When one fails, the reason names the step and says whether the database is as it was: also when a step saved something by itself, since the copy is then put back. What was applied is recorded in the database itself, with a checksum, so a step that was changed later is found. It tells what is applied and what waits, tries steps out on a copy that is thrown away, and puts a copy back. Each database holds the marks of the copies made of it in a small table, migration_mark, so it is offered no copy of another: not of one of the same name, nor of one that stood in its place before and was laid down from the same template. A PRAGMA that changes nothing inside a transaction, such as journal_mode, is refused in a step: the product sets it where it opens the database. A step that was started and is not written yet is named, and only what waits with it is held up. What a step did outside the database it cannot take back. For any product that keeps its records in SQLite and will change. Not for PostgreSQL. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3a8b1c4c89bee303b79cc75f75ddbbe8efda4a397aa608132c857df6061877fb",
-    "block.py": "6d47b5f8bd3d405b797eb2ff2ad31057b3b75fe1049a6c7c6e190191c76593e1"
+    "Dockerfile": "c07043d8759eb1ade68e3b720eea7d5bfcca6f1a4b78e79a03b319ec0fcfec0a",
+    "block.json": "db23805fd57b8d13c7aaf1cd6dbd35397c19a8fda2b97758aa3d19cf210f41e6",
+    "block.py": "a73df008cce8ef7ec6df1ff26eef51033c6a66f1ee5a7bea508db85c602eb2f9",
+    "kmigration/__init__.py": "8fdee9b8057bdde4919bf657799837f5a05ac80d0f9e711ed320f0019e06f1ff",
+    "kmigration/actions.py": "8ef464ba665be338be603134a2973919078d6273db94da073822c427d6983d00",
+    "kmigration/errors.py": "27aafd281b117ad5896ccf46c3df5968c219c91a5cfea387b69aab9777490f77",
+    "kmigration/files.py": "40e5f62ba2d163d012a64289db6cd3ffa016f12bb426cc925b935c7360d2a71c",
+    "kmigration/migrations.py": "86e341a17e32c2ac95497d2651483292f51eaef2412612d0509e10844b21b1b2",
+    "kmigration/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "kmigration/steps.py": "fa151b7228d453efdcd008d7084934f9a39161a541873723f8edf33c05eab2d6",
+    "requirements.txt": "d2f45645070a168fe968cb5d193119b1aa567857290a2de72e83b61a89d3ae8f"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/migration:latest",
@@ -20,71 +48,205 @@
   "id": "migration",
   "inputs": [
     {
-      "description": "JSON payload for the selected action",
-      "name": "input",
-      "required": false,
-      "type": "json"
-    },
-    {
-      "default": "migrate",
-      "description": "Action",
+      "description": "What to do",
       "name": "action",
       "options": [
         "migrate",
-        "rollback",
         "status",
-        "create_migration",
-        "seed_data",
         "list_pending",
         "verify",
-        "force_version"
+        "rollback",
+        "force_version",
+        "create_migration"
       ],
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The SQLite file, when the block is called as a function; the operator's setting in a running service. Only beside the input: a request cannot name it",
+      "name": "database",
       "required": false,
       "type": "string"
     },
     {
-      "default": false,
-      "description": "Configuration parameter: auto_migrate",
-      "name": "auto_migrate",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: backup_before_migrate",
-      "name": "backup_before_migrate",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": "schema_migrations",
-      "description": "Configuration parameter: migration_table",
-      "name": "migration_table",
+      "description": "The folder of numbered steps, in the same way and only beside the input: the steps are code that runs here",
+      "name": "steps",
       "required": false,
       "type": "string"
     },
     {
-      "default": "./migrations",
-      "description": "Configuration parameter: migrations_dir",
-      "name": "migrations_dir",
+      "description": "Where copies go; without it, a folder named backups beside the database. Only beside the input",
+      "name": "copies",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The table that holds the record; schema_migrations when not given. Only beside the input",
+      "name": "table",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For migrate and force_version: the number of the last step to apply, or to record as there already",
+      "name": "to_version",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "For migrate: run the steps on a copy that is thrown away; the database is not touched",
+      "name": "dry_run",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "For rollback: the name of the copy to put back, one of those that status gives as copies",
+      "name": "copy",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For create_migration: what the step does, in letters, digits and _",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For create_migration: sql or py",
+      "name": "kind",
+      "options": [
+        "sql",
+        "py"
+      ],
       "required": false,
       "type": "string"
     }
   ],
   "layer": 0,
   "name": "Migration",
-  "never": [],
-  "outputs": [
+  "never": [
     {
-      "description": "Result",
-      "name": "result",
-      "type": "json"
+      "kind": "database",
+      "scope": "a change without a checked copy of a database that holds something"
     }
   ],
+  "operator_only": true,
+  "outputs": [
+    {
+      "description": "ok, refused, unavailable when a setting is missing, or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Why it was refused or failed",
+      "name": "error",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For status: each applied step with its name, checksum and time. For migrate: the steps applied now",
+      "name": "applied",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The steps that wait, by number and name",
+      "name": "waiting",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The highest applied number",
+      "name": "current",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Where the folder and the record do not agree, and steps that wait and cannot run as they stand; for verify also damage in the file, after every page was read",
+      "name": "problems",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "For status and verify: files that begin with a number as a step does and are none by their ending, such as 0003_x.sql.bak",
+      "name": "passed_over",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "For migrate and force_version: the copy made before the first change; null when none was made",
+      "name": "copy",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For status: this database's own copies, oldest first",
+      "name": "copies",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The step that failed",
+      "name": "failed_version",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "For rollback: the rows of each table before",
+      "name": "rows_before",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "For rollback: the rows of each table now",
+      "name": "rows_after",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "When no copy was made: why, such as a database that held nothing yet",
+      "name": "why_no_copy",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For status: copies of a database of the same name that are not known to be of this one: it stood elsewhere, was made anew, or no change followed the copy. They are never put back",
+      "name": "other_copies",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "When a step failed: true when the database is as it was before; false when that could not be done, and the error then says what to do",
+      "name": "as_it_was",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "The copy of what stood there before a copy was put back: for rollback, or after a step that saved something by itself",
+      "name": "kept",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For rollback: why nothing was kept",
+      "name": "why_not_kept",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For force_version: the steps recorded as there already",
+      "name": "adopted",
+      "required": false,
+      "type": "list"
+    }
+  ],
+  "package": "kmigration",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -94,19 +256,20 @@
       "scope": "input"
     },
     {
-      "kind": "config",
-      "scope": "runtime"
+      "kind": "env",
+      "scope": "MIGRATION_DATABASE, MIGRATION_STEPS, MIGRATION_COPIES"
+    },
+    {
+      "kind": "file",
+      "scope": "the folder of steps"
     },
     {
       "kind": "database",
       "scope": "sql"
     }
   ],
-  "requires": [
-    "database",
-    "version"
-  ],
-  "signature": "7s+zn8C1lAnMf53J2PycN5U9dLicu7KROlHycfJaGuNly3OaCF4gEQ69Ye4RtJBn8VzwqPRpgts7ALL6799iAQ==",
+  "requires": [],
+  "signature": "g7xAIDOVySdj0WayoVn1PsqYdrK/RuiN8Ys0J1+Bt37zPIiI2Z4kzM/g9RwZXhlYEDHkuUi83XoAtiof5kEXCQ==",
   "tags": [
     "infra",
     "database",
@@ -116,51 +279,82 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "JSON payload for the selected action",
-      "name": "input",
-      "widget": "json"
-    },
-    {
       "label": "Action",
       "name": "action",
       "options": [
         "migrate",
-        "rollback",
         "status",
-        "create_migration",
-        "seed_data",
         "list_pending",
         "verify",
-        "force_version"
+        "rollback",
+        "force_version",
+        "create_migration"
       ],
       "widget": "select"
     },
     {
-      "label": "Auto Migrate",
-      "name": "auto_migrate",
-      "widget": "toggle"
-    },
-    {
-      "label": "Backup Before Migrate",
-      "name": "backup_before_migrate",
-      "widget": "toggle"
-    },
-    {
-      "label": "Migration Table",
-      "name": "migration_table",
+      "label": "Database",
+      "name": "database",
       "widget": "text"
     },
     {
-      "label": "Migrations Dir",
-      "name": "migrations_dir",
+      "label": "Steps",
+      "name": "steps",
       "widget": "text"
+    },
+    {
+      "label": "Copies",
+      "name": "copies",
+      "widget": "text"
+    },
+    {
+      "label": "Table",
+      "name": "table",
+      "widget": "text"
+    },
+    {
+      "label": "To version",
+      "name": "to_version",
+      "widget": "number"
+    },
+    {
+      "label": "Dry run",
+      "name": "dry_run",
+      "widget": "toggle"
+    },
+    {
+      "label": "Copy",
+      "name": "copy",
+      "widget": "text"
+    },
+    {
+      "label": "Name",
+      "name": "name",
+      "widget": "text"
+    },
+    {
+      "label": "Kind",
+      "name": "kind",
+      "options": [
+        "sql",
+        "py"
+      ],
+      "widget": "select"
     }
   ],
-  "version": "1.0.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",
       "scope": "output"
+    },
+    {
+      "kind": "database",
+      "scope": "sql"
+    },
+    {
+      "kind": "file",
+      "scope": "the folder of copies"
     }
   ]
 }

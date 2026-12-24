@@ -3,16 +3,19 @@
 import logging
 import os
 import re
+import zlib
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.universal_base import UniversalContainer
+from block_registry.primavera.kprimavera.models import Refused, plain
+from block_registry.primavera.kprimavera.programme import open_schedule
 
 from .boq import ConstructionBoqMixin
 from .chat import ConstructionChatMixin
 from .documents import ConstructionDocumentsMixin
-from .helpers import _parse_money_str, _safe_float
+from .helpers import PLACES, GivenPath, _parse_money_str, _safe_float, handed_on, one_call
 from .qto import ConstructionQtoMixin
 from .schedule import ConstructionScheduleMixin
 
@@ -27,6 +30,7 @@ class ConstructionContainer(
     ConstructionQtoMixin,
     UniversalContainer,
 ):
+    places = PLACES
     def _looks_like_file(self, input_data: Any, params: Dict) -> bool:
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -85,15 +89,15 @@ class ConstructionContainer(
     def _process_drawing_page(self, page, page_num: int, pre_extracted_text: str = "") -> Dict:
         # Use pre-extracted text if available, otherwise extract from page
         if pre_extracted_text:
-            raw_text = pre_extracted_text[:8000]  # Use provided text
+            raw_text = pre_extracted_text  # Use provided text
             text_dict = None  # No dict structure available from pre-extracted
         else:
             text_dict = page.get_text("dict")
-            raw_text = page.get_text()[:8000]
+            raw_text = page.get_text()
     
         return {
             "page_number": page_num + 1,
-            "raw_text": raw_text[:8000],
+            "raw_text": raw_text,
             "measurements": self._extract_measurements_advanced(raw_text, text_dict or {}),
             "tables": self._extract_tables_advanced(page),
             "annotations": self._extract_annotations(page),
@@ -111,7 +115,7 @@ class ConstructionContainer(
         p = params or {}
         file_path = (
             data.get("file_path") if isinstance(data, dict) else None
-        ) or p.get("file_path") or (input_data if isinstance(input_data, str) else None)
+        ) or p.get("file_path")
         if not file_path:
             return {"status": "error", "doc_type": "report", "error": "No file_path provided"}
         block = self._resolve_block("document_engine")
@@ -150,7 +154,7 @@ class ConstructionContainer(
                 response = await client.get(url)
                 with open(path, "wb") as f:
                     f.write(response.content)
-            return path
+            return GivenPath(path)
         except Exception:
             return ""
     async def _process_image(self, file_path: str, params: Dict) -> Dict:
@@ -166,7 +170,7 @@ class ConstructionContainer(
                     "status": "success",
                     "file_name": Path(file_path).name,
                     "source": "ocr",
-                    "text": text[:2000],
+                    "text": text,
                     "measurements": measurements,
                     "specifications": specs,
                 }
@@ -229,7 +233,7 @@ class ConstructionContainer(
                     "category": self._categorize_obligation(snippet),
                     "priority": self._assess_obligation_priority(snippet),
                 })
-        return obligations[:20]
+        return obligations
     def _categorize_obligation(self, text: str) -> str:
         if any(w in text.lower() for w in ["safety", "health", "protect"]):
             return "safety"
@@ -378,81 +382,105 @@ class ConstructionContainer(
     def _get_primavera_parser_block(self):
         """Resolve the primavera_parser block — dependency injection first, registry fallback."""
         return self._resolve_block("primavera_parser")
-    def _parse_xml_schedule(self, file_path: str) -> Dict:
+    def _parse_xml_schedule(self, file_path: str, project: Any = None, hours_per_day: Any = None) -> Dict:
+        """A P6 XML export in the flat shape of ``_parse_xer_file``, read by the primavera block's code.
+
+        ``duration`` is in hours of an eight-hour day, as there: eight for each working day. ``project`` names one when
+        the file holds several, and ``hours_per_day`` is used where the file gives none. A figure the file does not hold
+        is None. A file that is no schedule, or holds no activity, or ends before its end, is an error.
+        """
+        from app.core.file_crypto import open_plaintext
+
         try:
-            import xml.etree.ElementTree as ET
-            tree = ET.parse(file_path)
-            root = tree.getroot()
-        
-            activities = []
-            for activity in root.findall('.//Activity') if root else []:
-                act_data = {
-                    "id": activity.findtext('ID', ''),
-                    "name": activity.findtext('Name', ''),
-                    "start": activity.findtext('Start', ''),
-                    "finish": activity.findtext('Finish', ''),
-                    "duration": activity.findtext('Duration', 0),
-                    "total_float": activity.findtext('TotalFloat', 0),
-                    "percent_complete": activity.findtext('PercentComplete', 0)
-                }
-                activities.append(act_data)
-        
-            return {
-                "status": "success",
-                "file_type": "xml",
-                "activities": activities
-            }
-        except Exception as e:
-            return {"status": "error", "error": f"XML parse failed: {str(e)}"}
+            with open_plaintext(file_path) as plain_path:
+                schedule = open_schedule(Path(plain_path).read_bytes(), project, hours_per_day)
+        except Refused as e:
+            return {"status": "error", "error": f"the XML schedule cannot be used: {e}"}
+        except Exception as e:  # noqa: BLE001 - a file that cannot be opened or decrypted is an answer, not a crash
+            return {"status": "error", "error": f"XML parse failed: {e}"}
+        if schedule.source != "p6xml":
+            return {"status": "error", "error": "the file is a .xer export under another name: give it its .xer ending"}
+
+        of = schedule.project
+        return {
+            "status": "success",
+            "file_type": "xml",
+            "project_id": of["id"],
+            "project_name": of["name"],
+            "data_date": of["data_date"] and of["data_date"].isoformat(),
+            "activities": [{
+                "id": t["code"],
+                "name": t["name"],
+                "start": t["start"] and t["start"].isoformat(),
+                "finish": t["finish"] and t["finish"].isoformat(),
+                "duration": None if t["days"] is None else plain(t["days"] * 8),
+                "total_float": plain(t["float_days"]),
+                "percent_complete": plain(t["percent"]),
+                "wbs": t["wbs_code"],
+                "type": t["type"],
+                "status": t["status"],
+            } for t in schedule.tasks],
+            "notes": list(schedule.notes),
+        }
+
     def _calculate_cpm(self, schedule_data: Dict) -> Dict:
+        """The critical activities by the total float the file states. One whose float it does not state is not guessed."""
         activities = schedule_data.get("activities", [])
-    
-        if not activities:
-            return {"critical_path": [], "project_duration_days": 0, "average_float": 0}
-    
-        critical_activities = [a for a in activities if a.get("total_float", 999) <= 0.1]
-    
-        if not critical_activities:
-            min_float = min((a.get("total_float", 999) for a in activities), default=0)
-            critical_activities = [a for a in activities if a.get("total_float", 999) <= min_float + 0.1]
-    
-        duration = 0
-        if critical_activities:
-            try:
-                start_dates = [datetime.fromisoformat(a.get("start", "").replace('Z', '+00:00')) for a in critical_activities if a.get("start")]
-                finish_dates = [datetime.fromisoformat(a.get("finish", "").replace('Z', '+00:00')) for a in critical_activities if a.get("finish")]
-                if start_dates and finish_dates:
-                    duration = (max(finish_dates) - min(start_dates)).days
-            except Exception:
-                duration = sum(a.get("duration", 0) for a in critical_activities) / 8
-    
-        floats = [a.get("total_float", 0) for a in activities if a.get("total_float", 999) < 999]
-        avg_float = sum(floats) / len(floats) if floats else 0
-        near_critical = [a for a in schedule_data.get("activities", []) if 0 < a.get("total_float", 999) < 5]
-    
+        known = [a for a in activities if a.get("total_float") is not None]
+        floats = [a["total_float"] for a in known]
+        # The least float is critical when nothing stands at zero: a programme with a must-finish date has slack all along.
+        limit = 0.1 if floats and min(floats) <= 0.1 else min(floats, default=0) + 0.1
+        critical_activities = [a for a in known if a["total_float"] <= limit]
+        near_critical = [a for a in known if 0 < a["total_float"] < 5]
+        path_days = self._span_days(critical_activities)
+        notes = []
+        if activities and not known:
+            notes.append("the file states no total float, so the critical path is not known")
+        elif len(known) < len(activities):
+            notes.append(f"the file states no total float for {len(activities) - len(known)} of {len(activities)} activities; they are not in the critical path")
+
         return {
             "critical_path": [a["id"] for a in critical_activities],
             "critical_path_activities": critical_activities,
-            "critical_path_duration": duration,
+            "critical_path_duration": path_days,
             "critical_count": len(critical_activities),
             "near_critical_count": len(near_critical),
             "near_critical_activities": near_critical[:10],
-            "average_float": avg_float,
-            "project_duration_days": duration,
-            "driving_paths": []
+            "average_float": sum(floats) / len(floats) if floats else None,
+            "project_duration_days": path_days if known else self._span_days(activities),
+            "driving_paths": [],
+            "notes": notes,
         }
+
+    @staticmethod
+    def _span_days(activities: List[Dict]) -> Optional[int]:
+        """Days from the first start to the last finish; None when the dates are not there."""
+        def days(field: str) -> List[datetime]:
+            found = []
+            for a in activities:
+                try:
+                    found.append(datetime.fromisoformat((a.get(field) or "").replace("Z", "+00:00")).replace(tzinfo=None))
+                except ValueError:
+                    continue
+            return found
+        starts, finishes = days("start"), days("finish")
+        return (max(finishes) - min(starts)).days if starts and finishes else None
+
     def _extract_milestones(self, schedule_data: Dict) -> List[Dict]:
+        """Every activity the file types as a milestone, or gives no time, or names as one."""
         milestones = []
-        for act in schedule_data.get("activities", [])[:100]:
-            name = act.get("name", "").lower()
-            if any(k in name for k in ["milestone", "substantial completion", "practical completion", "handover", "start", "finish"]):
-                milestones.append({"id": act.get("id"), "name": act.get("name"), "date": act.get("start") or act.get("finish")})
+        for act in schedule_data.get("activities", []):
+            name = " ".join((act.get("name") or "").lower().split())
+            if ("mile" in str(act.get("type") or "").lower() or act.get("duration") == 0
+                    or any(k in name for k in ("milestone", "substantial completion", "practical completion", "handover"))
+                    or re.fullmatch(r"(?:project |contract |works? )?(?:start|finish)", name)):
+                milestones.append({"id": act.get("id"), "name": act.get("name"), "date": act.get("start") or act.get("finish") or None})
         return milestones
     def _generate_schedule_recommendations(self, cpm: Dict, delay_analysis: Optional[Dict]) -> List[str]:
         recs = []
-        if cpm.get("average_float", 999) < 2:
+        if cpm.get("average_float") is not None and cpm["average_float"] < 2:
             recs.append("Schedule is tightly constrained - consider adding buffers")
-        if delay_analysis and delay_analysis.get("total_delay_days", 0) > 7:
+        if delay_analysis and (delay_analysis.get("total_delay_days") or 0) > 7:
             recs.append("Significant delays detected - implement recovery plan immediately")
         return recs
     def _assess_delay_impact(self, delays: List[Dict], total_delay: int) -> str:
@@ -472,36 +500,14 @@ class ConstructionContainer(
         except Exception:
             return 0
     def _get_spec_analyzer_block(self):
-        """Resolve the spec_analyzer block — dependency injection first, registry fallback."""
-        return self._resolve_block("spec_analyzer")
-    @staticmethod
-    def _topup_keyword_matches(full_text: str, keywords: list, existing: list = None) -> list:
-        """Scan full_text for keyword hits and UNION with block-derived results.
+        """The reader of figures and their sentences. It stands beside this container in the same kit
+        and reads only text it is handed, so it is there also where the kit is not switched on."""
+        block = self._resolve_block("spec_analyzer")
+        if block is None:
+            from app.blocks.spec_analyzer import SpecAnalyzerBlock
 
-        Restores the coverage of the old _extract_testing_requirements /
-        _extract_qaqc helpers, whose bare-word matching was broader than the
-        spec_analyzer block's compliance keyword/pattern sets. For each keyword
-        found (word-boundary, case-insensitive) produces a useful entry: the
-        matched keyword plus a short surrounding-context snippet. Results are
-        merged with `existing` (the block's flags) and deduplicated, preserving
-        the block's entries first.
-        """
-        merged = list(existing or [])
-        seen = {str(e).strip().lower() for e in merged}
-        text = full_text or ""
-        for kw in keywords:
-            # word-boundary, case-insensitive — \b around the literal keyword
-            m = re.search(r'\b' + re.escape(kw) + r'\b', text, re.IGNORECASE)
-            if not m:
-                continue
-            start = max(0, m.start() - 40)
-            end = min(len(text), m.end() + 40)
-            snippet = " ".join(text[start:end].split())
-            entry = f"{kw}: {snippet}" if snippet else kw
-            if entry.strip().lower() not in seen:
-                seen.add(entry.strip().lower())
-                merged.append(entry)
-        return merged
+            block = SpecAnalyzerBlock()
+        return block
     async def analyze_spec_section(self, input_data: Any, params: Dict) -> Dict:
         return await self.process_specification_full(input_data, params)
     def _get_historical_benchmark_block(self):
@@ -683,14 +689,28 @@ class ConstructionContainer(
         return next((t for t in trades if t in text.lower()), "general")
     async def analyze_schedule_risk(self, input_data: Any, params: Dict) -> Dict:
         return await self.parse_primavera_schedule(input_data, params)
+    def _drawing_reader(self):
+        """The drawing_qto block, also where no block registry runs (a product or a test that holds the container alone)."""
+        block = self._resolve_block("drawing_qto")
+        if block is None:
+            from app.blocks.drawing_qto import DrawingQTOBlock
+
+            block = DrawingQTOBlock()
+        return block
+    def _read_off_page(self, what: str, page) -> List[Dict]:
+        """``tables_on`` or ``markups_on`` of the drawing_qto block for one open page. A page that cannot be read is logged,
+        for an empty list means that the page holds none."""
+        try:
+            return getattr(self._drawing_reader(), what)(page)
+        except Exception:
+            logger.warning("drawing_qto.%s could not read page %s; reporting none", what, getattr(page, "number", "?"), exc_info=True)
+            return []
     def _extract_tables_advanced(self, page) -> List[Dict]:
-        """Not yet implemented; returns empty list — callers should check."""
-        # TODO: integrate a real PDF table extractor (e.g. pdfplumber / camelot).
-        return []
+        """The ruled tables of a drawing page, cell by cell, with a hint of their kind (drawing_qto)."""
+        return self._read_off_page("tables_on", page)
     def _extract_annotations(self, page) -> List[Dict]:
-        """Not yet implemented; returns empty list — callers should check."""
-        # TODO: walk page annotations (PyMuPDF `page.annots()`) and normalise.
-        return []
+        """The review marks on a drawing page with their author (drawing_qto)."""
+        return self._read_off_page("markups_on", page)
     def _extract_specs_advanced(self, text: str) -> List[Dict]:
         specs = []
         grade_pattern = r'\b(C\d{2,3}|M\d{2,3}|S\d{2,3}|Grade\s+\d+)\b'
@@ -702,7 +722,13 @@ class ConstructionContainer(
             })
         return specs
     def _extract_title_block(self, sheet_data: Dict) -> Dict:
-        return {}
+        """The labelled title-block fields of a sheet's plain text (drawing_qto). A field that is not there is None, and
+        ``fields_found`` counts the ones that are."""
+        return self._drawing_reader().fields_from_text((sheet_data or {}).get("raw_text") or "")
+    async def _read_title_block(self, file_path: str, sheet_data: Dict) -> Dict:
+        """The title block of a drawing's first page by where its labels stand, or from its text when only that is at hand."""
+        read = await self._drawing_reader().process(None, {"action": "title_block", "file_path": Path(file_path)})
+        return read if read.get("status") == "success" else self._extract_title_block(sheet_data)
     def _extract_scale(self, text: str) -> Optional[str]:
         scale_match = re.search(r'\b\d+\s*:\s*\d+\b', text)
         return scale_match.group(0) if scale_match else None
@@ -722,14 +748,18 @@ class ConstructionContainer(
     def _normalize_block_clash(self, clash: Dict, model_file: str) -> Dict:
         """Normalize a bim_extractor clash into the container clash shape so the
         thin shaping helpers (by-discipline grouping, coordination agenda) work."""
-        category = clash.get("category", "unknown")
+        sides = [clash.get(k) or "unknown" for k in ("category_a", "category_b")]
+        names = [clash.get(f"name_{k}") or clash.get(f"element_{k}") for k in ("a", "b")]
+        key = "|".join(str(v) for v in (model_file, clash.get("element_a"), clash.get("element_b")))
         return {
-            "clash_id": f"CLASH-{abs(hash((model_file, clash.get('element_a'), clash.get('element_b')))) % 100000:05d}",
-            "type": clash.get("type", "name_duplicate"),
-            "description": clash.get("description", ""),
+            # the same pair keeps its number from one run to the next
+            "clash_id": f"CLASH-{zlib.crc32(key.encode('utf-8')):08X}",
+            "type": clash.get("type"),
+            "description": f"{names[0]} ({sides[0]}) runs {clash.get('overlap_mm')} mm into {names[1]} ({sides[1]})",
             "severity": clash.get("severity", "warning"),
-            "involved_disciplines": [category],
-            "category": category,
+            "involved_disciplines": sorted(set(sides)),
+            "category": " / ".join(sides),
+            "overlap_mm": clash.get("overlap_mm"),
             "element_a": clash.get("element_a"),
             "element_b": clash.get("element_b"),
             "model_file": model_file,
@@ -830,7 +860,7 @@ class ConstructionContainer(
             parts.append(f"  - {trade}: {count}")
         parts.append("")
         parts.append("WORK COMPLETED:")
-        for act in activities[:5]:
+        for act in activities:
             parts.append(f"• {act['description']} at {act.get('location', 'site')}")
         if not activities:
             parts.append("• General site activities ongoing")
@@ -992,7 +1022,7 @@ class ConstructionContainer(
 
     Key Events:
     """
-        for i, event in enumerate(events[:5], 1):
+        for i, event in enumerate(events, 1):
             exec_summary += f"{i}. {event.get('description', 'Unknown event')} ({event.get('delay_days', 0)} days)\n"
     
         full_narrative = f"""BACKGROUND
@@ -1179,9 +1209,9 @@ class ConstructionContainer(
             "baseline_critical_count": len(baseline_critical_ids),
             "updated_critical_count": len(updated_critical_ids),
             "critical_path_unchanged": len(removed) == 0 and len(added) == 0,
-            "newly_critical": added[:50],
-            "no_longer_critical": removed[:50],
-            "unchanged_critical": unchanged[:50],
+            "newly_critical": added,
+            "no_longer_critical": removed,
+            "unchanged_critical": unchanged,
         }
     def _parse_event_date(self, val):
         """Parse a delay-event date string into a ``date`` object, or None."""
@@ -1344,7 +1374,7 @@ class ConstructionContainer(
         checks["completeness_score"] = (checks["with_geometry"] / len(elements) * 100) if elements else 0
         return checks
     def _generate_api_payloads(self, operations: List[Dict], platform: str) -> List[Dict]:
-        return [{"platform": platform, "operation": op} for op in operations[:5]]
+        return [{"platform": platform, "operation": op} for op in operations]
     def _generate_sync_recommendations(self, quality: Dict, platform: str) -> List[str]:
         recs = []
         if quality.get("duplicate_ids", 0) > 0:
@@ -1372,7 +1402,7 @@ class ConstructionContainer(
             return {"suggested_action": "claims_builder", "reason": "Delay analysis complete - prepare formal claim submission", "confidence": 0.92}
     
         if "process_specification_full" in completed_actions:
-            return {"suggested_action": "submittal_log_generator", "reason": "Specifications parsed - extract all required submittals", "confidence": 0.85}
+            return {"suggested_action": "submittal_log_generator", "reason": "Specification read - its sentences name the submittals", "confidence": 0.85}
     
         if "tender_bid_analysis" in completed_actions:
             return {"suggested_action": "process_contract", "reason": "Bid selected - prepare contract with identified risks", "confidence": 0.80}
@@ -1427,7 +1457,7 @@ class ConstructionContainer(
         # Route to the real schedule parser (Primavera P6 / XER).
         p = dict(params or {})
         p["file_path"] = file_path
-        return await self.parse_primavera_schedule({"file_path": file_path}, p)
+        return await self.parse_primavera_schedule({}, p)
     async def qa_inspection(self, input_data: Any, params: Dict) -> Dict:
         """Legacy QA inspection wrapper"""
         p = params or {}
@@ -1562,17 +1592,17 @@ class ConstructionContainer(
             "raw": doc_result if params.get("include_raw") else None
         }
     async def spec_analyze(self, input_data: Any, params: Dict) -> Dict:
-        """Delegate to SpecAnalyzerBlock: extract grades, materials, compliance."""
+        """Delegate to SpecAnalyzerBlock: the facts of a text, each with its sentence."""
         block = self._resolve_block("spec_analyzer")
         if block is None:
             return {"status": "error", "error": "spec_analyzer block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     async def sympy_reason(self, input_data: Any, params: Dict) -> Dict:
         """Delegate to SymPyReasoningBlock: variance analysis + recommendations."""
         block = self._resolve_block("sympy_reasoning")
         if block is None:
             return {"status": "error", "error": "sympy_reasoning block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     async def orchestrate(self, input_data: Any, params: Dict) -> Dict:
         """Delegate to SmartOrchestratorBlock: keyword → action routing."""
         block = self._resolve_block("smart_orchestrator")
@@ -1584,25 +1614,25 @@ class ConstructionContainer(
         block = self._resolve_block("formula_executor_v2")
         if block is None:
             return {"status": "error", "error": "formula_executor_v2 block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     async def bim_extract(self, input_data: Any, params: Dict) -> Dict:
         """Delegate to BIMExtractorBlock: IFC element + quantity extraction."""
         block = self._resolve_block("bim_extractor")
         if block is None:
             return {"status": "error", "error": "bim_extractor block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     async def learn(self, input_data: Any, params: Dict) -> Dict:
         """Delegate to LearningEngineBlock: record corrections + promote tiers."""
         block = self._resolve_block("learning_engine")
         if block is None:
             return {"status": "error", "error": "learning_engine block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     async def recommend(self, input_data: Any, params: Dict) -> Dict:
         """Delegate to RecommendationTemplateBlock: rule-based recommendations."""
         block = self._resolve_block("recommendation_template")
         if block is None:
             return {"status": "error", "error": "recommendation_template block unavailable"}
-        return await block.process(input_data, params)
+        return await block.process(*handed_on(block, input_data, params))
     @staticmethod
     def _detect_project_type_from_brief(brief: str) -> str:
         """Keyword heuristic to infer project_type from a free-text brief."""
@@ -1638,10 +1668,15 @@ class ConstructionContainer(
             "action_count": len(actions),
         }
     async def route(self, action: str, input_data: Any, params: Dict) -> Dict:
-        data = input_data if isinstance(input_data, dict) else {}
-        p = params or {}
-        action = data.get("action") or p.get("action") or action
-    
+        said, refusal = one_call(input_data, params)
+        if refusal:
+            return {"status": "error", "error": refusal}
+        action = said.get("action") or action
+        # An action finds each field in either place, whichever of the two it looks in.
+        p = said
+        if isinstance(input_data, dict):
+            input_data = {k: v for k, v in said.items() if k != "action"}
+
         if not action:
             return {"status": "error", "error": "No action specified"}
     
@@ -1719,7 +1754,7 @@ class ConstructionContainer(
         if not handler:
             return {"status": "error", "error": f"Unknown action: {action}", "known_actions": sorted(handlers.keys())}
 
-        return await handler(input_data, params)
+        return await handler(input_data, p)
     def get_actions(self) -> Dict[str, Any]:
         return {
             "chat": self.chat,

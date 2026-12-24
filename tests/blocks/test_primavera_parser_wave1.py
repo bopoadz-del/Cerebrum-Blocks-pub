@@ -43,7 +43,7 @@ def test_real_cpm_replaces_low_float_filter():
     block = PrimaveraParserBlock()
     with tempfile.TemporaryDirectory() as td:
         xer = _mini_xer(os.path.join(td, "planted.xer"))
-        out = asyncio.run(block.process({"file_path": xer}))
+        out = asyncio.run(block.process(None, {"file_path": xer}))
 
     assert out["status"] == "success", out.get("error")
     cpm = out["cpm"]

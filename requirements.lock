@@ -137,6 +137,8 @@ primp==2.0.0
 prometheus_client==0.26.0
 propcache==0.5.2
 protobuf==6.33.6
+psycopg==3.3.11
+psycopg-binary==3.3.11
 pyarrow==25.0.1
 pyasn1==0.6.4
 pyasn1_modules==0.4.2

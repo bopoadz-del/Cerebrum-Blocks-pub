@@ -1,8 +1,79 @@
 """Shared helpers for the construction container package."""
 
+import os
 import re
 from datetime import datetime
-from typing import Any, Optional
+from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
+
+from app.core.one_call import NotOneCall, names_a_place, plain_name
+from app.core.one_call import one_call as shared_call
+
+
+_TEXT = "; send the text itself as extracted_text instead"
+#: The fields of the container that name a file: only the program says them, beside the input, and what can be sent instead.
+PLACES = {"file_path": _TEXT, "contract_file": "", "schedule_file": "", "baseline_file": "", "updated_file": "", "spec_file": "", "design_file": "", "as_built_file": "",
+          "ifc_file": "", "bim_file": "", "discipline_models": "", "photos": "", "voice_files": "", "path": "", "pdf_path": _TEXT, "docx_path": _TEXT, "xlsx_path": "",
+          "output_path": "", "overwrite": "", "system_prompt_file": "; send system_prompt instead"}
+
+
+def one_call(inside: Any, beside: Any) -> Tuple[Dict[str, Any], Optional[str]]:
+    """Every field of a call once, from the input and from what the program says beside it, and why it is refused: by the
+    rule every block has, ``app.core.one_call``. A path comes back as text."""
+    inside, beside = (place if isinstance(place, dict) else {} for place in (inside, beside))
+    models = next((v for k, v in inside.items() if plain_name(k) == "discipline_models"), None)
+    if isinstance(models, dict) and (wrong := names_a_place(list(models.values()), PLACES)):  # by discipline: each value is a file
+        return {}, f"discipline_models {wrong}"
+    try:
+        said = shared_call(inside, beside, places=PLACES)
+    except NotOneCall as exc:
+        return {}, str(exc)
+    return {k: _as_text(v) if k in PLACES else v for k, v in said.items()}, None
+
+
+class GivenPath(str):
+    """A path the program gave, as text: every action reads it as text, and it is known for the program's when one action
+    of the container asks another. Text that a request sent is never one."""
+
+    def __fspath__(self) -> str:
+        return str(self)
+
+
+def _as_text(value: Any) -> Any:
+    if isinstance(value, (str, os.PathLike)):  # one_call has let it through, so the program said it
+        return GivenPath(os.fspath(value))
+    if isinstance(value, (list, tuple)):
+        return [_as_text(v) for v in value]
+    return {k: _as_text(v) for k, v in value.items()} if isinstance(value, dict) else value
+
+
+def as_the_program(block: Any, fields: Dict[str, Any]) -> Dict[str, Any]:
+    """Paths as a block takes them from the Store's own code: a ``pathlib.Path``, which no request can send."""
+    places = getattr(block, "places", None) or {}
+    return {k: Path(v) if k in places and isinstance(v, str) and v.strip() and k in PLACES else v for k, v in fields.items()}
+
+
+#: What the container's own call says of itself; no block of it is told.
+_OWN_WORDS = ("action", "tenant_id", "user_id", "_namespace")
+
+
+def handed_on(block: Any, input_data: Any, params: Any) -> Tuple[Any, Dict[str, Any]]:
+    """The container's call as one of its blocks is given it: without the container's own action, and without a project's id
+    where the block has no use for one. A field the block does not know goes with the rest, and the block refuses it by name."""
+    own = _OWN_WORDS if "project_id" in (getattr(block, "takes", None) or ("project_id",)) else (*_OWN_WORDS, "project_id")
+    without = lambda fields: as_the_program(block, {k: v for k, v in fields.items() if k not in own})
+    return without(input_data) if isinstance(input_data, dict) else input_data, without(params or {})
+
+
+#: Names under which a block is given its file or its text; the container says that one itself.
+_SOURCES = ("file_path", "file", "bytes", "path", "text", "input", "url")
+
+
+def for_block(block: Any, fields: Dict[str, Any]) -> Dict[str, Any]:
+    """Of an analysis' own fields, the settings that the block it asks has. ``ifc_file`` or a list of models is this container's,
+    and which file the block reads is said beside these."""
+    takes = getattr(block, "takes", None)
+    return dict(fields) if takes is None else {k: v for k, v in fields.items() if k in takes and k not in ("action", *_SOURCES)}
 
 
 def _safe_float(value: Any, default: float = 0.0) -> float:

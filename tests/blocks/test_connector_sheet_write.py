@@ -216,3 +216,40 @@ def test_health_reports_wiring_without_writing():
     assert res["data"]["provider"] == "google_sheets"
     assert res["data"]["transport_wired"] is False
     assert res["data"]["allowlist_size"] == 1
+
+
+def _commit(answer):
+    block = ConnectorSheetWriteBlock(config={"target_allowlist": ["sheetA"]})
+    block.wire_consent_hook(lambda target, payload: True)
+    block.wire_transport(lambda provider, request: answer)
+    stage_id, staged = _staged(block)
+    return block, _result(block, {"target": "sheetA", "stage_id": stage_id, "staged_updates": staged}, {"action": "commit"})
+
+
+@pytest.mark.parametrize("answer", [
+    {"ok": False}, {"success": False}, {"status": "failed"}, {"status": "rejected by the owner"}, {"message": "try later"}, {"ok": "no"}, {"ok": 1}, {"ok": None},
+    {"updatedCells": 0}, {"updatedCells": 1}, {"updatedCells": True}, {"updatedCells": "2"}, {"ok": True, "updatedCells": 1}, {"ok": False, "updatedCells": 2},
+    {"ok": True, "error": "quota"}, {"ok": True, "errors": ["row r-1"]}, {}, None, [], "ok", True,
+])
+def test_what_is_not_a_confirmation_is_not_a_write(answer):
+    """{"ok": False}, {"success": False} and a status in words were all answered "written": 2."""
+    block, res = _commit(answer)
+    assert res["status"] == "failed" and "did not confirm the write" in res["reason"]
+    assert res["data"]["no_span"] == "no row was written" and "written" not in res["data"]
+    assert block.trace_events()[-1]["result"] == "failed"
+
+
+@pytest.mark.parametrize("answer", [{"ok": True}, {"updatedCells": 2}, {"ok": True, "updatedCells": 2, "error": None}, {"ok": True, "revision": 7}])
+def test_a_confirmation_is_a_write(answer):
+    _, res = _commit(answer)
+    assert res["status"] == "ok" and res["data"]["written"] == 2 and res["data"]["provider_response"] == answer
+
+
+@pytest.mark.parametrize("answer,fine", [
+    ({"ok": True, "status": "partial"}, False), ({"ok": True, "status": "failed"}, False), ({"updatedCells": 2, "status": "Error"}, False), ({"ok": True, "state": "pending"}, False),
+    ({"ok": True, "status": 207}, False), ({"ok": True, "status_code": "500"}, False), ({"ok": True, "success": False}, False), ({"ok": True, "failed": ["r-1"]}, False), ({"ok": True, "status": False}, False),
+    ({"ok": True, "status": "OK"}, True), ({"updatedCells": 2, "status": 200}, True), ({"ok": True, "failed": [], "status": "completed"}, True), ({"ok": True, "status": None, "success": True}, True)])
+def test_ok_beside_a_status_that_says_otherwise_is_no_written_sheet(answer, fine):
+    from app.blocks.connector_sheet_write import _confirmed
+
+    assert _confirmed(answer, 2) is fine

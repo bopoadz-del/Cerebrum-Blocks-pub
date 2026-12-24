@@ -1,40 +1,36 @@
 #!/usr/bin/env python3
+"""IFC models of a project, as a part of a product: parse one, list its elements, find what stands in a box, compare two
+versions, index a folder. No key and no network.
+
+The code is in ``ifcmodels/`` beside this file and runs on the code of two other blocks: a product takes the folders ``bim``
+and ``bim_extractor``, and ``drawing_qto`` as well when it reads PDF drawings (``process_pdf``), and keeps them side by side.
+
+    run(action="compare_versions", old_version="march.ifc", new_version="may.ifc")["added"]
+    run(action="spatial_query", file_path="tower.ifc", bbox=[0, 0, 0, 5, 5, 3])["matches_by_type"]
+
+Every answer is a dict with ``status``: "success", or "error" with the reason in ``error``.
 """
-Auto-generated adapter for Cerebrum block: bim
-Wraps app.blocks.bim into a synchronous run() function.
-"""
 
-import asyncio
-from app.blocks import get_block
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any
+
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from ifcmodels import ACTIONS, ModelError, answer, gather, refusal
+
+__all__ = ["ACTIONS", "ModelError", "answer", "run"]
 
 
-def _run_async(coro):
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One call: ``action`` with its inputs, in ``input`` or beside it. ``input`` may also be the model's path. What stands
+    beside ``input`` is the product's word: where a request's input says otherwise the call is refused."""
     try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
-
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
-
-
-def run(**kwargs):
-    """
-    Execute the bim block.
-    Accepts keyword args matching the block's inputs/params.
-    Returns the standardized block result payload.
-    """
-    block_cls = get_block("bim")
-    instance = block_cls()
-
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
-        message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "bim block failed")
-
-    return envelope.get("result", envelope)
+        action, given = gather(kwargs.pop("input", None), kwargs)
+    except ModelError as exc:
+        return refusal(exc)
+    return answer(action, given)

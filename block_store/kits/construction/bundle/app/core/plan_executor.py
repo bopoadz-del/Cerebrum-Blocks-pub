@@ -13,7 +13,7 @@ from app.schemas.execution_plan import (
 )
 from app.schemas.project_session import ProjectSession
 from app.lib.pm_computations import (
-    compute_cpm, resource_histogram, gantt_data, compress_schedule,
+    a_date, compute_cpm, declared_week, resource_histogram, gantt_data, compress_schedule,
 )
 
 
@@ -52,6 +52,14 @@ def _require_cpm_input(session: ProjectSession) -> CPMInput:
             "No activities in the session — load a schedule first."
         )
     return CPMInput.model_validate({"activities": activities})
+
+
+def _working_week(session: ProjectSession, args: dict):
+    """The project's own week: the step's ``work_weekdays`` and ``holidays``, else the session's ``working_week``.
+    None when neither declares one; the kernel then says what it needs."""
+    week = declared_week(args)
+    kept = session.data.get("working_week")
+    return week if week is not None or not isinstance(kept, dict) else declared_week(kept)
 
 
 class PlanExecutor:
@@ -120,6 +128,8 @@ class PlanExecutor:
         hist = resource_histogram(
             out.results, cpm_input.activities,
             period_unit=step.args.get("period_unit", "week"),
+            calendar=_working_week(session, step.args),
+            project_start=a_date(step.args["project_start"], "project_start") if step.args.get("project_start") else None,
         )
         value = hist.model_dump(mode="json")
         session.data[step.output_key or "manpower"] = value

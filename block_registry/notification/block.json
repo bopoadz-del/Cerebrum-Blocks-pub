@@ -16,7 +16,7 @@
   "description": "Send notifications via Email, Webhook, Slack, or MCP",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3312137f547cf8206b6ef82bb7be43c21238dfaf870c20d080c696f48ce9fe1c",
+    "block.json": "d76196da83fe52d2a8d752adf07fbbeb034463c0a785861a073c60d20621fd8a",
     "block.py": "54b89f6527312074e29a1c5504bd0a6cc437dabd7f78b437c38baf4896c4fd4e"
   },
   "execution": {
@@ -118,6 +118,7 @@
   "layer": 2,
   "name": "Notification",
   "never": [],
+  "operator_sign_in": [],
   "outputs": [
     {
       "description": "Status",
@@ -264,7 +265,7 @@
     }
   ],
   "requires": [],
-  "signature": "LtK7joxVt0OqURwgC4mMwXQU+WaJggvXMfNbNGCdbtp068AOYQ6A5Ne/FCZZ9kTr8KUcmXCBDDQIEH1AryvuBg==",
+  "signature": "NGBQBxBwEkMk3LI/w5J7k+9MqijSbGQUVlKSO2m2+Rh3jMlp0HodD5PxXLh8kw+lXwMYEZETWFnPXn2gH2LUAw==",
   "tags": [
     "notification",
     "messaging",

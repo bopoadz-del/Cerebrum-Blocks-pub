@@ -1,11 +1,23 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Extract grade requirements, material specs, and compliance flags from specification PDFs",
+  "description": "Gives the facts of a specification, a text or a PDF with a text layer: every figure, grade, standard, date and duration with its unit and the whole sentence it stands in, none left out. How a product uses it: the list is given to the product's own language model with the sentences; the model says what each means and quotes the sentence. Without a model a person reads the list. The block never says that a thing is required, forbidden, a maximum, a minimum, the contract value or an obligation. The fields of the first version that said what is asked for (grade_requirements, material_specs, compliance_flags) are null. What a grade or a standard is by its own standard is added for the common ones only. A file is named by the product's own code only, beside the input; a path in the input, which a request can send, is refused. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3d0ba183c96eaa0c2ef6090578fc1aef546e6bebb5211e11d36c4e21eb79b595",
-    "block.py": "a22f9a90d487eea7f697d15ca2917f212b5990db027aceb9b0856f0bc776a947"
+    "Dockerfile": "1ecba21547d6cf03a2c3f346923c24e7edb65f1476d08c16eeab138e563110be",
+    "block.json": "23069447e1e316fe7d9152eb68be65ad0d074843a0bd5929f0e8830685b741c0",
+    "block.py": "2f8c394ffe8716d488cdf91f99287044dc71bcb480807005e39bda013a36007d",
+    "kspecread/__init__.py": "0cafa4280003c946d7edf7e2f3f8f5bc8c4891bea73b80d579251cb8683820ae",
+    "kspecread/codes.py": "68fa37ee55d2731867c0f88e83bfc08173b5efe0d1fcb8b6e3d1a5d3df8a3ac8",
+    "kspecread/deciding.py": "545f505ca10bfed0f7495a1a69d26613e9e7927603bd521ce44a9f8e7109afe4",
+    "kspecread/facts.py": "197417e9f8380ec59dbefe5d96e0c7b8a9348faa66e23260112fb7b5336c0caa",
+    "kspecread/figures.py": "3e0ee3383ecbf9e46ac66d2a6def81a4c7719072fcf75f4986a5f1e89bdc3292",
+    "kspecread/grades.py": "4684c840a9878dad00ebe9ca43113f8cd7505014dcf2a8444bf5516a1edd5f10",
+    "kspecread/numbers.py": "9348232b826e6c5458679219d5d8a4c752592a0af0c3b81c69212f973f99eebc",
+    "kspecread/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "kspecread/sentences.py": "18710f090d75e7f49f431519f8c4b4c4d44d853912f6e96bc1be9cbf34841d72",
+    "kspecread/spec.py": "d6d41b377a82c92bcb249b1ba8f470c86dac1449487835082e52a6a140742e8b",
+    "kspecread/units.py": "600b495559fb5d494b6d0686dde0cdce047c6dba9577906f364b2948669567dd",
+    "requirements.txt": "f30b9336f12918a1b23124f6d7adbdff4ffe0595be679af93e245c81cc6d817f"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/spec_analyzer:latest",
@@ -14,32 +26,23 @@
   "id": "spec_analyzer",
   "inputs": [
     {
-      "description": "Upload project specification PDF...",
+      "description": "The text of a specification, or a record with text",
       "name": "input",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "A PDF, named by the product's own code beside the input; in the input a path is refused, for a request could name any file here",
+      "name": "file_path",
       "required": false,
       "type": "file"
     },
     {
       "default": 100,
-      "description": "Configuration parameter: max_pages",
+      "description": "The most pages of a PDF to read; pages left unread are told",
       "name": "max_pages",
       "required": false,
       "type": "number"
-    },
-    {
-      "default": [
-        "astm",
-        "aci",
-        "aisc",
-        "iso",
-        "bs",
-        "en",
-        "saso"
-      ],
-      "description": "Configuration parameter: compliance_standards",
-      "name": "compliance_standards",
-      "required": false,
-      "type": "array"
     }
   ],
   "layer": 3,
@@ -47,30 +50,54 @@
   "never": [],
   "outputs": [
     {
-      "description": "Grade Requirements",
-      "name": "grade_requirements",
+      "description": "Every figure, grade, standard, date and duration in the order written: kind, value, unit, currency, raw, the whole sentence it stands in (also over a line or a page break), page, start and end in that page, words_that_decide (\"not\", \"more than\", \"prohibited\", \"maximum\", \"per m3\") and meaning, which is always \"for the reader of the sentence\". Figures of a range, a tolerance or sides are each a fact and say what they are written together with",
+      "name": "facts",
       "type": "list"
     },
     {
-      "description": "Material Specs",
-      "name": "material_specs",
+      "description": "Figures and dates that can be read in more than one way, with the reason, the sentence and, where it can be told, the numbers they may be",
+      "name": "not_read",
       "type": "list"
     },
     {
-      "description": "Compliance Flags",
-      "name": "compliance_flags",
+      "description": "Materials, papers, checks, clauses and parties that a sentence names, with the sentence; not whether they are asked for",
+      "name": "named",
       "type": "list"
     },
     {
-      "description": "Sections",
+      "description": "The standards the text names, once each, how often, and what they cover where it is known; not whether they apply",
+      "name": "standards_referenced",
+      "type": "list"
+    },
+    {
+      "description": "How many sections there are; their titles are in sections",
       "name": "sections_found",
       "type": "number"
+    },
+    {
+      "description": "Pages of a PDF that hold no text and were not read",
+      "name": "pages_without_text",
+      "type": "list"
+    },
+    {
+      "description": "One line for whoever is handed the list",
+      "name": "how_to_use",
+      "type": "string"
+    },
+    {
+      "description": "Always null since version 2.0.0, and so are material_specs and compliance_flags: what is asked for is for the reader of the sentence",
+      "name": "grade_requirements",
+      "type": "list"
     }
   ],
+  "package": "kspecread",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "pymupdf",
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -82,20 +109,10 @@
     {
       "kind": "file",
       "scope": "local.read"
-    },
-    {
-      "kind": "file",
-      "scope": "input_document"
-    },
-    {
-      "kind": "config",
-      "scope": "runtime"
     }
   ],
-  "requires": [
-    "pdf"
-  ],
-  "signature": "9tTsgwPQJUW29pV3O6leJPaqWDVUSe7xxCDcBrY5/Dmw4jEKbKdxjkgFI8Uk4zn/1VdBwOR1Q4yEosCSAmYoAg==",
+  "requires": [],
+  "signature": "Hf22B/Mysnw08Bz588uOaZnsYJl8Cl4LAF4T/OdGESZHTrIcw0SyD7FJJDMz4bLaUfVIrd2m7n6Qz6hrZbF3Bw==",
   "tags": [
     "domain",
     "construction",
@@ -107,22 +124,12 @@
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "Upload project specification PDF...",
+      "label": "Specification text",
       "name": "input",
-      "widget": "file"
-    },
-    {
-      "label": "Max Pages",
-      "name": "max_pages",
-      "widget": "number"
-    },
-    {
-      "label": "Compliance Standards",
-      "name": "compliance_standards",
-      "widget": "json"
+      "widget": "text"
     }
   ],
-  "version": "1.0.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",

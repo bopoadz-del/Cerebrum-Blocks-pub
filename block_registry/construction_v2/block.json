@@ -1,11 +1,22 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Construction document analysis with typed input/output",
+  "description": "Gives the facts of a construction text: every figure, grade, standard, date and duration with its unit or currency and the whole sentence it stands in, none left out. How a product uses it: the list is given to the product's own language model with the sentences; the model says what each means and quotes the sentence. Without a model a person reads the list. The block never says that a thing is required, forbidden, a maximum, a minimum, the contract value or an obligation. A multiplier is taken in where it stands beside its figure (2.5 million m3); one that stands at the other end of a range is not, and the figure is listed as not read. It works nothing out and adds nothing up. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "587c75c74637ca1e5f71bd423dcb1642278865b7808ba5c373c33b2a7510c633",
-    "block.py": "d06213ed2fb61d35a9ecaca5f662755e3cc2a3516deda4cf00468c59cf21bec7"
+    "Dockerfile": "45f76a6698fe101e9556c4623539e9b32a7b9e90eb3388b0ad264ab75a43feb6",
+    "block.json": "397c7d13a604e06ac0197b1eb0c71836c1961ba2a5ae2b123b5c6c6ea54bcdae",
+    "block.py": "d0b3b2768501c2e7f366a4b39b2cdf7f979c077537b338c7c2497cad6a859dce",
+    "ksitetext/__init__.py": "79d8c741c6129beaeb3eb6f3f963ae492c108a9170d1c15fa2c63198bf4b6589",
+    "ksitetext/codes.py": "68fa37ee55d2731867c0f88e83bfc08173b5efe0d1fcb8b6e3d1a5d3df8a3ac8",
+    "ksitetext/deciding.py": "545f505ca10bfed0f7495a1a69d26613e9e7927603bd521ce44a9f8e7109afe4",
+    "ksitetext/document.py": "8219296cf77433561c5451eb6f6a6df2eeb8bd5d07eaeee1e20651c36c751e80",
+    "ksitetext/facts.py": "197417e9f8380ec59dbefe5d96e0c7b8a9348faa66e23260112fb7b5336c0caa",
+    "ksitetext/figures.py": "3e0ee3383ecbf9e46ac66d2a6def81a4c7719072fcf75f4986a5f1e89bdc3292",
+    "ksitetext/numbers.py": "9348232b826e6c5458679219d5d8a4c752592a0af0c3b81c69212f973f99eebc",
+    "ksitetext/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "ksitetext/sentences.py": "18710f090d75e7f49f431519f8c4b4c4d44d853912f6e96bc1be9cbf34841d72",
+    "ksitetext/units.py": "600b495559fb5d494b6d0686dde0cdce047c6dba9577906f364b2948669567dd",
+    "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/construction_v2:latest",
@@ -20,39 +31,38 @@
       "type": "string"
     },
     {
-      "default": 0.85,
-      "description": "Configuration parameter: confidence_threshold",
-      "name": "confidence_threshold",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": "concrete",
-      "description": "Configuration parameter: default_trade",
-      "name": "default_trade",
-      "required": false,
-      "type": "string"
-    },
-    {
       "default": true,
-      "description": "Configuration parameter: extract_measurements",
+      "description": "Whether to give measurements",
       "name": "extract_measurements",
       "required": false,
       "type": "boolean"
     },
     {
       "default": true,
-      "description": "Configuration parameter: extract_quantities",
+      "description": "Whether to give quantities",
       "name": "extract_quantities",
       "required": false,
       "type": "boolean"
     },
     {
       "default": true,
-      "description": "Configuration parameter: extract_materials",
+      "description": "Whether to give materials",
       "name": "extract_materials",
       "required": false,
       "type": "boolean"
+    },
+    {
+      "description": "The kind of document, when the caller knows it: drawing, specification, contract, schedule, generic, ncr, rfi, payment, change_order, design_review or risk",
+      "name": "analysis_type",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 1000,
+      "description": "The most measurements to give; how many were left out is said. facts is always whole",
+      "name": "max_measurements",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -60,30 +70,58 @@
   "never": [],
   "outputs": [
     {
-      "description": "Concrete",
-      "name": "concrete_volume_m3",
-      "type": "number"
+      "description": "Every figure, grade, standard, date and duration in the order written: kind, value, unit, currency, raw, the whole sentence it stands in (also over a line or a page break), page, start and end in that page, words_that_decide (\"not\", \"more than\", \"prohibited\", \"maximum\", \"per m3\") and meaning, which is always \"for the reader of the sentence\". Figures of a range, a tolerance or sides are each a fact and say what they are written together with",
+      "name": "facts",
+      "type": "list"
     },
     {
-      "description": "Steel",
-      "name": "steel_weight_kg",
-      "type": "number"
+      "description": "Figures and dates that can be read in more than one way, with the reason, the sentence and, where it can be told, the numbers they may be",
+      "name": "not_read",
+      "type": "list"
     },
     {
-      "description": "Floor Area",
-      "name": "floor_area_m2",
-      "type": "number"
+      "description": "Materials, papers, checks, clauses and parties that a sentence names, with the sentence; not whether they are asked for",
+      "name": "named",
+      "type": "list"
     },
     {
-      "description": "Confidence",
+      "description": "Those of the facts that carry a unit, with their kind as type",
+      "name": "measurements",
+      "type": "array"
+    },
+    {
+      "description": "The same by kind (volume, area, length, mass, count, time ...): value, unit, raw",
+      "name": "quantities",
+      "type": "object"
+    },
+    {
+      "description": "The materials the text names",
+      "name": "materials",
+      "type": "array"
+    },
+    {
+      "description": "Of a schedule: each line with an activity's id, and every length of time and date written in it. Which one is its duration is for the reader",
+      "name": "activities",
+      "type": "array"
+    },
+    {
+      "description": "The share of the text's figures and codes that could be read in one way; it does not say that the text is right",
       "name": "confidence",
       "type": "percentage"
+    },
+    {
+      "description": "One line for whoever is handed the list",
+      "name": "how_to_use",
+      "type": "string"
     }
   ],
+  "package": "ksitetext",
   "permissions": {
     "blocks": [],
     "filesystem": false,
-    "imports": [],
+    "imports": [
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -91,14 +129,10 @@
     {
       "kind": "caller",
       "scope": "input"
-    },
-    {
-      "kind": "config",
-      "scope": "runtime"
     }
   ],
   "requires": [],
-  "signature": "1DIGJpo6cyhS2QPLTuGV8s8GZPJnt36hYcqo7A1YeH5/QSpyDsmvRPo+YKOJSZQs6azcXMdQtWmj82W6H1BjBQ==",
+  "signature": "ENNO98I5qOUKi1Q2zV6G3bEwIXc/Vycn8QXYFs5KwQiLCceDibD9Si0fLVShQpERMv8wxDX+17gPzgKN5KT6AQ==",
   "tags": [
     "domain",
     "construction",
@@ -110,16 +144,6 @@
     {
       "label": "Paste construction document text or chain from PDF/OCR...",
       "name": "input",
-      "widget": "text"
-    },
-    {
-      "label": "Confidence Threshold",
-      "name": "confidence_threshold",
-      "widget": "number"
-    },
-    {
-      "label": "Default Trade",
-      "name": "default_trade",
       "widget": "text"
     },
     {
@@ -138,7 +162,7 @@
       "widget": "toggle"
     }
   ],
-  "version": "2.0",
+  "version": "3.0",
   "writes": [
     {
       "kind": "caller",

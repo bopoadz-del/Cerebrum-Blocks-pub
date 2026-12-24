@@ -1,11 +1,25 @@
 {
-  "acceptance": [],
+  "acceptance": [
+    {
+      "check": "no items, or items with no benchmark and no drawing quantity, are refused with the reason",
+      "id": "nothing_to_compare",
+      "status": "refused"
+    },
+    {
+      "check": "lines of one item in two units, or one without a quantity, are not compared with the drawings and are named",
+      "id": "lines_of_one_item",
+      "status": "refused"
+    }
+  ],
   "author": "Cerebrum Team",
-  "description": "Heavy reasoning engine: symbolic variance analysis + data-driven construction recommendations",
+  "description": "Compares each item of a bill with a benchmark cost and with the quantity on the drawings: variance, z-score, one severity, cost impact and what to check, with the formulas used and a list of what could not be compared and why. The bill's lines of one item are added up before they are held against the drawings, and one unit under two names (m3, cum) is one unit; no unit is converted. An item that is on the drawings and not in the bill, or in the bill and not on the drawings, is named under not_compared. It also works a plain arithmetic expression exactly. With nothing to compare it refuses. No benchmark and no currency is built in. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "6c540a055a78eb2a6580c278e08954a56d5a92d84581e46ec4ac2b0d4b32946d",
-    "block.py": "d8a1d9aa5c1642b896a2ab98a09af4bae88bfe721c5e5bd5acc3220c4282ab54"
+    "Dockerfile": "4cafe013771a8ea59d3127b6b4169c87bacdd408c93cf24d7d4fac7162592376",
+    "bill_check/__init__.py": "98551520e866aa9ab97ae7ac224e6465e3266239808f28e291773f6c2ddc94dd",
+    "bill_check/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "block.json": "8df541be0e166b91bcc48bd6377902f11a570c6844aa8808081556561192ca50",
+    "block.py": "08ef968692a04690b2f4b0ab09c9b4ed26710afd7f8dea9857ed05154b6e5f1f",
+    "requirements.txt": "25f9f1fb1988b230147a1d3092d34e09c069eb7a6c6d6df46b3973b9f2d36efc"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/sympy_reasoning:latest",
@@ -14,22 +28,15 @@
   "id": "sympy_reasoning",
   "inputs": [
     {
-      "description": "{\"boq_data\": [...], \"drawing_data\": {}, \"spec_data\": {}, \"historical_benchmarks\": {}}",
+      "description": "{\"boq_data\": [{\"item_key\", \"quantity\", \"unit\", \"rate\" or \"unit_cost\", \"currency\"}], \"historical_benchmarks\": {item_key: {\"avg_cost\", \"std_dev\", \"unit\", \"currency\"}}, \"drawing_data\": {item_key: number or {\"qty\", \"unit\"}}, \"spec_data\": {}} or {\"expression\": \"(18.4 - 16) * 2850\"}",
       "name": "input",
       "required": false,
       "type": "json"
     },
     {
       "default": 10.0,
-      "description": "Configuration parameter: variance_threshold_pct",
+      "description": "Percent past which a variance is medium; past twice it, high (10 when not given)",
       "name": "variance_threshold_pct",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 0.7,
-      "description": "Configuration parameter: confidence_floor",
-      "name": "confidence_floor",
       "required": false,
       "type": "number"
     }
@@ -39,25 +46,64 @@
   "never": [],
   "outputs": [
     {
-      "description": "Recommendations",
+      "description": "What to check, for each variance over the threshold",
       "name": "recommendations",
       "type": "list"
     },
     {
-      "description": "Variances",
+      "description": "Each cost and quantity compared, with item_numbers (the bill's lines it is made of) and its severity: low, medium, high or critical",
       "name": "variances",
       "type": "list"
     },
     {
-      "description": "Cost Impacts",
+      "description": "What each variance is worth, where a quantity and a rate are given",
       "name": "cost_impacts",
       "type": "list"
+    },
+    {
+      "description": "Items or sides that could not be compared, and why; also each item that is only on the drawings or only in the bill",
+      "name": "not_compared",
+      "type": "list"
+    },
+    {
+      "description": "Items in the bill",
+      "name": "items_analyzed",
+      "type": "number"
+    },
+    {
+      "description": "Items compared",
+      "name": "items_compared",
+      "type": "number"
+    },
+    {
+      "description": "Variances of high or critical severity",
+      "name": "high_variance_count",
+      "type": "number"
+    },
+    {
+      "description": "The formulas worked",
+      "name": "formulas",
+      "type": "json"
+    },
+    {
+      "description": "The expression's value",
+      "name": "value",
+      "type": "number"
+    },
+    {
+      "description": "Why nothing was compared, in words",
+      "name": "error",
+      "type": "string"
     }
   ],
+  "package": "bill_check",
   "permissions": {
     "blocks": [],
     "filesystem": false,
-    "imports": [],
+    "imports": [
+      "sympy",
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -65,25 +111,22 @@
     {
       "kind": "caller",
       "scope": "input"
-    },
-    {
-      "kind": "config",
-      "scope": "runtime"
     }
   ],
   "requires": [],
-  "signature": "hV3pZ6rC14Xnz3LWIwyUofdOeQZFI0b+nThi+LM+Cs6Ep7HPUwC1DBbSuilacd3645AwpfiJC51XJgHI1ZyHBQ==",
+  "signature": "WIYZOAbP7JQxV+k/RdRq2w5lBtgP/Z40BYdhYSqMdQQ0Qy2NUd0W36wFIPRJJYmCu8VpyMOwoskGaxOnbWuADg==",
   "tags": [
     "domain",
     "construction",
     "reasoning",
     "math",
-    "ai"
+    "symbolic",
+    "sympy"
   ],
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"boq_data\": [...], \"drawing_data\": {}, \"spec_data\": {}, \"historical_benchmarks\": {}}",
+      "label": "{\"boq_data\": [{\"item_key\", \"quantity\", \"unit\", \"rate\" or \"unit_cost\", \"currency\"}], \"historical_benchmarks\": {item_key: {\"avg_cost\", \"std_dev\", \"unit\", \"currency\"}}, \"drawing_data\": {item_key: number or {\"qty\", \"unit\"}}, \"spec_data\": {}} or {\"expression\": \"(18.4 - 16) * 2850\"}",
       "name": "input",
       "widget": "json"
     },
@@ -91,14 +134,9 @@
       "label": "Variance Threshold Pct",
       "name": "variance_threshold_pct",
       "widget": "number"
-    },
-    {
-      "label": "Confidence Floor",
-      "name": "confidence_floor",
-      "widget": "number"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.2.0",
   "writes": [
     {
       "kind": "caller",

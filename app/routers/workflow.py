@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.core.security import refuse_what_is_not_the_requests
 from app.dependencies import require_api_key, get_block_instance
 
 router = APIRouter()
@@ -48,6 +49,7 @@ async def workflow_run(request: PipelineRequest, auth: dict = Depends(require_ap
     """Run a pipeline synchronously."""
     block = get_block_instance("workflow")
     payload = request.model_dump()
+    refuse_what_is_not_the_requests(payload, auth)
     result = await block.process(payload, {"action": "run"})
 
     if result.get("status") == "error":
@@ -77,6 +79,7 @@ async def workflow_schedule(request: PipelineRequest, auth: dict = Depends(requi
     """Schedule a pipeline to run recurringly."""
     block = get_block_instance("workflow")
     payload = request.model_dump()
+    refuse_what_is_not_the_requests(payload, auth)
     result = await block.process(payload, {"action": "schedule"})
 
     if result.get("status") == "error":

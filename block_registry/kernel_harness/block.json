@@ -8,11 +8,11 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "conversation",
-  "description": "An AI assistant for a product: it answers a signed-in person's questions from the customer's own files, formulas and kernels, with any model provider. Code checks each figure in an answer against the cell, page or formula it came from, cites it, and takes out one that fails. One folder for each customer; the product keeps its own sign-in and screens. It starts empty. The operator sets one provider's key in the environment; without one the rest works and a question is answered 'no AI model is connected'. For a product whose user asks for an AI assistant or answers from uploaded documents; not needed for a chat that answers from the product's own records by rule.",
+  "description": "An AI assistant for a product: it answers a signed-in person's questions from the customer's own files, formulas and kernels, with any model provider. Code checks each figure in an answer against the cell, page or formula it came from, cites it, and takes out one that fails. One folder for each customer; the product keeps its own sign-in and screens. It starts empty. The operator sets one provider's key in the environment; without one the rest works and a question is answered 'no AI model is connected'. For a product whose user asks for an AI assistant or answers from uploaded documents; not needed for a chat that answers from the product's own records by rule. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "80b9a0bb64faa7566958592e7684c5c926214fdfddacdd447b320317154e79d1",
-    "block.json": "57b55fcf55bdefa77c7a1868b404dbbed60c7149f9ef03c2772e8251d5913cdd",
-    "block.py": "1b7cf4074a2a2a9360e1ec3dc3a4d89cd392c35fd968ad27bb0149fc4fb4ce12",
+    "block.json": "0d58b5ed201ff2b11af788d664956f697d320784bec1c607e45c360ab80e8b23",
+    "block.py": "ce0a179f422489154fe836b1f95e2da8a441339c73cd85f29a88c22baf2bd710",
     "kharness/LICENSE": "252880ccae4b547907accd5bc2ab7c9200ada46900af0f48efefe8e6e8361c6d",
     "kharness/__init__.py": "5baf2ec0e1f9ceb9653f5adff4575e14f2863d7abe5e36e44b90f69889c779f1",
     "kharness/__main__.py": "df5b935df54295758d38e19c962313a7e844c97f34d8bad346b9ed223147532c",
@@ -43,6 +43,7 @@
     "kharness/memory.py": "774ae01fcb94fb96d8044e8a9612ce1b7a37492c76b9c43a829bcd025e4fbb02",
     "kharness/messaging.py": "2f303069a56225df587eccc3db498e4f782c7f86d585533c8732a34ce694fc78",
     "kharness/notebook.py": "0bae17d35b49eac4ca4d9bd8fcc7c509457f1658217633636261e18c2e70a72b",
+    "kharness/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
     "kharness/orchestrator.py": "4d0a2dd0ac2b9e7fabde95e39429cfba56ac8aa12c71c54a2a3506c6c1aa3b06",
     "kharness/people.py": "6818dc2a16d90000aaf3813e32ba565812d4e07de82cc7696850b02375100fa5",
     "kharness/providers/__init__.py": "9aed8871ce7d1b55be894f423559a5c629814e9be5562623263d525fa761f084",
@@ -64,7 +65,7 @@
   "id": "kernel_harness",
   "inputs": [
     {
-      "description": "This customer's own folder on the product's disk; made at the first use",
+      "description": "This customer's own folder on the product's disk; made at the first use. Only beside the input",
       "name": "folder",
       "required": true,
       "type": "string"
@@ -139,14 +140,15 @@
     "blocks": [],
     "filesystem": true,
     "imports": [
-      "fcntl",
       "fastapi",
+      "fcntl",
       "httpx",
       "openpyxl",
       "pydantic",
       "pypdf",
       "pypdfium2",
       "regex",
+      "sys",
       "uvicorn"
     ],
     "network": true
@@ -171,7 +173,7 @@
     }
   ],
   "requires": [],
-  "signature": "AGiHRn6whEI3yhzFZc0OPIT50rPW4gCsU418GQdsPtE1YXfLwdckBS2cCmvbyBTiTGsMufzanSP+Go+YRPdZDA==",
+  "signature": "kswE5ZvT8DUYzdsCXjxSn5f8BearXlyKYCZiAcXsRscZIk8R95AE99e59KcYeGeEWNGyceWBRPI8ljcQGO19Bw==",
   "tags": [
     "ai",
     "assistant",

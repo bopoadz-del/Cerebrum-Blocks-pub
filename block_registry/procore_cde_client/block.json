@@ -1,26 +1,109 @@
 {
   "acceptance": [],
-  "description": "Read-only Procore CDE client implementing The_Fork's CdeClient read protocol. Unconfigured calls make no HTTP request; post and download refuse. Not a live certified Procore login.",
+  "description": "Reads the documents and the questions (RFIs) of a Procore project, every page of them. It writes nothing and downloads no file: those actions refuse. The account is set by PROCORE_BASE_URL and PROCORE_TOKEN; the token goes over https only, and to no other address. Without an account nothing is asked. Tested against a stand-in, not with a real account. Needs only Python. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "bd3a4da8e3659b221c8fe20ddc07a2866cfa4ee4b99661c6404038084b5a43ef",
-    "block.py": "a93174ed21121d6c08d3fdbcec8959b4dd0371d062ba83c321e24e4e190c17e5"
+    "Dockerfile": "1ca20e3e6508235051bf35f4d49a38aa36631a96fde6de37d22c14b5a37e3039",
+    "block.json": "517baf9012577668572344912afa10a387f97be5a4706e0945b45a8aed6173b3",
+    "block.py": "40db8ea83b90e0125a196ec0cfa725666a2a7dd7673426a33c1756cc5fa49df3",
+    "kprocore/__init__.py": "91d5cca427203ab33c00a4fb588f8e1abf153ce69f855a9cb2c481917f5b896c",
+    "kprocore/client.py": "2a59ffce5388325cb684d1069e1b5f58c04f4833b5b57fdc6afad4a7aa6cdc62",
+    "kprocore/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "requirements.txt": "07201b76524062b2768bc54c754897b81493d28e9c50839372bc56c8a92c58ae"
   },
   "id": "procore_cde_client",
+  "inputs": [
+    {
+      "description": "list_documents, get_document or list_mail; download_document, post_mail and post_rfi refuse",
+      "name": "action",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "The project's id in Procore",
+      "name": "project_id",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "For get_document",
+      "name": "document_id",
+      "required": false,
+      "type": "string"
+    }
+  ],
   "name": "Procore CDE Client",
-  "never": [],
+  "never": [
+    {
+      "kind": "network",
+      "scope": "a change in Procore"
+    }
+  ],
+  "operator_only": true,
+  "outputs": [
+    {
+      "description": "id, title, filename and revision of each document",
+      "name": "documents",
+      "type": "array"
+    },
+    {
+      "description": "One document",
+      "name": "document",
+      "type": "json"
+    },
+    {
+      "description": "id, subject, mail_type and status of each RFI",
+      "name": "mail",
+      "type": "array"
+    },
+    {
+      "description": "How many rows were read",
+      "name": "total",
+      "type": "number"
+    },
+    {
+      "description": "Rows that were left out, with the reason; pages that only repeated rows, so that one may be missing; and a list whose end was not reached",
+      "name": "problems",
+      "type": "array"
+    },
+    {
+      "description": "Why there is no answer",
+      "name": "error",
+      "type": "string"
+    }
+  ],
+  "package": "kprocore",
   "permissions": {
     "blocks": [],
     "filesystem": false,
     "imports": [
+      "sys",
       "urllib.request"
     ],
     "network": true
   },
   "publisher_id": "cerebrum_platform",
-  "reads": [],
-  "signature": "hrJUqncih6vQorBZ2Y8ULvr0s02QX6sqSzN7ZfotdiO2rlUlEKOxiZgv4G7cD0H5mDRmQdTkN72AIY2QQVTOBA==",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "env",
+      "scope": "PROCORE_BASE_URL, PROCORE_TOKEN"
+    },
+    {
+      "kind": "network",
+      "scope": "http.outbound"
+    }
+  ],
+  "requires": [],
+  "signature": "V7l9T5D3/2M5awKX/CmYrV+T7GWGNHLDyHnTXa3XrtuNvD7+l4qApXI6iifbmFm15diJwv+zwc23YZgnyf7ZDQ==",
   "trust_tier": "platform",
   "version": "1.0.0",
-  "writes": []
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    }
+  ]
 }

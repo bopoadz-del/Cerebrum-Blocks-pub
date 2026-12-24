@@ -81,6 +81,7 @@ frontend/dist
 /data/uploads/
 # Written by block_validation.py (DEFAULT_CERTIFICATION_STORE_PATH) at runtime.
 /data/block_certifications.json
+/data/block_certifications.*.json.tmp
 # Install state / kit registry written by container_kit_store.py and domain_kit_registry.py.
 /data/installed_container_kits.json
 /data/domain_kit_registry.json
@@ -137,3 +138,4 @@ block_store/kits/mep_coordination/fixtures/owner_models/
 fixtures/carry_back/
 # fleet operations artifacts stay out of the repository
 FLEET_OPS/
+data/backups/

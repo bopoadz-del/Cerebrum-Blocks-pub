@@ -24,6 +24,7 @@ def run(**kwargs):
     Execute the connector_sheet_write block.
     Accepts keyword args matching the block's inputs/params, and the product's own
     functions ``transport(provider, request)`` and ``consent(destination, input)``.
+    The transport confirms a write with ``{"ok": True}`` or ``{"updatedCells": <all of them>}``.
     Returns the standardized block result payload.
     """
     config = {k: kwargs.pop(k) for k in ("provider", "target_allowlist") if k in kwargs}

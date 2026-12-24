@@ -1,9 +1,10 @@
 """The in-process sandbox must not leave a memory cap on its host.
 
-It exec()s in the host process, so RLIMIT_AS set there lands on the host --
-the API server of whatever platform cloned this block. It used to set the
-soft AND hard limit and restore neither: one sandboxed call capped the whole
-process for life. Seen as a MemoryError cascade that took a full CI run down
+It used to exec() in the host process, so RLIMIT_AS set there landed on the
+host -- the API server of whatever platform cloned this block -- and it
+restored neither the soft nor the hard limit: one sandboxed call capped the
+whole process for life. Code now runs in a process of its own, which alone is
+limited. Seen as a MemoryError cascade that took a full CI run down
 right after tests/blocks/test_sandbox_isolated_requires_runner.py.
 """
 
@@ -16,13 +17,18 @@ import pytest
 resource = pytest.importorskip("resource", reason="RLIMIT_AS is Unix-only")
 
 
+@pytest.fixture(autouse=True)
+def _the_operator_allows_code_here(monkeypatch):
+    monkeypatch.delenv("SANDBOX_RUNNER_URL", raising=False)
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
+
+
 def _run(code: str):
     from app.blocks.sandbox import SandboxBlock, SandboxPolicy
 
     block = SandboxBlock()
-    # Far above any real process: RLIMIT_AS counts VIRTUAL address space, and
-    # a test process with ML libraries loaded is already past 512 MB. These
-    # tests are about the limit being put back, not about it biting.
+    # Far above any real process: these tests are about the limit not landing
+    # here, not about it biting.
     policy = SandboxPolicy(max_memory_mb=64 * 1024)
     return asyncio.run(block._execute_python(code, policy, {}))
 

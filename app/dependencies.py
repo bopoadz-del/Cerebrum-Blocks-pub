@@ -7,7 +7,7 @@ import os
 import sys
 from typing import Any, Dict, Optional
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.blocks import BLOCK_REGISTRY, get_block_capabilities
@@ -38,8 +38,21 @@ except Exception as e:
     get_hal_block = None  # type: ignore[assignment]
     HAL_AVAILABLE = False
 
+class _Instances(dict):
+    """The shared blocks by name. A block that is there already is still the operator's: taking it out by its name asks the
+    same question as making it, or a block that runs others (a workflow, a chain) would hand it to any key."""
+
+    def __getitem__(self, name: str) -> Any:
+        from app.core.security import enforce_restricted_resolution
+        enforce_restricted_resolution(name)
+        return super().__getitem__(name)
+
+    def get(self, name: str, default: Any = None) -> Any:
+        return self[name] if name in self else default
+
+
 # Shared block instances
-block_instances: Dict[str, Any] = {}
+block_instances: Dict[str, Any] = _Instances()
 
 # Block names that come from third-party domain kits (vs. core platform blocks).
 _KIT_BLOCK_NAMES = {
@@ -84,6 +97,9 @@ def _create_block_instance(block_class, config: Optional[Dict] = None, allow_pla
     else:
         instance = block_class()
 
+    if getattr(block_class, "places", None):
+        _keep_places(instance, block_class)
+
     if allow_platform and hasattr(instance, "set_platform"):
         try:
             instance.set_platform(BLOCK_REGISTRY, block_instances, _create_block_instance, get_memory_block)
@@ -91,6 +107,25 @@ def _create_block_instance(block_class, config: Optional[Dict] = None, allow_pla
             pass
 
     return instance
+
+
+def _keep_places(instance: Any, block_class: Any) -> None:
+    """A block that opens files is asked by other blocks too, with fields that a request may have written: a workflow's step
+    hands them on beside the input. While a request of anybody is served, a path in text is refused there as at the door; the
+    Store's own code gives a ``pathlib.Path``."""
+    from app.core.security import admit_places, get_current_auth, in_request_context
+
+    work = instance.process
+
+    async def process(input_data: Any = None, params: Optional[Dict] = None) -> Any:
+        if in_request_context():
+            try:
+                input_data, params = admit_places(block_class, input_data, params, get_current_auth() or {})
+            except HTTPException as exc:
+                return {"status": "error", "error": str(exc.detail)}
+        return await work(input_data, params)
+
+    instance.process = process
 
 
 async def _legacy_initialize_once(instance: Any) -> None:
@@ -140,7 +175,7 @@ def _resolve_dep(dep_name: str):
     audit caught the few that didn't.
     """
     if dep_name in block_instances:
-        return block_instances[dep_name]
+        return dict.__getitem__(block_instances, dep_name)  # a declared need of a block, named by no request
     if dep_name in BLOCK_REGISTRY:
         try:
             return get_block_instance(dep_name)
@@ -241,16 +276,20 @@ def get_monitoring_block():
 
 # Auth block
 def get_auth_block():
-    """Return the shared auth block instance."""
+    """Return the shared auth block instance. The server asks it about every caller's key; its own routes say who may
+    make or list keys."""
+    from app.core.security import as_the_server
+
     master_key = os.getenv("CEREBRUM_MASTER_KEY")
-    if "auth" in block_instances:
-        instance = block_instances["auth"]
-        if master_key and instance.config.get("master_key") != master_key:
-            instance.config["master_key"] = master_key
-            instance.master_key = master_key
-        return instance
-    config = {"master_key": master_key} if master_key else {}
-    return get_block_instance("auth", config)
+    with as_the_server():
+        if "auth" in block_instances:
+            instance = block_instances["auth"]
+            if master_key and instance.config.get("master_key") != master_key:
+                instance.config["master_key"] = master_key
+                instance.master_key = master_key
+            return instance
+        config = {"master_key": master_key} if master_key else {}
+        return get_block_instance("auth", config)
 
 
 # Availability flags — the modern blocks are registered lazily, so presence in

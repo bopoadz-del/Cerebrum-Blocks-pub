@@ -1,7 +1,7 @@
 {
   "name": "llm_provider",
-  "version": "0.1.0",
-  "sha256": "6377de22b9ec914634f168cd11fb48384c1730739439478d180813c8beffb2f8",
+  "version": "0.2.0",
+  "sha256": "8577722961ada0a5141f2e95ce58d4fe7a69439c366d4ba96b82374153c44b20",
   "dependencies": [],
   "provenance": "fork+factory",
   "acceptance_test": "tests/test_llm_provider.py",

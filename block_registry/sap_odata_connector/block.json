@@ -1,83 +1,234 @@
 {
   "acceptance": [
     {
-      "check": "list_gl_accounts unconfigured returns status refused (no fabricated GL rows)",
-      "id": "gl_unconfigured_refused",
+      "check": "without address, sign-in, or the service and entity of a ready question, it names what is missing and reads nothing",
+      "id": "not_set_up",
       "status": "refused"
     },
     {
-      "check": "list_po_headers unconfigured returns status refused (no fabricated PO rows)",
-      "id": "po_unconfigured_refused",
+      "check": "an unknown action, a field name that is none, an empty list of values and a top below 1 are refused with a reason",
+      "id": "bad_question",
       "status": "refused"
     },
     {
-      "check": "list_gl_accounts with credentials still refused \u2014 no donor adapter exists",
-      "id": "gl_configured_still_refused",
-      "status": "refused"
-    },
-    {
-      "check": "list_po_headers with credentials still refused \u2014 no donor adapter exists",
-      "id": "po_configured_still_refused",
-      "status": "refused"
+      "check": "when not every row could be read, it says so and gives none",
+      "id": "rows_left",
+      "status": "failed"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "honest-stub \u2014 SAP OData connector (read-only GL accounts + PO headers), no donor \u2014 honest stub. No donor adapter exists on disk: no OData call is implemented; list_gl_accounts and list_po_headers fail closed with a structured refusal (never fabricated rows, never a mock SAP), whether or not credentials are configured.",
+  "description": "Reads from SAP, or any service that speaks OData version 2 or 4, whole and read only: the general ledger's accounts, purchase order headers, and any other entity set. Fields, conditions with every value safely quoted, order and a number of rows; pages are followed until none is left, and rows are never left out in silence. Basic sign-in or a bearer token, a time limit, and another try when the service is busy. Amounts stay exact. The host, the sign-in, and which service and entity hold accounts and orders are the operator's settings; it says which is missing or would be refused. For a product whose user keeps books or purchasing in SAP. It never writes. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "8fcaf6c2566892ccc155fdf29341bf70c9d7f04ce235a8d95aec4598511c342d",
-    "block.py": "acad4ca71f7453339e0afbabf4eadaaa86c3843f3519bd490ad3887f79e132c1"
+    "Dockerfile": "7b71e7ec83f6a0183301d085d4b6f38ebcc36f9228be078f1b00b5104957b48f",
+    "block.json": "72c98e098dcb50a7d40a2116edfca451421e1f7e36e20df1d706be9ddfd2e56b",
+    "block.py": "eadd3085d77ac9b81a1f14f8ead8de287fb0226e4992a1039e9247ecf1a94c1d",
+    "kodata/__init__.py": "0014a24d38cce6a51744b0e31aa1159ed668070ba31252e3464482a9bd71954c",
+    "kodata/actions.py": "d4d2412ec9d26251eb40aa316c0e7e9d82d3cf0aff6050b43cecd135bf543641",
+    "kodata/answers.py": "ff183c475d4d6401d98688176863e424e7923e226c0b55523f6a7542f57c212b",
+    "kodata/client.py": "498e3ed291f1d423b1de0fd694bdaf9939709d7580d0122c54c3c2413cb7d449",
+    "kodata/errors.py": "24f2d55d619a4f913d7c62614d87fe43b97e263537ecbb2c08c83099e8456872",
+    "kodata/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "kodata/query.py": "543fd2175b742adefbb7f2f4bd94c7c5185e13f4659aa63ccdd950b19570dd0e",
+    "kodata/sap.py": "94bbc27671ce8a069afba449a4bbfa28727840cd791a3c31a0f932e49bf658ee",
+    "requirements.txt": "08e1f5211f5bd01635a967109f7ce29203a784c574d3ebcb537d1831cd07292c"
   },
   "id": "sap_odata_connector",
   "inputs": [
     {
-      "description": "status | capabilities | list_gl_accounts | list_po_headers",
+      "description": "What to do. All of them only read",
       "name": "action",
       "options": [
         "status",
         "capabilities",
         "list_gl_accounts",
-        "list_po_headers"
+        "list_po_headers",
+        "read"
       ],
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "For read: the service's path at the host, such as sap/opu/odata/sap/NAME",
+      "name": "service",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For read: the entity set",
+      "name": "entity",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For read: 2 or 4, as a text or a number, when the settings do not say it",
+      "name": "version",
+      "options": [
+        "2",
+        "4"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The fields to read; without it, all",
+      "name": "select",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "A value for each field, or a comparison such as {\"ge\": {\"decimal\": \"12.50\"}}; all of it has to hold",
+      "name": "where",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "The fields to order by; - in front turns it round",
+      "name": "order",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "How many rows at most; without it, every page is read",
+      "name": "top",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Linked entities to read with each row",
+      "name": "expand",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "More rows than this are refused, not cut; 100000 when not given",
+      "name": "max_rows",
+      "required": false,
+      "type": "number"
+    }
+  ],
+  "layer": 2,
+  "name": "SAP OData Connector",
+  "never": [
+    {
+      "kind": "network",
+      "scope": "a request that changes anything in SAP"
+    }
+  ],
+  "operator_only": true,
+  "outputs": [
+    {
+      "description": "ok, refused, unavailable when a setting is missing, or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Why nothing was read",
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The rows by the service's own field names; exact numbers and dates as text",
+      "name": "rows",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "How many rows",
+      "name": "count",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "How many pages were read",
+      "name": "pages",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "True when top cut the reading, so the service may hold more",
+      "name": "may_be_more",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "For status: whether address and sign-in are given and would be taken; SAP is not asked",
+      "name": "configured",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "The settings that are not given",
+      "name": "missing",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "For status: why the address, the sign-in or the version would be refused; null when they would not",
+      "name": "wrong",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For status: the same for list_gl_accounts, with gl_accounts_missing and gl_accounts_wrong",
+      "name": "gl_accounts_configured",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "For status: the same for list_po_headers, with po_headers_missing and po_headers_wrong",
+      "name": "po_headers_configured",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "For status: what it does not know",
+      "name": "note",
       "required": false,
       "type": "string"
     }
   ],
-  "layer": 2,
-  "name": "sap_odata_connector",
-  "never": [],
-  "outputs": [
-    {
-      "description": "Capability result",
-      "name": "result",
-      "type": "json"
-    }
-  ],
+  "package": "kodata",
   "permissions": {
     "blocks": [],
     "filesystem": false,
-    "imports": [],
-    "network": false
+    "imports": [
+      "httpx",
+      "sys"
+    ],
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
     {
       "kind": "caller",
       "scope": "input"
+    },
+    {
+      "kind": "env",
+      "scope": "SAP_ODATA_BASE_URL, SAP_ODATA_CLIENT, SAP_ODATA_VERSION, SAP_GL_ACCOUNTS_*, SAP_PO_HEADERS_*"
+    },
+    {
+      "kind": "secrets",
+      "scope": "SAP_ODATA_USERNAME, SAP_ODATA_PASSWORD, SAP_ODATA_TOKEN"
+    },
+    {
+      "kind": "network",
+      "scope": "the SAP host in SAP_ODATA_BASE_URL"
     }
   ],
   "requires": [],
-  "signature": "bCdm6ECnwBf3gCiufQUjJT1TSIib9uMEybmw+WH3Lcwt/Mthf6ekWyBphv4H5k3LwNrdEU+3MqZfmd3GG0ZDDQ==",
+  "signature": "ivIesD+R2lvzf532sCfYCWJL6BTR/sRxcGWE3/ak7QwplJJABIiSLhRV3MRH6azRMkFyXYna8fZIuKKfkjG1Dg==",
   "tags": [
     "connector",
     "sap",
     "odata",
     "erp",
-    "finance",
-    "honest-stub"
+    "finance"
   ],
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",

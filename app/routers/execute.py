@@ -11,7 +11,7 @@ import os
 import httpx
 from anyio import to_thread
 
-from app.blocks import BLOCK_REGISTRY, get_block_capabilities
+from app.blocks import BLOCK_REGISTRY, get_block, get_block_capabilities
 from app.dependencies import require_api_key
 from app.dependencies import block_instances, get_block_instance
 from app.core.grounding import (
@@ -21,8 +21,9 @@ from app.core.grounding import (
     persist_verdict,
 )
 from app.core.input_adapter import adapt_input
-from app.core.security import enforce_block_access, enforce_tier_block_access
-from app.core.trust_scope import enforce_trust_scope
+from app.core.security import admit_places, enforce_block_access, enforce_own_sign_in, enforce_tier_block_access
+from app.core.trust_scope import enforce_trust_scope, words_taken_by
+from app.core.universal_base import result_is_refusal
 from app.block_registry import registry_block_exists
 
 logger = logging.getLogger(__name__)
@@ -117,6 +118,11 @@ def _apply_grounding_stage(block_name: str, input_data: Any, response: Any) -> A
     return response
 
 
+def _as_json(params: Optional[Dict]) -> Dict:
+    """A path the server says goes into another process as text, beside the input."""
+    return json.loads(json.dumps(params or {}, default=os.fspath))
+
+
 def _run_registry_block(block_name: str, input_data: Any, params: Dict) -> dict:
     """Execute a block via its registry adapter using subprocess.
     
@@ -127,6 +133,8 @@ def _run_registry_block(block_name: str, input_data: Any, params: Dict) -> dict:
     import sys
 
     project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    # An adapter only has run(); the runner's harness is what calls it.
+    harness = os.path.join(project_root, "sandbox-runner", "run_adapter.py")
     registry_dir = os.path.join(project_root, "block_registry", block_name)
     adapter_path = os.path.join(registry_dir, "block.py")
 
@@ -135,17 +143,19 @@ def _run_registry_block(block_name: str, input_data: Any, params: Dict) -> dict:
 
     payload = {"input": input_data}
     if params:
-        payload.update(params)
+        payload.update(_as_json(params))
 
     env = os.environ.copy()
     env["PYTHONPATH"] = project_root
+    env["PYTHONIOENCODING"] = "utf-8"
 
     try:
         proc = subprocess.run(
-            [sys.executable, adapter_path],
+            [sys.executable, harness, adapter_path],
             input=json.dumps(payload),
             capture_output=True,
             text=True,
+            encoding="utf-8",
             timeout=60,
             cwd=project_root,
             env=env,
@@ -176,6 +186,18 @@ def _get_sandbox_runner_url() -> str:
     return os.getenv("SANDBOX_RUNNER_URL", "http://localhost:8001").rstrip("/")
 
 
+def _store_class(block_name: str) -> Any:
+    """The Store class of ``block_name``; None when it cannot be loaded here. Its ``server_words`` are the words of the
+    server's scope it takes, and without them it is given them all: one that reads whose data it is must never run without."""
+    if block_name not in BLOCK_REGISTRY and not registry_block_exists(block_name):
+        return None
+    try:
+        return get_block(block_name)
+    except Exception as exc:
+        logger.warning("the Store class of '%s' could not be loaded: %s", block_name, exc)
+        return None
+
+
 def should_run_out_of_process(block_name: str) -> bool:
     """Return True when ``block_name`` must be executed via the sandbox runner.
 
@@ -192,7 +214,7 @@ async def _run_block_via_runner(block_name: str, input_data: Any, params: Dict) 
     payload = {
         "block_name": block_name,
         "input": input_data,
-        "params": params or {},
+        "params": _as_json(params),
         "timeout_s": 60,
     }
     try:
@@ -213,12 +235,14 @@ async def _run_block_via_runner(block_name: str, input_data: Any, params: Dict) 
         error = runner_result.get("stderr") or runner_result.get("result") or "Sandbox execution failed"
         raise HTTPException(500, error)
 
+    output = runner_result.get("result", {})
+    refused = result_is_refusal(output)
     return {
         "block": block_name,
         "request_id": "sandbox",
-        "status": "success",
-        "result": runner_result.get("result", {}),
-        "confidence": 1.0,
+        "status": "error" if refused else "success",
+        "result": output,
+        "confidence": 0.0 if refused else 1.0,
         "source_id": f"{block_name}-sandbox",
         "metadata": {"source": "sandbox-runner"},
         "processing_time_ms": runner_result.get("elapsed_ms", 0),
@@ -252,8 +276,12 @@ async def _run_block(request: ExecuteRequest, auth: dict) -> dict:
     # Trust-scope enforcement (action-contract kernel, wired to the live
     # path): caller-supplied identity/permission scope never reaches a
     # block; the server-derived scope from the validated API key does.
+    # The class may still have to be imported, so off the event loop.
+    block_class = await to_thread.run_sync(_store_class, block_name)
+    enforce_own_sign_in(block_name, [request.input, request.params], auth)
+    given_input, given_params = admit_places(block_class, request.input, request.params, auth)
     scoped_input, scoped_params, scope_warnings = enforce_trust_scope(
-        request.input, request.params, auth
+        given_input, given_params, auth, words_taken_by(block_class)
     )
 
     def _with_scope_warnings(response: dict) -> dict:
@@ -303,12 +331,14 @@ async def _run_block(request: ExecuteRequest, auth: dict) -> dict:
         _run_registry_block, block_name, scoped_input, scoped_params
     )
     if registry_result.get("success"):
+        output = registry_result.get("output", {})
+        refused = result_is_refusal(output)
         return _with_scope_warnings({
             "block": block_name,
             "request_id": "registry",
-            "status": "success",
-            "result": registry_result.get("output", {}),
-            "confidence": 1.0,
+            "status": "error" if refused else "success",
+            "result": output,
+            "confidence": 0.0 if refused else 1.0,
             "source_id": f"{block_name}-registry",
             "metadata": {"source": "registry"},
             "processing_time_ms": 0,

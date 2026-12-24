@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail the build on ``except Exception: pass`` (body is only Pass).
 
-Ported from The_Fork (READ-ONLY). Same detector, same --list-returns
+Ported from the donor app (READ-ONLY). Same detector, same --list-returns
 shape. Bare ``except: pass`` is ruff E722 / S110. This twin is the typed
 form those selectors do not cover: ``except Exception: pass`` and
 ``except Exception as <name>: pass``.
@@ -23,7 +23,7 @@ import os
 import sys
 from pathlib import Path
 
-# Union of this repo's audit_stubs skip set and The_Fork's scanner skip
+# Union of this repo's audit_stubs skip set and the donor app's scanner skip
 # set. ``bundle/`` is published kit copies — scanning them would baseline
 # the same swallow twice.
 SKIP_DIRS = {
@@ -52,9 +52,6 @@ ALLOWLIST: dict[str, str] = {
     "app/blocks/agent_swarm.py:723": "baseline 2026-09-11",
     "app/blocks/agent_swarm.py:745": "baseline 2026-09-11",
     "app/blocks/async_processor.py:177": "baseline 2026-09-11",
-    "app/blocks/bim_extractor.py:226": "baseline 2026-09-11",
-    "app/blocks/bim_extractor.py:236": "baseline 2026-09-11",
-    "app/blocks/bim_extractor.py:252": "baseline 2026-09-11",
     "app/blocks/capture.py:521": "baseline 2026-09-11",
     "app/blocks/capture.py:543": "baseline 2026-09-11",
     "app/blocks/capture.py:560": "baseline 2026-09-11",
@@ -67,42 +64,36 @@ ALLOWLIST: dict[str, str] = {
     "app/blocks/knowledge.py:412": "baseline 2026-09-11",
     "app/blocks/knowledge.py:427": "baseline 2026-09-11",
     "app/blocks/knowledge.py:442": "baseline 2026-09-11",
-    "app/blocks/learning_engine.py:108": "baseline 2026-09-11",
-    "app/blocks/learning_engine.py:228": "baseline 2026-09-11",
-    "app/blocks/library_container.py:256": "baseline 2026-09-11",
     "app/blocks/mcp_consumer.py:81": "baseline 2026-09-11",
     "app/blocks/ocr.py:170": "baseline 2026-09-11",
     "app/blocks/ocr.py:350": "baseline 2026-09-11",
     "app/blocks/pdf_v2.py:131": "baseline 2026-09-11",
-    "app/blocks/recommendation_template.py:57": "baseline 2026-09-11",
     "app/blocks/smart_orchestrator.py:283": "baseline 2026-09-11",
     "app/blocks/traffic_manager.py:126": "baseline 2026-09-11",
     "app/blocks/validation.py:510": "baseline 2026-09-11",
     "app/blocks/validation.py:536": "baseline 2026-09-11",
     "app/blocks/workbench.py:237": "baseline 2026-09-11",
-    "app/containers/construction/__init__.py:1197": "baseline 2026-09-11",
-    "app/containers/construction/__init__.py:372": "baseline 2026-09-11",
-    "app/containers/construction/__init__.py:45": "baseline 2026-09-11",
-    "app/containers/construction/__init__.py:772": "baseline 2026-09-11",
+    "app/containers/construction/__init__.py:1245": "baseline 2026-09-11",
+    "app/containers/construction/__init__.py:375": "baseline 2026-09-11",
+    "app/containers/construction/__init__.py:48": "baseline 2026-09-11",
+    "app/containers/construction/__init__.py:820": "baseline 2026-09-11",
     "app/containers/construction/boq.py:687": "baseline 2026-09-11",
     "app/containers/construction/documents.py:101": "baseline 2026-09-11",
     "app/containers/construction/documents.py:114": "baseline 2026-09-11",
     "app/containers/construction/documents.py:143": "baseline 2026-09-11",
     "app/containers/construction/documents.py:176": "baseline 2026-09-11",
     "app/containers/construction/documents.py:185": "baseline 2026-09-11",
-    "app/containers/construction/schedule.py:1070": "baseline 2026-09-11",
+    "app/containers/construction/schedule.py:1072": "baseline 2026-09-11",
     "app/containers/construction/schedule.py:136": "baseline 2026-09-11",
-    "app/containers/construction/schedule.py:267": "baseline 2026-09-11",
+    "app/containers/construction/schedule.py:268": "baseline 2026-09-11",
     "app/core/video_store.py:103": "baseline 2026-09-11",
     "app/dependencies.py:90": "baseline 2026-09-11",
     "app/routers/upload.py:303": "baseline 2026-09-11",
     "app/routers/upload.py:380": "baseline 2026-09-11",
-    "block_store/containers/libraries.py:298": "baseline 2026-09-11",
     "block_store/containers/security.py:260": "baseline 2026-09-11",
     "block_store/containers/security.py:291": "baseline 2026-09-11",
     "block_store/kits/universal_kernel/wave1/rate_limit_guard/code.py:176": "baseline 2026-09-11",
     "block_store/kits/universal_kernel/wave2/secure_ingestion/code.py:72": "baseline 2026-09-11",
-    "block_store/recommendation_template.py:204": "baseline 2026-09-11",
 }
 
 
@@ -118,8 +109,6 @@ ALLOWLIST: dict[str, str] = {
 # Regenerate after a cleanup:  python scripts/scan_exception_pass.py --list-returns
 RETURN_ALLOWLIST: dict[str, str] = {
     "app/blocks/agency_hierarchy.py:382": "baseline 2026-09-11",
-    "app/blocks/bim_extractor.py:267": "baseline 2026-09-11",
-    "app/blocks/bim_extractor.py:281": "baseline 2026-09-11",
     "app/blocks/bordereaux_ingest.py:380": "baseline 2026-09-11",
     "app/blocks/capture.py:596": "baseline 2026-09-11",
     "app/blocks/core/action_contract/registry.py:129": "baseline 2026-09-11",
@@ -128,12 +117,12 @@ RETURN_ALLOWLIST: dict[str, str] = {
     "app/blocks/producer_record.py:305": "baseline 2026-09-11",
     "app/blocks/secrets.py:260": "baseline 2026-09-11",
     "app/blocks/vector_search.py:33": "baseline 2026-09-11",
-    "app/containers/construction/__init__.py:1071": "baseline 2026-09-11",
-    "app/containers/construction/__init__.py:1201": "baseline 2026-09-11",
-    "app/containers/construction/__init__.py:154": "baseline 2026-09-11",
-    "app/containers/construction/__init__.py:465": "baseline 2026-09-11",
-    "app/containers/construction/__init__.py:472": "baseline 2026-09-11",
-    "app/containers/construction/__init__.py:927": "baseline 2026-09-11",
+    "app/containers/construction/__init__.py:1119": "baseline 2026-09-11",
+    "app/containers/construction/__init__.py:1249": "baseline 2026-09-11",
+    "app/containers/construction/__init__.py:157": "baseline 2026-09-11",
+    "app/containers/construction/__init__.py:489": "baseline 2026-09-11",
+    "app/containers/construction/__init__.py:496": "baseline 2026-09-11",
+    "app/containers/construction/__init__.py:975": "baseline 2026-09-11",
     "app/containers/construction/boq.py:535": "baseline 2026-09-11",
     "app/containers/construction/helpers.py:66": "baseline 2026-09-11",
     "app/containers/construction/schedule.py:119": "baseline 2026-09-11",
@@ -149,19 +138,16 @@ RETURN_ALLOWLIST: dict[str, str] = {
     "app/core/formula_definitions.py:131": "baseline 2026-09-11",
     "app/core/logging_config.py:240": "baseline 2026-09-11",
     "app/core/mlflow_tracker.py:64": "baseline 2026-09-11",
-    "app/core/sandbox.py:302": "baseline 2026-09-11",
+    "app/core/sandbox.py:339": "baseline 2026-09-11",
     # app/core/vector_store.py:159 was `except Exception: return {}` in
     # ``_json_meta``. It now logs which chunk failed to decode and why, so it is
     # no longer a silent empty return and no longer needs a line here. Removed
     # rather than moved: the baseline only ever gets smaller.
     "app/dependencies.py:125": "baseline 2026-09-11",
-    "app/lib/pm_computations.py:340": "baseline 2026-09-11",
     "app/routers/health.py:140": "baseline 2026-09-11",
     "app/routers/health.py:142": "baseline 2026-09-11",
     "app/routers/health.py:157": "baseline 2026-09-11",
     "block_registry/run.py:24": "baseline 2026-09-11",
-    "block_store/containers/libraries.py:388": "baseline 2026-09-11",
-    "block_store/containers/reasoning_engine.py:309": "baseline 2026-09-11",
     "block_store/kits/_template/cli/cerebrum_cli/config.py:37": "baseline 2026-09-11",
     "block_store/kits/universal_kernel/wave1/identity/code.py:71": "baseline 2026-09-11",
     "block_store/kits/universal_kernel/wave2/grounded_answer/code.py:82": "baseline 2026-09-11",

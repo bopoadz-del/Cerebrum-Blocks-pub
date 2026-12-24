@@ -1,16 +1,20 @@
 """
 Libraries Container - Unified data, formula, and domain library hub
 
-Groups all data-lookup, formula-execution, ML, and template blocks.
-Supports 100+ domain libraries (CoolProp, QuantLib, scipy, pandas, etc.)
-via a plugin-style dynamic loader.
+Groups all data-lookup, formula-execution, ML, and template blocks, says which
+of the listed domain libraries are installed, and works a short list of numpy
+functions that take figures only.
 """
 
-import os
-import importlib
-from typing import Any, Dict, List, Optional
+import importlib.metadata
+import importlib.util
+import logging
+import math
+from typing import Any, Dict, List
 
 from app.core.universal_base import UniversalContainer
+
+logger = logging.getLogger(__name__)
 
 
 # ── Domain library registry ────────────────────────────────────────────────────
@@ -36,12 +40,12 @@ DOMAIN_LIBRARY_REGISTRY: Dict[str, tuple] = {
     "triangle":     ("triangle",           "Delaunay triangulation",                     "aec"),
     "sectionproperties": ("sectionproperties", "Structural section properties",          "aec"),
     # Finance / Quant
-    "quantlib":     ("QuantLib-Python",    "Quantitative finance library",               "finance"),
+    "QuantLib":     ("QuantLib",           "Quantitative finance library",               "finance"),
     "pyfolio":      ("pyfolio",            "Portfolio performance analytics",            "finance"),
     "ta":           ("ta",                 "Technical analysis indicators",              "finance"),
     "riskfolio":    ("Riskfolio-Lib",      "Portfolio optimization",                     "finance"),
     # Thermodynamics / HVAC
-    "coolprop":     ("CoolProp",           "Fluid & thermodynamic properties",           "hvac"),
+    "CoolProp":     ("CoolProp",           "Fluid & thermodynamic properties",           "hvac"),
     "psychrolib":   ("PsychroLib",         "Psychrometric calculations",                 "hvac"),
     # Geotechnical
     "geopy":        ("geopy",              "Geocoding / geodesic distance",              "geotech"),
@@ -68,12 +72,29 @@ DOMAIN_LIBRARY_REGISTRY: Dict[str, tuple] = {
     "transformers": ("transformers",       "HuggingFace transformers",                   "nlp"),
     # Serialization
     "yaml":         ("PyYAML",             "YAML parsing",                              "util"),
-    "toml":         ("tomllib",            "TOML parsing",                              "util"),
+    "toml":         ("toml",               "TOML parsing",                              "util"),
     "orjson":       ("orjson",             "Fast JSON serialization",                   "util"),
     # Monitoring
     "mlflow":       ("mlflow",             "ML experiment tracking",                    "mlops"),
     "prometheus_client": ("prometheus-client", "Prometheus metrics",                   "mlops"),
 }
+
+#: All that library_compute runs. Each takes figures and gives figures: none opens a file, reads text as code, or
+#: makes more than it was given. A function comes onto this list only when all of that is true of it.
+COMPUTE_FUNCTIONS: Dict[str, tuple] = {
+    "numpy": ("mean", "median", "std", "var", "min", "max", "sum", "percentile", "interp", "corrcoef", "dot", "linalg.det", "linalg.solve"),
+}
+
+
+def _only_figures(value: Any) -> bool:
+    """Numbers, true and false, and lists of them."""
+    if isinstance(value, list):
+        return all(_only_figures(v) for v in value)
+    return isinstance(value, (int, float)) and abs(value) < 1e308
+
+
+def _all_finite(value: Any) -> bool:
+    return all(_all_finite(v) for v in value) if isinstance(value, list) else isinstance(value, (int, float)) and math.isfinite(value)
 
 
 class LibrariesContainer(UniversalContainer):
@@ -92,12 +113,15 @@ class LibrariesContainer(UniversalContainer):
     - primavera_parser → XER schedule parsing
     - bim_extractor    → IFC BIM extraction
     - library_info     → domain library registry info
-    - library_compute  → dynamic library invocation
+    - library_compute  → one of COMPUTE_FUNCTIONS, on figures
     """
 
     name = "libraries"
     version = "1.0.0"
-    description = "Unified data, formula, and domain library hub: math, units, BIM, cost benchmarks, ML, NLP, and 100+ domain libraries"
+    description = (
+        "Data and formula hub: formulas, bills, specifications, benchmarks, drawings, schedules and BIM by their blocks, "
+        f"and which of {len(DOMAIN_LIBRARY_REGISTRY)} listed domain libraries are installed"
+    )
     layer = 3
     tags = ["container", "libraries", "data", "formulas", "math", "domain"]
     requires = [
@@ -113,10 +137,7 @@ class LibrariesContainer(UniversalContainer):
         "bim_extractor",
     ]
 
-    default_config = {
-        "allow_dynamic_import": True,
-        "sandbox_compute": True,
-    }
+    default_config: Dict[str, Any] = {}
 
     ui_schema = {
         "input": {
@@ -160,7 +181,6 @@ class LibrariesContainer(UniversalContainer):
             "spec_analyze":        self._delegate("spec_analyzer"),
             # Benchmarks
             "benchmark_lookup":    self._delegate("historical_benchmark"),
-            "benchmark_list":      self._benchmark_list,
             # Recommendations
             "recommend":           self._delegate("recommendation_template"),
             "rule_list":           self._rule_list,
@@ -201,53 +221,42 @@ class LibrariesContainer(UniversalContainer):
     def _delegate(self, block_name: str):
         """Return an async handler that delegates to a registered block."""
         async def _handler(input_data: Any, params: Dict) -> Dict:
-            from app.blocks import BLOCK_REGISTRY
-            block_cls = BLOCK_REGISTRY.get(block_name)
-            if not block_cls:
-                return {"status": "error", "error": f"Block '{block_name}' not registered"}
-            instance = block_cls()
-            return await instance.process(input_data, params)
+            # "action" named what this container does. Handed on, it is taken for one of the block's own, and refused.
+            # With the container's in the input, another one in params is the block's.
+            mine = (input_data.get("action") if isinstance(input_data, dict) else None) or (params or {}).get("action")
+            given, settings = ({k: v for k, v in source.items() if k != "action" or v != mine} if isinstance(source, dict) else source
+                               for source in (input_data, params or {}))
+            return await self._ask(block_name, given, settings)
         return _handler
+
+    async def _ask(self, block_name: str, input_data: Any, params: Dict) -> Dict:
+        """The block's own answer, a refusal included. Every block the Store
+        holds can be asked, not only those a kit has registered. Each is made once
+        and kept: a new one for each call would forget what it was taught with it."""
+        kept = self.__dict__.setdefault("_asked_blocks", {})
+        block = self.resolve_block(block_name) or kept.get(block_name)
+        if block is None:
+            from app.blocks import get_block
+            block_cls = get_block(block_name)
+            if not block_cls:
+                return {"status": "error", "error": f"the Store holds no block '{block_name}'"}
+            block = kept[block_name] = block_cls()
+        return await block.process(input_data, params)
 
     # ── Formula helpers ────────────────────────────────────────────────────────
 
     async def _formula_list(self, input_data: Any, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        cls = BLOCK_REGISTRY.get("formula_executor")
-        if not cls:
-            return {"status": "error", "error": "formula_executor not registered"}
-        instance = cls()
-        return await instance.process({"operation": "list"}, params)
-
-    # ── Benchmark helpers ──────────────────────────────────────────────────────
-
-    async def _benchmark_list(self, input_data: Any, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        cls = BLOCK_REGISTRY.get("historical_benchmark")
-        if not cls:
-            return {"status": "error", "error": "historical_benchmark not registered"}
-        instance = cls()
-        return await instance.process({"operation": "list_all"}, params)
+        return await self._ask("formula_executor", {"operation": "list"}, {k: v for k, v in (params or {}).items() if k != "action"})
 
     # ── Rule helpers ───────────────────────────────────────────────────────────
 
     async def _rule_list(self, input_data: Any, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        cls = BLOCK_REGISTRY.get("recommendation_template")
-        if not cls:
-            return {"status": "error", "error": "recommendation_template not registered"}
-        instance = cls()
-        return await instance.process({"operation": "list_rules"}, params)
+        return await self._ask("recommendation_template", {"operation": "list_rules"}, {k: v for k, v in (params or {}).items() if k != "action"})
 
     # ── Learning helpers ───────────────────────────────────────────────────────
 
     async def _tier_status(self, input_data: Any, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        cls = BLOCK_REGISTRY.get("learning_engine")
-        if not cls:
-            return {"status": "error", "error": "learning_engine not registered"}
-        instance = cls()
-        return await instance.process({"operation": "status"}, params)
+        return await self._ask("learning_engine", {"operation": "status"}, {k: v for k, v in (params or {}).items() if k != "action"})
 
     # ── Domain library actions ─────────────────────────────────────────────────
 
@@ -285,18 +294,19 @@ class LibrariesContainer(UniversalContainer):
     async def _library_check(self, input_data: Any, params: Dict) -> Dict:
         data = input_data if isinstance(input_data, dict) else {}
         module_name = data.get("module") or (params or {}).get("module", "")
-        if not module_name:
+        if not isinstance(module_name, str) or not module_name.strip():
             return {"status": "error", "error": "module name required"}
+        info = DOMAIN_LIBRARY_REGISTRY.get(module_name)
+        if info is None:
+            return {"status": "error", "error": f"'{module_name}' is not one of the listed libraries; library_info lists them"}
 
-        info = DOMAIN_LIBRARY_REGISTRY.get(module_name, (module_name, "unknown", "custom"))
         available = self._is_available(module_name)
         version = ""
         if available:
             try:
-                mod = importlib.import_module(module_name)
-                version = getattr(mod, "__version__", "")
-            except Exception:
-                pass
+                version = importlib.metadata.version(info[0])
+            except importlib.metadata.PackageNotFoundError:
+                logger.info("libraries: %s is there and does not say its version", module_name)
 
         return {
             "status": "success",
@@ -309,53 +319,42 @@ class LibrariesContainer(UniversalContainer):
 
     async def _library_compute(self, input_data: Any, params: Dict) -> Dict:
         """
-        Dynamically invoke a domain library function.
-        Input: {"library": "coolprop", "function": "PropsSI", "args": ["H", "T", 300, "P", 101325, "Water"]}
+        Run one of COMPUTE_FUNCTIONS on figures.
+        Input: {"library": "numpy", "function": "percentile", "args": [[3, 5, 8], 90]}
         """
-        if not self.config.get("allow_dynamic_import", True):
-            return {"status": "error", "error": "Dynamic library compute disabled in config"}
-
-        data = input_data if isinstance(input_data, dict) else {}
-        library = data.get("library") or (params or {}).get("library", "")
-        function = data.get("function") or (params or {}).get("function", "")
-        args = data.get("args", [])
-        kwargs = data.get("kwargs", {})
-
-        if not library or not function:
-            return {"status": "error", "error": "library and function are required"}
-
-        if not self._is_available(library):
-            pip_name = DOMAIN_LIBRARY_REGISTRY.get(library, (library,))[0]
+        given = {**(params or {}), **(input_data if isinstance(input_data, dict) else {})}
+        library, function, args, kwargs = (given.get(k) for k in ("library", "function", "args", "kwargs"))
+        if not isinstance(library, str) or not isinstance(function, str) or function not in COMPUTE_FUNCTIONS.get(library, ()):
             return {
                 "status": "error",
-                "error": f"Library '{library}' not installed. Run: pip install {pip_name}",
+                "error": "library_compute runs only the functions it lists, by library and function",
+                "functions": {name: list(functions) for name, functions in COMPUTE_FUNCTIONS.items()},
             }
+        kwargs = {} if kwargs is None else kwargs
+        if not isinstance(args, list) or not args or not isinstance(kwargs, dict):
+            return {"status": "error", "error": "args must be a list that holds the figures, and kwargs an object"}
+        if not all(_only_figures(v) for v in [*args, *kwargs.values()]):
+            return {"status": "error", "error": "args and kwargs hold figures and lists of figures only"}
+        if not self._is_available(library):
+            return {"status": "error", "error": f"Library '{library}' not installed. Run: pip install {DOMAIN_LIBRARY_REGISTRY[library][0]}"}
 
+        work: Any = importlib.import_module(library)
+        for part in function.split("."):
+            work = getattr(work, part)
         try:
-            mod = importlib.import_module(library)
-            # Allow dot-notation: "CoolProp.CoolProp"
-            for part in function.split("."):
-                mod = getattr(mod, part)
-            result = mod(*args, **kwargs)
-            return {
-                "status": "success",
-                "library": library,
-                "function": function,
-                "result": result if isinstance(result, (int, float, str, list, dict, bool)) else str(result),
-                "args": args,
-            }
-        except AttributeError:
-            return {"status": "error", "error": f"Function '{function}' not found in '{library}'"}
-        except Exception as e:
-            return {"status": "error", "error": f"Compute error: {e}"}
+            result = work(*args, **kwargs)
+        except Exception as e:  # noqa: BLE001 - whatever the library says of the figures
+            return {"status": "error", "error": f"{function} cannot be worked on these figures: {e}"}
+        result = result.tolist() if hasattr(result, "tolist") else result
+        if not _all_finite(result):
+            return {"status": "error", "error": f"{function} gives no finite figure for these"}
+        return {"status": "success", "library": library, "function": function, "result": result, "args": args}
 
     # ── Health & meta ──────────────────────────────────────────────────────────
 
     async def _health_check(self, input_data: Any, params: Dict) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        sub_status = {}
-        for block_name in self.requires:
-            sub_status[block_name] = "registered" if block_name in BLOCK_REGISTRY else "missing"
+        from app.blocks import get_block
+        sub_status = {b: ("registered" if get_block(b) else "missing") for b in self.requires}
 
         available_libs = sum(1 for mod in DOMAIN_LIBRARY_REGISTRY if self._is_available(mod))
         return {
@@ -373,7 +372,7 @@ class LibrariesContainer(UniversalContainer):
             "actions": {
                 "formula_math": ["sympy_reason", "formula_execute", "formula_list"],
                 "data_parsing": ["boq_process", "spec_analyze", "drawing_qto", "primavera_parse", "bim_extract"],
-                "benchmarks": ["benchmark_lookup", "benchmark_list"],
+                "benchmarks": ["benchmark_lookup"],
                 "recommendations": ["recommend", "rule_list"],
                 "machine_learning": ["learn", "tier_status"],
                 "domain_libraries": ["library_info", "library_check", "library_compute"],
@@ -381,12 +380,10 @@ class LibrariesContainer(UniversalContainer):
             },
         }
 
-    def _is_available(self, module_name: str) -> bool:
-        try:
-            importlib.import_module(module_name)
-            return True
-        except ImportError:
-            return False
+    @staticmethod
+    def _is_available(module_name: str) -> bool:
+        """Whether it is installed. It is looked for and not loaded: loading runs its code, and some take seconds."""
+        return importlib.util.find_spec(module_name) is not None
 
 
 def asyncio_iscoroutinefunction(func) -> bool:

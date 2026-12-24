@@ -1,24 +1,119 @@
 {
   "acceptance": [],
-  "description": "BCF 2.1 zip export (Cerebrum VDC port): camera offset, zip layout, markup XML. Snapshot bytes only when supplied.",
+  "description": "Writes clashes as a BCF 2.1 zip: for each a topic with title, author and figures, its severity as the priority, and a camera that looks at the clash. A clash without a severity is written without a priority and named in the answer. A snapshot is written only when a PNG is given. Nothing is written for an empty list or for a clash without a place. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "f7104a7aabf7af6425566d2b5de051910cedef3800e1b68c4a3e180b2a314fc5",
-    "block.py": "af418c9c0195e6a60db8b60c10f192c40566213e1090b20382cfdc5fee0f9afd"
+    "Dockerfile": "6ded24d87bb11fbb5fc7401a26e300b5ea955635959a436c18f9ef30cac1dacd",
+    "bcfwrite/__init__.py": "610a6b80ac8c8573586890ec832a28602410a1078adcc5022d7f464e8e9c8ff5",
+    "bcfwrite/bcf.py": "c8f9a836e2adef1337a4524b254f531d7f40e31dc07ca13c176448b167680814",
+    "bcfwrite/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "block.json": "38aced8c99e421292b438b64eff9afd22424cc810ffa5311e2b7d32d22537323",
+    "block.py": "a0f05a6e6b4cf5ea750c0466c41681a4afdfe0d8577f742ac32a5b6039864a81"
   },
   "id": "vdc_bcf_export",
+  "inputs": [
+    {
+      "description": "Each with id or element_a and element_b, intersection_center in metres, and, if known, title, severity, intersection_volume, penetration_depth, snapshot_png",
+      "name": "clashes",
+      "required": true,
+      "type": "array"
+    },
+    {
+      "description": "True when a file that stands there already may be written over; without it that file stays. Only beside the input",
+      "name": "overwrite",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Path of the .bcfzip file to write. Only beside the input: a request cannot name a file here",
+      "name": "output_path",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": "store",
+      "description": "Who made the topics",
+      "name": "author",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "export",
+      "description": "export",
+      "name": "action",
+      "options": [
+        "export"
+      ],
+      "required": false,
+      "type": "string"
+    }
+  ],
   "name": "VDC BCF Export",
   "never": [],
+  "outputs": [
+    {
+      "description": "ok or error",
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "description": "The file written",
+      "name": "output_path",
+      "type": "string"
+    },
+    {
+      "description": "How many topics it holds",
+      "name": "topics",
+      "type": "number"
+    },
+    {
+      "description": "The BCF GUID of each clash id",
+      "name": "topic_guids",
+      "type": "json"
+    },
+    {
+      "description": "Whether a picture was written",
+      "name": "snapshot_written",
+      "type": "boolean"
+    },
+    {
+      "description": "Why nothing was written",
+      "name": "error",
+      "type": "string"
+    },
+    {
+      "description": "Ids of the clashes that had no severity, so that their topics have no priority",
+      "name": "without_priority",
+      "type": "list"
+    }
+  ],
+  "package": "bcfwrite",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
-  "reads": [],
-  "signature": "wCA7ossclSQNRsCakv5qspnK3BzVd46Q4Cj6HxgvZMl1u5wa/aAfT6FuszC017kpSnfGf0g4PtArPE+8VXmdAw==",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    }
+  ],
+  "requires": [],
+  "signature": "uQ/hsINoiJ3yQU2kbMcEsJnrNn81PeszLAvoDZqx6IrcVLCH3zFjSnwnXkCqqejV7C8ogd81e5S0liPKzEcdDg==",
   "trust_tier": "platform",
-  "version": "1.0.0",
-  "writes": []
+  "version": "1.2.0",
+  "writes": [
+    {
+      "kind": "file",
+      "scope": "local.write"
+    },
+    {
+      "kind": "caller",
+      "scope": "output"
+    }
+  ]
 }

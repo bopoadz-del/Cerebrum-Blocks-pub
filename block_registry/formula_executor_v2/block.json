@@ -2,10 +2,10 @@
   "acceptance": [],
   "author": "Cerebrum Team",
   "capability_class": "shared_reasoning",
-  "description": "LLM-assisted formula drafting with a deterministic validation gate and RestrictedPython sandbox execution; never authorizes on its own.",
+  "description": "A model writes Python for a described calculation, and it runs in the separate sandbox runner (SANDBOX_RUNNER_URL), or on this machine where the operator has set SANDBOX_ALLOW_IN_PROCESS=1 and trusts every caller, since such code can reach what the server can. With neither set it refuses and says so. The runner holds Python's own library only. It never authorizes on its own. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "2769cedd19db5ae6a853c5f07342a094e08acbb71d40c4e8e672e2d5523fb784",
+    "block.json": "e3d5a702f7e8b5d38ef3e07e2526c605237272a067b0ed23be0200f1813b10ec",
     "block.py": "de39dbf2a9bed10512e460e3bc729a487f787bd04cd286d825310d41e4d2f25e"
   },
   "execution": {
@@ -54,13 +54,13 @@
       "type": "json"
     },
     {
-      "description": "The Python the model generated and the sandbox ran",
+      "description": "The Python the model generated and the runner ran",
       "name": "generated_code",
       "required": false,
       "type": "code"
     },
     {
-      "description": "Captured sandbox output",
+      "description": "What the code printed",
       "name": "stdout",
       "required": false,
       "type": "string"
@@ -90,13 +90,19 @@
       "type": "json"
     },
     {
-      "description": "Why the calculation failed",
+      "description": "Why the calculation failed, or why the code was not run",
       "name": "error",
       "required": false,
       "type": "string"
     },
     {
-      "description": "Sandbox traceback of the last failure",
+      "description": "unavailable when a key, the model or the sandbox runner is missing",
+      "name": "error_kind",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The error of the last failure",
       "name": "traceback",
       "required": false,
       "type": "string"
@@ -126,7 +132,7 @@
     }
   ],
   "requires": [],
-  "signature": "Qil7VQBWKhCO2gUJs6dHq57RcoM8m2TQGEOibJlMIQrfndL9GJ5kNi6SmpRjuZjwMXGrMTJz9kq4nYfxDGB7Bw==",
+  "signature": "RcIEi/00EKOMyOylePCwnRMfDJOxS3v/xFYgk73aGayWobpTL//DNvoz7ak0oar26RGiVGZeDAjGNSTLuTZ5Aw==",
   "tags": [
     "domain",
     "reasoning",

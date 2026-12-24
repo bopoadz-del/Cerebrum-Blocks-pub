@@ -1,17 +1,25 @@
-"""Sandbox Block - Code execution isolation and security"""
+"""Sandbox Block - runs a caller's code where it may run, and reads code for risky calls before that
+
+Code runs in the separate runner at ``SANDBOX_RUNNER_URL`` (Python and one bash command; Python's own library only), or
+on this machine where the operator has set ``SANDBOX_ALLOW_IN_PROCESS=1``. The second is no isolation: such code can
+reach what the server can, though it is given none of the server's secrets and is ended at the time limit. With neither
+it is refused, whatever the level. ``level: isolated`` takes the runner only, also where the setting is on.
+See app/core/sandbox.py.
+"""
+from app.core.one_call import NotOneCall, one_call
 from app.core.universal_base import UniversalBlock
-from typing import Dict, Any, Callable, Optional
+from app.core.http_errors import UNAVAILABLE
+from app.core.sandbox import NOT_RUN, end_process, in_process_allowed, refusal, run_here, runner_url
+from app.core.subprocess_env import scrubbed_env
+from typing import Dict, Any, Optional
 import asyncio
 import logging
-try:
-    import resource  # Unix-only
-except ImportError:  # pragma: no cover - Windows does not have the resource module
-    resource = None  # type: ignore[import-not-found]
 import tempfile
 import os
-import signal
-import sys
-from contextlib import contextmanager
+import re
+import shlex
+import shutil
+import time
 from dataclasses import dataclass
 from enum import Enum
 
@@ -19,11 +27,11 @@ logger = logging.getLogger(__name__)
 
 
 class SandboxLevel(Enum):
-    """Security sandbox levels"""
-    NONE = "none"           # No sandboxing
-    PERMISSIVE = "permissive"  # Log only, don't block
-    STRICT = "strict"       # Block dangerous operations
-    ISOLATED = "isolated"   # Full process isolation
+    """The levels a caller may name. Only ``isolated`` differs: it takes the runner and nothing else."""
+    NONE = "none"
+    PERMISSIVE = "permissive"
+    STRICT = "strict"
+    ISOLATED = "isolated"
 
 
 @dataclass
@@ -31,17 +39,11 @@ class SandboxPolicy:
     """Sandbox policy configuration"""
     max_memory_mb: int = 512
     max_cpu_time: int = 5  # seconds
-    max_file_size_mb: int = 10
-    network_allowed: bool = False
-    filesystem_readonly: bool = True
     allowed_modules: list = None
-    blocked_builtins: list = None
     
     def __post_init__(self):
         if self.allowed_modules is None:
             self.allowed_modules = ["math", "random", "datetime", "json", "re"]
-        if self.blocked_builtins is None:
-            self.blocked_builtins = ["__import__", "open", "exec", "eval", "compile"]
 
 
 class TimeoutException(Exception):
@@ -50,21 +52,12 @@ class TimeoutException(Exception):
 
 class SandboxBlock(UniversalBlock):
     """
-    Sandbox Block - Secure code execution isolation
-    
-    Features:
-    - Memory limits (prevents OOM)
-    - CPU time limits (prevents infinite loops)
-    - Network blocking
-    - Filesystem restrictions
-    - Module whitelisting
-    - Builtin function restrictions
-    - Process isolation (optional)
-    
-    Use cases:
-    - Safe user code execution
-    - Plugin sandboxing
-    - Code validation before deployment
+    Runs a caller's code in the separate runner, or on this machine where the operator allows it.
+
+    The check before it (``check_safety``) looks for names of risky calls in the text. It catches the careless; code
+    can be written to pass it, so it is not what keeps the server safe. The time limit always holds. The memory limit
+    holds for Python on this machine where the system has one (not Windows). Nothing here blocks the network or the disk:
+    the runner's container does that.
     """
     name = "sandbox"
     version = "1.0.0"
@@ -75,16 +68,13 @@ class SandboxBlock(UniversalBlock):
         "default_level": "strict",
         "max_memory_mb": 512,
         "max_cpu_time": 5,
-        "network_allowed": False,
-        "filesystem_readonly": True,
         "allowed_modules": ["math", "random", "datetime", "json", "re", "string", "collections"],
-        "auto_kill": True
     }
 
     ui_schema = {
         'input': {'type': 'json', 'accept': None, 'placeholder': '{"code": "print(1+1)", "language": "python"}', 'multiline': True},
         'output': {'type': 'json', 'fields': [{'name': 'result', 'type': 'json', 'label': 'Result'}]},
-        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['execute', 'validate_code', 'create_policy', 'wrap_block', 'get_stats', 'check_safety'], 'default': 'execute'}, {'name': 'default_level', 'type': 'text', 'label': 'Default Level', 'default': 'strict'}, {'name': 'max_memory_mb', 'type': 'number', 'label': 'Max Memory Mb', 'default': 512}, {'name': 'max_cpu_time', 'type': 'number', 'label': 'Max Cpu Time', 'default': 5}, {'name': 'network_allowed', 'type': 'boolean', 'label': 'Network Allowed', 'default': False}, {'name': 'filesystem_readonly', 'type': 'boolean', 'label': 'Filesystem Readonly', 'default': True}, {'name': 'auto_kill', 'type': 'boolean', 'label': 'Auto Kill', 'default': True}],
+        'params': [{'name': 'action', 'type': 'select', 'label': 'Action', 'options': ['execute', 'validate_code', 'create_policy', 'wrap_block', 'get_stats', 'check_safety'], 'default': 'execute'}, {'name': 'default_level', 'type': 'text', 'label': 'Default Level', 'default': 'strict'}, {'name': 'max_memory_mb', 'type': 'number', 'label': 'Max Memory Mb', 'default': 512}, {'name': 'max_cpu_time', 'type': 'number', 'label': 'Max Cpu Time', 'default': 5}],
         'quick_actions': [],
     }
     
@@ -95,30 +85,37 @@ class SandboxBlock(UniversalBlock):
         self.execution_count = 0
         self.blocked_count = 0
         
-    async def _legacy_initialize(self) -> bool:
-        """Initialize sandbox environment"""
-        print("🔒 Sandbox Block initialized")
-        print(f"   Default level: {self.config.get('default_level', 'strict')}")
-        print(f"   Memory limit: {self.config.get('max_memory_mb', 512)} MB")
-        print(f"   CPU limit: {self.config.get('max_cpu_time', 5)} seconds")
-        print(f"   Network: {'allowed' if self.config.get('network_allowed') else 'blocked'}")
-        
-        # Create default policy
         self.policies["default"] = SandboxPolicy(
             max_memory_mb=self.config.get("max_memory_mb", 512),
             max_cpu_time=self.config.get("max_cpu_time", 5),
-            network_allowed=self.config.get("network_allowed", False),
-            filesystem_readonly=self.config.get("filesystem_readonly", True),
             allowed_modules=self.config.get("allowed_modules", [])
         )
-        
+
+    async def _legacy_initialize(self) -> bool:
         self.initialized = True
         return True
     
+    #: What each action takes.
+    FIELDS = {
+        "execute": ("code", "language", "inputs", "policy", "level"), "validate_code": ("code", "language"),
+        "create_policy": ("name", "max_memory_mb", "max_cpu_time", "allowed_modules"), "wrap_block": ("block_name", "policy"),
+        "get_stats": (), "check_safety": ("code", "language"),
+    }
+    server_words = ()  # a word it does not know is refused, the server's too
+    takes = ("action", *dict.fromkeys(name for names in FIELDS.values() for name in names))
+
     async def process(self, input_data: Dict, params: Dict = None) -> Dict:
         """Handle sandbox actions"""
-        action = (params or {}).get("action") or (input_data.get("action") if isinstance(input_data, dict) else None)
-        
+        """``params`` is what the program says, ``input_data`` may be what a request sent; where they differ it is refused."""
+        try:
+            input_data = one_call(input_data, params, self.takes)
+        except NotOneCall as exc:
+            return {"error": str(exc)}
+        action = input_data.pop("action", None)
+        strange = [name for name in input_data if name not in self.FIELDS.get(action, input_data)] if isinstance(action, str) else []
+        if strange:
+            return {"error": f"{action} does not take {', '.join(sorted(strange))}"}
+
         if action == "execute":
             return await self._execute_sandboxed(input_data)
         elif action == "validate_code":
@@ -135,29 +132,26 @@ class SandboxBlock(UniversalBlock):
         return {"error": f"Unknown action: {action}"}
     
     async def _execute_sandboxed(self, data: Dict) -> Dict:
-        """
-        Execute code in sandbox with full isolation
-        
-        Supports Python, JavaScript (via Node), and Bash (restricted)
-        """
+        """Run Python, JavaScript or one bash command where a caller's code may run."""
         code = data.get("code")
-        language = data.get("language", "python")
-        policy_name = data.get("policy", "default")
-        
-        if not code:
+        language = data.get("language") or "python"
+        inputs = data.get("inputs") or {}
+
+        if not isinstance(code, str) or not code.strip():
             return {"error": "No code provided"}
-        
-        policy = self.policies.get(policy_name, self.policies["default"])
+        if not isinstance(inputs, dict):
+            return {"error": "inputs must be an object of name -> value"}
+        policy_name = data.get("policy") or "default"
+        policy = self.policies.get(policy_name) if isinstance(policy_name, str) else None
+        if policy is None:
+            return {"error": f"Unknown policy: {policy_name!r}"}
+        runs = {"python": self._execute_python, "javascript": self._execute_javascript, "bash": self._execute_bash}
+        if not isinstance(language, str) or language not in runs:
+            return {"error": f"Unsupported language: {language}"}
         self.execution_count += 1
 
-        # Untrusted code (isolated level) must run in the sandbox runner:
-        # the in-process restricted exec is a static-blocking convenience for
-        # trusted input, NOT an isolation boundary. No SANDBOX_RUNNER_URL →
-        # refuse by name, never fall back in-process.
-        level = str(data.get("level") or self.config.get("default_level", "strict")).lower()
-        isolated = level == SandboxLevel.ISOLATED.value
-        
-        # Pre-validation
+        # isolated is a limit: where the operator's setting or the call says it, the other cannot take it away
+        levels = {str(said or "").strip().lower() for said in (data.get("level"), self.config.get("default_level"))}
         safety_check = await self._check_safety({"code": code, "language": language})
         if not safety_check.get("safe"):
             self.blocked_count += 1
@@ -166,237 +160,92 @@ class SandboxBlock(UniversalBlock):
                 "violations": safety_check.get("violations", []),
                 "blocked": True
             }
-        
-        # Execute based on language
+
         try:
-            if language == "python":
-                return await self._execute_python(code, policy, data.get("inputs", {}), isolated=isolated)
-            elif language == "javascript":
-                return await self._execute_javascript(code, policy, isolated=isolated)
-            elif language == "bash":
-                return await self._execute_bash(code, policy, isolated=isolated)
-            else:
-                return {"error": f"Unsupported language: {language}"}
+            out = await runs[language](code, policy, inputs, isolated=SandboxLevel.ISOLATED.value in levels)
         except TimeoutException:
             return {"error": "Execution timeout", "killed": True}
-        except MemoryError:
-            return {"error": "Memory limit exceeded", "killed": True}
         except Exception as e:
             return {"error": f"Execution failed: {str(e)}"}
-    
-    async def _execute_python(self, code: str, policy: SandboxPolicy, inputs: Dict, isolated: bool = False) -> Dict:
-        """Execute Python code in sandbox"""
-        import time
-        import io
+        if out.get("blocked"):
+            self.blocked_count += 1
+        return out
 
-        sandbox_url = os.getenv("SANDBOX_RUNNER_URL")
-        if isolated:
-            if not sandbox_url:
-                return {
-                    "success": False,
-                    "error": "isolated execution requires SANDBOX_RUNNER_URL — no in-process fallback for untrusted code",
-                    "blocked": True,
-                }
-            via = await self._exec_via_runner(
-                sandbox_url,
-                language="python",
-                code=code,
-                input_values=inputs or {},
-                timeout_s=policy.max_cpu_time,
-            )
-            if via is None:
-                return {
-                    "success": False,
-                    "error": "sandbox runner unavailable — refused (no in-process fallback for isolated code)",
-                    "blocked": True,
-                }
-            return via
-        if sandbox_url:
-            via = await self._exec_via_runner(
-                sandbox_url,
-                language="python",
-                code=code,
-                input_values=inputs or {},
-                timeout_s=policy.max_cpu_time,
-            )
+    async def _by_runner(self, language: str, code: str, policy: SandboxPolicy, inputs: Dict, isolated: bool) -> Optional[Dict]:
+        """The runner's answer; or a refusal, when this code may not run here either; or None: run it here."""
+        url = runner_url()
+        if url:
+            via = await self._exec_via_runner(url, language=language, code=code, input_values=inputs, timeout_s=policy.max_cpu_time)
             if via is not None:
                 return via
-            # else fall through to in-process
-
-        start_time = time.time()
-        
-        # Create restricted globals
-        safe_globals = {
-            "__builtins__": self._get_restricted_builtins(policy),
-            "input": lambda prompt="": inputs.get("input", ""),
-            "print": lambda *args, **kwargs: None,  # Captured below
-        }
-        
-        # Add allowed modules
-        for mod_name in policy.allowed_modules:
-            try:
-                safe_globals[mod_name] = __import__(mod_name)
-            except ImportError:
-                pass
-        
-        # Capture output
-        stdout_capture = io.StringIO()
-        stderr_capture = io.StringIO()
-        
-        # Execute with resource limits
-        old_stdout, old_stderr = sys.stdout, sys.stderr
-        sys.stdout, sys.stderr = stdout_capture, stderr_capture
-        
-        result_value = None
-        error = None
-        
-        # This sandbox exec()s in the HOST process, so an address-space limit
-        # set here lands on the host -- the API server of whatever platform
-        # cloned this block. It used to set the soft AND hard limit and never
-        # restore either; a non-root process can never raise a hard limit
-        # back, so one sandboxed call capped the whole server for life
-        # (observed as MemoryError across an entire CI run). Lower the SOFT
-        # limit only, never above the existing hard limit, and always put it
-        # back.
-        saved_limit = None
-        try:
-            # Set memory limit (Unix only)
-            if policy.max_memory_mb > 0 and resource is not None:
-                soft, hard = resource.getrlimit(resource.RLIMIT_AS)
-                wanted = policy.max_memory_mb * 1024 * 1024
-                if hard != resource.RLIM_INFINITY:
-                    wanted = min(wanted, hard)
-                saved_limit = (soft, hard)
-                resource.setrlimit(resource.RLIMIT_AS, (wanted, hard))
-            
-            # Execute with timeout
-            exec(code, safe_globals)
-            
-            # Try to get result
-            if "result" in safe_globals:
-                result_value = safe_globals["result"]
-            elif "output" in safe_globals:
-                result_value = safe_globals["output"]
-                
-        except Exception as e:
-            error = str(e)
-        finally:
-            sys.stdout, sys.stderr = old_stdout, old_stderr
-            if saved_limit is not None:
-                try:
-                    resource.setrlimit(resource.RLIMIT_AS, saved_limit)
-                except (ValueError, OSError):
-                    pass
-        
-        execution_time = time.time() - start_time
-        
-        return {
-            "success": error is None,
-            "result": result_value,
-            "stdout": stdout_capture.getvalue(),
-            "stderr": stderr_capture.getvalue(),
-            "error": error,
-            "execution_time": round(execution_time, 3),
-            "memory_used_mb": "N/A",  # Would need psutil for accurate measurement
-            "sandboxed": True
-        }
-    
-    def _get_restricted_builtins(self, policy: SandboxPolicy) -> Dict:
-        """Create restricted builtins dict"""
-        safe_builtins = {}
-        
-        # Copy safe builtins
-        for name in dir(__builtins__):
-            if name not in policy.blocked_builtins and not name.startswith("_"):
-                try:
-                    safe_builtins[name] = getattr(__builtins__, name)
-                except AttributeError:
-                    pass
-        
-        # Add safe versions of blocked functions
-        safe_builtins["open"] = self._safe_open
-        
-        return safe_builtins
-    
-    def _safe_open(self, filepath: str, mode: str = "r", *args, **kwargs):
-        """Safe file open - restricts to temp directory"""
-        # Normalize path
-        filepath = os.path.abspath(filepath)
-        temp_dir = tempfile.gettempdir()
-        
-        # Only allow access to temp directory
-        if not filepath.startswith(temp_dir):
-            raise PermissionError(f"Access denied: {filepath}. Only {temp_dir} allowed.")
-        
-        # Check write permissions
-        policy = self.policies.get("default")
-        if "w" in mode or "a" in mode:
-            if policy and policy.filesystem_readonly:
-                raise PermissionError("Write access denied (read-only filesystem)")
-        
-        return open(filepath, mode, *args, **kwargs)
-    
-    async def _execute_javascript(self, code: str, policy: SandboxPolicy, isolated: bool = False) -> Dict:
-        """Execute JavaScript in sandbox using Node.js"""
-        import subprocess
-
         if isolated:
-            sandbox_url = os.getenv("SANDBOX_RUNNER_URL")
-            if not sandbox_url:
-                return {
-                    "success": False,
-                    "error": "isolated execution requires SANDBOX_RUNNER_URL — no in-process fallback for untrusted code",
-                    "blocked": True,
-                }
-            via = await self._exec_via_runner(
-                sandbox_url,
-                language="javascript",
-                code=code,
-                input_values={},
-                timeout_s=policy.max_cpu_time,
-            )
-            if via is None:
-                return {
-                    "success": False,
-                    "error": "sandbox runner unavailable — refused (no in-process fallback for isolated code)",
-                    "blocked": True,
-                }
+            why = ("sandbox runner unavailable — refused (no in-process fallback for isolated code)" if url else
+                   "isolated execution requires SANDBOX_RUNNER_URL — no in-process fallback for untrusted code")
+        elif in_process_allowed():
+            return None
+        else:
+            why = refusal(runner_failed=bool(url))
+        return {"success": False, "error": why, "error_kind": UNAVAILABLE, "blocked": True}
+
+    async def _execute_python(self, code: str, policy: SandboxPolicy, inputs: Dict, isolated: bool = False) -> Dict:
+        """Run Python. The policy's modules may be used by name without importing them."""
+        named = [m for m in policy.allowed_modules or [] if isinstance(m, str) and m.isidentifier() and re.search(rf"\b{m}\b", code)]
+        if named:
+            code = f"import {', '.join(named)}\n{code}"
+        via = await self._by_runner("python", code, policy, inputs, isolated)
+        if via is not None:
             return via
 
-        # Create temp file
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.js', delete=False) as f:
+        started = time.time()
+        run = await run_here(code, inputs, policy.max_cpu_time, policy.max_memory_mb or None)
+        if run.error_type == NOT_RUN:
+            return {"success": False, "error": run.error, "error_kind": UNAVAILABLE, "blocked": True}
+        return {
+            "success": run.success,
+            "result": run.result,
+            "stdout": run.stdout,
+            "stderr": "",
+            "error": run.error,
+            "execution_time": round(time.time() - started, 3),
+            "sandboxed": False,
+        }
+
+    async def _execute_javascript(self, code: str, policy: SandboxPolicy, inputs: Dict, isolated: bool = False) -> Dict:
+        """Run JavaScript with Node.js. The runner takes none, and refuses it."""
+        via = await self._by_runner("javascript", code, policy, inputs, isolated)
+        if via is not None:
+            return via
+        node = shutil.which("node")
+        if not node:
+            return {"success": False, "error": "Node.js is not installed on this machine", "error_kind": UNAVAILABLE}
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.js', delete=False, encoding="utf-8") as f:
             f.write(code)
             temp_path = f.name
-        
         try:
-            # Run with timeout and resource limits
-            proc = await asyncio.create_subprocess_exec(
-                "node", temp_path,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                limit=policy.max_memory_mb * 1024 * 1024
-            )
-            
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    proc.communicate(),
-                    timeout=policy.max_cpu_time
-                )
-                
-                return {
-                    "success": proc.returncode == 0,
-                    "stdout": stdout.decode(),
-                    "stderr": stderr.decode(),
-                    "returncode": proc.returncode,
-                    "sandboxed": True
-                }
-            except asyncio.TimeoutError:
-                proc.kill()
-                raise TimeoutException()
-                
+            return await self._run_command([node, temp_path], policy)
         finally:
             os.unlink(temp_path)
-    
+
+    async def _run_command(self, command: list, policy: SandboxPolicy) -> Dict:
+        """A command on this machine, without the server's secrets; it and all it started are ended at the time limit."""
+        proc = await asyncio.create_subprocess_exec(
+            *command, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            env=scrubbed_env(), start_new_session=True,
+        )
+        try:
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=policy.max_cpu_time)
+        except asyncio.TimeoutError:
+            end_process(proc)
+            await proc.wait()
+            raise TimeoutException() from None
+        return {
+            "success": proc.returncode == 0,
+            "stdout": stdout.decode("utf-8", errors="replace"),
+            "stderr": stderr.decode("utf-8", errors="replace"),
+            "returncode": proc.returncode,
+            "sandboxed": False,
+        }
+
     _SHELL_ALLOWLIST = {"echo", "cat", "ls", "pwd", "wc", "head", "tail", "grep", "find", "mkdir", "touch", "cp", "mv", "chmod", "python", "pytest"}
 
     def _audit_shell(self, code: str, allowed: bool, result: dict = None):
@@ -406,85 +255,25 @@ class SandboxBlock(UniversalBlock):
         with open(log_dir / "shell_audit.log", "a") as f:
             ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
             status = "ALLOWED" if allowed else "BLOCKED"
-            rc = result.get("return_code", "N/A") if result else "N/A"
+            rc = result.get("returncode", "N/A") if result else "N/A"
             f.write(f"{ts} | SANDBOX | {status} | {code!r} | {rc}\n")
 
-    async def _execute_bash(self, code: str, policy: SandboxPolicy, isolated: bool = False) -> Dict:
-        """Execute bash commands in restricted shell with strict allowlist."""
-        import subprocess
-
-        # Strict allowlist — no blacklist bypass
-        command = code.strip().split()[0] if code.strip() else ""
-        if command not in self._SHELL_ALLOWLIST:
-            result = {"error": f"Command '{command}' not in sandbox allowlist.", "blocked": True}
+    async def _execute_bash(self, code: str, policy: SandboxPolicy, inputs: Dict, isolated: bool = False) -> Dict:
+        """Run one command of the allowlist. It gets no shell, in the runner or here, so ``;``, ``|`` and ``$( )`` are plain text."""
+        try:
+            command = shlex.split(code)
+        except ValueError as e:
+            return {"error": f"The command cannot be read: {e}"}
+        if not command or command[0] not in self._SHELL_ALLOWLIST:
+            result = {"error": f"Command '{command[0] if command else ''}' not in sandbox allowlist.", "blocked": True}
             self._audit_shell(code, allowed=False, result=result)
             return result
+        via = await self._by_runner("bash", code, policy, inputs, isolated)
+        if via is None:
+            via = await self._run_command(command, policy)
+        self._audit_shell(code, allowed=not via.get("blocked"), result=via)
+        return via
 
-        sandbox_url = os.getenv("SANDBOX_RUNNER_URL")
-        if isolated:
-            if not sandbox_url:
-                result = {
-                    "success": False,
-                    "error": "isolated execution requires SANDBOX_RUNNER_URL — no in-process fallback for untrusted code",
-                    "blocked": True,
-                }
-                self._audit_shell(code, allowed=False, result=result)
-                return result
-            via = await self._exec_via_runner(
-                sandbox_url,
-                language="bash",
-                code=code,
-                input_values={},
-                timeout_s=policy.max_cpu_time,
-            )
-            if via is None:
-                result = {
-                    "success": False,
-                    "error": "sandbox runner unavailable — refused (no in-process fallback for isolated code)",
-                    "blocked": True,
-                }
-                self._audit_shell(code, allowed=False, result=result)
-                return result
-            self._audit_shell(code, allowed=True, result=via)
-            return via
-        if sandbox_url:
-            via = await self._exec_via_runner(
-                sandbox_url,
-                language="bash",
-                code=code,
-                input_values={},
-                timeout_s=policy.max_cpu_time,
-            )
-            if via is not None:
-                self._audit_shell(code, allowed=True, result=via)
-                return via
-            # else fall through to in-process
-        
-        # Run in restricted mode
-        proc = await asyncio.create_subprocess_shell(
-            code,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            limit=policy.max_memory_mb * 1024 * 1024
-        )
-        
-        try:
-            stdout, stderr = await asyncio.wait_for(
-                proc.communicate(),
-                timeout=policy.max_cpu_time
-            )
-            
-            return {
-                "success": proc.returncode == 0,
-                "stdout": stdout.decode(),
-                "stderr": stderr.decode(),
-                "returncode": proc.returncode,
-                "sandboxed": True
-            }
-        except asyncio.TimeoutError:
-            proc.kill()
-            raise TimeoutException()
-    
     async def _exec_via_runner(
         self,
         url: str,
@@ -495,7 +284,7 @@ class SandboxBlock(UniversalBlock):
         timeout_s: int,
     ):
         """POST to the sandbox runner. Returns this block's result-shape on
-        success, or None on network / HTTP errors so callers can fall back."""
+        success, or None when the runner gave no answer."""
         try:
             import httpx
         except ImportError:
@@ -511,13 +300,13 @@ class SandboxBlock(UniversalBlock):
         try:
             async with httpx.AsyncClient(timeout=payload["timeout_s"] + 5) as client:
                 resp = await client.post(f"{url.rstrip('/')}/exec", json=payload)
-        except (httpx.HTTPError, OSError) as e:
-            logger.warning("sandbox runner network error: %s; falling back", e)
+        except (httpx.HTTPError, httpx.InvalidURL, OSError, TypeError, ValueError) as e:
+            logger.warning("sandbox: the runner gave no answer (%s)", type(e).__name__)
             return None
 
         if resp.status_code != 200:
             logger.warning(
-                "sandbox runner returned %s; falling back",
+                "sandbox: the runner answered HTTP %s",
                 resp.status_code,
             )
             return None
@@ -525,7 +314,9 @@ class SandboxBlock(UniversalBlock):
         try:
             data = resp.json()
         except ValueError:
-            logger.warning("sandbox runner returned non-JSON; falling back")
+            data = None
+        if not isinstance(data, dict):
+            logger.warning("sandbox: the runner answered no JSON record")
             return None
 
         runner_status = data.get("status")
@@ -552,6 +343,8 @@ class SandboxBlock(UniversalBlock):
         """Static analysis of code before execution"""
         code = data.get("code", "")
         language = data.get("language", "python")
+        if not isinstance(code, str) or not code.strip():
+            return {"safe": False, "violations": [], "warnings": [], "language": language, "error": "No code provided"}
         
         violations = []
         warnings = []
@@ -592,28 +385,19 @@ class SandboxBlock(UniversalBlock):
         }
     
     def _create_policy(self, data: Dict) -> Dict:
-        """Create custom sandbox policy"""
-        policy_name = data.get("name", "custom")
-        
-        self.policies[policy_name] = SandboxPolicy(
-            max_memory_mb=data.get("max_memory_mb", 512),
-            max_cpu_time=data.get("max_cpu_time", 5),
-            network_allowed=data.get("network_allowed", False),
-            filesystem_readonly=data.get("filesystem_readonly", True),
-            allowed_modules=data.get("allowed_modules", []),
-            blocked_builtins=data.get("blocked_builtins", [])
-        )
-        
-        return {
-            "created": True,
-            "policy": policy_name,
-            "config": {
-                "max_memory_mb": self.policies[policy_name].max_memory_mb,
-                "max_cpu_time": self.policies[policy_name].max_cpu_time,
-                "network_allowed": self.policies[policy_name].network_allowed
-            }
-        }
-    
+        """A named set of limits. It loosens none of the rules on where code runs, and "default" stays as configured."""
+        name = data.get("name") or "custom"
+        memory, seconds, modules = data.get("max_memory_mb", 512), data.get("max_cpu_time", 5), data.get("allowed_modules") or []
+        if not isinstance(name, str) or not name.strip() or name == "default":
+            return {"error": "name must be text, and not \"default\""}
+        for field, value, most in (("max_memory_mb", memory, 65536), ("max_cpu_time", seconds, 60)):
+            if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= most:
+                return {"error": f"{field} must be a whole number from 1 to {most}"}
+        if not isinstance(modules, list) or not all(isinstance(m, str) for m in modules):
+            return {"error": "allowed_modules must be a list of module names"}
+        self.policies[name] = SandboxPolicy(max_memory_mb=memory, max_cpu_time=seconds, allowed_modules=modules)
+        return {"created": True, "policy": name, "config": {"max_memory_mb": memory, "max_cpu_time": seconds, "allowed_modules": modules}}
+
     async def _wrap_block(self, data: Dict) -> Dict:
         """Wrap an existing block with sandbox"""
         block_name = data.get("block_name")
@@ -634,7 +418,8 @@ class SandboxBlock(UniversalBlock):
             "safe": validation["safe"],
             "score": 100 - len(validation["violations"]) * 20 - len(validation["warnings"]) * 5,
             "violations": validation["violations"],
-            "warnings": validation["warnings"]
+            "warnings": validation["warnings"],
+            **({"error": validation["error"]} if validation.get("error") else {}),
         }
     
     def _get_stats(self, data: Dict) -> Dict:

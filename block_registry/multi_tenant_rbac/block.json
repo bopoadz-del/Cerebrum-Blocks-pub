@@ -1,24 +1,266 @@
 {
-  "acceptance": [],
-  "description": "Fail-closed multi-tenant RBAC (<private-repo> port): permission checks with tenant and project visibility. No DB \u2014 in-process role store.",
+  "acceptance": [
+    {
+      "check": "a person who is not a member, or who asks about another customer, is told that there is no such customer",
+      "id": "stranger",
+      "status": "refused"
+    },
+    {
+      "check": "a change that gives, changes or takes away more than the person who asks holds is refused",
+      "id": "beyond_own_rights",
+      "status": "refused"
+    },
+    {
+      "check": "the last owner of a customer cannot be removed or given another role",
+      "id": "last_owner",
+      "status": "refused"
+    },
+    {
+      "check": "check answers no, with the reason, for an unknown customer, person, permission or resource",
+      "id": "unknown",
+      "status": "refused"
+    },
+    {
+      "check": "a call whose input names another person, customer or action than the program does is refused, and nothing is changed",
+      "id": "two_words",
+      "status": "refused"
+    },
+    {
+      "check": "a misspelt field, or one the action does not have, is refused",
+      "id": "unknown_field",
+      "status": "refused"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "capability_class": "governance",
+  "description": "Who may do what, for each customer of a product. Customers, members, roles, permissions and resources are saved in the product's own database (a URL or an SQLAlchemy engine) and are still there after a restart. The first owner is made with the customer; every change names who asks and is checked against that person's own rights; the last owner stays; another customer's things are answered as if they did not exist. The product keeps its own sign-in and hands over the signed-in person's id. Who asks and for which customer are the product's own words: they stand beside input, and a request's words in input. Where the two differ the call is refused. A call that says neither beside input is taken as the product's own, whole. Behind a server that calls every block in one way and marks the call with _namespace, as the Store's API does, its tenant_id is the customer and its user_id the person who asks, and a call that names another asker is refused. An unknown or misspelt field is refused. The input alone may name the customer when the product names the person, because that person's rights there are looked up. Whoever creates a resource is its owner and holds every permission of the customer on that one resource, also those they lack on the customer; only the permissions that speak of the customer as a whole stay out. Packages: SQLAlchemy, and psycopg[binary] for a PostgreSQL address; for MySQL or MariaDB add PyMySQL and start the address with mysql+pymysql://.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "b8059bdaabe2ea65c22fb3357868df4730f606eca0083e3e648a24b11e178869",
-    "block.py": "9ff7dfeb0c6738073531507bf904ec2cb5456c075cd7aa1fd203e9a75aa18d3d"
+    "Dockerfile": "9b3d10c2119bd44045f47a9966bb99f9e9b58d6f71b3d94d9263a21164b17a46",
+    "block.json": "faceb11db67779775c08ccb35a352a11fc966a25b9982f31516645325de49fbd",
+    "block.py": "aef9e29bf6e8371c1e9cf69ef2225e74084550ca8ff020516d0fc5c2f084a934",
+    "requirements.txt": "dc736f63e138aac6540b264d565cb800d29ca4944ead51a5c5fe79570388afb8",
+    "tenant_access_core/__init__.py": "93503d4a153bf55d5e7af19e67c110cf732f6c106f8f11e520524f583887e1cd",
+    "tenant_access_core/access.py": "a107bfafcd1b2116845100f02df251776e2e1d781fe2f5b009504868879bd1a2",
+    "tenant_access_core/answers.py": "10e39c6516398662512fe023722377458cbef5b9150dbb46e181e1a40a922ad8",
+    "tenant_access_core/call.py": "7c4cb240d04c114d3d2cde6254160b1cfbf67838bbe281dab99cb5313999aea5",
+    "tenant_access_core/store.py": "2b741d0ad9fc8543bdff990653ed8c8e1d1e62333021d39efa36cee64a5af529"
   },
   "id": "multi_tenant_rbac",
+  "inputs": [
+    {
+      "description": "What to do",
+      "name": "action",
+      "options": [
+        "create_tenant",
+        "list_tenants",
+        "add_permissions",
+        "set_role",
+        "remove_role",
+        "list_roles",
+        "add_member",
+        "change_member",
+        "remove_member",
+        "list_members",
+        "create_project",
+        "remove_project",
+        "put_on_project",
+        "take_off_project",
+        "list_projects",
+        "check"
+      ],
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "For run() only, a call without a product around it: the database to save to. A product gives it, or its engine, to the Access class",
+      "name": "database_url",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The customer. Needed by every action but list_tenants",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The signed-in person who asks, from the product and not from the request. Needed by every action that changes something and by list_members and list_roles; for check, list_tenants and list_projects the same as user_id",
+      "name": "asked_by",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "create_tenant, create_project: the person who asks and is the first owner; the same field as asked_by there",
+      "name": "owner_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The person the action is about; for check, list_tenants and list_projects the person who asks, from the product. Through the Store's API it is the signed-in person, who is the one that asks, and a request's own is taken out",
+      "name": "user_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The person the action is about, the same field as user_id, for add_member, change_member, remove_member, put_on_project and take_off_project; the name to use through the Store's API",
+      "name": "member_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "A project, file or anything else of the customer. check without it is about the customer as a whole",
+      "name": "resource_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The same field as resource_id",
+      "name": "project_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "A role of this customer. owner and member are always there; add_member gives member when none is named",
+      "name": "role",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "check: the permission asked about",
+      "name": "permission",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The product's own permissions (create_tenant, add_permissions), or those a role holds (set_role). The Store's API takes this name out of a request: there it is rights",
+      "name": "permissions",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The same field as permissions; the name to use through the Store's API",
+      "name": "rights",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "create_tenant: the roles to start with, each with a list of permissions",
+      "name": "roles",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "The name of a new customer or resource; its id when none is given",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "layer": 1,
   "name": "Multi-Tenant RBAC",
-  "never": [],
+  "never": [
+    {
+      "kind": "database",
+      "scope": "another customer's rows"
+    }
+  ],
+  "outputs": [
+    {
+      "description": "ok when it is done or allowed, otherwise error",
+      "name": "status",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "description": "Why it was not done, or why the answer is no",
+      "name": "error",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "400 wrong input, 403 not allowed, 404 no such thing for this person, 409 in the way of what is there, 503 no database",
+      "name": "code",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "check: yes or no",
+      "name": "allowed",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "check: why",
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "list_tenants: the customers this person is a member of",
+      "name": "tenants",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "list_projects: the resources this person may see",
+      "name": "projects",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "list_members: each member with the role",
+      "name": "members",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "list_roles: each role with its permissions",
+      "name": "roles",
+      "required": false,
+      "type": "object"
+    }
+  ],
+  "package": "tenant_access_core",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
-    "network": false
+    "filesystem": true,
+    "imports": [
+      "psycopg",
+      "sqlalchemy",
+      "sys"
+    ],
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
-  "reads": [],
-  "signature": "wQm2Rd0fdfOtuuWQcbsSMzeu1DQVlN15OyTk8dyn3ceYXktEZSPEWb70idpEthN+bwnnz3XMrKjGukq6R0TqDA==",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "database",
+      "scope": "sql"
+    }
+  ],
+  "requires": [],
+  "signature": "5FgXtL9CWVfSrdGx6zQq+JBtAGd/y/gvcL084rsgvX/9CuYi7/pJLjjXAwAh6AoY+loFiev9m8CP9Q84u1AlCA==",
+  "tags": [
+    "rbac",
+    "tenant",
+    "roles",
+    "permissions",
+    "security"
+  ],
   "trust_tier": "platform",
-  "version": "1.0.0",
-  "writes": []
+  "version": "2.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "database",
+      "scope": "sql"
+    }
+  ]
 }

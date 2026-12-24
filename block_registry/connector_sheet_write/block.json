@@ -19,15 +19,20 @@
       "check": "a commit with no granted consent is refused and does not write",
       "id": "egress_consent",
       "status": "refused"
+    },
+    {
+      "check": "a commit whose transport does not confirm every cell fails and names no row as written",
+      "id": "confirmed_only",
+      "status": "failed"
     }
   ],
   "author": "Cerebrum Team",
   "capability_class": "records",
-  "description": "Provider-agnostic typed row/cell sheet writer. Returns a pre-write diff; commit is a separate, egress-classed call gated by a target allowlist and a consent hook, and emits a row span per written row.",
+  "description": "Provider-agnostic typed row/cell sheet writer. Returns a pre-write diff; commit is a separate, egress-classed call gated by a target allowlist and a consent hook, and emits a row span per written row. The product's transport confirms a write with {\"ok\": true} or {\"updatedCells\": n} for all n cells; any other answer is a write that was not confirmed. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "34c95efe10f0ae787c78ba0bf3e1d4b0c221e14b1704e074f67c6323c681ae70",
-    "block.py": "ec15a6151236b582a75691328885f1c592f2430319645cd699732b262af4e570"
+    "block.json": "3c450068f818db577e43a6d2f233d4890f953ea048d05229b7cfe83795aebd57",
+    "block.py": "d3a6ae902e78ad5633440c6de73417c92a0d24f71543130ac49b8e3532df1380"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/connector_sheet_write:latest",
@@ -63,6 +68,10 @@
     },
     {
       "mode": "transport_not_wired",
+      "status": "failed"
+    },
+    {
+      "mode": "write_not_confirmed",
       "status": "failed"
     }
   ],
@@ -178,7 +187,7 @@
       "why": "typed cell updates to stage; each needs row_key, column, value and type"
     }
   ],
-  "signature": "KK614KzZhUAZ//6U5vOnUJkkwfgCck7h4Y78frkfiIgVBSEoxQU42Jjkv9vcQpXT3OUzecT23xq9JDF+AhpfBw==",
+  "signature": "atUBZoWikQrfbYmVVXoxaDRwMHlQNvYBfMAJkvMyu3zaVi+Dc1eu0K4FiF3wdHSnR1veYBYqMXsCEPCAx4/JBQ==",
   "tags": [
     "connector",
     "sheet",

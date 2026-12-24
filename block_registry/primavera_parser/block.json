@@ -1,12 +1,28 @@
 {
-  "acceptance": [],
+  "acceptance": [
+    {
+      "check": "no file, a missing file or one that is not .xer is refused",
+      "id": "no_file",
+      "status": "refused"
+    },
+    {
+      "check": "a .xer without tables or without activities is refused, never an empty schedule",
+      "id": "no_activities",
+      "status": "refused"
+    },
+    {
+      "check": "a file that holds several projects is refused until project names one",
+      "id": "several_projects",
+      "status": "refused"
+    }
+  ],
   "author": "Cerebrum Team",
-  "description": "Parse Primavera P6 .xer schedule files: critical path, milestones, resource loading",
+  "description": "Parse Primavera P6 .xer schedule files: critical path, low-float activities, milestones, resource definitions. Days are those of each activity's own calendar. The critical path is worked out the way Primavera does, with calendars, constraints and progress, and set against Primavera's own finish and float in the file; where they do not agree the answer says so first. It runs on the primavera block's code: take the folders of both blocks and keep them side by side. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "e486854d621da74e760792b36c3ac9aecddf888bc95e4ba8c0b2f1fabab53c48",
-    "block.py": "09ed3a010ebb6440de36d85e53f78c0b7a91bcf829be98b0ed0c6c17a645df32",
-    "certificate.json": "f6c60e6841a8cf9272d5cea92cd80aa30fdc8627fc2dd29c50697b3f4c4d77d9"
+    "Dockerfile": "1361beab85d89282ea2f06cfa3e83486b758abc081f2a815b7a2107b942ae815",
+    "block.json": "98c31c53f9b1649d5bbaa69ef6a510b695ef8c5870fa085b28ec111f14ccf303",
+    "block.py": "ccf0913632129e27c883e6e159a7084bfff1342c9957c695c6ef5df26435e261",
+    "requirements.txt": "178fa95abd3a19fd73b9500c992f6dc80759bfb2445b32c709d9c056494a4b48"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/primavera_parser:latest",
@@ -15,10 +31,16 @@
   "id": "primavera_parser",
   "inputs": [
     {
-      "description": "Upload Primavera P6 .xer schedule file...",
+      "description": "An object with content, the text of the .xer; the file's path only from the program, as file_path beside the input or as a pathlib.Path: a request cannot name a file here",
       "name": "input",
       "required": false,
       "type": "file"
+    },
+    {
+      "description": "The text of the .xer file, in place of its path",
+      "name": "content",
+      "required": false,
+      "type": "string"
     },
     {
       "default": true,
@@ -33,6 +55,48 @@
       "name": "critical_float_days",
       "required": false,
       "type": "number"
+    },
+    {
+      "description": "The id or name of one project, when the file holds several",
+      "name": "project",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The float within which an activity is near-critical; none is assumed",
+      "name": "near_critical_band_days",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Hours of a working day, used only where the file's calendars give none",
+      "name": "hours_per_day",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The weekdays worked, Monday=0 .. Sunday=6; in place of the file's calendars",
+      "name": "work_weekdays",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Days not worked, each YYYY-MM-DD, with work_weekdays",
+      "name": "holidays",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The first day, YYYY-MM-DD; in place of the file's data date when no work has started",
+      "name": "project_start",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The data date, YYYY-MM-DD, of a file under way that holds none",
+      "name": "data_date",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -45,7 +109,7 @@
       "type": "number"
     },
     {
-      "description": "Critical Path",
+      "description": "The codes of the unfinished activities that are critical by the file's own rule",
       "name": "critical_path",
       "type": "list"
     },
@@ -58,12 +122,35 @@
       "description": "Schedule Summary",
       "name": "schedule_data",
       "type": "json"
+    },
+    {
+      "description": "Activities whose float in the file is at or below critical_float_days",
+      "name": "low_float_activities",
+      "type": "list"
+    },
+    {
+      "description": "Duration, critical, longest-path and near-critical ids, float of each activity, and how it stands against Primavera's own dates",
+      "name": "cpm",
+      "type": "json"
+    },
+    {
+      "description": "What in the file was left out, not applied or not readable",
+      "name": "notes",
+      "type": "list"
+    },
+    {
+      "description": "Stands first when the finish or the critical activities are not Primavera's own in the file",
+      "name": "disagreement",
+      "type": "string"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "kprimavera",
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -81,8 +168,10 @@
       "scope": "runtime"
     }
   ],
-  "requires": [],
-  "signature": "n2CvnQMIzTqDho8rNtit5YGYjB3Fz8g0LzCu8Tf1oPRdSjhWVccxF4aZFLjoMpp7z0zQuW1sf6Xx1oQlPdNfAQ==",
+  "requires": [
+    "primavera"
+  ],
+  "signature": "d8z+auTeTN9fgggwS/VfJ9xiuHElCZ+tJz5MMhUpCYBTHQEDcJiGuUHRWWXlqK/F9Um06Z/8gfmMYwR2+WEODg==",
   "tags": [
     "domain",
     "construction",

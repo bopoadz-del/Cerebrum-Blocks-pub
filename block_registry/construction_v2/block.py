@@ -1,40 +1,34 @@
 #!/usr/bin/env python3
+"""The facts of a construction text, each with the sentence it stands in, as a part of another product.
+
+The whole code is in ``ksitetext/`` beside this file and needs nothing but Python.
+
+    out = run(input="Do not place more than 50 m3 of concrete per day.")
+    fact = out["facts"][0]
+    fact["value"], fact["unit"], fact["sentence"]       # 50, "m3", the whole sentence
+    fact["words_that_decide"], fact["meaning"]          # ["Do not", "more than", "per day"], "for the reader of the sentence"
+    out["not_read"]                                     # what can be read in more than one way
+
+The block does not say what a sentence means: your language model is given the list, says it and quotes the sentence, or a
+person reads the list.
 """
-Auto-generated adapter for Cerebrum block: construction_v2
-Wraps app.blocks.construction_v2 into a synchronous run() function.
-"""
 
-import asyncio
-from app.blocks import get_block
+from __future__ import annotations
 
+import sys
+from pathlib import Path
+from typing import Any
 
-def _run_async(coro):
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return pool.submit(asyncio.run, coro).result()
+from ksitetext import KINDS, analyse, ask, read_facts
+
+__all__ = ["KINDS", "analyse", "read_facts", "run"]
 
 
-def run(**kwargs):
-    """
-    Execute the construction_v2 block.
-    Accepts keyword args matching the block's inputs/params.
-    Returns the standardized block result payload.
-    """
-    block_cls = get_block("construction_v2")
-    instance = block_cls()
-
-    input_data = kwargs.get("input", kwargs)
-    params = {k: v for k, v in kwargs.items() if k != "input"}
-
-    envelope = _run_async(instance.execute(input_data, params))
-    if envelope.get("status") == "error":
-        inner = envelope.get("result", {})
-        message = inner.get("error") if isinstance(inner, dict) else str(inner)
-        raise RuntimeError(message or "construction_v2 block failed")
-
-    return envelope.get("result", envelope)
+def run(**kwargs: Any) -> dict[str, Any]:
+    """One call: ``input`` is the text, or a record with ``text``; the rest are the settings on the card. What stands beside ``input`` is the product's word:
+    where a request's input says otherwise the call is refused."""
+    return ask(kwargs.pop("input", None), kwargs)

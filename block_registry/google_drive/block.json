@@ -7,12 +7,17 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Google Drive file operations \u2014 set GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET or GOOGLE_ACCESS_TOKEN",
+  "description": "Reads Google Drive: lists a folder or searches by name (every page, shared drives too), walks a whole folder tree, and downloads a file, following a shortcut and exporting Google's own documents. Sign in with GOOGLE_SERVICE_ACCOUNT_JSON, or GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET + GOOGLE_REFRESH_TOKEN, or GOOGLE_ACCESS_TOKEN. A file that arrives damaged is refused, and so is a sign-in page or any other answer that is not Google Drive's: it is neither a file nor an empty list. A folder that is named keeps a download to itself and to what is below it. A product's own code can save a file of any size straight to disk. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "d5c382fed4f4bfcfa4b99f94a8a8ac69db9cd0b2340e6c2078e455d6fbf1b9a5",
-    "block.py": "e58ee30a064a6ce4ad7acd2172f889fd9702bbac357d31f5f2905abcf7c0d278",
-    "certificate.json": "1934f57c944fec1e7b542522c1cedee94477e6a3c473a1a4e03040d208897b83"
+    "Dockerfile": "f43c69fc2751d7ea8d80c037678205019a774212485ba373a76880324beae391",
+    "block.json": "555c679a36e5f47995fb4e3ce889b34af3e2f54b5f02839f9c788001e97d04b9",
+    "block.py": "40ef5e95fd166a8ce6c694b169bafda68dd70162c3beeba7f880b8fcdbe4fad2",
+    "kgdrive/__init__.py": "fcd864d8669389aa1afaafbf8d979cd878c38b39c9d6b3fd5d50e09534b6fb38",
+    "kgdrive/drive.py": "258d0f80370162971c4d37c466d77cd9ffce1ee510975ceb7f3b3fcbac0c57a3",
+    "kgdrive/files.py": "856bf4ffac8959e563cccdcd4ef142f9d2d9f73f402dba441522168e9bad0c68",
+    "kgdrive/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "kgdrive/signin.py": "5151fc4cdb055181f62630ce5923364e0ac339f1591ddafbd038745bb58a7407",
+    "requirements.txt": "f8fcf5b1b434e464c245e6d4d2c4062f12b13ead96c1836a1ed31428a015ce66"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/google_drive:latest",
@@ -25,23 +30,88 @@
       "name": "input",
       "required": false,
       "type": "string"
+    },
+    {
+      "default": "list",
+      "description": "auth, list, walk or download",
+      "name": "operation",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The folder to list or walk; the top level without one. For download: only a file in this folder or below it",
+      "name": "folder_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The file to download",
+      "name": "file_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The most files to give; without it all of them",
+      "name": "limit",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": 8,
+      "description": "How many levels of folders a walk goes down",
+      "name": "max_depth",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 4,
   "name": "Google Drive",
   "never": [],
+  "operator_sign_in": [
+    "access_token"
+  ],
   "outputs": [
     {
       "description": "Files",
       "name": "files",
       "type": "array"
+    },
+    {
+      "description": "Whether the limit left files out",
+      "name": "has_more",
+      "type": "boolean"
+    },
+    {
+      "description": "Folders a walk could not read, with the reason",
+      "name": "problems",
+      "type": "array"
+    },
+    {
+      "description": "The downloaded file",
+      "name": "content_base64",
+      "type": "string"
+    },
+    {
+      "description": "The downloaded file's name, with the extension of its export",
+      "name": "file_name",
+      "type": "string"
+    },
+    {
+      "description": "Why there is no answer, with Google's own reason",
+      "name": "error",
+      "type": "string"
     }
   ],
+  "package": "kgdrive",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
-    "network": false
+    "filesystem": true,
+    "imports": [
+      "cryptography",
+      "httpx",
+      "sys"
+    ],
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -51,7 +121,7 @@
     },
     {
       "kind": "env",
-      "scope": "process"
+      "scope": "GOOGLE_SERVICE_ACCOUNT_JSON, GOOGLE_REFRESH_TOKEN, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_ACCESS_TOKEN, GOOGLE_REDIRECT_URI"
     },
     {
       "kind": "network",
@@ -59,7 +129,7 @@
     }
   ],
   "requires": [],
-  "signature": "GsWoLV/GTiNJjr5yQyYo0xDvBbQ0eGQR+3UurKkylvKTaeIsPmuoaxFuxJQOoSrsWlRNWM3iIqE2uSxea7n+CQ==",
+  "signature": "gyZ8dy2+GIKAnhjwBqfTapAMJBWvAJHW6S58LyhTwjniCTQcy2rBZiThqu6ACoP1lWSvZfS+K0wzEb4sZdKbBA==",
   "tags": [
     "integration",
     "storage",

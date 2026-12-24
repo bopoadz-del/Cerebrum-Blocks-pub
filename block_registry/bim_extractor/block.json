@@ -1,11 +1,16 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Extract building elements, quantities, and clash report from IFC BIM models",
+  "description": "Reads an IFC model: each building element once with its properties, counts and totals of the model's own quantities with their unit, storeys, spaces, and a clash check that compares the elements' boxes (not their exact shapes) and leaves out a door in its own wall. A model that could not be compared is reported as not checked, and one that holds storeys and no building element is refused. Revit and Navisworks files must be exported to IFC first. The whole code is in the block's folder; it needs the ifcopenshell package. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "67d8c0b0da528e8373955f6af63641cfaa6bdc21fb85e261a3b6fd059c8cac3e",
-    "block.py": "e715b8f4832f1760b89c94f818f76b4e7cf9ec14547555a756d6d6e36bc5ec02"
+    "Dockerfile": "8ea6d4aa1cd82f65391f25033152e247b1a2e54c92d5642d81a04036529f9395",
+    "block.json": "f10a2beeffbfe89d976bf4bbdba11804d8546fbcd45576a7e0108b90554f834f",
+    "block.py": "49a2862956f2e4966da667cfbdd3a6c55ff7265839599a4916b86dc3c8f797ff",
+    "ifcread/__init__.py": "10ba0bff3be0e14b219f1b3a01b9a2435c4a38c0fe79be2de02c2c12b9f4877b",
+    "ifcread/extract.py": "61bc09b94784441ddc69ef538e87425fa27d2f9dc2cf7db9290092f08e174838",
+    "ifcread/model.py": "a8b605204001c8db13f8a120cf4ba55405b1359c6ecf254e2ef0da2644681cbf",
+    "ifcread/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "requirements.txt": "80227bebe99a9af2db8a2bb8c23a76807a731c7e6cf286dbdc0a9801b4a6edb0"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/bim_extractor:latest",
@@ -14,38 +19,64 @@
   "id": "bim_extractor",
   "inputs": [
     {
-      "description": "Upload IFC BIM model...",
+      "description": "An IFC model's bytes; its path only from the program, as file_path beside the input or as a pathlib.Path",
       "name": "input",
-      "required": false,
+      "required": true,
       "type": "file"
     },
     {
       "default": true,
-      "description": "Configuration parameter: extract_properties",
+      "description": "Give every property of each element",
       "name": "extract_properties",
       "required": false,
       "type": "boolean"
     },
     {
       "default": true,
-      "description": "Configuration parameter: run_clash_detection",
+      "description": "Compare the elements' boxes",
       "name": "run_clash_detection",
       "required": false,
       "type": "boolean"
     },
     {
       "default": 10.0,
-      "description": "Configuration parameter: clash_tolerance_mm",
+      "description": "The least overlap, on every axis, that counts as a clash",
       "name": "clash_tolerance_mm",
       "required": false,
       "type": "number"
     },
     {
       "default": 10000,
-      "description": "Configuration parameter: max_elements",
+      "description": "More elements than this are counted and not read; the answer says so",
       "name": "max_elements",
       "required": false,
       "type": "number"
+    },
+    {
+      "default": 60.0,
+      "description": "How long the shapes may take; past it the report says partly checked",
+      "name": "clash_timeout_s",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": 500,
+      "description": "Elements listed in the answer; the counts are always whole",
+      "name": "max_rows",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Only these IFC types, with their subtypes",
+      "name": "element_types",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "Only what stands in the storey or space of this name",
+      "name": "location",
+      "required": false,
+      "type": "string"
     }
   ],
   "layer": 3,
@@ -68,15 +99,54 @@
       "type": "json"
     },
     {
-      "description": "Total Elements",
+      "description": "Every element read, rooms and storeys counted with them",
       "name": "element_count",
       "type": "number"
+    },
+    {
+      "description": "The model's units of length, area and volume",
+      "name": "units",
+      "type": "json"
+    },
+    {
+      "description": "Elements of types without a category, counted by type",
+      "name": "other_elements",
+      "type": "json"
+    },
+    {
+      "description": "A limit cut something short; the fields beside it say what",
+      "name": "truncated",
+      "type": "boolean"
+    },
+    {
+      "description": "Without rooms, zones and storeys, and with the elements of types without a category",
+      "name": "building_element_count",
+      "type": "number"
+    },
+    {
+      "description": "What the counts do not say: that the model holds no building element, or none of the type or place asked for",
+      "name": "notes",
+      "type": "list"
+    },
+    {
+      "description": "success or error",
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "description": "Why there is no answer",
+      "name": "error",
+      "type": "string"
     }
   ],
+  "package": "ifcread",
   "permissions": {
     "blocks": [],
-    "filesystem": false,
-    "imports": [],
+    "filesystem": true,
+    "imports": [
+      "ifcopenshell",
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -95,7 +165,7 @@
     }
   ],
   "requires": [],
-  "signature": "Sv5XtotO1MI2ipTpYG68q+73u3G7/lguKIZ7ZEH9XD8koSAuCULwSJKDgSZ7xDE7PGvfLjkVruGuXefjiiORDA==",
+  "signature": "tNH9Z1yuV1Pe7M+O2Mzpkd2dzINXWIq+oLvZ3VMCOIN8ySLSv3EzNcjqLcEJNgR8b57H7y8y/yHWgturnjETDw==",
   "tags": [
     "domain",
     "construction",
@@ -132,15 +202,11 @@
       "widget": "number"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.3.0",
   "writes": [
     {
       "kind": "caller",
       "scope": "output"
-    },
-    {
-      "kind": "file",
-      "scope": "local.write"
     },
     {
       "kind": "file",

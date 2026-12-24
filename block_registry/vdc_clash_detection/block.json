@@ -1,24 +1,88 @@
 {
   "acceptance": [],
-  "description": "Axis-aligned overlap clash detection (Cerebrum VDC port): overlap volume, center, and penetration depth. No IFC/spatial tree \u2014 AABB boxes only.",
+  "description": "Clash and clearance check of boxes along the axes, given in metres: each clash with the volume the boxes share, its centre, how deep it is (the least overlap of the three axes) and, for a clearance, the distance. Two rules: a structural column or beam in an architectural wall, door or window, and a distribution element nearer than 0.05 m to a wall or slab. A rule holds for every kind of its classes, as the IFC schemas 2x3, 4 and 4.3 have them: a duct, pipe or cable segment is a distribution element. An overlap that no rule covers is listed apart, and an element of no known class is named. Boxes only: it reads no model file. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "3e46fd58b590dba854a3a188ee6d508cb7442f95076c41e5c58b1da29a0c5755",
-    "block.py": "f902e0cb3b4ea25ad7c27641e7066820e5a375d801be6510f2151353c450e530"
+    "Dockerfile": "caa8b357674a955ce774242d9313a8193a684d5d69e0254c8d8cf5172e744106",
+    "block.json": "08fbbd3b8594919230914ea76e2f1f1f335dd14807e9fb0ababa723a278a1dc0",
+    "block.py": "60278672d12719b8cd3cf4a242fc1736ee25d2b19ba8eb99e7eb90800f9b906c",
+    "boxclash/__init__.py": "5dc21a6df6082ff8c9193c26255b09d7591e6e9f3b281d9c2f1ee9a161ce5bcf",
+    "boxclash/clash.py": "6d51835b721fc74812e21e2ae5262053e5af51def34916a295f6255debc7afa9",
+    "boxclash/classes.py": "62716f8292b80fd71d0be1f4ff806c946ee5589201f925bf062338aca04c8c8c",
+    "boxclash/ifc_classes.json": "c352b6ddc7b3557906064cab31e21508e5571d3e97ed30181a9a249f86b65a9e",
+    "boxclash/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28"
   },
   "id": "vdc_clash_detection",
+  "inputs": [
+    {
+      "description": "The boxes: each with id, element_type (an IFC class, in any case), discipline (structural and architectural are what the first rule asks for), min and max, three numbers in metres",
+      "name": "elements",
+      "required": true,
+      "type": "array"
+    },
+    {
+      "default": "detect",
+      "description": "detect",
+      "name": "action",
+      "options": [
+        "detect"
+      ],
+      "required": false,
+      "type": "string"
+    }
+  ],
   "name": "VDC Clash Detection",
   "never": [],
+  "outputs": [
+    {
+      "description": "ok or error",
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "description": "Each clash with its rule, severity, volume in m3, centre, depth and distance in m",
+      "name": "clashes",
+      "type": "list"
+    },
+    {
+      "description": "Pairs that overlap and that no rule covers",
+      "name": "overlaps_without_a_rule",
+      "type": "list"
+    },
+    {
+      "description": "Ids that could not be compared; skipped_reasons says why",
+      "name": "skipped",
+      "type": "list"
+    },
+    {
+      "description": "How many boxes were compared",
+      "name": "total_elements_checked",
+      "type": "number"
+    },
+    {
+      "description": "Why there is no answer",
+      "name": "error",
+      "type": "string"
+    },
+    {
+      "description": "Ids of elements whose element_type is no IFC class: no rule was held against them",
+      "name": "types_not_known",
+      "type": "list"
+    }
+  ],
+  "package": "boxclash",
   "permissions": {
     "blocks": [],
     "filesystem": false,
-    "imports": [],
+    "imports": [
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
   "reads": [],
-  "signature": "nViWXAMwu7hN8NLEZJRK4FyMVqBflCX6SZG+r6aOGRBbTlifXrxom/f1dn8Szjl+h88okkRGxCCxzkLDMIRACQ==",
+  "requires": [],
+  "signature": "7RYfzGaxQUVxnspKiEoJZKw09Hc8O0nTNhi6sxSWKefLoSDrO0GEjz4qR9V+oqF+iNrGQlYvhNl1HnJWXCISAw==",
   "trust_tier": "platform",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "writes": []
 }

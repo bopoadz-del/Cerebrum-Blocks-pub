@@ -1,9 +1,9 @@
 """Isolated-level sandbox execution must use SANDBOX_RUNNER_URL — no in-process fallback.
 
-The in-process restricted exec is a static-blocking convenience for trusted
-input, NOT an isolation boundary. Untrusted code (level="isolated") without a
-sandbox runner is refused by name; a runner that is configured but
-unreachable is refused too — never silently re-executed in-process.
+Code without a sandbox runner is refused by name at every level, unless the
+operator allows it on this machine with SANDBOX_ALLOW_IN_PROCESS. level="isolated"
+is refused even then; a runner that is configured but unreachable is refused
+too — never silently re-executed in-process.
 
 Runs on Windows as well: the refusal paths never touch the Unix `resource`
 module, unlike tests/test_sandbox_runner_client.py's in-process exec cases.
@@ -55,6 +55,7 @@ def _run(block: SandboxBlock, **data) -> Dict[str, Any]:
 @pytest.fixture(autouse=True)
 def _no_runner_env(monkeypatch):
     monkeypatch.delenv("SANDBOX_RUNNER_URL", raising=False)
+    monkeypatch.delenv("SANDBOX_ALLOW_IN_PROCESS", raising=False)
 
 
 def test_isolated_without_runner_url_is_refused(monkeypatch):
@@ -125,8 +126,10 @@ def test_isolated_bash_without_runner_url_is_refused(monkeypatch):
     assert "SANDBOX_RUNNER_URL" in out.get("error", "")
 
 
-def test_strict_level_without_runner_still_runs_in_process():
-    """The in-process restricted path remains for trusted (non-isolated) code."""
+def test_strict_level_without_runner_runs_here_only_where_the_operator_says_so(monkeypatch):
+    refused = _run(SandboxBlock(), code="result = 6 * 7", language="python", level="strict")
+    assert refused["blocked"] is True and "SANDBOX_ALLOW_IN_PROCESS" in refused["error"]
+    monkeypatch.setenv("SANDBOX_ALLOW_IN_PROCESS", "1")
     block = SandboxBlock()
     out = _run(
         block,

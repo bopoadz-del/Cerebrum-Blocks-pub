@@ -1,11 +1,60 @@
 {
-  "acceptance": [],
+  "acceptance": [
+    {
+      "check": "a call with no formula name, or an unknown one, is refused and the nearest names are offered",
+      "id": "no_name",
+      "status": "refused"
+    },
+    {
+      "check": "a formula called without its inputs names them and runs on no sample sizes",
+      "id": "missing_input",
+      "status": "refused"
+    },
+    {
+      "check": "a length written in kg is refused; one written in ft is converted",
+      "id": "wrong_unit",
+      "status": "refused"
+    },
+    {
+      "check": "sizes of two shapes with no shape named, an earned value above the budget at completion, and a number too large to hold are refused",
+      "id": "at_odds",
+      "status": "refused"
+    }
+  ],
   "author": "Cerebrum Team",
-  "description": "Execute construction formulas in sandbox with unit validation",
+  "description": "34 checked formulas run by name: concrete, excavation, backfill, reinforcement and finishes quantities; cost build-ups, line totals, interim payments, break-even, returns; earned value; productivity and material wastage; dates; unit conversion; one arithmetic step with units. Each input is converted to its unit and held to its range; what is missing, of the wrong unit or in mixed currencies is refused in words. Figures are worked on exact decimals and rounded half up. The answer carries units, the conversions and defaults it used, what it assumed and how to change that, what was given and not used, and how it was worked. No rate, price or currency is built in. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
-    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "017bb130423d06329fd5ca01301b356fef2aaca0347522883ef848374295047b",
-    "block.py": "da6245c71ee9e1d878a70a46ae5b3462ef2666daeb09ce915e718e445aa89565"
+    "Dockerfile": "653a39ef2d4af075acca4788b174ba94c32616114d3e5364f46b66c3c3278c8b",
+    "block.json": "0512f587d084c10e5164e0ebd70397c275d9762475ef9da2a1999f14caa626e2",
+    "block.py": "831d43753c20356ad3c3275dd4a53648e4634195332bb127d7faf0cb26b1d69a",
+    "kformulas/__init__.py": "ab74191274c22873c534ddf2b0c55b4202f7c0e5683c716eafafe0e74793170d",
+    "kformulas/base/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "kformulas/base/arithmetic.py": "76c522006bd37a4ccb43f0675b6e8be39bc33c5142ff33be5c7934392380744b",
+    "kformulas/base/calendar_dates.py": "c32bf6b5659a45395560be03a50c2b03bbffc7fe8324b7cc899f1ddb72099b04",
+    "kformulas/base/concrete.py": "17e3aa7ee5665ba76971fe712fbd10c5283cef971410b2145e4848ab597f9476",
+    "kformulas/base/costs.py": "d8e80503804e05f8c2b257a7817ea51c5cf124003d8838b7fe8a7618d04324a2",
+    "kformulas/base/diaphragm_wall.py": "eee09fddfadb37448a8857e1b0b15648a009b5982ebd77f9de06b2c18812eb36",
+    "kformulas/base/earthwork.py": "7d3a2d4ffaf8dc37a25ac5d6e186081faeb6c6a97e57f25c09dac42b10a8e17a",
+    "kformulas/base/tolerance.py": "b56835f114e7328994cd97db97ccbc3211908929a41e3729952a280153d34784",
+    "kformulas/base/unit_tokens.py": "91e2ae8c5fb3d36f359a9041f277f578c02ad93591fa1a2610110091868c73a8",
+    "kformulas/base/units.py": "e29bb188f4274f75f169448183af0bf743356f34c7c170a12f69b622700b2ab0",
+    "kformulas/commercial/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "kformulas/commercial/claims.py": "d6d5931a5745007595ee8cf3e7d1bc463134d30a338f73c2ece8e5ce34e318fa",
+    "kformulas/commercial/labour_material_reconciliation.py": "d846ef3a3640f87cf2cf691258e9ce8dc9c9e2738f5d8afbba9833326a6f98c1",
+    "kformulas/commercial/leed.py": "442351f99b50a59d269840095dcc9d2ffc7417b3da87c83b385f072c45cfd114",
+    "kformulas/commercial/payments.py": "cf3a4fea5eea20472f84b1685a8cf5431b8a47b21eed8627b7dbe522397209b5",
+    "kformulas/commercial/returns.py": "f1fef565405c55091e4676b538e61f8a20e146f8abf35820b26898160afa4daa",
+    "kformulas/currencies.py": "21e6bf6284877470bae9e37cce87e030d33588158f110abb735d552d2b82f0f9",
+    "kformulas/exact.py": "bc0be75f55ee594ee29465945570353d4271de5fa83cfaa331314b8efd984fa8",
+    "kformulas/onecall.py": "597ddfc68837fa8dace9b9001f25dfe83ef324e752adbce85243e8c679225b28",
+    "kformulas/quantities/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "kformulas/quantities/cost_buildups.py": "60ebdba2b1ea86e8b521ed090c1099ab7a804afae89abbb97d4fa4c075380103",
+    "kformulas/quantities/earthwork.py": "58e4b797ebf23dacdb6ed84cc0a3028d9b307f00958a77775539949a4e5081ac",
+    "kformulas/quantities/materials.py": "d9db0d393aafad3f3faade98c105729b1dc786f5a0ddbf5e429a7b57822aca16",
+    "kformulas/quantities/takeoff.py": "07b9b205e3de5cc745568ba6aa0bde259bea07e9868dc8f948245e5aa59b1d57",
+    "kformulas/registry.py": "d88919eead7602e3412e284d29c25fa1ee6aec9a3c6e28287d07255e79f4d2d7",
+    "kformulas/runner.py": "29d50f7172e91b3957b4ddb99dcfe048ffdbeb6b3060bc5032d2be15dd00b461",
+    "requirements.txt": "c8367815e4e4d8cdc00baeb3098ebe799b58c63d10edfb0e7bfcd447933a744c"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/formula_executor:latest",
@@ -14,64 +63,170 @@
   "id": "formula_executor",
   "inputs": [
     {
-      "description": "{\"formula_key\": \"concrete_volume_slab\", \"input_values\": {\"length_m\": 10, \"width_m\": 8, \"thickness_m\": 0.2}}",
-      "name": "input",
+      "description": "The formula's name, such as concrete_volume; needed to run or describe one",
+      "name": "formula_key",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The inputs by name: a number, or a number with its unit, such as {\"length_m\": \"20 ft\", \"width_m\": 8, \"thickness_m\": \"200 mm\"}; hours_per_day, days_per_week and crew_size may be added when a unit needs them, and currency for amounts of money",
+      "name": "input_values",
       "required": false,
       "type": "json"
     },
     {
-      "default": 50,
-      "description": "Configuration parameter: max_code_lines",
-      "name": "max_code_lines",
+      "default": "run",
+      "description": "run, list (every formula held) or describe (one formula's inputs, units and ranges)",
+      "name": "operation",
       "required": false,
-      "type": "number"
-    },
-    {
-      "default": 10,
-      "description": "Configuration parameter: timeout_seconds",
-      "name": "timeout_seconds",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: allow_sympy",
-      "name": "allow_sympy",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: allow_numpy",
-      "name": "allow_numpy",
-      "required": false,
-      "type": "boolean"
+      "type": "string"
     }
   ],
   "layer": 3,
   "name": "Formula Executor",
   "never": [],
+  "operator_only": true,
   "outputs": [
     {
-      "description": "Generated Code",
-      "name": "generated_code",
-      "type": "code"
+      "description": "success or error",
+      "name": "status",
+      "required": true,
+      "type": "string"
     },
     {
-      "description": "Result",
+      "description": "Why nothing was worked, in words",
+      "name": "error",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The formula that ran",
+      "name": "formula_key",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What it works out",
+      "name": "formula_description",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The answer: the formula's one main figure, or all its named figures",
       "name": "execution_result",
-      "type": "text"
+      "required": false,
+      "type": "json"
     },
     {
-      "description": "Unit Output",
-      "name": "unit_validated_output",
+      "description": "The unit of the answer",
+      "name": "unit",
+      "required": false,
       "type": "json"
+    },
+    {
+      "description": "Every figure the formula gives, by name",
+      "name": "result",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The unit of each figure",
+      "name": "units",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The inputs as the formula received them",
+      "name": "input_values",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Each unit conversion made",
+      "name": "conversions",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "Each default the run used",
+      "name": "defaults_used",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Each constant the run applied, with its source or that it has none",
+      "name": "constants_used",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "What the run took for granted because nobody gave it (a waste factor, a mix, no retention limit), each with its value, what it is and how to change it",
+      "name": "assumptions",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "Each input that was given and has no part in the figures, with the reason",
+      "name": "not_used",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "The figures of the formula that these inputs are not enough for",
+      "name": "not_worked",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "How it is worked",
+      "name": "method",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The standard it follows, where one is declared",
+      "name": "standard",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The currency the amounts were written in; null when none was",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "That no currency was given",
+      "name": "note",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The old name it was asked by",
+      "name": "asked_as",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The nearest names, when the name is not held",
+      "name": "nearest",
+      "required": false,
+      "type": "list"
+    },
+    {
+      "description": "The inputs still to give",
+      "name": "missing",
+      "required": false,
+      "type": "list"
     }
   ],
+  "package": "kformulas",
   "permissions": {
     "blocks": [],
     "filesystem": false,
-    "imports": [],
+    "imports": [
+      "sys"
+    ],
     "network": false
   },
   "publisher_id": "cerebrum_platform",
@@ -79,60 +234,38 @@
     {
       "kind": "caller",
       "scope": "input"
-    },
-    {
-      "kind": "env",
-      "scope": "process"
-    },
-    {
-      "kind": "config",
-      "scope": "runtime"
-    },
-    {
-      "kind": "network",
-      "scope": "http.outbound"
     }
   ],
   "requires": [],
-  "signature": "U7eprQ0GKeBW41cyhdEGyUbzzWOrRDTDFqLS2y2NxiNUQ3uGXRLpSMgkwsIT6/QgEDqSnGs5Nhre9/9J4Up4Cw==",
+  "signature": "hQIfnLUTW/Wg6Nh/BtkMWEmSEIBWtA1fPPqN1P+/vtq23o9J9ni56znoT/+PaVwSsV5c+/ZOd003dIWNeu6pDA==",
   "tags": [
     "domain",
     "construction",
     "formula",
     "math",
-    "code",
     "units",
-    "sandbox"
+    "cost",
+    "quantities"
   ],
   "trust_tier": "platform",
   "ui_schema": [
     {
-      "label": "{\"formula_key\": \"concrete_volume_slab\", \"input_values\": {\"length_m\": 10, \"width_m\": 8, \"thickness_m\": 0.2}}",
-      "name": "input",
+      "label": "Formula",
+      "name": "formula_key",
+      "widget": "text"
+    },
+    {
+      "label": "Inputs",
+      "name": "input_values",
       "widget": "json"
     },
     {
-      "label": "Max Code Lines",
-      "name": "max_code_lines",
-      "widget": "number"
-    },
-    {
-      "label": "Timeout Seconds",
-      "name": "timeout_seconds",
-      "widget": "number"
-    },
-    {
-      "label": "Allow Sympy",
-      "name": "allow_sympy",
-      "widget": "toggle"
-    },
-    {
-      "label": "Allow Numpy",
-      "name": "allow_numpy",
-      "widget": "toggle"
+      "label": "Operation",
+      "name": "operation",
+      "widget": "text"
     }
   ],
-  "version": "1.0.0",
+  "version": "2.0.0",
   "writes": [
     {
       "kind": "caller",

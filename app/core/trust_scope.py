@@ -30,7 +30,12 @@ ENFORCED_SCOPE_KEYS = frozenset((RESERVED_CONTEXT_KEYS - CONTENT_LEVEL_KEYS) | {
 
 
 def server_scope(auth: Dict[str, Any]) -> Dict[str, Any]:
-    """Trust scope derived from the validated API key — the only authority."""
+    """Trust scope derived from the validated API key — the only authority.
+
+    Each key is a customer of its own, by ``app.core.auth.key_id``. Keys set in the environment had no id once and were
+    all ``apikey:anonymous``; what was kept under that name may be of any of them, so it is given to none. It stays
+    where it is, and the operator reads it from the store itself, as that customer (``run(..., tenant_id="apikey:anonymous")``).
+    """
     key_id = str(auth.get("id") or "anonymous")
     tenant_id = f"apikey:{key_id}"
     return {
@@ -40,6 +45,16 @@ def server_scope(auth: Dict[str, Any]) -> Dict[str, Any]:
         # never caller-controllable, so tenants cannot cross namespaces.
         "_namespace": f"tenant:{tenant_id}",
     }
+
+
+def words_taken_by(block_class: Any) -> Optional[Tuple[str, ...]]:
+    """Which words of the scope a block is given: its Store class's ``server_words``; None is all of them.
+
+    A class says nothing and its block gets them all, so a block that reads
+    whose data it works on always sees the server's. A block that refuses a
+    word it does not know lists the ones it takes, ``()`` when it takes none.
+    """
+    return getattr(block_class, "server_words", None)
 
 
 def _strip(mapping: Dict[str, Any]) -> Tuple[Dict[str, Any], list]:
@@ -59,14 +74,18 @@ def enforce_trust_scope(
     input_data: Any,
     params: Optional[Dict[str, Any]],
     auth: Dict[str, Any],
+    words: Optional[Tuple[str, ...]] = None,
 ) -> Tuple[Any, Dict[str, Any], list]:
     """Return (input, params, warnings) with scope enforced.
 
     Reserved scope keys are stripped from caller input/params and replaced by
     the server-derived scope so blocks that read ``tenant_id``/``user_id``
     get the platform's truth, never the caller's claim.
+
+    ``words`` are the words of the scope that the block takes; see
+    :func:`words_taken_by`. The caller's own are stripped either way.
     """
-    scope = server_scope(auth)
+    scope = {k: v for k, v in server_scope(auth).items() if words is None or k in words}
     warnings: list = []
 
     clean_params, w = _strip(dict(params or {}))

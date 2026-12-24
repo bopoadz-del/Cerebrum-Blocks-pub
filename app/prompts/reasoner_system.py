@@ -22,7 +22,12 @@ When asked to PLAN, reply with ONLY a JSON object:
 
 AVAILABLE STEP TYPES:
   - compute_cpm          run the Critical Path Method over loaded activities.
-  - resource_histogram   time-phased manpower; args: {"period_unit": "week"|"month"}.
+  - resource_histogram   manpower over time; args: {"period_unit": "week"|"month",
+                         "work_weekdays": [...], "project_start": "YYYY-MM-DD"}.
+                         work_weekdays is the project's own working week (Monday=0 ..
+                         Sunday=6) and a month needs project_start too: read them from
+                         the project's sources; leave out what they do not say, and
+                         the step answers what it needs.
   - gantt                Gantt bars for the loaded schedule.
   - compress             shorten the schedule; args: {"reductions": {"<id>": <days>}}.
   - generate_code        novel/custom logic; args: {"task": "...",

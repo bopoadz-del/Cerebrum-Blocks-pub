@@ -25,6 +25,9 @@ COPY block_registry/run.py /app/run.py
 # Copy the platform core so blocks can import app.blocks
 COPY app/ /app/app/
 
+# Blocks that carry their whole code keep it here; their class in app/ imports it
+COPY block_registry/ /app/block_registry/
+
 ENV PYTHONPATH=/app
 
 # Default command (can be overridden per block)
