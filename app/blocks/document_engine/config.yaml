@@ -20,10 +20,6 @@ document_engine:
       - "(?:operational|RFS|completion|substantial completion)\\s+(?:by|before|no later than)\\s+(?P<month>\\w+)\\s+(?P<year>\\d{4})"
       - "EOY\\s+(?P<year>\\d{4})"
       - "(?P<month>\\w+)\\s+(?P<year>\\d{4})\\s+(?:target|milestone|RFS)"
-    equipment_lead_time:
-      # The first time given after the equipment, and before the next one is named.
-      - "\\b(?P<equipment>generator|chiller|switchgear|transformer|UPS|CRAH)\\w*\\s+(?:(?!\\b(?:generator|chiller|switchgear|transformer|UPS|CRAH)|\\d+\\s*(?:day|week|month)).)*?(?P<days>\\d+)\\s*days?"
-      - "\\b(?P<equipment>generator|chiller|switchgear|transformer|UPS|CRAH)\\w*\\s+(?:(?!\\b(?:generator|chiller|switchgear|transformer|UPS|CRAH)|\\d+\\s*(?:day|week|month)).)*?(?P<weeks>\\d+)\\s*weeks?"
     risk:
       - "\\b(winter|supply chain|Indigenous|TFO|blast radius|load.shed|permit delay|weather|labour shortage)\\b"
 

@@ -163,6 +163,33 @@ def test_a_count_nobody_gave_is_not_nobody(monkeypatch):
     assert (kept["queues"][0]["length"], kept["queues"][0]["threshold_exceeded"]) == (None, None)
 
 
+@pytest.mark.parametrize("line,days", [
+    ("Generator lead time 12.5 weeks.", 87.5), ("Generators lead time 1,200 days.", 1200), ("Generator: 22 weeks.", 154), ("Generator | 22 weeks", 154),
+    ("The generator, which takes 30 days, is on the list.", 30), ("Generator\n16 weeks\nChiller\n60 days", 112), ("CDU - 10 weeks", 70),
+    ("The generator (as listed) comes in 8 to 10 weeks.", 70), ("The generator takes 5 months.", None), ("The generator takes 30 working days.", None),
+    ("The 20-week generator lead time applies.", None),
+])
+def test_a_lead_time_is_read_as_it_is_written_or_said_not_to_be(line, days):
+    out = run("document_engine", {"text": line})
+    found = next(s for s in out["equipment_specs"] if s["equipment"] == ("Cdu" if "CDU" in line else "Generator"))
+    bought = [a["duration"] for a in out["downstream"]["schedule_engine"]["procurement_activities"] if a["activity_name"].endswith(found["equipment"])]
+    if days is None:
+        assert found["source"] == "ontology_default" and bought == []
+        assert any(time in found["not_read"] for time in ("5 months", "30 working days", "20-week"))
+    else:
+        assert (found["lead_time_days"], bought) == (days, [days]) and "source" not in found
+
+
+def test_a_lead_time_in_a_spreadsheet_is_read(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.Workbook()
+    for row in (("Equipment", "Lead time"), ("Generator", "22 weeks"), ("Chiller", "60 days")):
+        book.active.append(row)
+    book.save(tmp_path / "list.xlsx")
+    out = run("document_engine", {"file_path": "list.xlsx"})
+    assert {s["equipment"]: s["lead_time_days"] for s in out["equipment_specs"] if "source" not in s} == {"Generator": 154, "Chiller": 60}
+
+
 def test_a_request_does_not_stand_in_for_somebody_else():
     run("billing", {"block": "chat"}, action="record_usage", user_id="alice")
     assert refused(run("billing", {"api_key": "alice"}, action="check_quota", user_id="carol"))

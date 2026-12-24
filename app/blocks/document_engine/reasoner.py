@@ -4,6 +4,32 @@ from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
 
 
+#: A time as a document writes it: "22 weeks", "20-week", "1,200 days", "12.5 weeks", "8 to 10 weeks", "30 working days".
+_NUMBER = r"(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:[.,]\d+)?"
+_TIME = re.compile(
+    rf"(?<![\w.,])(?:{_NUMBER}\s*(?:to|or|-|–|—)\s*)?(?P<number>{_NUMBER})[\s-]*"
+    r"(?P<unit>(?:(?:calendar|working|business)\s+)?(?:days?|weeks?|wks?|months?|years?))\b",
+    re.IGNORECASE,
+)
+#: Calendar days in one. A month and a working day are no fixed number of them: such a time is named, not converted.
+_DAYS = {"day": 1, "calendar day": 1, "week": 7, "wk": 7, "calendar week": 7}
+
+
+def _days(time: re.Match) -> Optional[float]:
+    """The calendar days of a time, or None where its unit is no fixed number of them."""
+    per = _DAYS.get(" ".join(time.group("unit").lower().split()).removesuffix("s"))
+    if per is None:
+        return None
+    number = re.sub(r",(?=\d{3}(?!\d))", "", time.group("number")).replace(",", ".")
+    days = round(float(number) * per, 6)
+    return int(days) if days == int(days) else days
+
+
+def _end_of_line(text: str, start: int) -> int:
+    end = text.find("\n", start)
+    return len(text) if end < 0 else end
+
+
 @dataclass
 class ReasonedOutput:
     glossary: Dict[str, str] = field(default_factory=dict)
@@ -38,6 +64,8 @@ class DocumentReasoner:
                 all_text += doc.text + "\n"
             if hasattr(doc, "tables"):
                 all_tables.extend(doc.tables)
+            if isinstance(getattr(doc, "sheets", None), dict):
+                all_tables.extend(rows for rows in doc.sheets.values() if rows)
             if hasattr(doc, "figures"):
                 all_figures.extend(doc.figures)
             if hasattr(doc, "glossary"):
@@ -150,34 +178,52 @@ class DocumentReasoner:
     # Pipeline 5: Equipment Specs
     # ------------------------------------------------------------------
     def _extract_equipment_specs(self, text: str) -> List[Dict[str, Any]]:
-        specs = []
-        equip_patterns = self.patterns.get("equipment_lead_time", [])
-        for pattern in equip_patterns:
-            for match in re.finditer(pattern, text, re.IGNORECASE):
-                groups = match.groupdict()
-                equip_name = groups.get("equipment", "unknown")
-                try:
-                    if groups.get("weeks"):
-                        days = int(groups["weeks"]) * 7
-                    else:
-                        days = int(groups.get("days") or 0)
-                except ValueError:
-                    days = 0
-                specs.append({
-                    "equipment": equip_name.capitalize(),
-                    "lead_time_days": days,
-                    "context": text[max(0, match.start() - 50) : match.end() + 50].strip(),
-                })
+        """The lead time of each piece of equipment: the first time given after its name on the line (or on the next
+        one, where the name ends its line, as a table's cells do in a PDF), before the next one is named. What the document names without a time that can be read in days is said to be so."""
+        specs: List[Dict[str, Any]] = []
+        unread: Dict[str, List[str]] = {}
+        known = {term.lower(): term for term, meta in self.ontology.items() if meta.get("type") == "equipment"}
+        if not known:
+            return specs
+        name = re.compile(rf"\b(?P<equipment>{'|'.join(re.escape(term) for term in known)})\w*", re.IGNORECASE)
+        times = list(_TIME.finditer(text))
+        named = list(name.finditer(text))
+        for match, after in zip(named, [*named[1:], None]):
+            equipment = match.group("equipment").lower()
+            begin = text.rfind("\n", 0, match.start()) + 1
+            end = _end_of_line(text, match.end())
+            if not text[match.end():end].strip(" \t|:;-"):
+                end = _end_of_line(text, end + 1)
+            until = min(end, after.start()) if after else end
+            time = next((t for t in times if match.end() <= t.start() and t.end() <= until), None)
+            days = _days(time) if time else None
+            if days is None:
+                unread.setdefault(equipment, []).extend(t.group(0) for t in times if begin <= t.start() and t.end() <= end)
+                continue
+            if any(s["equipment"].lower() == equipment and s["lead_time_days"] == days for s in specs):
+                continue  # a row of a table comes twice, in the text and as a table: it is bought once
+            specs.append({
+                "equipment": equipment.capitalize(),
+                "lead_time_days": days,
+                "as_written": time.group(0),
+                "context": text[max(0, match.start() - 50) : time.end() + 50].strip(),
+            })
 
-        # Augment with ontology defaults for missing equipment
+        # Equipment without a lead time of its own in the document: the built-in one, marked.
         found_names = {s["equipment"].lower() for s in specs}
-        for term, meta in self.ontology.items():
-            if meta.get("type") == "equipment" and term.lower() not in found_names:
-                specs.append({
-                    "equipment": term.capitalize(),
-                    "lead_time_days": meta.get("lead_time", 0),
-                    "source": "ontology_default",
-                })
+        for term, original in known.items():
+            if term in found_names:
+                continue
+            spec = {
+                "equipment": original.capitalize(),
+                "lead_time_days": self.ontology[original].get("lead_time", 0),
+                "source": "ontology_default",
+            }
+            if term in unread:
+                near = ", ".join(dict.fromkeys(unread[term]))
+                spec["not_read"] = ("the document names it, and no lead time in days or weeks was read for it"
+                                    + (f"; on its line stands: {near}" if near else ""))
+            specs.append(spec)
         return specs
 
     # ------------------------------------------------------------------
