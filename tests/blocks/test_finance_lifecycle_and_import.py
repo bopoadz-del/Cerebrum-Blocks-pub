@@ -5,7 +5,15 @@ from __future__ import annotations
 import asyncio
 import csv
 
+import pytest
+
 from app.blocks.finance_import import FinanceImportBlock
+
+
+@pytest.fixture(autouse=True)
+def data_dir(tmp_path, monkeypatch):
+    """What an earlier run took in is not in the way of this one."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
 
 
 def _run(block, **data):
