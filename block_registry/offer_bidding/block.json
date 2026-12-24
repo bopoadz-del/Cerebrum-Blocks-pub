@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic task-marketplace bidding: provider offers, customer accept/decline/counter, budget guards, actor enforcement, and an auditable weighted ranking of open offers.",
+  "description": "Deterministic task-marketplace bidding: provider offers, customer accept/decline/counter, budget guards, and an auditable weighted ranking of open offers. Keeps the offers from call to call. An offer placed with its customer_id is decided by that customer alone.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "eeceecc0fe78c0c9e18cf4501da6ffddeb19448d9bea63987cce28d8197f3bdd",
@@ -50,6 +50,18 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "The product's highest offer",
+      "name": "max_offer_amount",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The product's weights: price_fit, credibility, distance, response",
+      "name": "score_weights",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
@@ -64,7 +76,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "typing"
     ],
@@ -109,6 +121,16 @@
         "status"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Max offer amount",
+      "name": "max_offer_amount",
+      "widget": "number"
+    },
+    {
+      "label": "Score weights",
+      "name": "score_weights",
+      "widget": "json"
     }
   ],
   "version": "1.0.0",

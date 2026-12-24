@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic geolocation tracking: sequence-numbered position updates, haversine distance traveled, circular geofence enter/exit events, and ETA estimates from caller-supplied distance and speed.",
+  "description": "Deterministic geolocation tracking: sequence-numbered position updates, haversine distance traveled, circular geofence enter/exit events, and ETA estimates from caller-supplied distance and speed. Keeps positions and zones from call to call.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "28d55dc958da0dca3784516edc308760beae73a21306cae794782500c4474320",
@@ -64,7 +64,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [
       "math",
       "typing"

@@ -292,18 +292,19 @@ async def test_structure_action_truncates_at_max_chars_and_unpacks_the_json(
     sent = calls[0]["body"]["messages"][1]["content"]
     assert "Invoice from ACME Corp for $500 dated 2024-01-15." in sent
     assert "PADDING" not in sent
+    assert f"49 of {len(raw)}" in result["incomplete"]
 
 
-async def test_unparseable_provider_reply_yields_an_empty_structure(
+async def test_unparseable_provider_reply_is_an_error_not_an_empty_structure(
     block, monkeypatch
 ):
-    """_safe_parse_json returns {} rather than raising; the record stays empty."""
+    """Nothing was structured, so nothing is a success."""
     monkeypatch.setenv("KIMI_API_KEY", "not-a-real-key")
     _double_http(monkeypatch, {MOONSHOT_URL: _completion("sorry, I can't do that")})
 
     result = await block.process("some text", {"action": "structure"})
 
-    assert result == {"status": "success"}
+    assert result["status"] == "error" and "no JSON" in result["error"]
 
 
 # ── vector search ──────────────────────────────────────────────────────────

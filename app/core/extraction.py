@@ -22,7 +22,7 @@ async def extract_text_from_file(file_path: str) -> dict:
         from app.blocks.pdf import PDFBlock
 
         block = PDFBlock()
-        result = await block.process(file_path)
+        result = await block.process(None, {"file_path": file_path})
         if result.get("status") == "error":
             return {
                 "status": "error",

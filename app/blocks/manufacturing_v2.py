@@ -13,16 +13,17 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.core.domain_block_v2 import DomainBlockV2
+from app.core.whole_extraction import WholeExtraction
 from app.core.schema_registry import TextContent, ManufacturingAnalysis
 from app.core.manufacturing_types import RiskScore
 
-from app.core.manufacturing_knowledge import ManufacturingKnowledge, COMPLIANCE_KEYWORDS
+from app.core.manufacturing_knowledge import ManufacturingKnowledge, COMPLIANCE_KEYWORDS, check_custom_rules
 from app.core.http_errors import error_kind
 
 _rk = ManufacturingKnowledge()
 
 
-class ManufacturingBlockV2(DomainBlockV2):
+class ManufacturingBlockV2(WholeExtraction, DomainBlockV2):
     """
     Manufacturing Block v2 - TypedBlock implementation for manufacturing document analysis.
 
@@ -32,7 +33,10 @@ class ManufacturingBlockV2(DomainBlockV2):
 
     name = "manufacturing_v2"
     version = "2.0"
-    description = "Manufacturing document analysis with typed input/output"
+    description = (
+        "Reads parts, machines, suppliers, batches and quantities with their units from manufacturing documents; its risk "
+        "and compliance entries count words and give the sentence, they are no judgement"
+    )
     layer = 3
     tags = ["domain", "manufacturing", "v2"]
     requires = []
@@ -41,6 +45,7 @@ class ManufacturingBlockV2(DomainBlockV2):
         "confidence_threshold": 0.85,
     }
 
+    one_call = True
     input_schema = TextContent
     output_schema = ManufacturingAnalysis
 
@@ -87,8 +92,7 @@ class ManufacturingBlockV2(DomainBlockV2):
             return self._empty_analysis("No text provided")
 
         custom_rules = params.get("custom_rules") or params.get("rules")
-        if custom_rules:
-            _rk.set_custom_rules(custom_rules)
+        params = {**params, "custom_rules": custom_rules}
 
         document_type = params.get("document_type") or params.get("analysis_type") or self._detect_document_type(text)
 
@@ -241,7 +245,7 @@ class ManufacturingBlockV2(DomainBlockV2):
             "cost_risk": self._score_cost_risk(text),
             "overall_risk": self._compute_overall_risk(text),
         }
-        custom_rule_hits = _rk.check_custom_rules(text)
+        custom_rule_hits = check_custom_rules(text, params.get("custom_rules"))
 
         return {
             "document_type": "unknown",
@@ -252,9 +256,10 @@ class ManufacturingBlockV2(DomainBlockV2):
             "risk_scores": risk_scores,
             "custom_rule_hits": custom_rule_hits,
             "text": text,
-            "raw_text": text[:2000] if params.get("include_raw") else "",
+            "raw_text": text if params.get("include_raw") else "",
             "metadata": {
                 "extracted_at": self._timestamp(),
+                "risk_words_said": self._where_said(text, _rk.check_risk_keywords(text)),
                 "entity_count": sum(len(v) for v in entities.values()),
                 "metric_count": sum(1 for v in metrics.values() if v and v.get("value") not in (None, [], "")),
                 "plant_name": self._extract_plant_name(text),
@@ -288,17 +293,7 @@ class ManufacturingBlockV2(DomainBlockV2):
 
     def _extract_quantities(self, text: str) -> List[Dict]:
         """Extract quantities from text."""
-        found = []
-        for match in re.finditer(r"(\d+)\s*(ea|units|pcs|kg|lbs|meters|feet|liters)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "quantities",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        return self._quantities_in(text, "quantities", r"ea|each|units?|pcs|pieces|kgs?|kilograms?|grams?|tonnes?|tons?|lbs?|pounds?|meters?|metres?|mm|cm|feet|ft|inch(?:es)?|liters?|litres?|gallons?")
 
     def _extract_machines(self, text: str) -> List[Dict]:
         """Extract machines from text."""
@@ -536,7 +531,7 @@ class ManufacturingBlockV2(DomainBlockV2):
             category="quality_risk",
             score=round(score, 2),
             level=level,
-            indicators=indicators[:5],
+            indicators=indicators,
             confidence=data.get("confidence", 0.0),
         )
 
@@ -550,7 +545,7 @@ class ManufacturingBlockV2(DomainBlockV2):
             category="supply_chain_risk",
             score=round(score, 2),
             level=level,
-            indicators=indicators[:5],
+            indicators=indicators,
             confidence=data.get("confidence", 0.0),
         )
 
@@ -564,7 +559,7 @@ class ManufacturingBlockV2(DomainBlockV2):
             category="equipment_risk",
             score=round(score, 2),
             level=level,
-            indicators=indicators[:5],
+            indicators=indicators,
             confidence=data.get("confidence", 0.0),
         )
 
@@ -578,7 +573,7 @@ class ManufacturingBlockV2(DomainBlockV2):
             category="compliance_risk",
             score=round(score, 2),
             level=level,
-            indicators=indicators[:5],
+            indicators=indicators,
             confidence=data.get("confidence", 0.0),
         )
 
@@ -592,7 +587,7 @@ class ManufacturingBlockV2(DomainBlockV2):
             category="cost_risk",
             score=round(score, 2),
             level=level,
-            indicators=indicators[:5],
+            indicators=indicators,
             confidence=data.get("confidence", 0.0),
         )
 

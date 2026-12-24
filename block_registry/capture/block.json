@@ -13,7 +13,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "vision_capture",
-  "description": "Receive images from any client, OCR extract, AI structure, vector store",
+  "description": "Reads an image (whole images only, a cut file is refused) with the vision model or OCR, structures the text with the model, and stores it for search. A reading cut at the model's length limit is an error. Needs KIMI_API_KEY for the model.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "89e35e7a08f25367f1b4e46845d8cbd1aedd421da4fd8e937c11401fd6be42de",
@@ -46,69 +46,6 @@
       "type": "string"
     },
     {
-      "default": "deepseek",
-      "description": "Configuration parameter: llm_provider",
-      "name": "llm_provider",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "http://localhost:11434",
-      "description": "Configuration parameter: ollama_base_url",
-      "name": "ollama_base_url",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "llama3.2:3b",
-      "description": "Configuration parameter: ollama_model",
-      "name": "ollama_model",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: deepseek_api_key",
-      "name": "deepseek_api_key",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: openrouter_api_key",
-      "name": "openrouter_api_key",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "deepseek-chat",
-      "description": "Configuration parameter: deepseek_model",
-      "name": "deepseek_model",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "anthropic/claude-3.5-sonnet",
-      "description": "Configuration parameter: openrouter_model",
-      "name": "openrouter_model",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "Configuration parameter: anthropic_api_key",
-      "name": "anthropic_api_key",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": "claude-3-5-sonnet-20241022",
-      "description": "Configuration parameter: anthropic_model",
-      "name": "anthropic_model",
-      "required": false,
-      "type": "string"
-    },
-    {
       "default": "http://localhost:8001",
       "description": "Configuration parameter: vector_db_url",
       "name": "vector_db_url",
@@ -128,6 +65,37 @@
       "name": "capture_collection",
       "required": false,
       "type": "string"
+    },
+    {
+      "default": "capture",
+      "description": "What to do",
+      "name": "action",
+      "options": [
+        "capture",
+        "ocr",
+        "structure",
+        "search"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "An image file; in the input only from the product's folder",
+      "name": "file_path",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Said beside the input: the folder a request may name files in; without it DATA_DIR. A file the product itself names beside the input opens wherever it is",
+      "name": "files_dir",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "For structure: how much of the text is read; the answer says when it was not all",
+      "name": "max_chars",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -167,9 +135,9 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
-    "network": false
+    "network": true
   },
   "publisher_id": "cerebrum_platform",
   "reads": [
@@ -236,51 +204,6 @@
       "widget": "text"
     },
     {
-      "label": "Llm Provider",
-      "name": "llm_provider",
-      "widget": "text"
-    },
-    {
-      "label": "Ollama Base Url",
-      "name": "ollama_base_url",
-      "widget": "text"
-    },
-    {
-      "label": "Ollama Model",
-      "name": "ollama_model",
-      "widget": "text"
-    },
-    {
-      "label": "Deepseek Api Key",
-      "name": "deepseek_api_key",
-      "widget": "text"
-    },
-    {
-      "label": "Openrouter Api Key",
-      "name": "openrouter_api_key",
-      "widget": "text"
-    },
-    {
-      "label": "Deepseek Model",
-      "name": "deepseek_model",
-      "widget": "text"
-    },
-    {
-      "label": "Openrouter Model",
-      "name": "openrouter_model",
-      "widget": "text"
-    },
-    {
-      "label": "Anthropic Api Key",
-      "name": "anthropic_api_key",
-      "widget": "text"
-    },
-    {
-      "label": "Anthropic Model",
-      "name": "anthropic_model",
-      "widget": "text"
-    },
-    {
       "label": "Vector Db Url",
       "name": "vector_db_url",
       "widget": "text"
@@ -294,6 +217,32 @@
       "label": "Capture Collection",
       "name": "capture_collection",
       "widget": "text"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "capture",
+        "ocr",
+        "structure",
+        "search"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "File path",
+      "name": "file_path",
+      "widget": "text"
+    },
+    {
+      "label": "Files dir",
+      "name": "files_dir",
+      "widget": "text"
+    },
+    {
+      "label": "Max chars",
+      "name": "max_chars",
+      "widget": "number"
     }
   ],
   "version": "1.0.0",

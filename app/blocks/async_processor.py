@@ -1,34 +1,62 @@
-"""Async Processor Block - Celery-style task dispatcher with in-process fallback."""
+"""Async Processor Block - jobs with a record that outlives the call.
+
+With Celery (``celery_app``: "module:name", set by the product) a job goes to the product's workers and runs there. Without
+it there is no worker: the job runs within the ``dispatch`` call itself, up to ``timeout`` seconds, and dispatch answers when
+it has ended. In both cases the job and its result are kept, and ``status`` and ``result`` know them in a later call.
+
+A job is one action of a block, "block.action". Which ones a request may ask for is the product's to say, in
+``allowed_tasks`` (config or beside the input); a task the product itself says beside the input needs no list.
+"""
 
 import asyncio
-import uuid
+import importlib
 import time
-from typing import Any, Dict, List, Callable, Optional
-from app.core.universal_base import UniversalBlock
+import uuid
+from typing import Any, Dict
+
 from app.core.http_errors import error_kind
+from app.core.kept import CannotKeep, kept, pack
+from app.core.one_call import one_call
+from app.core.universal_base import UniversalBlock
+
+NO_FILE = "in memory only: gone when this program ends or the block is made anew; name a file with store_path or DATA_DIR"
+
+
+class _Jobs:
+    """The kept records. They are held for as long as it takes to read or write them, never while a job runs."""
+
+    name = "async_processor"
+    keeps = ("jobs",)
+
+    def __init__(self, config):
+        self.config = config
+        self.jobs: Dict[str, Dict[str, Any]] = {}
 
 
 class AsyncProcessorBlock(UniversalBlock):
-    """Dispatch long-running tasks asynchronously with job tracking."""
+    """Run block actions as jobs whose state and result are kept."""
 
     name = "async_processor"
     version = "1.0.0"
-    description = "Celery-style task dispatcher with in-process fallback queue"
+    description = (
+        "Jobs with a kept record: a block's action goes to the product's Celery workers, or without Celery runs within the "
+        "dispatch call; its state and result can be asked for in later calls"
+    )
     layer = 0
     tags = ["infrastructure", "async", "queue", "worker"]
     requires = []
 
     default_config = {
-        "max_concurrent": 4,
         "default_timeout": 300,
-        "celery_app": None  # e.g. "tasks.celery_app" if Celery is configured
+        "celery_app": None,  # e.g. "tasks:celery_app" if Celery is configured
+        "allowed_tasks": [],  # what a request may ask for: "block.action"
     }
 
     ui_schema = {
         "input": {
             "type": "json",
             "accept": None,
-            "placeholder": '{"action": "dispatch", "task": "process_pdf", "args": {}}',
+            "placeholder": '{"action": "dispatch", "task": "clash_triage.triage", "args": {"findings": []}}',
             "multiline": False
         },
         "output": {
@@ -38,207 +66,147 @@ class AsyncProcessorBlock(UniversalBlock):
             ]
         },
         "quick_actions": [
-            {"icon": "🚀", "label": "Dispatch Job", "prompt": '{"action":"dispatch","task":"process_pdf","args":{}}'},
+            {"icon": "🚀", "label": "Dispatch Job", "prompt": '{"action":"dispatch","task":"clash_triage.triage","args":{"findings":[]}}'},
             {"icon": "🔍", "label": "Check Status", "prompt": '{"action":"status","job_id":"your-job-id"}'}
         ]
     }
 
+    ACTIONS = ("dispatch", "status", "result", "cancel", "list", "health_check")
+    ENDED = ("completed", "failed", "cancelled", "lost")
+
     def __init__(self, hal_block=None, config=None):
         super().__init__(hal_block, config)
-        self._jobs: Dict[str, Dict] = {}
-        self._celery = None
-        self._semaphore = asyncio.Semaphore(self.config.get("max_concurrent", 4))
-        self._init_celery()
-
-    def _init_celery(self):
-        celery_path = self.config.get("celery_app") or self.default_config.get("celery_app")
-        if celery_path:
-            try:
-                module_path, app_name = celery_path.rsplit(":", 1)
-                module = __import__(module_path, fromlist=[app_name])
-                self._celery = getattr(module, app_name)
-            except Exception:
-                self._celery = None
+        self._book = _Jobs(self.config)
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        """Route to appropriate async action."""
-        params = params or {}
-        action = params.get("action") or (input_data.get("action") if isinstance(input_data, dict) else "status")
-        handlers = {
-            "dispatch": self.dispatch,
-            "status": self.status,
-            "result": self.result,
-            "cancel": self.cancel,
-            "list": self.list_jobs,
-            "health_check": self.health_check,
-        }
-        handler = handlers.get(action)
-        if not handler:
-            return {"status": "error", "error": f"Unknown action: {action}"}
-        return await handler(input_data, params)
+        beside = params or {}
+        said = one_call(input_data if isinstance(input_data, dict) else {}, beside)
+        action = said.get("action") or "status"
+        if action not in self.ACTIONS:
+            return {"status": "error", "error": f"Unknown action: {action}. Use: {', '.join(self.ACTIONS)}"}
+        said["_celery"] = self._celery(beside)
+        answer = await getattr(self, f"_{action}")(said, beside)
+        async with kept(self._book) as in_a_file:
+            pass
+        return answer if in_a_file else {**answer, "kept": NO_FILE}
 
-    async def dispatch(self, input_data: Any, params: Dict) -> Dict:
-        """Dispatch a new async task."""
-        payload = input_data if isinstance(input_data, dict) else {}
-        task_name = params.get("task") or payload.get("task")
-        args = params.get("args") or payload.get("args", {})
+    def _celery(self, beside: Dict) -> Any:
+        """The product's Celery app. One that is named and cannot be had is an error, never a job run elsewhere instead."""
+        named = beside.get("celery_app") or self.config.get("celery_app")
+        if not named:
+            return None
+        module, _, name = str(named).partition(":")
+        try:
+            return getattr(importlib.import_module(module), name)
+        except Exception as exc:  # noqa: BLE001 - whatever its module raises
+            raise RuntimeError(f"the Celery app {named!r} cannot be loaded: {type(exc).__name__}: {exc}") from exc
 
-        if not task_name:
+    async def _write(self, job_id: str, **fields: Any) -> Dict[str, Any]:
+        async with kept(self._book):
+            job = self._book.jobs.setdefault(job_id, {"job_id": job_id})
+            if job.get("status") != "cancelled":
+                job.update(fields)
+            return dict(job)
+
+    async def _read(self, said: Dict) -> Dict[str, Any]:
+        job_id = said.get("job_id")
+        if not job_id:
+            raise ValueError("No job_id provided")
+        async with kept(self._book):
+            job = self._book.jobs.get(job_id)
+        if job is None:
+            raise ValueError(f"Job not found: {job_id}")
+        job = dict(job)
+        if job.get("celery_task_id"):
+            if said["_celery"] is None:
+                raise RuntimeError("this job is with Celery; name its celery_app to ask for it")
+            task = said["_celery"].AsyncResult(job["celery_task_id"])
+            job["status"] = {"success": "completed", "failure": "failed", "revoked": "cancelled", "pending": "queued", "started": "running"}.get(
+                str(task.status).lower(), str(task.status).lower())
+            if task.ready():
+                job["result"] = task.result if task.successful() else {"error": str(task.result)}
+        elif job["status"] == "running" and time.time() > job["started_at"] + job["timeout"] + 30:
+            job["status"] = "lost"
+            job["result"] = {"error": "the call that ran this job ended without writing its result"}
+        return job
+
+    async def _dispatch(self, said: Dict, beside: Dict) -> Dict:
+        task, args = said.get("task"), said.get("args") or {}
+        if not isinstance(task, str) or not task.strip():
             return {"status": "error", "error": "No task name provided"}
+        if not isinstance(args, dict):
+            return {"status": "error", "error": "args must be an object"}
+        allowed = beside.get("allowed_tasks") or self.config.get("allowed_tasks") or []
+        if beside.get("task") != task and task not in allowed:
+            return {"status": "error", "error": f"task {task[:80]!r} is not among those the product allows a request (allowed_tasks)"}
+        timeout = beside.get("timeout") or self.config.get("default_timeout")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+            return {"status": "error", "error": "timeout must be a number of seconds above 0"}
 
         job_id = f"job-{uuid.uuid4().hex[:12]}"
+        if said["_celery"] is not None:
+            sent = said["_celery"].send_task(task, kwargs=args)
+            await self._write(job_id, task=task, status="queued", celery_task_id=sent.id, created_at=time.time(), result=None)
+            return {"status": "success", "job_id": job_id, "job_status": "queued", "backend": "celery"}
 
-        # Celery path
-        if self._celery:
-            try:
-                task = self._celery.send_task(task_name, kwargs=args)
-                self._jobs[job_id] = {
-                    "job_id": job_id,
-                    "task": task_name,
-                    "status": "queued",
-                    "celery_task_id": task.id,
-                    "created_at": time.time(),
-                    "result": None
-                }
-                return {"status": "success", "job_id": job_id, "backend": "celery"}
-            except Exception as e:
-                return {"status": "error", "error": f"Celery dispatch failed: {str(e)}"}
-
-        # In-process fallback
-        self._jobs[job_id] = {
-            "job_id": job_id,
-            "task": task_name,
-            "status": "queued",
-            "created_at": time.time(),
-            "result": None
-        }
-        asyncio.create_task(self._run_task(job_id, task_name, args))
-        return {"status": "success", "job_id": job_id, "backend": "asyncio"}
-
-    async def _run_task(self, job_id: str, task_name: str, args: Dict):
-        """Execute task with semaphore control."""
-        async with self._semaphore:
-            self._jobs[job_id]["status"] = "running"
-            try:
-                handler = self._get_task_handler(task_name)
-                if handler:
-                    result = await handler(args)
-                else:
-                    # Try to find block action
-                    result = await self._dispatch_to_block(task_name, args)
-                self._jobs[job_id]["status"] = "completed"
-                self._jobs[job_id]["result"] = result
-            except Exception as e:
-                self._jobs[job_id]["status"] = "failed"
-                self._jobs[job_id]["result"] = {"error": str(e), "error_kind": error_kind(e)}
-            self._jobs[job_id]["finished_at"] = time.time()
-
-    def _get_task_handler(self, task_name: str) -> Optional[Callable]:
-        """Map task names to local handlers."""
-        handlers = {
-            "sleep": lambda args: asyncio.sleep(args.get("seconds", 1)),
-        }
-        return handlers.get(task_name)
-
-    async def _dispatch_to_block(self, task_name: str, args: Dict) -> Dict:
-        """Dispatch task to a block by name.action."""
+        block_name, _, action = task.partition(".")
+        block = self.resolve_block(block_name) if action and block_name != self.name else None
+        if block is None:
+            return {"status": "error", "error": f"Unknown task: {task[:80]!r}; a task is 'block.action' of a block that is here"}
+        await self._write(job_id, task=task, status="running", created_at=time.time(), started_at=time.time(), timeout=timeout, result=None)
         try:
-            from app.blocks import BLOCK_REGISTRY
-            if "." in task_name:
-                block_name, action = task_name.split(".", 1)
-                block_class = BLOCK_REGISTRY.get(block_name)
-                if not block_class:
-                    return {"status": "error", "error": f"Block '{block_name}' not found"}
-                instance = block_class()
-                args = {**args, "action": action}
-                result = await instance.execute(args, args)
-                return result.get("result", result)
-            return {"status": "error", "error": f"Unknown task: {task_name}"}
-        except Exception as e:
-            return {"status": "error", "error": str(e), "error_kind": error_kind(e)}
+            answer = await asyncio.wait_for(block.execute(args, {"action": action}), timeout)
+            result, status = answer.get("result", answer), "failed" if answer.get("status") in ("error", "refused") else "completed"
+        except asyncio.TimeoutError:
+            result, status = {"error": f"stopped after {timeout} seconds"}, "failed"
+        except Exception as exc:  # noqa: BLE001 - the job's own failure is its record
+            result, status = {"error": str(exc), "error_kind": error_kind(exc)}, "failed"
+        kept_result, not_kept = result, {}
+        try:
+            pack(result)
+        except CannotKeep as exc:
+            kept_result, not_kept = None, {"result_not_kept": str(exc)}
+        job = await self._write(job_id, status=status, result=kept_result, finished_at=time.time(), **not_kept)
+        return {"status": "success", "job_id": job_id, "job_status": job["status"], "backend": "this call", "result": result, **not_kept}
 
-    async def status(self, input_data: Any, params: Dict) -> Dict:
-        """Get job status."""
-        job_id = params.get("job_id") or (input_data.get("job_id") if isinstance(input_data, dict) else None)
-        if not job_id:
-            return {"status": "error", "error": "No job_id provided"}
+    async def _status(self, said: Dict, beside: Dict) -> Dict:
+        return {"status": "success", "job": await self._read(said)}
 
-        job = self._jobs.get(job_id)
-        if not job:
-            return {"status": "error", "error": "Job not found", "job_id": job_id}
+    async def _result(self, said: Dict, beside: Dict) -> Dict:
+        job = await self._read(said)
+        ready = job["status"] in self.ENDED
+        out = {"status": "success", "ready": ready, "job_id": job["job_id"], "job_status": job["status"]}
+        if ready:
+            out["result"] = job.get("result")
+        if job.get("result_not_kept"):
+            out["result_not_kept"] = job["result_not_kept"]
+        return out
 
-        # Check Celery if applicable
-        if self._celery and job.get("celery_task_id"):
-            try:
-                task_result = self._celery.AsyncResult(job["celery_task_id"])
-                job["status"] = task_result.status.lower()
-                if task_result.ready():
-                    job["result"] = task_result.result if task_result.successful() else {"error": str(task_result.result)}
-            except Exception:
-                pass
+    async def _cancel(self, said: Dict, beside: Dict) -> Dict:
+        job = await self._read(said)
+        if job["status"] in self.ENDED:
+            return {"status": "error", "error": f"the job is already {job['status']}", "job_id": job["job_id"]}
+        if not job.get("celery_task_id"):
+            return {"status": "error", "error": "the job runs in the call that gave it and cannot be stopped from another", "job_id": job["job_id"]}
+        said["_celery"].control.revoke(job["celery_task_id"], terminate=True)
+        await self._write(job["job_id"], status="cancelled")
+        return {"status": "success", "cancelled": True, "job_id": job["job_id"]}
 
-        return {"status": "success", "job": job}
+    async def _list(self, said: Dict, beside: Dict) -> Dict:
+        async with kept(self._book):
+            jobs = [{k: v for k, v in job.items() if k != "result"} for job in self._book.jobs.values()]
+        wanted = said.get("status")
+        jobs = [job for job in jobs if not wanted or job["status"] == wanted]
+        return {"status": "success", "jobs": jobs, "count": len(jobs), "note": "each job as it was last written; ask status for one with Celery"}
 
-    async def result(self, input_data: Any, params: Dict) -> Dict:
-        """Get job result."""
-        job_id = params.get("job_id") or (input_data.get("job_id") if isinstance(input_data, dict) else None)
-        if not job_id:
-            return {"status": "error", "error": "No job_id provided"}
-
-        job = self._jobs.get(job_id)
-        if not job:
-            return {"status": "error", "error": "Job not found", "job_id": job_id}
-
-        if job["status"] not in ("completed", "failed"):
-            return {"status": "success", "ready": False, "job_id": job_id, "status": job["status"]}
-
-        return {"status": "success", "ready": True, "job_id": job_id, "result": job.get("result")}
-
-    async def cancel(self, input_data: Any, params: Dict) -> Dict:
-        """Cancel a queued or running job."""
-        job_id = params.get("job_id") or (input_data.get("job_id") if isinstance(input_data, dict) else None)
-        if not job_id:
-            return {"status": "error", "error": "No job_id provided"}
-
-        job = self._jobs.get(job_id)
-        if not job:
-            return {"status": "error", "error": "Job not found", "job_id": job_id}
-
-        if self._celery and job.get("celery_task_id"):
-            try:
-                self._celery.control.revoke(job["celery_task_id"], terminate=True)
-            except Exception as e:
-                return {"status": "error", "error": str(e), "error_kind": error_kind(e)}
-
-        job["status"] = "cancelled"
-        return {"status": "success", "cancelled": True, "job_id": job_id}
-
-    async def list_jobs(self, input_data: Any = None, params: Dict = None) -> Dict:
-        """List all jobs."""
-        status_filter = (params or {}).get("status")
-        jobs = list(self._jobs.values())
-        if status_filter:
-            jobs = [j for j in jobs if j["status"] == status_filter]
-        return {"status": "success", "jobs": jobs, "count": len(jobs)}
-
-    async def health_check(self, input_data: Any = None, params: Dict = None) -> Dict:
-        """Health check for async processor."""
+    async def _health_check(self, said: Dict, beside: Dict) -> Dict:
+        listed = (await self._list({}, beside))["jobs"]
         return {
             "status": "success",
             "block": self.name,
             "version": self.version,
-            "celery_connected": self._celery is not None,
-            "active_jobs": len([j for j in self._jobs.values() if j["status"] == "running"]),
-            "total_jobs": len(self._jobs)
-        }
-
-    def get_actions(self) -> Dict[str, Any]:
-        """Return all public methods for block registry."""
-        return {
-            "dispatch": self.dispatch,
-            "status": self.status,
-            "result": self.result,
-            "cancel": self.cancel,
-            "list": self.list_jobs,
-            "health_check": self.health_check,
+            "celery_connected": said["_celery"] is not None,
+            "runs": "with the product's Celery workers" if said["_celery"] is not None else "within the dispatch call; there is no worker",
+            "active_jobs": sum(job["status"] == "running" for job in listed),
+            "total_jobs": len(listed),
         }

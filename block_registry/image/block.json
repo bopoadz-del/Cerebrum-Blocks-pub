@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Local image analysis \u2014 metadata + OCR (no cloud vision)",
+  "description": "Local image analysis: metadata, OCR of every page, optional object detection; no cloud vision. A cut image is refused; what was done on the first page alone is named.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "7f22affb96a45cecaf0dd628242b4022d0f45e22a112ed45cd9a8b42d9d1a65f",

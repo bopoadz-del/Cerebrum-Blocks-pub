@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic marketplace pricing: base fare plus distance/time components, tiered surge multiplier from a caller-supplied demand/supply ratio with hard caps, and decomposed auditable totals in exact Decimal math.",
+  "description": "Deterministic marketplace pricing: base fare plus distance/time components, tiered surge multiplier from a caller-supplied demand/supply ratio with hard caps, and decomposed auditable totals in exact Decimal math. The fares, the tiers, the cap and the currency are the product's; none is built in.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "e5df03da2e1978caa44b95e181632fa1b5dfaa36822a602d8141b4b072a7d4b1",
@@ -47,6 +47,42 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "The product's",
+      "name": "base_fare",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The product's",
+      "name": "per_km",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "The product's",
+      "name": "per_min",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Three-letter code of the fares",
+      "name": "currency",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "The product's: [[demand/supply ratio, multiplier], ...]; asked for when a ratio is given",
+      "name": "surge_tiers",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "The product's cap; without it the tiers alone hold",
+      "name": "max_multiplier",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -104,6 +140,36 @@
         "tiers"
       ],
       "widget": "select"
+    },
+    {
+      "label": "Base fare",
+      "name": "base_fare",
+      "widget": "number"
+    },
+    {
+      "label": "Per km",
+      "name": "per_km",
+      "widget": "number"
+    },
+    {
+      "label": "Per min",
+      "name": "per_min",
+      "widget": "number"
+    },
+    {
+      "label": "Currency",
+      "name": "currency",
+      "widget": "text"
+    },
+    {
+      "label": "Surge tiers",
+      "name": "surge_tiers",
+      "widget": "json"
+    },
+    {
+      "label": "Max multiplier",
+      "name": "max_multiplier",
+      "widget": "number"
     }
   ],
   "version": "1.0.0",

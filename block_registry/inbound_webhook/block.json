@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "HMAC-SHA256 inbound webhook verification (ported from the Cerebrum donor's webhook security layer, Django coupling removed). Names refusals: malformed_header, stale_timestamp, invalid_signature, unknown_source. Never stores payloads or secrets on its own.",
+  "description": "Verifies the HMAC-SHA256 signature of an inbound webhook against the secret of its source, which the product gives in the config or as sources beside the input; signs and makes secrets for the product",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "a7a15e87e1d64a64758c2efe69a744051ea939113df116b6a3b1973f482cea55",
@@ -26,6 +26,12 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "Said beside the input or in the config: {source: secret}. Never read from the input",
+      "name": "sources",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 1,

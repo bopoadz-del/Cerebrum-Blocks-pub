@@ -20,6 +20,12 @@ import pytest
 # ── Helpers ───────────────────────────────────────────────────────────────
 
 
+@pytest.fixture(autouse=True)
+def _the_product_names_its_folder(monkeypatch):
+    """A request's file is opened only in the folder the product names; these files lie in the repository and in tmp_path."""
+    monkeypatch.setattr("app.blocks.image.ImageBlock.default_config", {"files_dir": Path(__file__).anchor})
+
+
 def _make_test_image(tmp_path: Path) -> str:
     """Write a tiny valid PNG via PIL so the block has a real file to open."""
     from PIL import Image

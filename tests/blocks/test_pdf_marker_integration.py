@@ -3,9 +3,17 @@
 import os
 import tempfile
 
+from pathlib import Path
+
 import pytest
 
 from app.blocks import PDFBlock
+
+
+@pytest.fixture(autouse=True)
+def _the_product_names_its_folder(monkeypatch):
+    """A request's file is opened only in the folder the product names; these files lie in the repository and in tmp_path."""
+    monkeypatch.setattr("app.blocks.pdf.PDFBlock.default_config", {"files_dir": Path(__file__).anchor})
 
 
 @pytest.fixture
@@ -23,7 +31,7 @@ async def test_pdf_block_uses_marker_when_requested(pdf_block, monkeypatch):
     monkeypatch.setattr("app.blocks.pdf._try_marker", _fake_marker)
 
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
-        f.write(b"%PDF-1.4 fake")
+        f.write(b"%PDF-1.4 fake\n%%EOF")
         path = f.name
     try:
         result = await pdf_block.execute({"file_path": path}, {"use_marker": True})
@@ -41,7 +49,7 @@ async def test_pdf_block_falls_back_when_marker_unavailable(pdf_block, monkeypat
     monkeypatch.setattr("app.blocks.pdf._try_marker", lambda path: None)
 
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
-        f.write(b"%PDF-1.4 fake")
+        f.write(b"%PDF-1.4 fake\n%%EOF")
         path = f.name
     try:
         result = await pdf_block.execute({"file_path": path}, {"use_marker": True})
@@ -78,7 +86,7 @@ async def test_pdf_block_use_marker_never_takes_a_textless_page(pdf_block, monke
 
     monkeypatch.setattr("app.blocks.pdf._try_marker", _fake_marker)
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
-        f.write(b"%PDF-1.4 fake")
+        f.write(b"%PDF-1.4 fake\n%%EOF")
         path = f.name
     try:
         result = await pdf_block.execute({"file_path": path}, {"use_marker": True})
