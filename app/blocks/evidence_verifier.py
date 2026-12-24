@@ -24,13 +24,17 @@ import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
+from app.core.kept import place
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 BLOCK_ID = "evidence_verifier"
 ZERO_HASH = "0" * 64
 
-# The integrity store: record id -> record. Records retain their
-# original content so that tampering is detectable by recomputing the digest.
+# The integrity store of a program that names no file: record id -> record, one
+# for all blocks it makes. Where a file is named, each block holds that file's
+# records and no others. Records retain their original content so that tampering
+# is detectable by recomputing the digest.
 _records: Dict[str, Dict[str, Any]] = {}
 _order: List[str] = []  # insertion order, used for hash-chain linkage
 
@@ -76,9 +80,13 @@ def _envelope(
     return out
 
 
-def _store(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _nothing(content: Any) -> bool:
+    return content is None or (isinstance(content, (str, bytes)) and not content.strip()) or content in ([], {})
+
+
+def _store(payload: Dict[str, Any], _records: Dict[str, Dict[str, Any]], _order: List[str]) -> Dict[str, Any]:
     """Hash content and store a chained integrity record."""
-    if "content" not in payload or payload.get("content") is None:
+    if _nothing(payload.get("content")):
         return _envelope(
             "error", error="content is required to store evidence",
             detail={"missing": "content"},
@@ -121,7 +129,7 @@ def _record_id(payload: Dict[str, Any]) -> Any:
     return payload["id"] if payload.get("id") is not None else payload.get("record_id")
 
 
-def _verify(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _verify(payload: Dict[str, Any], _records: Dict[str, Dict[str, Any]], _order: List[str]) -> Dict[str, Any]:
     """Verify a stored integrity record; fail on tampered content."""
     record_id = _record_id(payload)
     supplied = "content" in payload
@@ -205,7 +213,7 @@ def _verify(payload: Dict[str, Any]) -> Dict[str, Any]:
     return _envelope("ok", {"verified": True, "id": record_id, "sha256": expected})
 
 
-def _list() -> Dict[str, Any]:
+def _list(_records: Dict[str, Dict[str, Any]], _order: List[str]) -> Dict[str, Any]:
     records = [
         {k: v for k, v in _records[rid].items() if k != "content"}
         for rid in _order
@@ -255,23 +263,22 @@ class EvidenceVerifierBlock(UniversalBlock):
 
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
-        # One store for the whole process, also for the blocks made for each call; the base reads and writes it in place.
-        self._records, self._order = _records, _order
+        # In memory only: one store for the whole process, also for the blocks made for each call. With a file: its records alone.
+        self._records, self._order = (_records, _order) if place(self) is None else ({}, [])
 
+    @only_what_is_said(keep=("content",), bare="content")  # the evidence itself is taken as it is
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         """Execute the evidence_verifier block."""
-        params = params or {}
-        payload = input_data if input_data is not None else params
-        if not isinstance(payload, dict):
-            payload = {**params, "content": payload}
+        payload = {**(params or {}), **input_data}
+        store = self._records, self._order
         action = str(payload.get("action", "store")).lower()
         try:
             if action in ("store", "hash"):
-                return _store(payload)
+                return _store(payload, *store)
             if action in ("verify", "check"):
-                return _verify(payload)
+                return _verify(payload, *store)
             if action in ("list", "records"):
-                return _list()
+                return _list(*store)
             return _envelope(
                 "error", error=f"unknown action: {action}",
                 detail={"action": action, "known": ["store", "verify", "list"]},

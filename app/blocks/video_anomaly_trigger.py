@@ -22,7 +22,7 @@ class VideoAnomalyTriggerBlock(UniversalBlock):
         "Looks through video metadata, one event or the video store, for anomalies at or above a severity, and hands them to the notification block. "
         "A recipient (to, url), channel or limit said beside the input is the product's: a request that names another is refused. "
         "The answer says whether the message went out (notified) and how many anomalies are not listed (left_out). "
-        "The video store lives in the memory of one program unless DATABASE_URL names a database."
+        "The video store lives in the database that DATABASE_URL names, else in a file under DATA_DIR; without either in the memory of one program."
     )
     layer = 2
     tags = ["connector", "video", "trigger", "anomaly", "reactive"]
@@ -94,6 +94,10 @@ class VideoAnomalyTriggerBlock(UniversalBlock):
         severity = str(data.get("min_severity") or self.config.get("min_severity") or "medium").lower()
         if severity not in self._SEVERITY_RANK:
             return {"status": "error", "error": f"there is no severity {severity!r}; min_severity takes {', '.join(self._SEVERITY_RANK)}"}
+
+        wanted = data.get("notify_on_types") or self.config.get("notify_on_types") or []
+        if not isinstance(wanted, (list, tuple)) or not all(isinstance(one, str) and one.strip() for one in wanted):
+            return {"status": "error", "error": "notify_on_types is a list of anomaly types"}
 
         if action == "scan_store":
             return await self._scan_store(data)

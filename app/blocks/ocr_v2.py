@@ -82,6 +82,9 @@ class OCRBlockV2(TypedBlock):
         # Four names of one field: a file the product named under one is not changed under another.
         params = one_call(input_data, beside, same=(self.FILE,))
 
+        if not isinstance(params.get("preprocess", True), bool):
+            return self._error_response("preprocess must be true or false")
+
         image_path = params.get("file_path")
         if not image_path or not isinstance(image_path, str):
             return self._error_response("No image provided")

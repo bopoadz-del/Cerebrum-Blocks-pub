@@ -31,6 +31,14 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a))
 
 
+def finite(value: Any) -> float:
+    """The number ``value`` is; NaN, infinity and true are none."""
+    number = float(value)
+    if isinstance(value, bool) or not math.isfinite(number):
+        raise ValueError("not a number")
+    return number
+
+
 def valid_lat(lat: Any) -> bool:
     return isinstance(lat, (int, float)) and not isinstance(lat, bool) and -90.0 <= lat <= 90.0
 
@@ -133,7 +141,7 @@ class GeolocationTrackingBlock(UniversalBlock):
             return {"status": "error", "error": "invalid_coordinates"}
         try:
             seq = int(data.get("seq", 0))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return {"status": "error", "error": "seq: must be an integer"}
 
         record = self._entity(data["entity_id"])
@@ -147,7 +155,7 @@ class GeolocationTrackingBlock(UniversalBlock):
         if positions:
             prev_seq, prev_lat, prev_lng = positions[-1]
             segment = haversine_km(prev_lat, prev_lng, float(lat), float(lng))
-            record["distance_km"] = round(record["distance_km"] + segment, 4)
+            record["distance_km"] += segment  # kept whole: rounded at every step, short steps add up wrong
         positions.append((seq, float(lat), float(lng)))
 
         events: List[Dict[str, Any]] = []
@@ -175,7 +183,7 @@ class GeolocationTrackingBlock(UniversalBlock):
             "lat": float(lat),
             "lng": float(lng),
             "segment_km": round(segment, 4) if positions and len(positions) > 1 else 0.0,
-            "total_km": record["distance_km"],
+            "total_km": round(record["distance_km"], 4),
             "zone_events": events,
         }
 
@@ -194,7 +202,7 @@ class GeolocationTrackingBlock(UniversalBlock):
             "seq": seq,
             "lat": lat,
             "lng": lng,
-            "total_km": record["distance_km"],
+            "total_km": round(record["distance_km"], 4),
         }
 
     def _distance_traveled(self, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -208,7 +216,7 @@ class GeolocationTrackingBlock(UniversalBlock):
             "status": "success",
             "operation": "distance_traveled",
             "entity_id": data["entity_id"],
-            "distance_km": record["distance_km"],
+            "distance_km": round(record["distance_km"], 4),
             "updates": len(record["positions"]),
         }
 
@@ -219,7 +227,7 @@ class GeolocationTrackingBlock(UniversalBlock):
         if not valid_lat(data["lat"]) or not valid_lng(data["lng"]):
             return {"status": "error", "error": "invalid_coordinates"}
         try:
-            radius_m = float(data["radius_m"])
+            radius_m = finite(data["radius_m"])
         except (TypeError, ValueError):
             return {"status": "error", "error": "radius_m: must be a number"}
         if radius_m <= 0:
@@ -260,8 +268,8 @@ class GeolocationTrackingBlock(UniversalBlock):
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
         try:
-            distance_km = float(data["distance_km"])
-            speed_kmh = float(data["speed_kmh"])
+            distance_km = finite(data["distance_km"])
+            speed_kmh = finite(data["speed_kmh"])
         except (TypeError, ValueError):
             return {"status": "error", "error": "distance_km and speed_kmh: numbers required"}
         if distance_km < 0:

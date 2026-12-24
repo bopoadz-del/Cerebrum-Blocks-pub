@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Looks through video metadata, one event or the video store, for anomalies at or above a severity, and hands them to the notification block. A recipient (to, url), channel or limit said beside the input is the product's: a request that names another is refused. The answer says whether the message went out (notified) and how many anomalies are not listed (left_out). The video store lives in the memory of one program unless DATABASE_URL names a database.",
+  "description": "Looks through video metadata, one event or the video store, for anomalies at or above a severity, and hands them to the notification block. A recipient (to, url), channel or limit said beside the input is the product's: a request that names another is refused. The answer says whether the message went out (notified) and how many anomalies are not listed (left_out). The video store lives in the database that DATABASE_URL names, else in a file under DATA_DIR; without either in the memory of one program.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "5d1b47f8a4563c707c22b6cdd545742ed3c6dcbbb59fc1bc4ed8ba79aaed1bf1",
