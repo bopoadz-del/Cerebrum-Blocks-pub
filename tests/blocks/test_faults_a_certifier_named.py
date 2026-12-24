@@ -87,6 +87,23 @@ def test_pdf_reads_beside_the_body_of_a_word_file(folder):
     assert all(words in text for words in ("HX-778", "March", "Retention 5%", "In a box"))
 
 
+def test_pdf_reads_a_table_beside_the_body_of_a_word_file(folder):
+    docx = pytest.importorskip("docx")
+    from docx.shared import Cm
+    word = docx.Document()
+    section = word.sections[0]
+    section.different_first_page_header_footer = True
+    for place, words in ((section.header, "HX-778"), (section.footer, "Page foot"), (section.first_page_header, "Title block")):
+        table = place.add_table(1, 2, Cm(15))
+        table.cell(0, 0).text, table.cell(0, 1).text = words, "Rev 2"
+        table.cell(0, 1).add_table(1, 1).cell(0, 0).text = f"inner of {words}"
+    word.add_paragraph("The works start in March.")
+    word.save(folder / "a.docx")
+    text = run("pdf", {"file_path": "a.docx"})["text"]
+    assert "The works start in March." in text
+    assert all(f"{words}\tRev 2 inner of {words}" in text for words in ("HX-778", "Page foot", "Title block"))
+
+
 def test_pdf_names_a_formula_without_a_result(folder):
     openpyxl = pytest.importorskip("openpyxl")
     book = openpyxl.Workbook()
