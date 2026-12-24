@@ -216,24 +216,40 @@
       "dest": "block_registry/construction_v2/ksitetext/__init__.py"
     },
     {
+      "src": "block_registry/construction_v2/ksitetext/codes.py",
+      "dest": "block_registry/construction_v2/ksitetext/codes.py"
+    },
+    {
+      "src": "block_registry/construction_v2/ksitetext/deciding.py",
+      "dest": "block_registry/construction_v2/ksitetext/deciding.py"
+    },
+    {
       "src": "block_registry/construction_v2/ksitetext/document.py",
       "dest": "block_registry/construction_v2/ksitetext/document.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/money.py",
-      "dest": "block_registry/construction_v2/ksitetext/money.py"
+      "src": "block_registry/construction_v2/ksitetext/facts.py",
+      "dest": "block_registry/construction_v2/ksitetext/facts.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/quantities.py",
-      "dest": "block_registry/construction_v2/ksitetext/quantities.py"
+      "src": "block_registry/construction_v2/ksitetext/figures.py",
+      "dest": "block_registry/construction_v2/ksitetext/figures.py"
     },
     {
-      "src": "block_registry/construction_v2/ksitetext/wording.py",
-      "dest": "block_registry/construction_v2/ksitetext/wording.py"
+      "src": "block_registry/construction_v2/ksitetext/numbers.py",
+      "dest": "block_registry/construction_v2/ksitetext/numbers.py"
     },
     {
       "src": "block_registry/construction_v2/ksitetext/onecall.py",
       "dest": "block_registry/construction_v2/ksitetext/onecall.py"
+    },
+    {
+      "src": "block_registry/construction_v2/ksitetext/sentences.py",
+      "dest": "block_registry/construction_v2/ksitetext/sentences.py"
+    },
+    {
+      "src": "block_registry/construction_v2/ksitetext/units.py",
+      "dest": "block_registry/construction_v2/ksitetext/units.py"
     },
     {
       "src": "app/blocks/boq_processor.py",
@@ -248,24 +264,44 @@
       "dest": "block_registry/spec_analyzer/kspecread/__init__.py"
     },
     {
+      "src": "block_registry/spec_analyzer/kspecread/codes.py",
+      "dest": "block_registry/spec_analyzer/kspecread/codes.py"
+    },
+    {
+      "src": "block_registry/spec_analyzer/kspecread/deciding.py",
+      "dest": "block_registry/spec_analyzer/kspecread/deciding.py"
+    },
+    {
+      "src": "block_registry/spec_analyzer/kspecread/facts.py",
+      "dest": "block_registry/spec_analyzer/kspecread/facts.py"
+    },
+    {
+      "src": "block_registry/spec_analyzer/kspecread/figures.py",
+      "dest": "block_registry/spec_analyzer/kspecread/figures.py"
+    },
+    {
       "src": "block_registry/spec_analyzer/kspecread/grades.py",
       "dest": "block_registry/spec_analyzer/kspecread/grades.py"
     },
     {
-      "src": "block_registry/spec_analyzer/kspecread/quantities.py",
-      "dest": "block_registry/spec_analyzer/kspecread/quantities.py"
+      "src": "block_registry/spec_analyzer/kspecread/numbers.py",
+      "dest": "block_registry/spec_analyzer/kspecread/numbers.py"
+    },
+    {
+      "src": "block_registry/spec_analyzer/kspecread/onecall.py",
+      "dest": "block_registry/spec_analyzer/kspecread/onecall.py"
+    },
+    {
+      "src": "block_registry/spec_analyzer/kspecread/sentences.py",
+      "dest": "block_registry/spec_analyzer/kspecread/sentences.py"
     },
     {
       "src": "block_registry/spec_analyzer/kspecread/spec.py",
       "dest": "block_registry/spec_analyzer/kspecread/spec.py"
     },
     {
-      "src": "block_registry/spec_analyzer/kspecread/wording.py",
-      "dest": "block_registry/spec_analyzer/kspecread/wording.py"
-    },
-    {
-      "src": "block_registry/spec_analyzer/kspecread/onecall.py",
-      "dest": "block_registry/spec_analyzer/kspecread/onecall.py"
+      "src": "block_registry/spec_analyzer/kspecread/units.py",
+      "dest": "block_registry/spec_analyzer/kspecread/units.py"
     },
     {
       "src": "app/blocks/sympy_reasoning.py",
