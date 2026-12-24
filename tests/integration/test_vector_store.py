@@ -85,6 +85,8 @@ async def test_create_document_and_search(pool):
     ]
     inserted = await vector_store.add_chunks(doc["id"], chunks)
     assert inserted == 2
+    if vector_store.get_embedding_model() is None:
+        pytest.skip("no embedding model here: there is no search by meaning to test")
 
     results = await vector_store.search_vectors(
         project["id"], "A350-900 fuel capacity litres", top_k=3, threshold=0.2

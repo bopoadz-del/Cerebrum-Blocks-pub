@@ -1069,6 +1069,18 @@
       "fixture": "a stock list made in-test; assertions are on figures worked out by hand from it.",
       "certified": true,
       "include_in_ci": false
+    },
+    {
+      "block": "document_writer",
+      "module": "app.blocks.document_writer",
+      "class": "DocumentWriterBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_document_writer.py"
+      ],
+      "fixture": "in-test documents; each written file is opened again and its cells, paragraphs, pages, directions, size and sha256 are compared with what was put in, and wrong documents are refused by name.",
+      "certified": true,
+      "include_in_ci": true
     }
   ]
 }
