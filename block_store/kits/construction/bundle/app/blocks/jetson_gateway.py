@@ -1,10 +1,16 @@
-"""Jetson Gateway Block - Edge computing gateway for construction actions on NVIDIA Jetson fleet"""
+"""Jetson Gateway Block - Edge computing gateway for construction actions on NVIDIA Jetson fleet
+
+An action goes to a device. Where none answers it may run on this machine, but only when the product names it in
+``local_actions``: a request never chooses what runs here. It then goes to the construction container and to nothing else,
+with a file only from ``files_folder`` (or DATA_DIR).
+"""
 
 import os
 import time
 import uuid
 import asyncio
 from typing import Any, Dict, List, Optional
+from app.core.one_source import in_folder
 from app.core.universal_base import UniversalBlock
 
 
@@ -19,10 +25,15 @@ class JetsonGatewayBlock(UniversalBlock):
     default_config = {
         "timeout_seconds": 30,
         "max_parallel": 4,
-        "retry_count": 2,
         "fleet_registry_env": "JETSON_FLEET_REGISTRY",
-        "fallback_local": True,
+        # The actions of the construction container that may run on this machine when no device answers. The product's to say.
+        "local_actions": [],
+        # The one folder a local action may read a file from. None: DATA_DIR.
+        "files_folder": None,
     }
+    # Said beside the input only; the same words inside a request change nothing.
+    call_config_keys = ("timeout_seconds", "max_parallel", "local_actions", "files_folder")
+    one_call = True
 
     ui_schema = {
         "input": {
@@ -49,6 +60,7 @@ class JetsonGatewayBlock(UniversalBlock):
     def __init__(self, hal_block=None, config: Dict = None):
         super().__init__(hal_block, config)
         self._fleet: Dict[str, Dict] = {}
+        self._fleet_problem: Optional[str] = None
         self._load_fleet_from_env()
 
     def _load_fleet_from_env(self):
@@ -57,9 +69,12 @@ class JetsonGatewayBlock(UniversalBlock):
         if raw:
             import json
             try:
-                self._fleet = json.loads(raw)
-            except Exception:
-                pass
+                fleet = json.loads(raw)
+                if not isinstance(fleet, dict) or not all(isinstance(d, dict) for d in fleet.values()):
+                    raise ValueError("it must be an object of device id to {url}")
+                self._fleet = fleet
+            except ValueError as exc:
+                self._fleet_problem = f"{env_key} could not be read: {exc}"
         # Also check individual JETSON_DEVICE_* env vars
         for key, val in os.environ.items():
             if key.startswith("JETSON_DEVICE_"):
@@ -72,19 +87,21 @@ class JetsonGatewayBlock(UniversalBlock):
 
         action_name = data.get("action_name") or params.get("action_name") or data.get("text") or data.get("input") or (input_data if isinstance(input_data, str) else "")
         file_path = data.get("file_path") or params.get("file_path")
-        parameters = data.get("parameters", {})
-        parameters.update(params.get("parameters", {}))
+        parameters = data.get("parameters") or {}
+        if not isinstance(parameters, dict):
+            return {"status": "error", "error": "parameters must be an object"}
 
         if not action_name:
-            devices = list(getattr(self, '_fleet', {}).values())
+            devices = [{"id": device_id, **d} for device_id, d in self._fleet.items()]
             return {
                 "status": "success",
                 "mode": "help",
                 "fleet_size": len(devices),
                 "devices": [
                     {"id": d.get("id"), "name": d.get("name"), "status": d.get("status", "unknown")}
-                    for d in devices[:5]
+                    for d in devices
                 ],
+                "fleet_problem": self._fleet_problem,
                 "available_actions": [
                     "fleet_status", "fleet_health", "ota_deploy", "parallel_execute"
                 ],
@@ -115,20 +132,27 @@ class JetsonGatewayBlock(UniversalBlock):
         start_ms = int(time.time() * 1000)
 
         # Select device
+        if not isinstance(action_name, str) or not action_name.strip():
+            return {"status": "error", "error": "action_name is required"}
+        if preferred_device and preferred_device not in self._fleet:
+            return {"status": "error", "error": f"device {preferred_device!r} is not in the fleet", "devices": sorted(self._fleet)}
         device = self._select_device(preferred_device)
 
+        said = self._fleet_problem or "no device is set up or fit"
         if device:
             result = await self._call_device(device, action_name, file_path, parameters)
             if result.get("status") == "success":
                 return result
+            said = f"device {device['id']} answered: {result.get('error') or result.get('status')}"
 
-        # Fallback: run locally via block registry
-        if self.config.get("fallback_local", True):
-            return await self._local_fallback(action_name, file_path, parameters, start_ms)
+        # On this machine: only what the product named.
+        if action_name in (self.config.get("local_actions") or ()):
+            result = await self._local_fallback(action_name, file_path, parameters, start_ms)
+            return {**result, "edge_error": said}
 
         return {
             "status": "error",
-            "error": f"No available device for action '{action_name}' and local fallback disabled",
+            "error": f"'{action_name}' did not run: {said}, and the product does not name it in local_actions",
             "device_id": "none",
             "execution_time_ms": int(time.time() * 1000) - start_ms,
         }
@@ -153,6 +177,8 @@ class JetsonGatewayBlock(UniversalBlock):
                 )
             if resp.status_code == 200:
                 body = resp.json()
+                if not isinstance(body, dict):
+                    raise ValueError("the device's answer is no object")
                 body["device_id"] = device.get("id", "unknown")
                 body["mode"] = "edge"
                 body["execution_time_ms"] = int(time.time() * 1000) - start_ms
@@ -166,54 +192,53 @@ class JetsonGatewayBlock(UniversalBlock):
     async def _local_fallback(
         self, action_name: str, file_path: Optional[str], parameters: Dict, start_ms: int
     ) -> Dict:
-        from app.blocks import BLOCK_REGISTRY
-        # Try direct block first
-        block_cls = BLOCK_REGISTRY.get(action_name)
-        if block_cls:
-            instance = block_cls()
-            input_data = {"file_path": file_path} if file_path else {}
-            result = await instance.process(input_data, parameters)
-            return {
-                "status": result.get("status", "success"),
-                "structured_json": result,
-                "execution_time_ms": int(time.time() * 1000) - start_ms,
-                "device_id": "local",
-                "mode": "local_fallback",
-            }
-        # Try construction container
-        construction_cls = BLOCK_REGISTRY.get("construction")
-        if construction_cls:
-            instance = construction_cls()
-            input_data = {"file_path": file_path, "action": action_name} if file_path else {"action": action_name}
-            result = await instance.process(input_data, {"action": action_name, **parameters})
-            return {
-                "status": result.get("status", "success"),
-                "structured_json": result,
-                "execution_time_ms": int(time.time() * 1000) - start_ms,
-                "device_id": "local",
-                "mode": "local_construction_container",
-            }
+        failed = {"status": "error", "device_id": "local", "mode": "local_construction_container"}
+        input_data: Dict[str, Any] = {"action": action_name}
+        if file_path:
+            path = self._file_in_folder(file_path)
+            if path is None:
+                return {**failed, "error": "the file is not in the product's folder (files_folder or DATA_DIR)"}
+            input_data["file_path"] = path
+        container = self.resolve_block("construction")
+        if container is None:
+            return {**failed, "error": "the construction container is not installed here"}
+        result = await container.process(input_data, {**parameters, "action": action_name})
         return {
-            "status": "error",
-            "error": f"Action '{action_name}' not found locally",
-            "device_id": "local",
+            "status": result.get("status", "success"),
+            **({"error": result.get("error")} if result.get("error") else {}),
+            "structured_json": result,
             "execution_time_ms": int(time.time() * 1000) - start_ms,
-            "mode": "local_fallback",
+            "device_id": "local",
+            "mode": "local_construction_container",
         }
 
+    def _file_in_folder(self, file_path: Any) -> Optional[str]:
+        """The file's full path when it lies in the folder the product named, else None."""
+        folder = self.config.get("files_folder") or os.environ.get("DATA_DIR")
+        if not folder or not isinstance(file_path, str):
+            return None
+        full = os.path.realpath(os.path.join(os.path.realpath(folder), file_path))
+        return full if in_folder(full, folder) else None
+
     async def _parallel_execute(self, actions: List[Dict], params: Dict) -> Dict:
-        max_parallel = int(self.config.get("max_parallel", 4))
+        if not isinstance(actions, list) or not actions or not all(isinstance(a, dict) for a in actions):
+            return {"status": "error", "error": "parallel_execute needs 'actions', a list of objects with an action_name"}
+        max_parallel = max(1, int(self.config.get("max_parallel", 4)))
+        # A device said for the whole call holds for each of its actions.
+        everywhere = params.get("device_id")
         start_ms = int(time.time() * 1000)
 
         sem = asyncio.Semaphore(max_parallel)
 
         async def run_one(action_spec: Dict) -> Dict:
             async with sem:
+                if everywhere and action_spec.get("device_id") not in (None, everywhere):
+                    return {"status": "error", "error": "device_id is said for the whole call and differently for this action"}
                 return await self._dispatch(
                     action_spec.get("action_name", ""),
                     action_spec.get("file_path"),
-                    action_spec.get("parameters", {}),
-                    action_spec.get("device_id"),
+                    action_spec.get("parameters") or {},
+                    everywhere or action_spec.get("device_id"),
                 )
 
         tasks = [asyncio.create_task(run_one(a)) for a in actions]
@@ -229,8 +254,10 @@ class JetsonGatewayBlock(UniversalBlock):
 
         success_count = sum(1 for r in final if r.get("status") == "success")
         return {
-            "status": "success" if success_count > 0 else "error",
+            "status": "success" if success_count == len(actions) else "partial" if success_count else "error",
+            **({} if success_count else {"error": "none of the actions was carried out"}),
             "structured_json": {"results": final},
+            "failed_count": len(actions) - success_count,
             "execution_time_ms": int(time.time() * 1000) - start_ms,
             "device_id": "parallel",
             "mode": "parallel",
@@ -245,6 +272,7 @@ class JetsonGatewayBlock(UniversalBlock):
                 "fleet_size": 0,
                 "devices": [],
                 "mode": "no_fleet_configured",
+                "fleet_problem": self._fleet_problem,
                 "hint": "Set JETSON_DEVICE_<id>=http://host:port env vars to register devices",
             }
         health = []
@@ -279,12 +307,16 @@ class JetsonGatewayBlock(UniversalBlock):
             "config": {
                 "max_parallel": self.config.get("max_parallel"),
                 "timeout_seconds": self.config.get("timeout_seconds"),
-                "fallback_local": self.config.get("fallback_local"),
+                "local_actions": list(self.config.get("local_actions") or []),
             },
         }
 
     async def _ota_deploy(self, data: Dict, params: Dict) -> Dict:
-        version = data.get("version") or params.get("version", "latest")
+        version = data.get("version")
+        if not isinstance(version, str) or not version.strip():
+            return {"status": "error", "error": "version is required: a fleet is not updated to a version nobody named"}
+        if not self._fleet:
+            return {"status": "error", "error": self._fleet_problem or "no device is set up: nothing was deployed"}
         target_devices = data.get("devices") or list(self._fleet.keys())
         results = []
         for device_id in target_devices:
@@ -307,8 +339,11 @@ class JetsonGatewayBlock(UniversalBlock):
             except Exception as e:
                 results.append({"device_id": device_id, "status": f"error: {e}"})
 
+        deployed = sum(1 for r in results if r["status"] == "deployed")
         return {
-            "status": "success",
+            "status": "success" if deployed == len(results) else "partial" if deployed else "error",
+            **({} if deployed else {"error": "no device took the version"}),
+            "devices_deployed": deployed,
             "mode": "ota_deploy",
             "version": version,
             "device_id": "gateway",
@@ -324,6 +359,6 @@ class JetsonGatewayBlock(UniversalBlock):
             return {**d, "id": preferred}
         # Pick first healthy or unknown device
         for device_id, device in self._fleet.items():
-            if device.get("status") not in ("error", "unreachable"):
+            if not str(device.get("status") or "").startswith(("error", "unreachable")):
                 return {**device, "id": device_id}
         return None

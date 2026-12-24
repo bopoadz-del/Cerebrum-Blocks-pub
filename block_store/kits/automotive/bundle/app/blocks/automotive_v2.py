@@ -13,16 +13,17 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.core.domain_block_v2 import DomainBlockV2
+from app.core.whole_extraction import WholeExtraction
 from app.core.schema_registry import TextContent, AutomotiveAnalysis
 from app.core.automotive_types import RiskScore
 
-from app.core.automotive_knowledge import AutomotiveKnowledge, COMPLIANCE_KEYWORDS
+from app.core.automotive_knowledge import AutomotiveKnowledge, COMPLIANCE_KEYWORDS, check_custom_rules
 from app.core.http_errors import error_kind
 
 _rk = AutomotiveKnowledge()
 
 
-class AutomotiveBlockV2(DomainBlockV2):
+class AutomotiveBlockV2(WholeExtraction, DomainBlockV2):
     """
     Automotive Block v2 - TypedBlock implementation for automotive document analysis.
 
@@ -32,7 +33,10 @@ class AutomotiveBlockV2(DomainBlockV2):
 
     name = "automotive_v2"
     version = "2.0"
-    description = "Automotive document analysis with typed input/output"
+    description = (
+        "Reads vehicles, parts, dealers, mileage with its unit and stated figures from automotive documents; its risk and "
+        "compliance entries count words and give the sentence, they are no judgement"
+    )
     layer = 3
     tags = ["domain", "automotive", "v2"]
     requires = []
@@ -41,6 +45,7 @@ class AutomotiveBlockV2(DomainBlockV2):
         "confidence_threshold": 0.85,
     }
 
+    one_call = True
     input_schema = TextContent
     output_schema = AutomotiveAnalysis
 
@@ -87,8 +92,7 @@ class AutomotiveBlockV2(DomainBlockV2):
             return self._empty_analysis("No text provided")
 
         custom_rules = params.get("custom_rules") or params.get("rules")
-        if custom_rules:
-            _rk.set_custom_rules(custom_rules)
+        params = {**params, "custom_rules": custom_rules}
 
         document_type = params.get("document_type") or params.get("analysis_type") or self._detect_document_type(text)
 
@@ -241,7 +245,7 @@ class AutomotiveBlockV2(DomainBlockV2):
             "financial_risk": self._score_financial_risk(text),
             "overall_risk": self._compute_overall_risk(text),
         }
-        custom_rule_hits = _rk.check_custom_rules(text)
+        custom_rule_hits = check_custom_rules(text, params.get("custom_rules"))
 
         return {
             "document_type": "unknown",
@@ -252,9 +256,10 @@ class AutomotiveBlockV2(DomainBlockV2):
             "risk_scores": risk_scores,
             "custom_rule_hits": custom_rule_hits,
             "text": text,
-            "raw_text": text[:2000] if params.get("include_raw") else "",
+            "raw_text": text if params.get("include_raw") else "",
             "metadata": {
                 "extracted_at": self._timestamp(),
+                "risk_words_said": self._where_said(text, _rk.check_risk_keywords(text)),
                 "entity_count": sum(len(v) for v in entities.values()),
                 "metric_count": sum(1 for v in metrics.values() if v and v.get("value") not in (None, [], "")),
                 "vehicle_type": self._extract_vehicle_type(text),
@@ -330,17 +335,7 @@ class AutomotiveBlockV2(DomainBlockV2):
 
     def _extract_mileage(self, text: str) -> List[Dict]:
         """Extract mileage from text."""
-        found = []
-        for match in re.finditer(r"(\d{1,3},\d{3})\s*(miles|km|mi|kilometers)", text, re.IGNORECASE):
-            value = next((g for g in match.groups() if g is not None), None)
-            if value:
-                found.append({
-                    "type": "mileage",
-                    "value": value.strip(),
-                    "confidence": 0.85,
-                    "context": text[max(0, match.start() - 20):match.end() + 20],
-                })
-        return self._deduplicate_entities(found)
+        return self._quantities_in(text, "mileage", r"miles|mi|km|kms|kilometers|kilometres")
 
     def _extract_parts_numbers(self, text: str) -> List[Dict]:
         """Extract parts numbers from text."""
@@ -536,7 +531,7 @@ class AutomotiveBlockV2(DomainBlockV2):
             category="safety_risk",
             score=round(score, 2),
             level=level,
-            indicators=indicators[:5],
+            indicators=indicators,
             confidence=data.get("confidence", 0.0),
         )
 
@@ -550,7 +545,7 @@ class AutomotiveBlockV2(DomainBlockV2):
             category="supply_chain_risk",
             score=round(score, 2),
             level=level,
-            indicators=indicators[:5],
+            indicators=indicators,
             confidence=data.get("confidence", 0.0),
         )
 
@@ -564,7 +559,7 @@ class AutomotiveBlockV2(DomainBlockV2):
             category="reputation_risk",
             score=round(score, 2),
             level=level,
-            indicators=indicators[:5],
+            indicators=indicators,
             confidence=data.get("confidence", 0.0),
         )
 
@@ -578,7 +573,7 @@ class AutomotiveBlockV2(DomainBlockV2):
             category="compliance_risk",
             score=round(score, 2),
             level=level,
-            indicators=indicators[:5],
+            indicators=indicators,
             confidence=data.get("confidence", 0.0),
         )
 
@@ -592,7 +587,7 @@ class AutomotiveBlockV2(DomainBlockV2):
             category="financial_risk",
             score=round(score, 2),
             level=level,
-            indicators=indicators[:5],
+            indicators=indicators,
             confidence=data.get("confidence", 0.0),
         )
 

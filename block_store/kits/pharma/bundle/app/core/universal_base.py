@@ -7,10 +7,16 @@ All blocks inherit from this. No more dual systems.
 from abc import ABC, abstractmethod
 from contextvars import ContextVar
 from typing import Any, Dict, List, Optional, Tuple
+import functools
+import inspect
 import json
+import re
 import sys
 import time
 import uuid
+
+from app.core.kept import CannotKeep, TryAgain, kept, place
+from app.core.one_call import NotOneCall, alike
 
 
 #: Per-call configuration overrides, keyed by the id() of a block's
@@ -25,24 +31,32 @@ _CALL_CONFIG: ContextVar[Dict[int, Dict[str, Any]]] = ContextVar(
     "cerebrum_call_config", default={}
 )
 
-#: The result status that means the block refused or failed. Only "error":
-#: "failed" is a legitimate *answer* for many blocks (a job's or a workflow
-#: step's state), so those blocks decide for themselves.
-_REFUSAL_STATUSES = frozenset({"error"})
+#: The result statuses that mean the block did not do what was asked.
+_REFUSAL_STATUSES = frozenset({"error", "refused"})
+#: These mean it as well when the result says why -- unless it names a job, a
+#: run or a task by its id: then it answers what became of that one, and the
+#: question was answered. A verdict of "failed" gives no reason of its own.
+#: "partial" is not here: a part was done, and the result says which.
+_UNLESS_A_STATE = frozenset({"failed", "unavailable", "unknown"})
 
 
 def result_is_refusal(result: Any) -> bool:
     """True when a ``process()`` result is a refusal or failure.
 
-    A result is a refusal when its ``status`` says so, or when it carries a
-    truthy ``error`` and does not explicitly claim success (``status`` absent
+    A result is a refusal when its ``status`` says so -- ``error`` or
+    ``refused``, and ``failed``, ``unavailable`` or ``unknown`` with the reason
+    why and no job of its own to tell of -- or when it carries a truthy ``error`` and does not explicitly claim success (``status`` absent
     and ``success`` not True). Blocks historically returned ``{"error": ...}``
     with no status; the envelope used to report those as ``success``.
     """
     if not isinstance(result, dict):
         return False
     status = result.get("status")
-    if isinstance(status, str) and status.strip().lower() in _REFUSAL_STATUSES:
+    word = status.strip().lower() if isinstance(status, str) else ""
+    if word in _REFUSAL_STATUSES:
+        return True
+    if (word in _UNLESS_A_STATE and (result.get("reason") or result.get("error")) and result.get("success") is not True
+            and not any(str(name).endswith("_id") and name != "block_id" for name in result)):
         return True
     if result.get("success") is False and result.get("error"):
         return True
@@ -134,6 +148,42 @@ class ConfigAccessor(dict):
         return self.get(name)
 
 
+#: Names of what is never repeated in an answer.
+_SECRET = re.compile(r"secret|password|passwd|token|api_?key|private_?key|credential|authorization", re.IGNORECASE)
+
+def not_shown(said: Dict[str, Any]) -> Dict[str, Any]:
+    """What was said beside the input, for the answer's metadata, less every secret."""
+    return {name: "(not shown)" if _SECRET.search(str(name)) else value for name, value in said.items()}
+
+
+#: The blocks whose ``process`` is under way in this call, so that a block that
+#: calls its own or its parent's ``process`` passes the guard once.
+_UNDER_WAY: ContextVar[Tuple[int, ...]] = ContextVar("cerebrum_blocks_under_way", default=())
+
+
+def _guarded(process: Any) -> Any:
+    """What a program said stands, and what a block keeps is kept, on every way
+    into a block: many answer through an ``execute`` of their own and never pass
+    the base's."""
+
+    @functools.wraps(process)
+    async def guarded(self: Any, input_data: Any = None, params: Any = None, *more: Any, **named: Any) -> Any:
+        if id(self) in _UNDER_WAY.get():
+            return await process(self, input_data, params, *more, **named)
+        under_way = _UNDER_WAY.set((*_UNDER_WAY.get(), id(self)))
+        try:
+            input_data, params = self._one_call(input_data, params)
+            async with kept(self):
+                return await process(self, input_data, params, *more, **named)
+        except (NotOneCall, CannotKeep, TryAgain) as said:
+            return {"status": "error", "error": str(said)}
+        finally:
+            _UNDER_WAY.reset(under_way)
+
+    guarded._guarded = True  # type: ignore[attr-defined]
+    return guarded
+
+
 class UniversalBlock(ABC):
     """
     Universal Block Base Class - Domain Adapter Protocol
@@ -162,6 +212,16 @@ class UniversalBlock(ABC):
     #: URL, a data directory, PHI redaction) are deployment configuration and
     #: must never be caller-settable.
     call_config_keys: tuple = ()
+    #: The attributes that hold what this block says it keeps. Around each
+    #: ``execute`` they are read from and written to one file (``app.core.kept``),
+    #: so the next call knows them, also in another process or after a restart.
+    keeps: tuple = ()
+    #: What the program says stands beside the input. A field said in both and
+    #: differently is refused for every block: a request does not change what the
+    #: program decided. ``one_call = True``: the block also finds each field in both
+    #: places, so that what stands beside the input is never dropped. Leave it False
+    #: where the input itself is the data (a record to store, a table to read).
+    one_call: bool = False
     author: str = ""
     
     # UI Schema - Auto-configures Universal UI Shell (frontend)
@@ -180,6 +240,12 @@ class UniversalBlock(ABC):
         "quick_actions": []  # [{"icon": "📄", "label": "Analyze PDF", "prompt": "..."}]
     }
     
+    def __init_subclass__(cls, **named: Any) -> None:
+        super().__init_subclass__(**named)
+        own = cls.__dict__.get("process")
+        if inspect.iscoroutinefunction(own) and not getattr(own, "_guarded", False):
+            cls.process = _guarded(own)
+
     def __init__(self, hal_block=None, config: Dict = None):
         """Initialize with HAL and config"""
         self.hal = hal_block
@@ -259,6 +325,20 @@ class UniversalBlock(ABC):
         local[name] = instance
         return instance
 
+    def _one_call(self, input_data: Any, params: Dict[str, Any]) -> Tuple[Any, Dict[str, Any]]:
+        """The input and what stands beside it, never at odds."""
+        if not isinstance(input_data, dict) or not params:
+            return input_data, params
+        both = [name for name in params if name in input_data and params[name] is not None and input_data[name] is not None]
+        for name in both:
+            if not alike(params[name], input_data[name]):
+                raise NotOneCall(f"{str(name)[:60]} is said beside the input and differently in it; what the program says is not the request's to change")
+        if not self.one_call:
+            return input_data, params
+        beside = {name: value for name, value in params.items() if name != "input" and value is not None}
+        inside = {name: value for name, value in input_data.items() if value is not None}
+        return {**input_data, **beside}, {**params, **inside}
+
     def _call_config_overrides(self, params: Any) -> Dict[str, Any]:
         """Declared configuration inputs supplied for this call via params."""
         if not isinstance(params, dict):
@@ -310,6 +390,7 @@ class UniversalBlock(ABC):
         start = time.time()
         request_id = str(uuid.uuid4())[:12]
         params = params or {}
+        said_beside = params
 
         overrides = self._call_config_overrides(params)
         token = None
@@ -317,6 +398,8 @@ class UniversalBlock(ABC):
             token = _CALL_CONFIG.set({**_CALL_CONFIG.get(), id(self.config): overrides})
         try:
             result = await self.process(input_data, params)
+            if self.keeps and place(self) is None and isinstance(result, dict):
+                result = {**result, "kept": "in memory only: gone when this program ends or the block is made anew; name a file with store_path or DATA_DIR"}
             # A refusal is a refusal: an explicit error status, or an
             # "error" the block did not mark as a success.
             if result_is_refusal(result):
@@ -349,7 +432,7 @@ class UniversalBlock(ABC):
             # Caller params are echoed, but never over the block's own
             # identity: metadata.version is always the code's version.
             "metadata": {
-                **params,
+                **not_shown(said_beside),
                 "version": self.version,
                 "execution_count": self.execution_count,
             },

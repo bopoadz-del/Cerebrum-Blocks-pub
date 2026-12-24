@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import Any, Dict, List, Mapping
 
 from app.core.finance_ops import money_str, parse_date, percent_str, stable_digest, to_decimal
+from app.core.one_call import one_call
 from app.core.typed_block import TypedBlock
 from app.core.http_errors import error_kind
 
@@ -58,7 +59,7 @@ class FinanceSaaSMetricsBlock(TypedBlock):
     }
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
-        data = {**(params or {}), **(input_data if isinstance(input_data, dict) else {})}
+        data = one_call(input_data, params, same=(("operation", "action"),))
         operation = data.get("operation") or "calculate"
         try:
             if operation == "calculate":
@@ -68,9 +69,9 @@ class FinanceSaaSMetricsBlock(TypedBlock):
             if operation == "bridge":
                 return self._bridge(data)
         except (TypeError, ValueError) as exc:
-            return {"status": "validation_error", "operation": operation, "error": str(exc), "error_kind": error_kind(exc)}
+            return {"status": "validation_error", "success": False, "operation": operation, "error": str(exc), "error_kind": error_kind(exc)}
         return {
-            "status": "unsupported",
+            "status": "unsupported", "success": False,
             "operation": operation,
             "error": f"Unknown operation: {operation}",
             "available_operations": ["calculate", "contract_metrics", "bridge"],
@@ -80,6 +81,8 @@ class FinanceSaaSMetricsBlock(TypedBlock):
         contracts = data.get("contracts")
         if not isinstance(contracts, list):
             raise ValueError("contracts must be an array")
+        if not contracts:
+            raise ValueError("contracts is empty: nothing was calculated")
         as_of = parse_date(data.get("as_of") or date.today().isoformat(), "as_of")
         rows: List[Dict[str, Any]] = []
         errors: List[Dict[str, Any]] = []
@@ -99,21 +102,26 @@ class FinanceSaaSMetricsBlock(TypedBlock):
         currencies = sorted({row["currency"] for row in rows if row.get("currency")})
         if len(currencies) > 1 and not data.get("allow_multi_currency_native", False):
             return {
-                "status": "dependency_required", "operation": "calculate",
-                "error": "Multiple currencies require governed FX rates or explicit native-currency grouping",
+                "status": "dependency_required", "success": False, "operation": "calculate",
+                "error": "Multiple currencies require governed FX rates or allow_multi_currency_native for totals of each currency by itself: " + ", ".join(currencies),
                 "currencies": currencies, "contracts": rows, "errors": errors,
             }
         active = [row for row in rows if row["active_as_of"]]
-        totals = {
-            metric: money_str(sum((to_decimal(row[metric], metric) for row in (active if metric != "tcv" else rows)), Decimal("0")))
-            for metric in ("mrr", "arr", "acv", "tcv")
+        by_currency = {
+            currency: {
+                metric: money_str(sum((to_decimal(row[metric], metric) for row in (active if metric != "tcv" else rows) if row["currency"] == currency), Decimal("0")))
+                for metric in ("mrr", "arr", "acv", "tcv")
+            }
+            for currency in currencies
         }
         due = [row for row in rows if row["renewal_due_as_of"]]
         renewed = [row for row in due if row["renewed"]]
         payload = {
             "as_of": as_of.isoformat(), "contract_count": len(contracts),
             "active_contract_count": len(active), "currencies": currencies,
-            "currency_mode": "native_no_fx_conversion", "totals": totals,
+            "currency_mode": "native_no_fx_conversion",
+            # one total only where there is one currency; two are never added
+            "totals": by_currency[currencies[0]] if len(currencies) == 1 else None, "totals_by_currency": by_currency,
             "renewal": {
                 "contracts_due": len(due), "contracts_renewed": len(renewed),
                 "renewal_rate_pct": percent_str(len(renewed), len(due)) if due else None,
@@ -169,7 +177,7 @@ class FinanceSaaSMetricsBlock(TypedBlock):
             "product_id": contract.get("product_id"), "currency": currency,
             "start_date": start.isoformat(), "end_date": end.isoformat(),
             "term_months": term_months,
-            "billing_frequency": str(contract.get("billing_frequency") or "monthly").lower(),
+            "billing_frequency": str(contract["billing_frequency"]).lower() if contract.get("billing_frequency") else None,
             "status": status, "active_as_of": active,
             "renewal_due_as_of": end <= as_of,
             "renewed": bool(contract.get("renewed") or contract.get("renewal_contract_id")),
@@ -191,7 +199,9 @@ class FinanceSaaSMetricsBlock(TypedBlock):
     def _end_date(self, contract: Mapping[str, Any], start: date) -> date:
         if contract.get("end_date"):
             return parse_date(contract["end_date"], "end_date")
-        term_months = int(to_decimal(contract.get("term_months", 12), "term_months"))
+        if contract.get("term_months") is None:
+            raise ValueError("end_date or term_months is required")
+        term_months = int(to_decimal(contract["term_months"], "term_months"))
         if term_months <= 0:
             raise ValueError("term_months must be positive")
         return self._add_months(start, term_months) - timedelta(days=1)
@@ -216,9 +226,11 @@ class FinanceSaaSMetricsBlock(TypedBlock):
             return to_decimal(contract["arr"], "arr") / 12
         amount_value = contract.get("recurring_amount", contract.get("amount"))
         if amount_value is None:
-            return Decimal("0")
+            raise ValueError("an amount is required: mrr, arr or recurring_amount")
         amount = to_decimal(amount_value, "recurring_amount")
-        frequency = str(contract.get("billing_frequency") or "monthly").lower()
+        if not contract.get("billing_frequency"):
+            raise ValueError("billing_frequency is required with a recurring_amount")
+        frequency = str(contract["billing_frequency"]).lower()
         if frequency in {"one_time", "one-time", "non_recurring"}:
             return Decimal("0")
         months = FREQUENCY_MONTHS.get(frequency)
@@ -228,6 +240,8 @@ class FinanceSaaSMetricsBlock(TypedBlock):
 
     @staticmethod
     def _bridge(data: Dict[str, Any]) -> Dict[str, Any]:
+        if not any(name.endswith("_arr") for name in data):
+            raise ValueError("a bridge needs opening_arr and its movements (new_arr, expansion_arr, contraction_arr, churn_arr, fx_arr, other_arr)")
         opening = to_decimal(data.get("opening_arr", 0), "opening_arr")
         new = to_decimal(data.get("new_arr", 0), "new_arr")
         expansion = to_decimal(data.get("expansion_arr", 0), "expansion_arr")
@@ -239,6 +253,7 @@ class FinanceSaaSMetricsBlock(TypedBlock):
         retained = opening - contraction - churn
         payload = {
             "opening_arr": money_str(opening), "closing_arr": money_str(closing),
+            "currency": str(data["currency"]).upper() if data.get("currency") else "not stated",
             "movements": [
                 {"movement": "opening_arr", "amount": money_str(opening)},
                 {"movement": "new_arr", "amount": money_str(new)},

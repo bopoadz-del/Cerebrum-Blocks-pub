@@ -15,7 +15,7 @@ from enum import Enum
 import time
 import uuid
 
-from .universal_base import UniversalBlock, ConfigAccessor
+from .universal_base import UniversalBlock, ConfigAccessor, not_shown
 from .metric_utils import _days_between, _is_positive_number, _safe_divide
 
 
@@ -397,7 +397,8 @@ class TypedBlock(UniversalBlock):
             input_data = params
         elif isinstance(input_data, dict) and isinstance(params, dict):
             # Merge params into input, with input taking precedence
-            merged = {**params, **input_data}
+            # A null says nothing: it does not blank what stands beside the input.
+            merged = {**params, **{name: value for name, value in input_data.items() if value is not None or name not in params}}
             input_data = merged
         
         # Auto-adapt input to expected format (strings → dicts, etc.)
@@ -417,7 +418,7 @@ class TypedBlock(UniversalBlock):
                     "confidence": 0.0,
                     "source_id": f"{self.name}-{request_id}",
                     "metadata": {
-                        **params,
+                        **not_shown(params),
                         "version": self.version,
                         "validation_errors": input_validation["errors"],
                     },
@@ -445,7 +446,7 @@ class TypedBlock(UniversalBlock):
                     "confidence": 0.0,
                     "source_id": f"{self.name}-{request_id}",
                     "metadata": {
-                        **params,
+                        **not_shown(params),
                         "version": self.version,
                         "validation_errors": output_validation["errors"],
                     },
