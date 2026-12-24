@@ -80,6 +80,7 @@ _UNITS: dict[str, tuple[str, dict[str, tuple[str | None, tuple[str, ...]]]]] = {
         "W": ("0.001", ("watt", "watts")),
         "MW": ("1000", ("mw", "megawatt", "megawatts")),
     }),
+    "moment": ("kNm", {"kNm": ("1", ("knm", "kn.m", "kn-m"))}),
     "apparent power": ("kVA", {"kVA": ("1", ("kva",)), "MVA": ("1000", ("mva",))}),
     "energy": ("kWh", {"kWh": ("1", ("kwh",)), "MWh": ("1000", ("mwh",))}),
     "frequency": ("Hz", {"Hz": ("1", ("hz",)), "kHz": ("1000", ("khz",)), "MHz": ("1000000", ("mhz",))}),

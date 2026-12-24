@@ -90,7 +90,7 @@ def read_facts(text: str | list[str]) -> dict[str, list[dict[str, Any]]]:
 
     Each row: ``kind`` (length, volume, money, time, percent, figure, grade, standard, date, code ...), ``value``, ``unit``,
     ``currency``, ``raw`` as written, ``sentence``, ``page`` (None for a text without pages), ``start`` and ``end`` in its page
-    (in the text, without pages), ``words_that_decide`` and ``meaning``. A fact also has ``base_value`` in ``base_unit`` where
+    (in the text, without pages; ``ends_on_page`` where a page breaks inside it), ``words_that_decide`` and ``meaning``. A fact also has ``base_value`` in ``base_unit`` where
     a fixed factor gives it, ``per``, ``symbol`` ("f'c"), and ``together`` for a range, a tolerance or sides. A sentence that
     nothing ends has ``line_before`` and ``line_after``; an item of a list has ``opened_by``, the line that opens the list.
     A form feed in a text starts a new page. TypeError for what is no text, ValueError for a text that holds nothing."""
@@ -110,7 +110,9 @@ def read_facts(text: str | list[str]) -> dict[str, list[dict[str, Any]]]:
     def put(rows: list[tuple[int, int, str, dict[str, Any]]], around: _Around, where: Any) -> None:
         for start, end, name, fields in rows:
             page, begin = where(start)
-            out[name].append({**fields, "page": page + 1 if numbered else None, "start": begin, "end": begin + end - start, **around.of(start)})
+            last, behind = where(end - 1)
+            out[name].append({**fields, "page": page + 1 if numbered else None, "start": begin, "end": behind + 1,
+                              **({"ends_on_page": last + 1} if last != page else {}), **around.of(start)})
 
     parts = divide(body.text)
     for at, part in enumerate(parts):

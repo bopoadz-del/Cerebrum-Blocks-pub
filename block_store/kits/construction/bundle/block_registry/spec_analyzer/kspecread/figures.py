@@ -64,10 +64,6 @@ def _money(row: Row, coin: str) -> None:
     row["kind"], row["currency"] = "money", re.sub(r"\s+", " ", coin.strip().rstrip("."))
 
 
-def _coin_before(text: str, at: int) -> re.Match[str] | None:
-    return _COIN_BEFORE.search(text[max(0, at - 40):at])
-
-
 def _is_reference(text: str, at: int) -> re.Match[str] | None:
     return _REFERENCE.search(text[max(0, at - 30):at])
 
@@ -96,6 +92,15 @@ class _Sentence:
         row["at"] = (row["at"][0], end)
         self.held.take(*row["at"])
 
+    def coin_before(self, at: int) -> re.Match[str] | None:
+        """The currency in front of a figure, where it is not the one of the figure before it: "5,000 SAR 6,000 SAR"."""
+        coin = _COIN_BEFORE.search(self.text[max(0, at - 40):at])
+        return coin if coin and self.held.free(at - len(coin.group(0)), at) else None
+
+    def coin_after(self, end: int) -> re.Match[str] | None:
+        after = _COIN_AFTER.match(self.text, end)
+        return after if after and self.held.free(end, after.end("c")) else None
+
     # ── one figure ───────────────────────────────────────────────────────────
 
     def figure(self, m: re.Match[str]) -> int:
@@ -104,7 +109,7 @@ class _Sentence:
         start, end = m.span()
         written, before = m.group(0), text[start - 1:start]
         last = self.figures[-1]["at"][1] if self.figures else -1
-        coin, sign, pm = _coin_before(text, start), False, False
+        coin, sign, pm = self.coin_before(start), False, False
         if coin and coin.group("per") and before.isalpha():
             coin = None  # the 3 of "USD per m3"
         # "USD 45-90M": the currency of the one end is the other's too
@@ -123,7 +128,7 @@ class _Sentence:
             elif before in "-\u2212+":
                 sign = before != "+"
                 start -= 1
-                coin = _coin_before(text, start)
+                coin = self.coin_before(start)
         elif before == "\u00b1":
             pm = True
         if re.fullmatch(r"0\d+", written):
@@ -139,14 +144,14 @@ class _Sentence:
             place = self.rows.pop()["at"][0]  # "1 1/2 inch"
             self.figures.pop()
         gap = _GAPPED.match(text, end) if re.fullmatch(r"[1-9]\d{0,2}", written) else None
-        if gap:
+        if gap and self.held.free(end, gap.end()):
             end, why = gap.end(), "a gap in the figure: it can be one figure or more"
             may = [Decimal((written + gap.group(0)).replace(" ", "").replace(",", "."))]
 
         spelled, begin, end = self.said_twice(start, end)
         if begin < start:
             place = min(place, begin)
-            front = None if coin else _coin_before(text, place)
+            front = None if coin else self.coin_before(place)
             if front:
                 coin, place = front, place - len(front.group(0))
 
@@ -156,7 +161,7 @@ class _Sentence:
             row = self.add(place, end, why="the number is written in several parts, one after the other", _factor=1)
             if together is not None:
                 row["may_be"] = [number(together)]
-            after = None if coin else _COIN_AFTER.match(text, end)
+            after = None if coin else self.coin_after(end)
             after = after if after and not after.group("next") else None
             if after:
                 self.reach(row, after.end("c"))
@@ -166,12 +171,12 @@ class _Sentence:
             return row["at"][1]
 
         factor, end = times_behind(text, end)
-        doubt = ""
+        doubt, near = "", None
         if factor == 1:
             short = short_times(text, end)
             if short:
                 letters, glued = short.group("l"), not short.group("gap")
-                known = _COIN_AFTER.match(text, short.end())
+                known = self.coin_after(short.end())
                 priced, kind = bool(coin) or shared or bool(known and not known.group("next")), letters.lower()
                 if kind in ("bn", "mio", "mln", "mrd") or (priced and (kind in ("k", "mn", "tn", "cr") or (glued and letters in ("M", "m", "MM", "B", "b")))):
                     factor, end = SHORT_TIMES[kind], short.end()
@@ -179,12 +184,13 @@ class _Sentence:
                     doubt, end = letters, short.end()
 
         value, reason, ways = (None, why, may) if why else amount(whole, self.hand, bool(coin) or shared, factor > 1)
-        after = None if coin else _COIN_AFTER.match(text, end)
+        after = None if coin else self.coin_after(end)
         if after and after.group("next"):
-            # "5,000 SAR 6,000": the currency is this one's only when the next figure has one behind it too
+            # "5,000 SAR 6,000": the currency is this one's only when the next figure has one behind it too, or a unit
             following = _FIGURE.search(text, after.end() - 1)
             other = _COIN_AFTER.match(text, following.end()) if following else None
-            after = after if other and not other.group("next") else None
+            measured = _UNIT_AFTER.match(text, following.end()) if following else None
+            near, after = after, after if (other and not other.group("next")) or (measured and len(measured.group("unit")) > 1) else None
         if value is not None and spelled is not None and spelled not in (value, value * factor):
             value, reason = None, "the words and the figure beside them do not say the same number"
         if value is not None and doubt:
@@ -207,6 +213,8 @@ class _Sentence:
         if pm:
             row["plus_or_minus"] = True
         self.priced(row, coin, after)
+        if near and not after:
+            row["currency_in_doubt"] = near.group("c")
         if not doubt:
             self.unit_behind(row)
         elif row["currency"]:
@@ -227,7 +235,7 @@ class _Sentence:
         opened = re.search(r"\s*\(\s*$", text[max(0, start - 6):start])
         closed = re.match(r"\s*\)", text[end:end + 6])
         n = self.word_ends.get(start - len(opened.group(0))) if opened and closed else None
-        if n is not None and self.words[n][2] is not None:
+        if n is not None and self.words[n][2] is not None and self.held.free(self.words[n][0], start):
             self.repeated.add(n)
             return self.words[n][2], self.words[n][0], end + len(closed.group(0))
         opened = re.match(r"\s*\(\s*", text[end:end + 6])
@@ -254,7 +262,7 @@ class _Sentence:
         text = self.text
         start, end = row["at"]
         m = (_SIDE_UNIT.match(text, end) or _UNIT_AFTER.match(text, end)) if row["currency"] is None else None
-        unit = unit_of(m.group("unit")) if m else None
+        unit = unit_of(m.group("unit")) if m and self.held.free(end, m.end()) else None
         if m and unit:
             written, tie, value = m.group("unit"), m.group("tie"), row["value"]
             broken = any(c in "\r\n\f" for c in tie)
@@ -267,6 +275,9 @@ class _Sentence:
                     return
             if broken and written[0].isupper() and written.isalpha() and len(written) > 3:
                 return  # "in Section 5" / "Minutes of the meeting"
+            if written == "T" and self.small:  # "T16@150 T&B"
+                row["unit_in_doubt"] = written
+                return
             why = ""
             if len(written) == 1 and (written.isupper() or value is None or value == value.to_integral_value()) and _is_reference(text, start):
                 why = "it can be the number of a part of a document, with its letter"
@@ -280,13 +291,15 @@ class _Sentence:
         elif row["currency"] is None and text[end:end + 1] and text[end] in "'\"\u2032\u2033":
             row["unit_in_doubt"] = text[end]
             self.reach(row, end + 1)
+        elif row["currency"] is None and re.match(r"\s{0,2}min\b", text[end:end + 6]):
+            row["unit_in_doubt"] = "min"  # minutes, or a minimum
         if row["currency"] or row["unit"]:
             self.per_behind(row)
 
     def per_behind(self, row: Row) -> None:
         end = row["at"][1]
         per = _PER.match(self.text, end) if "per" not in row else None
-        if per:
+        if per and self.held.free(end, per.end()):
             known, sign = unit_of(per.group("u")), self.text[end:per.end()].strip().lower()
             if sign.startswith(("/", "per")) or (known and known[0] in ("time", "working time", "calendar period")):
                 row["per"] = known[1] if known else per.group("u")
@@ -298,6 +311,7 @@ class _Sentence:
         text = self.text
         place, end = row["at"]
         tail = _TAIL.match(text, end)
+        tail = tail if tail and text[end - 1] != ")" and self.held.free(end, tail.end()) else None
         if tail or (text[end:end + 1] == "-" and (text[end + 1:end + 2].isupper() or text[end + 1:end + 2] == "_")):
             said = tail.group(0) if tail else ""
             if re.match(r"[xX]\d", said):
@@ -331,7 +345,7 @@ class _Sentence:
                 row["why"] = "the figure is written in words that are no whole number"
                 joined = re.match(r"\s+(?:of\s+)?an?(?=\s)", text[end:end + 8], _FLAGS)
                 row["at"] = (start, end + len(joined.group(0))) if joined else row["at"]
-            coin, after = _coin_before(text, start), _COIN_AFTER.match(text, end)
+            coin, after = self.coin_before(start), self.coin_after(end)
             after = after if after and not after.group("next") else None
             if coin:
                 row["at"] = (start - len(coin.group(0)), row["at"][1])
@@ -428,7 +442,7 @@ def _join(text: str, figures: list[Row]) -> None:
         if tolerance:
             b["plus_or_minus"] = True
             a["together"] = b["together"] = {"as": "size and tolerance", "raw": raw}
-        elif downwards:
+        elif downwards or (sign in "-\u2013\u2014" and a["kind"] in ("figure", "reference") and a["kind"] == b["kind"]):
             a["together"] = b["together"] = {"as": "joined by a hyphen", "raw": raw}
         else:
             a["together"] = b["together"] = {"as": "range", "raw": raw, "from": _end(a), "to": _end(b)}
