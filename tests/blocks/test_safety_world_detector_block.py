@@ -17,7 +17,7 @@ from app.blocks.safety_world_detector import (
 
 
 def _run(block, **data):
-    return asyncio.run(block.process(dict(data), params={}))
+    return asyncio.run(block.process({}, params=dict(data)))  # the program names its own file
 
 
 def test_no_weights_env_refuses_honestly(monkeypatch, tmp_path):

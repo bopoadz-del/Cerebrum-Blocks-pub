@@ -19,16 +19,15 @@ from app.vendor.cerebrum_slm.posture_model import (
 
 
 def _lookup(payload: Any, params: Optional[Dict[str, Any]], key: str) -> Tuple[bool, Any]:
-    """Return (present, value) from the input payload, then from params."""
-    if isinstance(payload, dict) and key in payload:
-        return True, payload[key]
-    if isinstance(params, dict) and key in params:
-        return True, params[key]
+    """Return (present, value) from what the product says beside the input, then from the input. Null says nothing."""
+    for place in (params, payload):
+        if isinstance(place, dict) and place.get(key) is not None:
+            return True, place[key]
     return False, None
 
 
 def _user_text(input_data: Any, params: Optional[Dict[str, Any]]) -> Optional[str]:
-    if isinstance(input_data, str):
+    if isinstance(input_data, str) and input_data.strip():
         return input_data
     present, value = _lookup(input_data, params, "user_text")
     if present:
@@ -88,6 +87,13 @@ class PostureModelBlock(UniversalBlock):
                 "error": "fork_context is not attached",
             }
 
+        ours = params.get("user_text")
+        if isinstance(input_data, str) and input_data.strip() and ours is not None and ours != input_data:
+            return {
+                "status": "refused",
+                "answer": None,
+                "error": "user_text is said beside the input and the input is another text; the question is not the request's to change",
+            }
         user_text = _user_text(input_data, params)
         _, allowed_formula_ids = _lookup(input_data, params, "allowed_formula_ids")
         try:

@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Fail-closed connector taxonomy ported from <private-repo>-v2 connectors/base.py + event_bus.py: six enterprise systems (opera, micros, grms, gaming_cms, loyalty_lms, maximo) in mock_unavailable level \u2014 fetch fails closed with a structured refusal and NEVER fabricates operational data; events normalise onto a canonical CRM taxonomy and publish per system topic, kept in a file under DATA_DIR. It calls no subscriber: a reader asks for the events.",
+  "description": "Fail-closed connector taxonomy ported from <private-repo>-v2 connectors/base.py + event_bus.py: six enterprise systems (opera, micros, grms, gaming_cms, loyalty_lms, maximo) in mock_unavailable level \u2014 fetch fails closed with a structured refusal and NEVER fabricates operational data; events publish per system topic, as they came, kept in a file under DATA_DIR. It calls no subscriber: a reader asks for the events. normalise puts the system's name beside an event and changes nothing in it: no shape is common to two systems.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "541fa3025ca71ca52b7b6ed80064c72c9e36e0c922de07bc54cbfaf3c80bb144",

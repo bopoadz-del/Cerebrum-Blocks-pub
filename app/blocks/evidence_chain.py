@@ -97,11 +97,13 @@ class EvidenceChainBlock(UniversalBlock):
     # -- internals ---------------------------------------------------------
 
     def _record(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        tenant_id = str(payload.get("tenant_id", ""))
-        action_type = str(payload.get("action_type", ""))
-        principal_id = str(payload.get("principal_id", ""))
-        if not (tenant_id and action_type and principal_id):
+        named = {name: payload.get(name) for name in ("tenant_id", "action_type", "principal_id")}
+        if any(value is None or (isinstance(value, str) and not value.strip()) for value in named.values()):
             return _envelope("error", error="tenant_id, action_type and principal_id are required")
+        wrong = [name for name, value in named.items() if isinstance(value, bool) or not isinstance(value, (str, int))]
+        if wrong:
+            return _envelope("error", error=f"{wrong[0]} must be a text or a whole number; nothing was recorded")
+        tenant_id, action_type, principal_id = (str(value) for value in named.values())
         payload_blob = payload.get("payload", {})
         result_blob = payload.get("result", {})
         created_at_iso = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
