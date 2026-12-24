@@ -8,7 +8,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "orchestration",
-  "description": "Chain blocks into pipelines with variable interpolation and scheduling",
+  "description": "Chain blocks into pipelines with variable interpolation. Pipelines, schedules and the last 100 runs are kept in one file under DATA_DIR. A schedule runs by itself only while the program that made it stays alive; elsewhere the product calls run_due on its own timer.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "98b0bd48a839e76810d48e230a977b8f856e0e177e5d4e949765f7b136dcd754",
@@ -33,27 +33,10 @@
       "type": "array"
     },
     {
-      "description": "Pipeline Id",
-      "name": "pipeline_id",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "description": "Trigger",
-      "name": "trigger",
-      "required": false,
-      "type": "json"
-    },
-    {
-      "description": "Timeout",
-      "name": "timeout",
-      "required": false,
-      "type": "number"
-    },
-    {
       "default": "run",
-      "description": "What the block does; one of: run, schedule, unschedule, list, get, history, status, health; take no input payload: list, history, status, health",
+      "description": "What the block does; one of: run, schedule, run_due, unschedule, list, get, history, status, health; take no input payload: run_due, list, history, status, health",
       "input_free": [
+        "run_due",
         "list",
         "history",
         "status",
@@ -63,6 +46,7 @@
       "options": [
         "run",
         "schedule",
+        "run_due",
         "unschedule",
         "list",
         "get",
@@ -77,6 +61,24 @@
       "default": 60,
       "description": "Per-call override of the block setting 'default_timeout'",
       "name": "default_timeout",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "description": "Pipeline Id",
+      "name": "pipeline_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Trigger",
+      "name": "trigger",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Timeout",
+      "name": "timeout",
       "required": false,
       "type": "number"
     }
@@ -150,11 +152,35 @@
       "name": "steps",
       "required": false,
       "type": "json"
+    },
+    {
+      "description": "Due",
+      "name": "due",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Next Run At",
+      "name": "next_run_at",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Total",
+      "name": "total",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Left Out",
+      "name": "left_out",
+      "required": false,
+      "type": "json"
     }
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },
@@ -195,26 +221,12 @@
       "widget": "json"
     },
     {
-      "label": "Pipeline Id",
-      "name": "pipeline_id",
-      "widget": "text"
-    },
-    {
-      "label": "Trigger",
-      "name": "trigger",
-      "widget": "json"
-    },
-    {
-      "label": "Timeout",
-      "name": "timeout",
-      "widget": "number"
-    },
-    {
       "label": "Action",
       "name": "action",
       "options": [
         "run",
         "schedule",
+        "run_due",
         "unschedule",
         "list",
         "get",
@@ -227,6 +239,21 @@
     {
       "label": "Default Timeout",
       "name": "default_timeout",
+      "widget": "number"
+    },
+    {
+      "label": "Pipeline Id",
+      "name": "pipeline_id",
+      "widget": "text"
+    },
+    {
+      "label": "Trigger",
+      "name": "trigger",
+      "widget": "json"
+    },
+    {
+      "label": "Timeout",
+      "name": "timeout",
       "widget": "number"
     }
   ],

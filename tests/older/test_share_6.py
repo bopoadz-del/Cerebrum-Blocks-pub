@@ -492,3 +492,157 @@ def test_a_request_does_not_change_its_own_limit():
     refused("rate_limiter", "reset_limit", input={"action": "reset_limit", "key": "u1"})
     refused("rate_limiter", "cost", input={"key": "u2", "cost": -5}, action="check_limit")
     refused("rate_limiter", "default_limit", input={"key": "u2", "default_limit": 10**9}, action="check_limit")
+
+
+# -- workflow ------------------------------------------------------------------
+
+STEP = {"id": "s", "block": "domain_kit_compiler", "input": {"action": "slug", "value": "A B"}}
+
+
+def test_a_schedule_is_known_later_and_runs_when_what_is_due_is_asked_for():
+    said = run("workflow", input={"pipeline_id": "p", "steps": [STEP], "trigger": {"interval_seconds": 3600}}, action="schedule")
+    assert said["status"] == "scheduled" and "run_due" in said["note"]
+    before = run("workflow", action="history")["total"]
+    out = in_another_program("workflow", action="run_due")
+    total = run("workflow", action="history")["total"]
+    assert before + out["due"] == total == 1, "once, by whichever program was first"
+    assert run("workflow", action="run_due")["due"] == 0, "not again before the hour is over"
+    assert run("workflow", action="list")["pipelines"] == [{"pipeline_id": "p", "step_count": 1, "scheduled": True}]
+    run("workflow", action="unschedule", pipeline_id="p")
+    assert run("workflow", action="status")["scheduled"] == []
+
+
+def test_a_request_does_not_change_what_a_schedule_runs_and_the_history_is_counted():
+    run("workflow", input={"pipeline_id": "p", "steps": [STEP], "trigger": {"interval_seconds": 0.001}}, action="schedule")
+    other = {"id": "other", "block": "domain_kit_compiler", "input": {"action": "slug", "value": "x"}}
+    for _ in range(25):
+        run("workflow", input={"pipeline_id": "p", "steps": [other]}, action="run")
+    run("workflow", action="run_due")
+    told = run("workflow", action="history")
+    assert told["runs"][-1]["step_results"][0]["step_id"] == "s" and len(told["runs"]) == 20 and told["left_out"] == told["total"] - 20 > 0
+    refused("workflow", "action", input={"action": "unschedule", "pipeline_id": "p"}, action="status")
+
+
+def test_in_a_program_that_stays_alive_a_schedule_runs_by_itself():
+    import asyncio
+
+    from app.blocks.workflow import WorkflowBlock
+
+    async def alive():
+        block = WorkflowBlock()
+        await block.execute({"pipeline_id": "p", "steps": [STEP], "trigger": {"interval_seconds": 0.2}}, {"action": "schedule"})
+        await asyncio.sleep(1.2)
+        await block.execute({"pipeline_id": "p"}, {"action": "unschedule"})
+        return (await block.execute({}, {"action": "history"}))["result"]["total"]
+
+    assert asyncio.run(alive()) >= 2
+    assert run("workflow", action="history")["total"] >= 2
+
+
+# -- validation ----------------------------------------------------------------
+
+SOURCE = '''"""A block."""
+
+
+class GreetBlock(UniversalBlock):
+    """Says hello."""
+
+    name = "greet"
+    version = "1.0.0"
+
+    async def process(self, input_data, params=None):
+        return {"status": "success", "text": "hello"}
+'''
+
+
+def test_a_validation_is_known_at_the_next_call_and_only_a_clean_source_is_certified():
+    assert run("validation", action="validate_block", block_id="greet", code=SOURCE)["certified"] is True
+    assert run("validation", action="get_validation", block_id="greet")["certified"] is True
+    unsafe = run("validation", input={"code": SOURCE + "\n\nx = eval('1')\n"}, action="validate_block", block_id="greet")
+    assert unsafe["certified"] is False and unsafe["checks"]["security"] is False
+    refused("validation", "did not pass", input={"auto": True}, action="certify", block_id="greet")
+    refused("validation", "auto_certify_threshold", input={"auto_certify_threshold": 0}, action="validate_block", block_id="greet", code=SOURCE)
+
+
+def test_nothing_is_said_to_be_measured_that_was_not():
+    refused("validation", "nothing was measured", action="performance_test", block_id="greet")
+    refused("validation", "no test was run", action="run_tests", block_id="greet", test_code="assert True")
+    said = run("validation", action="validate_dependencies", block_id="x", dependencies=["translate", "no_such_block"])
+    assert said["valid"] is False and said["missing"] == ["no_such_block"]
+    item = run("validation", input={"item": {"id": "a", "type": "t", "cost": 90, "currency": "AED"}}, action="validate_pipeline", context={"budget": 100, "currency": "USD"})
+    assert "not compared" in item["stages"][-1]["issues"][0] and item["not_checked"] == ["empirical"]
+    assert "GreetBlock" in run("validation", action="generate_test_template", block_name="greet")["unit_test"]
+
+
+# -- skills --------------------------------------------------------------------
+
+def test_every_rule_of_a_section_is_given(tmp_path, monkeypatch):
+    from app.blocks.skills import SkillsBlock
+
+    (tmp_path / "S.md").write_text("# S\n\n## 4 Sheets\n" + "\n".join(f"- rule {n}" for n in range(24)) + "\n\n## 5 Next\n- other\n", encoding="utf8")
+    monkeypatch.setitem(SkillsBlock.default_config, "skill_file", str(tmp_path / "S.md"))
+    assert run("skills", input="xlsx", action="hints")["key_rules"] == [f"rule {n}" for n in range(24)]
+    monkeypatch.setitem(SkillsBlock.default_config, "skill_file", str(tmp_path / "gone.md"))
+    refused("skills", "gone.md", input={"deliverable": "xlsx"}, action="validation")
+    refused("skills", "deliverable", input="xlsx", action="hints", deliverable="pdf")
+
+
+# -- subprocess_env_guard ------------------------------------------------------
+
+def test_a_password_does_not_pass_the_guard_under_another_name(monkeypatch):
+    refused("subprocess_env_guard", "action", input={"action": "classify", "name": "PATH"}, action="scrub")
+    said = run("subprocess_env_guard", action="audit", names=["DB_PASS", "CONNECTION_STRING", "STRIPE_KEY", "MYSQL_PWD", "PATH", "PWD", "KEYBOARD_LAYOUT", "TESSDATA_PREFIX"])["result"]
+    assert said["secret"] == ["DB_PASS", "CONNECTION_STRING", "STRIPE_KEY", "MYSQL_PWD"]
+    monkeypatch.setenv("QUEUE_ADDRESS", "amqp://me:hunter22@host/x")
+    env = run("subprocess_env_guard", action="scrub")["result"]["env"]
+    assert "QUEUE_ADDRESS" not in env and any(name.upper() == "PATH" for name in env)
+    refused("subprocess_env_guard", "secret-bearing", action="scrub", extra={"HOME_PAGE": "https://u:p@host"})
+
+
+# -- domain_kit_compiler -------------------------------------------------------
+
+def test_the_product_s_action_is_done_and_no_table_is_left_out():
+    grades = {"name": "grades", "columns": [{"name": "grade"}], "rows": []}
+    assert run("domain_kit_compiler", input={"value": "A b"}, action="slug") == {"slug": "a_b"}
+    refused("domain_kit_compiler", "action", input={"action": "compile", "sheet": {"domain": "hr", "tables": [grades]}}, action="slug")
+    refused("domain_kit_compiler", "table 2", sheet={"domain": "hr", "tables": [grades, {"columns": [{"name": "x"}]}]})
+    refused("domain_kit_compiler", "no tables", sheet={"domain": "hr"})
+    refused("domain_kit_compiler", "columns", sheet={"domain": "hr", "tables": [{"name": "empty"}]})
+    assert run("domain_kit_compiler", sheet={"domain": "hr", "tables": [grades]})["blocks"][0]["lookup_key"] == "grade"
+
+
+# -- version_diff --------------------------------------------------------------
+
+def test_two_runs_are_compared_from_records():
+    clash, clear = {"element_a": "A", "element_b": "B", "kind": "clash"}, {"element_a": "B", "element_b": "A", "kind": "clear"}
+    said = run("version_diff", input={"findings_v1": [clear], "findings_v2": [clash]}, action="diff")
+    assert said["regressed"][0]["clash_id"] == "A::B" and said["regressed"][0]["v2"] == clash
+    refused("version_diff", "action", input={"action": "diff", "findings_v1": [], "findings_v2": []}, action="score")
+    done = run("version_diff", input={"proposals": [{"clash_id": "A::B"}], "diff": {"resolved": [{"clash_id": "A::B"}]}}, action="score")
+    assert done["rate"] == 1.0
+    refused("version_diff", "finding 1", findings_v1=[{"element_a": "A", "element_b": "B", "kind": "colision"}], findings_v2=[])
+
+
+# -- geometry_engine -----------------------------------------------------------
+
+def solid(low, high):
+    """A box as a request sends it."""
+    (x, y, z), (X, Y, Z) = low, high
+    return {"vertices": [[x, y, z], [X, y, z], [X, Y, z], [x, Y, z], [x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z]],
+            "faces": [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]]}
+
+
+def test_the_distance_is_from_face_to_face_and_from_edge_to_edge():
+    slab, post = solid((0, 0, 0), (10, 10, 0.2)), solid((3, 3, 0.25), (3.2, 3.2, 3))
+    said = run("geometry_engine", input={"mesh_a": slab, "mesh_b": post, "element_a": "slab", "element_b": "post"}, action="judge", required_clearance_m=0.1, rule_id="R1")
+    assert said["kind"] == "clearance" and said["distance_m"] == pytest.approx(0.05) and said["rule_id"] == "R1"
+    beam, across = solid((-5, -0.1, 0), (5, 0.1, 0.2)), solid((-0.1, -5, 0.5), (0.1, 5, 0.7))
+    said = run("geometry_engine", mesh_a=beam, mesh_b=across, element_a="x", element_b="y", required_clearance_m=0.2)
+    assert said["kind"] == "clear" and said["distance_m"] == pytest.approx(0.3)
+    refused("geometry_engine", "required_clearance_m", mesh_a=beam, mesh_b=across, element_a="x", element_b="y", required_clearance_m=float("nan"))
+
+
+def test_crossing_and_swallowed_elements_are_a_clash():
+    beam, across = solid((-5, -0.1, 0), (5, 0.1, 0.2)), solid((-0.1, -5, 0.1), (0.1, 5, 0.3))
+    assert run("geometry_engine", mesh_a=beam, mesh_b=across, element_a="x", element_b="y")["kind"] == "clash"
+    assert run("geometry_engine", mesh_a=solid((0, 0, 0), (9, 9, 9)), mesh_b=solid((4, 4, 4), (5, 5, 5)), element_a="x", element_b="y")["kind"] == "clash"

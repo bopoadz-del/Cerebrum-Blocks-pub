@@ -22,7 +22,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "real (clone of The_Fork app/core/subprocess_env.py): the denylist that scrubs SECRET_KEY / DATABASE_URL / *_API_KEY / *_TOKEN / *_PASSWORD / *_DSN / *_KEY family names (case-insensitive) from the environment handed to subprocesses, keeping functional system env (PATH, HOME, LANG, LC_*, TMPDIR, TESSDATA_PREFIX, PYTHON*, NODE_*). Fail-closed hardening: an extra that re-injects a secret-bearing name is refused rather than applied.",
+  "description": "real (clone of The_Fork app/core/subprocess_env.py): the denylist that scrubs SECRET_KEY / DATABASE_URL / *_API_KEY / *_TOKEN / *_PASSWORD / *_DSN / *_KEY family names (case-insensitive) from the environment handed to subprocesses, keeping functional system env (PATH, HOME, LANG, LC_*, TMPDIR, TESSDATA_PREFIX, PYTHON*, NODE_*). Fail-closed hardening: an extra that re-injects a secret-bearing name is refused rather than applied, and a value that is an address with a password in it is removed whatever its name. It is a list of what is left out: a secret under a name that says nothing passes, and classify and audit see names only.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "3e4faa66f1ec57c034339cadc88e6952d2adf8baeb2cde68738fff62ea24c979",
@@ -40,6 +40,24 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "scrub: variables to add, {name: value}",
+      "name": "extra",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "classify: the name of one variable",
+      "name": "name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "audit: a list of names",
+      "name": "names",
+      "required": false,
+      "type": "json"
     }
   ],
   "layer": 3,
