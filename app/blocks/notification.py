@@ -8,7 +8,9 @@ Delivery channels with a real outbound path and a delivery record:
              THOSE bytes, and THOSE bytes are what is sent -- a receiver can
              verify ``X-Cerebrum-Signature`` by recomputing over the body it
              received. ``X-Cerebrum-Timestamp`` is wall-clock UTC seconds.
-             Two retries on 5xx / transport errors, none on 4xx.
+             Delivered is a 2xx answer and nothing else: a redirect is not
+             followed, so nobody took the message and it says so.
+             Two retries on 5xx / transport errors, none on 3xx or 4xx.
 ``smtp``     stdlib ``smtplib`` behind ``SMTP_URL``
              (``smtp://[user:pass@]host[:port]``, ``smtps://`` for implicit
              TLS, ``smtp+starttls://`` to require STARTTLS). Same envelope
@@ -634,7 +636,7 @@ class NotificationBlock(TypedBlock):
                 else:
                     http_status = resp.status_code
                     preview = resp.text[:500]
-                    if resp.status_code < 400:
+                    if 200 <= resp.status_code < 300:
                         record = {
                             "id": envelope["id"], "channel": "webhook", "mode": "live",
                             "delivered": True, "attempts": attempts, "target": target,
@@ -648,8 +650,10 @@ class NotificationBlock(TypedBlock):
                             "response_preview": preview, "delivery": record,
                         }
                     last_error = f"HTTP {resp.status_code}"
+                    if 300 <= resp.status_code < 400:  # not followed, so nobody took the message
+                        last_error += ": the address sends its callers elsewhere, which is not followed; give the address where it is now"
                     if resp.status_code < 500:
-                        break  # a client error will not change on retry
+                        break  # a redirect or a client error will not change on retry
                 if attempt <= self.WEBHOOK_RETRIES and backoff > 0:
                     await asyncio.sleep(backoff * attempt)
 

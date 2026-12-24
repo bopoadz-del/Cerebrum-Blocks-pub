@@ -1,0 +1,346 @@
+{
+  "acceptance": [
+    {
+      "check": "a figure that is missing, stale, in another unit or no number never counts as reached and is named",
+      "id": "stale_is_not_reached",
+      "status": "success"
+    },
+    {
+      "check": "a limit whose message was sent, or may have been, is not sent again by a later check",
+      "id": "told_once",
+      "status": "partial"
+    },
+    {
+      "check": "readings that only the input says are refused",
+      "id": "figures_are_the_programs",
+      "status": "error"
+    }
+  ],
+  "author": "Cerebrum Team",
+  "description": "A person saves a limit on a figure (subject, above or below, figure with unit, how old a figure may be) and is told once, through the notification block, when the figure is at it or past it. The program supplies the figures with every check and starts the checks; the block fetches nothing and has no clock of its own. A figure that is missing, stale, in another unit or no number never counts as reached and is named. A limit is closed only when the message was really sent; if the program stops in between it is not sent twice but shown as unsure. Kept in a file under DATA_DIR (in memory only without one).",
+  "execution": {
+    "entrypoint": "block.py",
+    "image": "ghcr.io/cerebrum-blocks/limit_watch:latest",
+    "type": "python"
+  },
+  "id": "limit_watch",
+  "inputs": [
+    {
+      "description": "The request payload; its fields may also be passed individually",
+      "name": "input",
+      "required": false,
+      "type": "json"
+    },
+    {
+      "description": "Whose limit it is; the program says it from its sign-in",
+      "name": "person_id",
+      "required": false,
+      "required_for": [
+        "add",
+        "list",
+        "cancel"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The customer; limits and figures of one never meet those of another",
+      "name": "tenant_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "What the figure is of, written exactly as the readings name it",
+      "name": "subject",
+      "required": false,
+      "required_for": [
+        "add"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "above: told at the limit or above it; below: at it or below it",
+      "name": "when",
+      "options": [
+        "above",
+        "below"
+      ],
+      "required": false,
+      "required_for": [
+        "add"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The figure",
+      "name": "limit",
+      "required": false,
+      "required_for": [
+        "add"
+      ],
+      "type": "number"
+    },
+    {
+      "description": "Its unit, written exactly as in the readings; nothing is converted",
+      "name": "unit",
+      "required": false,
+      "required_for": [
+        "add"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "How old a figure may be to count; the person's or the product's to say, there is no default",
+      "name": "max_age_seconds",
+      "required": false,
+      "required_for": [
+        "add"
+      ],
+      "type": "number"
+    },
+    {
+      "description": "How the person is told",
+      "name": "channel",
+      "options": [
+        "email",
+        "smtp",
+        "webhook",
+        "slack"
+      ],
+      "required": false,
+      "required_for": [
+        "add"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "add"
+      ],
+      "description": "One address: needed for email and smtp; for webhook a URL, else the product's own; not for slack",
+      "name": "to",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "add"
+      ],
+      "description": "Words of the person's own, put before the line with the figures",
+      "name": "message",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Which limit",
+      "name": "limit_id",
+      "required": false,
+      "required_for": [
+        "cancel",
+        "settle"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "list"
+      ],
+      "description": "Only limits in this state",
+      "name": "state",
+      "options": [
+        "waiting",
+        "sending",
+        "told",
+        "cancelled"
+      ],
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Only beside the input: rows of subject, value, unit, at (a time with its zone) and source",
+      "name": "readings",
+      "required": false,
+      "required_for": [
+        "check"
+      ],
+      "type": "array"
+    },
+    {
+      "description": "Of a limit that is unsure: true closes it, false lets it wait again",
+      "name": "was_sent",
+      "required": false,
+      "required_for": [
+        "settle"
+      ],
+      "type": "boolean"
+    },
+    {
+      "description": "What the block does; one of: add, list, cancel, check, settle",
+      "name": "action",
+      "options": [
+        "add",
+        "list",
+        "cancel",
+        "check",
+        "settle"
+      ],
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "layer": 3,
+  "name": "Limit Watch",
+  "never": [],
+  "outputs": [
+    {
+      "description": "The limit, the list, or of a check: told, not_reached, not_compared, not_sent and unsure, each limit under one of them with the reason",
+      "name": "result",
+      "required": true,
+      "type": "json"
+    }
+  ],
+  "permissions": {
+    "blocks": [
+      "notification"
+    ],
+    "filesystem": true,
+    "imports": [],
+    "network": false
+  },
+  "publisher_id": "cerebrum_platform",
+  "reads": [
+    {
+      "kind": "caller",
+      "scope": "input"
+    },
+    {
+      "kind": "file",
+      "scope": "local.read"
+    }
+  ],
+  "requires": [
+    "notification"
+  ],
+  "tags": [
+    "monitoring",
+    "alert",
+    "threshold",
+    "notification"
+  ],
+  "trust_tier": "platform",
+  "ui_schema": [
+    {
+      "label": "Input",
+      "name": "input",
+      "widget": "json"
+    },
+    {
+      "label": "Person Id",
+      "name": "person_id",
+      "widget": "text"
+    },
+    {
+      "label": "Tenant Id",
+      "name": "tenant_id",
+      "widget": "text"
+    },
+    {
+      "label": "Subject",
+      "name": "subject",
+      "widget": "text"
+    },
+    {
+      "label": "When",
+      "name": "when",
+      "options": [
+        "above",
+        "below"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Limit",
+      "name": "limit",
+      "widget": "number"
+    },
+    {
+      "label": "Unit",
+      "name": "unit",
+      "widget": "text"
+    },
+    {
+      "label": "Max Age Seconds",
+      "name": "max_age_seconds",
+      "widget": "number"
+    },
+    {
+      "label": "Channel",
+      "name": "channel",
+      "options": [
+        "email",
+        "smtp",
+        "webhook",
+        "slack"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "To",
+      "name": "to",
+      "widget": "text"
+    },
+    {
+      "label": "Message",
+      "name": "message",
+      "widget": "text"
+    },
+    {
+      "label": "Limit Id",
+      "name": "limit_id",
+      "widget": "text"
+    },
+    {
+      "label": "State",
+      "name": "state",
+      "options": [
+        "waiting",
+        "sending",
+        "told",
+        "cancelled"
+      ],
+      "widget": "select"
+    },
+    {
+      "label": "Readings",
+      "name": "readings",
+      "widget": "json"
+    },
+    {
+      "label": "Was Sent",
+      "name": "was_sent",
+      "widget": "toggle"
+    },
+    {
+      "label": "Action",
+      "name": "action",
+      "options": [
+        "add",
+        "list",
+        "cancel",
+        "check",
+        "settle"
+      ],
+      "widget": "select"
+    }
+  ],
+  "version": "1.0.0",
+  "writes": [
+    {
+      "kind": "caller",
+      "scope": "output"
+    },
+    {
+      "kind": "file",
+      "scope": "local.write"
+    }
+  ]
+}

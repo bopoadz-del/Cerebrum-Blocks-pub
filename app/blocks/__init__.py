@@ -175,6 +175,8 @@ _EXTENDED_BLOCK_DEFS: Dict[str, Tuple[str, str]] = {
     "connector_sheet_write": ("app.blocks.connector_sheet_write", "ConnectorSheetWriteBlock"),
     "workflow_scheduler": ("app.blocks.workflow_scheduler", "WorkflowSchedulerBlock"),
     "memory_thread": ("app.blocks.memory_thread", "MemoryThreadBlock"),
+    "limit_watch": ("app.blocks.limit_watch", "LimitWatchBlock"),
+    "stock_position": ("app.blocks.stock_position", "StockPositionBlock"),
     "dispatch_matching": ("app.blocks.dispatch_matching", "DispatchMatchingBlock"),
     "geolocation_tracking": ("app.blocks.geolocation_tracking", "GeolocationTrackingBlock"),
     "pricing_surge": ("app.blocks.pricing_surge", "PricingSurgeBlock"),

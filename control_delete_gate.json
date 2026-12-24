@@ -1045,6 +1045,30 @@
       "fixture": "in-test certificates through the adapter, kept in a real file; assertions are on what stands on a day, sums and currencies, renewals, withdrawals and incidents.",
       "certified": true,
       "include_in_ci": true
+    },
+    {
+      "block": "limit_watch",
+      "module": "app.blocks.limit_watch",
+      "class": "LimitWatchBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_limit_watch.py"
+      ],
+      "fixture": "limits and readings made in-test and a web server in the test that receives the message; assertions are on what came over the wire and on the state kept in the file.",
+      "certified": true,
+      "include_in_ci": false
+    },
+    {
+      "block": "stock_position",
+      "module": "app.blocks.stock_position",
+      "class": "StockPositionBlock",
+      "method": "process",
+      "tests": [
+        "tests/blocks/test_stock_position.py"
+      ],
+      "fixture": "a stock list made in-test; assertions are on figures worked out by hand from it.",
+      "certified": true,
+      "include_in_ci": false
     }
   ]
 }
