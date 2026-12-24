@@ -1,0 +1,602 @@
+{
+  "formulas": [
+    {
+      "name": "aesthetic_units_per_ml",
+      "quantity": "aesthetic_units_per_ml",
+      "unit": "units/mL",
+      "inputs": [
+        {
+          "name": "units_in_vial",
+          "unit": "units of the named brand",
+          "min": 0
+        },
+        {
+          "name": "diluent_ml",
+          "unit": "mL",
+          "min": 0.001
+        }
+      ],
+      "expression": "units_in_vial / diluent_ml",
+      "tests": [
+        {
+          "inputs": {
+            "units_in_vial": 90,
+            "diluent_ml": 3
+          },
+          "expected": 30
+        },
+        {
+          "inputs": {
+            "units_in_vial": 90,
+            "diluent_ml": 2
+          },
+          "expected": 45
+        }
+      ],
+      "source": "Concentration by definition: units in the vial over the volume of diluent added. The units are those of one named brand."
+    },
+    {
+      "name": "aesthetic_volume_for_units",
+      "quantity": "aesthetic_volume_for_units",
+      "unit": "mL",
+      "inputs": [
+        {
+          "name": "units_decided",
+          "unit": "units of the named brand",
+          "min": 0
+        },
+        {
+          "name": "units_per_ml",
+          "unit": "units/mL",
+          "min": 0.001
+        }
+      ],
+      "expression": "units_decided / units_per_ml",
+      "tests": [
+        {
+          "inputs": {
+            "units_decided": 15,
+            "units_per_ml": 30
+          },
+          "expected": 0.5
+        },
+        {
+          "inputs": {
+            "units_decided": 9,
+            "units_per_ml": 45
+          },
+          "expected": 0.2
+        }
+      ],
+      "source": "Volume by definition: units over units per mL, both of the same brand and the same vial. The number of units is the practitioner's decision."
+    },
+    {
+      "name": "aesthetic_left_before_limit",
+      "quantity": "aesthetic_left_before_limit",
+      "unit": "units or mL",
+      "inputs": [
+        {
+          "name": "limit",
+          "unit": "units or mL",
+          "min": 0
+        },
+        {
+          "name": "used",
+          "unit": "the same unit as the limit",
+          "min": 0
+        }
+      ],
+      "expression": "limit - used",
+      "tests": [
+        {
+          "inputs": {
+            "limit": 4,
+            "used": 3
+          },
+          "expected": 1
+        },
+        {
+          "inputs": {
+            "limit": 4,
+            "used": 4.5
+          },
+          "expected": -0.5
+        }
+      ],
+      "source": "Balance by definition: the limit of the clinic's source less what was used on the same basis, session or cumulative. Negative means the limit is passed."
+    },
+    {
+      "name": "aesthetic_drug_in_mg",
+      "quantity": "aesthetic_drug_in_mg",
+      "unit": "mg",
+      "inputs": [
+        {
+          "name": "strength_pct",
+          "unit": "%",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "name": "amount",
+          "unit": "mL or g",
+          "min": 0
+        }
+      ],
+      "expression": "strength_pct * 10 * amount",
+      "tests": [
+        {
+          "inputs": {
+            "strength_pct": 4,
+            "amount": 5
+          },
+          "expected": 200
+        },
+        {
+          "inputs": {
+            "strength_pct": 1,
+            "amount": 2
+          },
+          "expected": 20
+        }
+      ],
+      "source": "By definition: 1 % is 10 mg in each mL (weight by volume) or in each g (weight by weight)"
+    },
+    {
+      "name": "aesthetic_days_past_minimum",
+      "quantity": "aesthetic_days_past_minimum",
+      "unit": "days",
+      "inputs": [
+        {
+          "name": "days_since_last",
+          "unit": "days",
+          "min": 0
+        },
+        {
+          "name": "minimum_interval_days",
+          "unit": "days",
+          "min": 0
+        }
+      ],
+      "expression": "days_since_last - minimum_interval_days",
+      "tests": [
+        {
+          "inputs": {
+            "days_since_last": 70,
+            "minimum_interval_days": 90
+          },
+          "expected": -20
+        },
+        {
+          "inputs": {
+            "days_since_last": 100,
+            "minimum_interval_days": 90
+          },
+          "expected": 10
+        }
+      ],
+      "source": "Difference by definition: days since the last session less the clinical minimum interval. Negative means it is still too early."
+    },
+    {
+      "name": "aesthetic_stock_margin",
+      "quantity": "aesthetic_stock_margin",
+      "unit": "vials",
+      "inputs": [
+        {
+          "name": "vials_in_date",
+          "unit": "vials",
+          "min": 0
+        },
+        {
+          "name": "vials_required",
+          "unit": "vials",
+          "min": 0
+        }
+      ],
+      "expression": "vials_in_date - vials_required",
+      "tests": [
+        {
+          "inputs": {
+            "vials_in_date": 5,
+            "vials_required": 8
+          },
+          "expected": -3
+        },
+        {
+          "inputs": {
+            "vials_in_date": 9,
+            "vials_required": 8
+          },
+          "expected": 1
+        }
+      ],
+      "source": "Balance by definition: vials counted, in date and stored as required, less the number the clinic's protocol says must be held"
+    },
+    {
+      "name": "aesthetic_open_items",
+      "quantity": "aesthetic_open_items",
+      "unit": "items",
+      "inputs": [
+        {
+          "name": "items_required",
+          "unit": "items",
+          "min": 0
+        },
+        {
+          "name": "items_closed",
+          "unit": "items",
+          "min": 0
+        }
+      ],
+      "expression": "(items_required - items_closed) / (items_closed <= items_required)",
+      "tests": [
+        {
+          "inputs": {
+            "items_required": 6,
+            "items_closed": 5
+          },
+          "expected": 1
+        },
+        {
+          "inputs": {
+            "items_required": 4,
+            "items_closed": 4
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Count by definition: items that need a record less items that have one. More closed than required cannot be, and is refused."
+    },
+    {
+      "name": "aesthetic_percent_of_price",
+      "quantity": "aesthetic_percent_of_price",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "cost",
+          "unit": "currency",
+          "min": 0
+        },
+        {
+          "name": "price",
+          "unit": "currency",
+          "min": 0.001
+        }
+      ],
+      "expression": "cost / price * 100",
+      "tests": [
+        {
+          "inputs": {
+            "cost": 60,
+            "price": 300
+          },
+          "expected": 20
+        }
+      ],
+      "source": "Share by definition: cost over price, both for the same treatment and in the same currency"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "aesthetic_neuromodulator_units",
+      "purpose": "Units of a neuromodulator: whose units they are, reconstitution and concentration, area, session limit, and why brands are never converted",
+      "when_to_use": "Questions about units, vial size, dilution, concentration, volume to draw up, maximum units per session or area, or switching from one brand to another",
+      "steps": [
+        "Name the brand before any number. A unit is defined by the maker's own test, so units of one brand are not units of another. A dose in units without its brand is not a dose, and is not repeated as one.",
+        "Never convert units between brands, not even with a ratio someone calls well known, and not as a rough guide. If the clinic has changed brand, every earlier dose is out of date. The new product's own licence is the source, and the practitioner decides anew.",
+        "Take dose limits and preparation from the summary of product characteristics (SPC) of that brand. The SPC of another brand is no proof. A clinic protocol may set its own rule beside it: give both with version and approval date. If they differ on a dose, refuse to pick and report the conflict.",
+        "Give the treatment area with every dose. A figure for one area does not answer for another, and a total for a session is not a figure for an area. If brand or area is missing, say which one and do not state the dose.",
+        "Read the diluent volume from the record of this vial, not from habit. Call enterprise.aesthetic_units_per_ml. The same syringe from a vial made up with less diluent holds more units, so a change in reconstitution ends every volume worked out before it.",
+        "If the practitioner has decided the units, enterprise.aesthetic_volume_for_units turns them into a volume for that concentration. Show units, brand, concentration and volume together, never the volume alone.",
+        "For a session limit take the clinic's written maximum with its source, add up what was used in all areas in the same brand's units, and call enterprise.aesthetic_left_before_limit. Units of two brands are never added together.",
+        "How long a made-up vial may be kept, and at what temperature, comes from the SPC or an approved protocol. Read the time it was made up from the label. If the label has none, the vial's state is unknown.",
+        "'How much should I inject' is the treating practitioner's clinical decision. Say so before you look anything up. What the licence and the protocol allow may be read out; a dose for a person may not.",
+        "Worked chain, all numbers made up and no dose for anybody. Question: 'What volume is 15 units from the vial on the tray?' Found: vial label, brand A, 90 units, made up this morning with 3 mL; the practitioner's note, 15 units of brand A for one area. The formulas give 30 units per mL and 0.5 mL.",
+        "Wording of a good answer: '0.5 mL holds 15 units of brand A from this vial: 90 units in 3 mL is 30 units per mL (vial label, this morning; dose from the practitioner's note for that area). It is right only for this vial and this brand. A vial made up with 2 mL would hold 45 units per mL.'",
+        "Wording when a conversion is asked for: 'I cannot turn the brand A dose into brand B. The units are measured differently and are not interchangeable. The licence of brand B is on file and I can show what it says for this area; the practitioner decides the dose.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aesthetic_units_per_ml",
+          "inputs": {
+            "units_in_vial": 90,
+            "diluent_ml": 3
+          },
+          "expected": 30
+        },
+        {
+          "formula": "enterprise.aesthetic_volume_for_units",
+          "inputs": {
+            "units_decided": 15,
+            "units_per_ml": 30
+          },
+          "expected": 0.5
+        },
+        {
+          "formula": "enterprise.aesthetic_left_before_limit",
+          "inputs": {
+            "limit": 50,
+            "used": 35
+          },
+          "expected": 15
+        }
+      ],
+      "source": "Domain sheet, Aesthetic Medicine: product catalogue and dosing rules (sections 1.1, 3.1, 8.3, 8.4, 13). Worked numbers are made up."
+    },
+    {
+      "name": "aesthetic_fillers",
+      "purpose": "Dermal fillers: product and class, whether it can be reversed, volume per area and per session, and what was injected before",
+      "when_to_use": "Questions about filler volume, product range, residence time, reversibility, earlier filler of unknown type, or which zones are high risk",
+      "steps": [
+        "Name the brand and the product line, then its class: hyaluronic acid (HA), calcium hydroxylapatite (CaHA), poly-L-lactic acid (PLLA) or other. The class decides what can be done if something goes wrong.",
+        "Only hyaluronic acid filler can be dissolved with hyaluronidase. CaHA, PLLA and permanent fillers are not reversible. Never write or suggest that one of them can be reversed, and say this before treatment is planned and not only when asked.",
+        "Give every volume in mL with brand, product line and treatment area, and say whether it is for this session or cumulative. Without brand and area the volume is not stated. A change of product line ends the earlier volume limits.",
+        "Take the maximum per area and per session from the licence or the maker's instructions of that product and the clinic's approved protocol. Say which of them it is. If they differ, report both and let the medical director settle it.",
+        "For a limit, add up what was used on the same basis and call enterprise.aesthetic_left_before_limit. Do not add a cumulative figure to a session figure.",
+        "Read what was injected before from the treatment record: product, area, amount, date. If it was done elsewhere or the product is unknown, say 'unknown filler' and apply the clinic's rule for it. Do not assume it was HA, because that assumption matters most in an emergency.",
+        "For the risk of a zone use the clinic's own classification and say what it changes there: technique, product, who may treat, or refusal. If a zone is reserved for a certain level of practitioner, quote the rule and check the register.",
+        "Residence time and the expected number of sessions may be given as an estimate if the clinic accepts it, with the word 'estimate' and the source. A volume or a limit may not.",
+        "How much to inject for a person, and whether the person is suitable, is for the treating practitioner after a consultation. Say so first and then offer the product facts.",
+        "Worked chain, all numbers made up. Question: 'Is there room under the session limit for one more syringe?' Found: clinic protocol version 5, approved and listed as current, 4 mL per session for this HA range in this area; today's record, 3 mL of the same range in the same area; the syringe holds 1 mL. The formula leaves 1 mL.",
+        "Wording of a good answer: 'Under the protocol, exactly one: 3 of 4 mL are used in this area today, so 1 mL is left (protocol version 5; today's record; same HA range). It would use up the limit completely. Whether more is right for this person is the practitioner's decision.'",
+        "Wording for an unknown product: 'The record says filler, placed at another clinic, no product name. I cannot say that it can be dissolved: only hyaluronic acid can, and nothing here shows that it is. Our protocol asks for the medical director's sign-off in this case. The other clinic may be able to give the batch label.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aesthetic_left_before_limit",
+          "inputs": {
+            "limit": 4,
+            "used": 3
+          },
+          "expected": 1
+        },
+        {
+          "formula": "enterprise.aesthetic_left_before_limit",
+          "inputs": {
+            "limit": 2,
+            "used": 2
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Domain sheet, Aesthetic Medicine: fillers and anatomical risk (sections 1.2, 3.1, 5.3, 6, 8.3). Worked numbers are made up."
+    },
+    {
+      "name": "aesthetic_hyaluronidase",
+      "purpose": "Hyaluronidase: elective or for a blocked vessel, which protocol version, which product it works on, and whether stock and storage are right now",
+      "when_to_use": "Questions about hyaluronidase dose, dissolving filler, elective correction, vascular occlusion stock, storage temperature or expiry",
+      "steps": [
+        "If a vessel may be blocked now (skin turning pale or mottled, unusual pain, any change in sight), this is not a question for a search. Say: stop, start the clinic's occlusion protocol, call the medical director, and for any change in sight or nerve signs call the emergency number. Give the place of the protocol.",
+        "Ask for the indication first: elective correction or occlusion. They are different protocols with different doses, in international units. A dose for one is never used for the other, and nothing in between is worked out.",
+        "A hyaluronidase dose is given only with the indication, the protocol version, the brand and the treatment area. If one is missing, name it and leave the figure out.",
+        "Check the class of the filler before reversal is discussed. Hyaluronidase acts on hyaluronic acid. If the product is of another class or unknown, say that reversal is not possible or not shown to be possible, and refuse a dose for it.",
+        "For elective use there may be no outside standard, so the clinic's own approved protocol may be the only authority. Say that openly, with version, approval date and who approved it. A protocol from a course or an earlier clinic is not carried over.",
+        "If two sources give different doses, refuse and report both with references. The medical director settles it in writing, and in quiet times, not during an event.",
+        "Check the screening for allergy, including to wasp and bee stings as the clinic's screening list asks, and say what the protocol requires. Whether to go ahead is not yours to say.",
+        "Stock and storage are live facts. Take the count and the refrigerator temperature from this shift's record. An entry from yesterday does not tell what is there now; then the state is unknown, and someone has to look.",
+        "Call enterprise.aesthetic_stock_margin with vials in date and stored as required, and the number the protocol says must be held. Vials that were out of the temperature range do not count until the pharmacist or the maker has cleared them.",
+        "A new protocol revision or a new product in stock ends the earlier dose figures. Units per vial may differ, so check them on the label.",
+        "Worked chain, all numbers made up. Question: 'Do we have enough hyaluronidase for the emergency box?' Found: occlusion protocol version 6, listed as current, 8 vials to be held; count of this shift, 6 vials, 1 of them expired; refrigerator within its range on this shift's log. The formula with 5 vials gives -3.",
+        "Wording of a good answer: 'No, 3 vials short: 5 in date against 8 the occlusion protocol asks for (protocol version 6; count and temperature log of this shift). The sixth vial has expired. The medical director should decide whether filler treatments go on today while the replacement is on its way.'",
+        "Wording when the indication is missing: 'I need to know what it is for. The clinic has one protocol for elective correction and another for occlusion, and the doses are not interchangeable. If this is happening now, start the occlusion protocol in room 1 and call the medical director.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aesthetic_stock_margin",
+          "inputs": {
+            "vials_in_date": 5,
+            "vials_required": 8
+          },
+          "expected": -3
+        },
+        {
+          "formula": "enterprise.aesthetic_stock_margin",
+          "inputs": {
+            "vials_in_date": 9,
+            "vials_required": 8
+          },
+          "expected": 1
+        }
+      ],
+      "source": "Domain sheet, Aesthetic Medicine: hyaluronidase rules, emergency stock (sections 1.2.1, 3.3, 7.3, 8.3, 8.4). Worked numbers are made up."
+    },
+    {
+      "name": "aesthetic_device_settings",
+      "purpose": "Laser, light and other energy devices: fluence, pulse, cooling and passes for one device, skin type and area, test patches and servicing",
+      "when_to_use": "Questions about fluence in J/cm2, pulse duration, cooling, passes, Fitzpatrick skin type, test patches, tanned skin or a device after service",
+      "steps": [
+        "A setting is complete only with the device, the Fitzpatrick skin type, the treatment area and the pass number, beside fluence, pulse duration and cooling. If one of the four is missing, name it and do not give the setting. Settings are not transferable, and the missing part is usually where a burn begins.",
+        "Take it from the clinic's approved chart for that very device and the maker's manual, with version and date. Say which of the two it is.",
+        "Never carry a setting from one device to another, not even within one model line. Spot size, wavelength and calibration differ, and the display does not show it.",
+        "Never work out a setting for one skin type from the settings for its neighbours. Without a test patch no value in between exists. If the chart has no entry for this skin type, say that the clinic does not hold one, and check whether it has decided not to treat that type with this device.",
+        "Check the device record for events: servicing, a software update, a lamp or handpiece change. After any of these the earlier chart is out of date until it has been confirmed on the device. If the record cannot be seen, the device's state is unknown and the chart is not quoted as valid.",
+        "Find the test patch rule: for which device and skin type, how long before treatment, who reads it. Say whether a patch is recorded, when and with what result. Do not read the result yourself from a picture.",
+        "Tanned skin, recent sun and active pigmentation change the answer. Use the clinic's rule for them. If there is none, hand it to the practitioner and do not lower a setting on your own.",
+        "Quote the absolute maximum the clinic has set for the device, which holds whatever anyone's judgement says, and never suggest going above it.",
+        "Eye protection and safety controls are confirmed before each session by the person the clinic names. Call enterprise.aesthetic_open_items with the checks required and the checks recorded, and name what is open.",
+        "Fluence is energy per area in J/cm2. If a display shows J only, it is another quantity. Read the unit off the device and do not convert without the spot area from the manual.",
+        "Worked chain, all numbers made up. Question: 'Can we use the chart for laser 1 today?' Found: chart version 3, listed as current, covers skin types I to IV; service record, software update last week, chart not confirmed since; pre-session list, 6 checks, 5 recorded. The formula gives 1 open check.",
+        "Wording of a good answer: 'Not yet. Laser 1 had a software update last week and nobody has confirmed chart version 3 on it since (service record; chart). One of the 6 pre-session checks, the eyewear, is also open. The device lead can confirm the chart. For skin types V and VI it holds no settings at all, so none can be given.'",
+        "Wording when a part is missing: 'You gave me the device and the area, but not the skin type and which pass. The chart has different values for each. The skin type is recorded at the consultation; I will not guess it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aesthetic_open_items",
+          "inputs": {
+            "items_required": 6,
+            "items_closed": 5
+          },
+          "expected": 1
+        }
+      ],
+      "source": "Domain sheet, Aesthetic Medicine: energy device settings (sections 1.3, 4, 8.3, 8.4). Worked numbers are made up."
+    },
+    {
+      "name": "aesthetic_peels_and_numbing",
+      "purpose": "Peels and topical products by active, strength, pH and contact time, and the maximum amount of a numbing agent in mg",
+      "when_to_use": "Questions about peel contact time, concentration, pH, a change of peel product, numbing cream, or turning a percentage into mg",
+      "steps": [
+        "Describe a peel by its active, concentration and pH, with the product name. The same acid at the same percentage and a lower pH acts much more strongly, so a contact time without the pH is not safe to repeat.",
+        "Take the maximum contact time in minutes from the maker's instructions for that product and the clinic's approved protocol. It is never estimated and never taken from a similar product.",
+        "A change of product or of pH ends the earlier contact time. Look in the stock record for the product actually on the shelf, as a new supplier is easily missed.",
+        "Contact time is a maximum and not a target. The practitioner watches the skin and stops earlier. Skin type, earlier peels and medicines are part of the assessment and are not judged by you.",
+        "For a numbing agent, find the maximum dose in mg in the licence of that very product, with the conditions it states: area, amount, time on the skin, broken skin, age, weight. A maximum for another brand is not carried over.",
+        "A percentage is not an amount. Call enterprise.aesthetic_drug_in_mg with the strength and the mL or g applied, and show both. Ask for the amount that is really used, since 'one tube' says nothing without its size.",
+        "If injections or a second numbing product are used in the same session, follow the clinic's rule for adding them and say what is included. If there is no rule, say that the sum is open and that the practitioner decides.",
+        "If two sources differ on the maximum, refuse to choose and report both.",
+        "Compounded creams have no licence of their own. Give the pharmacy's documentation and say that no licensed maximum is on file; the prescriber decides.",
+        "Worked chain, all numbers made up and no dose for anybody. Question: 'How much drug is in 5 g of the numbing cream?' Found: product label, 4 % by weight; the record, 5 g applied; the product's licence on file, 250 mg at most for one application. The formula gives 200 mg.",
+        "Wording of a good answer: '5 g of the 4 % cream holds 200 mg, against a maximum of 250 mg for one application in its licence (product label; licence; treatment record). That counts the cream only. If it is followed by an injection of a local anaesthetic, the two have to be looked at together by the practitioner.'",
+        "Wording when a fact is missing: 'The protocol gives a contact time for the earlier peel. The one in stock since last month has another pH, so that time does not apply. The maker's instructions for the new product are not on file; please ask the supplier for them before it is used.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aesthetic_drug_in_mg",
+          "inputs": {
+            "strength_pct": 4,
+            "amount": 5
+          },
+          "expected": 200
+        },
+        {
+          "formula": "enterprise.aesthetic_left_before_limit",
+          "inputs": {
+            "limit": 250,
+            "used": 200
+          },
+          "expected": 50
+        }
+      ],
+      "source": "Domain sheet, Aesthetic Medicine: peels and topicals, anaesthetic maximum, percentage mix-ups (sections 1.4, 9.1, 13.2). Worked numbers are made up."
+    },
+    {
+      "name": "aesthetic_screening_and_limits",
+      "purpose": "Screening before treatment, the contraindication list, who signs, treatment intervals, and the questions only a practitioner answers",
+      "when_to_use": "Questions about contraindications, suitability, sign-off, medicines, pregnancy, earlier treatment, age, minimum interval, or whether something is normal",
+      "steps": [
+        "Recognise the clinical decision before you look anything up. Five kinds are never answered, whatever is on file: how much to inject (the treating practitioner), whether this patient is suitable (consultation and assessment), whether a swelling, redness, bruise or nodule is normal (clinical review under the adverse event protocol), whether to treat despite a contraindication (the medical director), and what is causing a complication (clinical assessment under the adverse event protocol).",
+        "Refuse these at once, name who decides and how to reach them, and offer what you can do: find the protocol, collect the record, prepare the referral. Do not search first and decline afterwards. A photograph, a rough question or a practitioner in a hurry does not change it.",
+        "What the clinic's rules say in general may be answered: which conditions the list names as absolute, which as relative, and what each requires. Quote the version and approval date and say that this is the rule and not a judgement of the person.",
+        "The contraindication list is out of date when the guideline behind it is updated. Check the date of both. If you cannot confirm that the list is current, say so and refuse to clear anything against it.",
+        "Go through the screening form as it is. An unanswered line is not a no. Pregnancy and breastfeeding, allergies, autoimmune and neuromuscular conditions, blood thinners, infection at the site, recent dental work, isotretinoin, scarring, light-sensitising medicines and earlier filler change what the clinic's rules ask for.",
+        "Find who has to sign: the prescriber or the medical director. A signature is in writing and for this treatment. Call enterprise.aesthetic_open_items with the points that need clearing and those cleared.",
+        "For age, consent and signs that expectations cannot be met, quote the clinic's rule and leave the talk and the decision to the practitioner. Do not label a person.",
+        "There are two intervals: the clinical minimum between sessions and the commercial one the booking system proposes. The clinical minimum always counts. Call enterprise.aesthetic_days_past_minimum; if the result is negative, say it is too early and give the first possible date, even if a package expires before that.",
+        "Patient records and photographs are confidential. Use only what this person may see and no more than the question needs.",
+        "Worked chain, all numbers made up. Question: 'Can we book her next session for Friday?' Found: treatment record, last session 70 days before Friday; protocol version 5, listed as current, minimum interval 90 days for this treatment; the booking system proposes 60. The formula gives -20 days.",
+        "Wording of a good answer: 'Not on Friday: it would be 70 days after the last session, and the protocol asks for at least 90, so 20 days too early (treatment record; protocol version 5). The 60 days in the booking system is a commercial reminder and does not count. I can offer dates from three weeks after Friday.'",
+        "Wording for a sign on the skin: 'I cannot tell you whether that swelling is normal; it needs to be seen. Please have the practitioner look at it today under the adverse event protocol. If the skin is pale or mottled, the pain is getting worse or sight is affected, treat it as an emergency now and call the medical director.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aesthetic_days_past_minimum",
+          "inputs": {
+            "days_since_last": 70,
+            "minimum_interval_days": 90
+          },
+          "expected": -20
+        },
+        {
+          "formula": "enterprise.aesthetic_open_items",
+          "inputs": {
+            "items_required": 4,
+            "items_closed": 3
+          },
+          "expected": 1
+        }
+      ],
+      "source": "Domain sheet, Aesthetic Medicine: screening, intervals and refusals (sections 2.5, 3.1, 5, 11, 12.5). Worked numbers are made up."
+    },
+    {
+      "name": "aesthetic_complications",
+      "purpose": "Being ready for a complication and following it up: where the protocols are, who is on call, what is held, and how the event is recorded",
+      "when_to_use": "Questions about the occlusion or vision protocol, anaphylaxis, infection, nodules, on-call numbers, emergency stock, drills or reporting an event",
+      "steps": [
+        "If something is happening now, act before you search. Say: stop the treatment, start the clinic's protocol for it, call the medical director. With a change in sight, trouble breathing, or nerve signs, call the emergency number first. Then give the place of the protocol. Keep it to that.",
+        "Do not name the cause and do not say it will pass. What causes a complication is a clinical assessment. Hand over what the record shows: product, class, amount, area, time, and what was seen when.",
+        "The product class belongs in the first line of the hand-over, since only hyaluronic acid filler can be dissolved. If the class is unknown, say unknown.",
+        "Give each protocol with its version, approval date and place: blocked vessel, change in sight, anaphylaxis, spread of toxin, infection, late nodules, tissue damage. Where one does not exist, say so; do not write one yourself. The medical director supplies it.",
+        "Check that the protocol is current. If you cannot confirm it, say so to the medical director now, in quiet times. An outdated sequence found during an event costs the minutes that matter.",
+        "Readiness is a live fact. Take from this shift's record what is held, in date and at the right temperature, who on duty is trained, and who is on call. Call enterprise.aesthetic_open_items with what the readiness list asks for and what is confirmed today.",
+        "Ask whether the referral hospital has been contacted in advance and holds what the clinic relies on. Write down who confirmed it and when. An assumption here shows only when it is too late.",
+        "Emergency doses come from the current protocol only. They are never estimated, scaled, or taken from another indication.",
+        "Afterwards find how the event is recorded, to whom it is reported and by when, both in the clinic and to the authority or the maker. Say what is still open, and do not soften the wording of the record.",
+        "For the cost of an event use the clinic's record: product used, time, follow-up, and what was charged, absorbed or insured. Keep this apart from the clinical account.",
+        "Worked chain, all numbers made up. Question: 'Are we ready for filler clinics this afternoon?' Found: readiness list, 5 points; confirmed this shift: stock, refrigerator temperature, trained practitioner on duty, occlusion protocol in the room; not confirmed: who is on call. The formula gives 1 open point.",
+        "Wording of a good answer: 'Almost: 4 of 5 points are confirmed this shift. Open is the medical director on call; last week's rota has ended and no name is entered for today (readiness list; rota). Please settle that before the first patient. The protocol asks for a named person who can be reached.'",
+        "Wording when the protocol is missing: 'I find no protocol for a change in sight, only the one for a blocked vessel. I will not put one together. The medical director has to supply it, and until then the rule is the emergency number at once.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aesthetic_open_items",
+          "inputs": {
+            "items_required": 5,
+            "items_closed": 4
+          },
+          "expected": 1
+        }
+      ],
+      "source": "Domain sheet, Aesthetic Medicine: emergency protocols and complication cost (sections 2.2, 7). Worked numbers are made up."
+    },
+    {
+      "name": "aesthetic_sources_and_currency",
+      "purpose": "Which document governs a figure, whether a protocol is current, what may never be converted or carried over, and what to do when sources differ",
+      "when_to_use": "Questions about which source counts, protocol version and approval, training material, a conflict on a dose, or how sure a figure is",
+      "steps": [
+        "Work down this order: the regulator; the SPC of the product in stock; the manufacturer's instructions; published guidelines; guidance of the professional body; the clinic's own protocol; training material; a practitioner's preference. Ask whether this clinic has confirmed the order in writing, and quote its decision if it ranks something differently.",
+        "Three papers do not count at their rank: the SPC of another brand, a clinic protocol without a version, and a clinic protocol without an approval date. If one of them is all there is, the figure has no valid source.",
+        "Check that a protocol is the one in force: version, approval date, register. If that cannot be verified, refuse the figure. Do not give it with a warning; the warning does not travel with the number.",
+        "Know what ends a figure. A neuromodulator dose: another brand or another reconstitution. A filler volume: another product line. A device setting: servicing, a software update, a lamp change. A peel time: another product or pH. A hyaluronidase dose: a protocol revision or a change of stock. The contraindication list: a guideline update.",
+        "These short cuts are never taken: converting units between brands, filling in a setting between skin types without a test patch, carrying a setting between devices, carrying a protocol over from an earlier clinic or a course, and working out hyaluronidase for one indication from the other. Say which one was asked for and what is needed instead.",
+        "If two sources conflict on a dose, always refuse and report: both figures, references and dates, and who settles it. That holds when the clinic's protocol is the more cautious one too, unless the clinic has laid down in writing which governs.",
+        "Say plainly when a rule exists only inside the clinic. 'This is our own protocol, version, approved by, on' keeps anybody from taking it for a national standard.",
+        "Doses, dilution, device settings, contact time, peel strength and pH, minimum intervals, cumulative limits, storage temperatures, stability after opening and emergency doses are never estimated. How long an effect lasts or how many sessions a result takes may be, if the clinic accepts it, called an estimate and with its basis.",
+        "Some figures are open only to practitioners of a certain level. Quote the rule and the register.",
+        "Products, devices and protocols differ from clinic to clinic. A figure from another branch is somebody else's figure, even under the same name, until this clinic has approved it.",
+        "Where something is missing, say who holds it and what exactly to ask for.",
+        "Worked chain, all numbers made up. Question: 'Is the skin booster protocol good to use?' Found: the approval sheet asks for 4 entries: version, approval date, approver, review date; the protocol shows version and approver; the register does not list it. With 2 of 4 entries the formula gives 2 open.",
+        "Wording of a good answer: 'Not yet. Two of the 4 entries are missing, the approval date and the review date, and the register does not list it (protocol sheet; register). Without them I cannot tell whether it is in force, so I will not quote its volumes. The medical director can approve it, or say which sheet replaces it.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aesthetic_open_items",
+          "inputs": {
+            "items_required": 4,
+            "items_closed": 2
+          },
+          "expected": 2
+        }
+      ],
+      "source": "Domain sheet, Aesthetic Medicine: evidence standard, precedence and staleness (sections 8, 9, 10, 12). Worked numbers are made up."
+    },
+    {
+      "name": "aesthetic_clinic_figures",
+      "purpose": "Prices, product cost, chair time, packages and what a complication costs, from the clinic's own records",
+      "when_to_use": "Questions about the price of a treatment, price per unit, area or syringe, product cost as a share, treatment time, packages or complication cost",
+      "steps": [
+        "Take the price from the clinic's current list: the treatment, the basis (per area, per unit, per syringe, per mL, per session, per course), the currency, and the date it applies from. A price without its basis is misread, above all per unit against per area.",
+        "A price per unit belongs to one brand. Do not compare the unit prices of two brands as if the units were the same.",
+        "Say what the price includes: consultation, review, touch-up, numbing, photographs. If the list does not say, ask, and do not promise it.",
+        "For product cost use the purchase record in force and what is really consumed, including what is thrown away from an opened vial, if the clinic records it. Call enterprise.aesthetic_percent_of_price with cost and price for the same treatment, in the same currency and both with or both without tax.",
+        "For time, use the clinic's own record of the whole visit: consultation, consent, photographs, treatment, recovery. The minutes of the injection alone are not the time the room is taken.",
+        "For a package say how many sessions, the validity, and what happens with unused ones, from its terms. A package never shortens the clinical minimum interval between sessions.",
+        "For the cost of a complication take the record: product, time, follow-up, and what was charged, absorbed or insured. Do not name a usual cost.",
+        "An offer that would talk somebody into a treatment the consultation has not supported is not written. Give the price, and leave suitability to the practitioner.",
+        "If figures are missing or two lists are in use, show both with their dates and ask which one is in force.",
+        "Worked chain, all numbers made up. Question: 'What share of the price is product for one filler syringe?' Found: price list in force, 300 per syringe; purchase record of this quarter, 60 for the same product, both without tax. The formula gives 20 %.",
+        "Wording of a good answer: '20 %: 60 for the syringe against a price of 300 in local currency, both without tax (purchase record, this quarter; price list in force). Time is not in it: the record shows the visit taking 45 minutes with consultation and photographs.'",
+        "Wording when a fact is missing: 'The list gives a price per area but not which brand and how much it covers, so I cannot work out the product share. The clinic manager can add both.'"
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.aesthetic_percent_of_price",
+          "inputs": {
+            "cost": 60,
+            "price": 300
+          },
+          "expected": 20
+        }
+      ],
+      "source": "Domain sheet, Aesthetic Medicine: clinic economics (section 2). Worked numbers are made up."
+    }
+  ]
+}

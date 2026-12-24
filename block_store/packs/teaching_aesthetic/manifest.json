@@ -1,0 +1,18 @@
+{
+  "schema": "store_pack.v1",
+  "id": "teaching_aesthetic",
+  "type": "pack",
+  "name": "Teaching: cosmetic and aesthetic clinics",
+  "version": "1.0.0",
+  "description": "What an AI assistant for cosmetic and aesthetic clinics has to know, as teaching: neuromodulator units, fillers, hyaluronidase, device settings, peels and numbing, screening, complications, sources, clinic figures. 9 methods in plain steps and 8 formulas, each with worked examples that code runs again. It is loaded into the kernel_harness block and does nothing without it. It holds no site's figures: each one is read from the customer's own files, or asked for.",
+  "author": "Cerebrum Team",
+  "tags": [
+    "teaching",
+    "assistant",
+    "knowledge",
+    "aesthetic"
+  ],
+  "teaching": "teaching.json",
+  "for_block": "kernel_harness",
+  "publisher_id": "cerebrum_platform"
+}
