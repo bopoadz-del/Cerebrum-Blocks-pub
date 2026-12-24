@@ -246,6 +246,9 @@ class ZoneResolverBlock(UniversalBlock):
                 "A proposal is verified when all monitors pass, and any other "
                 "combination is not a verified proposal."
             )
+        unclear = [name for name, r in monitors.items() if not isinstance(r, dict) or not isinstance(r.get("passed"), (bool, type(None)))]
+        if unclear:
+            raise _Refusal(f"a monitor says passed true or false; these do not: {unclear}")
         failed = {name: r.get("reason") or "failed" for name, r in monitors.items()
                   if not r.get("passed")}
         unprovable = [name for name, r in monitors.items() if r.get("unprovable")]
@@ -273,9 +276,9 @@ class ZoneResolverBlock(UniversalBlock):
 
         zone_key = str(payload.get("zone_key") or clash.get("zone_key") or "")
         declared = [str(m) for m in (payload.get("monitors") or DEFAULT_MONITORS)]
-        candidates = [
-            c for c in (payload.get("candidates") or []) if isinstance(c, dict)
-        ]
+        candidates = payload.get("candidates") or []
+        if not isinstance(candidates, list) or not all(isinstance(c, dict) for c in candidates):
+            return _envelope("refused", error="candidates must be a list of candidate objects")
         for cand in candidates:
             try:
                 as_vector3(cand.get("vector_mm") or [])
@@ -398,7 +401,15 @@ class ZoneResolverBlock(UniversalBlock):
                     out["handed_to_coordinator"] = True
                     out["alternatives"] = tried
                     return _envelope("ok", out)
-                commit_id = self._commit(movable_gid, vector, clash, zone_key)
+                commit_id = f"{zone_key}:{movable_gid}:{clash.get('clash_key')}"
+                before = next((c for c in self._committed if f"{c['zone_key']}:{c['gid']}:{c['clash_key']}" == commit_id), None)
+                if before and before["vector_mm"] != list(vector):
+                    return _envelope("refused", error=f"{commit_id} is committed already, moved by {before['vector_mm']} mm; one clash is committed once",
+                                     detail={"committed": before})
+                if before:
+                    out["already_committed"] = True  # the same move again: nothing is added
+                else:
+                    self._commit(movable_gid, vector, clash, zone_key)
                 out["committed_as"] = commit_id
                 out["alternatives"] = tried
                 return _envelope("ok", out)
@@ -432,7 +443,7 @@ class ZoneResolverBlock(UniversalBlock):
 
     def _commit(
         self, gid: str, vector: Sequence[float], clash: Dict[str, Any], zone_key: str
-    ) -> str | None:
+    ) -> None:
         """In-process stand-in for the donor's branch commit (store.ensure_branch
         + store.commit on the zone's branch). The store block records the
         proposal; the branch itself is the product's."""
@@ -444,11 +455,12 @@ class ZoneResolverBlock(UniversalBlock):
             "rule_id": clash.get("rule_id"),
         }
         self._committed.append(record)
-        return f"{zone_key}:{gid}:{clash.get('clash_key')}"
 
     # -- entry point ------------------------------------------------------
     def _run(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        clashes = [c for c in (payload.get("clashes") or []) if isinstance(c, dict)]
+        clashes = payload.get("clashes")
+        if not isinstance(clashes, list) or not clashes or not all(isinstance(c, dict) for c in clashes):
+            return _envelope("refused", error="run needs clashes: a list of one or more clash objects")
         order = [str(s) for s in (payload.get("order") or [])]
         zone_key = str(payload.get("zone_key") or "")
 
@@ -466,7 +478,7 @@ class ZoneResolverBlock(UniversalBlock):
         for clash in self._order_clashes(clashes, order):
             outcome_env = self._resolve({"clash": clash, **{
                 k: v for k, v in payload.items() if k not in ("clashes", "order", "action")
-            }})
+            }, **({"candidates": clash["candidates"]} if clash.get("candidates") is not None else {})})
             if outcome_env["status"] != "ok":
                 del self._committed[before:]  # a refused run leaves nothing committed
                 return outcome_env

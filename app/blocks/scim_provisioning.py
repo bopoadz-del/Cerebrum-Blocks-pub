@@ -13,6 +13,7 @@ import time
 from typing import Any, Dict
 
 from app.core.own_envelope import own_envelope
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -31,7 +32,7 @@ class ScimProvisioningBlock(UniversalBlock):
     version = "1.0.0"
     description = (
         "SCIM 2.0 provider registry ported from Cerebrum enterprise/scim.py: "
-        "auth_type bearer/oauth, provider tokens stored as SHA-256 hashes (the "
+        "auth_type bearer_token (oauth is not ported and is refused), provider tokens stored as SHA-256 hashes (the "
         "donor's plaintext column is deliberately not ported), sync status "
         "tracking, user upsert attribute mapping. Providers and users are kept in "
         "a file under DATA_DIR, each customer's (tenant_id) apart. It keeps the "
@@ -55,8 +56,9 @@ class ScimProvisioningBlock(UniversalBlock):
         self._providers: Dict[str, Dict[str, Any]] = {}
         self._users: Dict[str, Dict[str, Any]] = {}
 
+    @only_what_is_said(keep=("attributes",))
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(params or {}), **input_data}
         action = str(payload.get("action", "register")).lower()
         tenant = str(payload.get("tenant_id") or "")
         providers, users = self._providers.get(tenant, {}), self._users.get(tenant, {})
@@ -77,8 +79,8 @@ class ScimProvisioningBlock(UniversalBlock):
                     "last_sync_error": None,
                 }
                 if auth_type == "bearer_token":
-                    token = str(provider.get("bearer_token", ""))
-                    if not token:
+                    token = provider.get("bearer_token")
+                    if not isinstance(token, str) or not token.strip():
                         return _envelope("refused", error="bearer_token is required for bearer_token auth")
                     rec["token_hash"] = _hash_token(token)
                 else:

@@ -140,7 +140,7 @@ class TrafficManagerBlock(UniversalBlock):
             return self._refuse(problem)
         governance: Dict[str, Any] = {}
 
-        # 1. Rate limiting
+        # 1. Rate limiting: check_limit also takes this call's place in the window
         if self.config.get("rate_limit_enabled", True):
             limit = await self._check_limit(f"{source_block}:{target_block}", target_block)
             if limit.get("status") == "error":
@@ -153,12 +153,6 @@ class TrafficManagerBlock(UniversalBlock):
                     retry_after=limit.get("retry_after", 60),
                     source=source_block, target=target_block, error_kind=UNAVAILABLE,
                 )
-            # check_limit only inspects the window; count this call in it.
-            await self._dep("rate_limiter").execute({
-                "action": "record_hit",
-                "key": f"{source_block}:{target_block}",
-                "resource": target_block,
-            })
 
         # 2. Circuit breaker
         if self.config.get("circuit_breaker_enabled", True):

@@ -3,7 +3,8 @@
 The rideshare/delivery pricing core: base fare plus distance/time
 components, a tiered surge multiplier derived from the caller-supplied
 demand/supply ratio, hard caps, and fully decomposed auditable totals.
-Exact Decimal money math (ROUND_HALF_UP), no network, no filesystem.
+Exact Decimal money math, each amount rounded half up to the decimals of
+its currency (KWD 3, SAR 2, JPY 0), no network, no filesystem.
 
 The fares, the surge tiers, the cap and the currency are the product's: said
 beside the input or in the config they are not the request's to change, and
@@ -13,14 +14,13 @@ always be re-derived from its own breakdown.
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.core.money_steps import exact, to_step
 from app.core.product_says import number, terms
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
-
-CENT = Decimal("0.01")
 
 FARES = ("base_fare", "per_km", "per_min", "currency")
 TERMS = (*FARES, "surge_tiers", "max_multiplier")
@@ -150,18 +150,18 @@ class PricingSurgeBlock(UniversalBlock):
             return {"status": "error", "error": "distance/duration/ratio must be >= 0"}
 
         self._ask(data, FARES)
-        base = _not_negative(data["base_fare"], "base_fare").quantize(CENT, rounding=ROUND_HALF_UP)
         per_km, per_min = _not_negative(data["per_km"], "per_km"), _not_negative(data["per_min"], "per_min")
         currency = str(data["currency"]).strip().upper()
         if len(currency) != 3 or not currency.isalpha():
             raise ValueError("currency must be a three-letter code")
-        distance_fee = (per_km * distance_km).quantize(CENT, rounding=ROUND_HALF_UP)
-        time_fee = (per_min * duration_min).quantize(CENT, rounding=ROUND_HALF_UP)
-        subtotal = (base + distance_fee + time_fee).quantize(CENT, rounding=ROUND_HALF_UP)
+        base = exact(_not_negative(data["base_fare"], "base_fare"), currency, "base_fare")
+        distance_fee = to_step(per_km * distance_km, currency)
+        time_fee = to_step(per_min * duration_min, currency)
+        subtotal = base + distance_fee + time_fee
 
         multiplier = Decimal("1.00") if ratio is None else self._tier_for_ratio(ratio, data)
-        surge_amount = (subtotal * (multiplier - Decimal("1.00"))).quantize(CENT, rounding=ROUND_HALF_UP)
-        total = (subtotal + surge_amount).quantize(CENT, rounding=ROUND_HALF_UP)
+        surge_amount = to_step(subtotal * (multiplier - Decimal("1.00")), currency)
+        total = subtotal + surge_amount
 
         return {
             "status": "success",

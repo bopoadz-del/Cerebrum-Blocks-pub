@@ -596,7 +596,13 @@ Answer the question and cite sources.
                 resp = await client.post(cfg["url"], headers=headers, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
-            return {"content": data["choices"][0]["message"]["content"]}
+            choice = data["choices"][0]
+            content = choice["message"]["content"]
+            if choice.get("finish_reason") == "length":
+                return {"status": "error", "error": f"the model's answer was cut at its length limit after {len(content or '')} characters; it is not the whole answer"}
+            if not isinstance(content, str) or not content.strip():
+                return {"status": "error", "error": "the model answered nothing"}
+            return {"content": content}
         except httpx.HTTPStatusError as e:
             return {"status": "error", "error": f"LLM provider answered HTTP {e.response.status_code}"}
         except httpx.HTTPError as e:

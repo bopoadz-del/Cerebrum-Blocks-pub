@@ -1,13 +1,13 @@
 {
   "acceptance": [
     {
-      "check": "missing statement blocks score 0, never a fabricated score",
+      "check": "a missing statement or figure, or one that is no number, is refused by name, never scored as 0",
       "id": "missing_statements",
       "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Multi-factor stock scoring ported from <private-repo> openbox/engine.ts: the 9-point Piotroski F-score with safe division (ROA positive/improving, CFO positive and above net income, leverage falling, current ratio rising, share count not rising, margin and turnover improving). NEVER the backtest. No network \u2014 statement dicts only.",
+  "description": "Multi-factor stock scoring ported from <private-repo> openbox/engine.ts: the 9-point Piotroski F-score with safe division (ROA positive/improving, CFO positive and above net income, leverage falling, current ratio rising, share count not rising, margin and turnover improving). NEVER the backtest. No network \u2014 statement dicts only. A statement or figure that is missing, or no number, is refused by name.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "943e4813fd994d52004cf6f23077567b29b357dba84c92174431c6bfaf6da9a8",
@@ -23,6 +23,36 @@
       ],
       "required": false,
       "type": "string"
+    },
+    {
+      "name": "curr_inc",
+      "type": "json",
+      "description": "This year's income statement: net_income, operating_income, total_revenue",
+      "required": true
+    },
+    {
+      "name": "prev_inc",
+      "type": "json",
+      "description": "Last year's, with the same figures",
+      "required": true
+    },
+    {
+      "name": "curr_bs",
+      "type": "json",
+      "description": "This year's balance sheet: total_assets, total_liabilities, total_current_assets, total_current_liabilities, common_stock_shares_outstanding",
+      "required": true
+    },
+    {
+      "name": "prev_bs",
+      "type": "json",
+      "description": "Last year's, with the same figures",
+      "required": true
+    },
+    {
+      "name": "cashflow",
+      "type": "json",
+      "description": "This year's: total_cash_from_operating_activities, or operating_cashflow",
+      "required": true
     }
   ],
   "layer": 3,

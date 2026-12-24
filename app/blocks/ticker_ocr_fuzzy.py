@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Set
 
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -448,7 +449,7 @@ UNIVERSE_TICKERS: List[str] = [
     "NYT",
     "WBD",
     "PARA",
-    " FOX",
+    "FOX",
     "NWSA",
     "IPG",
     "OMC",
@@ -579,6 +580,8 @@ def fuzzy_match_ticker(candidate: str, valid: Optional[Set[str]] = None) -> Opti
 
 def validate_ticker_with_correction(candidate: str, valid: Optional[Set[str]] = None) -> Optional[str]:
     universe = valid if valid is not None else VALID_TICKERS
+    # with tickers of its own the program gets back only those
+    known = {read: right for read, right in KNOWN_TICKER_CORRECTIONS.items() if valid is None or right in valid}
     normalized = normalize_ticker_candidate(candidate)
     if not normalized or len(normalized) < 1 or len(normalized) > 6:
         return None
@@ -588,8 +591,8 @@ def validate_ticker_with_correction(candidate: str, valid: Optional[Set[str]] = 
         return normalized
 
     # Known correction (e.g. J8 -> PDD)
-    if normalized in KNOWN_TICKER_CORRECTIONS:
-        return KNOWN_TICKER_CORRECTIONS[normalized]
+    if normalized in known:
+        return known[normalized]
 
     # Filter common words / false positives
     if normalized in COMMON_WORDS or normalized in FALSE_POSITIVES:
@@ -604,14 +607,14 @@ def validate_ticker_with_correction(candidate: str, valid: Optional[Set[str]] = 
     for c in candidates:
         if c in universe:
             return c
-        if c in KNOWN_TICKER_CORRECTIONS:
-            return KNOWN_TICKER_CORRECTIONS[c]
+        if c in known:
+            return known[c]
 
     # Strip leading digits and retry
     stripped = re.sub(r"^[0-9]+", "", normalized)
     if stripped and stripped != normalized:
-        if stripped in KNOWN_TICKER_CORRECTIONS:
-            return KNOWN_TICKER_CORRECTIONS[stripped]
+        if stripped in known:
+            return known[stripped]
         if stripped in universe:
             return stripped
 
@@ -662,7 +665,7 @@ def extract_tickers(text: str, valid: Optional[Set[str]] = None) -> Dict[str, An
     def push(t: Optional[str], source: str) -> None:
         if not t:
             return
-        validated = validate_ticker_with_correction(t, universe)
+        validated = validate_ticker_with_correction(t, valid)
         if validated and validated not in seen:
             seen.add(validated)
             tickers.append(validated)
@@ -734,6 +737,7 @@ class TickerOcrFuzzyBlock(UniversalBlock):
     layer = 3
     tags = ["ocr", "vision", "fuzzy", "tickers", "finance", "<private-repo>"]
     requires = []
+    one_call = True
 
     default_config = {}
 
@@ -750,15 +754,18 @@ class TickerOcrFuzzyBlock(UniversalBlock):
             raise ValueError("valid_tickers must be a list of strings")
         return {str(t).upper() for t in raw}
 
+    @only_what_is_said
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(params or {}), **input_data}
         action = str(payload.get("action", "extract")).lower()
         try:
             if action == "extract":
                 text = payload.get("text")
                 if text is None:
                     return _envelope("refused", error="text_required", detail={"action": action})
-                result = extract_tickers(str(text), self._valid_set(payload))
+                if not isinstance(text, str):
+                    return _envelope("refused", error=f"text must be a text, not {type(text).__name__}", detail={"action": action})
+                result = extract_tickers(text, self._valid_set(payload))
                 return _envelope("ok", result)
             if action == "validate":
                 candidate = payload.get("candidate")

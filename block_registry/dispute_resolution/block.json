@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic marketplace dispute lifecycle: party-gated opening and evidence submission by digest, platform-only resolution with recorded reasoning, escalation after a window of steps when the program asks for it (no timer runs), and an auditable history. Kept in a file under DATA_DIR. Who a party or the platform is, the program says beside the input.",
+  "description": "Deterministic marketplace dispute lifecycle: party-gated opening and evidence submission by digest, platform-only resolution with recorded reasoning, escalation after a window of steps (escalate needs the step it is asked at; no timer runs), and an auditable history. Kept in a file under DATA_DIR. Who a party or the platform is, the program says beside the input: resolve needs platform='platform' there.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "7096eb60f3837ccfde0d7367fed5af73da462d46ad3434304c29d2eb04d8f6bf",

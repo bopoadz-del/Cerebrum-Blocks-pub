@@ -2229,6 +2229,7 @@ def apply_coverage_honesty(
 # ---------------------------------------------------------------------------
 # Store adapter
 # ---------------------------------------------------------------------------
+from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 
 
@@ -2268,6 +2269,7 @@ class ContractRetrievalBlock(UniversalBlock):
     layer = 3
     tags = ["rag", "retrieval", "contract", "coverage-honesty", "construction", "the-fork"]
     requires = []
+    one_call = True
 
     default_config = {}
 
@@ -2280,8 +2282,9 @@ class ContractRetrievalBlock(UniversalBlock):
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}, {"name": "result", "type": "json", "label": "Result"}]},
     }
 
+    @only_what_is_said(keep=("docs", "ranked_docs", "excerpts", "coverage"))
     async def process(self, input_data, params=None):
-        payload = input_data if isinstance(input_data, dict) else {}
+        payload = {**(params or {}), **input_data}
         action = str(payload.get("action", "")).lower()
         try:
             if action == "elect":
@@ -2291,6 +2294,8 @@ class ContractRetrievalBlock(UniversalBlock):
             if action == "coverage":
                 return self._coverage(payload)
             if action == "contract_ids":
+                if not payload.get("text"):
+                    return _envelope("refused", error="missing required field: text")
                 return _envelope(
                     "ok",
                     {"ids": extract_contract_doc_ids(str(payload.get("text") or ""))},

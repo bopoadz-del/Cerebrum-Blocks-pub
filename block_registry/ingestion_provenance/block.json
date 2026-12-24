@@ -7,7 +7,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Ingestion provenance ported from <private-repo> cerebrum_product_kernel/provenance.py: factory provenance payloads, SHA-256 content hash trees, and page/sheet/row source labels for ingested documents, kept in a file under DATA_DIR. A root that came in the input is hashed only inside the folder the product names.",
+  "description": "Ingestion provenance ported from <private-repo> cerebrum_product_kernel/provenance.py: factory provenance payloads, SHA-256 content hash trees (over each file's name and content, each with its length before it), and page/sheet/row source labels for ingested documents, kept in a file under DATA_DIR. A root that came in the input is hashed only inside the folder the product names.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "0744a86902029485df30f9643384a13dffa7cbc74a6edf95ac914eb1b1effa91",

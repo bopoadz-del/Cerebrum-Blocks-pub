@@ -44,8 +44,8 @@ async def test_full_lifecycle_to_resolution():
     assert escalated["state"] == "under_review"
 
     resolved = await block.process(
-        {"dispute_id": "d1", "platform": "platform", "resolution": "refunded", "reason": "evidence supports claimant"},
-        params={"operation": "resolve"},
+        {"dispute_id": "d1", "resolution": "refunded", "reason": "evidence supports claimant"},
+        params={"operation": "resolve", "platform": "platform"},
     )
     assert resolved["status"] == "success"
     assert resolved["state"] == "resolved"
@@ -66,18 +66,33 @@ async def test_only_platform_can_resolve():
     assert result["error"] == "resolver_not_platform"
 
 
+async def test_a_request_does_not_make_itself_the_platform():
+    block = make_block()
+    await _open(block)
+    said = {"dispute_id": "d1", "platform": "platform", "resolution": "refunded", "reason": "mine"}
+    result = await block.process(said, params={"operation": "resolve", "party": "cust-1"})
+    assert result["error"] == "resolver_not_platform"
+
+
+async def test_an_escalation_without_a_step_does_not_pass_the_window():
+    block = make_block()
+    await _open(block)
+    result = await block.process({"dispute_id": "d1"}, params={"operation": "escalate", "escalate_after_steps": 100})
+    assert result["status"] == "error" and "step" in result["error"]
+
+
 async def test_resolution_requires_reason_and_valid_value():
     block = make_block()
     await _open(block)
     no_reason = await block.process(
-        {"dispute_id": "d1", "platform": "platform", "resolution": "refunded", "reason": " "},
-        params={"operation": "resolve"},
+        {"dispute_id": "d1", "resolution": "refunded", "reason": " "},
+        params={"operation": "resolve", "platform": "platform"},
     )
     assert no_reason["status"] == "error"
 
     bad_value = await block.process(
-        {"dispute_id": "d1", "platform": "platform", "resolution": "vaporize", "reason": "x"},
-        params={"operation": "resolve"},
+        {"dispute_id": "d1", "resolution": "vaporize", "reason": "x"},
+        params={"operation": "resolve", "platform": "platform"},
     )
     assert bad_value["status"] == "error"
     assert "refunded" in bad_value["error"]
