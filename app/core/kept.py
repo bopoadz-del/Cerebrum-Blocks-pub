@@ -176,6 +176,7 @@ async def kept(block: Any) -> AsyncIterator[Optional[bool]]:
                 if time.monotonic() > until:
                     raise TryAgain("another call holds these records; nothing of this call was saved: try again") from None
                 await asyncio.sleep(0.02)
+        db.execute(f"PRAGMA busy_timeout={int(WAIT_SECONDS * 1000)}")  # a caller looking at the lock may hold up the COMMIT for a moment
         db.execute("CREATE TABLE IF NOT EXISTS kept (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
         rows: Dict[str, str] = dict(db.execute("SELECT name, value FROM kept"))
         first = block.__dict__.setdefault("_kept_at_first", {name: _pack(block, name) for name in names})

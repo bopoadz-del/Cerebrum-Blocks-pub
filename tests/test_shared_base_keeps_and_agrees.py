@@ -145,3 +145,20 @@ def test_a_block_that_calls_another_keeps_both(tmp_path, monkeypatch):
     say(Outer(), {"name": "outer"}, action="add")
     assert say(Outer(), {"name": "again"}, action="add")["result"]["names"] == ["outer", "again"]
     assert say(Jobs(), {}, action="list")["result"]["names"] == ["inner", "inner"]
+
+
+@pytest.mark.parametrize("threads,calls", [(8, 80), (3, 30)])
+def test_callers_in_many_threads_lose_nothing(tmp_path, monkeypatch, threads, calls):
+    """In one thread every caller waits its turn; in several, a look at the lock held up another's COMMIT."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    with ThreadPoolExecutor(threads) as pool:
+        answers = list(pool.map(lambda i: say(Jobs(), {"name": f"n{i}"}, action="add"), range(calls)))
+    assert [a["result"] for a in answers if a["status"] != "success"] == []
+    assert say(Jobs(), {}, action="list")["result"]["count"] == calls
+
+
+@pytest.mark.parametrize("name", ["api_key", "client_secret", "access_token"])
+def test_an_answer_does_not_repeat_a_secret(name):
+    assert "s3cret-value" not in str(say(Jobs(), {}, action="list", **{name: "s3cret-value"})["metadata"])

@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import functools
 import inspect
 import json
+import re
 import sys
 import time
 import uuid
@@ -145,6 +146,14 @@ class ConfigAccessor(dict):
             block_name = getattr(self._block, "name", None)
             return block_name in self._REQUIRES_API_KEY
         return self.get(name)
+
+
+#: Names of what is never repeated in an answer.
+_SECRET = re.compile(r"secret|password|passwd|token|api_?key|private_?key|credential|authorization", re.IGNORECASE)
+
+def not_shown(said: Dict[str, Any]) -> Dict[str, Any]:
+    """What was said beside the input, for the answer's metadata, less every secret."""
+    return {name: "(not shown)" if _SECRET.search(str(name)) else value for name, value in said.items()}
 
 
 #: The blocks whose ``process`` is under way in this call, so that a block that
@@ -423,7 +432,7 @@ class UniversalBlock(ABC):
             # Caller params are echoed, but never over the block's own
             # identity: metadata.version is always the code's version.
             "metadata": {
-                **said_beside,
+                **not_shown(said_beside),
                 "version": self.version,
                 "execution_count": self.execution_count,
             },
