@@ -14,11 +14,16 @@
       "check": "refuses to derive an item from another thread's item",
       "id": "no_cross_thread_derivation",
       "status": "failed"
+    },
+    {
+      "check": "a proposal is not read back until the person it is for confirms it, by an action and a person_id said beside the input",
+      "id": "waits_for_the_person",
+      "status": "error"
     }
   ],
   "author": "Cerebrum Team",
   "capability_class": "records",
-  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation. Content that holds a number bears a figure, unless is_figure says it does not.",
+  "description": "Thread-scoped memory over the memory contract (write/read/list). Each item carries a provenance category, retention rule and taint label; taint propagates from protected/derived sources across loads; a figure-bearing item is uncitable without a span-reference citation. Content that holds a number bears a figure, unless is_figure says it does not. What a model proposes to remember waits until the person confirms it, rejects it or its time is over; confirm and reject, and who does it, are said beside the input. An item with a key takes the place of the earlier one, which stays as history.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "5124c0630b598cfefc0b1dcf78fdb9e4db2dfaa12a1f8b4b4dbbf99c5560a1b4",
@@ -48,6 +53,10 @@
     {
       "mode": "cross_thread_or_unknown_source",
       "status": "failed"
+    },
+    {
+      "mode": "proposal_not_pending_or_not_this_persons",
+      "status": "failed"
     }
   ],
   "id": "memory_thread",
@@ -59,11 +68,89 @@
       "type": "json"
     },
     {
-      "default": "write",
-      "description": "Action",
+      "description": "The thread; memory never crosses from one to another",
+      "name": "thread_id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "Whose memory a proposal is for, and who decides on it; for confirm and reject it is said beside the input",
+      "name": "person_id",
+      "required": false,
+      "required_for": [
+        "propose",
+        "confirm",
+        "reject",
+        "pending"
+      ],
+      "type": "string"
+    },
+    {
+      "description": "The proposal that is confirmed or rejected",
+      "name": "proposal_id",
+      "required": false,
+      "required_for": [
+        "confirm",
+        "reject"
+      ],
+      "type": "string"
+    },
+    {
+      "actions": [
+        "write",
+        "propose"
+      ],
+      "description": "What the item is about; a later one of the same key takes its place, and the earlier stays as history",
+      "name": "key",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "propose"
+      ],
+      "description": "Only beside the input: the keys a proposal may have",
+      "name": "allowed_keys",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "actions": [
+        "propose"
+      ],
+      "description": "How long a proposal waits; without it, until somebody decides",
+      "name": "expires_in_seconds",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "actions": [
+        "reject"
+      ],
+      "description": "Why it is rejected",
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "actions": [
+        "read",
+        "list"
+      ],
+      "description": "True: also the items that later ones took the place of",
+      "name": "history",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "What the block does; one of: write, propose, confirm, reject, pending, read, list, forget, health",
       "name": "action",
       "options": [
         "write",
+        "propose",
+        "confirm",
+        "reject",
+        "pending",
         "read",
         "list",
         "forget",
@@ -85,6 +172,10 @@
     {
       "kind": "memory",
       "scope": "cross_thread"
+    },
+    {
+      "kind": "memory",
+      "scope": "unconfirmed_proposal"
     }
   ],
   "outputs": [
@@ -103,6 +194,18 @@
     {
       "description": "Memory-item locators the result touched, or no_span reason",
       "name": "spans",
+      "required": false,
+      "type": "array"
+    },
+    {
+      "description": "What waits for the person, with the value it would take the place of",
+      "name": "proposal",
+      "required": false,
+      "type": "object"
+    },
+    {
+      "description": "Paths of the fields that held a secret and were left out",
+      "name": "left_out",
       "required": false,
       "type": "array"
     }
@@ -125,7 +228,7 @@
       "type": "array"
     }
   ],
-  "provenance_policy": "Every item records a provenance category and retention rule. Taint propagates: an item derived from a protected or tainted item is tainted, and reading never clears that label. A figure-bearing item is uncitable unless it carries a span-reference citation, so memory is never a source of figures without a valid citation.",
+  "provenance_policy": "Every item records a provenance category and retention rule. Taint propagates: an item derived from a protected or tainted item is tainted, and reading never clears that label. A figure-bearing item is uncitable unless it carries a span-reference citation, so memory is never a source of figures without a valid citation. What a model proposes is no memory until the person confirms it; the value it takes the place of stays as history.",
   "publisher_id": "cerebrum_platform",
   "reads": [
     {
@@ -143,7 +246,7 @@
       "name": "action",
       "required": true,
       "type": "string",
-      "why": "selects write, read, list or health; an unknown action is refused"
+      "why": "selects write, propose, confirm, reject, pending, read, list, forget or health; an unknown action is refused"
     },
     {
       "name": "thread_id",
@@ -167,10 +270,54 @@
       "widget": "json"
     },
     {
+      "label": "Thread Id",
+      "name": "thread_id",
+      "widget": "text"
+    },
+    {
+      "label": "Person Id",
+      "name": "person_id",
+      "widget": "text"
+    },
+    {
+      "label": "Proposal Id",
+      "name": "proposal_id",
+      "widget": "text"
+    },
+    {
+      "label": "Key",
+      "name": "key",
+      "widget": "text"
+    },
+    {
+      "label": "Allowed Keys",
+      "name": "allowed_keys",
+      "widget": "json"
+    },
+    {
+      "label": "Expires In Seconds",
+      "name": "expires_in_seconds",
+      "widget": "number"
+    },
+    {
+      "label": "Reason",
+      "name": "reason",
+      "widget": "text"
+    },
+    {
+      "label": "History",
+      "name": "history",
+      "widget": "toggle"
+    },
+    {
       "label": "Action",
       "name": "action",
       "options": [
         "write",
+        "propose",
+        "confirm",
+        "reject",
+        "pending",
         "read",
         "list",
         "forget",
