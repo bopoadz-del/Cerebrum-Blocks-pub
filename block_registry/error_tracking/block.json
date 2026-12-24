@@ -15,8 +15,9 @@
   "description": "Answers an error as a program should: a known one (validation, duplicate, foreign key, not found, token, sign-in) with its HTTP status, code and words, any other as 500 without its inside. Records it with request id, time, method, route, user and traceback, with fields and texts that show themselves as secrets left out (one without such a sign is not recognised), and counts the same error as one issue with first and last time. Says when alert_threshold errors of one issue came within a minute (no threshold, no alert) and tells the product's alert_channel through the notification block. Kept in a file under DATA_DIR, apart per tenant_id: the last 10,000 events, and only those of the last retention_days where the product sets it; the count of an issue stays.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "9ea0c9d2b87f9696f360ba844e06787b53e60d0c031ae93e810fd43906064e55",
-    "block.py": "b837d813ad93a58638525af586e836e4be1b170ca5a41f23961c3dd38f0e568b"
+    "block.json": "1c79ffb6dc652a91f8e97afe69050c4ecfe79203b89249113c2b68846e537a59",
+    "block.py": "b837d813ad93a58638525af586e836e4be1b170ca5a41f23961c3dd38f0e568b",
+    "certificate.json": "3d11a3fe581f6d4018bb0161f3864f6e1a54dfdaa58de5f67626febdb3ffa9af"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -284,7 +285,7 @@
   "requires": [
     "notification"
   ],
-  "signature": "Cmw9dsb0n+5IqVxHgDcqszl97KuW4bxaWTm82q1mvL/xLggevCbcq3iFnf1jtorbnkcvD5my8l9mfFag7CU3Dg==",
+  "signature": "gQClBVdGmFPRMbv+hjyoug29GBEqZ4WYQ3szXRRvCLccQwxj//jOqCYu2DtwFcO83zxrGPIAGEgupPuwgeMWBg==",
   "tags": [
     "observability",
     "debugging",

@@ -13,6 +13,12 @@
   ],
   "author": "Cerebrum Team",
   "description": "Holds the past values of chosen items against a benchmark over a period: the return of each, their plain average, how many won and lost, and the difference to the benchmark over the same dates, in percentage points. The caller gives the values, or the product wired a source for them (history_source); the block fetches nothing itself. Items are chosen by name, or by a formula on figures that were known when the period began: later figures are refused. A day without a value is named and never filled in; an earlier value stands for it only within max_days_back. Rows that are none, items that could not be measured and the reason are listed. It holds no rates or values of its own and says nothing of the future.",
+  "digests": {
+    "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
+    "block.json": "26e67a041842d9912cca0a10142ccb2410a04e69260bf9a03bb2da03c5d078c4",
+    "block.py": "c17d4fadef879ab8936e7152c545dbecfd7ae59633276e39851533fdd716a27e",
+    "certificate.json": "8e0af288f6ad8279ee227f64ef66eeda45c6a1acf63d5b75e11d71b307ae9c5c"
+  },
   "execution": {
     "entrypoint": "block.py",
     "image": "ghcr.io/cerebrum-blocks/historical_benchmark:latest",
@@ -118,6 +124,7 @@
     }
   ],
   "requires": [],
+  "signature": "Y4zrXNqztSMU903ksOHutjxmvn1BvY5STRE34exhIlTbV2cro3R+dfd3D7u6LuV4DskTaEm4mxSXvBF+YUZHBQ==",
   "tags": [
     "benchmark",
     "performance",

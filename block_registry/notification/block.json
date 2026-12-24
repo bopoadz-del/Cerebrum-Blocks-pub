@@ -21,8 +21,9 @@
   "description": "Sends a message by email, signed webhook, SMTP, Slack or WhatsApp (through connector_messaging), or to another block (mcp). notify raises a notice for a person: it stands in the person's list, goes out by the channels the person switched on for its kind, and its record says when it was raised, sent, failed and why, and read. One that a channel did not take stays open until send_open gets it out; one that may be out is shown as unsure and not sent twice. No channel is on until it is chosen. The block has no clock: the program calls send_open. A plain send by smtp or webhook with no server or address set goes to an outbox to read; nothing sends that later. Kept in a file under DATA_DIR, notices apart per tenant_id. The channel and the recipient said beside the input hold; which block mcp calls is the product's to say, beside the input or in NOTIFY_MCP_BLOCKS.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "e3d9e6bd956fa0b86fe14135e50f4ab3ac024ba234dc52a67b9ec99585855c81",
-    "block.py": "54b89f6527312074e29a1c5504bd0a6cc437dabd7f78b437c38baf4896c4fd4e"
+    "block.json": "53749a613bf5b9f8f56f17aa29cb804d68f32a9326549f9d2f575709508b7b18",
+    "block.py": "54b89f6527312074e29a1c5504bd0a6cc437dabd7f78b437c38baf4896c4fd4e",
+    "certificate.json": "72a013b88a95bb9bc0a0c1a02e6523e15370baff301b0825f7d4944ea705fa5d"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/notification:latest",
@@ -528,7 +529,7 @@
     }
   ],
   "requires": [],
-  "signature": "sANKq0IWNlmKYYBoLq9FAG27lGF4eVogD8rNtX9bJLjlUBHaxrW/SomIeceS9iCRW2EtRbIytqA7EpHZgMbrBA==",
+  "signature": "yf+57JBMOmtkOH9IBCZc2uTzlfEikl6ExL1rAnQ7VhVfRKKpMGnB6mvrm3TXib3KtKgC96SyPr9dY3shS4BaBA==",
   "tags": [
     "notification",
     "messaging",
