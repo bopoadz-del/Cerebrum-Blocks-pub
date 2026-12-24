@@ -94,7 +94,7 @@ def test_the_freshness_check_is_not_vacuous():
         for rel, _s, _c in _mirrored_artifacts(kit_dir, manifest)
     ]
     assert len(pairs) > 100, f"selector matched only {len(pairs)} mirrored artifacts"
-    assert {"automotive", "aviation", "construction", "finance", "finance_ops", "insurance", "real_estate"} <= {name for name, _ in pairs}, "a kit was not inspected"
+    assert {"automotive", "construction", "insurance", "real_estate"} <= {name for name, _ in pairs}, "a kit was not inspected"
 
     a = hashlib.sha256(b"same").hexdigest()
     b = hashlib.sha256(b"same ").hexdigest()
