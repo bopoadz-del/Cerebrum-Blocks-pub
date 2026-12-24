@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Insurance agency hierarchy Store block for agent, agency, MGA/FMO, and carrier distribution trees",
+  "description": "The tree of agents, agencies, MGAs/FMOs and carriers, kept in a file under DATA_DIR (without it in memory only, and the answer says so): adds or replaces a node, gives a subtree or the path to the root, and checks the whole for cycles, missing parents and roles.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "bf979ecbcc05ee2473b531229f64bfd3284828e5f7f2915ae3246dcdadfa0092",
@@ -31,8 +31,7 @@
       "type": "json"
     },
     {
-      "default": "validate_hierarchy",
-      "description": "Operation",
+      "description": "What to do; required, here or in the input",
       "name": "operation",
       "options": [
         "upsert_node",
@@ -56,7 +55,7 @@
   ],
   "permissions": {
     "blocks": [],
-    "filesystem": false,
+    "filesystem": true,
     "imports": [],
     "network": false
   },

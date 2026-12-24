@@ -275,7 +275,7 @@ def _to_element(raw: Any) -> Any:
         return raw
     d = raw if isinstance(raw, dict) else {}
     return SimpleNamespace(
-        global_id=str(d.get('global_id') or d.get('id') or ''),
+        global_id=str(d.get('global_id') or d.get('id') or '').strip(),
         name=d.get('name'),
         level=str(d.get('level') or ''),
         system=d.get('system') or 'unknown',
@@ -357,7 +357,13 @@ class MepZoningBlock(UniversalBlock):
         raw = payload.get('elements')
         if not isinstance(raw, list):
             return _envelope('error', error="plan_zones requires an 'elements' list")
+        if not raw:
+            return _envelope('error', error="'elements' is empty: there is no model to zone")
         elements = [_to_element(e) for e in raw]
+        nameless = [at for at, e in enumerate(elements) if not e.global_id.strip()]
+        if nameless:
+            return _envelope('error', error=f"{len(nameless)} of {len(raw)} elements are no object with a global_id; the first is number {nameless[0]} in 'elements'",
+                             detail={'elements_without_global_id': nameless[:100]})
         try:
             max_elements = int(payload.get('max_elements', 800))
             cell_m = float(payload.get('cell_m', 6.0))
@@ -389,7 +395,14 @@ class MepZoningBlock(UniversalBlock):
             buffer_m = float(payload.get('buffer_m', 0.5))
         except (TypeError, ValueError):
             return _envelope('error', error='buffer_m must be numeric')
-        return _envelope('ok', {'buffer_gids': buffer_gids(plan, by_id, buffer_m)})
+        result = {'buffer_gids': buffer_gids(plan, by_id, buffer_m)}
+        # What has no box, or is not there, was compared with nothing: a move is not checked against it.
+        boxless = sorted(g for g, e in by_id.items() if not e.bbox)
+        absent = sorted(g for g in plan.element_gids if g not in by_id)
+        if boxless or absent:
+            result.update(without_box=boxless, not_in_elements=absent,
+                          note='those in without_box have no bbox of six numbers, those in not_in_elements are of the zone and were not given: none of them was looked at')
+        return _envelope('ok', result)
 
     def _neighbours_of(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         plan_raw = payload.get('plan')

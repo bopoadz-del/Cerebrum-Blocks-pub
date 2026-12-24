@@ -96,7 +96,8 @@ class ErrorTrackingBlock(UniversalBlock):
     async def _capture_exception(self, data: Dict) -> Dict:
         """Capture an exception"""
         exception = data.get("exception")
-        if exception is None and not data.get("exc_type"):
+        nothing = exception is None or (isinstance(exception, str) and not exception.strip())
+        if nothing and not str(data.get("exc_type") or "").strip():
             return {"error": "exception required: the error itself or its text"}
         context = data.get("context", {})
         tags = data.get("tags", {})
@@ -206,7 +207,7 @@ class ErrorTrackingBlock(UniversalBlock):
         level = data.get("level", "info")  # debug, info, warning, error
         context = data.get("context", {})
         
-        if not message:
+        if not message or (isinstance(message, str) and not message.strip()):
             return {"error": "message required"}
             
         event_id = hashlib.sha256(
