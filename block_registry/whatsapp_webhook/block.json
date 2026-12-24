@@ -174,7 +174,7 @@
       "type": "boolean"
     },
     {
-      "description": "New messages: id, sender, time, kind, text, media reference, chosen button, message answered",
+      "description": "New messages: id, sender, time, kind, text, media reference, chosen button, message answered; and in other all else it held, as the service gave it, such as a place, or the product of the catalogue that was asked about",
       "name": "messages",
       "required": false,
       "type": "list"

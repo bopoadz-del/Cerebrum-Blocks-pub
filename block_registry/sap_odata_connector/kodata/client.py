@@ -46,7 +46,7 @@ class OData:
             raise Refused(f"the SAP client is three digits, not {sap_client!r}")
         if not isinstance(attempts, int) or attempts < 1 or not timeout_s > 0:
             raise Refused("attempts is a number from 1, and timeout_s is above 0")
-        self._user, self._password, self._token = username, password, token
+        self._user, self._password, self._token, self._sent = username, password, token, ""
         self._version, self._sap_client, self._client = spoken(version), sap_client, client
         self._timeout, self._attempts, self._wait, self._sleep = timeout_s, attempts, wait_s, sleep
 
@@ -60,7 +60,7 @@ class OData:
         asked: set[str] = set()
         while True:
             asked.add(query)
-            more, link = page(self._get(f"{address}?{query}" if query else address))
+            more, link = page(self._get(f"{address}?{query}" if query else address), self._hide)
             rows += more
             if top is not None and len(rows) >= top:
                 return Answer(rows[:top], len(asked), True)
@@ -91,6 +91,7 @@ class OData:
             sign_in = f"Bearer {self._token() if callable(self._token) else self._token}"
         else:
             sign_in = "Basic " + base64.b64encode(f"{self._user}:{self._password}".encode()).decode()
+        self._sent = sign_in.partition(" ")[2]  # what a function gave as the token, or the user and password as they go out
         return {"Accept": "application/json", "Authorization": sign_in, **({"sap-client": self._sap_client} if self._sap_client else {})}
 
     def _http(self) -> Any:
@@ -115,8 +116,8 @@ class OData:
         if 200 <= code < 300:
             return answer.text
         other = "the service sent the request elsewhere, perhaps to a sign-in page" if 300 <= code < 400 else "the service did not answer the question"
-        own = reason(answer.text)
-        raise ServiceError(self._hide(f"{_SAID.get(code, other)} ({code})" + (f": {own}" if own else "")), code)
+        own = reason(answer.text, self._hide)
+        raise ServiceError(f"{_SAID.get(code, other)} ({code})" + (f": {own}" if own else ""), code)
 
     def _once(self, url: str) -> Any:
         try:
@@ -127,9 +128,8 @@ class OData:
                                else f"the service could not be reached ({type(exc).__name__})") from None
 
     def _hide(self, words: str) -> str:
-        for secret in (self._password, self._token):
-            if isinstance(secret, str) and secret:
-                words = words.replace(secret, "***")
+        for secret in sorted((s for s in (self._password, self._token, self._sent) if isinstance(s, str) and s), key=len, reverse=True):
+            words = words.replace(secret, "***")
         return words
 
 

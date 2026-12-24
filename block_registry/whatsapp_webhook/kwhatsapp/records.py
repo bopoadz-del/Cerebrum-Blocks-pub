@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -36,7 +37,8 @@ class Message:
     media: Media | None = None
     choice: str = ""  # the product's own id of the button or list row that was chosen
     reply_to: str = ""  # the message this one answers
-    other: dict[str, Any] = field(default_factory=dict)  # a kind without a field of its own, as the service gave it
+    other: dict[str, Any] = field(default_factory=dict)  # all that has no field of its own here, as the service gave it: a place, the
+    # product of the catalogue that was asked about (context.referred_product), the advertisement (referral), forwarded ...
 
 
 @dataclass(frozen=True)
@@ -77,14 +79,15 @@ def moment(seconds: float) -> str:
     return datetime.fromtimestamp(seconds, UTC).isoformat()
 
 
-def problem(error: Any) -> str:
-    """The service's own error in one line: its code, then its longest wording."""
+def problem(error: Any, hide: Callable[[str], str] = str) -> str:
+    """The service's own error in one line: its code, then its longest wording. ``hide`` takes out what may not be shown,
+    before the line is cut: a secret at the cut would show its first part."""
     if not isinstance(error, dict):
-        return str(error)[:300]
+        return hide(str(error))[:300]
     data = error.get("error_data")
     details = data.get("details") if isinstance(data, dict) else None
     words = details or error.get("message") or error.get("title") or "no reason given"
-    return f"{error.get('code', 'no code')}: {words}"[:300]
+    return hide(f"{error.get('code', 'no code')}: {words}")[:300]
 
 
 def take_apart(body: bytes, number_id: str) -> Delivery:
@@ -127,22 +130,31 @@ def _id(value: Any) -> str:
 
 
 def _message(m: dict[str, Any], names: dict[str, str]) -> Message:
-    kind, text, choice, media, other = m["type"], "", "", None, {}
+    kind, text, choice, media, read = m["type"], "", "", None, ()
     part = m.get(kind)
     if kind == "text":
-        text = part["body"]
+        text, read = part["body"], ("body",)
     elif kind in MEDIA:
         media = Media(_id(part["id"]), str(part["mime_type"]), str(part.get("filename") or ""))
-        text = part.get("caption") or ""
+        text, read = part.get("caption") or "", ("id", "mime_type", "filename", "caption", "sha256")
     elif kind == "button":
-        text, choice = part["text"], part.get("payload") or ""
+        text, choice, read = part["text"], part.get("payload") or "", ("text", "payload")
     elif kind == "interactive" and part.get("type") in ("button_reply", "list_reply"):
         chosen = part[part["type"]]
         text, choice = chosen["title"], chosen["id"]
-    else:
-        other = {k: v for k, v in m.items() if k not in ("from", "id", "timestamp", "type", "context")}
+        more = _rest(chosen, "title", "id")  # the second line of a list's row
+        part = {**_rest(part, "type", part["type"]), **({part["type"]: more} if more else {})}
+    other = _rest(m, "from", "id", "timestamp", "type", "context", kind)
+    for name, held, taken in ((kind, part, read), ("context", m.get("context"), ("id", "from"))):
+        left = _rest(held, *taken) if isinstance(held, dict) else held
+        if left:
+            other[name] = left
     return Message(_id(m["id"]), address(m["from"]), names.get(str(m["from"]), ""), moment(int(m["timestamp"])), str(kind),
                    str(text), media, str(choice), str((m.get("context") or {}).get("id") or ""), other)
+
+
+def _rest(held: dict[str, Any], *read: str) -> dict[str, Any]:
+    return {k: v for k, v in held.items() if k not in read}
 
 
 def _status(s: dict[str, Any]) -> Status:

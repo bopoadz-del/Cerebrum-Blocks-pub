@@ -154,7 +154,7 @@ class OpenAIStyleProvider(LLMProvider):
     def _said(self, exc: urllib.error.HTTPError) -> str:
         try:
             return self._words(json.loads(exc.read().decode("utf-8", errors="replace"))["error"])
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, RecursionError):  # cut short: the code alone says enough
             return ""
 
     def _words(self, error: Any) -> str:
@@ -164,7 +164,7 @@ class OpenAIStyleProvider(LLMProvider):
     def _read(self, text: str, prompt: str) -> Completion:
         try:
             data = json.loads(text)
-        except ValueError:
+        except (ValueError, RecursionError):
             data = None
         if not isinstance(data, dict):
             raise LLMAnswerError(f"{self.name} gave a reply that cannot be read", busy=True)

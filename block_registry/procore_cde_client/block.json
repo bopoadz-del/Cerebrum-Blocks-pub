@@ -60,7 +60,7 @@
       "type": "number"
     },
     {
-      "description": "Rows that were left out, with the reason",
+      "description": "Rows that were left out, with the reason; pages that only repeated rows, so that one may be missing; and a list whose end was not reached",
       "name": "problems",
       "type": "array"
     },

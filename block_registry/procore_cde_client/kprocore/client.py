@@ -35,6 +35,9 @@ NEEDS = {
 #: Rows asked for at once. A service may give fewer, so only an empty page is the last one.
 PER_PAGE = 100
 _MOST_PAGES = 1000
+#: Pages in a row that may bring nothing new before the reading ends. A page can repeat the one before it while the next one
+#: holds new rows: rows move when a document is added while the list is read.
+_NOTHING_NEW = 3
 
 
 class _NoOtherAddress(HTTPRedirectHandler):
@@ -140,7 +143,8 @@ class ProcoreReader:
     def _every_page(self, action: str, path: str) -> tuple[list[dict[str, Any]], list[str], dict[str, Any] | None]:
         """(the rows of every page, what was left out of them, the refusal when one page fails)."""
         rows: list[dict[str, Any]] = []
-        without, seen = 0, set()
+        without, seen, repeated, still = 0, set(), [], 0
+        problems: list[str] = []
         for page in range(1, _MOST_PAGES + 1):
             status, body = self._request(f"{path}?page={page}&per_page={PER_PAGE}")
             found = body.get("data") if isinstance(body, dict) else body
@@ -148,8 +152,19 @@ class ProcoreReader:
                 refusal = self._failed(action, status)
                 return [], [], {**refusal, "error": f"{refusal['error']} (page {page}; nothing is given of a list that is not whole)"} if page > 1 else refusal
             fresh = [row for row in found if _has_id(row) and str(row["id"]) not in seen]
+            if page > 1 and not found:
+                break
             if page > 1 and not fresh:
-                break  # empty, or a service that gives the same page whatever page is asked for
+                repeated.append(page)
+                still += 1
+                if still < _NOTHING_NEW:
+                    continue
+                # A service that gives the same page whatever page is asked for has given all of a list that is shorter than a page.
+                if len(found) >= PER_PAGE or {str(row.get("id")) for row in found if _has_id(row)} != seen:
+                    problems.append(f"pages {repeated[-still]} to {page} brought nothing new and no page was empty, so the reading ended there: there may be more")
+                repeated = repeated[:-still]
+                break
+            still = 0
             without += sum(not _has_id(row) for row in found)
             seen.update(str(row["id"]) for row in fresh)
             rows += fresh
@@ -159,7 +174,9 @@ class ProcoreReader:
             return [], [], self._failed(action, 200, f"the list did not end after {_MOST_PAGES} pages")
         if without and not rows:
             return [], [], self._failed(action, 200, "no row it answered has an id")
-        return rows, [f"{without} row(s) without an id were left out"] if without else [], None
+        if repeated:
+            problems.append(f"page {', '.join(map(str, repeated))} only repeated rows that were given already: one may have moved between the pages and be missing, so read the list again")
+        return rows, [*problems, *([f"{without} row(s) without an id were left out"] if without else [])], None
 
     def _list(self, action: str, project_id: Any, tail: str, name: str, shape: Callable[[dict[str, Any]], dict[str, str]]) -> dict[str, Any]:
         denied = self._guard(project_id=project_id)
