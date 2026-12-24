@@ -8,7 +8,7 @@ from typing import Any
 
 from .errors import MigrationError, Refused, StepFailed
 from .migrations import Migrations
-from .onecall import NotOneCall, one_call
+from .onecall import NotOneCall, one_call, plain_name
 
 
 def _migrate(m: Migrations, to_version: Any = None, dry_run: Any = False) -> dict[str, Any]:
@@ -49,7 +49,9 @@ def gather(inside: Any, beside: Any) -> tuple[Any, dict[str, Any]]:
     says. Where the two differ the call is refused."""
     if inside is not None and not isinstance(inside, dict):
         raise Refused("the input has to be an object with an action")
-    if alone := [name for name in WHERE if (inside or {}).get(name) is not None and (beside or {}).get(name) is None]:
+    # by the name as one_call reads it: "Steps" is steps, and a program that says None of it has said nothing
+    sent, said = ({plain_name(name) for name, value in (words or {}).items() if value is not None} for words in (inside, beside))
+    if alone := [name for name in WHERE if name in sent and name not in said]:
         raise Refused(f"{' and '.join(alone)} cannot stand in the input: which database, and whose code runs on it, is the product's to say, beside the input")
     try:
         given = one_call(inside, beside)

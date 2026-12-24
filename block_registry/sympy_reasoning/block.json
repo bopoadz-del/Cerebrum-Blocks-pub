@@ -12,12 +12,12 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Compares each item of a bill with a benchmark cost and with the quantity on the drawings: variance, z-score, one severity, cost impact and what to check, with the formulas used and a list of what could not be compared and why. The bill's lines of one item are added up before they are held against the drawings, and one unit under two names (m3, cum) is one unit; no unit is converted. An item that is on the drawings and not in the bill, or in the bill and not on the drawings, is named under not_compared. It also works a plain arithmetic expression exactly. With nothing to compare it refuses. No benchmark and no currency is built in. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Compares each item of a bill with a benchmark cost and with the quantity on the drawings: variance, z-score, one severity, cost impact and what to check, with the formulas used and a list of what could not be compared and why. The bill's lines of one item are added up before they are held against the drawings, and one unit under two names (m3, cum) is one unit; no unit is converted. A field is read however its name is written (Unit, units and uom are unit); one that is given twice and not alike is refused, and one that nobody reads is named under not_used. An item that is on the drawings and not in the bill, or in the bill and not on the drawings, is named under not_compared. It also works a plain arithmetic expression exactly. With nothing to compare it refuses. No benchmark and no currency is built in. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "4cafe013771a8ea59d3127b6b4169c87bacdd408c93cf24d7d4fac7162592376",
-    "bill_check/__init__.py": "98551520e866aa9ab97ae7ac224e6465e3266239808f28e291773f6c2ddc94dd",
+    "bill_check/__init__.py": "a3d40a1d6f25a10d1dca3231452f03030d5a97b04335ba1a5996de98bf4cfdd1",
     "bill_check/onecall.py": "068e07b5c8b491c1f1eacb62897550ae25fd8ac93fbd6a3363fcf5120c268fb8",
-    "block.json": "8df541be0e166b91bcc48bd6377902f11a570c6844aa8808081556561192ca50",
+    "block.json": "a76a09a871b60bb51e13620a435eed288e427edb29d3606fe53a638186d524ca",
     "block.py": "08ef968692a04690b2f4b0ab09c9b4ed26710afd7f8dea9857ed05154b6e5f1f",
     "requirements.txt": "25f9f1fb1988b230147a1d3092d34e09c069eb7a6c6d6df46b3973b9f2d36efc"
   },
@@ -64,6 +64,16 @@
       "description": "Items or sides that could not be compared, and why; also each item that is only on the drawings or only in the bill",
       "name": "not_compared",
       "type": "list"
+    },
+    {
+      "description": "Fields of the bill, the benchmarks or the drawings that were not read, by their names",
+      "name": "not_used",
+      "type": "json"
+    },
+    {
+      "description": "Lines that give a price for one unit twice, as rate and as unit_cost, and which was used for what",
+      "name": "notes",
+      "type": "array"
     },
     {
       "description": "Items in the bill",
@@ -114,7 +124,7 @@
     }
   ],
   "requires": [],
-  "signature": "CTAPYkTxDDp169cTYG7Dx2hViHiJPEn+JU5W2NaO/hKjORLaQGOcxlKa8x7ig++omMoHSedhLXKDgvZsU8YlAw==",
+  "signature": "SyKrJEmNd5auYdMp72z/SgHklrYGXvIv52u9NArYv2r1TXgozkAMormI0hdHeXwyKjbc05fV2zGUyEbuNt9+AQ==",
   "tags": [
     "domain",
     "construction",

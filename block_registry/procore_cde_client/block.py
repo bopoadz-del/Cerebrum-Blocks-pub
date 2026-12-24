@@ -2,7 +2,8 @@
 """The documents and RFIs of a Procore project, read only, as a part of another product.
 
 The whole code is in ``kprocore/`` beside this file and needs nothing but Python. The account is set by PROCORE_BASE_URL
-(https) and PROCORE_TOKEN; without them every call is refused and nothing is asked.
+(https), PROCORE_TOKEN and PROCORE_COMPANY_ID, the company's id that Procore asks for with each call. Without the first two
+every call is refused and nothing is asked.
 
     run(action="list_documents", project_id="44")["documents"]     # every page
     run(action="get_document", project_id="44", document_id="9")["document"]["revision"]

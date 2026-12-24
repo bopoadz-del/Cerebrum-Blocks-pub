@@ -58,15 +58,19 @@ class OData:
         address, query = self.question(service, entity, select=select, where=where, order=order, top=top, expand=expand, version=version)
         rows: list[dict[str, Any]] = []
         asked: set[str] = set()
+        total: int | None = None
         while True:
             asked.add(query)
-            more, link = page(self._get(f"{address}?{query}" if query else address), self._hide)
+            more, link, said = page(self._get(f"{address}?{query}" if query else address), self._hide)
             rows += more
+            total = total if said is None else said
             if top is not None and len(rows) >= top:
                 return Answer(rows[:top], len(asked), True)
             if len(rows) > max_rows:
                 raise Refused(f"there are more than {max_rows} rows: narrow it with where, give a top, or raise max_rows")
             if link is None:
+                if total is not None and total > len(rows):
+                    raise ServiceError(f"the service says that there are {total} rows, gave {len(rows)} and no link to more, so not every row was read")
                 return Answer(rows, len(asked), False)
             query = self._next(link, entity)
             if query in asked:

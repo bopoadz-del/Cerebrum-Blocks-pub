@@ -66,10 +66,19 @@ def normalise_place(text: str) -> str:
     return re.sub(r"[\s/_\-]+", " ", (text or "").lower()).strip()
 
 
+def _once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A record of the file. A name that stands twice in it is refused: the reader would keep the last and say nothing."""
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        names = [name for name, _ in pairs]
+        raise ValueError(f"{next(n for n in names if names.count(n) > 1)!r} stands more than once in one record of it: only one can count, so keep one")
+    return record
+
+
 def load_location_factors(path: Any) -> tuple[dict[str, tuple[float, dict[str, Any]]], dict[str, str], dict[str, Any]]:
     """(sourced rows {place: (factor, its source)}, {place: why its row is not used}, the table's own source)."""
     path = Path(path)
-    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_once)
     source = doc.get("source") if isinstance(doc, dict) else None
     if not isinstance(source, dict) or not source.get("origin"):
         raise ValueError(f"{path}: location factors carry no source record")
@@ -78,7 +87,14 @@ def load_location_factors(path: Any) -> tuple[dict[str, tuple[float, dict[str, A
         raise ValueError(f"{path}: location factors table is missing or empty")
     sourced: dict[str, tuple[float, dict[str, Any]]] = {}
     unsourced: dict[str, str] = {}
+    named: dict[str, str] = {}
     for place, row in table.items():
+        key = normalise_place(place)
+        if not key:
+            raise ValueError(f"{path}: a row of the location factors names no place")
+        if key in named:
+            raise ValueError(f"{path}: {named[key]!r} and {place!r} are one place, and it has two rows: only one can count, so keep one")
+        named[key] = place
         given = row.get("factor") if isinstance(row, dict) else row
         try:
             factor = math.nan if isinstance(given, bool) else float(given)
@@ -88,9 +104,9 @@ def load_location_factors(path: Any) -> tuple[dict[str, tuple[float, dict[str, A
             raise ValueError(f"{path}: location factor for {place!r} must be a finite positive number, got {given!r}")
         said = row.get("source") if isinstance(row, dict) else None
         if isinstance(said, dict) and str(said.get("publication") or "").strip():
-            sourced[normalise_place(place)] = (factor, said)
+            sourced[key] = (factor, said)
         else:
-            unsourced[normalise_place(place)] = "its row names no published source"
+            unsourced[key] = "its row names no published source"
     return sourced, unsourced, {**source, "path": str(path)}
 
 
@@ -161,6 +177,8 @@ def look_up(item: Any, location: Any = None, unit: Any = None, project_type: Any
         return no_factor(f"{location!r} is not listed in {table['path']} ({len(sourced)} sourced rows)", table)
     factor, source = sourced[place]
     adjusted = (Decimal(rate.usd) * Decimal(str(factor))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if not adjusted:
+        return _refused(f"the location factor of {location!r} is {factor}: the rate would be less than a cent, so no figure is given", item=item)
     return {
         "status": "success", **held, "unit": rate.unit, "rate_is_per": rate.unit,
         "rates": {"base_usd": float(rate.usd), "adjusted_usd": float(adjusted), "currency": "USD"},
