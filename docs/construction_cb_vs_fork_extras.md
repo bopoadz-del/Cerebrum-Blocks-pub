@@ -1,5 +1,7 @@
 # Construction: Cerebrum-Blocks (CB) vs The_Fork — Extra Features Report
 
+> Dated June 2026. The construction container it describes was taken out of this Store on 24 December 2026.
+
 Comparison date: 2026-06-10  
 Primary files compared:
 

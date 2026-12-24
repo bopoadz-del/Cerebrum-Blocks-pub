@@ -6,13 +6,13 @@ from app.block_registry import registry_block_exists, registry_reuse_lookup
 
 
 def test_an_exact_registry_id_is_present_with_manifest_fields():
-    result = registry_reuse_lookup("document_engine")
+    result = registry_reuse_lookup("spec_analyzer")
     assert result["present"] is True
     assert result["reuse"] is True
-    assert result["id"] == "document_engine"
+    assert result["id"] == "spec_analyzer"
     assert result["source"] == "registry"
     assert "manifest" in result
-    assert result["manifest"]["id"] == "document_engine"
+    assert result["manifest"]["id"] == "spec_analyzer"
     for field in ("reads", "writes", "never", "acceptance"):
         assert field in result
         assert isinstance(result[field], list)

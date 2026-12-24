@@ -50,9 +50,6 @@ BLOCK_METADATA = {
     "search": {"layer": 3, "tags": ["domain", "search", "web"], "requires": []},
     
     # Domain Containers (Layer 3)
-    "construction": {"layer": 3, "tags": ["domain", "container", "aec", "bim"], "requires": ["pdf", "ocr"]},
-    "medical": {"layer": 3, "tags": ["domain", "container", "healthcare", "hipaa"], "requires": ["pdf", "ocr"]},
-    "legal": {"layer": 3, "tags": ["domain", "container", "legal", "contracts"], "requires": ["pdf", "ocr"]},
     "finance": {"layer": 3, "tags": ["domain", "container", "finance", "risk"], "requires": ["pdf", "search"]},
     
     # Integration (Layer 4)

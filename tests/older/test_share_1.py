@@ -87,6 +87,37 @@ def test_jetson_here_only_what_the_product_names_and_only_from_its_folder(folder
     assert len(seen) == 1
 
 
+def test_jetson_without_the_container_says_so_and_the_devices_still_answer(folder, monkeypatch):
+    """The Store has no construction container any more: what the product names in local_actions finds none here."""
+    said = refused("jetson_gateway", input={"action_name": "drawing_qto"}, local_actions=["drawing_qto"])
+    assert "the construction container is not installed here" in said
+
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import json
+    import threading
+
+    class Device(BaseHTTPRequestHandler):
+        def do_POST(self):
+            asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            body = json.dumps({"status": "success", "did": asked["params"]["action"]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    device = HTTPServer(("127.0.0.1", 0), Device)
+    threading.Thread(target=device.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("JETSON_DEVICE_ONE", f"http://127.0.0.1:{device.server_port}")
+        told = adapter("jetson_gateway")(input={"action_name": "drawing_qto"}, local_actions=["drawing_qto"])
+        assert (told["did"], told["mode"], told["device_id"]) == ("drawing_qto", "edge", "one")
+    finally:
+        device.shutdown()
+
+
 # ------------------------------------------------------------------ heal_approval
 
 
@@ -290,76 +321,6 @@ def test_dispatch_knows_its_workers_and_the_product_s_operation_holds():
     # said by the other name of the same field
     assert "register" not in refused("dispatch_matching", input={"action": "register_worker", "worker_id": "w3", "job_id": "none"}, operation="status")
     assert run(input={"job_id": "j1"}, operation="match")["count"] == 1
-
-
-# ------------------------------------------------------------------ boq_processor
-
-
-def sheet(folder, name, **sheets):
-    from openpyxl import Workbook
-    book = Workbook()
-    book.remove(book.active)
-    for title, rows in sheets.items():
-        ws = book.create_sheet(title)
-        for row in rows:
-            ws.append(row)
-    book.save(folder / name)
-    return str(folder / name)
-
-
-HEAD = ["Item", "Description", "Qty", "Unit", "Rate (AED)", "Amount (AED)"]
-
-
-def test_boq_keeps_the_currency_the_unit_and_every_row(folder):
-    told = adapter("boq_processor")(input=sheet(folder, "a.xlsx", Bill=[
-        HEAD, [1, "Excavate", 100, "m3", 450, 45000], [2, "Blinding", "100 m3", None, 300, "AED 30,000"], [None, "Total", None, None, None, 75000]]))
-    assert (told["total_cost"], told["currency"], told["item_count"], told["status"]) == (75000.0, "AED", 2, "success")
-    assert told["line_items"][1]["unit"] == "m3" and told["amounts_only"][0]["amount"] == 75000
-
-
-def test_boq_another_sheet_a_cut_file_and_a_cell_it_cannot_read_are_named(folder):
-    run = adapter("boq_processor")
-    row = [1, "Excavate", 1, "m3", 10, 10]
-    told = run(input={"file_path": sheet(folder, "two.xlsx", Cover=[["A tower"]], One=[HEAD, row], Two=[HEAD, row, row])})
-    assert told["status"] == "partial" and told["sheet"] == "One" and told["sheets_not_read"] == ["Two"]
-    assert run(input={"file_path": str(folder / "two.xlsx"), "sheet_name": "Two"})["item_count"] == 2
-    (folder / "cut.csv").write_text("Description,Qty,Unit,Rate,Amount\nWall,2,m2,5,10\nRoof,3,m", encoding="utf-8")
-    assert "cut there" in " ".join(run(file_path=str(folder / "cut.csv"))["warnings"])
-    (folder / "quote.csv").write_text('Description,Qty,Unit,Rate,Amount\nWall,2,m2,5,10\n"Roof and', encoding="utf-8")
-    assert run(file_path=str(folder / "quote.csv"))["complete"] is False
-    (folder / "words.csv").write_text("Description,Qty,Unit,Rate,Amount\nWall,2,m2,5,10\nRoof,3,m2,see note 4 and 7,\n", encoding="utf-8")
-    told = run(file_path=str(folder / "words.csv"))
-    assert told["status"] == "partial" and told["rows_not_read"][0]["row"] == 3 and told["total_cost"] == 10
-
-
-def test_boq_two_currencies_a_multiplier_and_no_currency(folder):
-    run = adapter("boq_processor")
-    told = run(input=sheet(folder, "mix.xlsx", B=[["Description", "Qty", "Rate", "Amount"], ["Pump", 1, "USD 100", "USD 100"], ["Pipe", 1, "EUR 100", "€100"]]))
-    assert told["total_cost"] is None and told["totals_by_currency"] == {"USD": 100.0, "EUR": 100.0}
-    told = run(input=sheet(folder, "k.xlsx", B=[["Description", "Qty", "Rate (SAR)", "Amount (SAR '000)"], ["Pump", 1, 5000, 5]]))
-    assert (told["total_cost"], told["currency"]) == (5000.0, "SAR")
-    bare = sheet(folder, "bare.xlsx", B=[["Description", "Qty", "Rate", "Amount"], ["Pump", 2, 50, 100]])
-    assert run(input=bare)["currency"] is None and run(input=bare, currency="QAR")["currency"] == "QAR"
-
-
-def test_boq_a_currency_that_stands_only_in_the_cell_s_format(folder):
-    from openpyxl import load_workbook
-    path = sheet(folder, "f.xlsx", B=[["Description", "Qty", "Rate", "Amount"], ["Pump", 2, 50, 100]])
-    book = load_workbook(path)
-    for cell in ("C2", "D2"):
-        book["B"][cell].number_format = '[$AED] #,##0.00'
-    book.save(path)
-    assert adapter("boq_processor")(input=path)["currency"] == "AED"
-
-
-def test_boq_the_product_s_file_holds(folder):
-    a = sheet(folder, "a.xlsx", B=[HEAD, [1, "Ours", 1, "m", 1, 1]])
-    b = sheet(folder, "b.xlsx", B=[HEAD, [1, "Theirs", 1, "m", 1, 1]])
-    for asked in ({"file_path": b}, b):
-        assert "file_path" in refused("boq_processor", input=asked, file_path=a)
-    (folder / "ours").mkdir()
-    assert "files_dir" in refused("boq_processor", input={"file_path": b}, files_dir=str(folder / "ours"))
-    assert "no line items" in refused("boq_processor", input=sheet(folder, "none.xlsx", B=[["a letter"], ["and its text"]]))
 
 
 # ------------------------------------------------------------------ analytics

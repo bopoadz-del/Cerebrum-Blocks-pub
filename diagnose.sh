@@ -51,7 +51,7 @@ python3 - << 'EOF'
 import os
 os.environ.setdefault("ENV", "test")
 from app.blocks import BLOCK_REGISTRY
-critical = ["chat", "pdf", "ocr", "construction", "drawing_qto",
+critical = ["chat", "pdf", "ocr", "drawing_qto",
             "primavera_parser", "bim_extractor", "library_container",
             "validation", "learning_engine"]
 for name in critical:
@@ -59,18 +59,7 @@ for name in critical:
 EOF
 
 echo
-echo "4. Container action surface — count of registered actions"
-python3 - << 'EOF'
-import os
-os.environ.setdefault("ENV", "test")
-from app.containers.construction import ConstructionContainer
-c = ConstructionContainer()
-actions = c.get_actions() if hasattr(c, "get_actions") else {}
-print(f"   construction container exposes {len(actions)} action(s)")
-EOF
-
-echo
-echo "5. File sizes (top 10 largest in uploads/)"
+echo "4. File sizes (top 10 largest in uploads/)"
 if [ -d uploads ]; then
     find uploads -type f -exec du -h {} + 2>/dev/null | sort -h | tail -10 || true
 fi

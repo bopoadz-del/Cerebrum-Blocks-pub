@@ -1,16 +1,13 @@
 import pytest
 """
 Comprehensive Block Test Suite
-Tests all 22 blocks (15 core + 7 containers)
+The core blocks and the containers of the Store
 """
 
 import asyncio
 import sys
 import time
-from typing import Dict, List, Tuple
 from datetime import datetime
-
-from tests.conftest import CONSTRUCTION_CONTAINER_PATH
 
 # Add project root to path
 sys.path.insert(0, '/workspaces/SSDPPG')
@@ -290,36 +287,8 @@ async def test_local_drive_block():
 
 
 # ============================================================================
-# DOMAIN CONTAINERS (7)
+# CONTAINERS
 # ============================================================================
-
-@pytest.mark.asyncio
-async def test_construction_container():
-    """Test Construction Container (requires kit install on virgin CB)."""
-    if not CONSTRUCTION_CONTAINER_PATH.exists():
-        print("\n⏭️  Skipping Construction Container — kit not installed")
-        return
-
-    print("\n🏗️ Testing Construction Container...")
-    start = time.time()
-    
-    try:
-        from app.containers.construction import ConstructionContainer
-        container = ConstructionContainer()
-        
-        # Test measurements extraction
-        result = await container.process({}, {"action": "extract_measurements"})
-        
-        if result.get("status") == "success" and "quantities" in result:
-            log_test("construction", "extract_measurements", True, 
-                     duration_ms=(time.time()-start)*1000)
-        else:
-            log_test("construction", "extract_measurements", False, 
-                     result.get("error", "Missing quantities"))
-                     
-    except Exception as e:
-        log_test("construction", "extract_measurements", False, str(e))
-
 
 @pytest.mark.asyncio
 async def test_security_container():
@@ -442,7 +411,6 @@ async def run_all_tests():
     print("🧠 CEREBRUM BLOCKS - COMPREHENSIVE TEST SUITE")
     print("=" * 70)
     print(f"Started: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"Testing: 22 blocks (15 core + 7 containers)")
     print("=" * 70)
     
     # Core AI Blocks
@@ -461,7 +429,6 @@ async def run_all_tests():
     await test_local_drive_block()
     
     # Domain Containers
-    await test_construction_container()
     await test_security_container()
     await test_ai_core_container()
     await test_store_container()

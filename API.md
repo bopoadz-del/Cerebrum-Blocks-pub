@@ -87,7 +87,7 @@ Authorization: Bearer YOUR_API_KEY
 ```json
 {
   "present": true,
-  "id": "document_engine",
+  "id": "pdf",
   "reuse": true,
   "source": "registry",
   "reads": [{"kind": "file", "scope": "input_document"}],

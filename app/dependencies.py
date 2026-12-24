@@ -315,8 +315,7 @@ async def require_api_key(
 async def init_blocks():
     """Lazy-only initialisation — pre-warm runs in a thread pool.
 
-    Earlier we pre-warmed core blocks here (chat/pdf/ocr/construction/
-    smart_orchestrator/skills) which pulls in sklearn/sympy/ezdxf etc.
+    Earlier we pre-warmed core blocks here, which pulls in sklearn/sympy/ezdxf etc.
     Even as a background asyncio task, those synchronous imports BLOCK
     THE EVENT LOOP. Render's health checker then times out hitting
     /health, marks the worker unhealthy, and kills it — visible in the
@@ -340,7 +339,7 @@ async def init_blocks():
         targets = list(BLOCK_REGISTRY.keys())
     else:
         targets = [
-            "chat", "pdf", "ocr", "skills",
+            "chat", "pdf", "ocr",
         ]
 
     def _warm_target(name: str) -> None:
@@ -375,12 +374,3 @@ async def init_blocks():
     if get_auth_block:
         try: get_auth_block()
         except Exception: logger.exception("get_auth_block init failed")
-
-    try:
-        if "smart_orchestrator" in block_instances and "skills" in block_instances:
-            orch = block_instances["smart_orchestrator"]
-            skills = block_instances["skills"]
-            if hasattr(orch, "wire_skills"):
-                orch.wire_skills(skills)
-    except Exception as e:
-        logger.warning("Failed to wire skills into smart_orchestrator: %s", e)

@@ -103,22 +103,6 @@ def test_no_file_is_refused(given):
     assert out["status"] == "error" and out["error"]
 
 
-def test_the_construction_container_reads_through_it(tmp_path):
-    from app.containers.construction import ConstructionContainer
-
-    paths = []
-    for name, text in (("base", yard_xer()), ("late", yard_xer().replace("2026-03-09 18:00", "2026-03-11 18:00"))):
-        paths.append(tmp_path / f"{name}.xer")
-        paths[-1].write_text(text, encoding="utf-8")
-    container = ConstructionContainer()
-    container.wire("primavera_parser", PrimaveraParserBlock())
-    out = asyncio.run(container.parse_primavera_schedule({}, {"file_path": str(paths[1]), "baseline_file": str(paths[0])}))
-    assert out["status"] == "success", out
-    assert out["delay_analysis"]["total_delay_days"] == 2
-    wbs = asyncio.run(container.generate_wbs({"brief": "a warehouse"}, {"target_count": 40}))
-    assert "cpm_error" not in wbs and wbs["summary"]["total_duration_days"] > 0
-
-
 # ---------- cpm_engine ----------
 def test_two_crews_that_never_meet_are_not_added_together():
     out = engine(action="histogram", activities=CREWS, work_weekdays=WEEK)

@@ -251,25 +251,6 @@ def test_mock_connector_bus_keeps_what_is_published_and_a_refusal_is_no_success(
     assert "not empty" in refused("mock_connector_bus", {"action": "publish", "system": "opera"})
 
 
-def test_vector_a_text_is_there_for_the_next_call_in_the_collection_that_was_said():
-    run("vector", {"id": "a", "text": "pump curve"}, action="add", collection="ours")
-    run("vector", {"id": "b", "text": "a rival's text", "collection": "theirs"}, action="add")
-    assert run("vector", {}, action="count", collection="ours")["count"] == 1
-    assert in_another_program("vector", {"id": "a"}, action="get", collection="ours")["text"] == "pump curve"
-    assert "collection" in refused("vector", {"query": "text", "collection": "theirs"}, action="search", collection="ours")
-
-
-def test_vector_scores_of_two_embeddings_are_not_given():
-    from app.blocks.vector import VectorBlock
-    import asyncio
-
-    run("vector", {"id": "a", "text": "pump curve"}, action="add")
-    server = VectorBlock()
-    server._embeddings_func = type("Model", (), {"encode": lambda self, text: __import__("numpy").ones(384)})()
-    told = asyncio.run(server.execute({"query": "pump"}, {"action": "search"}))
-    assert told["status"] == "error" and "mean nothing together" in told["result"]["error"]
-
-
 def test_event_bus_a_handler_hears_the_next_publish_and_a_failed_async_one_is_not_delivered():
     bus, heard = adapter("event_bus"), []
     assert "not kept over a restart" in bus.run(action="subscribe", topic="jobs.*", handler=heard.append)["lives"]

@@ -103,7 +103,6 @@ class LibrariesContainer(UniversalContainer):
 
     Routes to:
     - sympy_reasoning  → symbolic variance analysis
-    - boq_processor    → Excel/CSV BOQ parsing
     - spec_analyzer    → PDF spec extraction
     - formula_executor → chat-to-code formula execution
     - historical_benchmark → RS Means cost lookup
@@ -119,14 +118,13 @@ class LibrariesContainer(UniversalContainer):
     name = "libraries"
     version = "1.0.0"
     description = (
-        "Data and formula hub: formulas, bills, specifications, benchmarks, drawings, schedules and BIM by their blocks, "
+        "Data and formula hub: formulas, specifications, benchmarks, drawings, schedules and BIM by their blocks, "
         f"and which of {len(DOMAIN_LIBRARY_REGISTRY)} listed domain libraries are installed"
     )
     layer = 3
     tags = ["container", "libraries", "data", "formulas", "math", "domain"]
     requires = [
         "sympy_reasoning",
-        "boq_processor",
         "spec_analyzer",
         "formula_executor",
         "historical_benchmark",
@@ -159,7 +157,6 @@ class LibrariesContainer(UniversalContainer):
             {"icon": "🧮", "label": "Run Formula", "prompt": "Calculate concrete volume for a 10x8m slab 200mm thick"},
             {"icon": "💰", "label": "Benchmark Lookup", "prompt": "What is the benchmark rate for concrete C30?"},
             {"icon": "📚", "label": "Library Info", "prompt": "List all available domain libraries"},
-            {"icon": "📊", "label": "BOQ Parse", "prompt": "Parse and summarize this Bill of Quantities"},
         ],
     }
 
@@ -175,8 +172,6 @@ class LibrariesContainer(UniversalContainer):
             "sympy_reason":        self._delegate("sympy_reasoning"),
             "formula_execute":     self._delegate("formula_executor"),
             "formula_list":        self._formula_list,
-            # BOQ / Data
-            "boq_process":         self._delegate("boq_processor"),
             # Specs
             "spec_analyze":        self._delegate("spec_analyzer"),
             # Benchmarks
@@ -371,7 +366,7 @@ class LibrariesContainer(UniversalContainer):
             "status": "success",
             "actions": {
                 "formula_math": ["sympy_reason", "formula_execute", "formula_list"],
-                "data_parsing": ["boq_process", "spec_analyze", "drawing_qto", "primavera_parse", "bim_extract"],
+                "data_parsing": ["spec_analyze", "drawing_qto", "primavera_parse", "bim_extract"],
                 "benchmarks": ["benchmark_lookup"],
                 "recommendations": ["recommend", "rule_list"],
                 "machine_learning": ["learn", "tier_status"],

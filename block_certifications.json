@@ -186,7 +186,7 @@
       "level_cap": "none",
       "checks": {},
       "graded_at": "2026-12-11T20:55:11Z",
-      "expires_at": "2027-03-11T20:55:11Z",
+      "expires_at": "2027-03-11T20:55:11Z"
     },
     {
       "kind": "kit",
@@ -194,7 +194,7 @@
       "level_cap": "none",
       "checks": {},
       "graded_at": "2026-12-11T20:55:11Z",
-      "expires_at": "2027-03-11T20:55:11Z",
+      "expires_at": "2027-03-11T20:55:11Z"
     },
     {
       "kind": "kit",
@@ -202,7 +202,7 @@
       "level_cap": "none",
       "checks": {},
       "graded_at": "2026-12-11T20:55:11Z",
-      "expires_at": "2027-03-11T20:55:11Z",
+      "expires_at": "2027-03-11T20:55:11Z"
     },
     {
       "kind": "kit",
@@ -210,7 +210,7 @@
       "level_cap": "none",
       "checks": {},
       "graded_at": "2026-12-11T20:55:11Z",
-      "expires_at": "2027-03-11T20:55:11Z",
+      "expires_at": "2027-03-11T20:55:11Z"
     },
     {
       "kind": "kit",
@@ -218,7 +218,7 @@
       "level_cap": "none",
       "checks": {},
       "graded_at": "2026-12-11T20:55:11Z",
-      "expires_at": "2027-03-11T20:55:11Z",
+      "expires_at": "2027-03-11T20:55:11Z"
     },
     {
       "kind": "kit",
@@ -226,7 +226,7 @@
       "level_cap": "none",
       "checks": {},
       "graded_at": "2026-12-11T20:55:11Z",
-      "expires_at": "2027-03-11T20:55:11Z",
+      "expires_at": "2027-03-11T20:55:11Z"
     },
     {
       "block_id": "knowledge",
@@ -249,28 +249,6 @@
       "graded_at": "2026-12-11T20:52:45Z",
       "expires_at": "2027-03-11T20:52:45Z",
       "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/knowledge/grade.json"
-    },
-    {
-      "block_id": "medical_ehr_connector",
-      "kind": "connector",
-      "content_hash": "71bf86e74afa7b9886e2e37343de2534a4b356db4331810d51b208f609452784",
-      "verdict": "not_run",
-      "level_cap": "none",
-      "checks": {
-        "a.manifest_match": "pass",
-        "b.clean_sandbox": "not_run",
-        "c.real_inputs": "not_run",
-        "d.chain_test": "fail",
-        "e.clean_refusal": "pass",
-        "f.no_hardwiring": "pass",
-        "g.safe": "pass",
-        "h.mutation_test": "pass",
-        "i.declared_limits": "fail"
-      },
-      "reason": "connector with no test account (locked ruling 2) || b.clean_sandbox: needs FHIR_BASE_URL + FHIR credentials which the clean sandbox does not provide: FHIR_BASE_URL not configured || c.real_inputs: needs FHIR_BASE_URL + FHIR credentials; observed: patient_by_id: status=error {\"status\": \"error\", \"error\": \"FHIR_BASE_URL not configured\", \"error_kind\": \"unavailable\", \"auth\": {\"authenticated\": false, \"error\": \"FHIR_BASE_URL not configured\", \"error_kind\": \"unavailable\"}} | observations_for_patient: status=error {\"status\": \"error\", \"error\": \"FHIR_BASE_URL not configured\", \"error_kind\": \"unavailable\", \"auth\": {\"authenticated\": false, \"error\": \"FHIR",
-      "graded_at": "2026-12-11T20:54:13Z",
-      "expires_at": "2027-03-11T20:54:13Z",
-      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/medical_ehr_connector/grade.json"
     },
     {
       "block_id": "monitoring",
@@ -405,28 +383,6 @@
       "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/queue/grade.json"
     },
     {
-      "block_id": "skills",
-      "kind": "block",
-      "content_hash": "28c55e22eb28d4914b02b37976e0cab736d45917fc84a739541b9f9466d3c709",
-      "verdict": "pass_with_limits",
-      "level_cap": "prototype",
-      "checks": {
-        "a.manifest_match": "pass",
-        "b.clean_sandbox": "pass",
-        "c.real_inputs": "pass",
-        "d.chain_test": "pass",
-        "e.clean_refusal": "pass",
-        "f.no_hardwiring": "pass",
-        "g.safe": "pass",
-        "h.mutation_test": "pass",
-        "i.declared_limits": "fail"
-      },
-      "reason": "i.declared_limits: block.json declares no limits (max input size, max concurrent requests); limits must be declared and enforced in code",
-      "graded_at": "2026-12-11T20:50:36Z",
-      "expires_at": "2027-03-11T20:50:36Z",
-      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/skills/grade.json"
-    },
-    {
       "block_id": "storage",
       "kind": "block",
       "content_hash": "e420c30cb38f95c37443f6289ec0a29407af32fc629b86b130f0b767fd104b93",
@@ -469,28 +425,6 @@
       "graded_at": "2026-12-11T20:50:53Z",
       "expires_at": "2027-03-11T20:50:53Z",
       "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/traffic_manager/grade.json"
-    },
-    {
-      "block_id": "vector",
-      "kind": "rag",
-      "content_hash": "40b8af1d21b3d9f813ce538506658792072977f213b3f35448f8696727def7d0",
-      "verdict": "not_run",
-      "level_cap": "none",
-      "checks": {
-        "a.manifest_match": "pass",
-        "b.clean_sandbox": "pass",
-        "c.real_inputs": "pass",
-        "d.chain_test": "pass",
-        "e.clean_refusal": "pass",
-        "f.no_hardwiring": "pass",
-        "g.safe": "pass",
-        "h.mutation_test": "pass",
-        "i.declared_limits": "fail"
-      },
-      "reason": "rag: not_run: the 25/75 test set is not defined for the grader",
-      "graded_at": "2026-12-11T20:51:04Z",
-      "expires_at": "2027-03-11T20:51:04Z",
-      "evidence_link": "gdrive:STORE_GRADER_VAULT/store_grader_golden_batch_a882c49.tar.gz#evidence/vector/grade.json"
     },
     {
       "block_id": "vector_search",

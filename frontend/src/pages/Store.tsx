@@ -46,7 +46,6 @@ import {
 import { toast } from 'sonner';
 
 const REQUIRED_GENERIC_BLOCKS = ['pdf', 'ocr', 'chat', 'image'] as const;
-const CONSTRUCTION_ARTIFACT_COUNT = 32;
 const DOCS_GENERIC_BLOCKS_URL =
   'https://github.com/bopoadz-del/Cerebrum-Blocks/blob/main/docs/generic_blocks.md';
 
@@ -236,7 +235,7 @@ function PreInstallChecklistModal({
   onConfirm: () => void;
 }) {
   const isConstruction = kit.id === 'construction';
-  const artifactCount = kit.artifacts?.length ?? (isConstruction ? CONSTRUCTION_ARTIFACT_COUNT : 0);
+  const artifactCount = kit.artifacts?.length ?? 0;
   const installable = isKitInstallable(kit);
   const allBlocksPresent = REQUIRED_GENERIC_BLOCKS.every(b => genericBlockStatus[b]);
 

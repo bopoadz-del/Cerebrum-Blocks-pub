@@ -177,47 +177,18 @@ def test_ci_runs_the_census_and_does_not_allow_it_to_fail():
     assert "continue-on-error: true" not in window
 
 
-# -- ST-2 B2: the code-less-looking entry (construction) resolves to
-# -- ST-2 B2: the code-less-looking entries (construction) resolve to
-# the existing container code, and the gate goes red if that link breaks. ----
-
-_CONTAINER_ENTRIES = {
-    "construction": ("app.containers.construction", "ConstructionContainer"),
-}
+# -- ST-2 B2: an entry whose code stands under another name resolves to it, and the gate goes red if that link breaks. ----
 
 
-@pytest.mark.parametrize("name", sorted(_CONTAINER_ENTRIES))
-def test_container_entry_resolves_to_existing_code_with_actions(name):
-    import importlib
-
-    assert census.resolve_entrypoint(name) == _CONTAINER_ENTRIES[name]
-    # Both declarations of the link must hold: the census map and the kit
-    # manifest the runtime loads the container from.
-    assert census.SPECIAL_ENTRYPOINTS.get(name) == _CONTAINER_ENTRIES[name]
-    kit = json.loads(
-        (Path(census.REGISTRY_ROOT).parent / "block_store" / "kits" / name / "manifest.json")
-        .read_text(encoding="utf-8")
-    )
-    assert kit["container"]["class"] == ".".join(_CONTAINER_ENTRIES[name])
-    live = census.REGISTRY_ROOT / name
-    assert census.inspect_block(live) is None
-    module_path, entry = _CONTAINER_ENTRIES[name]
-    cls = getattr(importlib.import_module(module_path), entry)
-    assert cls.name == name
-    actions = cls().get_actions()
-    assert actions, f"{name} exposes no actions"
-    assert all(callable(h) for h in actions.values())
-
-
-@pytest.mark.parametrize("name", sorted(_CONTAINER_ENTRIES))
+@pytest.mark.parametrize("name", ["program_engine"])
 @pytest.mark.parametrize(
     "broken, reason",
     [
         (("app.containers.zz_no_such_module", "X"), "failed to import"),
-        (("app.containers.construction", "NoSuchEntrypoint"), "has no entrypoint"),
+        (("app.containers.base", "NoSuchEntrypoint"), "has no entrypoint"),
     ],
 )
-def test_a_missing_or_broken_container_entrypoint_is_a_finding(monkeypatch, name, broken, reason):
+def test_a_missing_or_broken_special_entrypoint_is_a_finding(monkeypatch, name, broken, reason):
     monkeypatch.setitem(census.SPECIAL_ENTRYPOINTS, name, broken)
     finding = census.inspect_block(census.REGISTRY_ROOT / name)
     assert finding is not None and finding.block == name and reason in finding.reason

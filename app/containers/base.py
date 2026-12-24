@@ -5,11 +5,11 @@ On publish/install, that file is copied to ``app/containers/{domain}.py`` (see m
 ``skeleton_artifacts`` / ``artifacts``). Subclasses must implement ``get_actions()``
 and may override ``get_rag_filters()`` for domain-scoped retrieval.
 
-Example skeleton (``block_store/kits/medical/container.py``)::
+Example skeleton (``block_store/kits/{domain}/container.py``)::
 
-    class MedicalContainer(DomainContainer):
-        name = "medical"
-        system_prompt_file = "medical_expert.txt"
+    class FieldContainer(DomainContainer):
+        name = "field"
+        system_prompt_file = "field_expert.txt"
 
         def __init__(self, kit_root: Path | None = None) -> None:
             self.kit_root = kit_root or Path(__file__).resolve().parent
@@ -80,7 +80,7 @@ class DomainContainer(UniversalContainer):
     async def chat(self, input_data: Any, params: Dict | None = None) -> Dict:
         """Route to the platform ``chat`` block with domain prompt injection.
 
-        Mirrors the ConstructionContainer pattern: if the caller did not supply
+        If the caller did not supply
         ``system_prompt`` or ``system_prompt_file``, inject ``self.system_prompt_file``.
         """
         chat_block = self._resolve_block("chat")

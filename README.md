@@ -34,7 +34,7 @@ products, clients, and domain kits.
 
 | Category | Examples (real block names) |
 |---|---|
-| **Reasoning / chat** | chat, agent_swarm, smart_orchestrator, adaptive_router |
+| **Reasoning / chat** | chat, agent_swarm, adaptive_router |
 | **Retrieval** | vector_search, knowledge |
 | **Formulas** | formula_executor, formula_executor_v2, construction_advisor (cited construction KB) |
 | **Documents** | pdf, ocr, spec_analyzer, bim_extractor |
@@ -48,10 +48,7 @@ means "certified and versioned" (signature verification is parked, see
 Security below) — these are candidate material the COLLECTOR can survey
 and promote, not certified inventory:
 
-- **Alias** (`document_engine_block`) — a path shim of the
-  already-registered `document_engine` block (the package shadows the
-  module); registering it would duplicate identity, not capability.
-- **Library helpers** (`ifc_loader`, `_knowledge`, `_procedure_routing`) —
+- **Library helpers** (`ifc_loader`, `_knowledge`) —
   shared modules consumed by registered blocks, not blocks themselves.
 
 Newly registered in the close-out: estate blocks,
@@ -121,7 +118,6 @@ uvicorn app.main:app --reload           # serve on :8000  (GET /health -> {"stat
 - [API.md](API.md) — the HTTP API surface
 - [docs/STORE_INVENTORY.md](docs/STORE_INVENTORY.md) — the verified inventory (blocks, kits, vertical readiness, known defects)
 - [REPO_STATUS.md](REPO_STATUS.md) — current inventory and status
-- [SKILLS_BLOCK_LOGIC.md](SKILLS_BLOCK_LOGIC.md) — block logic notes
 - [docs/decisions/phase1-dead-controls.md](docs/decisions/phase1-dead-controls.md) — control dispositions (wired vs deleted)
 - [PARKED_BLOCKERS.md](PARKED_BLOCKERS.md) — honestly parked work (block signing is resolved; see the file)
 

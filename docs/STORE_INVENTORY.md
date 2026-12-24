@@ -41,9 +41,10 @@ fourteen kinds of papers (`<field>_v2`), `channel_router`, `attrition_scorer`, `
 `hkia_gn16_rules` and `evidence_classifier`. Their method is in the four packs marked with a star;
 code there works out sums and nothing else. `answer_quality_scorer`, `rule_intent_router` and
 `discovery` were taken out without a pack: judging an answer, a message or a choice of blocks is
-the model's own work, and `kernel_harness` checks what can be checked. `smart_orchestrator` (the
-construction container calls it) and `skills` (the Store's own `/skills` routes) judge by keywords
-too and stay for now.
+the model's own work, and `kernel_harness` checks what can be checked. `smart_orchestrator` and
+`skills`, which guessed actions and deliverables by keywords, went after them with the `construction` container,
+`boq_processor` and `document_engine`; `vector`, `video_anomaly_trigger` and `medical_ehr_connector` too. Documents are
+read by `pdf` (PDF, Word and Excel), and what they mean is read by the model.
 
 Whether a pack was tested and graded is its own `certificate.json`'s to say.
 
@@ -79,7 +80,7 @@ Whether a pack was tested and graded is its own `certificate.json`'s to say.
 | Vertical | Kit | Domain blocks (beyond the generic core) |
 |---|---|---|
 | insurance | insurance | agency_hierarchy, producer_record, agency_commission_engine, distribution_analytics |
-| construction | construction | construction_v2, boq_processor, spec_analyzer, sympy_reasoning, drawing_qto, primavera_parser, smart_orchestrator, jetson_gateway, bim_extractor, bim, learning_engine, recommendation_template, project_reasoner |
+| construction | construction | construction_v2, spec_analyzer, sympy_reasoning, drawing_qto, primavera_parser, jetson_gateway, bim_extractor, bim, learning_engine, recommendation_template, project_reasoner |
 | finance | none | money_records, money_compare, budget_control, code_tree_check |
 | real estate | real_estate | estate_registry, estate_maintenance, evidence_verifier, readiness_engine, portfolio_rollup (real since `main` `9b8d781f`) |
 | mep coordination | mep_coordination | geometry_engine, clearance_rules, clash_triage, clash_resolver, bcf_export, version_diff, model_clone (registered 2026-09-19; signing parked) |
@@ -101,8 +102,8 @@ time (2b).
 
 ### Excluded — no testing (declared)
 
-medical, veterinary, pharma. The Store holds no kit and no reader for
-them; `medical_ehr_connector` only fetches records.
+medical, veterinary, pharma. The Store holds no kit, no reader and no
+connector for them.
 
 ### Unverified — kit exists, not on the ready list
 
@@ -124,19 +125,18 @@ billing_entitlement, notification_mailer, approval_action, block_runner)
 `universal_business` kit does not exist in `block_store/kits/` and is
 removed from this inventory.
 
-## Registry blocks (179) — categories
+## Registry blocks (174) — categories
 
 - **Registered `*_v2` blocks (4)**: construction_v2, formula_executor_v2, ocr_v2, pdf_v2.
-- **Unregistered modules (4, by design)**: `document_engine_block` (alias
-  shim for the registered `document_engine` package), and the library
-  helpers `ifc_loader`, `_knowledge`, `_procedure_routing` — helpers, not
-  blocks; the registry counts blocks.
+- **Unregistered modules (2, by design)**: the library helpers
+  `ifc_loader` and `_knowledge` — helpers, not blocks; the registry
+  counts blocks.
 - **Generic core**: pdf, ocr, chat, image, formula_executor(_v2).
 - **Cross-cutting plumbing**: database, storage, queue, workflow,
   notification, team, validation, audit, dashboard, analytics, event_bus,
-  file_hasher, document_engine, capture, knowledge, memory, search, web,
-  email, auth, rate_limiter, cache_manager, monitoring, secrets, skills,
-  review, sandbox, orchestration/smart_orchestrator.
+  file_hasher, capture, knowledge, memory, search, web,
+  email, auth, rate_limiter, cache_manager, monitoring, secrets,
+  review, sandbox, orchestrator.
 - **Governance & security** (universal_kernel): identity,
   authorization_policy, scope_guard, rate_limit_guard, audit_evidence
   (SHA-256 chain — REAL), provenance_verification (digest/root-hash — REAL).

@@ -23,9 +23,9 @@ _ROOT = Path(__file__).resolve().parents[2]
 GOLDEN_BATCH = (
     "auth", "chat", "config", "context_broker",
     "event_bus", "failover", "formula_executor_v2",
-    "image", "knowledge", "medical_ehr_connector",
+    "image", "knowledge",
     "monitoring", "notification", "ocr", "orchestrator", "pdf",
-    "queue", "skills", "storage", "traffic_manager", "vector",
+    "queue", "storage", "traffic_manager",
     "vector_search", "workflow",
 )
 
@@ -61,7 +61,7 @@ OBJECT_INPUT_BLOCKS = [b for b in GOLDEN_BATCH if _object_only(b)]
 
 
 def test_the_object_input_blocks_include_the_ones_that_took_strings():
-    assert {"vector", "storage"} <= set(OBJECT_INPUT_BLOCKS)
+    assert {"config", "storage"} <= set(OBJECT_INPUT_BLOCKS)
 
 
 @pytest.mark.parametrize("block_id", OBJECT_INPUT_BLOCKS)

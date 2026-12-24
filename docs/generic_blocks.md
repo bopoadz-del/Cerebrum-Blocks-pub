@@ -6,14 +6,13 @@ Registry source: `app/blocks/__init__.py` → `_GENERIC_BLOCK_SPECS`.
 
 ---
 
-## Document extraction (4)
+## Document extraction (3)
 
 | Block | Purpose |
 |-------|---------|
-| `pdf` | PDF text and table extraction |
+| `pdf` | The whole text of a PDF, Word or Excel file, tables included |
 | `ocr` | OCR for scanned documents and drawings |
 | `image` | Image description and vision analysis |
-| `document_engine` | Unified document ingestion pipeline |
 
 ## AI / language (5)
 
@@ -57,7 +56,7 @@ Registry source: `app/blocks/__init__.py` → `_GENERIC_BLOCK_SPECS`.
 | Drives (`local_drive`, `google_drive`, …) | `CEREBRUM_VIRGIN=false` |
 | MCP (`mcp_adapter`, `mcp_consumer`) | `CEREBRUM_VIRGIN=false` |
 | Construction domain | `CEREBRUM_DOMAIN_KITS=construction` or store install |
-| `construction_v2`, `boq_processor`, … | Bundled with construction kit |
+| `construction_v2`, `drawing_qto`, … | Bundled with construction kit |
 
 ---
 
@@ -66,7 +65,7 @@ Registry source: `app/blocks/__init__.py` → `_GENERIC_BLOCK_SPECS`.
 When a kit installs onto a Fork instance:
 
 1. Artifacts copy from `block_store/kits/{id}/bundle/` → target `app/`
-2. `data/domain_kit_registry.json` records `container_class` + block list
+2. `data/domain_kit_registry.json` records block list, and the container's class where the kit has one
 3. Next boot: `domain_kit_loader` merges kit blocks into `BLOCK_REGISTRY`
 
 Example after construction install:
@@ -75,9 +74,8 @@ Example after construction install:
 {
   "kits": {
     "construction": {
-      "container_class": "app.containers.construction.ConstructionContainer",
-      "blocks": ["boq_processor", "spec_analyzer", "..."],
-      "version": "3.1"
+      "blocks": ["construction_v2", "spec_analyzer", "..."],
+      "version": "4.0"
     }
   }
 }

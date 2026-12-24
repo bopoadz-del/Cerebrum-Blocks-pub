@@ -4,13 +4,12 @@ import shutil
 import sqlite3
 import sys
 import uuid
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from app.dependencies import require_api_key, block_instances, _create_block_instance
-from app.blocks import BLOCK_REGISTRY
+from app.dependencies import get_block_instance, require_api_key
 from app.core.places import remember_upload
 from app.core.trust_scope import server_scope
 
@@ -176,22 +175,64 @@ async def upload_v1_endpoint(file: UploadFile = File(...), auth: dict = Depends(
 
 
 # ---------------------------------------------------------------------------
-# Document Engine Ingest Endpoint
+# Reading documents
 # ---------------------------------------------------------------------------
 
 class IngestResponse(BaseModel):
+    """What was read. Nothing in it is judged: which sentence is a requirement, a risk or a date is the reader's to say."""
+
     status: str
     documents_parsed: int
-    glossary_count: int
-    requirements_count: int
-    constraints_count: int
-    schedule_targets_count: int
-    equipment_specs_count: int
-    risks_count: int
-    output: dict
+    platform_blocks_used: List[str]
+    output: Dict[str, Any]
+
+
+_INGEST_EXTENSIONS = (".pdf", ".docx", ".xlsx", ".doc", ".xls")
+
+
+async def _read_documents(uploads: List[Optional[UploadFile]]) -> Dict[str, Any]:
+    """Each file's whole text by the ``pdf`` block, which reads PDF, Word and Excel. A row of a Word or Excel table is a line of the
+    text with a tab between its cells. What a file leaves out (a page without text, a formula without a result) stands in
+    ``parse_warnings``; a file that cannot be read is refused by its name."""
+    given = [upload for upload in uploads if upload is not None]
+    if not given:
+        raise HTTPException(400, "No valid files provided. Upload at least one PDF/DOCX/XLSX")
+    names = [os.path.basename((upload.filename or "unknown").strip().replace("\\", "/")) for upload in given]
+    for name in names:
+        ext = os.path.splitext(name.lower())[1]
+        if ext not in _INGEST_EXTENSIONS:
+            raise HTTPException(400, f"File type '{ext}' not supported for ingest")
+
+    documents, warnings = [], []
+    for upload, name in zip(given, names):
+        path = os.path.join(DATA_DIR, f"{uuid.uuid4().hex[:8]}_{name}")
+        try:
+            with open(path, "wb") as buffer:
+                shutil.copyfileobj(upload.file, buffer)
+            read = await get_block_instance("pdf").process({}, {"file_path": path})
+        finally:
+            try:
+                os.remove(path)
+            except OSError as exc:
+                logger.warning("ingest: the copy %s could not be taken away: %s", path, exc)
+        if read.get("status") != "success":
+            raise HTTPException(422, f"{name}: {read.get('error') or 'the file could not be read'}")
+        documents.append({"filename": name, **{k: read[k] for k in ("text", "pages", "total_chars", "engine", "incomplete", "pages_without_text") if k in read}})
+        if read.get("incomplete"):
+            warnings.append(f"{name}: {read['incomplete']}")
+
+    text = "\n\n".join(f"--- {d['filename']} ---\n{d['text']}" for d in documents)
+    return {
+        "documents": documents,
+        "raw_text": text,
+        "raw_text_total_chars": len(text),
+        "complete": not warnings,
+        "parse_warnings": warnings,
+    }
 
 
 @router.post("/ingest", response_model=IngestResponse)
+@router.post("/ingest-via-block", response_model=IngestResponse)
 async def ingest(
     pdf: Optional[UploadFile] = File(None, description="PDF document (BOD, spec, drawing)"),
     docx: Optional[UploadFile] = File(None, description="Word document (RFP, contract)"),
@@ -199,191 +240,28 @@ async def ingest(
     output_format: str = "json",
     auth: dict = Depends(require_api_key),
 ):
-    """Document Engine — Parse → Reason → Map pipeline.
+    """The whole text of a PDF, a Word and an Excel file, their tables in it, as JSON or YAML.
 
-    Upload technical documents and run the 3-layer reasoning pipeline:
-    Layer 1 (Parse): Extract text, tables, glossary, figures
-    Layer 2 (Reason): 8 semantic pipelines (requirements, constraints, risks, etc.)
-    Layer 3 (Map): Structured output + downstream feeds for schedule/cost/risk engines
-
-    Returns structured JSON/YAML consumable by downstream blocks.
+    Both paths give the same answer. The files are not kept.
 
     NOTE: not consumed by the SPA today (the SPA uses `/upload` then
     `/v1/execute`). Direct API or programmatic callers only.
     """
-    saved_paths = {}
-    temp_files = []
-
     try:
-        # --- Layer 0: Accept & persist uploads ---
-        for file_obj, key in [(pdf, "pdf"), (docx, "docx"), (xlsx, "xlsx")]:
-            if file_obj is None:
-                continue
+        output = await _read_documents([pdf, docx, xlsx])
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("ingest failed")
+        raise HTTPException(status_code=500, detail="Ingest failed") from exc
 
-            # Validate extension
-            original_name = (file_obj.filename or "unknown").strip()
-            _, ext = os.path.splitext(original_name.lower())
-            if ext not in (".pdf", ".docx", ".xlsx", ".doc", ".xls"):
-                raise HTTPException(400, f"File type '{ext}' not supported for ingest")
-
-            # Save to temp
-            file_id = str(uuid.uuid4())[:8]
-            filename = f"{file_id}_{original_name}"
-            filepath = os.path.join(DATA_DIR, filename)
-
-            with open(filepath, "wb") as buffer:
-                shutil.copyfileobj(file_obj.file, buffer)
-
-            saved_paths[key] = filepath
-            temp_files.append(filepath)
-
-        if not saved_paths:
-            raise HTTPException(400, "No valid files provided. Upload at least one PDF/DOCX/XLSX")
-
-        # --- Layer 1-3: Run pipeline ---
-        from app.blocks.document_engine.main import parse_all
-        from app.blocks.document_engine.reasoner import DocumentReasoner
-        from app.blocks.document_engine.mapper import DocumentMapper
+    count = len(output["documents"])
+    if output_format == "yaml":
         import yaml
-
-        # Prefer the migrated app/blocks/document_engine/ location.
-        config_path = os.path.join(os.path.dirname(__file__), "..", "..", "app", "blocks", "document_engine", "config.yaml")
-        config_path = os.path.abspath(config_path)
-        if not os.path.exists(config_path):
-            # Fallback: resolve from project root via DATA_DIR.
-            config_path = os.path.join(DATA_DIR, "..", "app", "blocks", "document_engine", "config.yaml")
-            config_path = os.path.abspath(config_path)
-        if not os.path.exists(config_path):
-            # Legacy fallback for P3 transition.
-            config_path = os.path.join(os.path.dirname(__file__), "..", "..", "blocks", "document_engine", "config.yaml")
-            config_path = os.path.abspath(config_path)
-
-        if os.path.exists(config_path):
-            with open(config_path, "r") as f:
-                full_config = yaml.safe_load(f)
-            config = full_config.get("document_engine", full_config)
-        else:
-            config = {}
-
-        documents = parse_all(saved_paths, config)
-
-        reasoner = DocumentReasoner(config)
-        reasoned = reasoner.reason(documents)
-
-        mapper = DocumentMapper(config)
-        structured = mapper.map_to_structured(reasoned)
-
-        result = structured.to_dict()
-        result["status"] = "success"
-        result["documents_parsed"] = len(documents)
-
-        if output_format == "yaml":
-            import json
-            from fastapi.responses import PlainTextResponse
-            return PlainTextResponse(
-                content=structured.to_yaml(),
-                media_type="application/x-yaml",
-                headers={"X-Documents-Parsed": str(len(documents))}
-            )
-
-        return {
-            "status": "success",
-            "documents_parsed": len(documents),
-            "glossary_count": len(result.get("glossary", {})),
-            "requirements_count": len(result.get("requirements", [])),
-            "constraints_count": len(result.get("constraints", [])),
-            "schedule_targets_count": len(result.get("schedule_targets", [])),
-            "equipment_specs_count": len(result.get("equipment_specs", [])),
-            "risks_count": len(result.get("risks", [])),
-            "output": result,
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Ingest pipeline failed: {str(e)}")
-    finally:
-        # Cleanup temp files
-        for tmp in temp_files:
-            try:
-                if os.path.exists(tmp):
-                    os.remove(tmp)
-            except Exception:
-                pass
-
-
-@router.post("/ingest-via-block")
-async def ingest_via_block(
-    pdf: Optional[UploadFile] = File(None, description="PDF document"),
-    docx: Optional[UploadFile] = File(None, description="Word document"),
-    xlsx: Optional[UploadFile] = File(None, description="Excel file"),
-    output_format: str = "json",
-    auth: dict = Depends(require_api_key),
-):
-    """Document Engine via platform block registry (dependencies auto-wired).
-
-    Same pipeline as /ingest but routes through BLOCK_REGISTRY so platform
-    blocks (pdf, ocr) are resolved and injected automatically.
-    """
-    saved_paths = {}
-    temp_files = []
-
-    try:
-        for file_obj, key in [(pdf, "pdf"), (docx, "docx"), (xlsx, "xlsx")]:
-            if file_obj is None:
-                continue
-            original_name = (file_obj.filename or "unknown").strip()
-            _, ext = os.path.splitext(original_name.lower())
-            if ext not in (".pdf", ".docx", ".xlsx", ".doc", ".xls"):
-                raise HTTPException(400, f"File type '{ext}' not supported")
-            file_id = str(uuid.uuid4())[:8]
-            filename = f"{file_id}_{original_name}"
-            filepath = os.path.join(DATA_DIR, filename)
-            with open(filepath, "wb") as buffer:
-                shutil.copyfileobj(file_obj.file, buffer)
-            saved_paths[key] = filepath
-            temp_files.append(filepath)
-
-        if not saved_paths:
-            raise HTTPException(400, "No valid files provided")
-
-        # Resolve or create the document_engine block instance
-        if "document_engine" not in block_instances:
-            block_instances["document_engine"] = _create_block_instance(BLOCK_REGISTRY["document_engine"])
-
-        block = block_instances["document_engine"]
-        result = await block.process({
-            "pdf_path": saved_paths.get("pdf"),
-            "docx_path": saved_paths.get("docx"),
-            "xlsx_path": saved_paths.get("xlsx"),
-        }, {"output_format": output_format})
-
-        if result.get("status") == "error":
-            raise HTTPException(500, result.get("error", "Document engine failed"))
-
-        if output_format == "yaml":
-            from fastapi.responses import PlainTextResponse
-            import yaml as yaml_lib
-            return PlainTextResponse(
-                content=yaml_lib.dump(result, sort_keys=False, allow_unicode=True),
-                media_type="application/x-yaml",
-            )
-
-        return {
-            "status": "success",
-            "documents_parsed": result.get("documents_parsed", 0),
-            "platform_blocks_used": result.get("platform_blocks_used", []),
-            "output": result,
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Ingest via block failed: {str(e)}")
-    finally:
-        for tmp in temp_files:
-            try:
-                if os.path.exists(tmp):
-                    os.remove(tmp)
-            except Exception:
-                pass
+        from fastapi.responses import PlainTextResponse
+        return PlainTextResponse(
+            content=yaml.safe_dump(output, sort_keys=False, allow_unicode=True),
+            media_type="application/x-yaml",
+            headers={"X-Documents-Parsed": str(count)},
+        )
+    return {"status": "success", "documents_parsed": count, "platform_blocks_used": ["pdf"], "output": output}

@@ -1,13 +1,12 @@
 # Connector Workflows
 
-Reactive video analytics, medical EHR connector patterns, and the platform
+Reactive video analytics and the platform
 reactive workflow engine for Cerebrum Blocks.
 
 ## Reactive workflow engine (auto-chaining)
 
 The platform **ReactiveWorkflowEngine** (`app/core/reactive_workflow.py`) matches
-connector events to registered triggers and executes block step chains without
-manual `video_anomaly_trigger` wiring.
+connector events to registered triggers and executes block step chains.
 
 ### Default built-in trigger
 
@@ -37,63 +36,19 @@ curl -X POST http://localhost:8000/v1/workflows/triggers \
   -d '{
     "event_type": "video.anomaly",
     "min_severity": "high",
-    "description": "Critical anomalies → video_anomaly_trigger",
+    "description": "High anomalies → notification",
     "steps": [
       {
-        "block_id": "video_anomaly_trigger",
-        "params": {"action": "evaluate", "channel": "webhook"},
+        "block_id": "notification",
+        "params": {"action": "send"},
         "input_mapping": {
-          "metadata": "metadata",
+          "message": "message",
           "channel": "notify_channel",
           "url": "notify_to"
         }
       }
     ]
   }'
-```
-
-### Manual chaining (still supported)
-
-The `video_anomaly_trigger` block remains available for explicit `/execute` or
-orchestrator chains:
-
-```json
-{
-  "workflow_id": "video-anomaly-alert",
-  "steps": [
-    {
-      "block": "video_metadata_ingest",
-      "params": { "action": "ingest" },
-      "input": {
-        "camera_id": "lobby-1",
-        "source_id": "jetson-edge-01",
-        "zones": [
-          { "zone_id": "lobby", "count": 42, "capacity": 50 }
-        ],
-        "anomalies": [
-          {
-            "anomaly_type": "overcrowding",
-            "severity": "high",
-            "zone_id": "lobby",
-            "confidence": 0.92
-          }
-        ]
-      }
-    },
-    {
-      "block": "video_anomaly_trigger",
-      "params": {
-        "action": "evaluate",
-        "channel": "webhook",
-        "send_notification": "true"
-      },
-      "input": {
-        "url": "https://hooks.example.com/video-alerts",
-        "message": "Lobby overcrowding detected"
-      }
-    }
-  ]
-}
 ```
 
 ## REST shortcut (auto-chains via reactive engine)
@@ -115,21 +70,6 @@ Response includes `workflow` with step results when triggers fire.
 
 Set `"auto_trigger": false` to ingest only (no reactive chain).
 
-## Medical EHR (FHIR) fetch
-
-```bash
-curl -X POST http://localhost:8000/v1/connectors/medical/ehr \
-  -H "Authorization: Bearer $CEREBRUM_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"resource": "Patient", "resource_id": "example"}'
-```
-
-Environment:
-
-- `FHIR_BASE_URL` — FHIR server base (e.g. `https://fhir.example.com/r4`)
-- `FHIR_ACCESS_TOKEN` — Bearer token (preferred)
-- `FHIR_CLIENT_ID` / `FHIR_CLIENT_SECRET` — optional client credentials
-
 ## Domain connector kits
 
 | Kit          | Connectors                                      | Key env vars                          |
@@ -137,8 +77,8 @@ Environment:
 | law          | `pacer_connector`, `caselaw_connector`          | `PACER_*`, `CASELAW_*`                |
 | maintenance  | `cmms_connector`, `iot_sensor_connector`        | `CMMS_*`, `IOT_*`                     |
 
-The Opera connector (`app/blocks/core/opera_connector.py`, `POST /v1/connectors/hotel/opera`) and the
-FHIR connector (`medical_ehr_connector`) belong to no kit.
+The Opera connector (`app/blocks/core/opera_connector.py`, `POST /v1/connectors/hotel/opera`)
+belongs to no kit.
 
 Install skeleton kits from the Block Store (`POST /store/containers/{kit_id}/install`).
 

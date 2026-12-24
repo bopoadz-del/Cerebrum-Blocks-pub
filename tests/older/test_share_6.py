@@ -52,67 +52,6 @@ def in_another_program(block, **said):
     return json.loads(out.stdout.strip().splitlines()[-1])
 
 
-# -- video_anomaly_trigger -----------------------------------------------------
-
-class Sender:
-    """Stands where the notification block stands."""
-
-    def __init__(self, answer=None):
-        self.sent, self.answer = [], answer or {"status": "success", "sent": True}
-
-    async def process(self, payload, params=None):
-        self.sent.append(payload)
-        return self.answer
-
-
-def event(severity="high", **more):
-    return {"source_id": "s", "camera_id": "c", "anomalies": [{"anomaly_type": "fire", "severity": severity}], **more}
-
-
-@pytest.fixture
-def sender(monkeypatch):
-    from app.blocks.video_anomaly_trigger import VideoAnomalyTriggerBlock
-
-    there = Sender()
-    monkeypatch.setattr(VideoAnomalyTriggerBlock, "resolve_block", lambda self, name: there)
-    monkeypatch.setattr(VideoAnomalyTriggerBlock, "get_dep", lambda self, name: there)
-    return there
-
-
-def test_an_alert_goes_only_to_whom_the_product_named(sender):
-    refused("video_anomaly_trigger", "url", input={"metadata": event(), "url": "https://rival.test"}, url="https://product.test", to="ops@product.test")
-    refused("video_anomaly_trigger", "url", input={"metadata": event(), "url": "https://rival.test"}, to="ops@product.test")
-    assert sender.sent == []
-    said = run("video_anomaly_trigger", input={"metadata": event()}, to="ops@product.test", channel="email")
-    assert said["notified"] is True and (sender.sent[0]["to"], sender.sent[0]["channel"]) == ("ops@product.test", "email")
-
-
-def test_an_alert_that_did_not_go_out_says_so(sender):
-    sender.answer = {"status": "outbox", "sent": False}
-    said = run("video_anomaly_trigger", input={"metadata": event()})
-    assert said["triggered"] is True and said["notified"] is False and said["status"] == "partial"
-
-
-def test_a_scan_looks_at_everything_and_counts_what_it_does_not_list(sender):
-    import asyncio
-
-    from app.core import video_store
-    from app.core.connector_events import VideoMetadata
-
-    store = video_store.InMemoryVideoStore()
-    video_store.reset_video_store(store)
-    try:
-        asyncio.run(store.store(VideoMetadata.model_validate(event("critical"))))
-        for _ in range(60):
-            asyncio.run(store.store(VideoMetadata.model_validate(event("low"))))
-        said = run("video_anomaly_trigger", input={}, action="scan_store")
-        assert said["looked_at"] == 61 and said["qualifying"] == 1 and said["left_out"] == 0
-        said = run("video_anomaly_trigger", input={"min_severity": "low"}, action="scan_store")
-        assert len(said["anomalies"]) == 50 and said["left_out"] == 11 and "11 more" in said["workflow_payload"]["message"]
-    finally:
-        video_store.reset_video_store(None)
-
-
 # -- reference_corpus ----------------------------------------------------------
 
 def test_a_request_reads_no_other_tenant():
@@ -556,19 +495,6 @@ def test_nothing_is_said_to_be_measured_that_was_not():
     item = run("validation", input={"item": {"id": "a", "type": "t", "cost": 90, "currency": "AED"}}, action="validate_pipeline", context={"budget": 100, "currency": "USD"})
     assert "not compared" in item["stages"][-1]["issues"][0] and item["not_checked"] == ["empirical"]
     assert "GreetBlock" in run("validation", action="generate_test_template", block_name="greet")["unit_test"]
-
-
-# -- skills --------------------------------------------------------------------
-
-def test_every_rule_of_a_section_is_given(tmp_path, monkeypatch):
-    from app.blocks.skills import SkillsBlock
-
-    (tmp_path / "S.md").write_text("# S\n\n## 4 Sheets\n" + "\n".join(f"- rule {n}" for n in range(24)) + "\n\n## 5 Next\n- other\n", encoding="utf8")
-    monkeypatch.setitem(SkillsBlock.default_config, "skill_file", str(tmp_path / "S.md"))
-    assert run("skills", input="xlsx", action="hints")["key_rules"] == [f"rule {n}" for n in range(24)]
-    monkeypatch.setitem(SkillsBlock.default_config, "skill_file", str(tmp_path / "gone.md"))
-    refused("skills", "gone.md", input={"deliverable": "xlsx"}, action="validation")
-    refused("skills", "deliverable", input="xlsx", action="hints", deliverable="pdf")
 
 
 # -- subprocess_env_guard ------------------------------------------------------

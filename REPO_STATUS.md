@@ -25,7 +25,7 @@ Earlier hygiene pass moved root-level scripts/tests into `scripts/`, `tests/`, a
 |----------|-------|
 | `app/blocks/*.py` (top-level) | 135 |
 | `block_registry/` entries | 115 |
-| Containers under `app/containers/` | 2 directories (`construction/`, plus container modules) |
+| Containers under `app/containers/` | container modules |
 | Core modules under `app/core/` | 40+ |
 
 ### Recently added / upgraded blocks

@@ -29,9 +29,9 @@ _REAL_MANIFEST = (
     / "manifest.json"
 )
 
-# A slice of the real kit shape: container, domain block, prompt, data, CLI.
+# A slice of the real kit shape: core module, domain block, prompt, data, CLI.
 _FIXTURE_FILES = {
-    "app/containers/construction.py": "class ConstructionContainer:\n    version = 'fixture'\n",
+    "app/core/construction_knowledge.py": "class ConstructionKnowledge:\n    version = 'fixture'\n",
     "app/blocks/construction_v2.py": "class ConstructionV2:\n    pass\n",
     "app/prompts/construction_expert.txt": "You are the construction expert.\n",
     "app/knowledge/construction_kb.json": '{"domains": ["bim"]}\n',
@@ -131,7 +131,7 @@ def test_main_accepts_fixture_paths_and_does_not_touch_the_store(tmp_path):
     )
 
     assert code == 0
-    assert (bundle / "app" / "containers" / "construction.py").is_file()
+    assert (bundle / "app" / "core" / "construction_knowledge.py").is_file()
     if before is not None:
         assert store_bundle.stat().st_mtime_ns == before
 
@@ -191,7 +191,7 @@ def test_empty_directory_is_not_a_fork_tree(tmp_path, capsys):
 def test_incomplete_fork_lists_every_missing_path(tmp_path, capsys):
     fork, manifest, bundle = _fork_and_kit(
         tmp_path,
-        files={"app/containers/construction.py": "class ConstructionContainer:\n    pass\n"},
+        files={"app/core/construction_knowledge.py": "class ConstructionKnowledge:\n    pass\n"},
     )
 
     code = publisher.publish(fork, manifest_path=manifest, bundle_dir=bundle)
@@ -206,20 +206,20 @@ def test_incomplete_fork_lists_every_missing_path(tmp_path, capsys):
     assert "Traceback" not in err
     assert not (bundle / "app" / "blocks" / "construction_v2.py").exists()
     # What *was* present is still copied; the failure is the incomplete set.
-    assert (bundle / "app" / "containers" / "construction.py").is_file()
+    assert (bundle / "app" / "core" / "construction_knowledge.py").is_file()
 
 
 def test_refresh_keeps_bundle_orphans_when_fork_dropped_them(tmp_path, capsys):
     """Fork drift: paths declared in the manifest but gone from Fork live on in bundle/."""
     fork = _write_tree(
         tmp_path / "The_Fork",
-        {"app/containers/construction.py": "class ConstructionContainer:\n    pass\n"},
+        {"app/core/construction_knowledge.py": "class ConstructionKnowledge:\n    pass\n"},
     )
     manifest = _write_json(
         tmp_path / "manifest.json",
         _manifest(
             artifacts=[
-                {"src": "app/containers/construction.py", "dest": "app/containers/construction.py"},
+                {"src": "app/core/construction_knowledge.py", "dest": "app/core/construction_knowledge.py"},
                 {"src": "app/blocks/construction_v2.py", "dest": "app/blocks/construction_v2.py"},
             ]
         ),
@@ -238,7 +238,7 @@ def test_refresh_keeps_bundle_orphans_when_fork_dropped_them(tmp_path, capsys):
     assert "Retained 1 artifact(s) from bundle/" in err
     assert "app/blocks/construction_v2.py" in err
     assert orphan.read_text(encoding="utf-8") == "# bundle-only orphan\n"
-    assert (bundle / "app" / "containers" / "construction.py").is_file()
+    assert (bundle / "app" / "core" / "construction_knowledge.py").is_file()
 
 
 def test_malformed_manifest_json_is_a_clear_error(tmp_path, capsys):
@@ -288,9 +288,11 @@ def test_the_checked_in_manifest_loads_without_error():
     artifacts, error = publisher.load_artifacts(_REAL_MANIFEST)
     assert error is None, error
     assert artifacts
-    # The declared container's source -- a module or a package -- is shipped.
-    import json
-    module = json.loads(_REAL_MANIFEST.read_text(encoding="utf-8"))["container"]["class"].rsplit(".", 1)[0]
-    base = module.replace(".", "/")
-    assert f"{base}.py" in artifacts or f"{base}/__init__.py" in artifacts
+    # The kit stands on its blocks: it names no container, and ships none.
+    manifest = json.loads(_REAL_MANIFEST.read_text(encoding="utf-8"))
+    assert "container" not in manifest and not [src for src in artifacts if src.startswith("app/containers/")]
+    # Each block it names that is code of the Store's is shipped with it, or is one every instance has or finds in its registry.
+    root = _REAL_MANIFEST.parents[3]
+    for block in manifest["blocks"]:
+        assert f"app/blocks/{block}.py" in artifacts or (root / "block_registry" / block / "block.json").is_file(), block
     assert all(isinstance(src, str) and src for src in artifacts)

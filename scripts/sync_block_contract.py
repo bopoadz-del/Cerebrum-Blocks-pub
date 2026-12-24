@@ -66,10 +66,9 @@ if str(ROOT) not in sys.path:
 #: The blocks published to the Store whose manifests this script owns.
 STORE_BLOCKS: Tuple[str, ...] = (
     "auth", "chat", "config", "context_broker", "event_bus", "failover",
-    "monitoring", "notification", "orchestrator", "queue", "skills",
-    "storage", "traffic_manager", "vector", "vector_search", "workflow",
+    "monitoring", "notification", "orchestrator", "queue",
+    "storage", "traffic_manager", "vector_search", "workflow",
     "pdf", "ocr", "formula_executor_v2", "knowledge", "image",
-    "medical_ehr_connector",
 )
 
 # -- static scan vocabulary -------------------------------------------------

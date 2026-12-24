@@ -1,5 +1,7 @@
 # Container Migration Manifest
 
+> Dated June 2026. The construction container it describes was taken out of this Store on 24 December 2026.
+
 **Authoritative source:** [bopoadz-del/The_Fork](https://github.com/bopoadz-del/The_Fork) (`main`)  
 **Store layer:** Cerebrum-Blocks — discovery, publish, install  
 **Status:** Strategy locked — **Fork live, CB is the store**

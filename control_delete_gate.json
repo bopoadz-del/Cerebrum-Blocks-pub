@@ -91,18 +91,6 @@
       "include_in_ci": true
     },
     {
-      "block": "boq_processor",
-      "module": "app.blocks.boq_processor",
-      "class": "BOQProcessorBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_boq_processor_wave1.py"
-      ],
-      "fixture": "xlsx + text/grid PDFs written in-test (real file parse via block.process)",
-      "certified": true,
-      "include_in_ci": true
-    },
-    {
       "block": "spec_analyzer",
       "module": "app.blocks.spec_analyzer",
       "class": "SpecAnalyzerBlock",
@@ -605,20 +593,6 @@
       "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
     },
     {
-      "block": "medical_ehr_connector",
-      "module": "app.blocks.medical_ehr_connector",
-      "class": "MedicalEHRConnectorBlock",
-      "method": "execute",
-      "tests": [
-        "tests/blocks/test_medical_ehr_connector.py",
-        "tests/integration/test_kit_connector_e2e.py"
-      ],
-      "fixture": "a tmp_path working directory; inputs are constructed in-test",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
       "block": "memory",
       "module": "app.blocks.memory",
       "class": "MemoryBlock",
@@ -719,19 +693,6 @@
       "method": "process",
       "tests": [
         "tests/test_validation_stages.py"
-      ],
-      "fixture": "in-test data only - no on-disk artifact",
-      "certified": true,
-      "include_in_ci": false,
-      "note": "Verified individually by control-delete on 2026-09-20 and passed all three bars. Held out of CI because the full set has not been run in a single --all invocation, which is what CI does; include it once that run is green and its added runtime is acceptable."
-    },
-    {
-      "block": "video_anomaly_trigger",
-      "module": "app.blocks.video_anomaly_trigger",
-      "class": "VideoAnomalyTriggerBlock",
-      "method": "process",
-      "tests": [
-        "tests/blocks/test_video_anomaly_trigger.py"
       ],
       "fixture": "in-test data only - no on-disk artifact",
       "certified": true,
