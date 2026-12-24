@@ -15,6 +15,7 @@ and moderation remain the `review` block's job (declared in requires).
 from __future__ import annotations
 
 import hashlib
+import math
 import time
 from typing import Any, Dict, List, Optional
 
@@ -104,9 +105,19 @@ class ReviewReputationBlock(UniversalBlock):
             rating = float(value)
         except (TypeError, ValueError):
             raise ValueError("rating: must be a number")
-        if rating < 1.0 or rating > 5.0:
+        if not 1.0 <= rating <= 5.0:  # false for nan as well
             raise ValueError("rating: must be within [1, 5]")
         return rating
+
+    @staticmethod
+    def _age(value: Any) -> float:
+        try:
+            age = float(value)
+        except (TypeError, ValueError):
+            raise ValueError("age_days: must be a number") from None
+        if not math.isfinite(age):
+            raise ValueError("age_days: must be a number")
+        return age
 
     def _dup_key(self, review: Dict[str, Any]) -> str:
         raw = f"{review.get('reviewer')}|{review.get('reviewee')}|{review.get('task_id')}"
@@ -127,7 +138,7 @@ class ReviewReputationBlock(UniversalBlock):
             "reviewee": data["reviewee"],
             "task_id": data["task_id"],
             "rating": rating,
-            "age_days": float(data.get("age_days", 0.0)),
+            "age_days": self._age(data.get("age_days", 0.0)),
             "comment": data.get("comment") or "",
             "taken_at": time.time(),
         }
@@ -157,12 +168,13 @@ class ReviewReputationBlock(UniversalBlock):
         comment_counts: Dict[str, int] = {}
         max_pair = self.config.get("fraud_max_same_pair") or 3
         for review in bucket:
-            pair = f"{review['reviewer']}|{review['task_id']}"
+            # The reviewee is this bucket's, so a pair is known by its reviewer, over all their tasks.
+            pair = str(review["reviewer"])
             same_pair[pair] = same_pair.get(pair, 0) + 1
             comment = (review.get("comment") or "").strip().lower()
             if comment:
                 comment_counts[comment] = comment_counts.get(comment, 0) + 1
-        if any(count > 1 for count in same_pair.values()):
+        if any(count > max_pair for count in same_pair.values()):
             flags.append("same_pair_repeat")
         if any(count > 1 for count in comment_counts.values()):
             flags.append("duplicate_comment")
