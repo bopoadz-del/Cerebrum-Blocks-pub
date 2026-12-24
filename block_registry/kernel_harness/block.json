@@ -65,7 +65,7 @@
   "id": "kernel_harness",
   "inputs": [
     {
-      "description": "This customer's own folder on the product's disk; made at the first use",
+      "description": "This customer's own folder on the product's disk; made at the first use. Only beside the input",
       "name": "folder",
       "required": true,
       "type": "string"

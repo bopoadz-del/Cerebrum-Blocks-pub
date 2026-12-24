@@ -89,8 +89,11 @@ def _error(message: str) -> dict[str, Any]:
     return {"status": "error", "error": message}
 
 
-def export(clashes: Any, output_path: Any, author: Any = "store") -> dict[str, Any]:
-    """Write the clashes to ``output_path``. All of them are good, or nothing is written."""
+def export(clashes: Any, output_path: Any, author: Any = "store", overwrite: Any = False) -> dict[str, Any]:
+    """Write the clashes to ``output_path``. All of them are good, or nothing is written. A file that stands there stays,
+    unless the program says ``overwrite``."""
+    if not isinstance(overwrite, bool):
+        return _error("overwrite must be true or false.")
     if not isinstance(output_path, (str, Path)) or not str(output_path).strip() or "\0" in str(output_path):
         return _error("output_path required: the path of the file to write.")
     out = Path(output_path)
@@ -115,7 +118,11 @@ def export(clashes: Any, output_path: Any, author: Any = "store") -> dict[str, A
         topics.append({**topic, "created": created, "author": author.strip()})
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
+        if not overwrite:
+            out.open("xb").close()  # takes the name, and fails when another has it
         _write(out, topics)
+    except FileExistsError:
+        return _error(f"There is a file at {str(out)!r} already, and it was left as it is: give another path, or overwrite=True beside the input.")
     except OSError as exc:
         return _error(f"The file could not be written: {exc}")
     return {
@@ -171,7 +178,9 @@ def _write(out: Path, topics: list[dict[str, Any]]) -> None:
                 zf.writestr(f"{topic['guid']}/snapshot.png", topic["snapshot_png"])
 
 
-TAKES = ("clashes", "output_path", "author", "action")
+TAKES = ("clashes", "output_path", "overwrite", "author", "action")
+#: What only the program can say: where the file goes, and that one which stands there may go.
+PLACES = {"output_path": "", "overwrite": ""}
 
 
 def ask(inside: Any, beside: Any = None) -> dict[str, Any]:
@@ -185,9 +194,9 @@ def ask(inside: Any, beside: Any = None) -> dict[str, Any]:
     if inside is not None and not isinstance(inside, dict):
         return _error(f"input must be an object, not {inside!r}.")
     try:
-        given = one_call(inside, beside, TAKES)
+        given = one_call(inside, beside, TAKES, places=PLACES)
     except NotOneCall as exc:
         return _error(f"{exc}.")
     if given.get("action", "export") != "export":
         return _error(f"Unknown action: {given['action']!r}. The only one is export.")
-    return export(given.get("clashes"), given.get("output_path"), author=given.get("author") or "store")
+    return export(given.get("clashes"), given.get("output_path"), author=given.get("author") or "store", overwrite=given.get("overwrite", False))

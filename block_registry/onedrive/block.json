@@ -61,6 +61,7 @@
   "layer": 4,
   "name": "Onedrive",
   "never": [],
+  "operator_sign_in": ["access_token"],
   "outputs": [
     {
       "description": "Files",

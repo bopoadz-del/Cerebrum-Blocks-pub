@@ -10,6 +10,7 @@ from typing import Any, ClassVar
 
 from app.core.universal_base import UniversalBlock
 from block_registry.primavera.kprimavera import ACTIONS, ask
+from block_registry.primavera.kprimavera.actions import PLACES
 
 
 class PrimaveraBlock(UniversalBlock):
@@ -28,6 +29,7 @@ class PrimaveraBlock(UniversalBlock):
     takes: ClassVar[tuple[str, ...]] = ("action", *dict.fromkeys(name for _, names in ACTIONS.values() for name in names))
 
     default_config: ClassVar[dict[str, Any]] = {}
+    places: ClassVar[dict[str, str]] = PLACES
 
     ui_schema: ClassVar[dict[str, Any]] = {
         "input": {"type": "file", "accept": [".xer", ".xml"], "placeholder": "A Primavera .xer or P6 XML export"},

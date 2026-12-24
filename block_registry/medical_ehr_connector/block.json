@@ -73,6 +73,7 @@
   "layer": 2,
   "name": "Medical Ehr Connector",
   "never": [],
+  "operator_sign_in": [],
   "outputs": [
     {
       "description": "Connector Event",

@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 import pytest
 from openpyxl import Workbook
 
+from tests.blocks.as_the_program import by_the_program
 from app.blocks.primavera_parser import PrimaveraParserBlock
 from app.containers.construction import ConstructionContainer
 from tests.blocks.primavera_files import depot_xml, two_projects_xer
@@ -42,7 +43,7 @@ def sheet(tmp_path):
 
 
 def _ask(container, given, **beside):
-    return asyncio.run(container.process(given, {"action": "parse_primavera_schedule", **beside}))
+    return asyncio.run(container.process(by_the_program(given), {"action": "parse_primavera_schedule", **beside}))
 
 
 def _compare(container, sheet, header, now, before, **beside):
@@ -265,7 +266,7 @@ def test_a_field_counts_wherever_it_stands(container, tmp_path, inside):
     out = _ask(container, said) if inside else _ask(container, {}, **said)
     assert out["status"] == "success" and len(out["detailed_activities"]) == 4
     said = {"planned_percent": 50, "actual_percent": 40, "reporting_period": "May"}
-    out = asyncio.run(container.process({"action": "progress_tracker", **said} if inside else {}, {"action": "progress_tracker", **({} if inside else said)}))
+    out = asyncio.run(container.process({"action": "progress_tracker", **by_the_program(said)} if inside else {}, {"action": "progress_tracker", **({} if inside else said)}))
     assert out["reporting_period"] == "May" and out["overall_progress"]["variance_percent"] == -10
 
 
@@ -296,6 +297,6 @@ def test_all_milestones_are_there_and_a_cut_list_says_so(container, sheet):
 def test_a_claim_does_not_rest_on_a_comparison_that_failed(container, sheet):
     header = ["Activity Name", "Start", "Finish"]
     now, bare = sheet(header, [["Dig", _on(0), _on(5)]]), sheet(header, [["Dig", None, None]], "before.xlsx")
-    ask = lambda **files: asyncio.run(container.process(files, {"action": "claims_builder"}))  # noqa: E731
+    ask = lambda **files: asyncio.run(container.process({**by_the_program(files), "delay_events": [{"description": "Late access", "delay_days": 3}]}, {"action": "claims_builder"}))  # noqa: E731
     assert "could not be compared" in ask(schedule_file=now, baseline_file=bare)["error"]
     assert ask(schedule_file=now, baseline_file="nowhere.xlsx")["status"] == "error"

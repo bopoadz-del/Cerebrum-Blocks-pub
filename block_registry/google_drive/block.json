@@ -67,6 +67,7 @@
   "layer": 4,
   "name": "Google Drive",
   "never": [],
+  "operator_sign_in": ["access_token"],
   "outputs": [
     {
       "description": "Files",

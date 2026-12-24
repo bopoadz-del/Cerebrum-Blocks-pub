@@ -3,6 +3,7 @@
 from .models import (
     ACTIONS,
     DWG_NOT_SUPPORTED,
+    PLACES,
     SAME,
     SUPPORTED_FORMATS,
     TAKES,
@@ -12,4 +13,4 @@ from .models import (
     refusal,
 )
 
-__all__ = ["ACTIONS", "DWG_NOT_SUPPORTED", "SAME", "SUPPORTED_FORMATS", "TAKES", "ModelError", "answer", "gather", "refusal"]
+__all__ = ["ACTIONS", "DWG_NOT_SUPPORTED", "PLACES", "SAME", "SUPPORTED_FORMATS", "TAKES", "ModelError", "answer", "gather", "refusal"]

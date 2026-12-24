@@ -41,6 +41,9 @@ from .rows import build_from_rows
 from .week import a_date, declared_week, needs_working_week
 
 SOURCE = ("file_path", "content", "project", "hours_per_day")
+#: What only the program can say, and what a request sends in its stead.
+PLACES = {"file_path": "; send the file's own text as content instead", "output_path": "", "overwrite": "",
+          "baseline": "; send an object with content or activities instead", "update": "; send an object with content or activities instead"}
 WEEK = ("work_weekdays", "holidays")
 DATES = (*WEEK, "project_start", "data_date")
 
@@ -265,6 +268,10 @@ def _side(given: Mapping[str, Any], name: str) -> tuple[list[dict[str, Any]], li
     if not isinstance(value, Mapping):
         value = {"file_path": value}
     try:
+        value = one_call(value, None, (*SOURCE, "activities"))
+    except NotOneCall as exc:
+        raise Refused(f"{name}: {exc}") from None
+    try:
         programme, rows = _source(value)
     except Refused as exc:
         raise Refused(f"{name}: {exc}") from None
@@ -325,7 +332,7 @@ def write_excel(given: Mapping[str, Any]) -> dict[str, Any]:
             histogram = plan.worked.people(assigned) if plan.worked and assigned else resource_histogram(
                 out.results, data.activities, task_resources=assigned or None, calendar=data.calendar,
                 project_start=data.project_start, hours_per_day=given.get("hours_per_day"))
-        path = excel.write_schedule_excel(out, given["output_path"], histogram, data.calendar, _warning(plan))
+        path = excel.write_schedule_excel(out, given["output_path"], histogram, data.calendar, _warning(plan), given.get("overwrite"))
         return {**plan.summary(), "file": path, "kind": kind, "activity_count": len(rows)}
 
     said["notes"] += notes
@@ -352,7 +359,7 @@ def write_excel(given: Mapping[str, Any]) -> dict[str, Any]:
         site = plan.worked.people_by_day([row for row in assigned if row["task_code"] in lasting])
     book, totals = excel.cost_loaded(data.activities, out, costs, people, currency.strip().upper(), data.calendar, data.project_start,
                                      a_text(given.get("title"), "title"), given.get("hours_per_day"), _warning(plan), site)
-    return {**totals, **plan.summary(), "file": excel.save(book, given["output_path"]), "kind": kind,
+    return {**totals, **plan.summary(), "file": excel.save(book, given["output_path"], given.get("overwrite")), "kind": kind,
             "activity_count": len(rows)}
 
 
@@ -386,7 +393,7 @@ ACTIONS: dict[str, tuple[Callable[[Mapping[str, Any]], dict[str, Any]], tuple[st
     "manpower": (manpower, (*SOURCE, "activities", *DATES, "period")),
     "compare": (compare, ("baseline", "update")),
     "build": (build, ("rows", *WEEK, "project_start")),
-    "write_excel": (write_excel, (*SOURCE, "activities", *DATES, "output_path", "kind", "currency", "title")),
+    "write_excel": (write_excel, (*SOURCE, "activities", *DATES, "output_path", "overwrite", "kind", "currency", "title")),
 }
 
 
@@ -409,10 +416,10 @@ def answer(action: Any, given: Any) -> dict[str, Any]:
 def ask(inside: Any, beside: Any = None) -> dict[str, Any]:
     """``answer`` for a call of two places: the input, which may be what a request sent, and what the product says beside it."""
     try:
-        given = one_call(inside, beside)
+        given = one_call(inside, beside, ("action", *dict.fromkeys(name for _, names in ACTIONS.values() for name in names)), places=PLACES)
     except NotOneCall as exc:
         return {"status": "refused", "action": None, "reason": str(exc)}
     return answer(given.pop("action", None), given)
 
 
-__all__ = ["ACTIONS", "WorkCalendar", "answer", "ask"]
+__all__ = ["ACTIONS", "PLACES", "WorkCalendar", "answer", "ask"]

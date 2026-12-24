@@ -24,7 +24,7 @@
   "id": "bim",
   "inputs": [
     {
-      "description": "Path of an IFC model (.ifc), or an object with the fields below",
+      "description": "An object with the fields below; a model's path only from the program, beside the input or as a pathlib.Path",
       "name": "input",
       "required": false,
       "type": "file"
@@ -45,7 +45,7 @@
       "type": "string"
     },
     {
-      "description": "The model; for process_pdf the .pdf drawing",
+      "description": "The model; for process_pdf the .pdf drawing. Only beside the input: a request cannot name a file here",
       "name": "file_path",
       "required": false,
       "type": "string"
@@ -82,19 +82,19 @@
       "type": "number"
     },
     {
-      "description": "compare_versions: path of the earlier model",
+      "description": "compare_versions: path of the earlier model. Only beside the input: a request cannot name a file here",
       "name": "old_version",
       "required": false,
       "type": "string"
     },
     {
-      "description": "compare_versions: path of the later model",
+      "description": "compare_versions: path of the later model. Only beside the input: a request cannot name a file here",
       "name": "new_version",
       "required": false,
       "type": "string"
     },
     {
-      "description": "index_folder: the folder",
+      "description": "index_folder: the folder. Only beside the input",
       "name": "folder_path",
       "required": false,
       "type": "string"

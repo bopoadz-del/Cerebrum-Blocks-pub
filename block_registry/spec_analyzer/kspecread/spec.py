@@ -81,6 +81,8 @@ def refused(message: str, **more: Any) -> dict[str, Any]:
 
 
 TAKES = ("file_path", "text", "max_pages")
+#: What only the program can say, and what a request sends in its stead.
+PLACES = {"file_path": "; send the text itself instead"}
 #: Names of one field: a Store that is handed a bare text or an address puts it under ``text``.
 SAME = (("text", "input", "url"),)
 
@@ -91,7 +93,7 @@ def gather(inside: Any, beside: Any) -> tuple[dict[str, Any], dict[str, Any] | N
     if inside is not None and not isinstance(inside, dict):
         inside = {"file_path": inside} if isinstance(inside, os.PathLike) else {"text": inside}
     try:
-        given = one_call(inside, beside, TAKES, SAME)
+        given = one_call(inside, beside, TAKES, SAME, PLACES)
     except NotOneCall as exc:
         return {}, refused(str(exc))
     if "file_path" in given and "text" in given:
@@ -102,14 +104,11 @@ def gather(inside: Any, beside: Any) -> tuple[dict[str, Any], dict[str, Any] | N
 def wrong_input(file_path: Any, text: Any, most: Any) -> dict[str, Any] | None:
     """The refusal of input that cannot be read; None when it can.
 
-    A file is taken as a ``pathlib.Path`` only, from the product's own code. A path in text is what a request can send, and it
-    could name any file on the machine."""
+    A file is named by the product's own code only, beside the input or as a ``pathlib.Path``: ``gather`` refuses one that the
+    input names, for a request could name any file on the machine."""
     if file_path is not None:
-        if isinstance(file_path, str):
-            return refused("file_path as text is not read: a request can send it, and it can name a file that is not the caller's. The product's own code hands "
-                           "the file as a pathlib.Path; for a request, read the PDF with a pdf block and give its text")
-        if not isinstance(file_path, os.PathLike):
-            return refused("file_path must be the pathlib.Path of a PDF file, given by the product's own code")
+        if not isinstance(file_path, (str, os.PathLike)) or not str(file_path).strip():
+            return refused("file_path must be the path of a PDF file, given by the product's own code")
         if not os.path.exists(file_path):
             return refused(f"File not found: {file_path}")
         if isinstance(most, bool) or not str(most).isdecimal() or int(most) < 1:
@@ -118,7 +117,7 @@ def wrong_input(file_path: Any, text: Any, most: Any) -> dict[str, Any] | None:
     if text and not isinstance(text, str):
         return refused(f"The spec text must be text, not {type(text).__name__}")
     if not text or not text.strip():
-        return refused("Provide the text of a specification, or a PDF as file_path, a pathlib.Path")
+        return refused("Provide the text of a specification, or a PDF as file_path from the program")
     return None
 
 

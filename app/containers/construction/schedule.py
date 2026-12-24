@@ -238,7 +238,7 @@ class ConstructionScheduleMixin:
             }
 
         try:
-            result = await block.process({"file_path": file_path, "project": project, "hours_per_day": hours_per_day,
+            result = await block.process({"file_path": Path(file_path), "project": project, "hours_per_day": hours_per_day,
                                           "max_activities": 0})  # all of them: a cut list compares wrongly
         except Exception as e:
             return {"status": "error", "error": f"XER parse failed: {str(e)}"}
@@ -745,11 +745,19 @@ class ConstructionScheduleMixin:
         claim_type = p.get("claim_type", "eot")
     
         if not delay_events:
-            delay_events = [
-                {"event_id": "DE-001", "description": "Late design information from employer", "delay_days": 21, "responsibility": "employer", "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "cost_impact": 45000},
-                {"event_id": "DE-002", "description": "Unforeseen ground conditions requiring redesign", "delay_days": 14, "responsibility": "neutral", "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "cost_impact": 28000},
-            ]
-    
+            return {"status": "error", "action": "claims_builder", "needs": ["delay_events"],
+                    "error": "a claim rests on what happened: give delay_events, a list with the description, date, delay_days and responsibility of each, "
+                             "and its cost_impact where there is one"}
+        if not isinstance(delay_events, list) or not all(isinstance(e, dict) and str(e.get("description") or "").strip() for e in delay_events):
+            return {"status": "error", "action": "claims_builder", "error": "delay_events must be a list of events, each an object with at least its description"}
+        bad = [str(e["description"])[:60] for e in delay_events if e.get("delay_days") is not None and (isinstance(e["delay_days"], bool) or not isinstance(e["delay_days"], (int, float)))]
+        if bad:
+            return {"status": "error", "action": "claims_builder", "error": f"delay_days must be a number of days: {', '.join(bad)}"}
+        without = [str(e["description"])[:60] for e in delay_events if e.get("delay_days") is None]
+        if without and not (schedule_file and baseline_file):
+            return {"status": "error", "action": "claims_builder", "needs": ["delay_days"],
+                    "error": f"how many days is not said for: {', '.join(without)}. Give delay_days, or the schedule and its baseline"}
+
         if schedule_file and baseline_file:
             delay_analysis = await self.parse_primavera_schedule(
                 {"file_path": schedule_file},
@@ -766,7 +774,9 @@ class ConstructionScheduleMixin:
         contract_entitlement = {}
         if contract_file:
             contract_data = await self.process_contract({"file_path": contract_file}, {})
-            contract_entitlement = self._check_eot_entitlement(contract_data, delay_events)
+            if contract_data.get("status") == "error":
+                return contract_data
+            contract_entitlement = {**self._check_eot_entitlement(contract_data, delay_events), "contract_facts": contract_data["facts"], "contract_not_read": contract_data["not_read"]}
     
         narrative = self._generate_claim_narrative(delay_events, delay_details, contract_entitlement)
         quantum = self._calculate_prolongation_costs(delay_details.get("total_delay_days", 0), delay_events)
@@ -797,8 +807,6 @@ class ConstructionScheduleMixin:
                 "evidence_bundle": self._compile_evidence_list(delay_events)
             },
             "risk_assessment": {
-                "claim_strength": "strong" if contract_entitlement.get("clear_entitlement") else "moderate",
-                "potential_settlement_range": f"{quantum.get('total_claim', 0) * 0.7} - {quantum.get('total_claim', 0)}",
                 "counter_arguments": self._anticipate_defenses(delay_events),
                 "recommended_strategy": "negotiate_settlement" if len(delay_events) > 5 else "formal_claim"
             }

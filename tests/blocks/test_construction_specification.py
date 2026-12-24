@@ -43,6 +43,6 @@ def test_the_products_own_code_hands_a_file_and_a_request_names_none(container, 
     doc.save(path)
     out = _ask(container, {"file_path": path}, action=action)
     assert out["status"] == "success" and out["facts"][0]["sentence"] == "Steel shall not be Grade 40."
-    for given, beside in (({"file_path": str(path)}, {}), ({}, {"file_path": str(path)})):
-        out = _ask(container, given, action=action, **beside)
-        assert out["status"] == "error" and "a request can send it" in out["error"]
+    assert _ask(container, {}, action=action, file_path=str(path))["facts"] == out["facts"]  # beside the input it is the program's
+    out = _ask(container, {"file_path": str(path)}, action=action)
+    assert out["status"] == "error" and "the program's to say" in out["error"]

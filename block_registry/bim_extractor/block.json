@@ -19,7 +19,7 @@
   "id": "bim_extractor",
   "inputs": [
     {
-      "description": "Path of an IFC model (.ifc), or its bytes",
+      "description": "An IFC model's bytes; its path only from the program, as file_path beside the input or as a pathlib.Path",
       "name": "input",
       "required": true,
       "type": "file"

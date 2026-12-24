@@ -142,7 +142,7 @@ async def test_process_refuses_a_request_with_neither_file_nor_text():
     result = await SpecAnalyzerBlock().process({})
 
     assert result["status"] == "error"
-    assert result["error"] == "Provide the text of a specification, or a PDF as file_path, a pathlib.Path"
+    assert result["error"] == "Provide the text of a specification, or a PDF as file_path from the program"
     assert "facts" not in result
 
 
@@ -187,24 +187,22 @@ async def test_execute_reports_error_when_process_refused():
     assert envelope["status"] == "error"
     assert envelope["confidence"] == 0.0
     assert envelope["result"]["error"] == (
-        "Provide the text of a specification, or a PDF as file_path, a pathlib.Path"
+        "Provide the text of a specification, or a PDF as file_path from the program"
     )
 
 
 # ── a request names no file ──────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("beside", [False, True])
-async def test_a_path_in_text_is_refused_whether_or_not_the_file_is_there(tmp_path, beside):
-    """Input and params of POST /execute both come from the request, and JSON holds no pathlib.Path."""
+async def test_a_path_in_the_input_is_refused_whether_or_not_the_file_is_there(tmp_path):
+    """The input may be what a request sent. Through the API both places are: tests/core/test_places_are_the_programs.py."""
     pdf = _write_spec_pdf(tmp_path / "of_another_customer.pdf", [SPEC_LINES])
     answers = []
     for path in (str(pdf), str(tmp_path / "none.pdf")):
-        given = ({}, {"file_path": path}) if beside else ({"file_path": path}, {})
-        envelope = await SpecAnalyzerBlock().execute(*given)
+        envelope = await SpecAnalyzerBlock().execute({"file_path": path}, {})
         assert envelope["status"] == "error" and "facts" not in envelope["result"]
         answers.append(envelope["result"]["error"])
-    assert answers[0] == answers[1] and "a request can send it" in answers[0]  # nor does the answer tell that a file is there
+    assert answers[0] == answers[1] and "the program's to say" in answers[0]  # nor does the answer tell that a file is there
 
 
 async def test_a_path_as_the_text_is_read_as_a_text_and_opens_nothing(tmp_path):

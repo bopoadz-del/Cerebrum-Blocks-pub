@@ -94,7 +94,7 @@
       "type": "string"
     },
     {
-      "description": "The .xer or P6 XML file",
+      "description": "The .xer or P6 XML file. Only beside the input: a request cannot name a file here, and sends its content",
       "name": "file_path",
       "required": false,
       "type": "file"
@@ -176,7 +176,7 @@
       "type": "string"
     },
     {
-      "description": "compare: a file's path, or file_path, content or activities",
+      "description": "compare: an object with content or activities, or, beside the input only, a file's path",
       "name": "baseline",
       "required": false,
       "type": "object"
@@ -194,7 +194,13 @@
       "type": "array"
     },
     {
-      "description": "write_excel: the .xlsx file to write, in a folder that exists",
+      "description": "True when a file that stands there already may be written over; without it that file stays. Only beside the input",
+      "name": "overwrite",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "write_excel: the .xlsx file to write, in a folder that exists. Only beside the input: a request cannot name a file here",
       "name": "output_path",
       "required": false,
       "type": "string"

@@ -141,19 +141,65 @@ _OPERATOR_ONLY = "operator_only"
 _CARDS = Path(__file__).resolve().parents[2] / "block_registry"
 
 
+def _card(block_name: str) -> Optional[Dict[str, Any]]:
+    """The block's own card; {} when it has none, None when it is there and cannot be read."""
+    if not isinstance(block_name, str) or not block_name.isidentifier():
+        return {}
+    try:
+        said = json.loads((_CARDS / block_name / "block.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return None
+    return said if isinstance(said, dict) else None
+
+
 def card_says_operator_only(block_name: str) -> bool:
     """Whether the block's own card keeps it to the operator. A card that is there and cannot be read, or that says
     anything but true or false, keeps it closed."""
-    if not isinstance(block_name, str) or not block_name.isidentifier():
-        return False
-    card = _CARDS / block_name / "block.json"
+    card = _card(block_name)
+    return card is None or card.get(_OPERATOR_ONLY, False) is not False
+
+
+#: The word on the card of a block that works with a sign-in the operator has set in the environment: the fields in which a
+#: caller brings one of their own, none when there is no such field.
+_OPERATOR_SIGN_IN = "operator_sign_in"
+
+
+def enforce_own_sign_in(block_name: Any, words: Any, auth: Dict[str, Any]) -> None:
+    """403 when a key that is not the operator's would work with the operator's sign-in elsewhere: somebody's drive, mail or
+    records. ``words`` is all that was sent; a block named in it, as a workflow's step is, is asked the same."""
+    if (auth or {}).get("tier") == "unlimited":
+        return
+    places = list(words) if isinstance(words, (list, tuple)) else [words]
+    own = (_card(block_name) or {}).get(_OPERATOR_SIGN_IN) if isinstance(block_name, str) else None
+    if own is not None and not any(isinstance(place, dict) and place.get(field) is not None for place in places for field in own):
+        bring = f" Bring your own, as {' or '.join(own)}." if own else ""
+        raise HTTPException(status_code=403, detail=f"Block '{block_name}' would work with the operator's own sign-in here, which is not for this key.{bring}")
+    for place in places:
+        if isinstance(place, dict) and isinstance(place.get("block"), str) and place["block"] != block_name:
+            enforce_own_sign_in(place["block"], [place, place.get("params"), place.get("input")], auth)
+        for part in place.values() if isinstance(place, dict) else place if isinstance(place, (list, tuple)) else ():
+            if isinstance(part, (dict, list, tuple)):
+                enforce_own_sign_in(None, [part] if isinstance(part, dict) else part, auth)
+
+
+def refuse_what_is_not_the_requests(sent: Any, auth: Dict[str, Any]) -> None:
+    """For a route whose request names blocks of its own, in steps: 403 for a place, and for the operator's sign-in."""
+    enforce_own_sign_in(None, sent, auth)
+    admit_places(None, sent, None, auth)
+
+
+def admit_places(block_class: Any, input_data: Any, params: Any, auth: Dict[str, Any]) -> Any:
+    """``(input, params)`` with the file a key has uploaded itself handed on as the server's word, or 403: a request names no
+    other file and no folder. See ``app.core.places``."""
+    from app.core.places import NotTheRequests, admit
+    from app.core.trust_scope import server_scope
+
     try:
-        said = json.loads(card.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return False
-    except (OSError, ValueError):
-        return True
-    return not isinstance(said, dict) or said.get(_OPERATOR_ONLY, False) is not False
+        return admit(block_class, input_data, params, server_scope(auth or {})["tenant_id"], (auth or {}).get("tier") == "unlimited")
+    except NotTheRequests as why:
+        raise HTTPException(status_code=403, detail=str(why)) from None
 
 
 def is_restricted(block_name: str) -> bool:

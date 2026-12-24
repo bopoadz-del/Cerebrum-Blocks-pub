@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.core.security import refuse_what_is_not_the_requests
 from app.dependencies import require_api_key, get_block_instance
 
 router = APIRouter()
@@ -76,6 +77,7 @@ async def execute_swarm(request: SwarmRequest, auth: dict = Depends(require_api_
     """
     block = get_block_instance("agent_swarm")
     payload = request.model_dump()
+    refuse_what_is_not_the_requests(payload, auth)
     result = await block.process(payload, {"action": "execute"})
 
     if result.get("status") == "error":
@@ -102,6 +104,7 @@ async def execute_swarm_async(request: SwarmRequest, auth: dict = Depends(requir
     """Fire-and-forget swarm execution. Returns job ID to poll status."""
     block = get_block_instance("agent_swarm")
     payload = request.model_dump()
+    refuse_what_is_not_the_requests(payload, auth)
     result = await block.process(payload, {"action": "execute_async"})
 
     if result.get("status") == "error":

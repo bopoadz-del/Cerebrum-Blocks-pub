@@ -1,8 +1,8 @@
 """Spec Analyzer Block: the facts of a specification, each with its sentence, from a text or a PDF.
 
 The whole code is the block's own folder, ``block_registry/spec_analyzer/kspecread``, which is what a product copies. This
-class adds what the Store itself has: encrypted uploads, and the ocr block for a PDF without a text layer. A file is taken
-from the Store's own code only, as a ``pathlib.Path``: a path in text is what a request can send, and it is refused.
+class adds what the Store itself has: encrypted uploads, and the ocr block for a PDF without a text layer. A file is named
+by the Store's own code only, beside the input or as a ``pathlib.Path``; in the input it is refused.
 """
 
 import logging
@@ -10,6 +10,7 @@ from typing import Any, Dict
 
 from app.core.universal_base import UniversalBlock
 from block_registry.spec_analyzer.kspecread import (
+    PLACES,
     SAME,
     TAKES,
     answer,
@@ -37,6 +38,7 @@ class SpecAnalyzerBlock(UniversalBlock):
     server_words = ()  # a word it does not know is refused, the server's too
     takes = (*TAKES, *(name for names in SAME for name in names))
 
+    places = PLACES
     default_config = {
         "max_pages": 100,
         # If PyMuPDF's text layer yields fewer than this many chars across

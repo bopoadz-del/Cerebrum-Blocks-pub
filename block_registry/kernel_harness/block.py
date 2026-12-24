@@ -136,7 +136,7 @@ def run(**kwargs: Any) -> dict[str, Any]:
     """One call without a product around it: ``folder``, ``company``, ``user`` and ``question``. What stands beside ``input`` is the product's word:
     where a request's input says otherwise the call is refused."""
     try:
-        given = one_call(kwargs.pop("input", None), kwargs, ("folder", "company", "user", "question", "groups"))
+        given = one_call(kwargs.pop("input", None), kwargs, ("folder", "company", "user", "question", "groups"), places={"folder": ""})
     except NotOneCall as exc:
         return _refused(exc)
     missing = [k for k in ("folder", "company", "user", "question") if not isinstance(given.get(k), str) or not given[k].strip()]

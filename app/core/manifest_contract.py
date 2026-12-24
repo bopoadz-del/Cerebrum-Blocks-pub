@@ -237,10 +237,16 @@ def vertical_scope_errors(manifest: dict) -> list:
 #: a database or a program and does not say so is caught by tests/core/test_operator_only_blocks.py, unless the block's
 #: class takes the server's word for whose data it is.
 OPERATOR_ONLY = "operator_only"
+#: On the card of a block that works with a sign-in the operator has set in the environment: the fields in which a caller
+#: brings one of their own. Through the API only the operator's key works without one.
+OPERATOR_SIGN_IN = "operator_sign_in"
 
 
 def operator_only_errors(manifest: dict) -> list:
     """Why a card's word on who may ask is no word; empty when it is fine or is not said."""
+    own = manifest.get(OPERATOR_SIGN_IN, [])
+    if not isinstance(own, list) or not all(isinstance(field, str) and field for field in own):
+        return [f"{OPERATOR_SIGN_IN} is a list of field names, not {own!r}"]
     if OPERATOR_ONLY not in manifest or isinstance(manifest[OPERATOR_ONLY], bool):
         return []
     return [f"{OPERATOR_ONLY} is true or false, not {manifest[OPERATOR_ONLY]!r}"]

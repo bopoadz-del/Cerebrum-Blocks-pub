@@ -23,13 +23,13 @@ KEYPLAN = FIXTURES / "synthetic_tm_keyplan.pdf"
 @pytest.fixture(scope="module")
 async def primary_result():
     block = DrawingQTOBlock()
-    return await block.process({"file_path": str(PRIMARY)}, {})
+    return await block.process({"file_path": PRIMARY}, {})
 
 
 @pytest.fixture(scope="module")
 async def keyplan_result():
     block = DrawingQTOBlock()
-    return await block.process({"file_path": str(KEYPLAN)}, {})
+    return await block.process({"file_path": KEYPLAN}, {})
 
 
 async def test_process_returns_expected_shape(primary_result):
@@ -181,7 +181,7 @@ async def test_drawing_title_not_cross_ref_callout(primary_result):
 async def test_a_discipline_code_is_not_explained_without_the_projects_own_list(primary_result):
     """The number holds "TM". What a code means is one project's numbering, so it is asked for, not known."""
     assert primary_result["drawing"]["discipline"] is None
-    named = await DrawingQTOBlock().process({"file_path": str(PRIMARY)}, {"discipline_codes": {"TM": "Traffic Management"}})
+    named = await DrawingQTOBlock().process({"file_path": PRIMARY}, {"discipline_codes": {"TM": "Traffic Management"}})
     assert named["drawing"]["discipline"] == "Traffic Management"
 
 
@@ -198,8 +198,8 @@ async def test_a_sheet_that_names_another_sheet_beside_its_own_number_gives_both
     doc.save(tmp_path / "s.pdf")
     doc.close()
     block = DrawingQTOBlock()
-    out = await block.process({"file_path": str(tmp_path / "s.pdf")}, {"action": "title_block"})
+    out = await block.process({"file_path": tmp_path / "s.pdf"}, {"action": "title_block"})
     assert out["drawing_number"] is None and out["scale"] == "1:100"
     assert set(out["drawing_number_candidates"]) == {"ZED-LI-200-1100", "ZED-LI-600-0002"}
-    out = await block.process({"file_path": str(tmp_path / "s.pdf")}, {"action": "title_block", "number_pattern": "ZED-LI-2.*"})
+    out = await block.process({"file_path": tmp_path / "s.pdf"}, {"action": "title_block", "number_pattern": "ZED-LI-2.*"})
     assert out["drawing_number"] == "ZED-LI-200-1100"

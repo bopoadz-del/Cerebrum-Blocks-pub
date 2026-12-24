@@ -35,7 +35,7 @@
   "id": "drawing_qto",
   "inputs": [
     {
-      "description": "Path of the drawing, .dxf or .pdf",
+      "description": "Path of the drawing, .dxf or .pdf, given as file_path beside the input by the program, or as a pathlib.Path: a request cannot name a file here",
       "name": "input",
       "required": true,
       "type": "file"

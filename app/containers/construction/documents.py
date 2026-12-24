@@ -247,66 +247,39 @@ class ConstructionDocumentsMixin:
         doc.close()
         return result
     async def process_contract(self, input_data: Any, params: Dict) -> Dict:
+        """The facts of a contract, each figure, date, duration and standard with its sentence, by the reader every document
+        goes to (the spec_analyzer block).
+
+        Which of them is the contract's value, a limit, an obligation or a risk is not said: it is for whoever reads the
+        sentence, a language model that quotes it or a person.
+        """
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
         file_path = data.get("file_path") or p.get("file_path")
-        contract_type = p.get("contract_type", "general")
-    
-        if not file_path:
-            return {"status": "error", "error": "No contract file provided"}
-    
-        try:
-            import fitz
-            doc = fitz.open(file_path)
-            full_text = ""
-            for page in doc:
-                full_text += page.get_text()
-            doc.close()
-        except Exception as e:
-            return {"status": "error", "error": f"Could not read contract: {str(e)}"}
-    
-        clause_patterns = {
-            "payment_terms": r'(?:payment|pay|invoice)[\s\w]{0,50}(?:term|schedule|milestone|certificate)',
-            "liquidated_damages": r'(?:liquidated damages|ld|delay damages)[\s\w]{0,100}(?:rate|amount|per day)',
-            "retention": r'(?:retention|retainage)[\s\w]{0,50}(?:percent|percentage|amount|release)',
-            "insurance": r'(?:insurance|indemnif)[\s\w]{0,100}(?:required|shall|must|coverage)',
-            "termination": r'(?:terminat|cancel|end)[\s\w]{0,100}(?:notice|for cause|convenience)',
-            "force_majeure": r'(?:force majeure|unforeseen|beyond control|delay event)[\s\w]{0,100}(?:excus|reliev|not liable)',
-            "dispute_resolution": r'(?:dispute|arbitration|mediation|adjudication)[\s\w]{0,100}(?:shall|must|proceed)',
-        }
-    
-        extracted_clauses = {}
-        for clause_name, pattern in clause_patterns.items():
-            matches = list(re.finditer(pattern, full_text, re.IGNORECASE))
-            extracted_clauses[clause_name] = {
-                "found": len(matches) > 0,
-                "count": len(matches),
-                "examples": [m.group(0)[:200] for m in matches[:3]]
-            }
-    
-        obligations = self._extract_obligations(full_text)
-        contract_risks = self._assess_contract_risks(extracted_clauses, contract_type)
-        financial_terms = self._extract_financial_terms(full_text)
-    
+        extracted_text = data.get("extracted_text") or p.get("extracted_text") or ""
+        if not file_path and not extracted_text:
+            return {"status": "error", "action": "contract_analysis", "error": "No contract file provided: pass its text as extracted_text, or a PDF as file_path from the program"}
+
+        block = self._get_spec_analyzer_block()
+        if block is None:
+            return {"status": "error", "action": "contract_analysis", "error": "spec_analyzer block unavailable — the contract cannot be read"}
+        result = await block.process({"file_path": Path(file_path)} if file_path else {"text": extracted_text}, for_block(block, p))
+        if not isinstance(result, dict) or result.get("status") != "success":
+            why = result.get("error") if isinstance(result, dict) else None
+            return {"status": "error", "action": "contract_analysis", "error": f"Could not read contract: {why or 'the reader gave no answer'}"}
         return {
             "status": "success",
             "action": "contract_analysis",
-            "file_name": Path(file_path).name,
-            "contract_type": contract_type,
-            "document_length": len(full_text),
-            "clauses_found": len([c for c in extracted_clauses.values() if c.get("found")]),
-            "total_clauses": len(clause_patterns),
-            "extracted_clauses": extracted_clauses,
-            "key_obligations": obligations,
-            "financial_terms": financial_terms,
-            "risk_assessment": {
-                "overall_score": contract_risks["score"],
-                "risk_level": contract_risks["level"],
-                "critical_issues": contract_risks["critical"],
-                "warnings": contract_risks["warnings"],
-                "recommendations": contract_risks["recommendations"]
-            },
-            "summary": self._generate_contract_summary(extracted_clauses, financial_terms)
+            "file_name": Path(file_path).name if file_path else "extracted_text",
+            "contract_type": p.get("contract_type"),
+            "facts": result.get("facts") or [],
+            "not_read": result.get("not_read") or [],
+            "named": result.get("named") or [],
+            "standards_referenced": result.get("standards_referenced", []),
+            "how_to_use": result.get("how_to_use"),
+            # None, and never an empty list, which would say "none": these are for the reader of the sentences
+            **dict.fromkeys(("extracted_clauses", "key_obligations", "financial_terms", "risk_assessment", "summary")),
+            **{key: result[key] for key in ("note", "pages_without_text") if result.get(key)},
         }
     @staticmethod
     def _split_csi_divisions(full_text: str, division_filter=None) -> tuple:
@@ -349,8 +322,7 @@ class ConstructionDocumentsMixin:
         """The facts of a project specification, each with its sentence, by the spec_analyzer block, and its CSI divisions.
 
         What a sentence means (asked for, ruled out, a limit) is not said, here as in the block: it is for whoever reads
-        the sentence. A file is a ``pathlib.Path`` from the product's own code; a path in text is what a request can send,
-        and the block refuses it.
+        the sentence. A file is named by the program, beside the input.
         """
         data = input_data if isinstance(input_data, dict) else {}
         p = params or {}
@@ -362,7 +334,7 @@ class ConstructionDocumentsMixin:
             return {
                 "status": "error",
                 "action": "specification_analysis",
-                "error": "No specification provided — pass extracted_text, or a PDF as file_path, a pathlib.Path",
+                "error": "No specification provided — pass extracted_text, or a PDF as file_path from the program",
             }
 
         block = self._get_spec_analyzer_block()
@@ -373,7 +345,7 @@ class ConstructionDocumentsMixin:
                 "error": "spec_analyzer block unavailable — the specification cannot be read",
             }
 
-        block_input = {"file_path": file_path} if file_path else {"text": extracted_text}
+        block_input = {"file_path": Path(file_path)} if file_path else {"text": extracted_text}
         result = await block.process(block_input, for_block(block, p))
         if not isinstance(result, dict) or result.get("status") != "success":
             err = result.get("error") if isinstance(result, dict) else "spec_analyzer block failed"
@@ -623,7 +595,7 @@ class ConstructionDocumentsMixin:
         if block is None:
             return {"status": "error", "action": "bim_analysis", "error": "bim_extractor block unavailable"}
 
-        result = await block.process({"file_path": ifc_file}, for_block(block, p))
+        result = await block.process({"file_path": Path(ifc_file)}, for_block(block, p))
         if not isinstance(result, dict) or result.get("status") != "success":
             return {
                 "status": "error",
@@ -818,7 +790,7 @@ class ConstructionDocumentsMixin:
         detection_method = None
         partly: List[str] = []
         for model_file in discipline_models:
-            result = await block.process({"file_path": model_file}, block_params)
+            result = await block.process({"file_path": Path(model_file)}, block_params)
             if not isinstance(result, dict) or result.get("status") != "success":
                 return {
                     "status": "error",
@@ -1884,7 +1856,7 @@ class ConstructionDocumentsMixin:
             return []
         try:
             result = await block.process(
-                {"file_path": bim_file},
+                {"file_path": Path(bim_file)},
                 {"location": location, "run_clash_detection": False},
             )
         except Exception as exc:

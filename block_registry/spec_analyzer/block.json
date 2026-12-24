@@ -1,7 +1,7 @@
 {
   "acceptance": [],
   "author": "Cerebrum Team",
-  "description": "Gives the facts of a specification, a text or a PDF with a text layer: every figure, grade, standard, date and duration with its unit and the whole sentence it stands in, none left out. How a product uses it: the list is given to the product's own language model with the sentences; the model says what each means and quotes the sentence. Without a model a person reads the list. The block never says that a thing is required, forbidden, a maximum, a minimum, the contract value or an obligation. The fields of the first version that said what is asked for (grade_requirements, material_specs, compliance_flags) are null. What a grade or a standard is by its own standard is added for the common ones only. A file is taken as a pathlib.Path from the product's own code; a path in text, which a request can send, is refused. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "Gives the facts of a specification, a text or a PDF with a text layer: every figure, grade, standard, date and duration with its unit and the whole sentence it stands in, none left out. How a product uses it: the list is given to the product's own language model with the sentences; the model says what each means and quotes the sentence. Without a model a person reads the list. The block never says that a thing is required, forbidden, a maximum, a minimum, the contract value or an obligation. The fields of the first version that said what is asked for (grade_requirements, material_specs, compliance_flags) are null. What a grade or a standard is by its own standard is added for the common ones only. A file is named by the product's own code only, beside the input; a path in the input, which a request can send, is refused. Pages that were not read, or hold no text, are named. A scan is refused: read it with an ocr block first. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "1ecba21547d6cf03a2c3f346923c24e7edb65f1476d08c16eeab138e563110be",
     "block.json": "721ac28b33b23ba22e0e27a55e97d2171be148f667c0cf5fbb3bef898b792f9b",
@@ -32,7 +32,7 @@
       "type": "string"
     },
     {
-      "description": "A PDF, handed by the product's own code as a pathlib.Path; a path in text is refused, for a request can send it",
+      "description": "A PDF, named by the product's own code beside the input; in the input a path is refused, for a request could name any file here",
       "name": "file_path",
       "required": false,
       "type": "file"

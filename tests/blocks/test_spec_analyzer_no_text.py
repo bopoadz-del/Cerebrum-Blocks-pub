@@ -138,4 +138,4 @@ def test_the_block_runs_from_its_own_folder_alone(tmp_path):
             "for given in ({'input': 'No B500B bars'}, {'file_path': Path('a.pdf')}):\n    print(run(**given)['facts'][0]['value'])\n"
             "print(run(input=' ')['status'], run(file_path=Path('none.pdf'))['status'], run(file_path='a.pdf')['status'], run(input={'file_path': 'a.pdf'})['status'])")
     done = subprocess.run([sys.executable, "-I", "-c", code], cwd=tmp_path, capture_output=True, text=True, check=True)
-    assert done.stdout.split() == ["B500B", "C40/50", "error", "error", "error", "error"]
+    assert done.stdout.split() == ["B500B", "C40/50", "error", "error", "success", "error"]

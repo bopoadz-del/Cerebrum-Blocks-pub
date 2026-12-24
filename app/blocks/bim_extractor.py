@@ -28,6 +28,7 @@ class BIMExtractorBlock(UniversalBlock):
     requires = []
     server_words = ()  # a word it does not know is refused, the server's too
     takes = (*TAKES, *MODELS)
+    places = dict.fromkeys(MODELS, "")
 
     default_config = dict(SETTINGS)
 

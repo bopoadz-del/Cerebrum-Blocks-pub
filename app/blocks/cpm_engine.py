@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 from app.core.universal_base import UniversalBlock
-from block_registry.primavera.kprimavera.engine import TAKES, answer
+from block_registry.primavera.kprimavera.engine import PLACES, TAKES, answer
 
 
 class CpmEngineBlock(UniversalBlock):
@@ -31,6 +31,7 @@ class CpmEngineBlock(UniversalBlock):
     requires: ClassVar[list[str]] = ["primavera"]
     server_words: ClassVar[tuple[str, ...]] = ()  # a word it does not know is refused, the server's too
     takes: ClassVar[tuple[str, ...]] = ("action", *dict.fromkeys(name for names in TAKES.values() for name in names))
+    places: ClassVar[dict[str, str]] = PLACES
 
     default_config: ClassVar[dict[str, Any]] = {}
 

@@ -31,10 +31,16 @@
   "id": "primavera_parser",
   "inputs": [
     {
-      "description": "Upload Primavera P6 .xer schedule file...",
+      "description": "An object with content, the text of the .xer; the file's path only from the program, as file_path beside the input or as a pathlib.Path: a request cannot name a file here",
       "name": "input",
       "required": false,
       "type": "file"
+    },
+    {
+      "description": "The text of the .xer file, in place of its path",
+      "name": "content",
+      "required": false,
+      "type": "string"
     },
     {
       "default": true,

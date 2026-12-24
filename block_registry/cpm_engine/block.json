@@ -149,7 +149,13 @@
       "type": "integer"
     },
     {
-      "description": "write_excel: the .xlsx file to write",
+      "description": "True when a file that stands there already may be written over; without it that file stays. Only beside the input",
+      "name": "overwrite",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "write_excel: the .xlsx file to write. Only beside the input: a request cannot name a file here",
       "name": "path",
       "required": false,
       "type": "string"

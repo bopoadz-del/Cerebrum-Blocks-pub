@@ -18,7 +18,13 @@
       "type": "array"
     },
     {
-      "description": "Path of the .bcfzip file to write",
+      "description": "True when a file that stands there already may be written over; without it that file stays. Only beside the input",
+      "name": "overwrite",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "description": "Path of the .bcfzip file to write. Only beside the input: a request cannot name a file here",
       "name": "output_path",
       "required": true,
       "type": "string"

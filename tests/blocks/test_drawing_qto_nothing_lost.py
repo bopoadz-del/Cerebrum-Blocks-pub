@@ -19,7 +19,7 @@ W, H = 842.0, 595.0
 
 
 def ask(path, **settings):
-    out = asyncio.run(DrawingQTOBlock().process({"file_path": str(path)}, settings))
+    out = asyncio.run(DrawingQTOBlock().process(None, {**settings, "file_path": str(path)}))
     json.dumps(out)
     return out
 

@@ -32,7 +32,7 @@ def test_pdf_input_runs_extraction_path():
     with tempfile.TemporaryDirectory() as td:
         pdf = os.path.join(td, "plan.pdf")
         _make_pdf_with_text(pdf)
-        out = asyncio.run(block.process({"file_path": pdf}))
+        out = asyncio.run(block.process(None, {"file_path": pdf}))
     # The old block refused PDFs outright; the ported one must produce a
     # structured result (geometry and/or text) instead.
     err = out.get("error", "")
@@ -47,7 +47,7 @@ def test_dwg_without_converter_gives_honest_guidance():
         dwg = os.path.join(td, "plan.dwg")
         with open(dwg, "wb") as fh:
             fh.write(b"\x00\x00 fake dwg bytes")
-        out = asyncio.run(block.process({"file_path": dwg}))
+        out = asyncio.run(block.process(None, {"file_path": dwg}))
     # Either a real conversion result or an honest error; never a crash
     # and never a fabricated take-off.
     assert isinstance(out, dict)

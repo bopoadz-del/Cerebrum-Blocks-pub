@@ -7,7 +7,7 @@ import os
 import sys
 from typing import Any, Dict, Optional
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.blocks import BLOCK_REGISTRY, get_block_capabilities
@@ -97,6 +97,9 @@ def _create_block_instance(block_class, config: Optional[Dict] = None, allow_pla
     else:
         instance = block_class()
 
+    if getattr(block_class, "places", None):
+        _keep_places(instance, block_class)
+
     if allow_platform and hasattr(instance, "set_platform"):
         try:
             instance.set_platform(BLOCK_REGISTRY, block_instances, _create_block_instance, get_memory_block)
@@ -104,6 +107,25 @@ def _create_block_instance(block_class, config: Optional[Dict] = None, allow_pla
             pass
 
     return instance
+
+
+def _keep_places(instance: Any, block_class: Any) -> None:
+    """A block that opens files is asked by other blocks too, with fields that a request may have written: a workflow's step
+    hands them on beside the input. While a request of anybody is served, a path in text is refused there as at the door; the
+    Store's own code gives a ``pathlib.Path``."""
+    from app.core.security import admit_places, get_current_auth, in_request_context
+
+    work = instance.process
+
+    async def process(input_data: Any = None, params: Optional[Dict] = None) -> Any:
+        if in_request_context():
+            try:
+                input_data, params = admit_places(block_class, input_data, params, get_current_auth() or {})
+            except HTTPException as exc:
+                return {"status": "error", "error": str(exc.detail)}
+        return await work(input_data, params)
+
+    instance.process = process
 
 
 async def _legacy_initialize_once(instance: Any) -> None:
