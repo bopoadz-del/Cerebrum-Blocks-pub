@@ -24,9 +24,12 @@ from typing import Dict, Any, List, Optional
 from datetime import datetime
 import ast
 import importlib.util
+import logging
 import math
 import re
 
+
+logger = logging.getLogger(__name__)
 
 # Status ordering — used to bubble up the worst stage status for a pipeline run.
 _STATUS_RANK = {"ok": 0, "skipped": 0, "warn": 1, "fail": 2}
@@ -511,12 +514,9 @@ class ValidationBlock(UniversalBlock):
             return attr
         # 2. Wired dep via UniversalBlock.wire()
         if hasattr(self, "get_dep"):
-            try:
-                dep = self.get_dep("historical_benchmark")
-                if dep is not None:
-                    return dep
-            except Exception:
-                pass
+            dep = self.get_dep("historical_benchmark")
+            if dep is not None:
+                return dep
         return None
 
     @staticmethod
@@ -541,8 +541,8 @@ class ValidationBlock(UniversalBlock):
                     out = fn(item_type)
                     if isinstance(out, dict) and "mean" in out:
                         return out
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("validation: the benchmark's %s failed: %s", getter, exc)
 
         stats_attr = getattr(bench, "stats", None)
         if isinstance(stats_attr, dict):

@@ -489,6 +489,8 @@ def test_a_request_does_not_change_its_own_limit():
     run("rate_limiter", action="set_custom_limit", key="u1", limit=0)
     assert run("rate_limiter", input={"key": "u1"}, action="check_limit")["allowed"] is False
     refused("rate_limiter", input={"action": "set_custom_limit", "key": "u1", "limit": 99})
+    refused("rate_limiter", "limit", input={"key": "u1", "limit": 99}, action="get_limit_info")
+    assert run("rate_limiter", input={"key": "u3", "limit": 1}, action="set_custom_limit")["window"] == 3600
     refused("rate_limiter", "reset_limit", input={"action": "reset_limit", "key": "u1"})
     refused("rate_limiter", "cost", input={"key": "u2", "cost": -5}, action="check_limit")
     refused("rate_limiter", "default_limit", input={"key": "u2", "default_limit": 10**9}, action="check_limit")

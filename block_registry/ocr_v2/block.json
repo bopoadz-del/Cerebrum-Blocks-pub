@@ -42,20 +42,6 @@
       "type": "boolean"
     },
     {
-      "default": false,
-      "description": "Configuration parameter: deskew",
-      "name": "deskew",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": 1.5,
-      "description": "Configuration parameter: contrast_factor",
-      "name": "contrast_factor",
-      "required": false,
-      "type": "number"
-    },
-    {
       "description": "the image: a path (path and image_path are the same field) or an address (url)",
       "name": "file_path",
       "required": false,
@@ -135,16 +121,6 @@
       "label": "Preprocess",
       "name": "preprocess",
       "widget": "toggle"
-    },
-    {
-      "label": "Deskew",
-      "name": "deskew",
-      "widget": "toggle"
-    },
-    {
-      "label": "Contrast Factor",
-      "name": "contrast_factor",
-      "widget": "number"
     },
     {
       "label": "File Path",

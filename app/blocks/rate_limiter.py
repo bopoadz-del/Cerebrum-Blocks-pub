@@ -33,7 +33,7 @@ class RateLimiterBlock(UniversalBlock):
     """
     description = (
         "Counts requests by key and resource and says whether one more is allowed; check_limit counts the ones it allows. Counts and limits are kept in one file "
-        "under DATA_DIR, for every program that names the same folder. A limit is set or reset only by the product, beside the input. "
+        "under DATA_DIR, for every program that names the same folder. A limit is set or reset only where the product says that action, beside the input. "
         "It answers; the product turns the request away."
     )
     name = "rate_limiter"
@@ -82,11 +82,11 @@ class RateLimiterBlock(UniversalBlock):
         data = one_call(input_data, beside)
         data.pop("_only_look", None)
         action = data.get("action")
-        for name in (*self.call_config_keys, *(("limit", "window", "burst", "timestamp") if action != "check_limit" else ())):
-            if name in data and beside.get(name) is None:
-                return {"error": f"{name} is said only in the input; it is the product's to say, beside it"}
         if action in self.PRODUCT_ACTIONS and beside.get("action") != action:
             return {"error": f"{action} is asked for only in the input; a request does not change its own limit"}
+        for name in (*self.call_config_keys, *(("limit", "window", "burst", "timestamp") if action not in self.PRODUCT_ACTIONS else ())):
+            if name in data and beside.get(name) is None:
+                return {"error": f"{name} is said only in the input; it is the product's to say, beside it"}
         self._forget_what_is_over()
         
         actions = {

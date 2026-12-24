@@ -108,6 +108,20 @@
       "name": "referee_id",
       "required": false,
       "type": "string"
+    },
+    {
+      "default": 20,
+      "description": "how often one user may refer; only the product says it",
+      "name": "max_referrals_per_user",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": 1000,
+      "description": "how many steps a credit lasts; only the product says it",
+      "name": "default_expiry_steps",
+      "required": false,
+      "type": "number"
     }
   ],
   "layer": 3,
@@ -216,6 +230,16 @@
       "label": "Referee Id",
       "name": "referee_id",
       "widget": "text"
+    },
+    {
+      "label": "Max Referrals Per User",
+      "name": "max_referrals_per_user",
+      "widget": "number"
+    },
+    {
+      "label": "Default Expiry Steps",
+      "name": "default_expiry_steps",
+      "widget": "number"
     }
   ],
   "version": "1.0.0",

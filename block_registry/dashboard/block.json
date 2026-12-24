@@ -46,34 +46,6 @@
       "type": "string"
     },
     {
-      "default": "grid",
-      "description": "Configuration parameter: default_layout",
-      "name": "default_layout",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "default": 30,
-      "description": "Configuration parameter: refresh_interval",
-      "name": "refresh_interval",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 20,
-      "description": "Configuration parameter: max_widgets",
-      "name": "max_widgets",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": "light",
-      "description": "Configuration parameter: theme",
-      "name": "theme",
-      "required": false,
-      "type": "string"
-    },
-    {
       "description": "whose layout; said beside the input it is the product's",
       "name": "user_id",
       "required": false,
@@ -162,26 +134,6 @@
         "get_snapshot"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Default Layout",
-      "name": "default_layout",
-      "widget": "text"
-    },
-    {
-      "label": "Refresh Interval",
-      "name": "refresh_interval",
-      "widget": "number"
-    },
-    {
-      "label": "Max Widgets",
-      "name": "max_widgets",
-      "widget": "number"
-    },
-    {
-      "label": "Theme",
-      "name": "theme",
-      "widget": "text"
     },
     {
       "label": "User Id",

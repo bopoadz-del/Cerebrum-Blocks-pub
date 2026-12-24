@@ -371,8 +371,8 @@ class HealthCheckBlock(UniversalBlock):
             status = await asyncio.wait_for(asyncio.to_thread(_get), timeout=timeout + 1)
         except Exception as exc:
             logger.warning(
-                "external api probe failed name=%s url=%s error=%s",
-                name, url, exc,
+                "external api probe failed name=%s error=%s",
+                name, type(exc).__name__,
             )
             return {
                 "healthy": False,

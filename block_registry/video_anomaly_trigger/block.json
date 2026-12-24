@@ -55,13 +55,6 @@
       "type": "string"
     },
     {
-      "default": "webhook",
-      "description": "Configuration parameter: default_channel",
-      "name": "default_channel",
-      "required": false,
-      "type": "string"
-    },
-    {
       "default": "medium",
       "description": "lowest severity that triggers",
       "name": "min_severity",
@@ -196,11 +189,6 @@
         "false"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Default Channel",
-      "name": "default_channel",
-      "widget": "text"
     },
     {
       "label": "Min Severity",

@@ -134,9 +134,11 @@ class OCRBlockV2(TypedBlock):
         markup = self._detect_markup(image_path)
 
         # Preprocess image if enabled
+        made = [page for page in pages if page != image_path]
         if preprocess:
             pages = [self._preprocess_image(page) for page in pages]
-
+            made += pages
+        
         # Try EasyOCR (pure Python, no system deps)
         try:
             import easyocr
@@ -191,6 +193,9 @@ class OCRBlockV2(TypedBlock):
             return self._error_response("EasyOCR not installed")
         except Exception as e:
             return self._error_response(f"OCR failed: {str(e)}")
+        finally:  # no copy of a customer's picture stays behind
+            for page in made:
+                Path(page).unlink(missing_ok=True)
     
     FILE = ("file_path", "path", "url", "image_path")
 

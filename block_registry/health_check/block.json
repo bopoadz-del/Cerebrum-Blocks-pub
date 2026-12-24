@@ -43,41 +43,6 @@
       "type": "string"
     },
     {
-      "default": 30,
-      "description": "Configuration parameter: check_interval",
-      "name": "check_interval",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 300,
-      "description": "Configuration parameter: deep_check_interval",
-      "name": "deep_check_interval",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": 5,
-      "description": "Configuration parameter: timeout_per_check",
-      "name": "timeout_per_check",
-      "required": false,
-      "type": "number"
-    },
-    {
-      "default": true,
-      "description": "Configuration parameter: alert_on_failure",
-      "name": "alert_on_failure",
-      "required": false,
-      "type": "boolean"
-    },
-    {
-      "default": 100,
-      "description": "Configuration parameter: max_probe_history",
-      "name": "max_probe_history",
-      "required": false,
-      "type": "number"
-    },
-    {
       "description": "register_probe, unregister_probe",
       "name": "probe_id",
       "required": false,
@@ -177,31 +142,6 @@
         "simulate_failure"
       ],
       "widget": "select"
-    },
-    {
-      "label": "Check Interval",
-      "name": "check_interval",
-      "widget": "number"
-    },
-    {
-      "label": "Deep Check Interval",
-      "name": "deep_check_interval",
-      "widget": "number"
-    },
-    {
-      "label": "Timeout Per Check",
-      "name": "timeout_per_check",
-      "widget": "number"
-    },
-    {
-      "label": "Alert On Failure",
-      "name": "alert_on_failure",
-      "widget": "toggle"
-    },
-    {
-      "label": "Max Probe History",
-      "name": "max_probe_history",
-      "widget": "number"
     },
     {
       "label": "Probe Id",
