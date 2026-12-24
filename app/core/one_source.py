@@ -34,11 +34,11 @@ def one_source(inside: Any, beside: Mapping | None, names: Sequence[str] = FILES
     if folder:
         named = [source] if isinstance(source, str) else [source.get(n) for n in ("file_path", "path")] if isinstance(source, Mapping) else []
         for path in named:
-            if path and not _inside(str(path), str(folder)):
+            if path and not in_folder(str(path), str(folder)):
                 raise NotOneCall("the file is not in the folder the product names (files_dir)")
     return source
 
 
-def _inside(path: str, folder: str) -> bool:
+def in_folder(path: str, folder: str) -> bool:
     root, full = os.path.normcase(os.path.realpath(folder)), os.path.normcase(os.path.realpath(path))
     return full.startswith(root.rstrip(os.sep) + os.sep)

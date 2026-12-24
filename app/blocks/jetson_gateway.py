@@ -10,6 +10,7 @@ import time
 import uuid
 import asyncio
 from typing import Any, Dict, List, Optional
+from app.core.one_source import in_folder
 from app.core.universal_base import UniversalBlock
 
 
@@ -216,12 +217,8 @@ class JetsonGatewayBlock(UniversalBlock):
         folder = self.config.get("files_folder") or os.environ.get("DATA_DIR")
         if not folder or not isinstance(file_path, str):
             return None
-        root = os.path.realpath(folder)
-        full = os.path.realpath(os.path.join(root, file_path))
-        try:
-            return full if os.path.commonpath([root, full]) == root else None
-        except ValueError:  # another drive
-            return None
+        full = os.path.realpath(os.path.join(os.path.realpath(folder), file_path))
+        return full if in_folder(full, folder) else None
 
     async def _parallel_execute(self, actions: List[Dict], params: Dict) -> Dict:
         if not isinstance(actions, list) or not actions or not all(isinstance(a, dict) for a in actions):

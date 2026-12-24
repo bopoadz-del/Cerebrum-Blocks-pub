@@ -124,7 +124,7 @@
     "blocks": [
       "memory"
     ],
-    "filesystem": true,
+    "filesystem": false,
     "imports": [],
     "network": false
   },
@@ -178,6 +178,31 @@
     {
       "label": "Default Ttl",
       "name": "default_ttl",
+      "widget": "number"
+    },
+    {
+      "label": "Session Id",
+      "name": "session_id",
+      "widget": "text"
+    },
+    {
+      "label": "Key",
+      "name": "key",
+      "widget": "text"
+    },
+    {
+      "label": "Value",
+      "name": "value",
+      "widget": "json"
+    },
+    {
+      "label": "Updates",
+      "name": "updates",
+      "widget": "json"
+    },
+    {
+      "label": "Ttl",
+      "name": "ttl",
       "widget": "number"
     }
   ],

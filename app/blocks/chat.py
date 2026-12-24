@@ -146,7 +146,8 @@ class ChatBlock(TypedBlock):
         stream = params.get("stream", False)
         model = params.get("model")  # None -> use Kimi default from llm_config
 
-        ours = {k: params[k] for k in self.INSTRUCTION_FIELDS if params.get(k)}
+        ours = {"system_prompt": params.get("system_prompt"), "system_prompt_file": params.get("system_prompt_file")}
+        ours = {k: v for k, v in ours.items() if v}
         theirs = {k: inside[k] for k in self.INSTRUCTION_FIELDS if inside.get(k)}
         if ours and any(ours.get(k) != v for k, v in theirs.items()):
             return self._refuse("the program gives the system prompt; the request may not give another")
