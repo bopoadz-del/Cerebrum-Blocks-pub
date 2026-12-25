@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Copies the universal kernel harness into the block ``kernel_harness``, file for file.
+"""Copies the universal kernel harness into the block ``kernel_harness``, file for file, and its pack with it.
 
     python scripts/copy_from_harness.py <clone of universal-kernel-harness> [--commit origin/main]
 
 The files are read from the commit, not from the folder, so nothing that is not in it comes along. Beside the copy it
 writes the commit (``HARNESS_COMMIT``) and what each file was there (``HARNESS_DIGESTS.json``);
 tests/blocks/test_kernel_harness_is_the_harness.py holds the copy to that. A change is made in the harness and copied.
+
+The pack in ``block_store/packs`` is the one the harness builds of itself, with its own ``scripts/build_store_pack.py``
+as it stands in the same commit, so the block and the pack are never of two versions;
+tests/packs/test_kernel_harness_pack.py holds the pack to the block. The build takes the setuptools that the
+harness's ``requirements-build.lock`` names, in a Python that the harness's ``pyproject.toml`` takes: run this with it.
 """
 
 from __future__ import annotations
@@ -16,13 +21,20 @@ import io
 import json
 import shutil
 import subprocess
+import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
 BLOCK = Path(__file__).resolve().parents[1] / "block_registry" / "kernel_harness"
 PACKAGE = "kharness"
 #: This Store's own file in the package: how a block takes one call. It is no part of the harness.
 OWN = "onecall.py"
+PACKS = BLOCK.parents[1] / "block_store" / "packs"
+#: The harness's own script that builds its pack, by its place in the harness.
+BUILDS_THE_PACK = "scripts/build_store_pack.py"
+#: This Store's own file in a pack: what it found when it tried it. It is no part of what the harness builds.
+OWN_IN_A_PACK = "certificate.json"
 
 
 def digest(body: bytes) -> str:
@@ -53,12 +65,36 @@ def copy(source: Path, commit: str, block: Path = BLOCK) -> str:
     return sha
 
 
+def copy_pack(source: Path, commit: str, packs: Path = PACKS) -> Path:
+    """The pack the harness builds of itself at a commit, in the place of the one held. The Store's own file stays."""
+    sha = subprocess.run(["git", "-C", str(source), "rev-parse", f"{commit}^{{commit}}"], check=True, capture_output=True, text=True).stdout.strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        tar = subprocess.run(["git", "-C", str(source), "archive", sha], check=True, capture_output=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(tar)) as archive:
+            archive.extractall(Path(tmp) / "harness", filter="data")
+        out = Path(tmp) / "out"
+        subprocess.run([sys.executable, str(Path(tmp) / "harness" / BUILDS_THE_PACK), "--out", str(out)], check=True)
+        [built] = [p for p in out.iterdir() if p.is_dir()]
+        if (built / OWN_IN_A_PACK).exists():
+            raise SystemExit(f"the harness's pack has a file {OWN_IN_A_PACK} of its own now, and it would write over this Store's")
+        held = packs / built.name
+        own = (held / OWN_IN_A_PACK).read_bytes() if (held / OWN_IN_A_PACK).is_file() else None
+        if held.exists():
+            shutil.rmtree(held)
+        shutil.copytree(built, held)
+        if own is not None:
+            (held / OWN_IN_A_PACK).write_bytes(own)
+    return held
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("source", type=Path)
     parser.add_argument("--commit", default="origin/main")
     args = parser.parse_args()
-    print(f"copied {copy(args.source, args.commit)}")
+    sha = copy(args.source, args.commit)
+    print(f"copied {sha}")
+    print(f"built {copy_pack(args.source, sha).relative_to(BLOCK.parents[1]).as_posix()} from it")
 
 
 if __name__ == "__main__":

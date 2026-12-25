@@ -54,6 +54,8 @@ TREE = {
     (["block_registry/gamma/block.json"], ["tests/test_c.py"]),
     (["tests/test_d.py", "app/blocks/alpha.py"], ["tests/test_a.py", "tests/test_d.py"]),
     (["README.md", "block_registry/README.md"], []),
+    (["block_store/packs/gamma/manifest.json"], ["tests/test_c.py"]),
+    (["block_store/packs/README.md"], []),
 ])
 def test_only_the_tests_of_what_changed_are_picked(tmp_path, changed, picked):
     for path, text in TREE.items():
@@ -71,3 +73,21 @@ def _started_by(name):
 def test_a_platform_check_is_started_by_hand_only(name):
     assert _started_by(name) == {"workflow_dispatch"}
     assert _started_by("shelf.yml") == {"pull_request", "workflow_dispatch"}
+
+
+@pytest.mark.parametrize("copies,built_in", [
+    ("COPY a.lock *.whl /build/\nCOPY scripts ./scripts", "block_store/packs/{name}"),
+    ("COPY requirements.txt .\nCOPY . .", "."),
+    ("COPY missing.txt /x", "."),
+])
+@pytest.mark.parametrize("name", ["one", "two"])
+def test_a_changed_packs_image_is_built_where_its_dockerfile_copies_from(tmp_path, name, copies, built_in):
+    pack = tmp_path / "block_store" / "packs" / name
+    for path, text in {pack / "manifest.json": json.dumps({"dockerfile": "Dockerfile"}), pack / "Dockerfile": f"FROM x\n{copies}\n",
+                       pack / "a.lock": "", pack / "k-1.whl": "", pack / "scripts" / "gate.py": "", tmp_path / "requirements.txt": "",
+                       tmp_path / "block_store" / "packs" / "plain" / "manifest.json": "{}"}.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    changed = [f"block_store/packs/{name}/k-1.whl", "block_store/packs/plain/manifest.json", "block_store/packs/gone/x", "app/a.py"]
+    assert shelf.images_for(changed, tmp_path) == [(built_in.format(name=name), f"block_store/packs/{name}/Dockerfile")]
+    assert shelf.images_for(["app/a.py", "block_store/packs/README.md"], tmp_path) == []

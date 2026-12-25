@@ -1,0 +1,50 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "a21ddc3a4b0fa8d0fdca59f54648b571d2b98abe428d2a04d7b9f7c91ac36b37",
+  "files": [
+    "block_store/packs/kernel_harness/Dockerfile",
+    "block_store/packs/kernel_harness/LICENSE",
+    "block_store/packs/kernel_harness/README.md",
+    "block_store/packs/kernel_harness/kharness-0.4.1-py3-none-any.whl",
+    "block_store/packs/kernel_harness/manifest.json",
+    "block_store/packs/kernel_harness/requirements.lock",
+    "block_store/packs/kernel_harness/scripts/entrypoint.sh",
+    "block_store/packs/kernel_harness/scripts/release_gate.py",
+    "block_store/packs/kernel_harness/wheel.lock"
+  ],
+  "graded_at": "2026-12-25T15:46:18Z",
+  "graded_by": "Claude (AI), the session that copied the pack from the harness's commit into the Store; no other certifier has tried it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "pass"
+  },
+  "id": "kernel_harness",
+  "kind": "pack",
+  "level": "prototype",
+  "limits": [
+    "The wheel needs Python 3.12 or later; the image brings its own.",
+    "Without a provider's key, or a local model, it answers no question and says so.",
+    "A folder mounted in the volume's place must belong to user 10001, or the first start stops.",
+    "The limits of the kernel_harness block hold for it too: it is the same harness."
+  ],
+  "needs_account": [
+    "An API key of one AI model provider, or a model on the company's own machines"
+  ],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "Claude (AI), the session that copied the pack from the harness's commit into the Store; no other certifier has tried it",
+  "testing": {
+    "not_covered": [
+      "The Docker image was not built where the pack was tried: there was no Docker there. The Store's shelf check builds it, with the release gate inside the build, whenever the pack changes.",
+      "A real AI model: the release gate starts an empty company and asks it no question.",
+      "Of the 27 tests, 21 are the harness's own, run in its commit on a pack built there from the same files; 6 are the Store's, on the pack held here."
+    ],
+    "passed": 27,
+    "ran": 27
+  },
+  "verdict": "pass_with_limits"
+}
