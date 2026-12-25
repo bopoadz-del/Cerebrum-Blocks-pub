@@ -1,0 +1,19 @@
+{
+  "schema": "store_pack.v1",
+  "id": "teaching_pattern",
+  "type": "pack",
+  "name": "Teaching: the pattern for a field that has none",
+  "version": "1.0.0",
+  "description": "The shape of a teaching, for whoever writes one for a field the Store has no teaching for. It belongs to no field: 4 methods in plain steps and 4 formulas with worked examples that code runs again, and a guide to writing a field's own in the same shape. The new teaching is written from what the user said and from their papers, and is loaded into the kernel_harness block; the pattern itself is not. Not needed where the Store has a teaching of the user's field.",
+  "author": "Cerebrum Team",
+  "tags": [
+    "teaching",
+    "assistant",
+    "knowledge",
+    "pattern",
+    "any-field"
+  ],
+  "teaching": "teaching.json",
+  "for_block": "kernel_harness",
+  "publisher_id": "cerebrum_platform"
+}

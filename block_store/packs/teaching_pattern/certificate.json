@@ -1,0 +1,41 @@
+{
+  "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
+  "content_hash": "1bf6074b659fb6ba619143470271d8e7bbaf5a39472cc3dfe1e93d554d53be46",
+  "files": [
+    "block_store/packs/teaching_pattern/README.md",
+    "block_store/packs/teaching_pattern/manifest.json",
+    "block_store/packs/teaching_pattern/teaching.json"
+  ],
+  "graded_at": "2026-12-25T10:47:14Z",
+  "graded_by": "Claude (AI), the session that wrote this change; no other certifier has tried it",
+  "grading": {
+    "does_its_job": "pass",
+    "is_real": "pass",
+    "of_its_kind": "pass",
+    "refuses_bad_input": "pass",
+    "runs_outside_the_store": "not_run"
+  },
+  "id": "teaching_pattern",
+  "kind": "pack",
+  "level": "pilot",
+  "limits": [
+    "No answer of a real model was tried.",
+    "Refusal of odd input is enforced by the kernel_harness block, which every pack shares.",
+    "It is the shape a new teaching is written in. Whether a teaching written from it is right for its field is for the build's own tests and grader."
+  ],
+  "needs_account": [],
+  "packages": [],
+  "reason": "",
+  "schema": "store_certificate.v1",
+  "tested_by": "Claude (AI), the session that wrote this change; no other certifier has tried it",
+  "testing": {
+    "not_covered": [
+      "an answer of a real model",
+      "a run outside this Store's folder",
+      "PostgreSQL and Linux (tried on Windows)"
+    ],
+    "passed": 31,
+    "ran": 31
+  },
+  "verdict": "pass_with_limits"
+}
