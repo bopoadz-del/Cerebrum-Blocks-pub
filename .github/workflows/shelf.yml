@@ -63,3 +63,34 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr poppler-utils libgl1 libglib2.0-0 libmagic1
           pip install -q -r requirements.txt pytest-timeout==2.4.0
           xargs -a "$RUNNER_TEMP/tests.txt" python -m pytest -q --timeout=90 --timeout-method=thread
+
+  # A pack that carries a Dockerfile runs its release gate inside the image
+  # build. Which packs changed, and where each is built, is read from the diff
+  # and the pack's own manifest; none is named here.
+  pack-images:
+    name: Changed packs build (release gate inside the build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Find the packs that changed
+        id: changed
+        run: python scripts/shelf_check.py images --base "origin/${{ github.base_ref || 'main' }}" > "$RUNNER_TEMP/images.txt" && cat "$RUNNER_TEMP/images.txt" && echo "count=$(wc -l < "$RUNNER_TEMP/images.txt")" >> "$GITHUB_OUTPUT"
+
+      - name: Build each changed pack's image
+        if: steps.changed.outputs.count != '0'
+        run: |
+          n=0
+          while IFS="$(printf '\t')" read -r context dockerfile; do
+            n=$((n + 1))
+            echo "::group::docker build -f $dockerfile $context"
+            docker build --progress=plain -f "$dockerfile" -t "pack-gate:$n" "$context"
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/images.txt"
