@@ -23,7 +23,7 @@
   },
   "id": "kernel_harness",
   "kind": "pack",
-  "level": "prototype",
+  "level": "pilot",
   "limits": [
     "The wheel needs Python 3.12 or later; the image brings its own.",
     "Without a provider's key, or a local model, it answers no question and says so.",
@@ -37,10 +37,9 @@
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "Claude (AI), the session that built the pack from the harness's 0.5.0 commit; no other certifier has tried it since",
+  "tested_by": "Claude (AI), the session that built the pack from the harness's 0.5.0 commit; no other certifier has tried it since; the image was built, with the release gate inside the build, by the Store's check in run 51813435056 on commit 62079aeb6d37ad9328e3bc741a98ccc56d9c9cd4",
   "testing": {
     "not_covered": [
-      "The Docker image was not built where the pack was tried: there was no Docker there. The Store's shelf check builds it, with the release gate inside the build, whenever the pack changes.",
       "A real AI model: the release gate starts an empty company and asks it no question.",
       "Of the 27 tests, 21 are the harness's own, run in its commit on a pack built there from the same files; 6 are the Store's, on the pack held here."
     ],
