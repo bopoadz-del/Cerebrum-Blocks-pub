@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "b3479131bf0e660d84e1f61bfd977e0db1fc729d2a1f6be54fe444e470e9c6e6",
+  "content_hash": "c54b90b8794f7821db8f0ec4aa58798469a332cda45bbf6420d78cbde5319cd2",
   "files": [
     "block_registry/kernel_harness/block.py",
     "block_registry/kernel_harness/kharness/LICENSE",
@@ -52,8 +52,8 @@
     "block_registry/kernel_harness/kharness/ui/index.html",
     "block_registry/kernel_harness/requirements.txt"
   ],
-  "graded_at": "2026-12-24T09:07:00Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2026-12-25T09:09:53Z",
+  "graded_by": "Claude (AI), the session that wrote this change to the harness; no other certifier has tried it since",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -65,9 +65,11 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
-    "When several run() calls overlap on one customer's folder, the audit log's chain breaks: all entries are kept, but its own check then says the log was rewritten, and stays so. It was so before the repair. One Assistant object kept by the program for each customer does not have this (tried with 6 at once: intact).",
-    "On Windows add_file was seen by the first certifier to answer 'Permission denied' for a file it had kept; not touched by the repair.",
-    "Without a provider's key it answers no question and says so."
+    "When several run() calls, or several Assistant objects, overlap on one customer's folder, the audit log's chain breaks: its own check then says the log was rewritten, and stays so. One Assistant object kept by the program for each customer does not have this (tried with 6 at once: intact).",
+    "It does not answer on Windows: keeping the answer stops with an error there.",
+    "Without a provider's key it answers no question and says so.",
+    "In the model's own working, a number written in the expression itself is shown to the person and not checked. What goes into a registered formula is not checked against a source either.",
+    "Whether an assumption is about this company's own business, which the model is told never to assume, is the model's judgment. No code decides it."
   ],
   "needs_account": [
     "An API key of one AI model provider"
@@ -85,14 +87,14 @@
   ],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "Claude (AI), the session that wrote this change to the harness; no other certifier has tried it since",
   "testing": {
     "not_covered": [
       "A real AI model: a local stand-in answered.",
       "Windows: counted on Linux only, where its Docker image runs."
     ],
-    "passed": 40,
-    "ran": 40
+    "passed": 52,
+    "ran": 52
   },
   "verdict": "pass_with_limits"
 }

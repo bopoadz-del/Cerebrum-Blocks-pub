@@ -130,8 +130,8 @@ class People:
     @contextmanager
     def _changing(self) -> Iterator[None]:
         """The right to change the file, on top of what it holds now: another harness on this folder, in this process or
-        another, may have changed it since it was read here, and the whole file is written. A backup waits as well, so it
-        gets a change with the chats it ends, or neither."""
+        another, may have changed it since it was read here, and the whole file is written. A backup waits as well, so
+        it gets a change with the chats it ends, or neither."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._lock, self._writers, state_lock(self.path.parent, alone=True):
             saved = self._on_disk()
