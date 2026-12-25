@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "c54b90b8794f7821db8f0ec4aa58798469a332cda45bbf6420d78cbde5319cd2",
+  "content_hash": "b33bb85db59ec1c16158dd56fc1f8162a4f4c676725b226a6403ec99cee3724b",
   "files": [
     "block_registry/kernel_harness/block.py",
     "block_registry/kernel_harness/kharness/LICENSE",
@@ -52,8 +52,8 @@
     "block_registry/kernel_harness/kharness/ui/index.html",
     "block_registry/kernel_harness/requirements.txt"
   ],
-  "graded_at": "2026-12-25T09:09:53Z",
-  "graded_by": "Claude (AI), the session that wrote this change to the harness; no other certifier has tried it since",
+  "graded_at": "2026-12-25T15:34:29Z",
+  "graded_by": "Claude (AI), the session that copied harness 0.4.1 into the Store; no other certifier has tried it since",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -87,14 +87,14 @@
   ],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "Claude (AI), the session that wrote this change to the harness; no other certifier has tried it since",
+  "tested_by": "Claude (AI), the session that copied harness 0.4.1 into the Store; no other certifier has tried it since",
   "testing": {
     "not_covered": [
       "A real AI model: a local stand-in answered.",
       "Windows: counted on Linux only, where its Docker image runs."
     ],
-    "passed": 52,
-    "ran": 52
+    "passed": 40,
+    "ran": 40
   },
   "verdict": "pass_with_limits"
 }
