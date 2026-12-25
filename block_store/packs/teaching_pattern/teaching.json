@@ -1,0 +1,272 @@
+{
+  "formulas": [
+    {
+      "name": "teaching_pattern_room_left",
+      "quantity": "teaching_pattern_room_left",
+      "unit": "unit",
+      "inputs": [
+        {
+          "name": "limit",
+          "unit": "unit"
+        },
+        {
+          "name": "measured",
+          "unit": "unit"
+        }
+      ],
+      "expression": "limit - measured",
+      "tests": [
+        {
+          "inputs": {
+            "limit": 80,
+            "measured": 68
+          },
+          "expected": 12
+        },
+        {
+          "inputs": {
+            "limit": 80,
+            "measured": 86
+          },
+          "expected": -6
+        }
+      ],
+      "source": "Subtraction by definition; below zero means the limit is passed"
+    },
+    {
+      "name": "teaching_pattern_difference",
+      "quantity": "teaching_pattern_difference",
+      "unit": "unit",
+      "inputs": [
+        {
+          "name": "first",
+          "unit": "unit"
+        },
+        {
+          "name": "second",
+          "unit": "unit"
+        }
+      ],
+      "expression": "first - second",
+      "tests": [
+        {
+          "inputs": {
+            "first": 240,
+            "second": 225
+          },
+          "expected": 15
+        },
+        {
+          "inputs": {
+            "first": 90,
+            "second": 104
+          },
+          "expected": -14
+        }
+      ],
+      "source": "Subtraction by definition; both in the same unit, for the same thing and the same day"
+    },
+    {
+      "name": "teaching_pattern_still_open",
+      "quantity": "teaching_pattern_still_open",
+      "unit": "item",
+      "inputs": [
+        {
+          "name": "expected",
+          "unit": "item",
+          "min": 0
+        },
+        {
+          "name": "received",
+          "unit": "item",
+          "min": 0
+        }
+      ],
+      "expression": "expected - received",
+      "tests": [
+        {
+          "inputs": {
+            "expected": 12,
+            "received": 9
+          },
+          "expected": 3
+        },
+        {
+          "inputs": {
+            "expected": 7,
+            "received": 7
+          },
+          "expected": 0
+        }
+      ],
+      "source": "Subtraction by definition; below zero means more came than was expected"
+    },
+    {
+      "name": "teaching_pattern_share_percent",
+      "quantity": "teaching_pattern_share_percent",
+      "unit": "%",
+      "inputs": [
+        {
+          "name": "part",
+          "unit": "item",
+          "min": 0
+        },
+        {
+          "name": "whole",
+          "unit": "item",
+          "min": 0
+        }
+      ],
+      "expression": "part / whole * 100",
+      "tests": [
+        {
+          "inputs": {
+            "part": 9,
+            "whole": 12
+          },
+          "expected": 75
+        },
+        {
+          "inputs": {
+            "part": 3,
+            "whole": 8
+          },
+          "expected": 37.5
+        }
+      ],
+      "source": "Share by definition; a whole of zero has no share"
+    }
+  ],
+  "kernels": [
+    {
+      "name": "teaching_pattern_against_a_limit",
+      "purpose": "Holding a reading against the limit that governs it: which limit, how much room is left, and what follows",
+      "when_to_use": "When someone asks whether a value is all right, how much is left before a limit, or what to do about a value that is past it.",
+      "steps": [
+        "Settle what is meant: which thing, which value, at which time. Two things with similar names are two things.",
+        "Find the limit that governs it in the customer's own papers, with the document, its edition and the condition it holds for. A limit known only from general knowledge is said as that and is not used to pass anything.",
+        "Read the value with its unit, its time and who or what recorded it. Bring both to one unit before comparing.",
+        "Ask what ends the value's use: age, a change since it was taken, a different condition. A value that no longer holds is not compared; say what a fresh one needs.",
+        "Work out the room with enterprise.teaching_pattern_room_left. Below zero is past the limit, whatever the size.",
+        "Say what follows from the customer's own rule for that case. What to do is decided by the person that rule names.",
+        "Worked case, with made-up numbers. Read: the rule book, edition of March, gives a limit of 80 units for the item in normal use; the record of this morning says 68. Call: room left with limit 80 and measured 68 gives 12. Answer: \"It is inside the limit: 68 against 80, 12 units left [rule book, edition of March; record of this morning]. The limit holds for normal use only.\"",
+        "A good answer when something is missing: \"The record says 68, but no paper here gives the limit for this item. I can compare as soon as the limit is in the files; until then I cannot say that it is all right.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.teaching_pattern_room_left",
+          "inputs": {
+            "limit": 80,
+            "measured": 68
+          },
+          "expected": 12
+        },
+        {
+          "formula": "enterprise.teaching_pattern_room_left",
+          "inputs": {
+            "limit": 80,
+            "measured": 86
+          },
+          "expected": -6
+        }
+      ],
+      "source": "General practice of careful work; the customer's own papers and rules govern. Every worked number is made up."
+    },
+    {
+      "name": "teaching_pattern_sources_differ",
+      "purpose": "Two sources that give different values for one thing: show both, find the likely reason, and let the right person choose",
+      "when_to_use": "When two papers, records or people give different values, or when an answer depends on which one is taken.",
+      "steps": [
+        "Check first that it is one thing: same item, same day, same unit, same basis. Many differences end here.",
+        "List each value with its source, its date and who made it. None is dropped and no middle value is made of them.",
+        "State the gap with enterprise.teaching_pattern_difference.",
+        "Look whether the customer has said which source goes first. If so, follow it and say so. A newer paper does not win by being newer, unless it says it replaces the older one.",
+        "Name the likely reason as a guess: a later change, a copy error, another basis.",
+        "If no order is given, ask the person who owns the matter, and give what the answer would be with each value. Keep the choice as theirs for the next time.",
+        "Two papers that agree can both be wrong. A value that cannot be true is said to be so, even when every source has it.",
+        "Worked case, with made-up numbers. Read: the signed sheet of 3 May says 240; the list of 9 May says 225. Call: difference of 240 and 225 gives 15. Answer: \"The two do not agree: 240 in the signed sheet of 3 May, 225 in the list of 9 May, 15 apart. The list does not say that it replaces the sheet. Which one is to be used?\"",
+        "A good answer when something is missing: \"Only the list has a value for this item. The signed sheet is named in it but is not in the files, so I cannot say whether the two agree.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.teaching_pattern_difference",
+          "inputs": {
+            "first": 240,
+            "second": 225
+          },
+          "expected": 15
+        }
+      ],
+      "source": "General practice of careful work; the customer's own papers and rules govern. Every worked number is made up."
+    },
+    {
+      "name": "teaching_pattern_part_is_missing",
+      "purpose": "Answering when a part of what is needed is not there: what can be said, what cannot, and who has the rest",
+      "when_to_use": "When a total, a list or a file is not complete, or when a question can be answered only in part.",
+      "steps": [
+        "Say what a complete answer needs, from the customer's own list or rule. Without such a list say that the full number is not known.",
+        "Count what is there and what is open: enterprise.teaching_pattern_still_open, and enterprise.teaching_pattern_share_percent if a share helps.",
+        "A blank is not a zero and not a no. It stays open and is named, not only counted.",
+        "Give what the parts at hand do support, and call it a part. A total over a part is never put as the total.",
+        "Do not fill a gap with a usual value. If a general value would help, offer it as an assumption, marked so, for the person to change.",
+        "For each open part say who has it, or where it normally stands.",
+        "One missing part can be the one that decides. Say so when it is.",
+        "Worked case, with made-up numbers. Read: the list asks for 12 papers; 9 are in the folder; the three open ones are named. Calls: still open with 12 expected and 9 received gives 3; share of 9 in 12 gives 75. Answer: \"9 of 12 papers are here, 75%. Open: the approval, the second report and the signed list. Without the approval the step cannot start, so that one comes first; the office that issued the request has it.\"",
+        "A good answer when nothing is there: \"No paper about this is in the files. I need the list of what is asked for and whatever has come in so far.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.teaching_pattern_still_open",
+          "inputs": {
+            "expected": 12,
+            "received": 9
+          },
+          "expected": 3
+        },
+        {
+          "formula": "enterprise.teaching_pattern_share_percent",
+          "inputs": {
+            "part": 9,
+            "whole": 12
+          },
+          "expected": 75
+        }
+      ],
+      "source": "General practice of careful work; the customer's own papers and rules govern. Every worked number is made up."
+    },
+    {
+      "name": "teaching_pattern_ready_for_a_person",
+      "purpose": "Preparing a step that a named person decides: everything laid out, nothing done in their place",
+      "when_to_use": "When someone asks to approve, release, send, cancel, pay or change something, or asks whether it may be done.",
+      "steps": [
+        "Name the step and what it changes, for whom, and whether it can be taken back.",
+        "Find who may decide it in the customer's own rules. If it is not written down, ask. The one who asks is not always the one who may.",
+        "Lay out what the decision rests on: the facts with their sources, the rule, what speaks against it, what is still open (enterprise.teaching_pattern_still_open).",
+        "Give a recommendation when asked, with its reason, and call it that.",
+        "Do not carry it out, and do not write as if it were done, before that person has said yes to this step. A yes to an earlier one does not cover it.",
+        "Afterwards say only what the record shows: who decided, when, and what happened.",
+        "Worked case, with made-up numbers. Read: the rule asks for 4 checks before release and names the duty manager; 4 are signed. Call: still open with 4 expected and 4 received gives 0. Answer: \"All 4 checks are signed [check sheet of today], none is open. The release is ready for the duty manager to decide. I have not released anything.\"",
+        "A good answer when something is missing: \"3 of the 4 checks are signed; the last one has no name on it. I would not put this to the duty manager before it is signed, and I cannot tell from the files who did it.\""
+      ],
+      "examples": [
+        {
+          "formula": "enterprise.teaching_pattern_still_open",
+          "inputs": {
+            "expected": 4,
+            "received": 4
+          },
+          "expected": 0
+        },
+        {
+          "formula": "enterprise.teaching_pattern_still_open",
+          "inputs": {
+            "expected": 4,
+            "received": 3
+          },
+          "expected": 1
+        }
+      ],
+      "source": "General practice of careful work; the customer's own papers and rules govern. Every worked number is made up."
+    }
+  ]
+}

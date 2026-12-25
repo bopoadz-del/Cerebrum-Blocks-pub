@@ -1,37 +1,41 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "c56c41d696196f3a54b129968c73787555a4a4558893993ec4b53edb1b192aff",
+  "content_hash": "9a92cfaccb3ee55bfae45c2db9a495a8cba335a81547b83d85e014208c4fe626",
   "files": [
     "block_store/packs/teaching_architecture/README.md",
     "block_store/packs/teaching_architecture/manifest.json",
     "block_store/packs/teaching_architecture/teaching.json"
   ],
-  "graded_at": "2026-12-23",
-  "graded_by": "NWIRE",
+  "graded_at": "2026-12-25T10:47:14Z",
+  "graded_by": "Claude (AI), the session that wrote this change; no other certifier has tried it",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
     "of_its_kind": "pass",
     "refuses_bad_input": "pass",
-    "runs_outside_the_store": "pass"
+    "runs_outside_the_store": "not_run"
   },
   "id": "teaching_architecture",
   "kind": "pack",
   "level": "pilot",
   "limits": [
-    "no answer of a real model was tried (the chain uses a stand-in model)",
-    "worked-example numbers are declared made-up/illustrative; no live project figures are asserted",
-    "refuses_bad_input is enforced by the kernel_harness loader (load_knowledge), which every pack shares, not by pack-specific code"
+    "No answer of a real model was tried.",
+    "Refusal of odd input is enforced by the kernel_harness block, which every pack shares.",
+    "Graded by another certifier on 2026-12-23. One sentence changed since, on general values where the office has no benchmark; this certificate is given anew for that."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "NWIRE",
+  "tested_by": "Claude (AI), the session that wrote this change; no other certifier has tried it",
   "testing": {
-    "not_covered": [],
-    "passed": 9,
-    "ran": 9
+    "not_covered": [
+      "an answer of a real model",
+      "a run outside this Store's folder",
+      "PostgreSQL and Linux (tried on Windows)"
+    ],
+    "passed": 45,
+    "ran": 45
   },
   "verdict": "pass_with_limits"
 }

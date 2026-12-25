@@ -25,7 +25,7 @@ sweep. Every claim below is from the files themselves, not from memory.
   mirror of store blocks; the factory consumes this inventory like any
   other client.
 
-### Teaching packs — 22
+### Teaching packs — 23
 
 `block_store/packs/teaching_<field>`: what an assistant for a field has to know, as teaching.
 The `kernel_harness` block loads a pack; the model reads the methods and reasons with them,
@@ -45,6 +45,8 @@ the model's own work, and `kernel_harness` checks what can be checked. `smart_or
 `skills`, which guessed actions and deliverables by keywords, went after them with the `construction` container,
 `boq_processor` and `document_engine`; `vector`, `video_anomaly_trigger` and `medical_ehr_connector` too. Documents are
 read by `pdf` (PDF, Word and Excel), and what they mean is read by the model.
+
+A field with no pack here gets its own, written in the shape of `teaching_pattern`; the pattern itself is not loaded.
 
 Whether a pack was tested and graded is its own `certificate.json`'s to say.
 
@@ -66,6 +68,7 @@ Whether a pack was tested and graded is its own `certificate.json`'s to say.
 | `teaching_offshore_marine` | offshore marine works | 8 | 6 |
 | `teaching_og_construction` | oil and gas construction | 7 | 6 |
 | `teaching_og_operations` | oil and gas operations | 8 | 6 |
+| `teaching_pattern` | no field: the shape to write a new field's teaching in | 4 | 4 |
 | `teaching_ports_marine` | ports and marine terminals | 6 | 6 |
 | `teaching_pump_station` | pumping stations | 8 | 6 |
 | `teaching_rail` | railway and metro construction | 8 | 6 |
