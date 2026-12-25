@@ -219,3 +219,77 @@ def test_a_folder_of_something_else_is_refused(block, tmp_path):
     (tmp_path / "notes.txt").write_text("x")
     out = block.run(folder=str(tmp_path), company="Harbour Works", user="7", question="What is the revenue?")
     assert out["status"] == "refused" and "not an empty folder" in out["reason"]
+
+
+# two calculators of a company's own: the file, the function, what it takes, one result, and a worked case
+CALCULATORS = [
+    {"file": "calculators/surface.py", "function": "measure", "result": "border", "unit": "m",
+     "code": "def measure(width, height):\n    return {'area': width * height, 'border': 2 * (width + height)}\n",
+     "inputs": [{"name": "width", "unit": "m", "min": 0}, {"name": "height", "unit": "m", "min": 0}],
+     "at": {"width": 3, "height": 4}, "gives": 14, "asked": {"width": 2.5, "height": 8}, "answer": "21"},
+    {"file": "calculators/yearly/growth.py", "function": "project", "result": "gain", "unit": "units",
+     "code": "import math\n\n\ndef project(start, rate, periods):\n    end = start * math.pow(1 + rate, periods)\n    return {'end': end, 'gain': end - start}\n",
+     "inputs": [{"name": "start", "unit": "units", "min": 0}, {"name": "rate", "unit": "ratio", "min": -1, "max": 1},
+                {"name": "periods", "unit": "count", "min": 0, "max": 40}],
+     "at": {"start": 200, "rate": 0.5, "periods": 2}, "gives": 250, "asked": {"start": 1000, "rate": 0.1, "periods": 1}, "answer": "100"},
+]
+
+
+def _locked(block, folder, case, company="Harbour Works"):
+    """A customer's folder with one calculator file put on its disk and locked, as `kharness lock-calculators` does."""
+    from kharness.calculators import write_lock
+
+    made = _assistant(block, folder, company)
+    file = made.harness.data_dir / case["file"]
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(case["code"], encoding="utf-8")
+    write_lock(made.harness.data_dir)
+    return file
+
+
+def _calculator_formula(case):
+    return {"name": case["result"], "quantity": case["result"], "unit": case["unit"], "inputs": case["inputs"],
+            "calculator": {k: case[k] for k in ("file", "function", "result")},
+            "tests": [{"inputs": case["at"], "expected": case["gives"], "tolerance": 0.005}], "source": "the company's own method"}
+
+
+@pytest.mark.parametrize("case", CALCULATORS, ids=lambda c: c["function"])
+def test_a_calculator_formula_loads_from_a_locked_file_and_answers(block, tmp_path, case):
+    _locked(block, tmp_path, case)
+    made = block.Assistant(tmp_path / "assistant", "Harbour Works")
+    loaded = made.load_knowledge([("f.json", json.dumps({"formulas": [_calculator_formula(case)]}).encode())], publish=True)
+    assert loaded["status"] == "ok", loaded
+    inputs = {i["name"]: {"value": case["asked"][i["name"]], "unit": i["unit"]} for i in case["inputs"]}
+    _with_model(made, [("call_formula", {"name": f"enterprise.{case['result']}", "inputs": inputs})],
+                lambda m: f"It is {case['answer']} {case['unit']} [[calc:{_told(m, 'call_formula')['call_id']}]].")
+    question = "What is the {} for {}?".format(case["result"], ", ".join(f"{k} {v}" for k, v in case["asked"].items()))
+    out = made.ask("7", question)
+    assert out["status"] == "ok" and case["answer"] in out["answer"] and out["removed"] == []
+    assert [s["kind"] for s in out["sources"]] == ["formula"]
+
+
+@pytest.mark.parametrize("case", CALCULATORS, ids=lambda c: c["function"])
+def test_a_formula_may_not_name_a_file_that_was_not_locked(block, tmp_path, case):
+    made = _assistant(block, tmp_path)
+    out = made.load_knowledge([("f.json", json.dumps({"formulas": [_calculator_formula(case)]}).encode())], publish=True)
+    assert out["status"] == "refused" and "not a locked file" in json.dumps(out)
+    assert made.harness.registry.index("assistant-keeper") == []
+
+
+@pytest.mark.parametrize("change", [
+    lambda file: file.write_text(file.read_text() + "\n# changed\n"), lambda file: file.unlink(),
+    lambda file: file.with_name("added.py").write_text("def more():\n    return {'x': 1}\n"),
+], ids=["changed", "gone", "added"])
+@pytest.mark.parametrize("case", CALCULATORS, ids=lambda c: c["function"])
+def test_a_changed_calculator_file_is_refused_at_the_start(block, tmp_path, case, change):
+    from kharness.config import ConfigError
+
+    file = _locked(block, tmp_path, case)
+    assert block.Assistant(tmp_path / "assistant", "Harbour Works").harness.calculators.locked
+    change(file)
+    with pytest.raises(ConfigError) as refused:
+        block.Assistant(tmp_path / "assistant", "Harbour Works")
+    named = "added.py" if file.with_name("added.py").exists() else file.name
+    assert named in str(refused.value)
+    out = block.run(folder=str(tmp_path / "assistant"), company="Harbour Works", user="7", question="What is it?")
+    assert out["status"] == "refused" and named in out["reason"]

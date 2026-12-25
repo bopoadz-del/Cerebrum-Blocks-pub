@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "b33bb85db59ec1c16158dd56fc1f8162a4f4c676725b226a6403ec99cee3724b",
+  "content_hash": "c410a91682b2c68a9a2233c81e0d3b947e7a5203752a6537334f4a9d0a86689f",
   "files": [
     "block_registry/kernel_harness/block.py",
     "block_registry/kernel_harness/kharness/LICENSE",
@@ -14,6 +14,8 @@
     "block_registry/kernel_harness/kharness/api.py",
     "block_registry/kernel_harness/kharness/audit.py",
     "block_registry/kernel_harness/kharness/backup.py",
+    "block_registry/kernel_harness/kharness/calc_child.py",
+    "block_registry/kernel_harness/kharness/calculators.py",
     "block_registry/kernel_harness/kharness/catalogue.py",
     "block_registry/kernel_harness/kharness/cli.py",
     "block_registry/kernel_harness/kharness/company.py",
@@ -52,8 +54,8 @@
     "block_registry/kernel_harness/kharness/ui/index.html",
     "block_registry/kernel_harness/requirements.txt"
   ],
-  "graded_at": "2026-12-25T15:34:29Z",
-  "graded_by": "Claude (AI), the session that copied harness 0.4.1 into the Store; no other certifier has tried it since",
+  "graded_at": "2026-12-25T16:15:40Z",
+  "graded_by": "Claude (AI), the session that copied harness 0.5.0 into the Store; no other certifier has tried it since",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -69,7 +71,8 @@
     "It does not answer on Windows: keeping the answer stops with an error there.",
     "Without a provider's key it answers no question and says so.",
     "In the model's own working, a number written in the expression itself is shown to the person and not checked. What goes into a registered formula is not checked against a source either.",
-    "Whether an assumption is about this company's own business, which the model is told never to assume, is the model's judgment. No code decides it."
+    "Whether an assumption is about this company's own business, which the model is told never to assume, is the model's judgment. No code decides it.",
+    "A calculator is the company's own code. It runs in a process of its own with limits on time and memory; it is kept from writing outside its folder and from TCP only where the machine's kernel has Landlock."
   ],
   "needs_account": [
     "An API key of one AI model provider"
@@ -87,14 +90,14 @@
   ],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "Claude (AI), the session that copied harness 0.4.1 into the Store; no other certifier has tried it since",
+  "tested_by": "Claude (AI), the session that copied harness 0.5.0 into the Store; no other certifier has tried it since",
   "testing": {
     "not_covered": [
       "A real AI model: a local stand-in answered.",
       "Windows: counted on Linux only, where its Docker image runs."
     ],
-    "passed": 40,
-    "ran": 40
+    "passed": 50,
+    "ran": 50
   },
   "verdict": "pass_with_limits"
 }

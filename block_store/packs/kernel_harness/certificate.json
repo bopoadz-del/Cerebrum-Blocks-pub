@@ -1,19 +1,19 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "a21ddc3a4b0fa8d0fdca59f54648b571d2b98abe428d2a04d7b9f7c91ac36b37",
+  "content_hash": "ee329de4387696f03c379268e4cd48d9fbe410a0faec4f3fc7a711efe38519d2",
   "files": [
     "block_store/packs/kernel_harness/Dockerfile",
     "block_store/packs/kernel_harness/LICENSE",
     "block_store/packs/kernel_harness/README.md",
-    "block_store/packs/kernel_harness/kharness-0.4.1-py3-none-any.whl",
+    "block_store/packs/kernel_harness/kharness-0.5.0-py3-none-any.whl",
     "block_store/packs/kernel_harness/manifest.json",
     "block_store/packs/kernel_harness/requirements.lock",
     "block_store/packs/kernel_harness/scripts/entrypoint.sh",
     "block_store/packs/kernel_harness/scripts/release_gate.py",
     "block_store/packs/kernel_harness/wheel.lock"
   ],
-  "graded_at": "2026-12-25T15:46:18Z",
-  "graded_by": "Claude (AI), the session that copied the pack from the harness's commit into the Store; no other certifier has tried it",
+  "graded_at": "2026-12-25T16:15:40Z",
+  "graded_by": "Claude (AI), the session that built the pack from the harness's 0.5.0 commit; no other certifier has tried it since",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -28,7 +28,8 @@
     "The wheel needs Python 3.12 or later; the image brings its own.",
     "Without a provider's key, or a local model, it answers no question and says so.",
     "A folder mounted in the volume's place must belong to user 10001, or the first start stops.",
-    "The limits of the kernel_harness block hold for it too: it is the same harness."
+    "The limits of the kernel_harness block hold for it too: it is the same harness.",
+    "A calculator is the company's own code. It runs in a process of its own with limits on time and memory; it is kept from writing outside its folder and from TCP only where the machine's kernel has Landlock."
   ],
   "needs_account": [
     "An API key of one AI model provider, or a model on the company's own machines"
@@ -36,7 +37,7 @@
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "Claude (AI), the session that copied the pack from the harness's commit into the Store; no other certifier has tried it",
+  "tested_by": "Claude (AI), the session that built the pack from the harness's 0.5.0 commit; no other certifier has tried it since",
   "testing": {
     "not_covered": [
       "The Docker image was not built where the pack was tried: there was no Docker there. The Store's shelf check builds it, with the release gate inside the build, whenever the pack changes.",
