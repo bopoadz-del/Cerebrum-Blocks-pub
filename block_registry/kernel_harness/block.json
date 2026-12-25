@@ -8,7 +8,7 @@
   ],
   "author": "Cerebrum Team",
   "capability_class": "conversation",
-  "description": "An AI assistant for a product: it answers a signed-in person's questions from the customer's own files, formulas and kernels, with any model provider. Code checks each figure in an answer against the cell, page or formula it came from, cites it, and takes out one that fails. One folder for each customer; the product keeps its own sign-in and screens. It starts empty. The operator sets one provider's key in the environment; without one the rest works and a question is answered 'no AI model is connected'. For a product whose user asks for an AI assistant or answers from uploaded documents; not needed for a chat that answers from the product's own records by rule. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
+  "description": "An AI assistant for a product: it answers a signed-in person's questions from the customer's own files, formulas and kernels, with any model provider. The model does the thinking. Code checks each figure in an answer against the cell, page or formula it came from and cites it. A figure with no source, or one that does not match it, is taken out; a figure the model worked out itself or assumed is kept and shown as such. One folder for each customer; the product keeps its own sign-in and screens. It starts empty. The operator sets one provider's key in the environment; without one the rest works and a question is answered 'no AI model is connected'. For a product whose user asks for an AI assistant or answers from uploaded documents; not needed for a chat that answers from the product's own records by rule. What the product says beside input is used as well as what stands in it. Where the two differ on a field the call is refused by the field's name, for the input may be what a request sent; and a field the block does not have is refused by its name.",
   "digests": {
     "Dockerfile": "80b9a0bb64faa7566958592e7684c5c926214fdfddacdd447b320317154e79d1",
     "block.json": "0d58b5ed201ff2b11af788d664956f697d320784bec1c607e45c360ab80e8b23",
@@ -124,7 +124,7 @@
       "type": "markdown"
     },
     {
-      "description": "The cell, page or formula call behind each figure",
+      "description": "The cell, page or formula call behind each figure, or the model's own working or assumption",
       "name": "sources",
       "required": false,
       "type": "list"

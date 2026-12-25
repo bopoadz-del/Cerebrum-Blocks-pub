@@ -110,6 +110,31 @@ def test_a_formula_the_product_loads_does_the_arithmetic(block, tmp_path):
     assert out["status"] == "ok" and "37.5%" in out["answer"] and out["removed"] == []
 
 
+@pytest.mark.parametrize("name,data,where,field,divide,assumed,wrong", [
+    ("sales.csv", SALES, {"region": "South"}, "revenue", 1000, 5, "812,000"), ("rain.csv", RAIN, {"station": "pier-9"}, "litres", 2, 12, "499"),
+])
+def test_own_working_and_an_assumption_come_back_marked_and_an_untagged_figure_does_not(
+        block, tmp_path, name, data, where, field, divide, assumed, wrong):
+    made = _assistant(block, tmp_path)
+    file_id = made.add_file("7", name, data)["file_id"]
+
+    def call(messages):
+        cell = _told(messages, "read_rows")["rows"][0][field]
+        inputs = {"a": {"value": cell["value"], "unit": "x", "source": f"src:{cell['pointer']}"}, "b": {"value": divide, "unit": ""}}
+        return [("work_out", {"expression": "a / b", "inputs": inputs, "unit": "x"}),
+                ("assume", {"what": "usual loss", "value": assumed, "unit": "%", "reason": "common practice"})]
+
+    def answer(messages):
+        own, loss = _told(messages, "work_out"), _told(messages, "assume")
+        return f"It is {own['output']} [[own:{own['id']}]], less {assumed}% [[assume:{loss['id']}]]. Next year {wrong}."
+
+    _with_model(made, [("read_rows", {"file_id": file_id, "where": where})], call, answer, answer)
+    out = made.ask("7", f"What is the {field} divided by {divide}?")
+    assert "[1] (own working)" in out["answer"] and f"{assumed}% [2] (assumed)" in out["answer"]
+    assert [s["kind"] for s in out["sources"]] == ["own_working", "assumption"]
+    assert [r["figure"] for r in out["removed"]] == [wrong] and "[figure removed]" in out["answer"]
+
+
 def test_a_wrong_formula_is_not_published(block, tmp_path):
     made = _assistant(block, tmp_path)
     bad = {**MARGIN, "tests": [{"inputs": {"revenue": 100, "cost": 75}, "expected": 0.5}]}
