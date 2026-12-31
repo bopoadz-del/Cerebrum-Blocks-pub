@@ -50,10 +50,12 @@ import ssl
 import time
 import uuid
 from datetime import date, datetime, timezone
+from email.header import Header
 from email.message import EmailMessage
+from email.policy import EmailPolicy
 from email.utils import format_datetime
 from typing import Any, Callable, Dict, List, Optional
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from app.core.url_guard import UnsafeURLError, validate_outbound_url
 
@@ -162,6 +164,26 @@ def _text(value: Any, name: str) -> str:
     return str(value).strip()
 
 
+def _header_text(value: Any) -> str:
+    """A header's value in letters a header can carry: anything else percent-encoded, on one line."""
+    text = " ".join(str(value).split())
+    return text if text.isascii() and text.isprintable() else quote(text, safe=" !#$&'()*+,-./:;=?@[]_~")
+
+
+class _MailPolicy(EmailPolicy):
+    """The library's own policy, but a subject in another alphabet keeps every space where its line is folded."""
+
+    def fold(self, name: str, value: Any) -> str:
+        if name.lower() != "subject" or str(value).isascii():
+            return super().fold(name, value)
+        return f"{name}: {Header(str(value), 'utf-8', header_name=name).encode(linesep=self.linesep)}{self.linesep}"
+
+    def fold_binary(self, name: str, value: Any) -> bytes:
+        if name.lower() != "subject" or str(value).isascii():
+            return super().fold_binary(name, value)
+        return self.fold(name, value).encode("ascii")
+
+
 #: The fields that hold what is sent.
 _SAYS = ("message", "body", "text", "html", "subject", "event", "payload", "input", "blocks")
 #: Names of one field. Said twice and differently, the call is refused.
@@ -172,7 +194,7 @@ class NotificationBlock(TypedBlock):
     """Unified notification dispatcher."""
 
     name = "notification"
-    version = "2.0.0"
+    version = "2.1.0"
     description = (
         "Sends a message by email, signed webhook, SMTP, Slack or WhatsApp (through connector_messaging), or to another "
         "block (mcp). notify raises a notice for a person: it stands in the person's list, goes out by the channels the "
@@ -508,9 +530,9 @@ class NotificationBlock(TypedBlock):
         # same TLS-enforcing stdlib path as the smtp channel.
         sg_key = self.config.get("sendgrid_api_key")
         if sg_key:
+            subject = " ".join(str(data.get("subject") or "").split()) or "Cerebrum Notification"
             return await self._send_sendgrid(
-                to, data.get("subject") or "Cerebrum Notification",
-                data.get("message") or data.get("body") or "", data.get("html") or "", sg_key,
+                to, subject, str(data.get("message") or data.get("body") or "") or subject, data.get("html") or "", sg_key,
             )
         host = self.config.get("smtp_host")
         if not host:
@@ -579,7 +601,7 @@ class NotificationBlock(TypedBlock):
             "channel": channel,
             "event": str(data.get("event") or "notification"),
             "source": str(data.get("source") or self.name),
-            "subject": str(data.get("subject") or ""),
+            "subject": " ".join(str(data.get("subject") or "").split()),
             "message": str(data.get("message") or data.get("body") or ""),
             "payload": payload if isinstance(payload, dict) else ({} if payload is None else {"value": payload}),
             "sent_at": datetime.now(timezone.utc).isoformat(),
@@ -695,6 +717,7 @@ class NotificationBlock(TypedBlock):
             # Wall-clock UTC seconds (not a monotonic loop reading).
             "X-Cerebrum-Timestamp": str(int(time.time())),
         })
+        headers = {name: _header_text(value) for name, value in headers.items()}
         secret = self._env("NOTIFY_WEBHOOK_SECRET")
         signed = bool(secret)
         if signed:
@@ -828,18 +851,14 @@ class NotificationBlock(TypedBlock):
             return {"status": "error", "channel": channel, "sent": False, "error": "to (email) required"}
 
         envelope = self._envelope(data, channel)
-        msg = EmailMessage()
-        msg["Subject"] = envelope["subject"] or f"[{envelope['source']}] {envelope['event']}"
+        msg = EmailMessage(policy=_MailPolicy())
+        msg["Subject"] = envelope["subject"] or " ".join(f"[{envelope['source']}] {envelope['event']}".split())
         msg["From"] = from_addr
         msg["To"] = ", ".join(to_addrs)
         msg["Date"] = format_datetime(datetime.now(timezone.utc))
         msg["X-Cerebrum-Delivery-Id"] = envelope["id"]
-        msg["X-Cerebrum-Event"] = envelope["event"]
-        msg.set_content(
-            envelope["message"]
-            + "\n\n-- envelope --\n"
-            + json.dumps(envelope, indent=2, sort_keys=True, default=str)
-        )
+        msg["X-Cerebrum-Event"] = _header_text(envelope["event"])
+        msg.set_content(envelope["message"] or msg["Subject"])
         html = data.get("html")
         if html:
             msg.add_alternative(str(html), subtype="html")

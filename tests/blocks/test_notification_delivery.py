@@ -21,12 +21,16 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import random
 import secrets
 import socket
 import threading
 import time
+from email import message_from_bytes, message_from_string, policy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote
 
+import httpx
 import pytest
 
 from app.blocks.notification import NotificationBlock
@@ -217,6 +221,30 @@ async def test_webhook_every_2xx_is_a_delivery(clean_env, http_sink, status):
     result = await _send(_block())
 
     assert result["sent"] is True and result["delivery"]["delivered"] is True and result["http_status"] == status
+
+
+@pytest.mark.parametrize("event", ["Überlauf", "تنبيه السعر", "two\nlines"])
+async def test_webhook_an_event_in_any_letters_is_delivered_as_written(clean_env, http_sink, event):
+    sink, key = http_sink(), secrets.token_hex(16)
+    clean_env.setenv("NOTIFY_WEBHOOK_URL", sink.url)
+    clean_env.setenv("NOTIFY_WEBHOOK_ALLOW_PRIVATE", "true")
+    clean_env.setenv("NOTIFY_WEBHOOK_SECRET", key)
+    result = await _send(_block(), event=event)
+    assert result["sent"] is True and len(sink.requests) == 1
+    got = sink.requests[0]
+    assert json.loads(got["body"])["event"] == event
+    assert unquote(got["headers"]["X-Cerebrum-Event"]) == " ".join(event.split())
+    assert got["headers"]["X-Cerebrum-Signature"] == "sha256=" + hmac.new(key.encode(), got["body"], hashlib.sha256).hexdigest()
+
+
+@pytest.mark.parametrize("value, read", [("Straße 4", "Straße 4"), ("المحطة", "المحطة"), ("first\r\nX-Added: second", "first X-Added: second")])
+async def test_webhook_a_callers_header_value_does_not_stop_the_delivery(clean_env, http_sink, value, read):
+    sink = http_sink()
+    clean_env.setenv("NOTIFY_WEBHOOK_URL", sink.url)
+    clean_env.setenv("NOTIFY_WEBHOOK_ALLOW_PRIVATE", "true")
+    result = await _send(_block(), headers={"X-Site": value})
+    assert result["sent"] is True
+    assert unquote(sink.requests[0]["headers"]["X-Site"]) == read and "X-Added" not in sink.requests[0]["headers"]
 
 
 async def test_webhook_unsigned_when_no_secret_is_declared(clean_env, http_sink):
@@ -410,7 +438,90 @@ async def test_smtp_roundtrip_over_real_socket(clean_env, smtp_sink):
     assert f"X-Cerebrum-Delivery-Id: {result['message_id']}" in data
     assert "X-Cerebrum-Event: alarm" in data
     assert MESSAGE in data
-    assert '"asset": "P-101"' in data  # the same envelope the webhook carries
+    assert "-- envelope --" not in data
+    assert '"asset"' not in data and '"vibration_mm_s"' not in data
+
+
+async def _mail(sink, clean_env, **data):
+    clean_env.setenv("SMTP_URL", f"smtp://127.0.0.1:{sink.port}?from=alerts%40plant.test")
+    clean_env.setenv("NOTIFY_SMTP_TO", "ops@plant.test")
+    result = await _send_smtp(_block(), **data)
+    for _ in range(50):
+        if any(s["data"] for s in sink.sessions):
+            break
+        time.sleep(0.02)
+    return result, [s for s in sink.sessions if s["data"]][0]["data"].decode()
+
+
+@pytest.mark.parametrize("subject, read", [("pump\nP-101\r\n down", "pump P-101 down"), ("  two   spaces\tand a tab ", "two spaces and a tab")])
+async def test_a_subject_of_several_lines_is_sent_on_one(clean_env, smtp_sink, subject, read):
+    result, data = await _mail(smtp_sink(), clean_env, subject=subject)
+    assert result["sent"] is True and f"Subject: {read}\r\n" in data
+
+
+@pytest.mark.parametrize("subject, read", [("P-101 alarm", "P-101 alarm"), ("", "[notification] alarm")])
+async def test_a_mail_without_a_message_reads_as_its_subject(clean_env, smtp_sink, subject, read):
+    result, data = await _mail(smtp_sink(), clean_env, subject=subject, message="")
+    assert result["sent"] is True and data.split("\r\n\r\n", 1)[1].strip() == read
+    assert '"asset"' not in data
+
+
+@pytest.mark.parametrize("words", [
+    "تنبيه ضغط المضخة فوق الحد المسموح في المحطة الثانية منذ الصباح",
+    "Überlauf предупреждение насос давление выше нормы второй этаж с утра",
+])
+async def test_long_subjects_in_other_letters_keep_every_space(clean_env, smtp_sink, words):
+    pick, sink = random.Random(7), smtp_sink()
+    clean_env.setenv("SMTP_URL", f"smtp://127.0.0.1:{sink.port}")
+    clean_env.setenv("NOTIFY_SMTP_TO", "ops@plant.test")
+    subjects = [" ".join(pick.choices(words.split(), k=pick.randint(3, 14))) for _ in range(250)]
+    for subject in subjects:
+        assert (await _send_smtp(_block(), subject=subject))["sent"] is True
+    for _ in range(100):
+        if sum(1 for s in sink.sessions if s["data"]) == len(subjects):
+            break
+        time.sleep(0.02)
+    arrived = [str(message_from_bytes(s["data"], policy=policy.default)["Subject"]) for s in sink.sessions if s["data"]]
+    assert sorted(arrived) == sorted(subjects)
+
+
+@pytest.fixture
+def sendgrid(monkeypatch):
+    """The mail service's side of the wire: every request's JSON, each answered as taken."""
+    taken, client = [], httpx.AsyncClient
+
+    def answer(request):
+        taken.append(json.loads(request.content))
+        return httpx.Response(202)
+
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(answer), **kw))
+    return taken
+
+
+async def _send_sendgrid(**data):
+    block = NotificationBlock(config={"sendgrid_api_key": secrets.token_hex(8), "default_from_email": "alerts@plant.test"})
+    return await block.process({"channel": "email", "to": "ops@plant.test", "message": MESSAGE, "payload": PAYLOAD, **data}, {"action": "send"})
+
+
+@pytest.mark.parametrize("subject, read", [("pump\nP-101\r\n down", "pump P-101 down"), ("  two   spaces\tand a tab ", "two spaces and a tab")])
+async def test_sendgrid_a_subject_of_several_lines_goes_out_on_one(clean_env, sendgrid, subject, read):
+    assert (await _send_sendgrid(subject=subject))["sent"] is True
+    assert sendgrid[0]["subject"] == read
+    assert sendgrid[0]["content"] == [{"type": "text/plain", "value": MESSAGE}]
+
+
+@pytest.mark.parametrize("subject, read", [("P-101 alarm", "P-101 alarm"), ("", "Cerebrum Notification")])
+async def test_sendgrid_a_mail_without_a_message_carries_its_subject(clean_env, sendgrid, subject, read):
+    assert (await _send_sendgrid(subject=subject, message=""))["sent"] is True
+    assert sendgrid[0]["content"] == [{"type": "text/plain", "value": read}]
+
+
+@pytest.mark.parametrize("event", ["two\nlines", "ضغط\r\nالمضخة"])
+async def test_a_mail_whose_event_has_several_lines_is_sent(clean_env, smtp_sink, event):
+    result, data = await _mail(smtp_sink(), clean_env, subject="", event=event)
+    mail, line = message_from_string(data, policy=policy.default), " ".join(event.split())
+    assert result["sent"] is True and str(mail["Subject"]) == f"[notification] {line}"
+    assert unquote(str(mail["X-Cerebrum-Event"])) == line
 
 
 async def test_smtp_retries_a_transient_refusal(clean_env, smtp_sink):
