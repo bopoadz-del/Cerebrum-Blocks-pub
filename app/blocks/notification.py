@@ -172,7 +172,7 @@ class NotificationBlock(TypedBlock):
     """Unified notification dispatcher."""
 
     name = "notification"
-    version = "2.0.0"
+    version = "2.1.0"
     description = (
         "Sends a message by email, signed webhook, SMTP, Slack or WhatsApp (through connector_messaging), or to another "
         "block (mcp). notify raises a notice for a person: it stands in the person's list, goes out by the channels the "
@@ -579,7 +579,7 @@ class NotificationBlock(TypedBlock):
             "channel": channel,
             "event": str(data.get("event") or "notification"),
             "source": str(data.get("source") or self.name),
-            "subject": str(data.get("subject") or ""),
+            "subject": " ".join(str(data.get("subject") or "").split()),
             "message": str(data.get("message") or data.get("body") or ""),
             "payload": payload if isinstance(payload, dict) else ({} if payload is None else {"value": payload}),
             "sent_at": datetime.now(timezone.utc).isoformat(),
@@ -835,7 +835,7 @@ class NotificationBlock(TypedBlock):
         msg["Date"] = format_datetime(datetime.now(timezone.utc))
         msg["X-Cerebrum-Delivery-Id"] = envelope["id"]
         msg["X-Cerebrum-Event"] = envelope["event"]
-        msg.set_content(envelope["message"])
+        msg.set_content(envelope["message"] or msg["Subject"])
         html = data.get("html")
         if html:
             msg.add_alternative(str(html), subtype="html")

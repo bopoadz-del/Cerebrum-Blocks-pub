@@ -414,6 +414,30 @@ async def test_smtp_roundtrip_over_real_socket(clean_env, smtp_sink):
     assert '"asset"' not in data and '"vibration_mm_s"' not in data
 
 
+async def _mail(sink, clean_env, **data):
+    clean_env.setenv("SMTP_URL", f"smtp://127.0.0.1:{sink.port}?from=alerts%40plant.test")
+    clean_env.setenv("NOTIFY_SMTP_TO", "ops@plant.test")
+    result = await _send_smtp(_block(), **data)
+    for _ in range(50):
+        if any(s["data"] for s in sink.sessions):
+            break
+        time.sleep(0.02)
+    return result, [s for s in sink.sessions if s["data"]][0]["data"].decode()
+
+
+@pytest.mark.parametrize("subject, read", [("pump\nP-101\r\n down", "pump P-101 down"), ("  two   spaces\tand a tab ", "two spaces and a tab")])
+async def test_a_subject_of_several_lines_is_sent_on_one(clean_env, smtp_sink, subject, read):
+    result, data = await _mail(smtp_sink(), clean_env, subject=subject)
+    assert result["sent"] is True and f"Subject: {read}\r\n" in data
+
+
+@pytest.mark.parametrize("subject, read", [("P-101 alarm", "P-101 alarm"), ("", "[notification] alarm")])
+async def test_a_mail_without_a_message_reads_as_its_subject(clean_env, smtp_sink, subject, read):
+    result, data = await _mail(smtp_sink(), clean_env, subject=subject, message="")
+    assert result["sent"] is True and data.split("\r\n\r\n", 1)[1].strip() == read
+    assert '"asset"' not in data
+
+
 async def test_smtp_retries_a_transient_refusal(clean_env, smtp_sink):
     sink = smtp_sink(fail_first=1)
     clean_env.setenv("SMTP_URL", f"smtp://127.0.0.1:{sink.port}")
