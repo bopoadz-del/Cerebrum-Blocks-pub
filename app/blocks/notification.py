@@ -50,10 +50,12 @@ import ssl
 import time
 import uuid
 from datetime import date, datetime, timezone
+from email.header import Header
 from email.message import EmailMessage
+from email.policy import EmailPolicy
 from email.utils import format_datetime
 from typing import Any, Callable, Dict, List, Optional
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from app.core.url_guard import UnsafeURLError, validate_outbound_url
 
@@ -160,6 +162,26 @@ def _text(value: Any, name: str) -> str:
     if isinstance(value, bool) or not isinstance(value, (str, int)) or not str(value).strip():
         raise ValueError(f"{name} must be a text")
     return str(value).strip()
+
+
+def _header_text(value: Any) -> str:
+    """A header's value in letters a header can carry: anything else percent-encoded, on one line."""
+    text = " ".join(str(value).split())
+    return text if text.isascii() and text.isprintable() else quote(text, safe=" !#$&'()*+,-./:;=?@[]_~")
+
+
+class _MailPolicy(EmailPolicy):
+    """The library's own policy, but a subject in another alphabet keeps every space where its line is folded."""
+
+    def fold(self, name: str, value: Any) -> str:
+        if name.lower() != "subject" or str(value).isascii():
+            return super().fold(name, value)
+        return f"{name}: {Header(str(value), 'utf-8', header_name=name).encode(linesep=self.linesep)}{self.linesep}"
+
+    def fold_binary(self, name: str, value: Any) -> bytes:
+        if name.lower() != "subject" or str(value).isascii():
+            return super().fold_binary(name, value)
+        return self.fold(name, value).encode("ascii")
 
 
 #: The fields that hold what is sent.
@@ -508,9 +530,9 @@ class NotificationBlock(TypedBlock):
         # same TLS-enforcing stdlib path as the smtp channel.
         sg_key = self.config.get("sendgrid_api_key")
         if sg_key:
+            subject = " ".join(str(data.get("subject") or "").split()) or "Cerebrum Notification"
             return await self._send_sendgrid(
-                to, data.get("subject") or "Cerebrum Notification",
-                data.get("message") or data.get("body") or "", data.get("html") or "", sg_key,
+                to, subject, str(data.get("message") or data.get("body") or "") or subject, data.get("html") or "", sg_key,
             )
         host = self.config.get("smtp_host")
         if not host:
@@ -695,6 +717,7 @@ class NotificationBlock(TypedBlock):
             # Wall-clock UTC seconds (not a monotonic loop reading).
             "X-Cerebrum-Timestamp": str(int(time.time())),
         })
+        headers = {name: _header_text(value) for name, value in headers.items()}
         secret = self._env("NOTIFY_WEBHOOK_SECRET")
         signed = bool(secret)
         if signed:
@@ -828,13 +851,13 @@ class NotificationBlock(TypedBlock):
             return {"status": "error", "channel": channel, "sent": False, "error": "to (email) required"}
 
         envelope = self._envelope(data, channel)
-        msg = EmailMessage()
-        msg["Subject"] = envelope["subject"] or f"[{envelope['source']}] {envelope['event']}"
+        msg = EmailMessage(policy=_MailPolicy())
+        msg["Subject"] = envelope["subject"] or " ".join(f"[{envelope['source']}] {envelope['event']}".split())
         msg["From"] = from_addr
         msg["To"] = ", ".join(to_addrs)
         msg["Date"] = format_datetime(datetime.now(timezone.utc))
         msg["X-Cerebrum-Delivery-Id"] = envelope["id"]
-        msg["X-Cerebrum-Event"] = envelope["event"]
+        msg["X-Cerebrum-Event"] = _header_text(envelope["event"])
         msg.set_content(envelope["message"] or msg["Subject"])
         html = data.get("html")
         if html:
