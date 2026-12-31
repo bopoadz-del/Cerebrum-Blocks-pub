@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "05bc07dee77f9461f3026d993f77a12aed5d4df4ab915ccd0de03d233c424228",
+  "content_hash": "1462edb5919d4c0bad4d166e3313f394742d420c64a25176351dffbf5405bf22",
   "files": [
     "app/blocks/limit_watch.py",
     "app/blocks/notification.py",
@@ -18,7 +18,7 @@
     "block_registry/limit_watch/block.py",
     "block_registry/notification/block.py"
   ],
-  "graded_at": "2026-12-31T13:00:09Z",
+  "graded_at": "2026-12-31T13:25:40Z",
   "graded_by": "a fresh AI certifier session, which neither wrote nor repaired it",
   "grading": {
     "does_its_job": "pass",
@@ -34,7 +34,6 @@
     "A receiver or mail server that takes the message but answers too late gets it more than once: three times in the first check and three times again at the next one, because the limit waits again. A webhook copy carries the same alarm_id, so a receiver can tell a repeat; a mail carries no alarm_id, and nothing in it is the same over two checks.",
     "When an address has moved, the message is not sent on to the new one. The limit waits, the answer gives the HTTP code, and every later check tries the old address again until somebody changes it.",
     "An e-mail address with a line break in it, or a text that is no address, is accepted when the limit is saved. With a line break nothing is sent at the check, and the limit stays 'unsure' until somebody settles it. A text that is no address is called told when the mail server takes it.",
-    "In the subject of a mail that is long and not in plain English a space can be lost between two words; the text of the mail is right. It comes from the notification block.",
     "The whatsapp channel of notification cannot be chosen here.",
     "The block has no clock and fetches no figures: the program must start every check and bring the readings. Units are not converted.",
     "Without DATA_DIR or store_path the limits live in memory only, and the answer says so."
@@ -53,10 +52,11 @@
     "not_covered": [
       "a real SendGrid account and a real Slack address: the message was tried over a local mail server and a local web receiver only",
       "a person's own web address on the real internet",
-      "PostgreSQL: the block keeps its limits in a SQLite file only"
+      "PostgreSQL: the block keeps its limits in a SQLite file only",
+      "a mail server that asks for a sign-in or for TLS: only a plain local one was tried"
     ],
-    "passed": 16,
-    "ran": 16
+    "passed": 37,
+    "ran": 37
   },
   "verdict": "pass_with_limits"
 }
