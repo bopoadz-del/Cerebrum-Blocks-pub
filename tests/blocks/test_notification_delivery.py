@@ -410,7 +410,8 @@ async def test_smtp_roundtrip_over_real_socket(clean_env, smtp_sink):
     assert f"X-Cerebrum-Delivery-Id: {result['message_id']}" in data
     assert "X-Cerebrum-Event: alarm" in data
     assert MESSAGE in data
-    assert '"asset": "P-101"' in data  # the same envelope the webhook carries
+    assert "-- envelope --" not in data
+    assert '"asset"' not in data and '"vibration_mm_s"' not in data
 
 
 async def test_smtp_retries_a_transient_refusal(clean_env, smtp_sink):

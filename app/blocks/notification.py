@@ -835,11 +835,7 @@ class NotificationBlock(TypedBlock):
         msg["Date"] = format_datetime(datetime.now(timezone.utc))
         msg["X-Cerebrum-Delivery-Id"] = envelope["id"]
         msg["X-Cerebrum-Event"] = envelope["event"]
-        msg.set_content(
-            envelope["message"]
-            + "\n\n-- envelope --\n"
-            + json.dumps(envelope, indent=2, sort_keys=True, default=str)
-        )
+        msg.set_content(envelope["message"])
         html = data.get("html")
         if html:
             msg.add_alternative(str(html), subtype="html")
