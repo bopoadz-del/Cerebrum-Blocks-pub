@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "28c515a4bc0c0d441a99eb0f17057113be9464d369b7f85feb9b604b31f3e069",
+  "content_hash": "5524f6fad28bff2fefc3190a36f105361a84e397139c51e5c2ed15a3f607898e",
   "files": [
     "app/blocks/error_tracking.py",
     "app/blocks/notification.py",
@@ -17,10 +17,10 @@
     "block_registry/error_tracking/block.py",
     "block_registry/notification/block.py"
   ],
-  "graded_at": "2026-12-31T12:08:48Z",
+  "graded_at": "2026-12-31T13:00:09Z",
   "graded_by": "a fresh AI certifier session, which neither wrote nor repaired it",
   "grading": {
-    "does_its_job": "fail",
+    "does_its_job": "pass",
     "is_real": "pass",
     "of_its_kind": "pass",
     "refuses_bad_input": "pass",
@@ -28,13 +28,15 @@
   },
   "id": "error_tracking",
   "kind": "block",
-  "level": null,
+  "level": "pilot",
   "limits": [
     "In a text, a secret that stands as a list or as bytes stays in the record, although its name is there: password=['abc'] becomes password=(left out)'abc']. A web form printed into an error message looks like this. The same holds for the value of an inner object, for password => abc, and for a value with a space in it, of which only the first word is left out. In fields of the context these are left out properly.",
     "Names it does not know as secret are kept: pin, pw, otp, iban, and a card number without a name. A secret put into request_id, user_id, method, exc_type or exc_code is kept as it came.",
     "An ordinary figure with a secret-like name is left out too, such as prompt_tokens, and tokens_used in the context; the record shows '(left out)'.",
     "A web framework's own HTTPException (a 404, for example) is answered as 500 unless the product lists it in known_errors.",
-    "An error is refused, and so not recorded, when its context holds a number that is none (NaN) or when the error cannot give its own words. The refusal of a NaN names the field.",
+    "An error is refused, and so not recorded, when its context holds a number that is none (NaN), when the error cannot give its own words, or when its text holds half a character that no file can keep (a lone surrogate). The refusal of a NaN names the field.",
+    "A mail server that takes an alert but answers too late gets it three times, the alert is called not sent, and the next event of the issue sends it three times more.",
+    "In the subject of an alert mail that is long and not in plain English a space can be lost between two words; the text of the mail is right. It comes from the notification block.",
     "The last 10,000 events of all customers together are kept, so a busy customer pushes out the events of the others. The count of each issue goes on.",
     "Without DATA_DIR or store_path the records live in memory only, and the answer says so."
   ],
@@ -42,18 +44,18 @@
     "only for alerts: the account or address of the notification channel the product chooses"
   ],
   "packages": [],
-  "reason": "An alert by mail never goes out when the error's text has a line break in its first 80 characters. The title of the issue, line break and all, is made the subject of the mail, the mail is refused ('Header values may not contain linefeed or carriage return characters'), and every later event of that issue fails the same way. Seen with a real pydantic ValidationError and with the texts of a PostgreSQL server that is down and of a duplicate key; the same alerts went out by webhook, and an error of one line went out by mail. The answer and the issue say that the alert was not sent, but the person who was to be told is not. The block promises to tell the product's alert_channel. All else that was tried passed.",
+  "reason": "",
   "schema": "store_certificate.v1",
   "tested_by": "a fresh AI certifier session, which neither wrote nor repaired it",
   "testing": {
     "not_covered": [
-      "errors of a real PostgreSQL driver and of Prisma or Zod: only their codes, names and texts were tried",
+      "errors that a running PostgreSQL gives, and those of Prisma and Zod: a server that is down was tried with the real driver, a duplicate key with the driver's own error made by hand, the others by code and name only",
       "an alert by a real SendGrid, Slack or WhatsApp account: alerts were tried by local mail server and local webhook",
-      "running inside the Store's server, where an unsigned notification block is left out",
+      "running inside the Store's server, where an unsigned block is left out",
       "PostgreSQL as its store: it keeps its records in a SQLite file only"
     ],
-    "passed": 16,
-    "ran": 17
+    "passed": 27,
+    "ran": 27
   },
-  "verdict": "fail"
+  "verdict": "pass_with_limits"
 }

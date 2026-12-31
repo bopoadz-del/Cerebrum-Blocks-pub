@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "b39d2ff14a64c8583a8a3a20495a4ec82b69c2aa96ad5528ff37112e42b6bec8",
+  "content_hash": "539f2b806acea5da46aece4e5fa6424491d2adad71c8e3dd3046806d9e2ca923",
   "files": [
     "app/blocks/notification.py",
     "app/core/activation.py",
@@ -15,10 +15,10 @@
     "app/core/url_guard.py",
     "block_registry/notification/block.py"
   ],
-  "graded_at": "2026-12-31T12:08:48Z",
+  "graded_at": "2026-12-31T13:00:09Z",
   "graded_by": "a fresh AI certifier session, which neither wrote nor repaired it",
   "grading": {
-    "does_its_job": "pass",
+    "does_its_job": "fail",
     "is_real": "pass",
     "of_its_kind": "pass",
     "refuses_bad_input": "pass",
@@ -26,17 +26,18 @@
   },
   "id": "notification",
   "kind": "block",
-  "level": "pilot",
+  "level": null,
   "limits": [
-    "A plain send by mail that has no message but has a payload, an event, a subject or a page (html) is taken and called sent, and the text of the mail is empty. The message is said to be required for send; it is refused only when none of the others is there. notify does refuse a missing message.",
+    "A plain send by mail that has no message but has a payload, an event, a subject or a page (html) is taken and called sent, though the message is said to be required. The text of the mail is then its subject, and where no subject was given a line such as '[notification] price_alert'. notify does refuse a missing message.",
     "A payload does not go out by mail, and the answer does not say so. What the person is to read must stand in the message.",
     "A receiver or mail server that takes the message but answers too late is not recognised. In the trial the same notice went out three times within one try, was recorded as failed, and send_open sent it three times more. The card's 'one that may be out is shown as unsure and not sent twice' therefore holds when the program stops in between, not for a late answer. A webhook copy carries the same notice_id, so a receiver can tell a repeat; a mail carries no notice_id, and its delivery id is a new one at each send_open.",
-    "A subject or a kind with a line break in it sends no mail, but the notice stays 'unsure' until somebody settles it, although nothing left.",
+    "A kind or an address (to) with a line break in it sends no mail, but the notice stays 'unsure' until somebody settles it, although nothing left.",
+    "With the email channel over SendGrid the subject is handed over as it was said, line breaks and all, and a mail without a message with an empty text. The repair of both is in mail over a mail server only.",
     "Called through run(), a broadcast where one channel fails ends as an error that names only the failed channel. That the other channels did send is not in that error, so sending the whole broadcast again would reach them twice.",
     "A mail to several addresses of which the server refuses some is called sent; the refused ones stand in delivery.refused only.",
+    "A text that is no mail address is handed to the mail server as it is, and is called sent when the server takes it.",
     "A mail without a subject gets one like '[notification] price_alert'.",
     "mark_read with an empty list of notice_ids is answered as success with count 0; nothing is marked.",
-    "The card says version 2.1.0, the code says 2.0.0: health, the answer's metadata and the User-Agent of a webhook give 2.0.0.",
     "The block has no clock: the program must call send_open for notices that are still open.",
     "5,000 notices are kept for each customer; the oldest that are done make room at the next notice, and the answer says how many.",
     "Without DATA_DIR or store_path everything is in memory only, and the answer says so."
@@ -49,19 +50,18 @@
     "a WhatsApp provider, wired into connector_messaging, for the whatsapp channel"
   ],
   "packages": [],
-  "reason": "",
+  "reason": "Two of 39 tests did not pass. (1) A webhook never leaves when the kind of the notice, or the event of a plain send, has a letter outside plain English in it, such as an Arabic word or 'Überlauf'. The kind is put into the header X-Cerebrum-Event as it is, and the call stops ('ascii' codec can't encode). The notice is then shown as unsure, as one that may be out, although nothing left; send_open does not try it again, and once settled as not sent the next try stops at the same place. The card says that a kind is in the product's own words. The same kind goes out by mail. (2) In a long subject that is not plain English a space can be lost where the mail's subject is folded: two words arrive as one. Seen in 7 of 60 Arabic subjects of 3 to 12 words. The mail arrives and its text is right. All else that was tried passed; a subject with any kind of line break in it now goes out on one line.",
   "schema": "store_certificate.v1",
   "tested_by": "a fresh AI certifier session, which neither wrote nor repaired it",
   "testing": {
     "not_covered": [
-      "a real SendGrid account and a real Slack address: both were tried with a played answer only",
+      "a real SendGrid account and a real Slack address: both were tried with a played answer only, so whether SendGrid takes a subject with a line break or a mail without text is not known",
       "a real WhatsApp provider: connector_messaging was played",
       "a person's own web address on the real internet: only addresses inside, which are refused, were tried",
-      "a mail server reached over TLS from the first byte (smtps://); STARTTLS with sign-in was tried",
       "PostgreSQL: the block keeps its records in a SQLite file only"
     ],
-    "passed": 29,
-    "ran": 29
+    "passed": 37,
+    "ran": 39
   },
-  "verdict": "pass_with_limits"
+  "verdict": "fail"
 }
