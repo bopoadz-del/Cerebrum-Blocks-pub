@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Writes the rows given to it as a CSV or XLSX file for Power BI, and refuses when there are none: it never fills a file with made-up figures. pull gives sample rows for trying a screen and marks them fictional. Publishing a dataset and refreshing a model are not built and are refused; the embed address is a placeholder. With all four RETAILOPS_POWERBI_* settings, test_connection asks Azure for a token and looks up the workspace; without them it says not_configured.",
+  "description": "Writes the rows given to it as a CSV or XLSX file for Power BI, and refuses when there are none: it never fills a file with made-up figures. With all four RETAILOPS_POWERBI_* settings, test_connection asks Azure for a token and looks up the workspace; without them, or when that fails, it is refused. It pulls nothing, publishes nothing and gives no embed address: those are not built, and not offered.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "2c59e740fa4ca3337f0b0de856f2ab172903f4c88f45bb25694c7bc72f8cb037",
@@ -22,19 +22,15 @@
   "id": "power_bi_connector",
   "inputs": [
     {
-      "description": "status | capabilities | test_connection | pull | normalize | export_csv | export_xlsx | publish_dataset | refresh_semantic_model | get_embed_url",
+      "description": "status | capabilities | test_connection | normalize | export_csv | export_xlsx",
       "name": "action",
       "options": [
         "status",
         "capabilities",
         "test_connection",
-        "pull",
         "normalize",
         "export_csv",
-        "export_xlsx",
-        "publish_dataset",
-        "refresh_semantic_model",
-        "get_embed_url"
+        "export_xlsx"
       ],
       "required": false,
       "type": "string"
@@ -81,8 +77,7 @@
     "connector",
     "power-bi",
     "analytics",
-    "export",
-    "mock-functional"
+    "export"
   ],
   "trust_tier": "platform",
   "version": "1.0.0",

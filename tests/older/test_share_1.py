@@ -371,10 +371,10 @@ def test_the_product_s_rows_beside_the_input_are_exported():
 
 
 def test_sample_records_say_that_they_are_samples():
-    assert adapter("power_bi_connector")(action="pull")["fictional"] is True
+    assert "unknown action" in refused("power_bi_connector", action="pull")
     assert adapter("retail_connectors")(action="pull", connector_id="pos")["pull"]["fictional"] is True
     assert "not implemented" in refused("retail_connectors", action="push", connector_id="power_bi", operation="publish_dataset").lower()
-    assert adapter("power_bi_connector")(action="test_connection")["ok"] is False
+    assert "not_configured" in refused("power_bi_connector", action="test_connection")
 
 
 # ------------------------------------------------------------------ marker, ocr
