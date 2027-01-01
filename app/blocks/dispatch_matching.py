@@ -2,8 +2,9 @@
 
 The delivery/rideshare core: register workers and jobs, score every active
 worker for a job (skills, distance, load, reputation), assign within
-capacity, let workers accept/reject with a timeout window, and release on
-cancel. The decision is pure: no network and no wall clock. Workers and jobs
+capacity, let workers accept/reject with a timeout window, release a job,
+and complete or cancel it, which frees its worker. The distance of a worker
+is taken from the worker's stored location to the job's. The decision is pure: no network and no wall clock. Workers and jobs
 are kept by the shared base in one file (``store_path`` or DATA_DIR), so the
 next call knows them; without either, in memory only. The
 timeout accounting uses caller-supplied sequence numbers so behavior is
@@ -19,6 +20,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional
 
+from app.blocks.geolocation_tracking import haversine_km
 from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock
 from app.core.http_errors import error_kind
@@ -40,7 +42,8 @@ class DispatchMatchingBlock(UniversalBlock):
         "Deterministic job-to-worker dispatch: skill/distance/load/reputation "
         "scoring with component decomposition, capacity-guarded exclusive "
         "assignment, accept/reject lifecycle with sequence-based timeouts, "
-        "and release on cancel."
+        "release, and complete or cancel, which free the worker. A worker's "
+        "distance is from its stored location to the job's."
     )
     keeps = ("workers", "jobs")
     one_call = True
@@ -88,6 +91,10 @@ class DispatchMatchingBlock(UniversalBlock):
                 return self._respond(merged, "rejected")
             if operation == "release":
                 return self._release(merged)
+            if operation == "complete":
+                return self._finish(merged, "completed")
+            if operation == "cancel":
+                return self._finish(merged, "cancelled")
             if operation == "status":
                 return self._status(merged)
         except ValueError as exc:
@@ -98,7 +105,7 @@ class DispatchMatchingBlock(UniversalBlock):
             "error": f"Unknown operation: {operation}",
             "available_operations": [
                 "register_worker", "register_job", "match", "assign",
-                "accept", "reject", "release", "status",
+                "accept", "reject", "release", "complete", "cancel", "status",
             ],
         }
 
@@ -141,14 +148,37 @@ class DispatchMatchingBlock(UniversalBlock):
         )
         return min(1.0, assigned / max(1, worker.get("capacity", 1)))
 
+    @staticmethod
+    def _point(location: Any, whose: str) -> Optional[tuple]:
+        """(lat, lng) of a stored location, or None when it gives none."""
+        if not isinstance(location, dict) or location.get("lat") is None or location.get("lng") is None:
+            return None
+        try:
+            lat, lng = (float("nan") if isinstance(location[k], bool) else float(location[k]) for k in ("lat", "lng"))
+        except (TypeError, ValueError):
+            lat = lng = float("nan")
+        if not (math.isfinite(lat) and math.isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180):
+            raise ValueError(f"{whose} location must give lat from -90 to 90 and lng from -180 to 180")
+        return lat, lng
+
+    def _distance(self, worker: Dict[str, Any], job: Dict[str, Any]) -> tuple:
+        """How far this worker is from the job, in km, and where that figure comes from."""
+        here, there = self._point(worker.get("location"), "the worker's"), self._point(job.get("location"), "the job's")
+        if here and there:
+            return haversine_km(*here, *there), "the worker's and the job's locations"
+        if job.get("distance_km_given", bool(job.get("distance_km"))):
+            return float(job["distance_km"]), "the job's distance_km, said for every worker"
+        return None, "not given: no location of the worker and the job, and no distance_km"
+
     def _score_worker(self, worker: Dict[str, Any], job: Dict[str, Any]) -> Dict[str, Any]:
         weights = self.config.get("score_weights") or DEFAULT_WEIGHTS
         skills = set(job.get("required_skills") or [])
         have = set(worker.get("skills") or [])
         skill_score = 1.0 if not skills else (len(skills & have) / len(skills)) if skills else 1.0
-        distance = float(job.get("distance_km") or 0.0)
+        distance, distance_from = self._distance(worker, job)
         max_distance = float(self.config.get("max_distance_km") or 30.0)
-        distance_score = max(0.0, 1.0 - distance / max_distance) if max_distance > 0 else 0.0
+        # a distance no one gave counts as the farthest, never as next door
+        distance_score = 0.0 if distance is None or max_distance <= 0 else max(0.0, 1.0 - distance / max_distance)
         load = self._worker_load(worker)
         load_score = 1.0 - load
         reputation = min(max(float(worker.get("reputation", 0.5)), 0.0), 1.0)
@@ -166,6 +196,8 @@ class DispatchMatchingBlock(UniversalBlock):
                 "load": round(load_score, 4),
                 "reputation": round(reputation, 4),
             },
+            "distance_km": None if distance is None else round(distance, 3),
+            "distance_from": distance_from,
         }
 
     # ----------------------------------------------------------- operations
@@ -179,6 +211,7 @@ class DispatchMatchingBlock(UniversalBlock):
             raise ValueError("capacity must be a whole number of jobs")
         if not isinstance(data.get("active", True), bool):
             raise ValueError("active must be true or false")
+        self._point(data.get("location"), "the worker's")
         record = {
             "worker_id": worker_id,
             "skills": self._skills(data, "skills"),
@@ -212,11 +245,13 @@ class DispatchMatchingBlock(UniversalBlock):
         if missing:
             return {"status": "error", "error": f"missing_required_input: {missing}"}
         job_id = data["job_id"]
+        self._point(data.get("location"), "the job's")
         record = {
             "job_id": job_id,
             "required_skills": self._skills(data, "required_skills"),
             "location": data.get("location") or {},
             "distance_km": self._number(data, "distance_km", 0.0, 0),
+            "distance_km_given": data.get("distance_km") is not None,
             "state": "open",
             "worker_id": None,
         }
@@ -343,6 +378,30 @@ class DispatchMatchingBlock(UniversalBlock):
             "operation": "release",
             "job_id": data["job_id"],
             "state": "open",
+        }
+
+    def _finish(self, data: Dict[str, Any], end: str) -> Dict[str, Any]:
+        """A job is completed by the worker who accepted it, or cancelled; either way its worker is free of it."""
+        keys = ["job_id", "worker_id"] if end == "completed" else ["job_id"]
+        missing = self._require(data, keys)
+        if missing:
+            return {"status": "error", "error": f"missing_required_input: {missing}"}
+        job = self.jobs.get(data["job_id"])
+        if job is None:
+            return {"status": "error", "error": "job_not_found"}
+        if job["state"] in ("completed", "cancelled"):
+            return {"status": "error", "error": f"job_already_{job['state']}"}
+        if end == "completed" and job.get("worker_id") != data["worker_id"]:
+            return {"status": "error", "error": "job_assigned_to_other_worker"}
+        if end == "completed" and job["state"] not in ("accepted", "in_progress"):
+            return {"status": "error", "error": f"job_not_accepted: {job['state']}"}
+        job["state"] = end
+        return {
+            "status": "success",
+            "operation": "complete" if end == "completed" else "cancel",
+            "job_id": data["job_id"],
+            "worker_id": job["worker_id"],
+            "state": end,
         }
 
     def _status(self, data: Dict[str, Any]) -> Dict[str, Any]:

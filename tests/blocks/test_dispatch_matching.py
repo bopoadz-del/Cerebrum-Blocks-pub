@@ -5,6 +5,8 @@ capacity guards, exclusive assignment, timeout lifecycle) so a control-
 delete gut of process() turns them red.
 """
 
+import pytest
+
 from app.blocks.dispatch_matching import DispatchMatchingBlock
 
 
@@ -150,3 +152,95 @@ async def test_missing_ids_and_unknown_operation():
     unknown = await block.process({}, params={"operation": "teleport"})
     assert unknown["status"] == "error"
     assert "match" in unknown["available_operations"]
+
+
+WORLDS = [
+    {"near": "rider-n", "far": "rider-f", "job": "parcel-1", "next": "parcel-2", "skill": "bike",
+     "at": {"lat": 25.2048, "lng": 55.2708}, "near_at": {"lat": 25.2100, "lng": 55.2750}, "far_at": {"lat": 25.3000, "lng": 55.4000}},
+    {"near": "fitter-a", "far": "fitter-b", "job": "boiler-9", "next": "boiler-10", "skill": "gas",
+     "at": {"lat": 51.5074, "lng": -0.1278}, "near_at": {"lat": 51.5000, "lng": -0.1200}, "far_at": {"lat": 51.6500, "lng": -0.3000}},
+]
+
+
+async def _world(block, world, **job):
+    for worker in ("near", "far"):
+        await block.process({"worker_id": world[worker], "skills": [world["skill"]], "capacity": 1, "reputation": 0.5,
+                             "location": world[f"{worker}_at"]}, params={"operation": "register_worker"})
+    for job_id in (world["job"], world["next"]):
+        await block.process({"job_id": job_id, "required_skills": [world["skill"]], "location": world["at"], **job},
+                            params={"operation": "register_job"})
+
+
+@pytest.mark.parametrize("world", WORLDS)
+async def test_a_nearer_worker_scores_higher(world):
+    block = make_block()
+    await _world(block, world)
+    found = await block.process({"job_id": world["job"]}, params={"operation": "match"})
+    near, far = found["candidates"]
+    assert (near["worker_id"], far["worker_id"]) == (world["near"], world["far"]), found
+    assert near["score"] > far["score"] and near["components"]["distance"] > far["components"]["distance"]
+    assert 0 < near["distance_km"] < far["distance_km"] and near["distance_from"] == "the worker's and the job's locations"
+
+
+@pytest.mark.parametrize("world", WORLDS)
+async def test_a_distance_nobody_gave_is_not_next_door(world):
+    block = make_block()
+    for worker in ("near", "far"):
+        await block.process({"worker_id": world[worker], "skills": [world["skill"]]}, params={"operation": "register_worker"})
+    await block.process({"job_id": world["job"], "required_skills": [world["skill"]]}, params={"operation": "register_job"})
+    found = await block.process({"job_id": world["job"]}, params={"operation": "match"})
+    assert [(c["components"]["distance"], c["distance_km"]) for c in found["candidates"]] == [(0.0, None), (0.0, None)]
+    assert found["candidates"][0]["distance_from"].startswith("not given")
+
+
+@pytest.mark.parametrize("world", WORLDS)
+@pytest.mark.parametrize("where", [{"lat": 91, "lng": 0}, {"lat": "north", "lng": 0}, {"lat": True, "lng": 0}])
+async def test_a_location_that_is_no_place_is_refused(world, where):
+    block = make_block()
+    refused = await block.process({"worker_id": world["near"], "location": where}, params={"operation": "register_worker"})
+    assert refused["status"] == "error" and "lat from -90 to 90" in refused["error"], refused
+    refused = await block.process({"job_id": world["job"], "location": where}, params={"operation": "register_job"})
+    assert refused["status"] == "error" and "lat from -90 to 90" in refused["error"], refused
+
+
+async def _accepted(block, world):
+    await _world(block, world)
+    await block.process({"job_id": world["job"], "worker_id": world["near"], "step": 1}, params={"operation": "assign"})
+    await block.process({"job_id": world["job"], "worker_id": world["near"], "step": 2}, params={"operation": "accept"})
+    full = await block.process({"job_id": world["next"], "worker_id": world["near"]}, params={"operation": "assign"})
+    assert full["error"] == "worker_at_capacity", full
+
+
+@pytest.mark.parametrize("world", WORLDS)
+async def test_a_worker_of_capacity_one_gets_a_second_job_after_completing_the_first(world):
+    block = make_block()
+    await _accepted(block, world)
+    done = await block.process({"job_id": world["job"], "worker_id": world["near"]}, params={"operation": "complete"})
+    assert (done["status"], done["state"], done["worker_id"]) == ("success", "completed", world["near"]), done
+    second = await block.process({"job_id": world["next"], "worker_id": world["near"]}, params={"operation": "assign"})
+    assert second["state"] == "assigned", second
+    again = await block.process({"job_id": world["job"], "worker_id": world["near"]}, params={"operation": "complete"})
+    assert again["error"] == "job_already_completed"
+
+
+@pytest.mark.parametrize("world", WORLDS)
+async def test_a_cancelled_job_frees_its_worker(world):
+    block = make_block()
+    await _accepted(block, world)
+    cancelled = await block.process({"job_id": world["job"]}, params={"operation": "cancel"})
+    assert cancelled["state"] == "cancelled", cancelled
+    found = await block.process({"job_id": world["next"]}, params={"operation": "match"})
+    assert world["near"] in [c["worker_id"] for c in found["candidates"]]
+    assert (await block.process({"job_id": world["job"]}, params={"operation": "release"}))["error"] == "job_already_cancelled"
+
+
+@pytest.mark.parametrize("world", WORLDS)
+async def test_only_the_worker_who_accepted_completes_and_only_once_accepted(world):
+    block = make_block()
+    await _world(block, world)
+    await block.process({"job_id": world["job"], "worker_id": world["near"], "step": 1}, params={"operation": "assign"})
+    early = await block.process({"job_id": world["job"], "worker_id": world["near"]}, params={"operation": "complete"})
+    assert early["error"] == "job_not_accepted: assigned", early
+    await block.process({"job_id": world["job"], "worker_id": world["near"], "step": 2}, params={"operation": "accept"})
+    other = await block.process({"job_id": world["job"], "worker_id": world["far"]}, params={"operation": "complete"})
+    assert other["error"] == "job_assigned_to_other_worker", other
