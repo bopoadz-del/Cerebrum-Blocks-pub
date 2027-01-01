@@ -15,7 +15,7 @@ chat or loaded on the admin page, `/admin`. Later starts serve the same company.
 
 ```
 python -c "import hashlib,secrets;t=secrets.token_urlsafe(24);print('token:',t,'\nhash: ',hashlib.sha256(t.encode()).hexdigest())"
-docker build -t kernel-harness block_store/packs/kernel_harness
+docker build -t kernel-harness block_store/packs/kernel_harness_server
 docker run -p 8080:8080 --read-only --cap-drop ALL --tmpfs /tmp:mode=1777 -v kernel-harness:/var/lib/kharness \
   -e COMPANY_NAME="..." -e KHARNESS_ADMIN_TOKEN_SHA256=<the hash> -e ANTHROPIC_API_KEY=... kernel-harness
 ```
@@ -80,6 +80,6 @@ must run in the child process and be published. A failure stops the build.
 
 ## Store catalog
 
-`manifest.json` follows `store_pack.v1`. The folder goes to `block_store/packs/kernel_harness` as it is; the listing
+`manifest.json` follows `store_pack.v1`. The folder goes to `block_store/packs/kernel_harness_server` as it is; the listing
 at `GET /v1/store/packs` picks it up from there. It is made by `scripts/build_store_pack.py` in the harness's own
 repository, which fills in the version, the wheel and the lock file; change it there, not in the Store.

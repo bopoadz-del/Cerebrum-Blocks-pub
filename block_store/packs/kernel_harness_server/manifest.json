@@ -1,6 +1,6 @@
 {
   "schema": "store_pack.v1",
-  "id": "kernel_harness",
+  "id": "kernel_harness_server",
   "type": "pack",
   "name": "Kernel Harness",
   "version": "0.5.0",

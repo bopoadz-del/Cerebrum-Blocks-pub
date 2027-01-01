@@ -1,4 +1,4 @@
-"""The kernel_harness pack is the block's harness, built: one version, the same files, and an image that starts."""
+"""The kernel_harness_server pack is the block's harness, built: one version, the same files, and an image that starts."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 BLOCK = ROOT / "block_registry" / "kernel_harness"
-PACK = ROOT / "block_store" / "packs" / "kernel_harness"
+PACK = ROOT / "block_store" / "packs" / "kernel_harness_server"
 
 spec = importlib.util.spec_from_file_location("copy_from_harness_for_the_pack", ROOT / "scripts" / "copy_from_harness.py")
 copier = importlib.util.module_from_spec(spec)

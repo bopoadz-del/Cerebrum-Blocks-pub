@@ -27,9 +27,9 @@ sweep. Every claim below is from the files themselves, not from memory.
 
 ### The harness as a pack
 
-`block_store/packs/kernel_harness`: the harness as its own server, for a company that runs the assistant by itself.
+`block_store/packs/kernel_harness_server`: the harness as its own server, for a company that runs the assistant by itself.
 The harness builds it of itself; `scripts/copy_from_harness.py` copies the block and builds the pack from one commit,
-and `tests/packs/test_kernel_harness_pack.py` holds the pack to the block's version and files. Its image runs the
+and `tests/packs/test_kernel_harness_server_pack.py` holds the pack to the block's version and files. Its image runs the
 pack's release gate while it is built, and the shelf check builds it whenever the pack changes.
 `scripts/pack_level_from_ci.py` writes the pack's level from such a run: `pilot` when a run built the image of the pack
 as it stands, with the run's id, and `prototype` when none did.

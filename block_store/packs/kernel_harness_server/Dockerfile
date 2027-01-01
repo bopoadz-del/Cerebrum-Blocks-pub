@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Built from the pack folder alone (scripts/build_store_pack.py fills in the wheel and the lock):
-#   docker build -t kernel-harness block_store/packs/kernel_harness
+#   docker build -t kernel-harness block_store/packs/kernel_harness_server
 # The base image is pinned by digest and every package by hash.
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ENV PYTHONDONTWRITEBYTECODE=1 \
