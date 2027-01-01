@@ -1,19 +1,19 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "ee329de4387696f03c379268e4cd48d9fbe410a0faec4f3fc7a711efe38519d2",
+  "content_hash": "72ad75d1cb31cc6fa486ad78381145ff56d14128a5855712866e0fc6016bf66b",
   "files": [
-    "block_store/packs/kernel_harness/Dockerfile",
-    "block_store/packs/kernel_harness/LICENSE",
-    "block_store/packs/kernel_harness/README.md",
-    "block_store/packs/kernel_harness/kharness-0.5.0-py3-none-any.whl",
-    "block_store/packs/kernel_harness/manifest.json",
-    "block_store/packs/kernel_harness/requirements.lock",
-    "block_store/packs/kernel_harness/scripts/entrypoint.sh",
-    "block_store/packs/kernel_harness/scripts/release_gate.py",
-    "block_store/packs/kernel_harness/wheel.lock"
+    "block_store/packs/kernel_harness_server/Dockerfile",
+    "block_store/packs/kernel_harness_server/LICENSE",
+    "block_store/packs/kernel_harness_server/README.md",
+    "block_store/packs/kernel_harness_server/kharness-0.5.0-py3-none-any.whl",
+    "block_store/packs/kernel_harness_server/manifest.json",
+    "block_store/packs/kernel_harness_server/requirements.lock",
+    "block_store/packs/kernel_harness_server/scripts/entrypoint.sh",
+    "block_store/packs/kernel_harness_server/scripts/release_gate.py",
+    "block_store/packs/kernel_harness_server/wheel.lock"
   ],
-  "graded_at": "2026-12-25T16:15:40Z",
-  "graded_by": "Claude (AI), the session that built the pack from the harness's 0.5.0 commit; no other certifier has tried it since",
+  "graded_at": "2027-01-01T01:52:18Z",
+  "graded_by": "a fresh certifier session (AI), which neither wrote nor renamed it",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -21,30 +21,35 @@
     "refuses_bad_input": "pass",
     "runs_outside_the_store": "pass"
   },
-  "id": "kernel_harness",
+  "id": "kernel_harness_server",
   "kind": "pack",
-  "level": "pilot",
+  "level": null,
   "limits": [
-    "The wheel needs Python 3.12 or later; the image brings its own.",
-    "Without a provider's key, or a local model, it answers no question and says so.",
-    "A folder mounted in the volume's place must belong to user 10001, or the first start stops.",
-    "The limits of the kernel_harness block hold for it too: it is the same harness.",
-    "A calculator is the company's own code. It runs in a process of its own with limits on time and memory; it is kept from writing outside its folder and from TCP only where the machine's kernel has Landlock."
+    "How often a method (kernel) was used, and when last, is not saved when it is used. After a restart a person's own method used that same day is listed as 'Unused for 90 days' and the page offers to retire it.",
+    "A right figure is removed when a word the check does not know stands between it and its source tag: '18 caps' with the right cell behind it was taken out, '18' with the tag straight after it was kept.",
+    "The README says the folder is made by the harness's own build and goes into the Store as it is. The product description inside the wheel says that build makes a folder named kernel_harness, the old name; unless the harness is changed too, the next copy from it brings the old name back.",
+    "A malformed token hash stops the first start with a clear line, but the empty company is already made by then: a COMPANY_NAME changed after that is not taken up.",
+    "A PORT above 65535 stops the start with a Python traceback, not a plain line.",
+    "When the model cannot be reached a question waits for several tries before it is refused.",
+    "Nothing can be asked until one model provider's key or a local model is set; the rest of the server works without."
   ],
   "needs_account": [
-    "An API key of one AI model provider, or a model on the company's own machines"
+    "One AI model provider's key, or a model on the company's own machines"
   ],
   "packages": [],
-  "reason": "",
+  "reason": "4 of 94 trials did not pass, and a certificate passes only when all do. Three have one cause: the count and the time of a method's last use are lost at a restart, so a method in daily use is shown as unused for 90 days. The fourth: a right figure with the right source was removed because a plain word stood before its source tag. Files, people, formulas, methods and chats all came back after a restart and after the server was killed, and no wrong figure got through. The five checks are judged apart from these faults and hold.",
   "schema": "store_certificate.v1",
-  "tested_by": "Claude (AI), the session that built the pack from the harness's 0.5.0 commit; no other certifier has tried it since; the image was built, with the release gate inside the build, by the Store's check in run 51813435056 on commit 62079aeb6d37ad9328e3bc741a98ccc56d9c9cd4",
+  "tested_by": "a fresh certifier session (AI), which neither wrote nor renamed it",
   "testing": {
     "not_covered": [
-      "A real AI model: the release gate starts an empty company and asks it no question.",
-      "Of the 27 tests, 21 are the harness's own, run in its commit on a pack built there from the same files; 6 are the Store's, on the pack held here."
+      "The Docker image was not built or run in this trial, so the read-only container, its user, its health check and the docker commands of the README were not tried; the same scripts and the same locked packages were run directly on Linux with Python 3.12.",
+      "No real AI model was asked: a stand-in on the same machine spoke the OpenAI-compatible API. How well a real model follows the rules it is given, and the four hosted providers and the model names set for them, were not tried.",
+      "Messages (WhatsApp), Google Sheets, scheduled steps and the drawing reader were not tried.",
+      "The pages were fetched and read as text, not used in a browser.",
+      "Big companies were not tried: a few people, small files, and at most six questions at once."
     ],
-    "passed": 27,
-    "ran": 27
+    "passed": 90,
+    "ran": 94
   },
-  "verdict": "pass_with_limits"
+  "verdict": "fail"
 }
