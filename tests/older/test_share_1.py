@@ -225,10 +225,11 @@ def test_chat_says_when_an_answer_is_cut_and_when_there_is_none(model):
 
 @pytest.fixture
 def two_customers(folder):
+    drive = folder / "files"  # the drive is DATA_DIR/files when LOCAL_DRIVE_ROOT is not set
     for name in ("cust_a", "cust_b"):
-        (folder / name / "in").mkdir(parents=True)
-        (folder / name / f"{name}.txt").write_text(name)
-    return folder
+        (drive / name / "in").mkdir(parents=True)
+        (drive / name / f"{name}.txt").write_text(name)
+    return drive
 
 
 @pytest.mark.parametrize("asked", ["cust_b", {"path": "cust_b"}, "cust_a/../cust_b", ".", {"operation": "read", "file_path": "cust_b/cust_b.txt"}])

@@ -129,9 +129,11 @@ def test_many_reviews_of_one_pair_are_flagged():
 
 
 def test_a_write_that_fails_leaves_the_old_file(folder):
-    (folder / "keep.txt").write_text("the only copy")
+    drive = folder / "files"  # the drive is DATA_DIR/files when LOCAL_DRIVE_ROOT is not set
+    drive.mkdir()
+    (drive / "keep.txt").write_text("the only copy")
     refused("local_drive", {"operation": "write", "file_path": "keep.txt", "content": "new \ud800 text"})
-    assert (folder / "keep.txt").read_text() == "the only copy" and [p.name for p in folder.iterdir()] == ["keep.txt"]
+    assert (drive / "keep.txt").read_text() == "the only copy" and [p.name for p in drive.iterdir()] == ["keep.txt"]
 
 
 def test_an_alert_without_a_quote_and_a_wrong_condition_are_told():
