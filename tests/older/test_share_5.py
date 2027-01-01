@@ -314,7 +314,10 @@ def test_piping_digital_thread_hears_what_stands_beside_the_input():
     assert "graph is empty" in refused("piping_digital_thread", {"graph": {}}, action="summary")
 
 
-def test_ppm_licensing_resolver_hears_the_action_beside_the_input():
+def test_ppm_licensing_resolver_hears_the_action_beside_the_input(monkeypatch, tmp_path):
+    from tests import ppm_market_data
+
+    ppm_market_data.use(monkeypatch, tmp_path)
     assert run("ppm_licensing_resolver", {"market": "uae"}, action="normalize_market")["code"] == "uae"
     assert "action" in refused("ppm_licensing_resolver", {"action": "normalize_market", "market": "uae"}, action="guard")
 

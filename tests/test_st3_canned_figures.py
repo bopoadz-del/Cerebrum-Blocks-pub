@@ -23,14 +23,16 @@ def _write(tmp_path, name, doc):
 # -- ppm_licensing_resolver markets ----------------------------------------------------------
 
 
-def test_the_shipped_market_sets_carry_a_source_and_drive_the_guard():
+def test_no_market_data_is_shipped_and_without_the_product_s_every_market_is_refused(monkeypatch):
     from app.blocks import ppm_licensing_resolver as ppm
 
-    doc = json.loads((KNOWLEDGE / "ppm_markets.json").read_text(encoding="utf-8"))
-    assert doc["source"]["origin"]
-    assert ppm.DEMO_MARKETS == set(doc["demo_markets"])
-    assert ppm.UNSUPPORTED_MARKETS == set(doc["unsupported_markets"])
-    assert ppm.MARKETS_SOURCE["origin"] == doc["source"]["origin"]
+    assert not (KNOWLEDGE / "ppm_markets.json").exists()
+    assert not hasattr(ppm, "DEMO_MARKETS") and not hasattr(ppm, "MARKETS_PATH")
+    monkeypatch.delenv("PPM_MARKETS_PATH", raising=False)
+    for market in ("uae", "generic", "zz"):
+        with pytest.raises(ppm.GuardError) as e:
+            ppm.guard_request(market=market)
+        assert e.value.code == "market_data_missing"
 
 
 @pytest.mark.parametrize("demo,unsupported", [(["m1", "m2"], ["m9"]), (["zz"], [])])
@@ -69,18 +71,26 @@ def test_the_guard_reads_a_substituted_markets_file(tmp_path):
     with pytest.raises(GuardError) as e:
         guard_request(market="uae", markets_path=p)
     assert e.value.code == "market_unsupported"
-    # the shipped file says the opposite, so the outcome is the file's, not a literal's
-    guard_request(market="uae")
+    # another product's file says the opposite, so the outcome is the file's, not a literal's
+    q = _write(tmp_path, "n.json", {"source": {"origin": "o"}, "demo_markets": ["uae"],
+                                    "unsupported_markets": ["zz"]})
+    guard_request(market="uae", markets_path=q)
     with pytest.raises(GuardError):
-        guard_request(market="zz")
+        guard_request(market="zz", markets_path=q)
+
+
+def _rules():
+    from tests import ppm_market_data
+
+    return ppm_market_data.MARKETS["markets"]
 
 
 def _scope_file(tmp_path, **over):
-    doc = {"source": {"origin": "o"}, "demo_markets": ["atl", "atl_city", "generic"],
+    doc = {"source": {"origin": "o", "evidence_class": "B"}, "demo_markets": ["atl", "atl_city", "generic"],
            "unsupported_markets": ["mu"],
            "market_aliases": {"atl_city": "atl", "mu": "mu"},
            "market_labels": {"atl": "Atlantis", "mu": "Mu", "generic": "generic"},
-           "market_packs": {"atl": {"licensing": "LICENSING_UAE", "prerequisites": "PREREQ_UAE", "ppm": "PPM_UAE"}}}
+           "markets": {"atl": _rules()["uae"], "generic": _rules()["generic"]}}
     doc.update(over)
     return _write(tmp_path, "m.json", doc)
 
@@ -91,15 +101,16 @@ def test_the_default_guard_reads_markets_path_not_literals(tmp_path, monkeypatch
 
     p = _write(tmp_path, "m.json", {"source": {"origin": "o"}, "demo_markets": [allowed],
                                     "unsupported_markets": [refused]})
-    monkeypatch.setattr(ppm, "MARKETS_PATH", p)
+    monkeypatch.setenv("PPM_MARKETS_PATH", str(p))
     ppm.guard_request(market=allowed)
     with pytest.raises(ppm.GuardError) as e:
         ppm.guard_request(market=refused)
     assert e.value.code == "market_unsupported"
 
 
-def test_guard_messages_are_generated_from_the_market_data(tmp_path):
+def test_guard_messages_are_generated_from_the_market_data(tmp_path, monkeypatch):
     from app.blocks.ppm_licensing_resolver import GuardError, guard_request
+    from tests import ppm_market_data
 
     p = _scope_file(tmp_path)
     with pytest.raises(GuardError) as e:
@@ -111,41 +122,49 @@ def test_guard_messages_are_generated_from_the_market_data(tmp_path):
     with pytest.raises(GuardError) as e:
         guard_request(market="zz", markets_path=p, demo_only=True)
     assert (e.value.code, e.value.message) == ("market_not_demo_geography", "Pilot demo fixtures are Atlantis + generic only.")
+    ppm_market_data.use(monkeypatch, tmp_path, name="theirs.json")
     with pytest.raises(GuardError) as e:
         guard_request(market="ksa")
     assert e.value.message == "KSA is unsupported and stripped. Supported markets: UAE and generic only."
 
 
-def test_router_aliases_and_packs_come_from_the_market_data(tmp_path):
-    from app.blocks.ppm_licensing_resolver import (
-        GuardError, LICENSING_GENERIC, LICENSING_UAE, PPM_UAE, MarketRouter, load_market_scope)
+def test_router_aliases_and_packs_come_from_the_market_data(tmp_path, monkeypatch):
+    from app.blocks.ppm_licensing_resolver import GuardError, MarketRouter
+    from tests import ppm_market_data
 
-    router = MarketRouter(load_market_scope(_scope_file(tmp_path)))
+    router = MarketRouter(_scope_file(tmp_path))
     assert router.normalize("atl_city") == "atl" and router.normalize("generic") == "generic"
     with pytest.raises(GuardError):
         router.normalize("dubai")
-    assert router.licensing_pack("atl_city")["licenses"] == LICENSING_UAE["licenses"]
-    assert router.ppm_pack("atl") is PPM_UAE
-    assert router.licensing_pack("generic")["licenses"] == LICENSING_GENERIC["licenses"]
-    # the shipped data maps the emirates to the UAE pack
-    shipped = MarketRouter()
-    assert shipped.normalize("Sharjah") == "uae" and shipped.ppm_pack("dubai") is PPM_UAE
-    assert shipped.ppm_pack("generic") is not PPM_UAE
+    assert router.licensing_pack("atl_city")["licenses"] == _rules()["uae"]["licensing"]["licenses"]
+    assert router.ppm_pack("atl")["duties"] == _rules()["uae"]["ppm"]["duties"]
+    assert router.licensing_pack("generic")["licenses"] == _rules()["generic"]["licensing"]["licenses"]
+    # another product's data maps its own names to its own rules
+    ppm_market_data.use(monkeypatch, tmp_path, name="theirs.json")
+    theirs = MarketRouter()
+    assert theirs.normalize("Sharjah") == "uae" and theirs.ppm_pack("dubai")["tasks"] == _rules()["uae"]["ppm"]["tasks"]
+    assert theirs.ppm_pack("generic")["duties"] != _rules()["uae"]["ppm"]["duties"]
 
 
-def test_a_pack_name_the_code_does_not_load_is_refused(tmp_path):
-    from app.blocks.ppm_licensing_resolver import GuardError, MarketRouter, load_market_scope
+@pytest.mark.parametrize("kind, action", [("ppm", "ppm_pack"), ("licensing", "licensing_pack")])
+def test_a_market_the_data_gives_no_rules_for_is_refused(tmp_path, kind, action):
+    from app.blocks.ppm_licensing_resolver import GuardError, MarketRouter
 
-    p = _scope_file(tmp_path, market_packs={"atl": {"ppm": "PPM_NOWHERE"}})
-    with pytest.raises(GuardError) as e:
-        MarketRouter(load_market_scope(p)).ppm_pack("atl")
-    assert e.value.code == "market_pack_missing"
+    other = "licensing" if kind == "ppm" else "ppm"
+    p = _scope_file(tmp_path, markets={"atl": {other: _rules()["uae"][other]}})
+    for market in ("atl", "generic"):
+        with pytest.raises(GuardError) as e:
+            getattr(MarketRouter(p), action)(market)
+        assert e.value.code == "market_data_missing" and kind in e.value.message
 
 
 def test_resolver_source_has_no_emirate_list_or_uae_branch():
     text = (ROOT / "app/blocks/ppm_licensing_resolver.py").read_text(encoding="utf-8")
     assert '== "uae"' not in text and '"sharjah"' not in text and '"ajman"' not in text
     assert "KSA is unsupported" not in text and "UAE and generic only" not in text
+    # no market's rules stand in the code: no licence, duty or task of any market
+    for word in ('"UAE-', '"GEN-', '"STAT-', '"PPM-CD', "civil_defense", "DTCM", "Domain Encoding Sheet"):
+        assert word not in text, word
 
 
 # -- one generic publisher -------------------------------------------------------------------

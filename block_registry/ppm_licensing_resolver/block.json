@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "PPM + licensing compliance resolver ported from <private-repo> reasoning/ppm_resolver.py + licensing.py + market_router.py + guard.py: UAE + generic only (KSA refused), Aconex/Procore/BIM sources refused, generic frequency tables refused as authority, unnamed operator SOP refused (frequencies are never estimated from the sheet), and a three-valued FAIL > UNPROVABLE > PASS fold over the real prerequisite graph with a computed master pacer. Real; domain data vendored from the donor's domain_kit licensing/ppm JSON (Class B evidence metadata).",
+  "description": "PPM + licensing compliance resolver ported from <private-repo> reasoning/ppm_resolver.py + licensing.py + market_router.py + guard.py. Every market's rules are the product's data (markets_path, or PPM_MARKETS_PATH): the markets it serves and refuses, each market's licences and prerequisites, and its statutory PPM floor. Without that data every market is refused; a market it gives no rules for is refused with that reason. Aconex/Procore/BIM sources refused, frequency tables refused as authority, unnamed operator SOP refused (frequencies are never estimated from the sheet), an issued work order is stored (work_orders lists them), and a three-valued FAIL > UNPROVABLE > PASS fold over the prerequisite graph with a computed master pacer. Every answer carries the data's own source record.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "e22ed3e9a58bb0240683119ee89add76ee0ec9fd0f506b3420b9ec903bee1847",
@@ -38,10 +38,11 @@
     },
     {
       "default": "resolve_ppm",
-      "description": "What the block does; one of: resolve_ppm, evaluate_licensing, guard, normalize_market",
+      "description": "What the block does; one of: resolve_ppm, work_orders, evaluate_licensing, guard, normalize_market",
       "name": "action",
       "options": [
         "resolve_ppm",
+        "work_orders",
         "evaluate_licensing",
         "guard",
         "normalize_market"
@@ -50,7 +51,7 @@
       "type": "string"
     },
     {
-      "description": "The market",
+      "description": "The market, as the product's market data names it",
       "name": "market",
       "required": false,
       "type": "string"
