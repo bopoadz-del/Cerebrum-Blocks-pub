@@ -151,13 +151,12 @@ class EstateBearerAuthBlock(UniversalBlock):
         if action == "resolve":
             return self.resolve(data)
         if action == "authorize":
-            if data.get("authorization"):  # the token says who it is, not the request
-                resolved = self.resolve(data)
-                if resolved["status"] != "ok":
-                    return resolved
-            else:
-                resolved = data.get("principal")
-            if not isinstance(resolved, dict):
-                return {"status": "error", "error": "principal required"}
+            # The token says who it is, never the request: no token, no principal, whatever the request says it is.
+            if not data.get("authorization"):
+                return {"status": "error", "error": "invalid_token", "code": 401,
+                        "why": "authorize needs the bearer token; a principal said in the request is not taken"}
+            resolved = self.resolve(data)
+            if resolved["status"] != "ok":
+                return resolved
             return self.authorize(resolved, data.get("tenant_id") or "", data.get("estate_id") or "", bool(data.get("require_curator")))
         return {"status": "error", "error": "Unknown action: %s" % action}

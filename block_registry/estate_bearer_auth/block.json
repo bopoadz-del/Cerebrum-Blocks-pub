@@ -1,6 +1,6 @@
 {
   "acceptance": [],
-  "description": "Bearer tokens for one estate: issue, resolve, authorize. A token is kept only as an HMAC-SHA256 hash with the program's pepper (run(pepper=...) beside the input, the block's config, or ESTATE_BEARER_PEPPER), lives one hour and opens only the tenant and estate it was issued for. Records are kept in one file (store_path or DATA_DIR); without either in memory only and the answer says so. authorize with a token reads who it is from the token; with a principal object it compares what the program gives it and proves nothing. No demo bypass.",
+  "description": "Bearer tokens for one estate: issue, resolve, authorize. A token is kept only as an HMAC-SHA256 hash with the program's pepper (run(pepper=...) beside the input, the block's config, or ESTATE_BEARER_PEPPER), lives one hour and opens only the tenant and estate it was issued for. Records are kept in one file (store_path or DATA_DIR); without either in memory only and the answer says so. authorize reads who it is from the token; without a token it refuses, and a principal said in the request is never taken. No demo bypass.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "7a96438399e7a46a0b832de3e09f7c7ea7632f1807c9e5d68af08b566a5ba595",
