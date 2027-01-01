@@ -9,7 +9,7 @@ tests/blocks/test_kernel_harness_is_the_harness.py holds the copy to that. A cha
 
 The pack in ``block_store/packs`` is the one the harness builds of itself, with its own ``scripts/build_store_pack.py``
 as it stands in the same commit, so the block and the pack are never of two versions;
-tests/packs/test_kernel_harness_pack.py holds the pack to the block. The build takes the setuptools that the
+tests/packs/test_kernel_harness_server_pack.py holds the pack to the block. The build takes the setuptools that the
 harness's ``requirements-build.lock`` names, in a Python that the harness's ``pyproject.toml`` takes: run this with it.
 """
 
