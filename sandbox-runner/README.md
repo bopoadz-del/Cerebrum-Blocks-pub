@@ -8,27 +8,36 @@ worker never spawns untrusted code in its own process namespace.
 `formula_executor.custom_code` and `formula_executor_v2` refuse to run code
 when `SANDBOX_RUNNER_URL` is not set on the API worker or this service does not
 answer. An operator who trusts every caller can set `SANDBOX_ALLOW_IN_PROCESS=1`
-there to run it on that machine instead. This image holds Python's own library
-only: code that imports numpy, sympy or pint fails here.
+there to run it on that machine instead. Python code sent to `/exec` runs with
+Python's own library only (`python -E -S`): code that imports numpy, sympy or
+pint fails here.
 
 ## Build
 
-    docker build -t cerebrum-sandbox-runner ./sandbox-runner
+Build from the repository root. The Dockerfile copies `app/`, `block_registry/`
+and `sandbox-runner/`, so building with this folder as the context fails. The
+root `requirements.txt` is what gets installed.
 
-## Run (hardened — operator command)
+    docker build -f sandbox-runner/Dockerfile -t cerebrum-sandbox-runner .
+
+## Run (hardened, operator command)
 
     docker run --rm -p 8001:8001 \
       --read-only \
       --tmpfs /scratch:size=64m,mode=1777 \
-      --network=none \
+      -e SANDBOX_NETWORK=none \
       --cap-drop=ALL \
       --pids-limit=128 \
       --memory=256m --cpus=0.5 \
       --user=999:999 \
       cerebrum-sandbox-runner
 
-For Render private services, the network restriction comes from the
-private-network boundary; `--network=none` is for self-hosted operators.
+`docker compose up` in the repository root starts it beside the API, read-only
+and with capabilities dropped but without the memory, CPU and process limits
+above. Do not add `--network=none`: the API could then not reach port 8001.
+`SANDBOX_NETWORK=none` is a setting that a block's adapter reads, not a network
+rule. Put the container on a network that has no internet access and that only
+the API can reach.
 
 ## Endpoints
 
@@ -40,13 +49,17 @@ private-network boundary; `--network=none` is for self-hosted operators.
   was more; the result is given all the same. A result longer than that as JSON
   is null, and `result_left_out` says so.
 
+- `POST /run_block` — runs a registry block's adapter in a child process with a
+  minimal environment. The API uses it for blocks of a publisher it does not
+  trust (tier `community`).
+
 ## Env
 
-None. The container deliberately runs with no inherited env — the parent
-worker should not pass any secrets through.
+`PORT` (8001), `BLOCK_REGISTRY_ROOT` (`/app/block_registry`) and
+`SANDBOX_NETWORK`. Pass no secrets to this container.
 
 ## Threat model
 
-Trusted: container-level isolation (`--read-only`, dropped caps, no net,
-unprivileged uid). Not trusted: kernel-level escapes — that's a future
+Trusted: container-level isolation (`--read-only`, dropped caps, a network
+without internet access, unprivileged uid). Not trusted: kernel-level escapes — that's a future
 gVisor/Kata upgrade. Per-request scratch dirs are wiped after exec.

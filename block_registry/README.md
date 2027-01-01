@@ -1,7 +1,9 @@
 # Cerebrum Block Registry
 
-This directory contains the **plug-and-play block registry** for Cerebrum-Blocks.
-Each block is self-contained with its own metadata, execution wrapper, and Docker configuration.
+One folder for each block of the Store: its signed card, its adapter, its Dockerfile and its certificate.
+
+Most adapters load the block's code from `app/blocks/`, so a folder copied out alone does not run. Some blocks carry
+their code in their own folder instead, for example `kernel_harness` and `construction_v2`.
 
 ## Structure
 
@@ -10,15 +12,28 @@ block_registry/
 ├── Dockerfile.base              # Shared base image for all blocks
 ├── run.py                       # Universal stdin/stdout wrapper
 ├── chat/
-│   ├── block.json               # Block metadata (inputs, outputs, UI schema)
+│   ├── block.json               # The signed card (inputs, outputs, permissions, UI schema)
 │   ├── block.py                 # Thin adapter wrapping app.blocks.chat
-│   └── Dockerfile               # Per-block Docker image
+│   ├── Dockerfile               # Per-block Docker image
+│   └── certificate.json         # What testing and grading found, and the limits
 ├── pdf/
 │   ├── block.json
 │   ├── block.py
-│   └── Dockerfile
+│   ├── Dockerfile
+│   └── certificate.json
 └── ... (more blocks)
 ```
+
+## Signed and certified files
+
+Do not edit a file here without its signature and certificate being renewed.
+
+- `signature` and `digests` in `block.json` cover the card, the adapter, the Dockerfile, the certificate and any
+  code files in the folder. `python scripts/shelf_check.py cards` checks them all. The key is not in the repository: the owner starts the
+  `re-sign` workflow after a change.
+- `certificate.json` ends when any file it lists changes. `python scripts/certificates.py check` says which ended.
+
+This README is covered by neither.
 
 ## block.json Schema
 
@@ -34,6 +49,11 @@ Each block manifest follows this structure. Inline blocks (`app/blocks/*.py`) us
   "layer": 2,
   "requires": [],
   "tags": ["ai", "core", "llm", "chat"],
+  "permissions": {"network": true, "filesystem": true, "imports": [], "blocks": []},
+  "trust_tier": "platform",
+  "publisher_id": "...",
+  "digests": {"block.json": "...", "block.py": "...", "Dockerfile": "...", "certificate.json": "..."},
+  "signature": "...",
   "inputs": [
     {"name": "input", "type": "string", "required": false, "description": "..."}
   ],
@@ -50,6 +70,8 @@ Each block manifest follows this structure. Inline blocks (`app/blocks/*.py`) us
   ]
 }
 ```
+
+The image name is only a name: no workflow in this repository builds or pushes these images.
 
 Python blocks should also define:
 
@@ -69,14 +91,10 @@ Use `app/core/ui_schema_builder.py` helpers (`action_ui_schema`, `file_ui_schema
 
 ## Running a Block Standalone
 
-### Inline (requires backend environment)
+`run.py` is the entry point inside a block's image, where it stands beside `block.py`. Started from this folder it
+does not find the block. Outside Docker, call the adapter.
 
-```bash
-cd /path/to/cerebrum-blocks/block_registry/chat
-python ../run.py < <(echo '{"input": "Hello!"}')
-```
-
-### Via Adapter Directly
+### Via the adapter (needs `requirements.txt` installed)
 
 ```bash
 cd /path/to/cerebrum-blocks
@@ -104,20 +122,22 @@ echo '{"input": "Hello!"}' | docker run -i ghcr.io/cerebrum-blocks/chat:latest
 ## Adding a New Block
 
 1. Create a folder: `block_registry/my_block/`
-2. Add `block.json` with metadata
+2. Add `block.json` with `id` (the folder's name), `name`, `version`, `publisher_id`, `permissions` and `trust_tier`
 3. Add `block.py` with a `run(**kwargs)` function
-4. Add `Dockerfile` (copy from existing block)
-5. Test: `python scripts/test_block_registry.py my_block`
+4. Add `Dockerfile` (copy from an existing block)
+5. Test: `python scripts/test_block_registry.py my_block`, and add a test file under `tests/blocks/`
+6. Have it signed, then run `python scripts/shelf_check.py cards`
 
 ## Auto-Generation
 
-To regenerate all block manifests from the existing `app/blocks/` codebase:
+To write a first `block.json`, `block.py` and `Dockerfile` for a block that has a class in `app/blocks/`:
 
 ```bash
-python scripts/generate_block_registry.py
+python scripts/generate_block_registry.py my_block
 ```
 
-This scans the `BLOCK_REGISTRY`, extracts metadata, and writes `block.json` + `block.py` + `Dockerfile` for each block.
+Files that exist are left alone. `--force` overwrites them, which breaks their signature and certificate; do not use it
+on a block that is already on the shelf.
 
 ## Batch Build
 
@@ -135,4 +155,5 @@ To push to a registry:
 
 ## Backward Compatibility
 
-The existing FastAPI endpoints (`/v1/execute`, `/chain`, `/blocks`) continue to work exactly as before. Registry blocks are **additive** — they provide a standalone execution path without modifying the original inline blocks.
+`/v1/execute` runs a block in the API process when its class is loaded there. A block that stands only in this registry
+is run through its adapter in a child process.
