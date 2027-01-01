@@ -115,19 +115,9 @@ class TranslateBlock(UniversalBlock):
         target = _normalize_lang(said.get("target") or "es")
         source = _normalize_lang(said.get("source") or "auto")
 
-        # Tests and offline callers request provider="mock": deterministic,
-        # no network. Previously ignored — the block always called Google
-        # Translate, which hangs on CI.
-        if params.get("provider") == "mock":
-            return {
-                "status": "success",
-                "original": text,
-                "translated": text,
-                "source_language": source,
-                "target_language": target,
-                "char_count": len(text),
-                "provider": "mock",
-            }
+        provider = said.get("provider") if said.get("provider") is not None else params.get("provider")
+        if provider is not None:  # no provider gives the text back as its own translation
+            return {"status": "error", "error": f"unknown provider: {str(provider)[:60]}. This block has one translator and no provider to choose"}
 
         try:
             loop = asyncio.get_event_loop()

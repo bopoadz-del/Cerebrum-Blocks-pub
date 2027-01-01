@@ -4,9 +4,8 @@ Offline. `deep_translator.GoogleTranslator` and `deep_translator.single_detectio
 are replaced with recorders, so the block's own code runs unchanged while the
 network hop is faked; nothing leaves the process.
 
-tests/blocks/test_translate.py drives only provider="mock" and asserts the
-UniversalBlock envelope, so it never reads result["translated"] and never
-reaches _normalize_lang or _translate_sync. Each assertion below names a value
+tests/blocks/test_translate.py asserts the UniversalBlock envelope, so it never
+reads result["translated"]. Each assertion below names a value
 TranslateBlock.process computed: the ISO code it resolved a language *name* to,
 the text it handed the translator, the detected source it reported back, the
 character count, and the refusal for empty input.
@@ -89,45 +88,49 @@ async def test_languages_operation_returns_the_real_code_table():
     assert len(languages) == 20
 
 
-async def test_language_names_are_normalised_to_iso_codes():
+async def test_language_names_are_normalised_to_iso_codes(fake_translator):
     """'Spanish' and 'German' are resolved through _LANG_CODES, case-folded."""
     out = await TranslateBlock().process(
-        "Hello world", {"provider": "mock", "target": "Spanish", "source": "  German "}
+        "Hello world", {"target": "Spanish", "source": "  German "}
     )
 
     assert out["target_language"] == "es"
     assert out["source_language"] == "de"
+    assert fake_translator.constructions == [{"source": "de", "target": "es"}]
 
 
-async def test_an_unrecognised_language_is_passed_through_lowercased():
+async def test_an_unrecognised_language_is_passed_through_lowercased(fake_translator):
     """Unknown names are not refused: they go downstream as-is, lowercased."""
     out = await TranslateBlock().process(
-        "Hello", {"provider": "mock", "target": "Esperanto"}
+        "Hello", {"target": "Esperanto"}
     )
 
     assert out["target_language"] == "esperanto"
+    assert fake_translator.constructions[-1]["target"] == "esperanto"
 
 
-async def test_target_defaults_to_spanish_and_source_to_auto():
-    out = await TranslateBlock().process("Hello", {"provider": "mock"})
+async def test_target_defaults_to_spanish_and_source_to_auto(fake_translator):
+    out = await TranslateBlock().process("Hello", {})
 
     assert out["target_language"] == "es"
-    assert out["source_language"] == "auto"
+    assert fake_translator.constructions == [{"source": "auto", "target": "es"}]
 
 
-async def test_mock_provider_returns_the_input_unchanged_with_its_char_count():
-    out = await TranslateBlock().process("Hello world", {"provider": "mock"})
+@pytest.mark.parametrize("provider", ["mock", "echo"])
+@pytest.mark.parametrize("where", ["beside", "inside"])
+async def test_no_provider_gives_the_text_back_as_its_translation(fake_translator, provider, where):
+    said = ({"text": "Hello world"}, {"provider": provider}) if where == "beside" else ({"text": "Hello world", "provider": provider}, {})
+    out = await TranslateBlock().process(*said)
 
-    assert out["original"] == "Hello world"
-    assert out["translated"] == "Hello world"
-    assert out["char_count"] == 11
-    assert out["provider"] == "mock"
+    assert out["status"] == "error" and out["error"].startswith(f"unknown provider: {provider}"), out
+    assert "translated" not in out and fake_translator.translations == []
 
 
-async def test_text_may_arrive_in_a_dict_under_text_or_input():
+async def test_text_may_arrive_in_a_dict_under_text_or_input(fake_translator):
     for key in ("text", "input"):
-        out = await TranslateBlock().process({key: "  padded  "}, {"provider": "mock"})
+        out = await TranslateBlock().process({key: "  padded  "}, {})
         assert out["original"] == "padded", "input is stripped before translation"
+    assert fake_translator.translations == ["padded", "padded"]
 
 
 # -- The real deep_translator path ---------------------------------------------

@@ -1,7 +1,24 @@
-"""Tests for Web Block."""
+"""Tests for Web Block. The page is served by a stand-in of the site: nothing resolves or dials out."""
 
+import socket
+
+import httpx
 import pytest
 from app.blocks import WebBlock
+
+_PAGE = "<html><head><title>A page</title></head><body><p>Words of the page.</p><a href='/next'>next</a></body></html>"
+
+
+@pytest.fixture(autouse=True)
+def _the_site(monkeypatch):
+    def getaddrinfo(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    async def get(self, url, **kwargs):
+        return httpx.Response(200, headers={"content-type": "text/html"}, text=_PAGE, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    monkeypatch.setattr(httpx.AsyncClient, "get", get)
 
 
 @pytest.fixture
@@ -14,8 +31,9 @@ async def test_web_block_execute_structure(web_block):
     """Test that Web block returns standardized JSON structure."""
     result = await web_block.execute(
         "https://example.com",
-        {"operation": "fetch", "provider": "mock"}
+        {"operation": "fetch"}
     )
+    assert result["result"]["title"] == "A page"
     
     # Assert standardized keys
     assert "block" in result
@@ -44,7 +62,7 @@ async def test_web_block_scrape(web_block):
     """Test Web block scrape operation."""
     result = await web_block.execute(
         "https://example.com",
-        {"operation": "scrape", "provider": "mock"}
+        {"operation": "scrape"}
     )
     
     assert result["block"] == "web"
@@ -56,8 +74,17 @@ async def test_web_block_api_request(web_block):
     """Test Web block API request operation."""
     result = await web_block.execute(
         "https://api.example.com/data",
-        {"operation": "api", "method": "GET", "provider": "mock"}
+        {"operation": "api", "method": "GET"}
     )
     
     assert result["block"] == "web"
     assert "result" in result
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", ["mock", "offline"])
+@pytest.mark.parametrize("url", ["https://example.com", "https://docs.example.org/a"])
+async def test_no_provider_stands_in_for_the_page(web_block, provider, url):
+    out = await web_block.process(url, {"operation": "fetch", "provider": provider})
+    assert out["status"] == "error" and out["error"].startswith(f"unknown provider: {provider}"), out
+    assert "content" not in out and "text" not in out

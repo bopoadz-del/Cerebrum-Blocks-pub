@@ -5,9 +5,8 @@ app.core.url_guard.validate_public_url runs its real logic against known
 addresses, and `httpx.AsyncClient.get` is replaced with a scripted transport
 that hands back real `httpx.Response` objects. Nothing resolves or dials out.
 
-tests/blocks/test_web.py asserts only the UniversalBlock envelope keys and
-drives the provider="mock" short-circuit, so nothing there touches the parser
-or the guard. Every assertion below names a value WebBlock.process computed:
+tests/blocks/test_web.py asserts the UniversalBlock envelope keys and little of
+the parser or the guard. Every assertion below names a value WebBlock.process computed:
 the refusal string for a scheme or a private address, the title/description it
 pulled out of the markup, the absolute URL it built from a relative href, the
 word count, and the hop it refused to follow.

@@ -100,16 +100,8 @@ class WebBlock(UniversalBlock):
 
     async def process(self, input_data: Any, params: Dict = None) -> Dict:
         params = {**(input_data if isinstance(input_data, dict) else {}), **(params or {})}
-        if params.get("provider") == "mock":
-            # Deterministic offline response — tests and offline callers
-            # must not depend on live DNS/HTTP from CI runners.
-            return {
-                "status": "success",
-                "operation": params.get("operation", "fetch"),
-                "provider": "mock",
-                "content": "deterministic mock web response - no network",
-                "note": "provider=mock short-circuits all network access",
-            }
+        if params.get("provider") is not None:  # a page comes from its address; no provider stands in for it
+            return {"status": "error", "error": f"unknown provider: {str(params['provider'])[:60]}. This block fetches the page itself and has no provider to choose"}
         url = ""
         if isinstance(input_data, str):
             url = input_data

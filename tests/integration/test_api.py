@@ -165,12 +165,15 @@ class TestExecuteEndpoint:
         
         assert response.status_code == 404
     
-    def test_execute_translate_mock(self):
-        """Test executing translate block with mock."""
+    def test_execute_translate_with_a_stand_in_translator(self, monkeypatch):
+        """Test executing translate block; the translator is a stand-in, nothing leaves the process."""
+        import app.blocks.translate as translate
+
+        monkeypatch.setattr(translate, "_translate_sync", lambda text, source, target: (f"[{target}] {text}", "en"))
         response = client.post("/execute", json={
             "block": "translate",
             "input": "Hello",
-            "params": {"provider": "mock", "target": "es"}
+            "params": {"target": "es"}
         })
         
         assert response.status_code == 200
@@ -181,12 +184,15 @@ class TestExecuteEndpoint:
 class TestChainEndpoint:
     """Tests for chain endpoint."""
     
-    def test_chain_execution(self):
-        """Test chain execution."""
+    def test_chain_execution(self, monkeypatch):
+        """Test chain execution; the translator is a stand-in."""
+        import app.blocks.translate as translate
+
+        monkeypatch.setattr(translate, "_translate_sync", lambda text, source, target: (f"[{target}] {text}", "en"))
         response = client.post("/chain", json={
             "steps": [
                 {"block": "chat", "params": {"provider": "mock"}},
-                {"block": "translate", "params": {"provider": "mock", "target": "es"}}
+                {"block": "translate", "params": {"target": "es"}}
             ],
             "initial_input": "Hello World"
         })

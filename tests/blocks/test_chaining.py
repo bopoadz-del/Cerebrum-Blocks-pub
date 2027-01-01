@@ -77,8 +77,11 @@ async def test_pdf_to_ocr_to_chat_chain():
 
 
 @pytest.mark.asyncio
-async def test_standardized_response_format():
+async def test_standardized_response_format(monkeypatch):
     """Test that all blocks return identical standardized response format."""
+    import app.blocks.translate as translate
+
+    monkeypatch.setattr(translate, "_translate_sync", lambda text, source, target: (f"[{target}] {text}", "en"))
     from app.blocks import (
         PDFBlock, OCRBlock, ChatBlock, VoiceBlock, ImageBlock,
         VectorSearchBlock, SearchBlock, TranslateBlock, CodeBlock, WebBlock,
@@ -98,7 +101,7 @@ async def test_standardized_response_format():
         (ImageBlock(), "test", {"operation": "generate", "provider": "mock"}),
         (VectorSearchBlock(), "query", {"operation": "embed"}),
         (SearchBlock(), "test", {"provider": "mock"}),
-        (TranslateBlock(), "hello", {"target": "es", "provider": "mock"}),
+        (TranslateBlock(), "hello", {"target": "es"}),
         (CodeBlock(), "print(1)", {"operation": "analyze"}),
         (WebBlock(), "https://example.com", {"operation": "fetch"}),
         (GoogleDriveBlock(), None, {"operation": "list"}),

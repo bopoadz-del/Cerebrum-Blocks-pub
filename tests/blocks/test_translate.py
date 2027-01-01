@@ -1,7 +1,14 @@
-"""Tests for Translate Block."""
+"""Tests for Translate Block. The translator is a stand-in: nothing leaves the process."""
 
 import pytest
 from app.blocks import TranslateBlock
+
+
+@pytest.fixture(autouse=True)
+def _translator(monkeypatch):
+    import app.blocks.translate as translate
+
+    monkeypatch.setattr(translate, "_translate_sync", lambda text, source, target: (f"[{target}] {text}", "en"))
 
 
 @pytest.fixture
@@ -14,8 +21,9 @@ async def test_translate_block_execute_structure(translate_block):
     """Test that Translate block returns standardized JSON structure."""
     result = await translate_block.execute(
         "Hello world",
-        {"target": "es", "provider": "mock"}
+        {"target": "es"}
     )
+    assert result["result"]["translated"] == "[es] Hello world"
     
     # Assert standardized keys
     assert "block" in result
@@ -50,7 +58,7 @@ async def test_translate_block_chaining(translate_block):
     
     result = await translate_block.execute(
         previous_result,
-        {"target": "fr", "provider": "mock"}
+        {"target": "fr"}
     )
     
     assert result["block"] == "translate"
