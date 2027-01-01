@@ -1,8 +1,13 @@
-"""Agency Commission Engine - deterministic insurance commission math."""
+"""Agency Commission Engine - deterministic insurance commission math.
+
+The rates, the overrides, the chargeback rules and the effective dates are the
+product's own schedule, named in ``formula_path`` or the environment variable
+``AGENCY_COMMISSION_FORMULAS_PATH``. The block holds no schedule of its own:
+without the product's, no commission is computed.
+"""
 
 import json
 import os
-from copy import deepcopy
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
@@ -17,111 +22,6 @@ CENT = Decimal("0.01")
 RATE = Decimal("0.0001")
 
 
-EMBEDDED_FORMULAS: Dict[str, Any] = {
-    "version": 1,
-    "currency": "USD",
-    "schedules": {
-        "life_fyc": {
-            "description": "Life first-year commission on annualized premium.",
-            "line_of_business": "life",
-            "transaction_type": "new_business",
-            "basis": "annualized_premium",
-            "effective_periods": [
-                {
-                    "effective_from": "2025-01-01",
-                    "effective_to": None,
-                    "default_level": "standard",
-                    "min_rate": 0.50,
-                    "max_rate": 1.20,
-                    "rates": {
-                        "trainee": 0.50,
-                        "standard": 0.75,
-                        "senior": 0.90,
-                        "elite": 1.20,
-                    },
-                }
-            ],
-        },
-        "pc_new": {
-            "description": "Property and casualty new business commission on written premium.",
-            "line_of_business": "pc",
-            "transaction_type": "new_business",
-            "basis": "written_premium",
-            "effective_periods": [
-                {
-                    "effective_from": "2025-01-01",
-                    "effective_to": None,
-                    "default_level": "producer",
-                    "min_rate": 0.08,
-                    "max_rate": 0.20,
-                    "rates": {
-                        "csr": 0.08,
-                        "producer": 0.12,
-                        "senior_producer": 0.15,
-                        "partner": 0.20,
-                    },
-                }
-            ],
-        },
-        "renewals": {
-            "description": "Renewal commission schedules by line and policy year.",
-            "basis": "renewal_premium",
-            "effective_periods": [
-                {
-                    "effective_from": "2025-01-01",
-                    "effective_to": None,
-                    "life": {
-                        "default_rate": 0.05,
-                        "min_rate": 0.03,
-                        "max_rate": 0.10,
-                        "year_rates": {"2": 0.10, "3": 0.075, "4+": 0.05},
-                    },
-                    "pc": {
-                        "default_rate": 0.10,
-                        "min_rate": 0.08,
-                        "max_rate": 0.12,
-                        "year_rates": {"2+": 0.10},
-                    },
-                }
-            ],
-        },
-    },
-    "overrides": {
-        "description": "Upline override rates paid on the same premium basis as the sale.",
-        "basis": "premium",
-        "max_levels": 5,
-        "hierarchy_levels": {
-            "agency_manager": {"life_fyc": 0.05, "pc_new": 0.02, "renewals": 0.015},
-            "regional_director": {"life_fyc": 0.025, "pc_new": 0.01, "renewals": 0.005},
-            "broker_dealer": {"life_fyc": 0.01, "pc_new": 0.005, "renewals": 0.0025},
-        },
-    },
-    "chargebacks": {
-        "life_fyc": {
-            "method": "free_look_full_then_pro_rata",
-            "free_look_days": 30,
-            "window_days": 365,
-            "description": "Full chargeback in free-look period, then first-year pro rata.",
-        },
-        "pc_new": {
-            "method": "pro_rata_term",
-            "term_days": 365,
-            "description": "Pro rata chargeback over the policy term.",
-        },
-        "renewals": {
-            "method": "pro_rata_term",
-            "term_days": 365,
-            "description": "Pro rata chargeback over the renewal term.",
-        },
-    },
-    "effective_dating": {
-        "boundary": "inclusive",
-        "date_field_precedence": ["transaction_date", "issue_date", "effective_date"],
-        "default_date": "today",
-    },
-}
-
-
 class AgencyCommissionEngineBlock(UniversalBlock):
     """Insurance agency commission calculator with effective-dated schedules."""
 
@@ -133,7 +33,9 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         "beside the input is the product's and a request cannot change it. Without one "
         "the schedule's rate for the named agent level is used and the answer says where "
         "it comes from; an unknown level, an upline level without a rate, or a schedule "
-        "file that cannot be read is an error. The currency is the one given, or null."
+        "file that cannot be read is an error. The schedule is the product's own, named in "
+        "formula_path or AGENCY_COMMISSION_FORMULAS_PATH; without it nothing is computed. "
+        "The currency is the one given, or null."
     )
     layer = 3
     tags = ["domain", "insurance", "commission", "agency", "deterministic"]
@@ -209,43 +111,23 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         }
 
     def _load_formulas(self) -> Tuple[Dict[str, Any], str]:
-        """The product's schedule where it names one. One that cannot be read is an error, never replaced by the built-in one."""
-        for path, named in self._formula_path_candidates():
-            if named or path.exists():
-                try:
-                    return json.loads(path.read_text(encoding="utf-8")), "the product's schedule" if named else path.name
-                except (OSError, ValueError) as exc:
-                    self.formula_error = f"the commission schedule {path.name} cannot be read ({type(exc).__name__}); nothing is computed with other rates"
-                    return {}, "none"
-        return deepcopy(EMBEDDED_FORMULAS), "embedded"
-
-    def _formula_path_candidates(self) -> List[Tuple[Path, bool]]:
-        candidates: List[Tuple[Path, bool]] = []  # the path, and whether the product named it
-        configured = self.config.get("formula_path") or ""
-        if configured:
-            candidates.append((Path(configured), True))
-
+        """The product's own schedule. None named, or one that cannot be read, is an error: no other rates stand in."""
         env_key = self.config.get("formula_path_env", "AGENCY_COMMISSION_FORMULAS_PATH")
-        env_path = os.environ.get(env_key, "") if env_key else ""
-        if env_path:
-            candidates.append((Path(env_path), True))
-
-        here = Path(__file__).resolve()
-        # Installed kit layout: app/blocks/<block>.py with app/data next to app/blocks.
-        candidates.append((here.parents[1] / "data" / "commission_formulas.json", False))
-        # Repository development layout: root/block_store/kits/insurance/bundle/app/data.
-        if len(here.parents) > 2:
-            candidates.append((
-                here.parents[2]
-                / "block_store"
-                / "kits"
-                / "insurance"
-                / "bundle"
-                / "app"
-                / "data"
-                / "commission_formulas.json", False)
-            )
-        return candidates
+        named = self.config.get("formula_path") or (os.environ.get(env_key, "") if env_key else "")
+        if not named:
+            self.formula_error = (f"no commission schedule: the product gives its own in formula_path or {env_key or 'AGENCY_COMMISSION_FORMULAS_PATH'}. "
+                                  "This block holds none, and nothing is computed without it")
+            return {}, "none"
+        path = Path(named)
+        try:
+            formulas = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            self.formula_error = f"the commission schedule {path.name} cannot be read ({type(exc).__name__}); nothing is computed with other rates"
+            return {}, "none"
+        if not isinstance(formulas, dict) or not isinstance(formulas.get("schedules"), dict) or not formulas["schedules"]:
+            self.formula_error = f"the commission schedule {path.name} names no schedules; nothing is computed"
+            return {}, "none"
+        return formulas, "the product's schedule"
 
     def _calculate(self, data: Dict[str, Any]) -> Dict[str, Any]:
         schedule_key, line = self._normalize_product(data)
@@ -318,8 +200,6 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         """Where the rate comes from, in words a reader can check."""
         if source == "explicit":
             return "the product" if self._product_said(data, "commission_rate", "base_rate") else "the request"
-        if self.formula_source == "embedded":
-            return "the block's built-in schedule, not a contract: give commission_rate, or your own schedule in AGENCY_COMMISSION_FORMULAS_PATH"
         return self.formula_source
 
     @staticmethod
@@ -471,15 +351,13 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         period: Dict[str, Any],
     ) -> Tuple[Decimal, str]:
         explicit_rate = data.get("commission_rate", data.get("base_rate"))
-        # The range is the schedule's. The product's own rate is not refused for lying outside the built-in one.
-        free = self._product_said(data, "commission_rate", "base_rate") and self.formula_source == "embedded"
+        # The range is the product's schedule's, and a rate given with the call is held to it.
         if schedule_key in ("life_fyc", "pc_new"):
             min_rate = self._rate_decimal(period.get("min_rate"), "min_rate")
             max_rate = self._rate_decimal(period.get("max_rate"), "max_rate")
             if explicit_rate is not None:
                 rate = self._given_rate(explicit_rate, "commission_rate")
-                if not free:
-                    self._validate_rate(rate, min_rate, max_rate, schedule_key)
+                self._validate_rate(rate, min_rate, max_rate, schedule_key)
                 return rate, "explicit"
 
             rates = period.get("rates", {})
@@ -497,8 +375,7 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         max_rate = self._rate_decimal(renewal_rules.get("max_rate", 1), "max_rate")
         if explicit_rate is not None:
             rate = self._given_rate(explicit_rate, "commission_rate")
-            if not free:
-                self._validate_rate(rate, min_rate, max_rate, schedule_key)
+            self._validate_rate(rate, min_rate, max_rate, schedule_key)
             return rate, "explicit"
 
         if data.get("policy_year") is None:
@@ -717,8 +594,6 @@ class AgencyCommissionEngineBlock(UniversalBlock):
         value = self._first_said(data, "currency", "policy", inner={"policy": "currency"})[1]
         if value:
             return str(value).upper()
-        if self.formula_source == "embedded":
-            return None
         return str(self.formulas["currency"]).upper() if self.formulas.get("currency") else None
 
     def _rate(self, value: Decimal) -> float:

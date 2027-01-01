@@ -231,7 +231,7 @@ def test_known_incomplete_records_the_insurance_park():
     text = (REPO / "KNOWN_INCOMPLETE.md").read_text(encoding="utf-8")
     assert "block_store/kits/insurance/parked" in text
     assert "contributor_unverified" in text
-    assert "EMBEDDED_FORMULAS" in text
+    assert "EMBEDDED_FORMULAS" not in text, "the engine holds no rate table of its own any more"
     for name in PARKED_INSURANCE:
         assert name in text
 
@@ -244,7 +244,7 @@ def test_commission_engine_cannot_see_the_parked_rate_table():
         encoding="utf-8"
     )
     assert "kits/insurance/parked" not in src
-    assert "EMBEDDED_FORMULAS" in src
+    assert "EMBEDDED_FORMULAS" not in src and "commission_formulas.json" not in src
     assert not (REPO / "app" / "data" / "commission_formulas.json").exists()
     assert not (
         INSURANCE / "bundle" / "app" / "data" / "commission_formulas.json"
