@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Hospitality enterprise connectors ported from <private-repo> connectors/base.py + connectors/{opera,micros,maximo,grms,gaming_cms,loyalty_lms}.py + hotelops/event_bus.py (real): connect->fetch->normalise->emit with automatic fixture-vs-live switching, typed HotelEvent topics on a bus kept in a file under DATA_DIR, the maximo aconex/procore/bim out-of-scope refusal, and the donor's GRMS room-map evidence branch. Live mode is httpx and fails closed (refused) when an address or key is missing: the sample never stands in for it, and says that it is one. Fixture records vendored from the donor fixtures/.",
+  "description": "Hospitality enterprise connectors ported from <private-repo> connectors/base.py + connectors/{opera,micros,maximo,grms,gaming_cms,loyalty_lms}.py + hotelops/event_bus.py (real): connect->fetch->normalise->emit against the hotel's own systems, typed HotelEvent topics on a bus kept in a file under DATA_DIR, the maximo aconex/procore/bim out-of-scope refusal, and the donor's GRMS room-map evidence branch. A system is asked over httpx only when its address and key are set; otherwise it is refused. The block holds no sample records and never answers with made-up ones.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "b68f0d10a7fadfbc7260b090bf5330520f1c0c66d0e539d29b8fd1e8cda12ef8",
@@ -82,12 +82,6 @@
       "name": "raw",
       "required": false,
       "type": "json"
-    },
-    {
-      "description": "Beside the input: false asks the live system; true, the default, gives the built-in sample",
-      "name": "fixture_mode",
-      "required": false,
-      "type": "boolean"
     },
     {
       "description": "Beside the input: the live address",
