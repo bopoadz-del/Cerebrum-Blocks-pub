@@ -107,11 +107,16 @@ def test_require_operator_refuses_reviewer():
     assert r["error"] == "operator_role_required"
 
 
-def test_record_persist_failure_is_failed_envelope():
+def test_record_persist_failure_is_failed_envelope(monkeypatch):
     b = _block()
-    r = _run(b.execute({"action": "record", "actor": "operator", "role": "operator", "method": "POST", "path": "/x", "status_code": 200, "persist_error": True}))
+
+    def the_store_fails(**row):
+        raise RuntimeError("the ledger cannot be written")
+
+    monkeypatch.setattr(b, "_persist", the_store_fails)
+    r = _run(b.execute({"action": "record", "actor": "operator", "role": "operator", "method": "POST", "path": "/x", "status_code": 200}))
     assert r["status"] == "failed"
-    assert "injected persist failure" in r["error"]
+    assert "the ledger cannot be written" in r["error"]
     # nothing silently recorded
     assert _run(b.execute({"action": "ledger"}))["result"]["rows"] == []
 
@@ -160,7 +165,7 @@ def test_middleware_persist_failure_fails_closed_503():
 
 
 def test_middleware_public_path_bypasses_audit():
-    b = _block()
+    b = _block(public_paths=["/health"])
     middleware = b.make_middleware(_fake_app)
     scope = _scope("GET", "/health")
     sent = _run(_call(middleware, scope))
@@ -224,3 +229,56 @@ async def test_process_is_async_coroutine():
     r = await b.process({"action": "principal", "authorization": f"Bearer {OP_TOKEN}"})
     assert r["status"] == "ok"
     assert r["result"] == {"actor": "operator", "role": "operator"}
+
+
+
+# -- The public paths are the product's, exact, and a change is always recorded ----------
+
+# Two worlds: each product names its own public paths.
+WORLDS = [
+    (["/health", "/assets"], "/assets/7/delete", "/health-records/9"),
+    ("/status,/static/app.js", "/status/1/erase", "/static/app.js.bak"),
+]
+
+
+@pytest.mark.parametrize("public, under, beside", WORLDS)
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+def test_a_change_is_recorded_wherever_it_goes(public, under, beside, method):
+    b = _block(public_paths=public)
+    named = sorted(b._public_paths())
+    for path in (under, beside, *named):
+        _run(_call(b.make_middleware(_fake_app), _scope(method, path)))
+    assert [(r["method"], r["path"]) for r in b._ledger] == [(method, p) for p in (under, beside, *named)]
+
+
+@pytest.mark.parametrize("public, under, beside", WORLDS)
+def test_only_the_exact_path_the_product_names_is_public(public, under, beside):
+    b = _block(public_paths=public)
+    for path in (under, beside):
+        _run(_call(b.make_middleware(_fake_app), _scope("GET", path)))
+    for path in sorted(b._public_paths()):
+        _run(_call(b.make_middleware(_fake_app), _scope("GET", path)))
+    assert [r["path"] for r in b._ledger] == [under, beside]
+
+
+@pytest.mark.parametrize("path", ["/health", "/assets/logo.png", "/status"])
+def test_no_path_is_public_unless_the_product_names_it(monkeypatch, path):
+    monkeypatch.delenv("AUDIT_PUBLIC_PATHS", raising=False)
+    b = _block()
+    _run(_call(b.make_middleware(_fake_app), _scope("GET", path)))
+    assert [r["path"] for r in b._ledger] == [path]
+
+
+def test_the_public_paths_may_come_from_the_setting(monkeypatch):
+    monkeypatch.setenv("AUDIT_PUBLIC_PATHS", " /health , /ready ")
+    b = _block()
+    for path in ("/health", "/ready", "/readyz"):
+        _run(_call(b.make_middleware(_fake_app), _scope("GET", path)))
+    assert [r["path"] for r in b._ledger] == ["/readyz"]
+
+
+@pytest.mark.parametrize("asked", [{"persist_error": True}, {"persist_error": "yes"}])
+def test_no_request_can_say_the_record_failed(asked):
+    b = _block()
+    r = _run(b.execute({"action": "record", "actor": "operator", "role": "operator", "method": "POST", "path": "/x", "status_code": 200, **asked}))
+    assert r["status"] != "failed" and "injected" not in str(r), r

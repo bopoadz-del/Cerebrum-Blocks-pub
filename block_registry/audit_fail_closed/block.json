@@ -12,7 +12,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Fail-closed ASGI audit middleware + principal auth ported from <private-repo> api/audit_middleware.py + api/auth.py (real): actor attribution comes only from a verified bearer token (hmac.compare_digest), never from client x-actor/x-role headers; authenticated mutating responses are held until the audit row persists and a persist failure surfaces 503 instead of a silent 2xx. The ledger is kept under DATA_DIR. 'record' writes the actor it is given: the product says it beside the input. The two tokens are the product's (config, or AUDIT_OPERATOR_TOKEN and AUDIT_REVIEWER_TOKEN); without them authentication is refused.",
+  "description": "Fail-closed ASGI audit middleware + principal auth ported from <private-repo> api/audit_middleware.py + api/auth.py (real): actor attribution comes only from a verified bearer token (hmac.compare_digest), never from client x-actor/x-role headers; authenticated mutating responses are held until the audit row persists and a persist failure surfaces 503 instead of a silent 2xx. The ledger is kept under DATA_DIR. 'record' writes the actor it is given: the product says it beside the input. The two tokens are the product's (config, or AUDIT_OPERATOR_TOKEN and AUDIT_REVIEWER_TOKEN); without them authentication is refused. No path is public unless the product names it, exactly (public_paths, or AUDIT_PUBLIC_PATHS); only a read of one goes unrecorded, and a POST/PUT/PATCH/DELETE is recorded wherever it goes.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "1259ff1607552132e0e00e9533b5d80ad8951f8aba66e2d9c68d5f6b1f4bb1b6",

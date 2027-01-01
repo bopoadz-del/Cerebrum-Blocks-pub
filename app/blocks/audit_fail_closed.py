@@ -5,8 +5,11 @@ Ported exactly:
 - Principal resolution from a verified bearer token only
   (hmac.compare_digest against configured operator/reviewer tokens).
   Client-supplied x-actor / x-role headers are NEVER read.
-- The pure-ASGI AuditMiddleware: public paths (/health, /assets) bypass
-  audit; authenticated mutating responses are HELD until the audit row is
+- The pure-ASGI AuditMiddleware: the public paths are the product's, exact
+  (config ``public_paths`` or AUDIT_PUBLIC_PATHS, comma-separated), and none
+  is public unless the product names it; a read of one bypasses audit, and a
+  POST/PUT/PATCH/DELETE is recorded wherever it goes. Authenticated mutating
+  responses are HELD until the audit row is
   persisted; a persist failure on an otherwise-2xx mutating response is
   surfaced as 503 instead of a silent success (fail_closed).
 - persist_audit_event: the ledger is kept in a file under DATA_DIR
@@ -25,7 +28,7 @@ import json
 import os
 import time
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Optional
 
 from app.core.kept import kept
 from app.core.said import only_what_is_said
@@ -77,13 +80,20 @@ def principal_from_authorization(authorization: Optional[str], operator_token: s
     return principal_from_token(token.strip(), operator_token, reviewer_token) or ANONYMOUS
 
 
-PUBLIC_PREFIXES = ("/health", "/assets")
 MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 AUDIT_FAIL_DETAIL = "audit persistence failed"
 
 
-def is_public_audit_path(path: str) -> bool:
-    return any(path.startswith(prefix) for prefix in PUBLIC_PREFIXES)
+def public_paths(given: Any) -> FrozenSet[str]:
+    """The product's public paths, exact: a list, or one text of paths split by commas."""
+    if isinstance(given, str):
+        given = given.split(",")
+    return frozenset(str(path).strip() for path in (given or ()) if str(path).strip())
+
+
+def skips_audit(method: str, path: str, public: Iterable[str]) -> bool:
+    """Only a read of a path the product named public goes unrecorded; a change is recorded wherever it goes."""
+    return method.upper() not in MUTATING_METHODS and path in frozenset(public)
 
 
 def _header_map(scope: Dict[str, Any]) -> Dict[str, str]:
@@ -96,10 +106,11 @@ def _header_map(scope: Dict[str, Any]) -> Dict[str, str]:
 
 
 class AuditMiddleware:
-    def __init__(self, app, *, persist: Callable[..., None], resolve: Callable[[Optional[str]], Principal]):
+    def __init__(self, app, *, persist: Callable[..., None], resolve: Callable[[Optional[str]], Principal], public: Iterable[str] = ()):
         self.app = app
         self._persist = persist
         self._resolve = resolve
+        self._public = public_paths(list(public))
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -108,7 +119,7 @@ class AuditMiddleware:
 
         path = scope.get("path") or ""
         method = scope.get("method") or ""
-        if is_public_audit_path(path):
+        if skips_audit(method, path, self._public):
             await self.app(scope, receive, send)
             return
 
@@ -194,7 +205,10 @@ class AuditFailClosedBlock(UniversalBlock):
         "2xx. The ledger is kept under DATA_DIR. 'record' writes the actor it "
         "is given: the product says it beside the input. The two tokens are "
         "the product's (config, or AUDIT_OPERATOR_TOKEN and "
-        "AUDIT_REVIEWER_TOKEN); without them authentication is refused."
+        "AUDIT_REVIEWER_TOKEN); without them authentication is refused. No path "
+        "is public unless the product names it, exactly (public_paths, or "
+        "AUDIT_PUBLIC_PATHS); only a read of one goes unrecorded, and a "
+        "POST/PUT/PATCH/DELETE is recorded wherever it goes."
     )
     keeps = ("_ledger",)
     one_call = True
@@ -202,7 +216,7 @@ class AuditFailClosedBlock(UniversalBlock):
     tags = ["security", "audit", "asgi", "middleware", "fail-closed", "hotelops"]
     requires = []
 
-    default_config = {"operator_token": "", "reviewer_token": ""}
+    default_config = {"operator_token": "", "reviewer_token": "", "public_paths": []}
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "principal", "authorization": "Bearer op-token"}', "multiline": True},
@@ -218,6 +232,9 @@ class AuditFailClosedBlock(UniversalBlock):
 
     def _reviewer_token(self) -> str:
         return str(self.config.get("reviewer_token") or os.getenv("AUDIT_REVIEWER_TOKEN") or "")
+
+    def _public_paths(self) -> FrozenSet[str]:
+        return public_paths(self.config.get("public_paths") or os.getenv("AUDIT_PUBLIC_PATHS") or ())
 
     def tokens_configured(self) -> bool:
         return bool(self._operator_token().strip()) and bool(self._reviewer_token().strip())
@@ -247,6 +264,7 @@ class AuditFailClosedBlock(UniversalBlock):
             app,
             persist=persist or self._persist_kept,
             resolve=resolve or self._resolve,
+            public=self._public_paths(),
         )
 
     @only_what_is_said(beside=True)
@@ -273,8 +291,6 @@ class AuditFailClosedBlock(UniversalBlock):
                     return _envelope("refused", error="operator_role_required", detail={"message": "operator role required"})
                 return _envelope("ok", {"actor": principal.actor, "role": principal.role})
             if action == "record":
-                if payload.get("persist_error"):
-                    raise RuntimeError("injected persist failure")
                 missing = [name for name in ("path", "status_code") if payload.get(name) is None]
                 if missing:
                     return _envelope("refused", error=f"an audit row needs {', '.join(missing)}", detail={"action": action})
