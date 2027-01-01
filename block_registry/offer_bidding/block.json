@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic task-marketplace bidding: provider offers, customer accept/decline/counter, budget guards, and an auditable weighted ranking of open offers. Keeps the offers from call to call. An offer placed with its customer_id is decided by that customer alone.",
+  "description": "Deterministic task-marketplace bidding: provider offers, customer accept/decline/counter, budget guards, and an auditable weighted ranking of open offers. Keeps the offers from call to call. An offer placed with its customer_id is decided by that customer alone; a counter is decided by the offer's provider, never by the side that made it. Accepting one offer of a task declines its other open offers.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "2cd7d8bd319142cd4ca805b9a837d47de290353759e64fda6bf2565d19290b9e",
