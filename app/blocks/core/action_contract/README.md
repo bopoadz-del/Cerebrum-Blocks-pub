@@ -3,6 +3,11 @@
 Generic, domain-neutral runtime for registering, discovering, and executing
 *actions* (deliverable/analysis operations) exposed by domain kits.
 
+Status (checked on 1 January 2027): a library, not a block; it has no entry in
+`block_registry/`. `app/core/trust_scope.py` uses its list of reserved context
+keys, and `tests/test_action_contract.py` tests the rest. No kit in this
+repository exposes actions, so nothing here is discovered at run time.
+
 ## Modules
 
 - `models` — Pydantic v2 models for `ActionContext`, `ActionSpec`, `ActionOutcome`,
@@ -17,6 +22,10 @@ Generic, domain-neutral runtime for registering, discovering, and executing
 - `config` — env-driven, product-neutral kernel configuration.
 
 ## Usage
+
+The names in this example (`app.blocks.domains`, `analytics.summarize`) are
+illustrations. That package is not in this repository; with it missing,
+`discover()` registers nothing and `resolve()` finds no action.
 
 ```python
 from app.blocks.core.action_contract import ActionRegistry, execute_action, ActionContext

@@ -27,19 +27,25 @@ a workflow state.
 ## Run it
 
 ```
-cd neutral_platform
-pip install -r requirements.txt
+# from the repository root: the app imports app/reasoning_kernel and domain_packs/
+pip install -r neutral_platform/requirements.txt
 NEUTRAL_DB_URL=sqlite:///./neutral_platform.db NEUTRAL_AUTH_SECRET="$(openssl rand -hex 32)" \
-  uvicorn neutral_app.main:app --reload
+  uvicorn neutral_platform.neutral_app.main:app --reload
 ```
 
 `NEUTRAL_DB_URL` and `NEUTRAL_AUTH_SECRET` are required (no defaults). SQLite for the demo;
-PostgreSQL via `NEUTRAL_DB_URL` with the password in `PGPASSWORD` (compose: set
-`NEUTRAL_DB_PASSWORD` and `NEUTRAL_AUTH_SECRET` first):
+PostgreSQL via `NEUTRAL_DB_URL` with the password in `PGPASSWORD`.
+
+The image must be built from the repository root, as CI does it:
 
 ```
-docker compose up   # app + postgres:16
+docker build -f neutral_platform/Dockerfile -t neutral-platform .
+docker run -p 8000:8000 -e NEUTRAL_AUTH_SECRET="$(openssl rand -hex 32)" neutral-platform
 ```
+
+`docker compose up` with the `docker-compose.yml` in this folder does not work as
+it stands: it builds with this folder as the context, and the Dockerfile copies
+files from the repository root.
 
 ## Tests
 
@@ -49,9 +55,10 @@ NEUTRAL_DB_URL=postgresql+psycopg2://... \
   python -m pytest neutral_platform/tests/test_postgres.py   # PostgreSQL
 ```
 
-CI (`.github/workflows/neutral-platform.yml`) runs the kernel suite, the
+The workflow `.github/workflows/neutral-platform.yml` runs the kernel suite, the
 E2E suite on SQLite, the same E2E against a postgres:16 service, and a
-Docker build + live smoke.
+Docker build + live smoke. It is started by hand only. It last ran, and passed,
+on 9 November 2026 (checked on 1 January 2027).
 
 ## Honest limitations
 
