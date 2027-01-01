@@ -17,7 +17,7 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "One contract for eight retail systems (tills, warehouse, loyalty, supplier EDI, Entra ID, Power BI, SAP, store twin). With an address and a key in the settings, pos, inventory_wms and supplier_edi read from a generic REST service. Without them pull gives sample records marked fictional. SAP, Entra ID and the store twin are not built and refuse. A Power BI export writes the rows given and refuses without any: it never fills a file with made-up figures.",
+  "description": "One contract for four retail systems (tills, warehouse, supplier EDI, Power BI export). With an address and a key in the settings, pos, inventory_wms and supplier_edi read from a generic REST service; without them they are disabled, their test says so and pull refuses: no record is ever made up, and a page that names itself as the next one is refused. A Power BI export writes the rows given and refuses without any; it pulls and publishes nothing. The connectors that were never built are not offered.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
     "block.json": "f8333b46973227465d685838f05629fd28dd22789b0e8c9a71cdd6873e3aabe1",
@@ -109,9 +109,7 @@
     "integration",
     "pos",
     "wms",
-    "erp",
     "edi",
-    "honest-stub",
     "<client>"
   ],
   "trust_tier": "platform",

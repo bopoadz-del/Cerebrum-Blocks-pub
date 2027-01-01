@@ -1,14 +1,14 @@
 """Retail connectors â€” ported <private-product> connector contract.
 
-Asserts the honest-stub discipline: mock-functional connectors produce
-deterministic fictional data with no credentials; honest-stub connectors
-raise ConnectorError (surfaced as refused) rather than fabricate vendor
-data; read-only connectors refuse push.
+Asserts that no record is made up: a connector without its address and key
+refuses (surfaced as refused), a configured one reads the service, the
+connectors never built are not offered; read-only connectors refuse push.
 """
 from __future__ import annotations
 
 import asyncio
 
+import httpx
 import pytest
 
 from app.blocks.retail_connectors import (
@@ -27,47 +27,82 @@ def _p(b, payload):
     return _run(b.process(payload))
 
 
-def test_list_shows_all_eight_connectors_with_honest_statuses():
+FEEDS = [("pos", "POS", "transactions"), ("inventory_wms", "WMS", "inventory"), ("supplier_edi", "EDI", "orders")]
+
+
+@pytest.fixture(autouse=True)
+def _no_settings(monkeypatch):
+    for _, env, _ in FEEDS:
+        for name in ("BASE_URL", "API_KEY"):
+            monkeypatch.delenv(f"RETAILOPS_{env}_{name}", raising=False)
+
+
+def test_list_shows_the_built_connectors_with_honest_statuses():
     b = RetailConnectorsBlock()
     r = _p(b, {"action": "list"})
     assert r["status"] == "ok"
     cards = {c["connector_id"]: c for c in r["result"]["connectors"]}
-    assert set(cards) == {
-        "pos", "inventory_wms", "crm_loyalty", "supplier_edi",
-        "entra_id", "power_bi", "sap_erp", "store_digital_twin",
-    }
+    assert set(cards) == {"pos", "inventory_wms", "supplier_edi", "power_bi"}
     for c in cards.values():
-        assert c["status"] in ALL_STATUSES
-    # Unconfigured: mock-functional connectors report mock, stubs report disabled.
-    assert cards["pos"]["mock_functional"] is True
-    assert cards["sap_erp"]["mock_functional"] is False
-    assert cards["sap_erp"]["status"] == ConnectorStatus.DISABLED
-    assert cards["pos"]["status"] == ConnectorStatus.MOCK
+        assert c["status"] == ConnectorStatus.DISABLED and c["status"] in ALL_STATUSES
+        assert "mock_functional" not in c and "planned_capabilities" not in c
 
 
-def test_pos_pull_is_deterministic_mock_with_no_credentials():
-    b = RetailConnectorsBlock()
-    r1 = _p(b, {"action": "pull", "connector_id": "pos"})
-    r2 = _p(b, {"action": "pull", "connector_id": "pos"})
-    assert r1["status"] == "ok" and r2["status"] == "ok"
-    assert r1["result"]["pull"]["source"] == "mock"
-    assert r1["result"]["pull"] == r2["result"]["pull"]  # deterministic
-    assert len(r1["result"]["pull"]["records"]) == 12
+@pytest.mark.parametrize("connector, env, path", FEEDS)
+@pytest.mark.parametrize("action", ["pull", "test_connection"])
+def test_an_unconfigured_connector_refuses_and_makes_nothing_up(connector, env, path, action):
+    r = _p(RetailConnectorsBlock(), {"action": action, "connector_id": connector, "cursor": "c1"})
+    told = r["error"] if action == "pull" else r["result"]["connection"]["message"]
+    assert f"RETAILOPS_{env}_BASE_URL" in told and "no record is made up" in told, r
+    if action == "pull":
+        assert (r["status"], r["result"], r["detail"]["error_code"]) == ("refused", None, "not_configured")
+    else:
+        assert r["result"]["connection"]["ok"] is False and r["result"]["connection"]["status"] == ConnectorStatus.DISABLED
 
 
-def test_sap_erp_pull_refuses_without_fabricating():
-    b = RetailConnectorsBlock()
-    r = _p(b, {"action": "pull", "connector_id": "sap_erp"})
-    assert r["status"] == "refused"
-    assert "not implemented" in r["error"]
-    assert r["detail"]["error_code"] is not None
+def _service(monkeypatch, env, answer):
+    monkeypatch.setenv(f"RETAILOPS_{env}_BASE_URL", "https://feed.test")
+    monkeypatch.setenv(f"RETAILOPS_{env}_API_KEY", "k")
+    asked = []
+
+    def handle(request):
+        asked.append((request.url.path, dict(request.url.params)))
+        return httpx.Response(200, json=answer(request))
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handle), **kw))
+    return asked
 
 
-def test_store_digital_twin_pull_never_fabricates_planograms():
-    b = RetailConnectorsBlock()
-    r = _p(b, {"action": "pull", "connector_id": "store_digital_twin"})
-    assert r["status"] == "refused"
-    assert "not implemented" in r["error"]
+@pytest.mark.parametrize("connector, env, path", FEEDS)
+def test_a_configured_connector_reads_the_service_and_its_next_page(monkeypatch, connector, env, path):
+    asked = _service(monkeypatch, env, lambda request: {"records": [{"sku": "A"}], "next_cursor": "c2"})
+    r = _p(RetailConnectorsBlock(), {"action": "pull", "connector_id": connector, "cursor": "c1"})
+    assert r["result"]["pull"] == {"records": [{"sku": "A"}], "next_cursor": "c2", "source": "rest"}
+    assert asked == [(f"/{path}", {"cursor": "c1"})]
+
+
+@pytest.mark.parametrize("connector, env, path", FEEDS)
+@pytest.mark.parametrize("cursor", ["c1", "page-9"])
+def test_no_page_names_itself_as_the_next_one(monkeypatch, connector, env, path, cursor):
+    _service(monkeypatch, env, lambda request: {"records": [], "next_cursor": request.url.params["cursor"]})
+    r = _p(RetailConnectorsBlock(), {"action": "pull", "connector_id": connector, "cursor": cursor})
+    assert r["status"] == "refused" and "for ever" in r["error"], r
+
+
+@pytest.mark.parametrize("gone", ["sap_erp", "store_digital_twin", "crm_loyalty", "entra_id"])
+def test_a_connector_never_built_is_not_offered(gone):
+    r = _p(RetailConnectorsBlock(), {"action": "pull", "connector_id": gone})
+    assert r["status"] == "error" and "unknown connector_id" in r["error"]
+    assert gone not in r["detail"]["known"]
+
+
+@pytest.mark.parametrize("operation", ["publish_dataset", "refresh_semantic_model", "get_embed_url"])
+def test_power_bi_answers_no_action_it_does_not_do(operation):
+    r = _p(RetailConnectorsBlock(), {"action": "push", "connector_id": "power_bi", "operation": operation, "payload": {}})
+    assert r["status"] == "refused" and r["detail"]["error_code"] == "unsupported_operation", r
+    pulled = _p(RetailConnectorsBlock(), {"action": "pull", "connector_id": "power_bi"})
+    assert pulled["status"] == "refused" and "no rows are made up" in pulled["error"]
 
 
 def test_push_on_read_only_connector_refuses():
