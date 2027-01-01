@@ -266,7 +266,7 @@ class NotificationBlock(TypedBlock):
     default_config = {
         "sendgrid_api_key": os.getenv("SENDGRID_API_KEY", ""),
         "smtp_host": os.getenv("SMTP_HOST", ""),
-        "smtp_port": int(os.getenv("SMTP_PORT", "587")),
+        "smtp_port": None,  # read at use: an empty SMTP_PORT never breaks the import
         "smtp_user": os.getenv("SMTP_USER", ""),
         "smtp_pass": os.getenv("SMTP_PASS", ""),
         "slack_webhook_url": os.getenv("SLACK_WEBHOOK_URL", ""),
@@ -539,7 +539,12 @@ class NotificationBlock(TypedBlock):
             return {"status": "error", "channel": "email", "sent": False,
                     "error": "email not configured (set SENDGRID_API_KEY or SMTP_HOST)",
                     "error_kind": UNAVAILABLE}
-        port = int(self.config.get("smtp_port") or 587)
+        given = self.config.get("smtp_port") or os.getenv("SMTP_PORT") or 587
+        try:
+            port = int(given)
+        except (TypeError, ValueError):
+            return {"status": "error", "channel": "email", "sent": False,
+                    "error": f"the SMTP port is no number: {given!r} (smtp_port, or SMTP_PORT)"}
         return await self._smtp_send(
             "email", data,
             scheme="smtps" if port == 465 else "smtp",

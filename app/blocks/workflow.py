@@ -78,10 +78,11 @@ class WorkflowBlock(TypedBlock):
     produced_output_types = ["JSON", "PipelineResult"]
 
 
+    # The two numbers are read at use (see _whole): a setting left empty, or not a number, never breaks the import.
     default_config = {
-        "max_pipeline_steps": int(os.getenv("MAX_PIPELINE_STEPS", "20")),
+        "max_pipeline_steps": None,
         "enable_scheduler": os.getenv("ENABLE_WORKFLOW_SCHEDULER", "true").lower() == "true",
-        "default_timeout": int(os.getenv("WORKFLOW_STEP_TIMEOUT", "60")),
+        "default_timeout": None,
     }
 
     # Only the per-step timeout is the caller's to choose; the step cap and
@@ -237,7 +238,7 @@ class WorkflowBlock(TypedBlock):
         if not steps:
             errors.append("No steps defined")
             return errors
-        cap = self.config.get("max_pipeline_steps", 20)
+        cap = self._whole("max_pipeline_steps", "MAX_PIPELINE_STEPS", 20)
         if len(steps) > cap:
             errors.append(f"Max {cap} steps allowed, got {len(steps)}")
         seen = set()
@@ -262,12 +263,22 @@ class WorkflowBlock(TypedBlock):
                     errors.append(f"step {idx}: {flag} must be true or false")
         return errors
 
+    def _whole(self, key: str, setting: str, fallback: int) -> int:
+        """The config's number, else the setting's read now, else the fallback. One that is no whole number is refused."""
+        given = self.config.get(key)
+        if given is None or given == "":
+            given = os.getenv(setting) or fallback
+        try:
+            return int(given)
+        except (TypeError, ValueError):
+            raise ValueError(f"{key} (or the setting {setting}) is no whole number: {given!r}") from None
+
     # ── Core Execution ─────────────────────────────────────────────────────────
 
     async def _run_pipeline(self, definition: Dict, params: Dict) -> Dict:
         timeout = definition.get("timeout")
         if timeout is None:
-            timeout = self.config.get("default_timeout", 60)
+            timeout = self._whole("default_timeout", "WORKFLOW_STEP_TIMEOUT", 60)
         errors = self._check_definition(definition, timeout)
         if errors:
             return {
@@ -435,7 +446,9 @@ class WorkflowBlock(TypedBlock):
                     "status": "error",
                     "error": "Unsupported cron expression; supported form is '*/N * * * *' (every N minutes)",
                 }
-        timeout = definition.get("timeout", self.config.get("default_timeout", 60))
+        timeout = definition.get("timeout")
+        if timeout is None:
+            timeout = self._whole("default_timeout", "WORKFLOW_STEP_TIMEOUT", 60)
         errors = self._check_definition(definition, timeout)
         if errors:
             return {"status": "error", "error": "Invalid pipeline definition", "validation_errors": errors}
