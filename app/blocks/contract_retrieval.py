@@ -48,12 +48,10 @@ _ACA_MONEY_RE = re.compile(
     r"(?i)\b(SAR|AED|USD|EUR|GBP|QAR|BHD|KWD|OMR)\s*"
     r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d{2})",
 )
-_ACA_TOY_AMOUNT = 10_000_000.0
-_ACA_TOY_DAILY_AMOUNT = 10_000.0
-_ACA_CLAUSE_111_RE = re.compile(r"(?i)\b1\.1\.1\b")
+# An example is known by its wording alone: no figure, however round, makes one.
 _ACA_TOY_CUE_RE = re.compile(
-    r"(?i)\b(?:for\s+example|worked\s+example|daily\s+amount|"
-    r"if\s+the\s+accepted\s+contract\s+amount)\b",
+    r"(?i)\b(?:for\s+example|worked\s+example|e\.g\.|"
+    r"if\s+the\s+accepted\s+contract\s+amount)",
 )
 
 
@@ -64,28 +62,16 @@ def _aca_toy_rejection_enabled() -> bool:
 
 
 def _aca_amount_is_toy(amount: float, ctx: str = "") -> bool:
-    """True for a FIDIC worked-example / placeholder ACA, not a filled row.
+    """True for a worked example of the Accepted Contract Amount, not a filled row.
 
-    Live E1: unlabeled ``SAR 10,000,000`` in an 8.8 window and its
-    0.1% daily product ``SAR 10,000``. A filled 1.1.1 excluding-VAT
-    particular of exactly 10M is not a toy. Non-10M/10k figures are
-    never the worked example.
+    Known by the words around the figure only ("for example", "worked
+    example", "e.g.", "if the Accepted Contract Amount ..."). The figure
+    itself decides nothing: a filled row of any amount, a round one too,
+    is a real amount.
     """
     if not _aca_toy_rejection_enabled():
         return False
-    amt = float(amount)
-    is_10m = abs(amt - _ACA_TOY_AMOUNT) <= 0.005
-    is_10k = abs(amt - _ACA_TOY_DAILY_AMOUNT) <= 0.005
-    if not (is_10m or is_10k):
-        return False
-    ctx = ctx or ""
-    if is_10m and _ACA_CLAUSE_111_RE.search(ctx) and _ACA_EXCL_VAT_RE.search(ctx):
-        # A neighboring filled 1.1.1 row must not un-toy the 8.8
-        # worked example when excerpts are concatenated.
-        if _ACA_TOY_CUE_RE.search(ctx):
-            return True
-        return False
-    return True
+    return bool(_ACA_TOY_CUE_RE.search(ctx or ""))
 
 
 def _collapse_aca_ws(text: str) -> str:

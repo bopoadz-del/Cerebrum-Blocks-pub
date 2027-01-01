@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 import os
 
+import pytest
+
 os.environ.setdefault("ENV", "test")
 
 from app.blocks import contract_retrieval as m
@@ -301,3 +303,35 @@ def test_unknown_action_is_error():
     r = _run(b.process({"action": "nonsense"}))
     assert r["status"] == "error"
     assert r["block_id"] == "contract_retrieval"
+
+
+# --- an example is known by its words, never by its figure ------------------
+
+# Two worlds: each its own contracts, currency and words for the same figures.
+ROUND_WORLDS = [
+    ("KR-2024-031", "MX-2021-007", "SAR", "The Accepted Contract Amount is {cur} {amount} including all taxes."),
+    ("TQ-2025-004", "LB-2020-310", "AED", "Accepted Contract Amount: {cur} {amount}, as stated in the Letter of Acceptance."),
+]
+ROUND_FIGURES = ["10,000,000.00", "10,000.00", "25,000,000.00"]
+POINTER = "Sub-Clause 8.8 Delay damages shall be paid for every day of delay, at the rate stated in the Contract Data."
+
+
+@pytest.mark.parametrize("real, other, cur, words", ROUND_WORLDS)
+@pytest.mark.parametrize("amount", ROUND_FIGURES)
+def test_a_contract_of_a_round_amount_is_elected(real, other, cur, words, amount):
+    row = words.format(cur=cur, amount=amount)
+    assert m.chunk_has_real_accepted_contract_amount(row) is True
+    assert m.chunk_accepted_contract_amount_is_only_toy(row) is False
+    ranked = iter([(f"{other} Conditions.pdf", POINTER), (f"{real} Letter of Acceptance.pdf", row)])
+    assert m.elect_answer_bearing_contract(f"Calculate the delay damages per day in {cur}.", ranked) == real.lower()
+
+
+@pytest.mark.parametrize("real, other, cur, words", ROUND_WORLDS)
+@pytest.mark.parametrize("cue", ["for example", "worked example:", "e.g."])
+@pytest.mark.parametrize("amount", ["10,000,000.00", "3,750,000.00"])
+def test_a_worked_example_is_known_by_its_words_at_any_figure(real, other, cur, words, cue, amount):
+    example = f"Accepted Contract Amount, {cue} {cur} {amount}, gives the daily amount in the worked sum."
+    assert m.chunk_accepted_contract_amount_is_only_toy(example) is True
+    assert m.chunk_has_real_accepted_contract_amount(example) is False
+    ranked = iter([(f"{other} Conditions.pdf", example)])
+    assert m.elect_answer_bearing_contract(f"Calculate the delay damages per day in {cur}.", ranked) is None
