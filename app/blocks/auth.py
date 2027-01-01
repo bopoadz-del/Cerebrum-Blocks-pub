@@ -4,7 +4,6 @@ from typing import Dict, Any, Optional, List
 import hashlib
 import time
 import secrets
-import os
 from enum import Enum
 
 class Role(Enum):
@@ -186,14 +185,8 @@ class AuthBlock(UniversalBlock):
         """Validate API key format and existence"""
         if not api_key:
             return {"valid": False, "reason": "no_key_provided"}
-        
-        # Dev key fallback — only in development environments
-        if api_key == "cb_dev_key":
-            env = os.getenv("ENV", os.getenv("ENVIRONMENT", "production")).strip().lower()
-            if env in {"dev", "development", "local", "test", "testing"}:
-                return {"valid": True, "role": "admin", "owner": "dev", "name": "dev_key"}
-            return {"valid": False, "reason": "dev_key_disabled_in_production"}
-        
+
+        # A key is one the store holds, in every ENV: no name opens this block by itself.
         # Check if revoked/blocked
         if self.memory_block:
             revoked = await self.memory_block.process({
@@ -489,5 +482,5 @@ class AuthBlock(UniversalBlock):
         h["auth_method"] = "api_key_bearer"
         h["rate_limiting"] = True
         h["rbac_roles"] = len(Role)
-        h["master_key_preview"] = (self.master_key or "none")[:8] + "..."
+        h["master_key_set"] = bool(self.master_key)  # that there is one; never any of its text
         return h

@@ -35,14 +35,14 @@ async def test_auth_block():
     master_key = auth.master_key
     print(f"\n1. Master Key: {master_key[:30]}...")
 
-    # Test 1: Validate master key (dev fallback since memory has no keys yet)
-    print("\n2. Validating master key...")
+    # Test 1: a key the store does not hold opens nothing, whatever its name and the ENV
+    print("\n2. Validating a key nobody issued...")
     result = await auth.process(
         {"action": "validate", "api_key": "cb_dev_key"},
         {"action": "validate"}
     )
-    print(f"   Valid: {result['valid']}, Role: {result['role']}")
-    assert result["valid"] and result["role"] == "admin"
+    print(f"   Valid: {result['valid']}, Reason: {result.get('reason')}")
+    assert not result["valid"] and "role" not in result
 
     # Test 2: Create API key
     print("\n3. Creating new API key...")

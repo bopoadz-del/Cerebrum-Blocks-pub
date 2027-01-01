@@ -1,6 +1,7 @@
 """auth: refusals are error envelopes; a minted key is persisted and usable."""
 
 import asyncio
+import json
 import sys
 
 import pytest
@@ -83,3 +84,23 @@ def test_master_key_is_not_caller_settable(standalone):
     _exec(block, {"api_key": "x"}, action="validate", master_key="attacker")
     assert block.config.get("master_key") != "attacker"
     assert block.master_key == before
+
+
+@pytest.mark.parametrize("env", ["dev", "development", "local", "test", "testing", "production", ""])
+@pytest.mark.parametrize("key", ["cb_dev_key", "cb_any_other_name"])
+def test_a_key_the_store_does_not_hold_is_refused_in_every_env(standalone, monkeypatch, env, key):
+    monkeypatch.setenv("ENV", env)
+    monkeypatch.setenv("ENVIRONMENT", env)
+    block = AuthBlock()
+    told = _exec(block, {"api_key": key}, action="validate")["result"]
+    assert told.get("valid") is False and "role" not in told, told
+    allowed = _exec(block, {"api_key": key, "block": "chat"}, action="check_permission")
+    assert allowed["status"] == "error" or allowed["result"].get("allowed") is False, allowed
+
+
+@pytest.mark.parametrize("master", ["cb_master_one_secret_text", "zz-second-world-master"])
+def test_health_shows_no_key_text(standalone, monkeypatch, master):
+    block = AuthBlock()
+    block.master_key = master
+    shown = json.dumps(block.health())
+    assert master[:4] not in shown and "preview" not in shown, shown
