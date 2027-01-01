@@ -13,11 +13,17 @@ Which projects are read is the product's to say. Where it says any of
 ``project_id``, ``gk_projects`` and ``master_corpus_id`` beside the input, the
 input may add none of them: a request does not widen its own scope. Where they
 all came in the input, the answer says so.
+
+The form of a contract id is the product's too: ``contract_id_pattern`` (a
+regular expression) beside the input, in the block's config, or in
+RAG_CONTRACT_ID_PATTERN. Without one, scope_contract refuses: this block knows
+no contract's form of its own.
 """
 from __future__ import annotations
 
+import os
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Pattern
 
 from app.core.own_answer import own_answer
 from app.core.said import only_what_is_said
@@ -28,20 +34,22 @@ def _envelope(status, result=None, error=None, detail=None):
     return {"block_id": "rag_tenant_isolation", "status": status, "result": result, "error": error, "detail": detail}
 
 
-_CONTRACT_DOC_ID = re.compile(r"\b(DD|CC|SC)-\d{4}-\d+\b", re.I)
-
-
 #: What says which projects are read.
 _SCOPE = ("project_id", "gk_projects", "master_corpus_id")
 
 
-def extract_contract_doc_ids(query: str) -> List[str]:
-    return sorted(set(m.group(0).upper() for m in _CONTRACT_DOC_ID.finditer(query or "")))
+def contract_id_form(pattern: str) -> Pattern[str]:
+    """The product's form of a contract id, matched as a whole token: never inside a longer id."""
+    return re.compile(rf"(?<![A-Za-z0-9])(?:{pattern})(?![A-Za-z0-9])", re.I)
+
+
+def extract_contract_doc_ids(query: str, form: Pattern[str]) -> List[str]:
+    return sorted(set(m.group(0).upper() for m in form.finditer(query or "")))
 
 
 def _is_of(doc_id: Any, contract: str) -> bool:
-    """The document's id names this contract itself, not one whose number begins with it."""
-    return re.search(rf"(?<![A-Z0-9]){re.escape(contract)}(?!\d)", str(doc_id).upper()) is not None
+    """The document's id names this contract itself, not one whose id begins with it."""
+    return re.search(rf"(?<![A-Z0-9]){re.escape(contract)}(?![A-Z0-9])", str(doc_id).upper()) is not None
 
 
 class RagTenantIsolationBlock(UniversalBlock):
@@ -56,7 +64,9 @@ class RagTenantIsolationBlock(UniversalBlock):
         "empty/thin); the general-knowledge merge never contains the master corpus; "
         "a named-contract query keeps only that contract's documents, failing closed "
         "to empty rather than filling with another year's contract. Which projects are "
-        "read is said beside the input: the input then adds none."
+        "read is said beside the input: the input then adds none. The form of a contract "
+        "id is the product's (contract_id_pattern, beside the input, in the config or "
+        "RAG_CONTRACT_ID_PATTERN); without it scope_contract refuses."
     )
     layer = 3
     tags = ["rag", "tenant-isolation", "retrieval"]
@@ -88,8 +98,17 @@ class RagTenantIsolationBlock(UniversalBlock):
                     plan["result"]["scope_said"] = "beside the input" if said_beside else "in the input: this block cannot tell whether the product or a request chose it"
                 return plan
             if action == "scope_contract":
+                pattern = beside.get("contract_id_pattern") or self.config.get("contract_id_pattern") or os.getenv("RAG_CONTRACT_ID_PATTERN")
+                if not pattern and inside.get("contract_id_pattern"):
+                    return _envelope("refused", error="contract_id_pattern is the product's: it is said beside the input, in the config or in RAG_CONTRACT_ID_PATTERN, not in the request")
+                if not pattern or not isinstance(pattern, str):
+                    return _envelope("refused", error="no contract id form: the product gives contract_id_pattern (a regular expression); this block knows none of its own")
+                try:
+                    form = contract_id_form(pattern)
+                except re.error as exc:
+                    return _envelope("refused", error=f"contract_id_pattern is no regular expression: {exc}")
                 query = str(payload.get("query", ""))
-                named = extract_contract_doc_ids(query)
+                named = extract_contract_doc_ids(query, form)
                 if not named:
                     return _envelope("ok", {"scoped": False, "contract_ids": []})
                 docs = payload.get("docs") or []

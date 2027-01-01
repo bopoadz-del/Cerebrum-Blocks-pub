@@ -114,7 +114,8 @@ def test_retrieval_without_a_project_and_a_contract_not_found():
     for nothing in (None, "  "):
         assert "project_id" in refused("rag_tenant_isolation", {"action": "plan", "project_id": nothing})
     assert "gk_projects" in refused("rag_tenant_isolation", {"action": "plan"}, project_id="p", gk_projects="training")
-    found = run("rag_tenant_isolation", {"action": "scope_contract", "query": "DD-2024-118 and CC-2024-9", "docs": [{"doc_id": "DD-2024-118"}]})
+    found = run("rag_tenant_isolation", {"action": "scope_contract", "query": "DD-2024-118 and CC-2024-9", "docs": [{"doc_id": "DD-2024-118"}]},
+                contract_id_pattern=r"[A-Z]{2}-\d{4}-\d+")
     assert found["not_found"] == ["CC-2024-9"]
 
 
