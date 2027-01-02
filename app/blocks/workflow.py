@@ -263,15 +263,20 @@ class WorkflowBlock(TypedBlock):
                     errors.append(f"step {idx}: {flag} must be true or false")
         return errors
 
-    def _whole(self, key: str, setting: str, fallback: int) -> int:
-        """The config's number, else the setting's read now, else the fallback. One that is no whole number is refused."""
+    def _whole(self, key: str, setting: str, fallback: int) -> Any:
+        """The config's value as given (checked where it is used), else the
+        setting read now as a whole number, else the fallback. An empty setting
+        is the fallback; one that is no whole number is refused, by its name."""
         given = self.config.get(key)
-        if given is None or given == "":
-            given = os.getenv(setting) or fallback
+        if given is not None and given != "":
+            return given
+        raw = os.getenv(setting)
+        if not raw:
+            return fallback
         try:
-            return int(given)
-        except (TypeError, ValueError):
-            raise ValueError(f"{key} (or the setting {setting}) is no whole number: {given!r}") from None
+            return int(raw)
+        except ValueError:
+            raise ValueError(f"the setting {setting} is no whole number: {raw!r}") from None
 
     # ── Core Execution ─────────────────────────────────────────────────────────
 

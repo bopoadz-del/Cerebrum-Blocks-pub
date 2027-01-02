@@ -63,3 +63,15 @@ def test_a_wrong_smtp_port_is_told_when_mail_is_sent(monkeypatch, port):
     block = NotificationBlock(config={"smtp_host": "mail.invalid", "sendgrid_api_key": ""})
     told = asyncio.run(block._send_email({"to": "a@b.test", "message": "hi"}))
     assert told["sent"] is False and "SMTP port is no number" in told["error"], told
+
+
+@pytest.mark.parametrize("given, refused", [(0.5, False), (2.5, False), (True, True), ("30", True)])
+def test_a_callers_timeout_is_checked_as_given(monkeypatch, given, refused):
+    from app.blocks.workflow import WorkflowBlock
+
+    monkeypatch.delenv("WORKFLOW_STEP_TIMEOUT", raising=False)
+    block = WorkflowBlock(config={"default_timeout": given})
+    timeout = block._whole("default_timeout", "WORKFLOW_STEP_TIMEOUT", 60)
+    assert timeout is given
+    said = block._check_definition({"steps": [{"block": "memory"}]}, timeout)
+    assert ("timeout must be a positive number of seconds" in said) is refused
