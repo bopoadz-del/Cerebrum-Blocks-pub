@@ -236,11 +236,19 @@ class OfferBiddingBlock(UniversalBlock):
         return public
 
     def _accepted(self, task_id: Any) -> Optional[str]:
-        """The offer of the task that was accepted, or None."""
-        return next((one for one in self.task_offers.get(task_id, []) if self.offers[one]["state"] == "accepted"), None)
+        """The offer of the task that was accepted, or None. A task is the same task whether its id is sent as a text or as a number."""
+        return next((one for one, record in self.offers.items() if str(record["task_id"]) == str(task_id) and record["state"] == "accepted"), None)
 
     def _decide(self, data: Dict[str, Any], target: str) -> Dict[str, Any]:
-        record = self.offers.get(data.get("offer_id")) if isinstance(data.get("offer_id"), str) else None
+        try:
+            record = self.offers.get(data.get("offer_id"))
+        except TypeError:  # an id that cannot be a key names no offer
+            record = None
+        if record is not None and record["state"] in TERMINAL_OFFER_STATES:
+            return {
+                "status": "error",
+                "error": f"invalid_transition: offer already {record['state']}",
+            }
         # The side that did not make the last move decides: the provider a counter, else the customer.
         side = "provider_id" if record is not None and record["state"] == "countered" else "customer_id"
         missing = self._require(data, ["offer_id", side])
@@ -248,11 +256,6 @@ class OfferBiddingBlock(UniversalBlock):
             return {"status": "error", "error": f"missing_required_input: {missing}"}
         if record is None:
             return {"status": "error", "error": "offer_not_found", "offer_id": data["offer_id"]}
-        if record["state"] in TERMINAL_OFFER_STATES:
-            return {
-                "status": "error",
-                "error": f"invalid_transition: offer already {record['state']}",
-            }
         if side == "provider_id" and record["provider_id"] != data["provider_id"]:
             return {"status": "error", "error": "not_your_move: the customer countered this offer; its provider accepts or declines it",
                     "offer_id": data["offer_id"]}
@@ -260,8 +263,8 @@ class OfferBiddingBlock(UniversalBlock):
             return {"status": "error", "error": "not_the_customer_of_this_offer", "offer_id": data["offer_id"]}
         declined: List[str] = []
         if target == "accepted":
-            declined = [one for one in self.task_offers.get(record["task_id"], [])
-                        if one != data["offer_id"] and self.offers[one]["state"] in ("open", "countered")]
+            declined = [one for one, other in self.offers.items() if str(other["task_id"]) == str(record["task_id"])
+                        and one != data["offer_id"] and other["state"] in ("open", "countered")]
             for one in declined:
                 self.offers[one]["state"] = "declined"
                 self.offers[one]["history"].append({"event": "declined", "because": f"offer {data['offer_id']} was accepted"})
