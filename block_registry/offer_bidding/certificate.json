@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "c19a32f0680b194d0db8e124a4f9df77bbfd742f12c6eee5652fbdb192c1d438",
+  "content_hash": "1e8be0af194a0d952925b8fb862b402f8cc47e4dcdd1a64398c25c0f203e5bf5",
   "files": [
     "app/blocks/offer_bidding.py",
     "app/core/http_errors.py",
@@ -11,8 +11,8 @@
     "app/core/universal_base.py",
     "block_registry/offer_bidding/block.py"
   ],
-  "graded_at": "2026-12-24T09:06:55Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T04:19:05Z",
+  "graded_by": "orchestrator's blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -24,19 +24,34 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
+    "The product does the sign-in: customer_id and provider_id are taken as the call gives them, and 1, 1.0 and true count as one id.",
+    "An offer placed with no customer_id can be accepted or declined by whoever names any customer, its own provider too: the product must say whose task it is when the offer is placed.",
+    "A task id sent as text is compared letter for letter: '77.0', '077', ' 77' and '+77' are other tasks than 77, and the text '77.0' is another task than the number 77.0. The product must write a task's id one way.",
+    "rank lists a task's offers only under the writing they were placed with (77 and 77.0 together, the text '77' apart), though one accept declines them all. The product must place and rank under one writing.",
+    "Records kept by the version before this one are not put right: where a task already holds an accepted offer and offers left open from then, such an open offer can still be accepted.",
+    "The budget is what each call says; the block keeps no budget of a task. A counter is held to max_offer_amount only, not to the budget.",
+    "An offer id is one id across all tasks, and the default id is task:provider as written: an id that another task's offer holds is answered with that offer, and task 'a:b' with provider 'c' falls together with task 'a' and provider 'b:c'.",
+    "The figures of an offer are not checked when it is placed: a distance_km or response_hours that is a text breaks the ranking of the whole task until that offer is decided, and one below zero lifts the offer's score above 1.",
+    "Some fields of the wrong kind are refused in Python's words, not the block's (a task or budget that is no object, a budget max or weights that are no numbers, an id that is a list, an amount of 10^400), and some are taken as they come (a currency that is a number, weights below zero).",
+    "What the product says beside the input is not looked at for blanks or NaN: a customer_id of spaces said there is kept as a name and nobody can then decide that offer, and a task_id NaN said there is the task 'nan'.",
+    "Where the product names an operation as action and the request names another as operation, the request's is done.",
     "The default ranking weights are the block's own; the answer says so.",
-    "An offer placed with no customer_id can be accepted by any customer: the product must say whose task it is.",
-    "A customer_id of spaces said by the product itself is kept as a name; no other customer can then accept that offer."
+    "With no DATA_DIR or store_path nothing is kept between calls of the adapter; the answer says so.",
+    "Outside the Store the product brings its own block registry (app.blocks.get_block); the Store's own is no part of the block."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "orchestrator's blind certifier (AI)",
   "testing": {
-    "not_covered": [],
-    "passed": 34,
-    "ran": 34
+    "not_covered": [
+      "More than 12 processes at once, and a records file on anything but a local Linux disk.",
+      "More than 3,000 kept offers: every call reads and writes all of them, and one call took about 0.1 s there.",
+      "The block's Dockerfile and the image its card names: no image was built or run."
+    ],
+    "passed": 411,
+    "ran": 411
   },
   "verdict": "pass_with_limits"
 }

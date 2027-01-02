@@ -9,7 +9,9 @@ moves; scoring is deterministic and reports its own inputs. Offers are kept
 from call to call. An offer keeps its currency, and offers in two currencies
 are not ranked against each other.
 
-Offer lifecycle: open -> countered -> open | accepted | declined | expired.
+Offer lifecycle: open -> countered -> accepted | declined. Only the side that did not make
+the last move decides: the customer an offer the provider placed, the provider a counter of the
+customer's. Accepting one offer of a task declines its other open offers in the same call.
 """
 
 from __future__ import annotations
@@ -22,8 +24,8 @@ from app.core.said import only_what_is_said
 from app.core.universal_base import UniversalBlock, _together
 from app.core.http_errors import error_kind
 
-OFFER_STATES = ("open", "countered", "accepted", "declined", "expired")
-TERMINAL_OFFER_STATES = ("accepted", "declined", "expired")
+OFFER_STATES = ("open", "countered", "accepted", "declined")
+TERMINAL_OFFER_STATES = ("accepted", "declined")
 
 # Scoring weights for the rank operation (deterministic, auditable).
 DEFAULT_WEIGHTS: Dict[str, float] = {
@@ -47,7 +49,9 @@ class OfferBiddingBlock(UniversalBlock):
         "Deterministic task-marketplace bidding: provider offers, customer "
         "accept/decline/counter, budget guards, and an auditable weighted "
         "ranking of open offers. Keeps the offers from call to call. An offer "
-        "placed with its customer_id is decided by that customer alone."
+        "placed with its customer_id is decided by that customer alone; a "
+        "counter is decided by the offer's provider, never by the side that "
+        "made it. Accepting one offer of a task declines its other open offers."
     )
     layer = 3
     tags = ["domain", "marketplace", "task", "bidding", "deterministic"]
@@ -181,6 +185,9 @@ class OfferBiddingBlock(UniversalBlock):
             }
 
         offer_id = data.get("offer_id") or f"{data['task_id']}:{data['provider_id']}"
+        taken = self._accepted(data["task_id"])
+        if taken is not None and taken != offer_id:
+            return {"status": "error", "error": "task_already_accepted", "accepted_offer_id": taken}
         existing = self.offers.get(offer_id)
         if existing is not None:
             if existing["state"] in ("accepted", "declined"):
@@ -228,22 +235,49 @@ class OfferBiddingBlock(UniversalBlock):
         self.task_offers.setdefault(data["task_id"], []).append(offer_id)
         return public
 
+    @staticmethod
+    def _task(task_id: Any) -> str:
+        """A task's id as one text, however it was sent: 77, 77.0 and "77" are one task, and so are 1 and true."""
+        if isinstance(task_id, bool) or (isinstance(task_id, float) and task_id.is_integer()):
+            task_id = int(task_id)
+        return str(task_id)
+
+    def _accepted(self, task_id: Any) -> Optional[str]:
+        """The offer of the task that was accepted, or None."""
+        task = self._task(task_id)
+        return next((one for one, record in self.offers.items() if self._task(record["task_id"]) == task and record["state"] == "accepted"), None)
+
     def _decide(self, data: Dict[str, Any], target: str) -> Dict[str, Any]:
-        missing = self._require(data, ["offer_id", "customer_id"])
-        if missing:
-            return {"status": "error", "error": f"missing_required_input: {missing}"}
-        record = self.offers.get(data["offer_id"])
-        if record is None:
-            return {"status": "error", "error": "offer_not_found", "offer_id": data["offer_id"]}
-        if record.get("customer_id") is not None and record["customer_id"] != data["customer_id"]:
-            return {"status": "error", "error": "not_the_customer_of_this_offer", "offer_id": data["offer_id"]}
-        if record["state"] in TERMINAL_OFFER_STATES:
+        try:
+            record = self.offers.get(data.get("offer_id"))
+        except TypeError:  # an id that cannot be a key names no offer
+            record = None
+        if record is not None and record["state"] in TERMINAL_OFFER_STATES:
             return {
                 "status": "error",
                 "error": f"invalid_transition: offer already {record['state']}",
             }
+        # The side that did not make the last move decides: the provider a counter, else the customer.
+        side = "provider_id" if record is not None and record["state"] == "countered" else "customer_id"
+        missing = self._require(data, ["offer_id", side])
+        if missing:
+            return {"status": "error", "error": f"missing_required_input: {missing}"}
+        if record is None:
+            return {"status": "error", "error": "offer_not_found", "offer_id": data["offer_id"]}
+        if side == "provider_id" and record["provider_id"] != data["provider_id"]:
+            return {"status": "error", "error": "not_your_move: the customer countered this offer; its provider accepts or declines it",
+                    "offer_id": data["offer_id"]}
+        if side == "customer_id" and record.get("customer_id") is not None and record["customer_id"] != data["customer_id"]:
+            return {"status": "error", "error": "not_the_customer_of_this_offer", "offer_id": data["offer_id"]}
+        declined: List[str] = []
+        if target == "accepted":
+            declined = [one for one, other in self.offers.items() if self._task(other["task_id"]) == self._task(record["task_id"])
+                        and one != data["offer_id"] and other["state"] in ("open", "countered")]
+            for one in declined:
+                self.offers[one]["state"] = "declined"
+                self.offers[one]["history"].append({"event": "declined", "because": f"offer {data['offer_id']} was accepted"})
         record["state"] = target
-        record["history"].append({"event": target, "customer_id": data["customer_id"]})
+        record["history"].append({"event": target, side: data[side]})
         return {
             "status": "success",
             "operation": target,
@@ -251,6 +285,7 @@ class OfferBiddingBlock(UniversalBlock):
             "state": target,
             "amount": record["amount"],
             "currency": record["currency"],
+            **({"declined_offer_ids": declined} if target == "accepted" else {}),
         }
 
     def _counter(self, data: Dict[str, Any]) -> Dict[str, Any]:
