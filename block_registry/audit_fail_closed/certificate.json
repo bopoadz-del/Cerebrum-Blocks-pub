@@ -1,16 +1,17 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "edf22097fad7ad0cc5cbb8838dfe54ed8ff083d646ff71ed9801b99203492f21",
+  "content_hash": "0ed7c046eaed9a14b00e325f6b859dac748dfa791afce9f27a4a8492cdcfaa54",
   "files": [
     "app/blocks/audit_fail_closed.py",
+    "app/core/http_errors.py",
     "app/core/kept.py",
     "app/core/one_call.py",
     "app/core/said.py",
     "app/core/universal_base.py",
     "block_registry/audit_fail_closed/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:03Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T03:51:50Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -22,22 +23,27 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
+    "A 'record' with no actor beside the input is written as anonymous.",
+    "Any whole number is taken as a status code: 0, -5 and 999 are recorded.",
     "A row without a method is taken, with the method empty.",
-    "A status code of 0 is taken.",
     "Without DATA_DIR the rows are in memory only, and each answer says so.",
-    "Two of its own middleware tests fail when DATA_DIR is set; they fail on the unrepaired code too."
+    "A ledger that cannot be written (DATA_DIR not writable) comes back with status 'error' and run raises; it is never a silent success, but the card's acceptance 'persist_failure' names status 'failed', which only a fault inside 'record' (a status_code that is not a number) gives.",
+    "An empty input is read as the action 'principal' and answers anonymous; it is refused only where a token is required.",
+    "On a path the product named public, every method other than POST, PUT, PATCH and DELETE goes unrecorded, not only GET and HEAD.",
+    "Its own middleware tests fail when one DATA_DIR is shared by the whole test file (rows of earlier tests are in the same file); with no DATA_DIR, or one for each test, they pass."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "PostgreSQL"
+      "The middleware under a real web server: it was driven by raw ASGI calls, not under uvicorn or Starlette.",
+      "Two processes writing the ledger at the same moment."
     ],
-    "passed": 79,
-    "ran": 79
+    "passed": 178,
+    "ran": 178
   },
   "verdict": "pass_with_limits"
 }

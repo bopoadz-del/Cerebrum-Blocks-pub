@@ -500,7 +500,8 @@ def test_the_audit_of_a_web_program_is_in_the_file(monkeypatch):
 
     assert asyncio.run(ask()) == 200
     assert [(r["actor"], r["path"]) for r in run("audit_fail_closed", input={"action": "ledger"})["rows"]] == [("operator", "/orders")]
-    refuses("injected", "audit_fail_closed", input={"action": "record", "persist_error": True})
+    told = run("audit_fail_closed", input={"action": "record", "path": "/orders", "status_code": 200, "persist_error": True}, actor="operator")
+    assert "injected" not in str(told), "no request can say that the record failed"
 
 
 def test_a_thread_opens_to_its_participants_and_says_what_a_limit_leaves_out():
