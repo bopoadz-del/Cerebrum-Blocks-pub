@@ -47,7 +47,8 @@ def _record(root, kind, **changes):
 @pytest.mark.parametrize("kind", list(ITEMS))
 def test_a_certificate_stands_with_its_item_and_ends_when_its_code_changes(store, kind):
     _, code, where = ITEMS[kind]
-    assert cert.write(store, [_record(store, kind)]) == []
+    # The Store's block holds its own certificate too: a block without one is a fault of its own.
+    assert cert.write(store, [_record(store, kind)] + ([] if kind == "block" else [_record(store, "block")])) == []
     assert json.loads((store / where).read_text(encoding="utf-8"))["verdict"] == "pass"
     assert cert.certificate_faults(store) == []
     (store / code).write_text("# changed\n", encoding="utf-8")
@@ -147,3 +148,30 @@ def test_every_certificate_says_what_it_is_in_the_stores_words(store, kind, said
 
 def test_every_certificate_the_store_holds_is_good():
     assert cert.certificate_faults(REPO) == []
+
+
+# Two worlds: each its own blocks, and one of them loses its certificate.
+@pytest.mark.parametrize("names, lost", [(("alpha", "omega"), "omega"), (("north", "south", "east"), "north")])
+def test_check_fails_when_a_blocks_certificate_is_deleted(tmp_path, names, lost):
+    records = []
+    for name in names:
+        (tmp_path / "block_registry" / name).mkdir(parents=True)
+        (tmp_path / "block_registry" / name / "block.py").write_text(f"# {name}\n", encoding="utf-8")
+        code = f"block_registry/{name}/block.py"
+        records.append({
+            "schema": cert.SCHEMA, "about": cert.ABOUT, "id": name, "kind": "block", "verdict": "pass", "level": "pilot",
+            "testing": {"ran": 6, "passed": 6, "not_covered": []}, "grading": dict.fromkeys(cert.CHECKS, "pass"), "limits": [],
+            "reason": "", "files": [code], "packages": [], "needs_account": [], "content_hash": cert.content_hash(tmp_path, [code]),
+            "tested_by": "one", "graded_by": "one", "graded_at": "2026-12-23",
+        })
+    assert cert.write(tmp_path, records) == [] and cert.certificate_faults(tmp_path) == []
+    (tmp_path / "block_registry" / lost / "certificate.json").unlink()
+    assert cert.certificate_faults(tmp_path) == [f"block_registry/{lost}: holds no certificate"]
+
+
+def test_a_block_that_never_had_a_certificate_is_a_fault(tmp_path):
+    (tmp_path / "block_registry" / "fresh").mkdir(parents=True)
+    (tmp_path / "block_registry" / "fresh" / "block.py").write_text("# fresh\n", encoding="utf-8")
+    (tmp_path / "block_registry" / "README.md").write_text("not a block\n", encoding="utf-8")
+    (tmp_path / "block_registry" / "__pycache__").mkdir()
+    assert cert.certificate_faults(tmp_path) == ["block_registry/fresh: holds no certificate"]
