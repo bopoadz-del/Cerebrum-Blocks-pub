@@ -159,6 +159,11 @@
       "widget": "json"
     },
     {
+      "label": "Contract Id Pattern",
+      "name": "contract_id_pattern",
+      "widget": "text"
+    },
+    {
       "label": "Project Chunks",
       "name": "project_chunks",
       "widget": "number"
