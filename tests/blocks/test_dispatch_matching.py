@@ -244,3 +244,69 @@ async def test_only_the_worker_who_accepted_completes_and_only_once_accepted(wor
     await block.process({"job_id": world["job"], "worker_id": world["near"], "step": 2}, params={"operation": "accept"})
     other = await block.process({"job_id": world["job"], "worker_id": world["far"]}, params={"operation": "complete"})
     assert other["error"] == "job_assigned_to_other_worker", other
+
+
+# What a certifier found taken as good (2 Jan): each is refused, or said as it stands.
+@pytest.mark.parametrize("world", WORLDS)
+@pytest.mark.parametrize("where", [{"lat": 40.4168, "lon": -3.7038}, "Calle Mayor 1", [40.4168, -3.7038], {"lat": 40.4168}, 7])
+async def test_a_location_in_another_form_is_refused_for_a_worker_and_for_a_job(world, where):
+    block = make_block()
+    worker = await block.process({"worker_id": world["near"], "location": where}, params={"operation": "register_worker"})
+    job = await block.process({"job_id": world["job"], "location": where}, params={"operation": "register_job"})
+    for refused, whose in ((worker, "the worker's"), (job, "the job's")):
+        assert refused["status"] == "error" and refused["error"] == f'{whose} location must be given as {{"lat": ..., "lng": ...}}'
+    assert block.workers == {} and block.jobs == {}
+
+
+@pytest.mark.parametrize("world", WORLDS)
+@pytest.mark.parametrize("step", ["tomorrow", {"a": 1}, 1.5, True, -1])
+async def test_a_step_that_is_no_whole_number_is_refused_and_holds_no_slot(world, step):
+    block = make_block()
+    await _world(block, world)
+    refused = await block.process({"job_id": world["job"], "worker_id": world["near"], "step": step}, params={"operation": "assign"})
+    assert refused["status"] == "error" and refused["error"] == "step must be a whole number, 0 or more"
+    assert block.jobs[world["job"]]["state"] == "open" and block.jobs[world["job"]]["worker_id"] is None
+    # The job is still there to be assigned, and answered, with steps that are numbers.
+    assert (await block.process({"job_id": world["job"], "worker_id": world["near"], "step": 4}, params={"operation": "assign"}))["status"] == "success"
+    again = await block.process({"job_id": world["job"], "worker_id": world["near"], "step": step}, params={"operation": "accept"})
+    assert again["status"] == "error" and again["error"] == "step must be a whole number, 0 or more"
+    early = await block.process({"job_id": world["job"], "worker_id": world["near"], "step": 3}, params={"operation": "accept"})
+    assert early["status"] == "error" and early["error"] == "step 3 is before step 4, at which the job was assigned"
+    assert (await block.process({"job_id": world["job"], "worker_id": world["near"], "step": 5}, params={"operation": "accept"}))["state"] == "accepted"
+
+
+@pytest.mark.parametrize("world", WORLDS)
+@pytest.mark.parametrize("end", ["complete", "cancel"])
+async def test_a_job_registered_again_after_it_ended_says_how_it_stands(world, end):
+    block = make_block()
+    await _world(block, world)
+    for operation in ("assign", "accept", end):
+        assert (await block.process({"job_id": world["job"], "worker_id": world["near"]}, params={"operation": operation}))["status"] == "success"
+    again = await block.process({"job_id": world["job"], "required_skills": [world["skill"]], "location": world["at"]}, params={"operation": "register_job"})
+    state = (await block.process({"job_id": world["job"]}, params={"operation": "status"}))["state"]
+    assert again["idempotent"] is True and again["state"] == state and state in ("completed", "cancelled")
+
+
+@pytest.mark.parametrize("name, operation", [("worker_id", "register_worker"), ("job_id", "register_job")])
+@pytest.mark.parametrize("given", [["w"], {"id": 1}, True, 2.5])
+async def test_an_id_that_cannot_be_kept_is_refused_in_words(name, operation, given):
+    block = make_block()
+    refused = await block.process({name: given}, params={"operation": operation})
+    assert refused["status"] == "error" and refused["error"] == f"{name} must be a text or a whole number"
+    assert block.workers == {} and block.jobs == {}
+
+
+@pytest.mark.parametrize("world", WORLDS)
+async def test_a_capacity_too_large_to_hold_is_refused_in_words(world):
+    block = make_block()
+    refused = await block.process({"worker_id": world["near"], "capacity": 10 ** 400}, params={"operation": "register_worker"})
+    assert refused["status"] == "error" and refused["error"] == "capacity must be a number, 1 or more"
+
+
+def test_the_card_offers_every_operation_the_block_takes():
+    import json
+    from pathlib import Path
+
+    card = json.loads((Path(__file__).resolve().parents[2] / "block_registry" / "dispatch_matching" / "block.json").read_text(encoding="utf-8"))
+    lists = [entry["options"] for part in ("inputs", "ui_schema") for entry in card.get(part, []) if isinstance(entry, dict) and entry.get("name") == "operation" and "options" in entry]
+    assert len(lists) == 2 and all({"complete", "cancel"} <= set(one) for one in lists) and lists[0] == lists[1]

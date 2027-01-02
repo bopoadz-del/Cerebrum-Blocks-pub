@@ -62,7 +62,7 @@
   "never": [],
   "outputs": [
     {
-      "description": "Dispatch operation result (registered entity, candidate ranking, assignment, response, release, status)",
+      "description": "Dispatch operation result (registered entity, candidate ranking, assignment, response, release, completion, cancellation, status)",
       "name": "result",
       "type": "json"
     }
@@ -117,6 +117,8 @@
         "accept",
         "reject",
         "release",
+        "complete",
+        "cancel",
         "status"
       ],
       "widget": "select"

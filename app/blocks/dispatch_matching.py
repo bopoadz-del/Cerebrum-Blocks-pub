@@ -77,6 +77,10 @@ class DispatchMatchingBlock(UniversalBlock):
         operation = merged.get("operation") or merged.get("action") or "match"
 
         try:
+            for name in ("job_id", "worker_id"):
+                if merged.get(name) is not None and (isinstance(merged[name], bool) or not isinstance(merged[name], (str, int))):
+                    raise ValueError(f"{name} must be a text or a whole number")
+            self._step(merged)
             if operation == "register_worker":
                 return self._register_worker(merged)
             if operation == "register_job":
@@ -134,11 +138,21 @@ class DispatchMatchingBlock(UniversalBlock):
             return default
         try:
             number = float("nan") if isinstance(value, bool) else float(value)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             number = float("nan")
         if not math.isfinite(number) or not least <= number <= most:
             raise ValueError(f"{name} must be a number, {least:g} or more" + (f", up to {most:g}" if most < math.inf else ""))
         return number
+
+    @staticmethod
+    def _step(data: Dict[str, Any]) -> Optional[int]:
+        """The caller's sequence number, or None when none is given. One that is no whole number, 0 or more, is refused."""
+        step = data.get("step")
+        if step is None:
+            return None
+        if isinstance(step, bool) or not isinstance(step, int) or step < 0:
+            raise ValueError("step must be a whole number, 0 or more")
+        return step
 
     def _worker_load(self, worker: Dict[str, Any]) -> float:
         assigned = sum(
@@ -150,9 +164,11 @@ class DispatchMatchingBlock(UniversalBlock):
 
     @staticmethod
     def _point(location: Any, whose: str) -> Optional[tuple]:
-        """(lat, lng) of a stored location, or None when it gives none."""
-        if not isinstance(location, dict) or location.get("lat") is None or location.get("lng") is None:
+        """(lat, lng) of a location, or None when none is given. One that is given in another form is refused."""
+        if location is None or location == {}:
             return None
+        if not isinstance(location, dict) or location.get("lat") is None or location.get("lng") is None:
+            raise ValueError(f"{whose} location must be given as {{\"lat\": ..., \"lng\": ...}}")
         try:
             lat, lng = (float("nan") if isinstance(location[k], bool) else float(location[k]) for k in ("lat", "lng"))
         except (TypeError, ValueError):
@@ -260,7 +276,8 @@ class DispatchMatchingBlock(UniversalBlock):
             other = [name for name in ("required_skills", "location", "distance_km") if data.get(name) is not None and record[name] != existing[name]]
             if other:
                 raise ValueError(f"job {str(job_id)[:60]!r} is registered already with another {', '.join(other)}; nothing was changed")
-            return {**existing["public"], "idempotent": True}
+            # the job as it stands now: one that ended is not said to be open
+            return {**existing["public"], "state": existing["state"], "idempotent": True}
         public = {
             "status": "success",
             "operation": "register_job",
@@ -322,7 +339,7 @@ class DispatchMatchingBlock(UniversalBlock):
             return {"status": "error", "error": f"job_not_open: {job['state']}"}
         job["state"] = "assigned"
         job["worker_id"] = data["worker_id"]
-        job["assigned_step"] = data.get("step", 0)
+        job["assigned_step"] = self._step(data) or 0
         return {
             "status": "success",
             "operation": "assign",
@@ -343,7 +360,11 @@ class DispatchMatchingBlock(UniversalBlock):
         if job["state"] != "assigned":
             return {"status": "error", "error": f"job_not_assigned: {job['state']}"}
         timeout = int(self.config.get("accept_timeout_steps") or 50)
-        elapsed = int(data.get("step", job.get("assigned_step", 0))) - int(job.get("assigned_step", 0))
+        at = int(job.get("assigned_step", 0))
+        step = self._step(data)
+        if step is not None and step < at:
+            raise ValueError(f"step {step} is before step {at}, at which the job was assigned")
+        elapsed = (at if step is None else step) - at
         if elapsed > timeout:
             job["state"] = "open"
             job["worker_id"] = None
