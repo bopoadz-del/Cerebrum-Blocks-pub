@@ -15,9 +15,9 @@
   "description": "One contract for four retail systems (tills, warehouse, supplier EDI, Power BI export). With an address and a key in the settings, pos, inventory_wms and supplier_edi read from a generic REST service; without them they are disabled, their test says so and pull refuses: no record is ever made up, and a page that names itself as the next one is refused. A Power BI export writes the rows given and refuses without any; it pulls and publishes nothing. The connectors that were never built are not offered.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "f8333b46973227465d685838f05629fd28dd22789b0e8c9a71cdd6873e3aabe1",
+    "block.json": "717699f6e6f86f7894cfa8141d85abc39ef401188572e26cde24e6e3026ab396",
     "block.py": "f9596e77e8854e64e8fce07d20bc07a39ec36d2f17db6d3ba173afda3fc6e1f9",
-    "certificate.json": "b605c44ef5f30007c496fffef19bb43da526b1a18d54566977dcbf25c7f5d3d3"
+    "certificate.json": "3bf340e7b0a26cdf3f77843894ef7a8e7379a436ae1435846346ad2b4780f61d"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/retail_connectors:latest",
@@ -81,7 +81,7 @@
     }
   ],
   "requires": [],
-  "signature": "MwnG3UCeCTzIAAHkeZy0n83jlvDw4+L3ElC0InM1VQ8HuDBALoRrQPw7cFaV6JILCS3MvhiOEPGseNEazpP4CQ==",
+  "signature": "3xwTtvzlxNgZFbWzop5Ibhq+swPCJxHk7PzuxxQ3iGwQWam8bqNbLL91yPLEpPWVkOdA2LAK09LRNCXdVW8oBw==",
   "tags": [
     "retail",
     "connector",
