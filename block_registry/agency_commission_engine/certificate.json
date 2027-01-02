@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "03d74cbeab54d1de00605b272f8600d829b3144107d36226632048c691945c6a",
+  "content_hash": "53294885b3a33508ca407a08e50437d35e48a27843b343905f92039ee6d2fe46",
   "files": [
     "app/blocks/agency_commission_engine.py",
     "app/core/http_errors.py",
@@ -9,8 +9,8 @@
     "app/core/universal_base.py",
     "block_registry/agency_commission_engine/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:13Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T03:38:48Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -22,21 +22,26 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
-    "The rates are the block's own built-in schedule unless the product gives a rate or its own schedule; the answer says so.",
-    "policy_year -5 is still paid, at 5%.",
-    "An agent level or currency that the request puts inside agent or policy is passed over without a word where the product said its own; the product's stands."
+    "A renewal whose line the product's schedule does not hold is not refused: the pc line falls back to the life rules, and where neither is there the rate is 0% (a life renewal on a P&C-only schedule answers success with 0.00).",
+    "policy_year -5 or 0 is still paid, at the schedule's default renewal rate.",
+    "term_days in the request replaces the product's chargeback term, a negative one included (then no chargeback).",
+    "With no date in the request the effective date is today.",
+    "Through block.py run() the product can name its schedule only in AGENCY_COMMISSION_FORMULAS_PATH; formula_path is reached only by building the class with config.",
+    "A policy_year that is not a number is refused with Python's own int() message."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "a real agency contract or schedule file"
+      "a real agency's contract schedule: the two schedules (a career life agency in CAD, an independent P&C broker in GBP) were written by the certifier",
+      "a run inside a generated product repository",
+      "the card's signature and digests, which the repo's re-sign workflow sets after this certificate is written"
     ],
-    "passed": 35,
-    "ran": 35
+    "passed": 119,
+    "ran": 119
   },
   "verdict": "pass_with_limits"
 }

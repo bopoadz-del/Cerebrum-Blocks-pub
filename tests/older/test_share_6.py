@@ -147,7 +147,12 @@ def test_a_move_that_names_no_element_is_refused(tmp_path):
 SALE = {"product_type": "life_fyc", "premium": 1000, "issue_date": "2026-01-15"}
 
 
-def test_the_product_s_rate_is_paid_and_no_other():
+def test_the_product_s_rate_is_paid_and_no_other(monkeypatch, tmp_path):
+    from tests import commission_schedule
+
+    wide = json.loads(json.dumps(commission_schedule.SCHEDULE))
+    wide["schedules"]["life_fyc"]["effective_periods"][0]["min_rate"] = 0.05
+    commission_schedule.use(monkeypatch, tmp_path, wide)
     assert run("agency_commission_engine", input=SALE, commission_rate="10%")["base_commission"]["amount"] == 100.0
     refused("agency_commission_engine", "rate", input={**SALE, "commission_rate": 0.9}, commission_rate=0.1)
     refused("agency_commission_engine", "base_rate", input={**SALE, "base_rate": 0.9}, commission_rate=0.1)
@@ -155,11 +160,14 @@ def test_the_product_s_rate_is_paid_and_no_other():
 
 
 def test_a_rate_nobody_gave_is_asked_for_and_a_currency_is_not_made_up(monkeypatch, tmp_path):
+    from tests import commission_schedule
+
+    commission_schedule.use(monkeypatch, tmp_path, {**commission_schedule.SCHEDULE, "currency": None})
     refused("agency_commission_engine", "platinum", input={**SALE, "agent_level": "platinum"})
     refused("agency_commission_engine", "agent_level", input=SALE)
     refused("agency_commission_engine", "chief", input={**SALE, "agent_level": "senior", "hierarchy": [{"agent_id": "a", "level": "chief"}]})
     said = run("agency_commission_engine", input={**SALE, "agent_level": "senior"})
-    assert said["currency"] is None and "built-in" in said["base_commission"]["rate_from"]
+    assert said["currency"] is None and said["base_commission"]["rate_from"] == "the product's schedule"
     assert run("agency_commission_engine", input={**SALE, "agent_level": "senior", "currency": "aed"})["currency"] == "AED"
     monkeypatch.setenv("AGENCY_COMMISSION_FORMULAS_PATH", str(tmp_path / "mine.json"))
     refused("agency_commission_engine", "mine.json", input={**SALE, "agent_level": "senior"})

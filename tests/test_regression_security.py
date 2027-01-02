@@ -378,7 +378,7 @@ async def test_local_drive_writes_only_inside_its_root(tmp_path, monkeypatch):
     )
     assert res["status"] == "success", res
     assert not victim.exists(), "the write escaped to the real /tmp"
-    assert (tmp_path / "tmp" / "cerebrum_local_drive_escape_probe.txt").is_file(), (
+    assert (tmp_path / "files" / "tmp" / "cerebrum_local_drive_escape_probe.txt").is_file(), (
         "the write did not land inside the root either -- it went nowhere"
     )
 
@@ -394,8 +394,10 @@ async def test_local_drive_writes_only_inside_its_root(tmp_path, monkeypatch):
 @pytest.mark.asyncio
 async def test_local_drive_lists_data_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    (tmp_path / "a.txt").write_text("hi")
-    (tmp_path / "subdir").mkdir()
+    monkeypatch.delenv("LOCAL_DRIVE_ROOT", raising=False)
+    (tmp_path / "files").mkdir()  # the drive is DATA_DIR/files when LOCAL_DRIVE_ROOT is not set
+    (tmp_path / "files" / "a.txt").write_text("hi")
+    (tmp_path / "files" / "subdir").mkdir()
     from app.blocks.local_drive import LocalDriveBlock
     b = LocalDriveBlock()
     res = await b.process(".", {"operation": "list"})
