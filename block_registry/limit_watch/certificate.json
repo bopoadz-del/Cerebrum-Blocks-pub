@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "1462edb5919d4c0bad4d166e3313f394742d420c64a25176351dffbf5405bf22",
+  "content_hash": "67ae9dd0507aacf222d0c4961ff9cb2321b16c9e1e6525c4ffc7da6074f4870d",
   "files": [
     "app/blocks/limit_watch.py",
     "app/blocks/notification.py",
@@ -18,8 +18,8 @@
     "block_registry/limit_watch/block.py",
     "block_registry/notification/block.py"
   ],
-  "graded_at": "2026-12-31T13:25:40Z",
-  "graded_by": "a fresh AI certifier session, which neither wrote nor repaired it",
+  "graded_at": "2027-01-02T03:53:05Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -36,7 +36,8 @@
     "An e-mail address with a line break in it, or a text that is no address, is accepted when the limit is saved. With a line break nothing is sent at the check, and the limit stays 'unsure' until somebody settles it. A text that is no address is called told when the mail server takes it.",
     "The whatsapp channel of notification cannot be chosen here.",
     "The block has no clock and fetches no figures: the program must start every check and bring the readings. Units are not converted.",
-    "Without DATA_DIR or store_path the limits live in memory only, and the answer says so."
+    "Without DATA_DIR or store_path the limits live in memory only, and the answer says so.",
+    "A port setting of notification (SMTP_PORT or smtp_port) that is no number is found only when a message is sent, not when the program starts: until it is put right every check answers not_sent with the setting named, and the limit waits. A SMTP_PORT of spaces only counts as no number, not as left empty."
   ],
   "needs_account": [
     "SendGrid, for the email channel (or a mail server instead)",
@@ -47,16 +48,16 @@
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "a fresh AI certifier session, which neither wrote nor repaired it",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "a real SendGrid account and a real Slack address: the message was tried over a local mail server and a local web receiver only",
+      "a real SendGrid account and a real Slack address: the message was tried over a local mail server (email on SMTP_HOST/SMTP_PORT, smtp on SMTP_URL) and a local web receiver only; the slack channel was not sent",
       "a person's own web address on the real internet",
       "PostgreSQL: the block keeps its limits in a SQLite file only",
       "a mail server that asks for a sign-in or for TLS: only a plain local one was tried"
     ],
-    "passed": 37,
-    "ran": 37
+    "passed": 220,
+    "ran": 220
   },
   "verdict": "pass_with_limits"
 }
