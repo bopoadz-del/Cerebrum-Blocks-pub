@@ -48,12 +48,10 @@ _ACA_MONEY_RE = re.compile(
     r"(?i)\b(SAR|AED|USD|EUR|GBP|QAR|BHD|KWD|OMR)\s*"
     r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d{2})",
 )
-_ACA_TOY_AMOUNT = 10_000_000.0
-_ACA_TOY_DAILY_AMOUNT = 10_000.0
-_ACA_CLAUSE_111_RE = re.compile(r"(?i)\b1\.1\.1\b")
+# An example is known by its wording alone: no figure, however round, makes one.
 _ACA_TOY_CUE_RE = re.compile(
-    r"(?i)\b(?:for\s+example|worked\s+example|daily\s+amount|"
-    r"if\s+the\s+accepted\s+contract\s+amount)\b",
+    r"(?i)\b(?:for\s+example|worked\s+example|e\.g\.|"
+    r"if\s+the\s+accepted\s+contract\s+amount)",
 )
 
 
@@ -64,31 +62,40 @@ def _aca_toy_rejection_enabled() -> bool:
 
 
 def _aca_amount_is_toy(amount: float, ctx: str = "") -> bool:
-    """True for a FIDIC worked-example / placeholder ACA, not a filled row.
+    """True for a worked example of the Accepted Contract Amount, not a filled row.
 
-    Live E1: unlabeled ``SAR 10,000,000`` in an 8.8 window and its
-    0.1% daily product ``SAR 10,000``. A filled 1.1.1 excluding-VAT
-    particular of exactly 10M is not a toy. Non-10M/10k figures are
-    never the worked example.
+    Known by the words of the figure's own sentence only ("for example",
+    "worked example", "e.g.", "if the Accepted Contract Amount ..."). The figure
+    itself decides nothing: a filled row of any amount, a round one too,
+    is a real amount.
     """
     if not _aca_toy_rejection_enabled():
         return False
-    amt = float(amount)
-    is_10m = abs(amt - _ACA_TOY_AMOUNT) <= 0.005
-    is_10k = abs(amt - _ACA_TOY_DAILY_AMOUNT) <= 0.005
-    if not (is_10m or is_10k):
-        return False
-    ctx = ctx or ""
-    if is_10m and _ACA_CLAUSE_111_RE.search(ctx) and _ACA_EXCL_VAT_RE.search(ctx):
-        # A neighboring filled 1.1.1 row must not un-toy the 8.8
-        # worked example when excerpts are concatenated.
-        if _ACA_TOY_CUE_RE.search(ctx):
-            return True
-        return False
-    return True
+    return bool(_ACA_TOY_CUE_RE.search(ctx or ""))
 
 
-def _collapse_aca_ws(text: str) -> str:
+# A sentence ends at ". ", ";" or a line break; "e.g. " and "i.e. " do not end one.
+_ACA_SENTENCE_END_RE = re.compile(r"(?i)(?<!\be\.g)(?<!\bi\.e)\.\s|;|\n")
+_ACA_CLOSED_ASIDE_RE = re.compile(r"\([^()]*\)")
+
+
+def _aca_own_words(before: str, after: str) -> str:
+    """The words of the figure's own sentence: an example cue in another
+    sentence, or in an aside closed before the figure, is not its own."""
+    ends = list(_ACA_SENTENCE_END_RE.finditer(before or ""))
+    own_before = (before or "")[ends[-1].end():] if ends else (before or "")
+    while _ACA_CLOSED_ASIDE_RE.search(own_before):  # an aside may hold an aside: take them out from the inside
+        own_before = _ACA_CLOSED_ASIDE_RE.sub(" ", own_before)
+    stop = _ACA_SENTENCE_END_RE.search(after or "")
+    own_after = (after or "")[:stop.start()] if stop else (after or "")
+    return f"{own_before} {own_after}"
+
+
+def _collapse_aca_ws(text: str, keep_breaks: bool = False) -> str:
+    """Every run of blanks as one blank. With ``keep_breaks`` a run that holds a line break
+    stays one line break, so both forms have the same length and the same places."""
+    if keep_breaks:
+        return re.sub(r"\s+", lambda run: "\n" if "\n" in run.group(0) else " ", text or "").strip()
     return re.sub(r"\s+", " ", text or "").strip()
 
 
@@ -103,7 +110,7 @@ def _iter_aca_candidates(text: str) -> List[tuple]:
         return []
     out: List[tuple] = []
 
-    def _bucket(amount: float, currency: str, ctx: str) -> None:
+    def _bucket(amount: float, currency: str, ctx: str, own: str) -> None:
         if amount < 1000:
             return
         # A delay-damages *rate* sentence names Contract Price / ACA as
@@ -121,17 +128,20 @@ def _iter_aca_candidates(text: str) -> List[tuple]:
             kind = "incl"
         else:
             kind = "neutral"
-        out.append((amount, currency, kind, _aca_amount_is_toy(amount, ctx)))
+        out.append((amount, currency, kind, _aca_amount_is_toy(amount, own)))
 
     # The donor's filled-particulars first tier is not ported (its parser
     # module is not part of the Store); the scanned window below is the
     # real implementation and finds every labelled money figure.
     blob = _collapse_aca_ws(t)
+    # The same text with its line breaks kept: a row of a table ends at its line break,
+    # so an example on the line above is not in the figure's own sentence.
+    lines = _collapse_aca_ws(t, keep_breaks=True)
     for m in _ACA_MONEY_RE.finditer(blob):
         amount = float(m.group(2).replace(",", ""))
         start = max(0, m.start() - 160)
         ctx = blob[start:m.end() + 24]
-        _bucket(amount, m.group(1).upper(), ctx)
+        _bucket(amount, m.group(1).upper(), ctx, _aca_own_words(lines[start:m.start()], lines[m.end():m.end() + 24]))
 
     return out
 
@@ -196,8 +206,8 @@ _CD_HIGH_SIGNAL_KEY_RE = re.compile(
 def _peel_trailing_filled_value(text: str) -> tuple[str, str] | None:
     """Split a scanned Contract Data line whose value is glued to the key.
 
-    Live A3/A5: OCR / table extraction yields
-    ``1.1.75 Time for Completion for the whole of the Works 852 days``
+    OCR / table extraction yields
+    ``1.1.1 Time for Completion for the whole of the Works 730 days``
     with no pipe, colon or dot-leader. The duration (or percentage) then
     lives in the key, so :func:`particulars_chunk_states_a_value` — which
     requires a value side — cannot see a filled particular, the unnamed
@@ -343,8 +353,8 @@ def filled_particulars_rows(chunk: str) -> list[tuple[str, str]]:
 
     Used by the unnamed-contract election so it can require that the
     *asked* label's value is filled, not merely that the window contains
-    some other filled sibling plus the label as an unfilled key. Live
-    A3/A5 on a two-year corpus: a DD-2022-175 window with a filled
+    some other filled sibling plus the label as an unfilled key. On a
+    corpus of two contracts: an older contract's window with a filled
     Accepted Contract Amount and a bare Time for Completion key used to
     lock the pool to the wrong year.
 
@@ -389,7 +399,7 @@ _CESMM_OCR_SPACE_RE = re.compile(r"\b([A-Za-z])[ \t]+(\d+\.\d+)\b")
 def normalize_cesmm_item_codes(text: str) -> str:
     """Collapse ``[A-Z]\\s+\\d+`` to ``[A-Z]\\d+`` in ``text``.
 
-    Live WAVE 2 B5: Neon ``ILIKE '%D549.2%'`` was 0 hits while
+    Seen on a live store: ``ILIKE '%D549.2%'`` was 0 hits while
     ``ILIKE '%D 549.2%'`` was 2 — Tesseract wrote the class letter and
     the digits as separate tokens. Callers must run this at index time
     (chunk text) and at query time (identifiers + match text) so either
@@ -497,7 +507,7 @@ def extract_contract_doc_ids(text: str) -> List[str]:
     """Return lowercase PREFIX-YEAR-SEQ contract/doc ids in ``text``.
 
     Used to scope a named-contract question to that contract's files so a
-    DD-2023 question cannot surface DD-2022 chunks. Empty when the text
+    question on one contract cannot surface another contract's chunks. Empty when the text
     names no such id.
     """
     if not text:
@@ -515,9 +525,9 @@ def extract_contract_doc_ids(text: str) -> List[str]:
 def _contract_id_recency(cid: str) -> Tuple[int, int]:
     """Sort key for PREFIX-YEAR-SEQ: newer year, then higher sequence.
 
-    Unnamed Master Corpus questions can retrieve a filled Time for
-    Completion from more than one package (DD-2022-175 demolition at
-    548 days, DD-2023-118 infrastructure at 852). First-in-rank used to
+    Questions that name no contract can retrieve a filled Time for
+    Completion from more than one package (an older one at one number of
+    days, a newer one at another). First-in-rank used to
     lock the pool to whichever cosine arrived first. The later executed
     package owns the unnamed ask; the earlier one stays reachable by
     naming its id (#443).
@@ -808,7 +818,7 @@ def _env_flag_on(name: str, default: str = "1") -> bool:
 
 # --- donor app/core/rag/retriever.py:L2841-L2846 (delay_damages_rate_rescue_enabled)
 def delay_damages_rate_rescue_enabled() -> bool:
-    """ON by default — live A5 recall after the #501 year-lock.
+    """ON by default — recall after the year-lock.
 
     RAG_DELAY_DAMAGES_RATE_RESCUE=0 restores prefix-only ranking.
     """
@@ -816,7 +826,7 @@ def delay_damages_rate_rescue_enabled() -> bool:
 
 # --- donor app/core/rag/retriever.py:L2849-L2858 (delay_damages_daily_rescue_enabled)
 def delay_damages_daily_rescue_enabled() -> bool:
-    """ON by default — live E1 rate × ACA recall after #520.
+    """ON by default — rate × ACA recall.
 
     A5 rate rescue is exclusive (fence drops every non-rate chunk).
     E1 needs the rate AND the Accepted Contract Amount; cosine on a
@@ -828,7 +838,7 @@ def delay_damages_daily_rescue_enabled() -> bool:
 
 # --- donor app/core/rag/retriever.py:L2861-L2866 (engineer_identity_rescue_enabled)
 def engineer_identity_rescue_enabled() -> bool:
-    """ON by default — live A9 Engineer appointment vs PSA parties.
+    """ON by default — Engineer appointment against a services agreement's parties.
 
     RAG_ENGINEER_IDENTITY_RESCUE=0 restores prefix-only ranking.
     """
@@ -931,7 +941,7 @@ def chunk_states_delay_damages_rate(text: str) -> bool:
     A cap row (``Maximum amount of delay damages: 10%…``) and a General
     Conditions pointer (``at the rate stated in the Contract Data``)
     both contain the label and used to satisfy the unnamed election /
-    reservation. Live A5 after #501 then cited 118 without the 0.1%
+    reservation. A run then cited the newer contract without the 0.1%
     per-calendar-day figure. The rate lives in a different chunk.
     """
     t = text or ""
@@ -951,7 +961,7 @@ def chunk_states_delay_damages_rate(text: str) -> bool:
 
 # --- donor app/core/rag/retriever.py:L2998-L3043 (chunk_states_engineer_identity)
 def chunk_states_engineer_identity(text: str) -> bool:
-    """True when the chunk *appoints* the Engineer (live A9).
+    """True when the chunk *appoints* the Engineer.
 
     A glossary ``"Engineer" means the person appointed…`` and a PSA
     Client/Consultant party list are lookalikes. The appointment is a
@@ -1000,10 +1010,11 @@ def chunk_states_engineer_identity(text: str) -> bool:
 # --- donor app/core/rag/retriever.py:L3161-L3161 (_TFC_DAYS_RE)
 _TFC_DAYS_RE = re.compile(r"(?i)\b(\d{2,4})\s+(?:calendar\s+|working\s+)?days\b")
 
-# --- donor app/core/rag/retriever.py:L3162-L3165 (_TFC_PERMIT_TRACKER_RE)
+# A permit tracker or a dated schedule row ("Mar-25 to Jun-26") is a programme, not the
+# Time for Completion particular, whatever the row is named.
 _TFC_PERMIT_TRACKER_RE = re.compile(
     r"(?i)permit[- ]track|commencement[- ]completion|"
-    r"community\s+[a-z0-9-]+\s+\w{3}-\d{2}\s+to\s+\w{3}-\d{2}",
+    r"\b[a-z]{3}-\d{2}\s+to\s+[a-z]{3}-\d{2}\b",
 )
 
 # --- donor app/core/rag/retriever.py:L3168-L3171 (_TFC_SECTIONAL_RE)
@@ -1012,8 +1023,20 @@ _TFC_SECTIONAL_RE = re.compile(
     r"(?:\d+|[ivxlcd]+|[a-z]\b|of\s+(?:the\s+)?works)",
 )
 
-# --- donor app/core/rag/retriever.py:L3172-L3172 (_TFC_CLAUSE_1175_RE)
-_TFC_CLAUSE_1175_RE = re.compile(r"(?i)\b1\.1\.75\b")
+# A numbered Contract Data row whose label is Time for Completion, whatever number
+# the project's form gives it (the number, then pipes, a colon or dot leaders, then the label).
+_ROW_SEP = r"[\s|:.\-\u2013]"
+_TFC_NUMBERED_LABEL = r"\b\d+(?:\.\d+){1,3}\b" + _ROW_SEP + r"{0,12}time\s+for\s+completion\b"
+#: The number and the label alone: where a days figure is looked for from, and how a row's own key opens.
+_TFC_NUMBERED_LABEL_RE = re.compile("(?i)" + _TFC_NUMBERED_LABEL)
+#: The whole row: number, label, then the days figure with nothing but separators between. A sentence
+#: that names the clause and a number of days elsewhere ("... and record 37 days of delay"), or days
+#: that are a state of progress ("412 days elapsed"), is no such row.
+_TFC_CLAUSE_ROW_RE = re.compile(
+    "(?i)" + _TFC_NUMBERED_LABEL + r"(?:\s+for\s+the\s+whole\s+of\s+the\s+works)?" + _ROW_SEP + r"{0,24}"
+    r"\d{2,4}\s+(?:calendar\s+|working\s+)?days\b"
+    r"(?!\s*(?:elapsed|remaining|of\s+delay|late\b|behind|overrun|extension|extended))"
+)
 
 # --- donor app/core/rag/retriever.py:L3173-L3176 (_TFC_POINTER_RE)
 _TFC_POINTER_RE = re.compile(
@@ -1030,7 +1053,7 @@ _TFC_NOTICE_DAYS_RE = re.compile(
 
 # --- donor app/core/rag/retriever.py:L3184-L3189 (aca_including_vat_rescue_enabled)
 def aca_including_vat_rescue_enabled() -> bool:
-    """ON by default — live A2 answered delay damages / excl-VAT.
+    """ON by default — a run answered delay damages / excl-VAT.
 
     RAG_ACA_INCLUDING_VAT_RESCUE=0 restores filename-only ACA ranking.
     """
@@ -1038,7 +1061,7 @@ def aca_including_vat_rescue_enabled() -> bool:
 
 # --- donor app/core/rag/retriever.py:L3192-L3197 (time_for_completion_rescue_enabled)
 def time_for_completion_rescue_enabled() -> bool:
-    """ON by default — live A3 missed the whole-Works TfC row.
+    """ON by default — a run missed the whole-Works TfC row.
 
     RAG_TIME_FOR_COMPLETION_RESCUE=0 restores prefix-only ranking.
     """
@@ -1046,7 +1069,7 @@ def time_for_completion_rescue_enabled() -> bool:
 
 # --- donor app/core/rag/retriever.py:L3200-L3205 (dnp_rescue_enabled)
 def dnp_rescue_enabled() -> bool:
-    """ON by default — live A6 retrieved PSA / CPM TOC instead of DNP.
+    """ON by default — a run retrieved a table of contents instead of the period.
 
     RAG_DNP_RESCUE=0 restores Cosine / particulars-family ranking.
     """
@@ -1082,14 +1105,15 @@ def _tfc_row_is_whole_works(key: str, chunk_text: str = "") -> bool:
     """Positive test: this key is the whole-Works particular, not a lookalike.
 
     A Vol-2 sentence that mentions Time for Completion and peels
-    ``within 90 days`` as a value is not clause 1.1.75.
+    ``within 90 days`` as a value is not the numbered Time for Completion row.
     """
     k = key or ""
     if not k or _CD_MILESTONE_CHUNK_RE.search(k) or _TFC_SECTIONAL_RE.search(k):
         return False
     if _TFC_POINTER_RE.search(k):
         return False
-    if _CD_WHOLE_WORKS_QUERY_RE.search(k) or _TFC_CLAUSE_1175_RE.search(k):
+    # A numbered key is no answer by its number: the whole row is read below (``_TFC_CLAUSE_ROW_RE``).
+    if _CD_WHOLE_WORKS_QUERY_RE.search(k):
         return True
     if not re.search(r"(?i)time\s+for\s+completion", k):
         return False
@@ -1097,7 +1121,7 @@ def _tfc_row_is_whole_works(key: str, chunk_text: str = "") -> bool:
         return False
     return bool(
         _CD_PARTICULARS_PREFIX_RE.search(chunk_text or "")
-        or _TFC_CLAUSE_1175_RE.search(chunk_text or "")
+        or _TFC_CLAUSE_ROW_RE.search(chunk_text or "")
     )
 
 # --- donor app/core/rag/retriever.py:L3299-L3328 (_tfc_days_from_block)
@@ -1107,7 +1131,7 @@ def _tfc_days_from_block(block: str) -> Optional[str]:
     if not blob:
         return None
     anchors = (
-        _TFC_CLAUSE_1175_RE,
+        _TFC_NUMBERED_LABEL_RE,
         re.compile(r"(?i)time\s+for\s+completion"),
         _CD_WHOLE_WORKS_QUERY_RE,
     )
@@ -1178,7 +1202,7 @@ def chunk_states_aca_including_vat(text: str) -> bool:
     """True when the chunk states Accepted Contract Amount *including VAT*.
 
     A delay-damages sentence that cites the excl-VAT ACA as the rate
-    base (live A2) is the neighboring field, not this answer.
+    base is the neighboring field, not this answer.
     """
     t = text or ""
     blob = _normalize_retrieval_ws(t).lower()
@@ -1206,7 +1230,7 @@ def chunk_states_aca_including_vat(text: str) -> bool:
 def chunk_states_time_for_completion(text: str) -> bool:
     """True when the chunk states whole-Works Time for Completion in days.
 
-    Permit-tracker / community commencement-completion tables (live A3)
+    Permit-tracker / community commencement-completion tables
     mention completion dates but are not the Contract Data duration.
     Milestone-only and sectional rows are not this class. A Vol-2
     specification that only cites TfC and a ``within 90 days`` notice
@@ -1247,7 +1271,7 @@ def chunk_states_time_for_completion(text: str) -> bool:
         return False
     if not (
         _CD_WHOLE_WORKS_QUERY_RE.search(blob)
-        or _TFC_CLAUSE_1175_RE.search(blob)
+        or _TFC_CLAUSE_ROW_RE.search(blob)
         or _CD_PARTICULARS_PREFIX_RE.search(t)
         or (
             _CD_HEADING_IN_CHUNK_RE.search(t)
@@ -1269,8 +1293,16 @@ _DNP_ASK_RE = re.compile(
 # --- donor app/core/rag/retriever.py:L3929-L3929 (_DNP_KEY_RE)
 _DNP_KEY_RE = re.compile(r"(?i)defects\s+notification(?:\s+period)?")
 
-# --- donor app/core/rag/retriever.py:L3930-L3930 (_DNP_CLAUSE_RE)
-_DNP_CLAUSE_RE = re.compile(r"(?i)\b1\.1\.27\b")
+# A numbered Contract Data row of the Defects Notification Period, whatever number the project's
+# form gives it: the number, then the period and the label in either order, with nothing but
+# separators between. (The separators are the ones ``_ROW_SEP`` names further up.)
+_DNP_ROW_SEP = r"[\s|:.\-\u2013]"
+_DNP_PERIOD = r"\d{1,4}\s+(?:calendar\s+|working\s+)?(?:days?|months?|years?)\b"
+_DNP_CLAUSE_ROW_RE = re.compile(
+    r"(?i)\b\d+(?:\.\d+){1,3}\b" + _DNP_ROW_SEP + r"{0,12}(?:"
+    + _DNP_PERIOD + _DNP_ROW_SEP + r"{0,12}defects\s+notification(?:\s+period)?"
+    r"|defects\s+notification(?:\s+period)?" + _DNP_ROW_SEP + r"{0,24}" + _DNP_PERIOD + r")"
+)
 
 # --- donor app/core/rag/retriever.py:L3931-L3934 (_DNP_DURATION_RE)
 _DNP_DURATION_RE = re.compile(
@@ -1296,7 +1328,7 @@ _DNP_TOC_RE = re.compile(
 
 # --- donor app/core/rag/retriever.py:L3948-L3966 (query_asks_for_defects_notification_period)
 def query_asks_for_defects_notification_period(query: str) -> bool:
-    """True for A6 (Defects Notification Period), not A2/A3/A5/A9/C1/E1/F1."""
+    """True for a question on the Defects Notification Period, and for no other ask."""
     q = query or ""
     if not q or _DEFINITION_QUESTION_RE.search(q):
         return False
@@ -1333,26 +1365,28 @@ def _dnp_duration_from_text(text: str) -> Optional[str]:
     blob = _normalize_retrieval_ws(text)
     if not blob:
         return None
-    for rx in (_DNP_KEY_RE, _DNP_CLAUSE_RE):
-        for m in rx.finditer(blob):
-            window = blob[m.start(): m.end() + 140]
-            if _DNP_POINTER_RE.search(window) and not _DNP_DURATION_RE.search(window):
-                continue
-            if rx is _DNP_CLAUSE_RE and not _DNP_KEY_RE.search(window):
-                continue
-            dm = _DNP_DURATION_RE.search(window)
-            if dm:
-                return _format_dnp_duration(dm)
+    for m in _DNP_KEY_RE.finditer(blob):
+        window = blob[m.start(): m.end() + 140]
+        if _DNP_POINTER_RE.search(window) and not _DNP_DURATION_RE.search(window):
+            continue
+        dm = _DNP_DURATION_RE.search(window)
+        if dm:
+            return _format_dnp_duration(dm)
+    # A numbered row that gives the period before its label is read whole.
+    for m in _DNP_CLAUSE_ROW_RE.finditer(blob):
+        dm = _DNP_DURATION_RE.search(m.group(0))
+        if dm:
+            return _format_dnp_duration(dm)
     return None
 
 # --- donor app/core/rag/retriever.py:L3999-L4030 (chunk_states_defects_notification_period)
 def chunk_states_defects_notification_period(text: str) -> bool:
     """True when the chunk states a Defects Notification Period duration.
 
-    PSA / CPM table-of-contents, recitals, and document registers that
-    only *name* the heading (live A6 on 82eb9c5) are lookalikes. A
+    A table of contents, recitals, and document registers that
+    only *name* the heading are lookalikes. A
     General Conditions pointer (``as stated in the Contract Data``) and
-    a glossary ``means the period…`` are not the filled 1.1.27 row.
+    a glossary ``means the period…`` are not the filled numbered row.
     """
     t = text or ""
     if not t:
@@ -1415,7 +1449,7 @@ def _cesmm_row_windows(text: str, code: str) -> List[str]:
 
     Amount sits to the right of the item code. A previous row's
     Rate Only must not stain the next item on a mixed BOQ page —
-    including same-line OCR soup (live WAVE 2 B4/B5 on fa07b2f:
+    including same-line OCR soup (seen live:
     D529.3 Rate Only + D549.2 fence + D599.5 carriageway in one
     scanned line). Cut at the next CESMM item on this or the next
     line; keep one continuation line so ``D 529.3`` / next-line
@@ -1479,7 +1513,7 @@ def _parse_priced_cesmm_window(window: str, code: str) -> Optional[Dict[str, Any
 
     A Rate Only / Excluded *status* with no triple is None. A valid
     qty × rate = amount still parses when a neighbor or page note
-    says Rate Only (live WAVE 2 B5 Part Nr. 3 stain).
+    says Rate Only (seen live).
     """
     if not window:
         return None
@@ -1619,7 +1653,7 @@ def query_asks_for_boq_scope(query: str) -> bool:
 
     The answer lives in BOQ item rows, not in the prose of a Conditions of
     Contract that happens to describe the same scope — and certainly not in
-    another contract year's prose, which is what wave-2 F1 returned for all
+    another contract year's prose, which is what one run returned for all
     three of its citations.
     """
     return bool(_BOQ_SCOPE_ASK_RE.search((query or "").strip()))
@@ -1686,7 +1720,7 @@ def extract_query_identifiers(query: str) -> List[str]:
         return []
 
     # OCR / CESMM print ``D 549.2``; compact that before the token regexes
-    # so a spaced code extracts as ``d549.2`` (WAVE 2 B5). The original
+    # so a spaced code extracts as ``d549.2``. The original
     # fences still apply to the collapsed string — a typo like
     # ``specif8cation`` is unchanged.
     query = normalize_cesmm_item_codes(query)
@@ -1719,7 +1753,7 @@ def extract_query_identifiers(query: str) -> List[str]:
         # answered "I cannot find" for broad questions (2026-06-30 pilot).
         # ...and it must not be a typo'd English word. This rule cheerfully
         # split "specif8cation" into label "spec" + code "if8cation", which
-        # carries a digit and so passed the check above (live 2026-08-02).
+        # carries a digit and so passed the check above.
         if (
             code
             and any(ch.isdigit() for ch in code)
@@ -1771,8 +1805,8 @@ def filename_matches_named_contracts(
 
     The upload filename is the authority — live corpus contract numbers
     live there. An unresolved filename falls back to a *contiguous* id in
-    chunk text. Token-soup matching ('dd' + '2023' + '118' scattered) is
-    rejected: a DD-2022 Conditions of Contract chunk can contain those
+    chunk text. Token-soup matching (the letters, the year and the number scattered) is
+    rejected: another contract's Conditions of Contract chunk can contain those
     tokens as a prefix, a date, and a clause number.
     """
     if not named_ids:
@@ -1802,9 +1836,9 @@ def particulars_row_answers_asked_label(query: str, text: str) -> bool:
     ask was recognised.
 
     #496 required label overlap on the chunk body. That still elects a
-    mixed window whose TfC / Delay Damages *key* is unfilled. Live
-    d7a4ca8 A3/A5: DD-2022-175 won, Volume 4 ``548 days`` and Sub-Clause
-    8.8 stayed in the pool, and DD-2023-118's 852-day / 0.1% rows were
+    mixed window whose TfC / Delay Damages *key* is unfilled. Seen
+    on two contracts: the older one won, its days row and Sub-Clause
+    8.8 stayed in the pool, and the newer one's days and percentage rows were
     fenced out. The asked label's own value must be filled.
 
     When the ask has no named field (a bare "Contract Data" lookup), the
@@ -1829,7 +1863,7 @@ def particulars_row_answers_asked_label(query: str, text: str) -> bool:
 
 # --- donor app/core/rag/retriever.py:L2869-L2884 (query_asks_for_delay_damages_rate)
 def query_asks_for_delay_damages_rate(query: str) -> bool:
-    """True for a whole-works Delay Damages *rate* ask (live A5).
+    """True for a whole-works Delay Damages *rate* ask.
 
     E1 ("calculate … in SAR") stays on the monetary-base reservation.
     An ask that names the maximum / cap is not this class.
@@ -1896,7 +1930,7 @@ def query_asks_for_boq_item_amount(query: str) -> bool:
 
     A2 (Accepted Contract Amount), A5 (Delay Damages rate) and E1
     (calculate … in SAR) stay off this path. A unit-rate-only ask
-    (WAVE 2 B5 without ``amount``) is not this class — the Rate
+    (a query without ``amount``) is not this class — the Rate
     column can still be a number when Amount is Rate Only.
     """
     q = (query or "").strip()
@@ -1927,7 +1961,7 @@ def chunk_states_rate_only_item(text: str, codes: List[str]) -> bool:
     A priced lookalike on the same page (D549.2 / D599.5) and an
     Excluded culvert that only shares the description are not this.
     A window that already prints qty × rate = amount is priced, even
-    when a neighbor or page note says Rate Only (live WAVE 2 B5).
+    when a neighbor or page note says Rate Only (seen live).
     Does not invent: the excerpt itself must already say Rate Only
     on the asked item's row, with no priced triple in that window.
     """
@@ -2027,18 +2061,18 @@ def elect_answer_bearing_contract(
     order. It may be a lazy iterable: nothing is consumed for a question that
     wants no particular. When the ask is particulars-shaped the walk reads
     every candidate so a later-year filled row can beat an earlier-year
-    filled row that happened to rank first (live A3/A5 on d7a4ca8).
+    filled row that happened to rank first.
     Returns the winning PREFIX-YEAR-SEQ, or None to leave the choice to
     arrival order (today's behaviour).
 
     WHY THIS EXISTS. The unnamed fence locks onto the first candidate that
     carries a contract id and drops every other id, so the top-ranked chunk
     does not merely outrank the rest — it DELETES the other contract from the
-    result set. On the live Master Corpus that is decided by whichever chunk
-    happens to sort first, and wave-1 measured both outcomes on one corpus in
-    one session: A2 and A6 passed because a DD-2023-118 Contract Data row
-    sorted first, while A5 and A9 failed because a DD-2022-175 Conditions of
-    Contract clause did — and once it had, the DD-2023-118 row holding the
+    result set. On the live corpus that is decided by whichever chunk
+    happens to sort first, and one run measured both outcomes on one corpus in
+    one session: two questions passed because the newer contract's Contract Data row
+    sorted first, while two failed because the older contract's Conditions of
+    Contract clause did — and once it had, the newer contract's row holding the
     answer could not appear at any rank.
 
     A General Conditions clause or a defined-term glossary entry is not an
@@ -2057,8 +2091,8 @@ def elect_answer_bearing_contract(
     the wrong-year chunk that wins is different every time:
 
     * a filled Contract Data particulars row, for a particular or a numbered
-      contract Schedule (wave-1 A3/A5/A9, wave-2 G1);
-    * a chunk of a bill of quantities, for measured scope (wave-2 F1, whose
+      contract Schedule;
+    * a chunk of a bill of quantities, for measured scope (one run, whose
       three citations were all another year's Conditions of Contract prose
       describing the demolition scope in words).
 
@@ -2118,8 +2152,7 @@ there is ``no such clause`` — those phrases claim a complete search of a
 corpus that is still being ingested. Rewrite them to
 ``not found in the N indexed``.
 
-The 2,935 / 6,206 pair used in tests is the historical coverage fixture,
-not a claim about live Neon.
+The pair of counts used in tests is a fixture, not a claim about any live store.
 """
 
 
@@ -2276,7 +2309,7 @@ class ContractRetrievalBlock(UniversalBlock):
     ui_schema = {
         "input": {
             "type": "json",
-            "placeholder": '{"action": "elect", "query": "What are the Delay Damages for the whole of the Works?", "ranked_docs": [["DD-2022-175 ....pdf", "Sub-Clause 8.8 ..."], ["DD-2023-118 ....pdf", "8.8 Delay Damages ... 0.1% ..."]]}',
+            "placeholder": '{"action": "elect", "query": "What are the Delay Damages for the whole of the Works?", "ranked_docs": [["AB-2022-001 ....pdf", "Sub-Clause 8.8 ..."], ["AB-2023-002 ....pdf", "8.8 Delay Damages ... 0.1% ..."]]}',
             "multiline": True,
         },
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}, {"name": "result", "type": "json", "label": "Result"}]},

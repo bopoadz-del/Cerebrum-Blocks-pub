@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "57dbf914b94ddfca143c1bebdca97dcc1ca00d6f6465bb316098c43f9dbb8379",
+  "content_hash": "47a57d9a8eae5429631ebe77f67d0b1265d99a871eb66a63819112edffb05029",
   "files": [
     "app/blocks/contract_retrieval.py",
     "app/core/kept.py",
@@ -9,8 +9,8 @@
     "app/core/universal_base.py",
     "block_registry/contract_retrieval/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:00Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T05:01:18Z",
+  "graded_by": "orchestrator's blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -22,18 +22,35 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
-    "It searches no store of documents itself: the caller gives the documents or excerpts.",
-    "It knows contract numbers only in the pattern it was built for, such as DD-2023-118."
+    "It searches no store of documents itself: the caller gives the ranked passages, the documents or the excerpts.",
+    "It knows a contract only by a number of the form letters-year-number in the file name (such as HB-2025-044); a passage whose file name holds no such number is never elected, and of two contracts that both hold an answer the newer number wins.",
+    "It reads an amount only when one of nine currency codes (SAR, AED, USD, EUR, GBP, QAR, BHD, KWD, OMR) stands before a figure with commas between the thousands, in English: another currency, a currency sign, the currency in words or after the figure, a figure without commas or in the continental form, a label in Arabic and an amount under 1,000 are not read.",
+    "It knows a worked example only by four English wordings (for example, worked example, e.g., if the Accepted Contract Amount) within 160 characters before the figure: an example worded otherwise (for instance, by way of illustration, assume, say, Example:, 'e.g' without its last stop), one under a heading on a line above it, or one with a shortened word and full stop between the wording and the figure (excl. VAT, incl. VAT, approx., per cent., No.) is taken for a real row at any figure and its contract is elected.",
+    "A real row that shares its sentence with an example wording is taken for an example and its contract is not elected: an aside in square brackets or never closed, an example joined to the real row by a comma or with no full stop between, a real sentence that opens 'If the Accepted Contract Amount of', 'e.g.' in the label with no bracket, a table flattened to one line, an example that ends in '?' or in a full stop inside quotation marks, and rows parted by a bare carriage return, a vertical tab, a form feed or U+2028 (a sentence ends only at a full stop and space, a semicolon or a line feed).",
+    "A worked example that also states the rate (0.1% per day) is elected through the rate test, which has no example test.",
+    "It reads a Time for Completion row when a dotted clause number (3.2, 1.1.84), the label (with or without 'for the whole of the Works') and a figure in days follow one another with at most 24 spaces, pipes, colons, dots, hyphens or en dashes between, or when the passage says 'whole of the Works' or stands under a Contract Data heading. It does not read: a row numbered '12.', 'A.4', 'Item 5' or '(c)' or not numbered; 'of the Works', 'for the Works', 'shall be', '=', a comma, underscores, an em dash, a bracketed note or a sub-clause column between the label and the days; a dot leader longer than 24 characters; a value in months, weeks or words, with a comma in the thousands, worded 'within 730 days', or standing before the label.",
+    "A numbered line labelled Time for Completion whose days are days of progress is told from the row only by eight words after the figure (elapsed, remaining, of delay, late, behind, overrun, extension, extended): '4.2 Time for Completion: 412 days to date' (or used, so far, have elapsed, granted, claimed, offered) elects its contract and takes the pool from an older contract's real row, and so does the row of a zone ('3.3 Time for Completion 90 days for Zone B').",
+    "A passage that holds a date range of the form Mar-25 to Jun-26, or the words permit tracking or commencement-completion, is never a Time for Completion answer, a real row in the same passage included.",
+    "A passage that names the Defects Notification Period with any period within 140 characters after it is taken as stating it: a letter, a progress report ('112 days elapsed'), a pointer with a notice period, 'expires ... within 56 days' and a notice row elect their contract, also against an older contract's real row; a period-first row with a note between the period and the label is not read.",
+    "It reads the query, the file names and the passages as text whatever their type, and takes coverage counts as given (negative, more indexed than the total, a total of zero): a product checks these itself.",
+    "The card names three of the nine input fields the code reads, and says 'refused' for coverage without counts where the code answers 'error' when neither counts nor excerpts are given.",
+    "Outside the Store a product brings its own block registry.",
+    "Environment switches turn its rules off one by one (COMPOSE_REJECT_E1_TOY_ACA=0 turns the example test off), and a question on a bill page total that does not say 'part summary' or 'page total' is known only when it names a bill, a BOQ, demolition or site clearance."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "orchestrator's blind certifier (AI)",
   "testing": {
-    "not_covered": [],
-    "passed": 57,
-    "ran": 57
+    "not_covered": [
+      "The other ask shapes of the election (who the Engineer is, bill-of-quantities items and part totals) were run only by the repo's own tests, not by cases of the certifier.",
+      "No language but English.",
+      "The environment switches set to off.",
+      "Very large pools and calls made at the same time; speed was timed on single passages of 200,000 characters only."
+    ],
+    "passed": 632,
+    "ran": 632
   },
   "verdict": "pass_with_limits"
 }
