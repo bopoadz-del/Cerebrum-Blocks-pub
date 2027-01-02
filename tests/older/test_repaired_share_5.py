@@ -42,7 +42,10 @@ def test_a_file_only_the_input_names_is_opened_only_in_the_product_s_folder(tmp_
     assert "outside the folder" in refused("safety_world_detector", {"file_path": str(outside)})
 
 
-def test_a_request_does_not_change_what_the_product_said_by_the_field_s_other_name():
+def test_a_request_does_not_change_what_the_product_said_by_the_field_s_other_name(monkeypatch, tmp_path):
+    from tests import commission_schedule
+
+    commission_schedule.use(monkeypatch, tmp_path)
     said = {"product_type": "life_fyc", "premium": 1000, "agent_level": "senior"}
     assert "not the request's" in refused("agency_commission_engine", {"annualized_premium": 1000000}, **said)
     assert "not the request's" in refused("agency_commission_engine", {"schedule_key": "pc_new"}, **said)
