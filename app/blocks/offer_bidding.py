@@ -235,9 +235,17 @@ class OfferBiddingBlock(UniversalBlock):
         self.task_offers.setdefault(data["task_id"], []).append(offer_id)
         return public
 
+    @staticmethod
+    def _task(task_id: Any) -> str:
+        """A task's id as one text, however it was sent: 77, 77.0 and "77" are one task, and so are 1 and true."""
+        if isinstance(task_id, bool) or (isinstance(task_id, float) and task_id.is_integer()):
+            task_id = int(task_id)
+        return str(task_id)
+
     def _accepted(self, task_id: Any) -> Optional[str]:
-        """The offer of the task that was accepted, or None. A task is the same task whether its id is sent as a text or as a number."""
-        return next((one for one, record in self.offers.items() if str(record["task_id"]) == str(task_id) and record["state"] == "accepted"), None)
+        """The offer of the task that was accepted, or None."""
+        task = self._task(task_id)
+        return next((one for one, record in self.offers.items() if self._task(record["task_id"]) == task and record["state"] == "accepted"), None)
 
     def _decide(self, data: Dict[str, Any], target: str) -> Dict[str, Any]:
         try:
@@ -263,7 +271,7 @@ class OfferBiddingBlock(UniversalBlock):
             return {"status": "error", "error": "not_the_customer_of_this_offer", "offer_id": data["offer_id"]}
         declined: List[str] = []
         if target == "accepted":
-            declined = [one for one, other in self.offers.items() if str(other["task_id"]) == str(record["task_id"])
+            declined = [one for one, other in self.offers.items() if self._task(other["task_id"]) == self._task(record["task_id"])
                         and one != data["offer_id"] and other["state"] in ("open", "countered")]
             for one in declined:
                 self.offers[one]["state"] = "declined"

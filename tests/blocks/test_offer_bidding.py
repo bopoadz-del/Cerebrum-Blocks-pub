@@ -238,7 +238,8 @@ async def test_an_id_that_can_name_no_offer_finds_none(offer_id, operation):
     assert refused["status"] == "error" and refused["error"] == "offer_not_found", refused
 
 
-@pytest.mark.parametrize("world, task, again", [(WORLDS[0], "77", 77), (WORLDS[1], 12, "12")])
+@pytest.mark.parametrize("world, task, again", [(WORLDS[0], "77", 77), (WORLDS[1], 12, "12"), (WORLDS[0], 77, 77.0), (WORLDS[1], "77", 77.0),
+                                                (WORLDS[0], 1, True), (WORLDS[1], 12.0, 12)])
 async def test_a_task_is_the_same_task_whether_its_id_is_a_text_or_a_number(world, task, again):
     block = make_block()
     for provider in (world["provider"], world["other"]):
