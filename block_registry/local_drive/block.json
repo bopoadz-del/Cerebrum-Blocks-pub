@@ -10,9 +10,9 @@
   "description": "Lists, reads and writes text files in one folder of this machine (LOCAL_DRIVE_ROOT, else the folder files of DATA_DIR). Nothing outside it can be named, and the program's own records in it (kept/, audit_waiting/, *.db) are refused and never listed. A folder_path beside the input is the limit for that call: a request may name a place inside it, never one outside. A list longer than limit says so and gives the total.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "e56ec91d5edd28f627e731b4b2aca30496ce8eba09d0789a5e41db10598e2824",
+    "block.json": "100bb934b123ae1b1252e501614446756ca52d4c3bd9e2304ad9c107eceada03",
     "block.py": "b7afc7394fe677973b4db66e138afa049b6214a65e0b77916500a864f43c423a",
-    "certificate.json": "c8f7c255100c5724ebda17eafe600aa0ed3f464c311e68b245814cfce1331e37"
+    "certificate.json": "792b8cafee9747b4056734fb8f707316200f63b243a3b4863e6c9524711c9aa6"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/local_drive:latest",
@@ -100,7 +100,7 @@
     }
   ],
   "requires": [],
-  "signature": "uYXhdDaaYQn/lk3ELu96cJFptu4kjsF9WXzxMu6AikQ5XDPBh9RlxQ14bUbWl1Da5kYVf0fAeKEKJos2zZ3vBA==",
+  "signature": "bMeolT7nwbOU/ka1l+ERIaUZfWnTVgpyO1eh8N0To5mUhWtECIj3XWT4h5eKscOmfV+99KK8dZKFsGRpef3LDQ==",
   "tags": [
     "integration",
     "storage",
