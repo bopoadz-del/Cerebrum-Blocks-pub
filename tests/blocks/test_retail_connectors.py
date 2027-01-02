@@ -7,6 +7,8 @@ connectors never built are not offered; read-only connectors refuse push.
 from __future__ import annotations
 
 import asyncio
+import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -95,6 +97,13 @@ def test_a_connector_never_built_is_not_offered(gone):
     r = _p(RetailConnectorsBlock(), {"action": "pull", "connector_id": gone})
     assert r["status"] == "error" and "unknown connector_id" in r["error"]
     assert gone not in r["detail"]["known"]
+
+
+@pytest.mark.parametrize("gone, key", [("sap_erp", "SAP"), ("store_digital_twin", "DIGITAL_TWIN"), ("crm_loyalty", "CRM"), ("entra_id", "ENTRA")])
+def test_the_card_names_no_connector_never_built(gone, key):
+    card = json.loads((Path(__file__).resolve().parents[2] / "block_registry" / "retail_connectors" / "block.json").read_text(encoding="utf-8"))
+    said = json.dumps({"acceptance": card["acceptance"], "reads": card["reads"]})
+    assert gone not in said and f"RETAILOPS_{key}_" not in said
 
 
 @pytest.mark.parametrize("operation", ["publish_dataset", "refresh_semantic_model", "get_embed_url"])

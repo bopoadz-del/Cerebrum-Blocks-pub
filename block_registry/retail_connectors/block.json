@@ -1,13 +1,8 @@
 {
   "acceptance": [
     {
-      "check": "pull on the unconfigured sap_erp honest stub is refused (never fabricates ERP data)",
-      "id": "sap_erp_pull_refused",
-      "status": "refused"
-    },
-    {
-      "check": "pull on store_digital_twin honest stub is refused (never fabricates planogram data)",
-      "id": "digital_twin_pull_refused",
+      "check": "pull on an unconfigured pos, inventory_wms or supplier_edi is refused with error_code not_configured (never makes a record up)",
+      "id": "unconfigured_pull_refused",
       "status": "refused"
     },
     {
@@ -70,19 +65,7 @@
     },
     {
       "kind": "credential",
-      "scope": "env:RETAILOPS_CRM_API_KEY"
-    },
-    {
-      "kind": "credential",
-      "scope": "env:RETAILOPS_DIGITAL_TWIN_API_KEY"
-    },
-    {
-      "kind": "credential",
       "scope": "env:RETAILOPS_EDI_API_KEY"
-    },
-    {
-      "kind": "credential",
-      "scope": "env:RETAILOPS_ENTRA_CLIENT_SECRET"
     },
     {
       "kind": "credential",
@@ -91,10 +74,6 @@
     {
       "kind": "credential",
       "scope": "env:RETAILOPS_POWERBI_CLIENT_SECRET"
-    },
-    {
-      "kind": "credential",
-      "scope": "env:RETAILOPS_SAP_API_KEY"
     },
     {
       "kind": "credential",
