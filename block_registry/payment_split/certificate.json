@@ -1,35 +1,18 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "bdabcfc54bfeee20222c8fe54c937da831b5db0509083fda8cafc6776de37225",
+  "content_hash": "07a89decf6daed811070cce6a9d6a71dcb6c8dbb8d90007eaecc575393ec0dfd",
   "files": [
-    "app/blocks/auth.py",
-    "app/blocks/billing.py",
-    "app/blocks/config.py",
-    "app/blocks/database.py",
     "app/blocks/payment_split.py",
-    "app/blocks/team.py",
     "app/core/http_errors.py",
     "app/core/kept.py",
     "app/core/one_call.py",
     "app/core/product_says.py",
     "app/core/said.py",
     "app/core/universal_base.py",
-    "block_registry/auth/block.py",
-    "block_registry/billing/block.py",
-    "block_registry/config/block.py",
-    "block_registry/database/block.py",
-    "block_registry/database/kdatabase/__init__.py",
-    "block_registry/database/kdatabase/actions.py",
-    "block_registry/database/kdatabase/columns.py",
-    "block_registry/database/kdatabase/errors.py",
-    "block_registry/database/kdatabase/opening.py",
-    "block_registry/database/kdatabase/store.py",
-    "block_registry/database/requirements.txt",
-    "block_registry/payment_split/block.py",
-    "block_registry/team/block.py"
+    "block_registry/payment_split/block.py"
   ],
-  "graded_at": "2026-12-24T09:06:56Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T03:42:51Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -45,19 +28,23 @@
     "Amounts are written with $ whatever the currency; the block keeps no currency.",
     "process_sale has no key against one sale sent twice: it is recorded twice.",
     "It keeps no owner of a block: transfer_ownership refuses.",
-    "A creator_id of spaces said by the product beside the input is taken as a name and the sale is recorded for it (seen, not counted); in the request it is refused."
+    "A creator_id that is not a string (e.g. 42) is taken as a name, not refused as the wrong type.",
+    "list_transactions does not check limit: -1 is taken, and a non-number fails with Python's own slice error instead of a named refusal.",
+    "A sale under hold_funds counts in neither the available nor the held balance until release_hold.",
+    "The card names billing, team and database as required blocks; the code calls none of them."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "Paying through Stripe Connect: the block does not do it."
+      "Paying through Stripe Connect: the block does not do it.",
+      "Two callers releasing the same sale at the same moment in two processes: not run."
     ],
-    "passed": 36,
-    "ran": 36
+    "passed": 80,
+    "ran": 80
   },
   "verdict": "pass_with_limits"
 }

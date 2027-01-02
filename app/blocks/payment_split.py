@@ -516,6 +516,9 @@ class PaymentSplitBlock(UniversalBlock):
         reason = data.get("reason", "dispute")
         
         for t in self.transactions:
+            if t["id"] == transaction_id and t.get("released"):
+                return {"status": "error", "error": "already released: its shares are in the balances, so nothing of it is held",
+                        "transaction_id": transaction_id}
             if t["id"] == transaction_id:
                 t["status"] = "held"
                 t["hold_reason"] = reason
@@ -536,38 +539,44 @@ class PaymentSplitBlock(UniversalBlock):
         return {"error": "Transaction not found"}
         
     # Helper methods
+    @staticmethod
+    def _shares(t: Dict) -> List[tuple]:
+        """Who is owed what of a sale: the seller's share, and the referrer's bonus when there is one."""
+        shares = [(t["creator_id"], t["creator_earnings_cents"])]
+        if t.get("referrer_id") and t.get("referral_amount_cents", 0) > 0:
+            shares.append((t["referrer_id"], t["referral_amount_cents"]))
+        return shares
+
     async def _release_available_funds(self, creator_id: str) -> int:
-        """Release funds past hold period to available balance"""
+        """Release the sales past their hold period in which this party has a share: every share of such a
+        sale goes to its balance together, the referrer's bonus with the seller's share. What this party got."""
         now = datetime.utcnow()
         released = 0
-        
+
         for t in self.transactions:
-            if (t["creator_id"] == creator_id and 
-                not t.get("released") and 
-                t["status"] == "completed"):
-                
-                hold_until = datetime.fromisoformat(t["hold_until"])
-                if now >= hold_until:
-                    self.balances[creator_id] = self.balances.get(creator_id, 0) + t["creator_earnings_cents"]
-                    t["released"] = True
-                    released += t["creator_earnings_cents"]
-                    
+            owed = self._shares(t)
+            if (any(party == creator_id for party, _ in owed) and
+                not t.get("released") and
+                t["status"] == "completed" and
+                now >= datetime.fromisoformat(t["hold_until"])):
+                for party, cents in owed:
+                    self.balances[party] = self.balances.get(party, 0) + cents
+                    released += cents if party == creator_id else 0
+                t["released"] = True
+
         return released
-        
+
     async def _calculate_held_balance(self, creator_id: str) -> int:
-        """Calculate amount still in hold period"""
+        """What this party is owed of sales still in their hold period"""
         held = 0
         now = datetime.utcnow()
-        
+
         for t in self.transactions:
-            if (t["creator_id"] == creator_id and 
-                not t.get("released") and 
-                t["status"] == "completed"):
-                
-                hold_until = datetime.fromisoformat(t["hold_until"])
-                if now < hold_until:
-                    held += t["creator_earnings_cents"]
-                    
+            if (not t.get("released") and
+                t["status"] == "completed" and
+                now < datetime.fromisoformat(t["hold_until"])):
+                held += sum(cents for party, cents in self._shares(t) if party == creator_id)
+
         return held
         
     def health(self) -> Dict:
