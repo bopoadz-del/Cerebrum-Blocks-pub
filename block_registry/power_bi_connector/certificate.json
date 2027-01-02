@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "c398d230d3efaed49e6d137646446760a191a8644df078729d88d65aabbea4b5",
+  "content_hash": "06e5840da575491f5ad61167882851fc6ea1378773566e38b6c9e83e6bab9cdf",
   "files": [
     "app/blocks/power_bi_connector.py",
     "app/core/kept.py",
@@ -8,8 +8,8 @@
     "app/core/universal_base.py",
     "block_registry/power_bi_connector/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:14Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T03:39:34Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -19,25 +19,25 @@
   },
   "id": "power_bi_connector",
   "kind": "block",
-  "level": "prototype",
+  "level": "pilot",
   "limits": [
-    "Publishing a dataset and refreshing a model are not built and are refused; the embed address is a placeholder and says so.",
-    "pull gives sample rows, marked fictional.",
-    "What works is the export to CSV and XLSX and the reading of rows into one shape."
+    "A non-object input (a text, a list, a number) is taken as action 'status' and answers ok; it is not refused.",
+    "export_csv writes text that begins like a formula (=, +, -, @) as it is, so a spreadsheet may run it when the file is opened; nested objects and lists are written as Python text.",
+    "export_xlsx refuses a row holding a nested object or list with a raw error ('Cannot convert ... to Excel') rather than a plain refusal.",
+    "normalize checks only that a record has one KPI field; it does not check the values' types ('lots' passes as total_sales).",
+    "What works: CSV and XLSX export of the rows given, normalize of the caller's KPI records, and a workspace test with all four RETAILOPS_POWERBI_* settings. It pulls, publishes and embeds nothing."
   ],
-  "needs_account": [
-    "Power BI (Microsoft) account, for publishing, which is not built"
-  ],
+  "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "a real Power BI workspace"
+      "a real Power BI workspace and Azure AD tenant: test_connection was run only against a local stand-in on 127.0.0.1 (token and workspace endpoints), with the module's two address constants pointed at it"
     ],
-    "passed": 22,
-    "ran": 22
+    "passed": 88,
+    "ran": 88
   },
   "verdict": "pass_with_limits"
 }
