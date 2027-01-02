@@ -1,40 +1,31 @@
 {
   "acceptance": [
     {
-      "check": "publish_dataset returns status refused (honest not-implemented stub, never a fabricated publish)",
-      "id": "publish_dataset_refused",
-      "status": "refused"
-    },
-    {
-      "check": "refresh_semantic_model returns status refused (honest not-implemented stub)",
-      "id": "refresh_semantic_model_refused",
+      "check": "export_csv or export_xlsx with no rows is refused (never makes a row up)",
+      "id": "export_without_rows_refused",
       "status": "refused"
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Writes the rows given to it as a CSV or XLSX file for Power BI, and refuses when there are none: it never fills a file with made-up figures. pull gives sample rows for trying a screen and marks them fictional. Publishing a dataset and refreshing a model are not built and are refused; the embed address is a placeholder. With all four RETAILOPS_POWERBI_* settings, test_connection asks Azure for a token and looks up the workspace; without them it says not_configured.",
+  "description": "Writes the rows given to it as a CSV or XLSX file for Power BI, and refuses when there are none: it never fills a file with made-up figures. With all four RETAILOPS_POWERBI_* settings, test_connection asks Azure for a token and looks up the workspace; without them, or when that fails, it is refused. It pulls nothing, publishes nothing and gives no embed address: those are not built, and not offered.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "2c59e740fa4ca3337f0b0de856f2ab172903f4c88f45bb25694c7bc72f8cb037",
+    "block.json": "4e52db0df6cd1d090f7b49a94abef021222d9f74c100e137686207b956317949",
     "block.py": "5888e1207336e93dd70178c3d441c00b5c9ff626c4e6675f995481a206ce1bc2",
-    "certificate.json": "83484e7846833d99a37ea4ee5d4e276212b48b894e38fa8a6d03e8657b98932f"
+    "certificate.json": "1f2a03e8322e0f36369274e5b198286ef75d940177331f5f3a2977bdb184d222"
   },
   "id": "power_bi_connector",
   "inputs": [
     {
-      "description": "status | capabilities | test_connection | pull | normalize | export_csv | export_xlsx | publish_dataset | refresh_semantic_model | get_embed_url",
+      "description": "status | capabilities | test_connection | normalize | export_csv | export_xlsx",
       "name": "action",
       "options": [
         "status",
         "capabilities",
         "test_connection",
-        "pull",
         "normalize",
         "export_csv",
-        "export_xlsx",
-        "publish_dataset",
-        "refresh_semantic_model",
-        "get_embed_url"
+        "export_xlsx"
       ],
       "required": false,
       "type": "string"
@@ -76,13 +67,12 @@
     }
   ],
   "requires": [],
-  "signature": "vGLJWY82qQQfwhhMyy7B3JgEE8eFtNyLgGwlQwHYoKLfk7oQD/Fwhm0vYZGUoePIjYih5qdr0XBr+OntXBh0BQ==",
+  "signature": "qIitQQtfWiB/RLawNCplNI0uI+6AECE43qgeVGf81O+qQF/siyS54QL2YXcJ/c8stqlQcBdkrjR4AiCkmej7Cw==",
   "tags": [
     "connector",
     "power-bi",
     "analytics",
-    "export",
-    "mock-functional"
+    "export"
   ],
   "trust_tier": "platform",
   "version": "1.0.0",
