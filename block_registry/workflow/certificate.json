@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "3d641797cd98f00424902769ca9ad661176846c4cd862a89fe75c7d8c6656a28",
+  "content_hash": "340305f45b1e1cbaddfc4c521cecdbadb7db1b95c85a39a53f637cbabaf60d34",
   "files": [
     "app/blocks/workflow.py",
     "app/core/http_errors.py",
@@ -11,8 +11,8 @@
     "app/core/universal_base.py",
     "block_registry/workflow/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:13Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T03:54:56Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -25,19 +25,23 @@
   "level": "pilot",
   "limits": [
     "Every text in double braces is a reference, so a text such as 'Dear {{customer}}' that is meant for another program is refused.",
-    "A schedule runs by itself only while the program lives, otherwise when run_due is called; the block says so."
+    "A schedule runs by itself only while the program lives, otherwise when run_due is called; the block says so.",
+    "A setting of blanks only (MAX_PIPELINE_STEPS or WORKFLOW_STEP_TIMEOUT set to spaces) is refused at use as no whole number rather than taken as empty.",
+    "The card's acceptance entry 'unknown_action' says failed, yet the block refuses an unknown action ('Unknown action: bogus'); the card is stale there."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "PostgreSQL"
+      "PostgreSQL",
+      "a schedule firing by itself over a long-lived program (run_due was called instead)",
+      "the Docker image named on the card (cerebrum-block-base is not in this sandbox)"
     ],
-    "passed": 35,
-    "ran": 35
+    "passed": 355,
+    "ran": 355
   },
   "verdict": "pass_with_limits"
 }

@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "b8ceccc0a28e04c9e92c6d0cecaec48386079ea2149943908dfcf774e954877e",
+  "content_hash": "c6e3e8f9fce48915b2306bc11459809ee2b7a8c2a07a84f5dbb20a9b944b0728",
   "files": [
     "app/blocks/notification.py",
     "app/core/activation.py",
@@ -15,8 +15,8 @@
     "app/core/url_guard.py",
     "block_registry/notification/block.py"
   ],
-  "graded_at": "2026-12-31T13:25:40Z",
-  "graded_by": "a fresh AI certifier session, which neither wrote nor repaired it",
+  "graded_at": "2027-01-02T03:53:43Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -28,6 +28,9 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
+    "SMTP_PORT made only of spaces is not taken as empty: the mail is refused when it is sent, with 'the SMTP port is no number' and the setting named (the import still works). An empty SMTP_PORT is port 587.",
+    "A port number outside 1-65535 (SMTP_PORT=70000) is not refused as such: the mail is tried three times and fails with a connection error.",
+    "Only the port is read when mail is sent. SMTP_HOST, SMTP_USER, SMTP_PASS, SENDGRID_API_KEY, SLACK_WEBHOOK_URL and DEFAULT_FROM_EMAIL are still read once, when the block is imported; a change to them later is not seen until the program starts again.",
     "A plain send by mail that has no message but has a payload, an event, a subject or a page (html) is taken and called sent, though the message is said to be required. The text of the mail is then its subject, and where no subject was given a line such as '[notification] price_alert' (over SendGrid 'Cerebrum Notification'). notify does refuse a missing message.",
     "A payload does not go out by mail, and the answer does not say so. What the person is to read must stand in the message.",
     "A receiver or mail server that takes the message but answers too late is not recognised. In the trial the same notice went out three times within one try, was recorded as failed, and send_open sent it three times more. The card's 'one that may be out is shown as unsure and not sent twice' therefore holds when the program stops in between, not for a late answer. A webhook copy carries the same notice_id, so a receiver can tell a repeat; a mail carries no notice_id, and its delivery id is a new one at each send_open.",
@@ -55,17 +58,19 @@
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "a fresh AI certifier session, which neither wrote nor repaired it",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "a real SendGrid account and a real Slack address: both were tried with a played answer only",
-      "a real WhatsApp provider: connector_messaging was played",
-      "a person's own web address on the real internet: only addresses inside, which are refused, were tried",
+      "a real SendGrid account and a real Slack address: neither was reachable from the sandbox; only their 'not configured' answers and the repo's played-answer tests ran",
+      "a real WhatsApp provider: connector_messaging was not called with a live provider",
+      "a person's own web address on the real internet: the webhook went to a local stand-in on 127.0.0.1 (operator address, NOTIFY_WEBHOOK_ALLOW_PRIVATE=1)",
+      "a mail server that asks for a sign-in or for TLS: only a plain local stand-in on 127.0.0.1 was used",
       "PostgreSQL: the block keeps its records in a SQLite file only",
-      "a mail server that asks for a sign-in or for TLS: only a plain local one was tried"
+      "the Docker image of the card: not built",
+      "tests/core/test_ssrf_guard_wired.py::test_validate_public_url_allows_public_host: left out, it needs DNS, which this sandbox has not"
     ],
-    "passed": 47,
-    "ran": 47
+    "passed": 327,
+    "ran": 327
   },
   "verdict": "pass_with_limits"
 }
