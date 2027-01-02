@@ -366,3 +366,49 @@ def test_the_text_with_its_line_breaks_kept_has_the_same_places(text):
 def test_an_example_on_one_line_with_its_figure_is_still_an_example(real, other, cur, words, cue):
     example = f"Notes\nAccepted Contract Amount, {cue} {cur} 3,750,000.00, gives the daily amount\nEnd of notes"
     assert m.chunk_accepted_contract_amount_is_only_toy(example) is True and m.chunk_has_real_accepted_contract_amount(example) is False
+
+
+# --- a rule is known by its words, whatever project it is met in --------------
+
+@pytest.mark.parametrize("real, other, cur, words", ROUND_WORLDS)
+@pytest.mark.parametrize("label", [
+    "1.1.1 Accepted Contract Amount (lump sum (fixed), e.g. as accepted in the Letter of Acceptance), excluding VAT: {cur} 47,250,000.00",
+    "Accepted Contract Amount (for example the sum (lump) named in the Letter of Acceptance) excluding VAT: {cur} 47,250,000.00",
+])
+def test_an_example_in_an_aside_that_holds_an_aside_leaves_the_real_row_real(real, other, cur, words, label):
+    chunk = label.format(cur=cur)
+    assert m.chunk_has_real_accepted_contract_amount(chunk) is True and m.chunk_accepted_contract_amount_is_only_toy(chunk) is False
+    ranked = iter([(f"{other} Conditions.pdf", POINTER), (f"{real} Form of Agreement.pdf", chunk)])
+    assert m.elect_answer_bearing_contract(f"Calculate the delay damages per day in {cur}.", ranked) == real.lower()
+
+
+TFC_ASK = "How many days is the Time for Completion?"
+
+
+@pytest.mark.parametrize("real, other, cur, words", ROUND_WORLDS)
+@pytest.mark.parametrize("row", [
+    "1.1.75 Time for Completion 730 days", "1.1.84 Time for Completion 730 days", "1.1.3.3 Time for Completion 410 days",
+    "14.2 | Time for Completion | 365 days", "1.1.9: Time for Completion ..... 540 days",
+])
+def test_the_numbered_time_for_completion_row_is_known_at_any_clause_number(real, other, cur, words, row):
+    assert m.chunk_states_time_for_completion(row) is True
+    ranked = iter([(f"{other} Conditions.pdf", "8.2 The Contractor shall complete the whole of the Works within the Time for Completion."),
+                   (f"{real} Contract Data.pdf", row)])
+    assert m.elect_answer_bearing_contract(TFC_ASK, ranked) == real.lower()
+
+
+@pytest.mark.parametrize("real, other, cur, words", ROUND_WORLDS)
+@pytest.mark.parametrize("text", [
+    "1.1.75 Special Provisions. The Time for Completion is stated elsewhere; notices within 28 days and 730 days",
+    "1.1.84 Special Provisions. The Time for Completion is stated elsewhere; notices within 28 days and 730 days",
+])
+def test_a_clause_number_alone_makes_no_time_for_completion_row(real, other, cur, words, text):
+    ranked = iter([(f"{real} Conditions.pdf", text)])
+    assert m.elect_answer_bearing_contract(TFC_ASK, ranked) is None
+
+
+@pytest.mark.parametrize("name", ["Community hall", "Pump station", "Block C podium"])
+def test_a_dated_schedule_row_is_a_programme_whatever_it_is_named(name):
+    row = "1.1.1 Time for Completion for the whole of the Works 730 days"
+    assert m.chunk_states_time_for_completion(row) is True
+    assert m.chunk_states_time_for_completion(f"{row}\n{name} Jan-25 to Mar-26 permit issued") is False

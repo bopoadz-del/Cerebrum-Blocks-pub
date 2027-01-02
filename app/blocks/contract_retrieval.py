@@ -84,7 +84,8 @@ def _aca_own_words(before: str, after: str) -> str:
     sentence, or in an aside closed before the figure, is not its own."""
     ends = list(_ACA_SENTENCE_END_RE.finditer(before or ""))
     own_before = (before or "")[ends[-1].end():] if ends else (before or "")
-    own_before = _ACA_CLOSED_ASIDE_RE.sub(" ", own_before)
+    while _ACA_CLOSED_ASIDE_RE.search(own_before):  # an aside may hold an aside: take them out from the inside
+        own_before = _ACA_CLOSED_ASIDE_RE.sub(" ", own_before)
     stop = _ACA_SENTENCE_END_RE.search(after or "")
     own_after = (after or "")[:stop.start()] if stop else (after or "")
     return f"{own_before} {own_after}"
@@ -205,8 +206,8 @@ _CD_HIGH_SIGNAL_KEY_RE = re.compile(
 def _peel_trailing_filled_value(text: str) -> tuple[str, str] | None:
     """Split a scanned Contract Data line whose value is glued to the key.
 
-    Live A3/A5: OCR / table extraction yields
-    ``1.1.75 Time for Completion for the whole of the Works 852 days``
+    OCR / table extraction yields
+    ``1.1.1 Time for Completion for the whole of the Works 730 days``
     with no pipe, colon or dot-leader. The duration (or percentage) then
     lives in the key, so :func:`particulars_chunk_states_a_value` — which
     requires a value side — cannot see a filled particular, the unnamed
@@ -352,8 +353,8 @@ def filled_particulars_rows(chunk: str) -> list[tuple[str, str]]:
 
     Used by the unnamed-contract election so it can require that the
     *asked* label's value is filled, not merely that the window contains
-    some other filled sibling plus the label as an unfilled key. Live
-    A3/A5 on a two-year corpus: a DD-2022-175 window with a filled
+    some other filled sibling plus the label as an unfilled key. On a
+    corpus of two contracts: an older contract's window with a filled
     Accepted Contract Amount and a bare Time for Completion key used to
     lock the pool to the wrong year.
 
@@ -398,7 +399,7 @@ _CESMM_OCR_SPACE_RE = re.compile(r"\b([A-Za-z])[ \t]+(\d+\.\d+)\b")
 def normalize_cesmm_item_codes(text: str) -> str:
     """Collapse ``[A-Z]\\s+\\d+`` to ``[A-Z]\\d+`` in ``text``.
 
-    Live WAVE 2 B5: Neon ``ILIKE '%D549.2%'`` was 0 hits while
+    Seen on a live store: ``ILIKE '%D549.2%'`` was 0 hits while
     ``ILIKE '%D 549.2%'`` was 2 — Tesseract wrote the class letter and
     the digits as separate tokens. Callers must run this at index time
     (chunk text) and at query time (identifiers + match text) so either
@@ -506,7 +507,7 @@ def extract_contract_doc_ids(text: str) -> List[str]:
     """Return lowercase PREFIX-YEAR-SEQ contract/doc ids in ``text``.
 
     Used to scope a named-contract question to that contract's files so a
-    DD-2023 question cannot surface DD-2022 chunks. Empty when the text
+    question on one contract cannot surface another contract's chunks. Empty when the text
     names no such id.
     """
     if not text:
@@ -525,8 +526,8 @@ def _contract_id_recency(cid: str) -> Tuple[int, int]:
     """Sort key for PREFIX-YEAR-SEQ: newer year, then higher sequence.
 
     Unnamed Master Corpus questions can retrieve a filled Time for
-    Completion from more than one package (DD-2022-175 demolition at
-    548 days, DD-2023-118 infrastructure at 852). First-in-rank used to
+    Completion from more than one package (an older one at one number of
+    days, a newer one at another). First-in-rank used to
     lock the pool to whichever cosine arrived first. The later executed
     package owns the unnamed ask; the earlier one stays reachable by
     naming its id (#443).
@@ -1009,10 +1010,11 @@ def chunk_states_engineer_identity(text: str) -> bool:
 # --- donor app/core/rag/retriever.py:L3161-L3161 (_TFC_DAYS_RE)
 _TFC_DAYS_RE = re.compile(r"(?i)\b(\d{2,4})\s+(?:calendar\s+|working\s+)?days\b")
 
-# --- donor app/core/rag/retriever.py:L3162-L3165 (_TFC_PERMIT_TRACKER_RE)
+# A permit tracker or a dated schedule row ("Mar-25 to Jun-26") is a programme, not the
+# Time for Completion particular, whatever the row is named.
 _TFC_PERMIT_TRACKER_RE = re.compile(
     r"(?i)permit[- ]track|commencement[- ]completion|"
-    r"community\s+[a-z0-9-]+\s+\w{3}-\d{2}\s+to\s+\w{3}-\d{2}",
+    r"\b[a-z]{3}-\d{2}\s+to\s+[a-z]{3}-\d{2}\b",
 )
 
 # --- donor app/core/rag/retriever.py:L3168-L3171 (_TFC_SECTIONAL_RE)
@@ -1021,8 +1023,9 @@ _TFC_SECTIONAL_RE = re.compile(
     r"(?:\d+|[ivxlcd]+|[a-z]\b|of\s+(?:the\s+)?works)",
 )
 
-# --- donor app/core/rag/retriever.py:L3172-L3172 (_TFC_CLAUSE_1175_RE)
-_TFC_CLAUSE_1175_RE = re.compile(r"(?i)\b1\.1\.75\b")
+# A numbered Contract Data row whose label is Time for Completion, whatever number
+# the project's form gives it (the number, then pipes, a colon or dot leaders, then the label).
+_TFC_CLAUSE_ROW_RE = re.compile(r"(?i)\b\d+(?:\.\d+){1,3}\b[\s|:.\-\u2013]{0,12}time\s+for\s+completion\b")
 
 # --- donor app/core/rag/retriever.py:L3173-L3176 (_TFC_POINTER_RE)
 _TFC_POINTER_RE = re.compile(
@@ -1091,14 +1094,14 @@ def _tfc_row_is_whole_works(key: str, chunk_text: str = "") -> bool:
     """Positive test: this key is the whole-Works particular, not a lookalike.
 
     A Vol-2 sentence that mentions Time for Completion and peels
-    ``within 90 days`` as a value is not clause 1.1.75.
+    ``within 90 days`` as a value is not the numbered Time for Completion row.
     """
     k = key or ""
     if not k or _CD_MILESTONE_CHUNK_RE.search(k) or _TFC_SECTIONAL_RE.search(k):
         return False
     if _TFC_POINTER_RE.search(k):
         return False
-    if _CD_WHOLE_WORKS_QUERY_RE.search(k) or _TFC_CLAUSE_1175_RE.search(k):
+    if _CD_WHOLE_WORKS_QUERY_RE.search(k) or _TFC_CLAUSE_ROW_RE.search(k):
         return True
     if not re.search(r"(?i)time\s+for\s+completion", k):
         return False
@@ -1106,7 +1109,7 @@ def _tfc_row_is_whole_works(key: str, chunk_text: str = "") -> bool:
         return False
     return bool(
         _CD_PARTICULARS_PREFIX_RE.search(chunk_text or "")
-        or _TFC_CLAUSE_1175_RE.search(chunk_text or "")
+        or _TFC_CLAUSE_ROW_RE.search(chunk_text or "")
     )
 
 # --- donor app/core/rag/retriever.py:L3299-L3328 (_tfc_days_from_block)
@@ -1116,7 +1119,7 @@ def _tfc_days_from_block(block: str) -> Optional[str]:
     if not blob:
         return None
     anchors = (
-        _TFC_CLAUSE_1175_RE,
+        _TFC_CLAUSE_ROW_RE,
         re.compile(r"(?i)time\s+for\s+completion"),
         _CD_WHOLE_WORKS_QUERY_RE,
     )
@@ -1256,7 +1259,7 @@ def chunk_states_time_for_completion(text: str) -> bool:
         return False
     if not (
         _CD_WHOLE_WORKS_QUERY_RE.search(blob)
-        or _TFC_CLAUSE_1175_RE.search(blob)
+        or _TFC_CLAUSE_ROW_RE.search(blob)
         or _CD_PARTICULARS_PREFIX_RE.search(t)
         or (
             _CD_HEADING_IN_CHUNK_RE.search(t)
@@ -1305,7 +1308,7 @@ _DNP_TOC_RE = re.compile(
 
 # --- donor app/core/rag/retriever.py:L3948-L3966 (query_asks_for_defects_notification_period)
 def query_asks_for_defects_notification_period(query: str) -> bool:
-    """True for A6 (Defects Notification Period), not A2/A3/A5/A9/C1/E1/F1."""
+    """True for a question on the Defects Notification Period, and for no other ask."""
     q = query or ""
     if not q or _DEFINITION_QUESTION_RE.search(q):
         return False
@@ -1780,8 +1783,8 @@ def filename_matches_named_contracts(
 
     The upload filename is the authority — live corpus contract numbers
     live there. An unresolved filename falls back to a *contiguous* id in
-    chunk text. Token-soup matching ('dd' + '2023' + '118' scattered) is
-    rejected: a DD-2022 Conditions of Contract chunk can contain those
+    chunk text. Token-soup matching (the letters, the year and the number scattered) is
+    rejected: another contract's Conditions of Contract chunk can contain those
     tokens as a prefix, a date, and a clause number.
     """
     if not named_ids:
@@ -1811,9 +1814,9 @@ def particulars_row_answers_asked_label(query: str, text: str) -> bool:
     ask was recognised.
 
     #496 required label overlap on the chunk body. That still elects a
-    mixed window whose TfC / Delay Damages *key* is unfilled. Live
-    d7a4ca8 A3/A5: DD-2022-175 won, Volume 4 ``548 days`` and Sub-Clause
-    8.8 stayed in the pool, and DD-2023-118's 852-day / 0.1% rows were
+    mixed window whose TfC / Delay Damages *key* is unfilled. Seen
+    on two contracts: the older one won, its days row and Sub-Clause
+    8.8 stayed in the pool, and the newer one's days and percentage rows were
     fenced out. The asked label's own value must be filled.
 
     When the ask has no named field (a bare "Contract Data" lookup), the
@@ -2036,7 +2039,7 @@ def elect_answer_bearing_contract(
     order. It may be a lazy iterable: nothing is consumed for a question that
     wants no particular. When the ask is particulars-shaped the walk reads
     every candidate so a later-year filled row can beat an earlier-year
-    filled row that happened to rank first (live A3/A5 on d7a4ca8).
+    filled row that happened to rank first.
     Returns the winning PREFIX-YEAR-SEQ, or None to leave the choice to
     arrival order (today's behaviour).
 
@@ -2045,9 +2048,9 @@ def elect_answer_bearing_contract(
     does not merely outrank the rest — it DELETES the other contract from the
     result set. On the live Master Corpus that is decided by whichever chunk
     happens to sort first, and wave-1 measured both outcomes on one corpus in
-    one session: A2 and A6 passed because a DD-2023-118 Contract Data row
-    sorted first, while A5 and A9 failed because a DD-2022-175 Conditions of
-    Contract clause did — and once it had, the DD-2023-118 row holding the
+    one session: two questions passed because the newer contract's Contract Data row
+    sorted first, while two failed because the older contract's Conditions of
+    Contract clause did — and once it had, the newer contract's row holding the
     answer could not appear at any rank.
 
     A General Conditions clause or a defined-term glossary entry is not an
@@ -2066,7 +2069,7 @@ def elect_answer_bearing_contract(
     the wrong-year chunk that wins is different every time:
 
     * a filled Contract Data particulars row, for a particular or a numbered
-      contract Schedule (wave-1 A3/A5/A9, wave-2 G1);
+      contract Schedule;
     * a chunk of a bill of quantities, for measured scope (wave-2 F1, whose
       three citations were all another year's Conditions of Contract prose
       describing the demolition scope in words).
@@ -2127,8 +2130,7 @@ there is ``no such clause`` — those phrases claim a complete search of a
 corpus that is still being ingested. Rewrite them to
 ``not found in the N indexed``.
 
-The 2,935 / 6,206 pair used in tests is the historical coverage fixture,
-not a claim about live Neon.
+The pair of counts used in tests is a fixture, not a claim about any live store.
 """
 
 
@@ -2285,7 +2287,7 @@ class ContractRetrievalBlock(UniversalBlock):
     ui_schema = {
         "input": {
             "type": "json",
-            "placeholder": '{"action": "elect", "query": "What are the Delay Damages for the whole of the Works?", "ranked_docs": [["DD-2022-175 ....pdf", "Sub-Clause 8.8 ..."], ["DD-2023-118 ....pdf", "8.8 Delay Damages ... 0.1% ..."]]}',
+            "placeholder": '{"action": "elect", "query": "What are the Delay Damages for the whole of the Works?", "ranked_docs": [["AB-2022-001 ....pdf", "Sub-Clause 8.8 ..."], ["AB-2023-002 ....pdf", "8.8 Delay Damages ... 0.1% ..."]]}',
             "multiline": True,
         },
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}, {"name": "result", "type": "json", "label": "Result"}]},
