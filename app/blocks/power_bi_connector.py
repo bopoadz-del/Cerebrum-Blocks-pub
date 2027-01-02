@@ -1,28 +1,23 @@
-"""Power BI connector — export of the caller's rows, publish/refresh stubs, embed placeholder.
+"""Power BI connector — export of the caller's rows, and a test of the workspace.
 
 Ported from C:\\Users\\<owner>\\<private-product>\\backend\\app\\retailops\\
-integrations\\connectors\\power_bi.py (PowerBiConnector) and
-integrations\\mock_data.py (power_bi_kpi_rows + STORE_IDS) /
-integrations\\base.py (deterministic_rng).
+integrations\\connectors\\power_bi.py (PowerBiConnector).
 
 The CSV/XLSX export writes the rows the caller gives and refuses without any:
-it never fills a file with made-up figures. The KPI dataset pull gives sample
-rows for trying a screen, and says so (``fictional: true``). "Publish dataset" and "refresh semantic model"
-stay honest stubs (refused, per the donor's not_implemented responses); the
-embed dashboard URL is an explicit placeholder, never a fabricated real
-link. When all four RETAILOPS_POWERBI_* values are configured,
-test_connection performs a real Azure AD client-credentials token request +
-a real Power BI REST call to verify workspace access. No credentials are
-hardcoded; nothing is attempted without them.
+it never fills a file with made-up figures. When all four RETAILOPS_POWERBI_*
+values are configured, test_connection performs a real Azure AD
+client-credentials token request + a real Power BI REST call to verify
+workspace access; without them, or when that fails, it is refused. No
+credentials are hardcoded; nothing is attempted without them. The block pulls
+nothing from Power BI, publishes nothing to it, and gives no embed address:
+those are not built, and not offered.
 """
 from __future__ import annotations
 
 import base64
 import csv
-import hashlib
 import io
 import os
-import random
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -50,41 +45,12 @@ ENV_KEYS = (
     "RETAILOPS_POWERBI_WORKSPACE_ID",
 )
 
-# Ported from <client> mock_data.py.
-STORE_IDS = [f"ST-{n:03d}" for n in (101, 102, 103, 104, 105)]
-
-
-def deterministic_rng(*parts: str) -> random.Random:
-    """Ported from <client> integrations/base.py deterministic_rng."""
-    seed_material = "|".join(parts).encode("utf-8")
-    seed = int(hashlib.sha256(seed_material).hexdigest(), 16)
-    return random.Random(seed)
-
-
-def power_bi_kpi_rows(seed_key: str, count: int = 14) -> List[Dict[str, Any]]:
-    """Ported from <client> integrations/mock_data.py power_bi_kpi_rows.
-
-    Fictional daily KPI rows for the Power BI export stub — deterministic
-    fiction, clearly labeled, never presented as live data.
-    """
-    rng = deterministic_rng("powerbi", seed_key)
-    rows: List[Dict[str, Any]] = []
-    for i in range(count):
-        store = rng.choice(STORE_IDS)
-        rows.append({
-            "date": f"2026-07-{(i % 28) + 1:02d}",
-            "store_id": store,
-            "total_sales": round(rng.uniform(4000, 22000), 2),
-            "transaction_count": rng.randint(120, 900),
-            "stockout_events": rng.randint(0, 6),
-            "supplier_delay_events": rng.randint(0, 3),
-        })
-    return rows
-
-
 #: The fields of the shared KPI shape, and where each is read.
 _KPI_FIELDS = {"date": "date", "store": "store_id", "total_sales": "total_sales", "transaction_count": "transaction_count",
                "stockout_events": "stockout_events", "supplier_delay_events": "supplier_delay_events"}
+
+#: What the block does; every one of them is built.
+ACTIONS = ("status", "capabilities", "test_connection", "normalize", "export_csv", "export_xlsx")
 
 #: The most signs one cell of an XLSX file holds.
 _CELL = 32767
@@ -117,23 +83,21 @@ def _fill(ws, rows: List[Dict[str, Any]]) -> None:
 
 
 class PowerBiConnectorBlock(UniversalBlock):
-    """Power BI KPI export connector — mock-functional port from <client>."""
+    """Power BI KPI export connector, ported from <client>: it makes no rows up."""
 
     name = "power_bi_connector"
     version = "1.0.0"
     description = (
-        "mock-functional — Power BI connector ported from "
+        "Power BI connector ported from "
         "C:\\Users\\<owner>\\<private-product>\\backend\\app\\retailops\\"
-        "integrations\\connectors\\power_bi.py (+ mock_data.py, base.py). CSV/XLSX "
-        "export of the rows given, refused without any; pull gives sample rows "
-        "marked fictional (never live data); publish_dataset and "
-        "refresh_semantic_model are honest not-implemented stubs (refused); "
-        "embed URL is an explicit placeholder. With all RETAILOPS_POWERBI_* "
-        "configured, test_connection performs a real Azure AD token request "
-        "and Power BI workspace check."
+        "integrations\\connectors\\power_bi.py. CSV/XLSX export of the rows "
+        "given, refused without any; normalize of the caller's KPI records. With "
+        "all RETAILOPS_POWERBI_* configured, test_connection performs a real Azure "
+        "AD token request and Power BI workspace check; unconfigured or failed, it "
+        "is refused. It pulls, publishes and embeds nothing, and no rows are made up."
     )
     layer = 2
-    tags = ["connector", "power-bi", "analytics", "export", "mock-functional"]
+    tags = ["connector", "power-bi", "analytics", "export"]
     requires = []
 
     default_config = {}
@@ -142,7 +106,7 @@ class PowerBiConnectorBlock(UniversalBlock):
     ui_schema = {
         "input": {
             "type": "json",
-            "placeholder": '{"action": "pull", "cursor": "default"}',
+            "placeholder": '{"action": "export_csv", "rows": [{"date": "2026-07-01", "total_sales": 5000}]}',
             "multiline": True,
         },
         "output": {"type": "json", "fields": [{"name": "status", "type": "string", "label": "Status"}]},
@@ -181,46 +145,18 @@ class PowerBiConnectorBlock(UniversalBlock):
                     "connector_id": "power_bi",
                     "configured": self.available(),
                     "checked_at": datetime.now(timezone.utc).isoformat(),
-                    "source": "mock" if not self.available() else "configured-live-capable",
                 })
             if action == "capabilities":
-                return _envelope("ok", {
-                    "supported_actions": [
-                        "status", "capabilities", "test_connection", "pull",
-                        "normalize", "export_csv", "export_xlsx",
-                        "publish_dataset", "refresh_semantic_model", "get_embed_url",
-                    ],
-                    "implemented": ["export_csv", "export_xlsx", "kpi_dataset_pull", "normalize", "test_connection"],
-                    "not_implemented": ["publish_dataset", "refresh_semantic_model"],
-                    "placeholder": ["get_embed_url"],
-                })
+                return _envelope("ok", {"supported_actions": list(ACTIONS)})
             if action == "test_connection":
                 return await self._test_connection()
-            if action == "pull":
-                return await self._pull(payload)
             if action == "normalize":
                 return await self._normalize(payload)
             if action == "export_csv":
                 return self._export_csv(payload)
             if action == "export_xlsx":
                 return self._export_xlsx(payload)
-            if action in ("publish_dataset", "refresh_semantic_model"):
-                return self._not_implemented(action)
-            if action == "get_embed_url":
-                return _envelope("ok", {
-                    "status": "placeholder",
-                    "embed_url": "https://app.powerbi.com/reportEmbed?reportId=PLACEHOLDER",
-                    "message": "Placeholder embed URL — no live dashboard is provisioned in this pilot.",
-                })
-            return _envelope(
-                "error",
-                error=f"unknown action: {action}",
-                detail={"known": [
-                    "status", "capabilities", "test_connection", "pull",
-                    "normalize", "export_csv", "export_xlsx",
-                    "publish_dataset", "refresh_semantic_model", "get_embed_url",
-                ]},
-            )
+            return _envelope("error", error=f"unknown action: {action}", detail={"known": list(ACTIONS)})
         except (NothingToExport, TooLongForACell) as exc:
             return _envelope("refused", error=str(exc))
         except Exception as exc:  # noqa: BLE001 - envelope must never crash consumers
@@ -257,7 +193,7 @@ class PowerBiConnectorBlock(UniversalBlock):
     async def _test_connection(self) -> Dict[str, Any]:
         # Ported from power_bi.py PowerBiConnector.test_connection.
         if not self.available():
-            return _envelope("ok", {
+            return _envelope("refused", {
                 "ok": False,
                 "status": "not_configured",
                 "message": (
@@ -265,7 +201,7 @@ class PowerBiConnectorBlock(UniversalBlock):
                     "export of given rows works without one. Set RETAILOPS_POWERBI_TENANT_ID/_CLIENT_ID/"
                     "_CLIENT_SECRET/_WORKSPACE_ID for a real connectivity test."
                 ),
-            })
+            }, error="not_configured")
         import httpx
 
         try:
@@ -282,23 +218,11 @@ class PowerBiConnectorBlock(UniversalBlock):
                 "message": "Power BI workspace reachable.",
             })
         except Exception as exc:  # noqa: BLE001
-            return _envelope("ok", {
+            return _envelope("refused", {
                 "ok": False,
                 "status": "error",
                 "message": str(exc),
-            })
-
-    async def _pull(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        # Ported from power_bi.py PowerBiConnector.pull.
-        seed_key = payload.get("cursor") or payload.get("since") or "default"
-        rows = power_bi_kpi_rows(str(seed_key))
-        return _envelope("ok", {
-            "records": rows,
-            "next_cursor": f"powerbi-{seed_key}-next",
-            "source": "mock",
-            "fictional": True,
-            "note": "Made-up sample figures for trying a screen. No shop's data; not for a report.",
-        })
+            }, error="the workspace did not answer")
 
     async def _normalize(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         # Ported from power_bi.py PowerBiConnector.normalize.
@@ -313,24 +237,6 @@ class PowerBiConnectorBlock(UniversalBlock):
             other = {name: value for name, value in rec.items() if name not in _KPI_FIELDS.values()}
             told.append({**{field: rec.get(name) for field, name in _KPI_FIELDS.items()}, **({"other": other} if other else {})})
         return _envelope("ok", {"records": told})
-
-    def _not_implemented(self, action: str) -> Dict[str, Any]:
-        # Ported from power_bi.py push(): these stay honest stubs.
-        if action == "publish_dataset":
-            message = (
-                "Publishing a KPI dataset to a live Power BI workspace is not "
-                "implemented in this pilot. This is an honest stub."
-            )
-        else:
-            message = (
-                "Triggering a semantic model refresh is not implemented in "
-                "this pilot. This is an honest stub."
-            )
-        return _envelope("refused", {
-            "ok": False,
-            "status": "not_implemented",
-            "message": message,
-        }, error=message)
 
     def _rows_for_export(self, payload: Dict[str, Any]) -> List[Dict[str, Any]]:
         rows = payload.get("rows")
