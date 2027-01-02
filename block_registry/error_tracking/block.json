@@ -17,7 +17,7 @@
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
     "block.json": "1c79ffb6dc652a91f8e97afe69050c4ecfe79203b89249113c2b68846e537a59",
     "block.py": "b837d813ad93a58638525af586e836e4be1b170ca5a41f23961c3dd38f0e568b",
-    "certificate.json": "31eb8441d328b0c2cae2fe74de888ade6728683ebfdf93bddde443d633f886ff"
+    "certificate.json": "e43a53ea4caf14ac90f4292f56c22c5ceb7000124855b0a431c16a7a5db9d2d7"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -285,7 +285,7 @@
   "requires": [
     "notification"
   ],
-  "signature": "UBdXiJZj1xRneC2wkPsOZhRFKX9KnmMobf3grPsxBHHFB04tsDojdI4zBQTZ7INnF315jS2OmVOnwmaQaSl2CA==",
+  "signature": "D/u/CGDQR0nY3SxVywUA9WHvf5QbwEwBxAJLtNWHIKVRauI8yflznxxeX2OwXQIwJLXKEXzjQBOxBhipdQrvAg==",
   "tags": [
     "observability",
     "debugging",
