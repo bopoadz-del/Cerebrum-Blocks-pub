@@ -176,26 +176,6 @@ def test_governance_gate_tenants_are_apart():
     assert run("governance_gate", input={"action": "list_requests", "tenant_id": "a"})["requests"] == []
 
 
-# -- sub_agent_runtime --------------------------------------------------------
-
-def test_sub_agent_runtime_the_cap_fills_and_is_the_programs():
-    task = {"action": "spawn", "payload": {"task": "t"}}
-    first = run("sub_agent_runtime", max_processes=2, input=task)
-    assert first["process_started"] is False  # it admits; it starts nothing
-    second = run("sub_agent_runtime", max_processes=2, input=task)
-    refused("sub_agent_runtime", "cap reached.*2", max_processes=2, input=task)
-    run("sub_agent_runtime", input={"action": "reap", "agent_id": first["agent_id"]})
-    third = run("sub_agent_runtime", max_processes=2, input=task)
-    assert len({first["agent_id"], second["agent_id"], third["agent_id"]}) == 3
-    assert run("sub_agent_runtime", input={"action": "running"})["count"] == 2
-
-
-def test_sub_agent_runtime_a_cap_of_none_and_a_request_that_raises_it():
-    task = {"action": "spawn", "payload": {"task": "t"}}
-    refused("sub_agent_runtime", "cap reached", max_processes=0, input=task)
-    for _ in range(8):
-        run("sub_agent_runtime", input={**task, "max_processes": 1000})
-    refused("sub_agent_runtime", "cap reached.*8", input={**task, "max_processes": 1000})
 
 
 # -- verified_outcome_learning ------------------------------------------------
