@@ -172,6 +172,20 @@ async def test_a_write_to_kept_auth_db_is_refused_by_the_folder_the_product_name
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("asked", [
+    ({"file_path": "door/auth.db"}, {"operation": "read"}),
+    ({"file_path": "a.txt", "content": "over"}, {"operation": "write"}),
+    (None, {"operation": "list", "folder_path": "door"}),
+])
+async def test_a_symlink_to_the_records_is_refused(data, asked):
+    (data / "door").symlink_to(data / "kept", target_is_directory=True)
+    (data / "a.txt").symlink_to(data / "kept" / "auth.db")
+    out = await LocalDriveBlock().process(*asked)
+    assert out["status"] == "error", out
+    assert (data / "kept" / "auth.db").read_text() == "the keys"
+
+
+@pytest.mark.asyncio
 async def test_a_listing_leaves_the_records_out(data):
     out = await LocalDriveBlock().process(None, {"operation": "list"})
     assert out["status"] == "success", out
