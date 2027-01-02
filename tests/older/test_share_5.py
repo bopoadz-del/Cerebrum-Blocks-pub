@@ -110,7 +110,8 @@ def test_rag_tenant_isolation_a_request_does_not_widen_the_scope():
 
 def test_rag_tenant_isolation_a_contract_whose_number_begins_alike_is_another_one():
     docs = [{"doc_id": "DD-2024-1 terms"}, {"doc_id": "DD-2024-12 terms"}]
-    assert run("rag_tenant_isolation", {"action": "scope_contract", "query": "what does DD-2024-1 say", "docs": docs})["doc_ids"] == ["DD-2024-1 terms"]
+    assert run("rag_tenant_isolation", {"action": "scope_contract", "query": "what does DD-2024-1 say", "docs": docs},
+               contract_id_pattern=r"[A-Z]{2}-\d{4}-\d+")["doc_ids"] == ["DD-2024-1 terms"]
 
 
 def signed(secret, body):

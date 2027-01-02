@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "e5294626e49dd367497ebbb047964c375593188543b3b6a2a793e3c721800710",
+  "content_hash": "3890e44f8e88be97b66f604b942e982ed3413101a8345523fc05ed13c994b642",
   "files": [
     "app/blocks/rag_tenant_isolation.py",
     "app/blocks/reference_corpus.py",
@@ -11,8 +11,8 @@
     "app/core/universal_base.py",
     "block_registry/reference_corpus/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:06Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T03:47:43Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -26,17 +26,19 @@
   "limits": [
     "It labels and admits; it keeps and searches no texts itself.",
     "A null among the pieces is handed back as an empty piece marked unknown.",
-    "The project must stand in the field project_id; under another name the piece is 'unknown'."
+    "The project must stand in the field project_id; under another name the piece is 'unknown'.",
+    "plan takes project_id as text: a list, a number or true is turned into its text (['a'] becomes \"['a']\") rather than refused.",
+    "plan takes gk_projects as a list: a text given there is split into its letters ('shared' becomes s, h, a, r, e, d) rather than refused."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [],
-    "passed": 42,
-    "ran": 42
+    "passed": 70,
+    "ran": 70
   },
   "verdict": "pass_with_limits"
 }
