@@ -1,8 +1,9 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "2a8f2158a369fe5ef3d0fce9ebe3670c5e8568fb77414a7ab83f25b25822020b",
+  "content_hash": "147e5c07575221407f4dfaf0dac8666fbe80a144598a8c8bdcc8bfd349618125",
   "files": [
     "app/blocks/dispatch_matching.py",
+    "app/blocks/geolocation_tracking.py",
     "app/core/http_errors.py",
     "app/core/kept.py",
     "app/core/one_call.py",
@@ -10,8 +11,8 @@
     "app/core/universal_base.py",
     "block_registry/dispatch_matching/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:15Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T02:21:44Z",
+  "graded_by": "orchestrator's blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -23,21 +24,42 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
-    "The weights of skills, distance, load and reputation are the block's own.",
-    "A job cannot be changed once registered: other details are refused."
+    "A worker or a job must be kept in a file: set DATA_DIR. Without it every call through run starts empty, and the answer says 'kept: in memory only'. store_path said through run is not taken.",
+    "One DATA_DIR is one pool of workers and jobs: a product with several customers keeps them apart itself (a DATA_DIR each, or ids that name the customer).",
+    "The weights (skills 0.40, distance 0.30, load 0.15, reputation 0.15), the farthest distance of 30 km and the accept window of 50 steps are the block's own; through run they cannot be set, and max_distance_km, accept_timeout_steps or score_weights said in a call are left out in silence.",
+    "Beyond 30 km every worker counts as equally far: a worker 50 km away and one 500 km away get the same score, and the one registered first is listed first.",
+    "A number must come as a number: capacity, reputation, distance_km, lat and lng given as a text ('3', '24.7') are refused, as a form would send them.",
+    "A field the block does not know (a misspelt skills or capacity) is left out in silence and the default is used.",
+    "match ranks every free, active worker, also one with none of the required skills or very far away; assign does not look at skills or distance. Choosing is the product's.",
+    "A rejected job stays 'rejected' until the product releases it; only then can it be matched and assigned again.",
+    "The accept window is only looked at when the worker answers: a job nobody answers stays assigned and holds the worker's slot until the product releases or cancels it.",
+    "release and cancel name no worker: whoever may call them is the product's to decide.",
+    "A job cannot be changed once registered, and its id cannot be used again after it ended: registering it again answers success with its state (completed or cancelled) and opens nothing.",
+    "Workers cannot be taken away (only set active: false), ended jobs stay in the file, and there is no list of workers or jobs: each call reads and writes the whole file, so calls get slower as jobs add up.",
+    "The text 7 and the whole number 7 are two ids, and ' w ' with spaces is another id than 'w'.",
+    "A blank or null entry in a list of skills is dropped, not refused.",
+    "The answer to accept and reject names the operation 'accepted' and 'rejected'.",
+    "Records kept by the earlier version are not all read as they were: one worker kept with a location in another form, or with lat and lng as texts, makes every match fail until that worker is registered again with lat and lng as numbers (the refusal does not name the worker); a job kept with distance_km 0 counts as 'not given' and saying 0 again is refused; a job that was assigned with a step that is no number answers accept and reject in Python's words until it is released and assigned again.",
+    "A DATA_DIR that names a file, not a folder, is refused in the operating system's words.",
+    "The adapter finds the class through a block registry (app.blocks.get_block); outside the Store a product brings its own.",
+    "The block needs app/blocks/geolocation_tracking.py beside it for the distance."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "orchestrator's blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "PostgreSQL",
-      "real distances (the caller gives them)"
+      "road distances and travel times (the distance is the straight line over the globe between the two stored points)",
+      "more than 200 workers and 2,000 jobs kept (at that size a call took 40 to 170 ms on the test machine, and it grows with the file)",
+      "the class built by a product itself with store_path, other score weights, another farthest distance or another timeout (only the adapter's run was tested, and it takes none of these)",
+      "records kept by the Store's earlier version (probed, not counted: see limits)",
+      "the block's Docker image",
+      "one DATA_DIR shared by several machines over a network drive"
     ],
-    "passed": 37,
-    "ran": 37
+    "passed": 727,
+    "ran": 727
   },
   "verdict": "pass_with_limits"
 }

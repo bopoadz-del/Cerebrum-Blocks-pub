@@ -17,12 +17,12 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Job-to-worker dispatch: scores each active worker for a job by skill, distance, load and reputation and shows each part of the score, assigns within capacity, one worker to a job, accept and reject with a timeout counted in the caller's steps, and release on cancel. Workers and jobs are kept in one file (store_path or DATA_DIR); without either in memory only and the answer says so.",
+  "description": "Job-to-worker dispatch: scores each active worker for a job by skill, distance, load and reputation and shows each part of the score, assigns within capacity, one worker to a job, accept and reject with a timeout counted in the caller's steps, release, and complete or cancel, which free the worker. A worker's distance is from its stored location to the job's; with no locations, the job's distance_km, and with neither it counts as the farthest. Workers and jobs are kept in one file (store_path or DATA_DIR); without either in memory only and the answer says so.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "4dc07fc84c31025701871edd5b87edd23d67a6cdcc53c89a10c846d54e3dbc8c",
+    "block.json": "7628641080c5c3f75526ad40962fbbc4aa5c0cde5f0984e772aa86ca53e917c5",
     "block.py": "71a5f4c535af45e899552c545a103cf53b987d1173d7a5b097928cf0a6a12727",
-    "certificate.json": "a7443934273ba091466370df6a5446527ced97393794525220329e05392c2e87"
+    "certificate.json": "879deceb21ec28d25705c27757221ab8725451a96adbe7cbe5f6bcba532b21b9"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -49,6 +49,8 @@
         "accept",
         "reject",
         "release",
+        "complete",
+        "cancel",
         "status"
       ],
       "required": false,
@@ -60,7 +62,7 @@
   "never": [],
   "outputs": [
     {
-      "description": "Dispatch operation result (registered entity, candidate ranking, assignment, response, release, status)",
+      "description": "Dispatch operation result (registered entity, candidate ranking, assignment, response, release, completion, cancellation, status)",
       "name": "result",
       "type": "json"
     }
@@ -89,7 +91,7 @@
     }
   ],
   "requires": [],
-  "signature": "sN++6JVmNq/++yzlA4UTbqnKvUTWCTGKNKv/vN3/WQvrpzyifJ3NLEclqnMBI+XkIQarz8zAOzgfAm0baiOqDg==",
+  "signature": "X1qgZNejNOuK9fJ/sFnqAHtpWSO0KtOGoySfewM77ch6lsvBGV3Eum5vtl73nlUTDcXEcJ6hoc9AHIL1YVjBBw==",
   "tags": [
     "domain",
     "marketplace",
@@ -115,6 +117,8 @@
         "accept",
         "reject",
         "release",
+        "complete",
+        "cancel",
         "status"
       ],
       "widget": "select"
