@@ -64,14 +64,30 @@ def _aca_toy_rejection_enabled() -> bool:
 def _aca_amount_is_toy(amount: float, ctx: str = "") -> bool:
     """True for a worked example of the Accepted Contract Amount, not a filled row.
 
-    Known by the words around the figure only ("for example", "worked
-    example", "e.g.", "if the Accepted Contract Amount ..."). The figure
+    Known by the words of the figure's own sentence only ("for example",
+    "worked example", "e.g.", "if the Accepted Contract Amount ..."). The figure
     itself decides nothing: a filled row of any amount, a round one too,
     is a real amount.
     """
     if not _aca_toy_rejection_enabled():
         return False
     return bool(_ACA_TOY_CUE_RE.search(ctx or ""))
+
+
+# A sentence ends at ". ", ";" or a line break; "e.g. " and "i.e. " do not end one.
+_ACA_SENTENCE_END_RE = re.compile(r"(?i)(?<!\be\.g)(?<!\bi\.e)\.\s|;|\n")
+_ACA_CLOSED_ASIDE_RE = re.compile(r"\([^()]*\)")
+
+
+def _aca_own_words(before: str, after: str) -> str:
+    """The words of the figure's own sentence: an example cue in another
+    sentence, or in an aside closed before the figure, is not its own."""
+    ends = list(_ACA_SENTENCE_END_RE.finditer(before or ""))
+    own_before = (before or "")[ends[-1].end():] if ends else (before or "")
+    own_before = _ACA_CLOSED_ASIDE_RE.sub(" ", own_before)
+    stop = _ACA_SENTENCE_END_RE.search(after or "")
+    own_after = (after or "")[:stop.start()] if stop else (after or "")
+    return f"{own_before} {own_after}"
 
 
 def _collapse_aca_ws(text: str) -> str:
@@ -89,7 +105,7 @@ def _iter_aca_candidates(text: str) -> List[tuple]:
         return []
     out: List[tuple] = []
 
-    def _bucket(amount: float, currency: str, ctx: str) -> None:
+    def _bucket(amount: float, currency: str, ctx: str, own: str) -> None:
         if amount < 1000:
             return
         # A delay-damages *rate* sentence names Contract Price / ACA as
@@ -107,7 +123,7 @@ def _iter_aca_candidates(text: str) -> List[tuple]:
             kind = "incl"
         else:
             kind = "neutral"
-        out.append((amount, currency, kind, _aca_amount_is_toy(amount, ctx)))
+        out.append((amount, currency, kind, _aca_amount_is_toy(amount, own)))
 
     # The donor's filled-particulars first tier is not ported (its parser
     # module is not part of the Store); the scanned window below is the
@@ -117,7 +133,7 @@ def _iter_aca_candidates(text: str) -> List[tuple]:
         amount = float(m.group(2).replace(",", ""))
         start = max(0, m.start() - 160)
         ctx = blob[start:m.end() + 24]
-        _bucket(amount, m.group(1).upper(), ctx)
+        _bucket(amount, m.group(1).upper(), ctx, _aca_own_words(blob[start:m.start()], blob[m.end():m.end() + 24]))
 
     return out
 

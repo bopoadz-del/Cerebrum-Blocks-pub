@@ -335,3 +335,16 @@ def test_a_worked_example_is_known_by_its_words_at_any_figure(real, other, cur, 
     assert m.chunk_has_real_accepted_contract_amount(example) is False
     ranked = iter([(f"{other} Conditions.pdf", example)])
     assert m.elect_answer_bearing_contract(f"Calculate the delay damages per day in {cur}.", ranked) is None
+
+
+@pytest.mark.parametrize("real, other, cur, words", ROUND_WORLDS)
+@pytest.mark.parametrize("beside", [
+    "Sub-Clause 8.8 note: if the Accepted Contract Amount is {cur} 10,000,000.00 the daily amount is {cur} 10,000.00. "
+    "1.1.1 Accepted Contract Amount excluding VAT: {cur} 47,250,000.00",
+    "1.1.1 Accepted Contract Amount (lump sum, e.g. as accepted in the Letter of Acceptance), excluding VAT: {cur} 47,250,000.00",
+])
+def test_an_example_in_another_sentence_or_aside_leaves_the_real_row_real(real, other, cur, words, beside):
+    chunk = beside.format(cur=cur)
+    assert m.chunk_has_real_accepted_contract_amount(chunk) is True
+    ranked = iter([(f"{other} Conditions.pdf", POINTER), (f"{real} Contract Data.pdf", chunk)])
+    assert m.elect_answer_bearing_contract(f"Calculate the delay damages per day in {cur}.", ranked) == real.lower()
