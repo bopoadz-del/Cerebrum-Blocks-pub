@@ -29,7 +29,9 @@ def block():
 
 
 def _conn(payload_extra=None):
-    base = {"organization_id": "org-1", "access_token": "tok", "token_expires_at": "2027-01-01T00:00:00"}
+    # A token that is good for a year from the day the test runs: a fixed day in the file runs out.
+    good_until = (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=365)).isoformat(timespec="seconds")
+    base = {"organization_id": "org-1", "access_token": "tok", "token_expires_at": good_until}
     if payload_extra:
         base.update(payload_extra)
     return base
