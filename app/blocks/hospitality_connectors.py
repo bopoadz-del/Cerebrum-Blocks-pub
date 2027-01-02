@@ -1,13 +1,12 @@
-"""Hospitality Enterprise Connectors â€” fixture/live dual-mode framework,
+"""Hospitality Enterprise Connectors: live connectors to a hotel's own systems,
 ported from <private-repo> ``connectors/base.py`` +
 ``connectors/{opera,micros,maximo,grms,gaming_cms,loyalty_lms}.py`` +
 ``hotelops/event_bus.py``.
 
 Ported exactly:
-- BaseConnector connect -> fetch -> normalise -> emit pipeline with
-  automatic fixture-vs-live switching: live mode only when fixture_mode is
-  disabled AND every live_env_key is configured; otherwise the vendored
-  fixture pack is served. A connector with neither refuses.
+- BaseConnector connect -> fetch -> normalise -> emit pipeline. A connector
+  is asked only when every live_env_key (its address and its key) is
+  configured; otherwise it refuses. No record is ever made up in its place.
 - fetch_live() is an httpx GET with raise_for_status(); live_url() refuses
   (ConnectorError) when the base URL is empty, so an unconfigured live
   system fails closed instead of dialing a garbage URL.
@@ -20,20 +19,17 @@ Ported exactly:
   reasoning/evidence.py with the invalidity remediation text); gaming CMS
   comps and loyalty LMS profiles.
 - The in-process EventBus (hotelops/event_bus.py): typed HotelEvent with
-  publish/subscribe/history. Fixture records are vendored inline from the
-  donor's fixtures/connectors/*.json.
+  publish/subscribe/history.
 
-Here a live call that was asked for never turns into the sample: with
-``fixture_mode`` off and an address or a key missing it is refused. The
-address, the keys and ``fixture_mode`` are the product's, beside the input or
-in the config; in the input they are refused. Every answer that carries
-records says whether they are the sample. What is ingested is kept in a file
-under DATA_DIR (or ``store_path``); no function is called for it.
+This block holds no sample records: every record it answers with came from the
+system that was asked, or from the caller through ``normalise``. The address
+and the keys are the product's, beside the input or in the config; in the input
+they are refused. What is ingested is kept in a file under DATA_DIR (or
+``store_path``); no function is called for it.
 """
 from __future__ import annotations
 
 import asyncio
-import json
 import threading
 import uuid
 from abc import ABC, abstractmethod
@@ -70,8 +66,6 @@ class HotelEvent:
     ts: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     evidence_class: Optional[str] = None
     verdict: Optional[str] = None
-    #: True: made of the built-in sample, not of anybody's system.
-    sample: bool = False
 
     def __post_init__(self) -> None:
         if self.surface not in SURFACES:
@@ -88,7 +82,6 @@ class HotelEvent:
             "payload": self.payload,
             "evidence_class": self.evidence_class,
             "verdict": self.verdict,
-            "sample": self.sample,
         }
 
 
@@ -202,66 +195,6 @@ def _grms_evidence(raw: Dict[str, Any]) -> Dict[str, Any]:
     return {"evidence_class": "A", "verdict": "PASS", "reasons": ["GRMS room map is complete."]}
 
 
-# ---------------------------------------------------------------- fixtures/connectors/*.json (vendored)
-
-FIXTURES: Dict[str, Dict[str, Any]] = {
-    "opera": {
-        "reservations": {"records": [
-            {"id": "R-1001", "confirmation_id": "CNF-DXB-1001", "guest_id": "G-AYA", "arrival": "2026-09-18", "departure": "2026-09-21", "room_type": "king", "status": "reserved", "rate_code": "BAR", "market": "uae"},
-            {"id": "R-1002", "confirmation_id": "CNF-GEN-2044", "guest_id": "G-MARCO", "arrival": "2026-09-19", "departure": "2026-09-22", "room_type": "suite", "status": "reserved", "rate_code": "CORP", "market": "generic"},
-            {"id": "R-1003", "confirmation_id": "CNF-DXB-1003", "guest_id": "G-NOOR", "arrival": "2026-09-12", "departure": "2026-09-14", "room_type": "twin", "status": "in_house", "rate_code": "LOY-GLD", "market": "uae"},
-        ]},
-        "housekeeping": {"records": [
-            {"id": "HK-1204", "room": "1204", "hk_status": "inspected"},
-            {"id": "HK-0808", "room": "0808", "hk_status": "dirty"},
-        ]},
-        "in_house": {"records": [
-            {"id": "IH-1", "room": "1204", "guest_id": "G-NOOR", "status": "in_house", "vip": True},
-            {"id": "IH-2", "room": "0808", "guest_id": "G-SAM", "status": "in_house", "vip": False},
-        ]},
-    },
-    "micros": {
-        "checks": {"records": [
-            {"id": "CHK-77", "check_id": "CHK-77", "outlet": "lobby_cafe", "amount": 128.5, "room": "1204", "covers": 2, "closed": True},
-        ]},
-    },
-    "maximo": {
-        "assets": {"records": [
-            {"asset_id": "FP-01", "asset_type": "fire_pump", "serial_number": "AFP-77821", "location": "B1-PUMP-ROOM", "manufacturer": "Armstrong", "install_date": "2026-03-12", "source_system": "maximo", "evidence_class": "A", "statutory_flag": True},
-            {"asset_id": "EL-03", "asset_type": "elevator", "serial_number": "OTS-4401", "location": "CORE-A", "manufacturer": "Otis", "install_date": "2026-04-02", "source_system": "maximo", "evidence_class": "B", "statutory_flag": True},
-            {"asset_id": "AHU-12", "asset_type": "ahu", "serial_number": "CAR-991", "location": "L12-PLANT", "manufacturer": "Carrier", "install_date": "2026-05-01", "source_system": "csv_upload", "evidence_class": "C", "statutory_flag": False},
-        ]},
-        "workorders": {"records": [
-            {"id": "WO-501", "wo": "WO-501", "asset_id": "FP-01", "status": "open", "task": "monthly_flow_test"},
-        ]},
-    },
-    "grms": {
-        "config": {"rooms": [
-            {"room": "1204", "controller_id": "CTRL-1"},
-            {"room": "1205", "controller_id": "CTRL-2"},
-        ]},
-        "config_incomplete": {"rooms": [
-            {"room": "1204", "controller_id": "CTRL-1"},
-            {"room": "1205"},
-        ]},
-        "rooms": {"records": [
-            {"room": "1204", "dnd": False, "occupied": True},
-            {"room": "1205", "dnd": True, "occupied": False},
-        ]},
-    },
-    "gaming_cms": {
-        "players": {"records": [
-            {"id": "P-9", "player_id": "P-9", "comp_balance": 320.0, "host": "h1", "linked_reservation": "CNF-DXB-1001"},
-        ]},
-    },
-    "loyalty_lms": {
-        "profiles": {"records": [
-            {"id": "L-4", "profile_id": "L-4", "tier": "gold", "nights": 42, "points": 12800, "market": "uae"},
-        ]},
-    },
-}
-
-
 # ---------------------------------------------------------------- connectors/base.py
 
 class ConnectorError(RuntimeError):
@@ -269,26 +202,17 @@ class ConnectorError(RuntimeError):
 
 
 class _ConnectorSettings:
-    """Dict-backed stand-in for hotelops.settings.Settings.
-
-    Same contract as the donor: live_enabled(*keys) is False while
-    fixture_mode is set, otherwise every named key must be non-empty.
-    """
+    """Dict-backed stand-in for hotelops.settings.Settings: a setting not given reads as empty."""
 
     def __init__(self, values: Dict[str, Any]) -> None:
         self._values = {k: v for k, v in (values or {}).items()}
 
     def __getattr__(self, name: str) -> Any:
-        if name in self._values:
-            return self._values[name]
-        if name == "fixture_mode":
-            return True
-        return ""
+        return self._values.get(name, "")
 
-    def live_enabled(self, *keys: str) -> bool:
-        if self.fixture_mode:
-            return False
-        return all(bool(getattr(self, k, "")) for k in keys)
+    def missing(self, *keys: str) -> List[str]:
+        """The named settings that are not given."""
+        return [k for k in keys if not getattr(self, k, "")]
 
 
 class BaseConnector(ABC):
@@ -301,41 +225,20 @@ class BaseConnector(ABC):
         self.settings = settings
         self.bus = bus
         self._connected = False
-        self._mode = "fixture"
 
     def connect(self) -> Dict[str, Any]:
-        if self.settings.live_enabled(*self.live_env_keys):
-            self._mode = "live"
-            self._connected = True
-            return {"status": "connected", "mode": "live", "connector": self.name}
-        if not self.settings.fixture_mode:
-            missing = [k for k in self.live_env_keys if not getattr(self.settings, k, "")]
-            raise mark_unavailable(ConnectorError(f"{self.name} is asked for live and {', '.join(missing)} is not set; the sample is not given in its place"))
-        if self.name not in FIXTURES:
-            raise ConnectorError(f"No fixture pack for {self.name}")
-        self._mode = "fixture"
+        missing = self.settings.missing(*self.live_env_keys)
+        if missing:
+            unset = ConnectorError(f"{self.name} is not configured: {', '.join(missing)} is not set, so the system is not asked and no record is given")
+            unset.code = "not_configured"
+            raise mark_unavailable(unset)
         self._connected = True
-        return {"status": "connected", "mode": "fixture", "connector": self.name}
+        return {"status": "connected", "mode": "live", "connector": self.name}
 
     def fetch(self, resource: str, **params: Any) -> Any:
         if not self._connected:
             self.connect()
-        if self._mode == "live":
-            return self.fetch_live(resource, **params)
-        return self.fetch_fixture(resource, **params)
-
-    def fetch_fixture(self, resource: str, **params: Any) -> Any:
-        pack = FIXTURES.get(self.name) or {}
-        if resource not in pack:
-            raise ConnectorError(f"Fixture {resource}.json missing for {self.name}")
-        data = json.loads(json.dumps(pack[resource]))
-        record_id = params.get("id")
-        if record_id and isinstance(data, dict) and "records" in data:
-            for row in data["records"]:
-                if str(row.get("id")) == str(record_id):
-                    return row
-            raise ConnectorError(f"{resource} id={record_id} not in {self.name} fixtures")
-        return data
+        return self.fetch_live(resource, **{k: v for k, v in params.items() if v is not None})
 
     def fetch_live(self, resource: str, **params: Any) -> Any:
         url = self.live_url(resource)
@@ -380,8 +283,6 @@ class BaseConnector(ABC):
     def ingest(self, resource: str, raw: Any = None, **params: Any) -> Dict[str, Any]:
         raw = self.fetch(resource, **params) if raw is None else raw
         events = self.events(resource, raw)
-        for event in events:
-            event.sample = self._mode == "fixture"
         published = self.emit(events)
         # What the system says beside its records (a total, the next page) is said on: these may not be all.
         beside = {k: v for k, v in raw.items() if k != "records"} if isinstance(raw, dict) and "records" in raw else {}
@@ -389,8 +290,7 @@ class BaseConnector(ABC):
                 "answer_beside_records": beside} if beside else {}
         return {
             "connector": self.name,
-            "mode": self._mode,
-            "sample": self._mode == "fixture",
+            "mode": "live",
             "resource": resource,
             "emitted": len(published),
             **more,
@@ -683,11 +583,11 @@ CONNECTOR_CLASSES = {
 
 
 #: What says which system is asked, and with which key.
-_SETTINGS = ("fixture_mode", *(k for c in CONNECTOR_CLASSES.values() for k in c.live_env_keys))
+_SETTINGS = tuple(k for c in CONNECTOR_CLASSES.values() for k in c.live_env_keys)
 
 
 class HospitalityConnectorsBlock(UniversalBlock):
-    """Fixture/live dual-mode hospitality connectors ported from <private-repo>."""
+    """Live hospitality connectors ported from <private-repo>; they hold no sample records."""
 
     name = "hospitality_connectors"
     version = "1.0.0"
@@ -695,17 +595,17 @@ class HospitalityConnectorsBlock(UniversalBlock):
         "Hospitality enterprise connectors ported from <private-repo> "
         "connectors/base.py + connectors/{opera,micros,maximo,grms,gaming_cms,"
         "loyalty_lms}.py + hotelops/event_bus.py (real): connect->fetch->"
-        "normalise->emit with automatic fixture-vs-live switching, typed "
+        "normalise->emit against the hotel's own systems, typed "
         "HotelEvent topics on a bus kept in a file under DATA_DIR, the maximo aconex/procore/bim "
         "out-of-scope refusal, and the donor's GRMS room-map evidence branch. "
-        "Live mode is httpx and fails closed (refused) when an address or key is "
-        "missing: the sample never stands in for it, and says that it is one. Fixture records vendored from the donor fixtures/."
+        "A system is asked over httpx only when its address and key are set; otherwise "
+        "it is refused. The block holds no sample records and never answers with made-up ones."
     )
     layer = 3
     tags = ["connector", "hotel", "pms", "pos", "cmms", "event-bus", "hotelops"]
     requires = []
 
-    default_config = {"fixture_mode": True}
+    default_config: Dict[str, Any] = {}
 
     ui_schema = {
         "input": {"type": "json", "placeholder": '{"action": "ingest", "system": "opera", "resource": "reservations"}', "multiline": True},
@@ -733,12 +633,12 @@ class HospitalityConnectorsBlock(UniversalBlock):
         payload = {**inside, **beside}
         action = str(payload.get("action", "ingest")).lower()
         try:
+            if "fixture_mode" in payload or "fixture_mode" in self.config:
+                return _envelope("refused", error="fixture_mode is no setting here: this block holds no sample, and every record it gives comes from the system asked")
             theirs = [k for k in _SETTINGS if inside.get(k) is not None and k not in beside]
             if theirs:
                 return _envelope("refused", error=f"{', '.join(theirs)} in the input: which system is asked, and with which key, is the product's to say beside it")
             said = {k: beside[k] for k in _SETTINGS if k in beside}
-            if not isinstance(said.get("fixture_mode", True), bool):
-                return _envelope("error", error="fixture_mode must be true or false")
             connectors = self._make(said) if said else self._connectors  # what is said for one call is for that call
             if action == "systems":
                 return _envelope("ok", {"systems": sorted(CONNECTOR_CLASSES)})
@@ -752,7 +652,7 @@ class HospitalityConnectorsBlock(UniversalBlock):
                     return _envelope("refused", error="resource is required", detail={"action": action})
                 connector = self._connector(system, connectors)
                 data = await asyncio.to_thread(connector.fetch, resource, id=payload.get("id"))
-                return _envelope("ok", {"system": system, "resource": resource, "mode": connector._mode, "sample": connector._mode == "fixture", "data": data})
+                return _envelope("ok", {"system": system, "resource": resource, "mode": "live", "data": data})
             if action == "normalise":
                 system = str(payload.get("system", "")).lower()
                 resource = str(payload.get("resource", ""))
