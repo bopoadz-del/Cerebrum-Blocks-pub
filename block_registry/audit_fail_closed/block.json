@@ -15,9 +15,9 @@
   "description": "Fail-closed ASGI audit middleware + principal auth ported from <private-repo> api/audit_middleware.py + api/auth.py (real): actor attribution comes only from a verified bearer token (hmac.compare_digest), never from client x-actor/x-role headers; authenticated mutating responses are held until the audit row persists and a persist failure surfaces 503 instead of a silent 2xx. The ledger is kept under DATA_DIR. 'record' writes the actor it is given: the product says it beside the input. The two tokens are the product's (config, or AUDIT_OPERATOR_TOKEN and AUDIT_REVIEWER_TOKEN); without them authentication is refused. No path is public unless the product names it, exactly (public_paths, or AUDIT_PUBLIC_PATHS); only a read of one goes unrecorded, and a POST/PUT/PATCH/DELETE is recorded wherever it goes.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "1259ff1607552132e0e00e9533b5d80ad8951f8aba66e2d9c68d5f6b1f4bb1b6",
+    "block.json": "cf65d66514088efcaee5c730afff120dd9be4fe25216bfce4efc2ed24b905864",
     "block.py": "1c1cd1baa56514beeec71df3940985199c08cecd691f2d50e00cd229c5a01a9e",
-    "certificate.json": "c095858f8cdc7a5f9fb8587978b52c8346050a3fca7c3f6f619a3178fe7a0615"
+    "certificate.json": "a674c34c5c9be018940c6a785174983f5e5c2904c08135d0af43f5f0830da3c7"
   },
   "id": "audit_fail_closed",
   "inputs": [
@@ -64,7 +64,7 @@
     }
   ],
   "requires": [],
-  "signature": "gz0Ee6aEB9g5K883LleIu9Wnkc/VNiS29b2nkB44nhAs+So7WN6SV7APc9xdobOt4B/NTwRkV1qgfk+aaGH6BA==",
+  "signature": "ianFNAgMj322GWabzo0gHYGctizCU/XU2Nem34LoTn8vWlWXW6DkCRPDhfVoDEvbK3ErV5blFWLMCgqpTOEHCA==",
   "tags": [
     "security",
     "audit",
