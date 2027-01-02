@@ -1,13 +1,8 @@
 {
   "acceptance": [
     {
-      "check": "publish_dataset returns status refused (honest not-implemented stub, never a fabricated publish)",
-      "id": "publish_dataset_refused",
-      "status": "refused"
-    },
-    {
-      "check": "refresh_semantic_model returns status refused (honest not-implemented stub)",
-      "id": "refresh_semantic_model_refused",
+      "check": "export_csv or export_xlsx with no rows is refused (never makes a row up)",
+      "id": "export_without_rows_refused",
       "status": "refused"
     }
   ],

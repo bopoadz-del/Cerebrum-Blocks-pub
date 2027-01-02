@@ -173,3 +173,13 @@ async def test_unknown_action_error():
     env = await PowerBiConnectorBlock().execute({"action": "delete_workspace"})
     assert env["status"] == "error"
     assert "unknown action" in env["error"]
+
+
+@pytest.mark.parametrize("gone", ["pull", "publish_dataset", "refresh_semantic_model", "get_embed_url"])
+def test_the_card_declares_no_action_the_block_does_not_do(gone):
+    import json
+    from pathlib import Path
+
+    card = json.loads((Path(__file__).resolve().parents[2] / "block_registry/power_bi_connector/block.json").read_text(encoding="utf-8"))
+    options = next(i.get("options", []) for i in card["inputs"] if i["name"] in ("action", "operation"))
+    assert gone not in options and gone not in json.dumps(card["acceptance"])
