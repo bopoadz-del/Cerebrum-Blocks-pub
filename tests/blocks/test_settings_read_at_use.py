@@ -75,3 +75,37 @@ def test_a_callers_timeout_is_checked_as_given(monkeypatch, given, refused):
     assert timeout is given
     said = block._check_definition({"steps": [{"block": "memory"}]}, timeout)
     assert ("timeout must be a positive number of seconds" in said) is refused
+
+
+@pytest.mark.parametrize("given", ["", None])
+def test_an_empty_smtp_port_sends_on_587(monkeypatch, given):
+    from app.blocks.notification import NotificationBlock
+
+    if given is None:
+        monkeypatch.delenv("SMTP_PORT", raising=False)
+    else:
+        monkeypatch.setenv("SMTP_PORT", given)
+    block = NotificationBlock(config={"smtp_host": "mail.invalid", "sendgrid_api_key": "", "smtp_port": None})
+    seen = {}
+
+    async def smtp_send(channel, data, **how):
+        seen.update(how)
+        return {"status": "success", "sent": True}
+
+    monkeypatch.setattr(block, "_smtp_send", smtp_send)
+    told = asyncio.run(block._send_email({"to": "a@b.test", "message": "hi"}))
+    assert told["sent"] is True and seen["port"] == 587 and seen["scheme"] == "smtp", (told, seen)
+
+
+@pytest.mark.parametrize("given", ["", None])
+def test_an_empty_step_cap_is_twenty(monkeypatch, given):
+    from app.blocks.workflow import WorkflowBlock
+
+    if given is None:
+        monkeypatch.delenv("MAX_PIPELINE_STEPS", raising=False)
+    else:
+        monkeypatch.setenv("MAX_PIPELINE_STEPS", given)
+    block = WorkflowBlock()
+    assert block._whole("max_pipeline_steps", "MAX_PIPELINE_STEPS", 20) == 20
+    assert not block._check_definition(_pipeline(20)["pipeline"], 10)
+    assert any("Max 20 steps" in e for e in block._check_definition(_pipeline(21)["pipeline"], 10))
