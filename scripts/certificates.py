@@ -11,7 +11,8 @@ It is tied to the code: ``content_hash`` is taken over every file the item needs
 so a change to any of them ends the certificate.
 
     write RECORDS.json   put each record of a lane's report with its item
-    check                every certificate is whole, in place and still holds
+    check                every certificate is whole, in place and still holds, and
+                         every block in block_registry holds one
     drop-ended           take away the ones whose code has changed
 
 No item is named here.
@@ -134,7 +135,14 @@ def certificate_faults(root: Path) -> list[str]:
         if not wrong and place(root, record["kind"], record["id"]) != path:
             wrong = [f"is the certificate of the {record['kind']} {record['id']!r}, and does not stand with it"]
         faults += [f"{where}: {fault}" for fault in wrong or _ended(root, record)]
+    faults += [f"{folder.relative_to(root).as_posix()}: holds no certificate" for folder in _uncertified(root)]
     return faults
+
+
+def _uncertified(root: Path) -> list[Path]:
+    """Every block of block_registry without a certificate: a block the Store offers is certified, or it is a fault."""
+    return sorted(folder for folder in (root / "block_registry").glob("*")
+                  if folder.is_dir() and not folder.name.startswith((".", "__")) and not (folder / "certificate.json").is_file())
 
 
 def _all(root: Path) -> list[Path]:

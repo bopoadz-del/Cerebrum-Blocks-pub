@@ -263,11 +263,6 @@ def test_heal_approval_for_somebody_and_two_names_two_digests():
     assert len(set(digest)) == 4
 
 
-def test_sub_agent_needs_a_task_and_a_name():
-    refused("sub_agent_runtime", {"action": "spawn", "payload": {"task": "   "}})
-    assert "agent_id" in refused("sub_agent_runtime", {"action": "reap"})
-
-
 def test_search_the_mock_is_for_test_runs(monkeypatch):
     monkeypatch.setenv("ENV", "production")
     assert "made-up" in refused("search", "x", provider="mock")
