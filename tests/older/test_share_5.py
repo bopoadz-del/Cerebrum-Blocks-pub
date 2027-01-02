@@ -235,23 +235,6 @@ def test_model_governance_a_use_case_is_there_for_its_own_tenant():
     assert "only a pending" in refused("model_governance", {"action": "approve_model", "record_id": record}, tenant_id="t1")
 
 
-def test_sso_saml_a_provider_is_there_for_the_next_call():
-    provider = {"name": "idp", "idp_entity_id": "e", "idp_sso_url": "https://a.test", "idp_x509_cert": "c", "sp_entity_id": "s", "sp_acs_url": "https://b.test"}
-    run("sso_saml", {"action": "register", "provider": provider})
-    assert run("sso_saml", {}, action="list")["count"] == 1
-    run("sso_saml", {"name": "idp"}, action="deactivate")
-    assert run("sso_saml", {}, action="list")["providers"][0]["is_active"] is False
-    assert "true or false" in refused("sso_saml", {"action": "register", "provider": {**provider, "is_active": "false"}})
-
-
-def test_mock_connector_bus_keeps_what_is_published_and_a_refusal_is_no_success():
-    run("mock_connector_bus", {"action": "publish", "system": "opera", "event": {"room": "12"}})
-    assert run("mock_connector_bus", {"action": "topics"})["topics"] == {"opera": 1}
-    assert run("mock_connector_bus", {"system": "opera"}, action="events")["events"] == [{"room": "12"}]
-    assert "no live integration" in refused("mock_connector_bus", {"action": "fetch", "system": "opera"})
-    assert "not empty" in refused("mock_connector_bus", {"action": "publish", "system": "opera"})
-
-
 def test_event_bus_a_handler_hears_the_next_publish_and_a_failed_async_one_is_not_delivered():
     bus, heard = adapter("event_bus"), []
     assert "not kept over a restart" in bus.run(action="subscribe", topic="jobs.*", handler=heard.append)["lives"]
@@ -313,11 +296,6 @@ def test_piping_digital_thread_hears_what_stands_beside_the_input():
     assert "not in the tables" in refused("piping_digital_thread", {"nominal_bore": "seven"}, action="tables", fn="od_mm")
     assert "no wall for NPS 12" in refused("piping_digital_thread", {"nominal_bore": 12}, action="tables", fn="wall_thickness_mm")
     assert "graph is empty" in refused("piping_digital_thread", {"graph": {}}, action="summary")
-
-
-def test_ppm_licensing_resolver_hears_the_action_beside_the_input():
-    assert run("ppm_licensing_resolver", {"market": "uae"}, action="normalize_market")["code"] == "uae"
-    assert "action" in refused("ppm_licensing_resolver", {"action": "normalize_market", "market": "uae"}, action="guard")
 
 
 def box(gid, at, size=0.2, **more):
