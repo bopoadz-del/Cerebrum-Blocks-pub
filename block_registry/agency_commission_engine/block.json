@@ -103,7 +103,6 @@
     "blocks": [],
     "filesystem": true,
     "imports": [
-      "copy",
       "datetime",
       "decimal",
       "json",

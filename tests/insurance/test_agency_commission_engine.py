@@ -109,3 +109,16 @@ async def test_a_schedule_that_names_no_schedules_computes_nothing(monkeypatch, 
     commission_schedule.use(monkeypatch, tmp_path, schedule, name="empty.json")
     out = await AgencyCommissionEngineBlock().process(ask, beside)
     assert out["status"] == "error" and "names no schedules" in out["error"], out
+
+
+def test_the_card_imports_only_what_the_code_imports():
+    import ast
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    tree = ast.parse((root / "app/blocks/agency_commission_engine.py").read_text(encoding="utf-8"))
+    imported = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+    imported |= {node.module.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module}
+    card = json.loads((root / "block_registry/agency_commission_engine/block.json").read_text(encoding="utf-8"))
+    assert set(card["permissions"]["imports"]) <= imported, set(card["permissions"]["imports"]) - imported
