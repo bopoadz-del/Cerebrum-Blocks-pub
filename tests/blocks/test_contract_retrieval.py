@@ -412,3 +412,43 @@ def test_a_dated_schedule_row_is_a_programme_whatever_it_is_named(name):
     row = "1.1.1 Time for Completion for the whole of the Works 730 days"
     assert m.chunk_states_time_for_completion(row) is True
     assert m.chunk_states_time_for_completion(f"{row}\n{name} Jan-25 to Mar-26 permit issued") is False
+
+
+# A sentence that names the clause and a number of days is not the row (a certifier's finds, 2 Jan).
+NOT_THE_ROW = [
+    "Notices are given under Sub-Clause 1.3. Time for Completion is not extended by the 45 days of mobilisation.",
+    "We refer to Clause 8.2 - Time for Completion and record 37 days of delay to date.",
+    "20.1 Time for Completion extended by 60 days under the Engineer's determination",
+    "4.2 Time for Completion: 412 days elapsed, 318 days remaining",
+    "Q 14.2 Time for Completion - bidders ask whether 400 days can be offered",
+    "Issued 12.03.2025 Time for Completion report: 212 days elapsed",
+    "2.3 | Time for Completion - Zone B | 01/03/2025 | 30/06/2026 | 450 days",
+]
+TFC_UNDER = "What is the time for completion under the contract?"
+
+
+@pytest.mark.parametrize("real, other, cur, words", ROUND_WORLDS)
+@pytest.mark.parametrize("text", NOT_THE_ROW)
+def test_a_sentence_that_names_the_clause_and_some_days_is_no_time_for_completion_row(real, other, cur, words, text):
+    pointer = "The Works shall be completed within the period stated in the Contract Data."
+    alone = iter([(f"{other} Volume 1 Conditions.pdf", pointer), (f"{real} Form of Agreement.pdf", text)])
+    assert m.elect_answer_bearing_contract(TFC_UNDER, alone) is None
+    # Beside a real row in another contract it does not take the pool from that row.
+    row = "3.2 Time for Completion for the whole of the Works: 365 days"
+    beside = iter([(f"{other} Volume 1 Conditions.pdf", row), (f"{real} Form of Agreement.pdf", text)])
+    assert m.elect_answer_bearing_contract(TFC_UNDER, beside) == other.lower()
+
+
+DNP_ASK = "What is the Defects Notification Period?"
+
+
+@pytest.mark.parametrize("real, other, cur, words", ROUND_WORLDS)
+@pytest.mark.parametrize("number", ["1.1.27", "1.1.30", "9.4"])
+@pytest.mark.parametrize("row, found", [
+    ("{n} | 365 days | Defects Notification Period", True),
+    ("{n} Defects Notification Period: 12 months", True),
+    ("{n} Delay Damages 45 days; the Defects Notification Period is stated elsewhere", False),
+])
+def test_the_numbered_defects_notification_row_is_known_at_any_clause_number(real, other, cur, words, number, row, found):
+    ranked = iter([(f"{real} Contract Data.pdf", row.format(n=number))])
+    assert m.elect_answer_bearing_contract(DNP_ASK, ranked) == (real.lower() if found else None)
