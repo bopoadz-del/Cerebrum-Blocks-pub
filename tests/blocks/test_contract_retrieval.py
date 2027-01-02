@@ -342,9 +342,27 @@ def test_a_worked_example_is_known_by_its_words_at_any_figure(real, other, cur, 
     "Sub-Clause 8.8 note: if the Accepted Contract Amount is {cur} 10,000,000.00 the daily amount is {cur} 10,000.00. "
     "1.1.1 Accepted Contract Amount excluding VAT: {cur} 47,250,000.00",
     "1.1.1 Accepted Contract Amount (lump sum, e.g. as accepted in the Letter of Acceptance), excluding VAT: {cur} 47,250,000.00",
+    # Rows of a table taken from a PDF: split by line breaks, with no closing full stop.
+    "Worked example: if the Accepted Contract Amount is {cur} 10,000,000.00 the daily amount is {cur} 10,000.00\n"
+    "1.1.1 Accepted Contract Amount excluding VAT: {cur} 47,250,000.00",
+    "For example the Accepted Contract Amount may be {cur} 3,750,000.00\r\n   \r\n1.1.1 Accepted Contract Amount excluding VAT:\t{cur} 47,250,000.00",
 ])
 def test_an_example_in_another_sentence_or_aside_leaves_the_real_row_real(real, other, cur, words, beside):
     chunk = beside.format(cur=cur)
     assert m.chunk_has_real_accepted_contract_amount(chunk) is True
     ranked = iter([(f"{other} Conditions.pdf", POINTER), (f"{real} Contract Data.pdf", chunk)])
     assert m.elect_answer_bearing_contract(f"Calculate the delay damages per day in {cur}.", ranked) == real.lower()
+
+
+@pytest.mark.parametrize("text", ["a  b\n\n c\t d", "  one\r\n two   three \n", "", "no break here"])
+def test_the_text_with_its_line_breaks_kept_has_the_same_places(text):
+    plain, kept = m._collapse_aca_ws(text), m._collapse_aca_ws(text, keep_breaks=True)
+    assert len(plain) == len(kept) and kept.replace("\n", " ") == plain
+    assert ("\n" in kept) is ("\n" in text.strip())
+
+
+@pytest.mark.parametrize("real, other, cur, words", ROUND_WORLDS)
+@pytest.mark.parametrize("cue", ["for example", "worked example:"])
+def test_an_example_on_one_line_with_its_figure_is_still_an_example(real, other, cur, words, cue):
+    example = f"Notes\nAccepted Contract Amount, {cue} {cur} 3,750,000.00, gives the daily amount\nEnd of notes"
+    assert m.chunk_accepted_contract_amount_is_only_toy(example) is True and m.chunk_has_real_accepted_contract_amount(example) is False

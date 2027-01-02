@@ -90,7 +90,11 @@ def _aca_own_words(before: str, after: str) -> str:
     return f"{own_before} {own_after}"
 
 
-def _collapse_aca_ws(text: str) -> str:
+def _collapse_aca_ws(text: str, keep_breaks: bool = False) -> str:
+    """Every run of blanks as one blank. With ``keep_breaks`` a run that holds a line break
+    stays one line break, so both forms have the same length and the same places."""
+    if keep_breaks:
+        return re.sub(r"\s+", lambda run: "\n" if "\n" in run.group(0) else " ", text or "").strip()
     return re.sub(r"\s+", " ", text or "").strip()
 
 
@@ -129,11 +133,14 @@ def _iter_aca_candidates(text: str) -> List[tuple]:
     # module is not part of the Store); the scanned window below is the
     # real implementation and finds every labelled money figure.
     blob = _collapse_aca_ws(t)
+    # The same text with its line breaks kept: a row of a table ends at its line break,
+    # so an example on the line above is not in the figure's own sentence.
+    lines = _collapse_aca_ws(t, keep_breaks=True)
     for m in _ACA_MONEY_RE.finditer(blob):
         amount = float(m.group(2).replace(",", ""))
         start = max(0, m.start() - 160)
         ctx = blob[start:m.end() + 24]
-        _bucket(amount, m.group(1).upper(), ctx, _aca_own_words(blob[start:m.start()], blob[m.end():m.end() + 24]))
+        _bucket(amount, m.group(1).upper(), ctx, _aca_own_words(lines[start:m.start()], lines[m.end():m.end() + 24]))
 
     return out
 
