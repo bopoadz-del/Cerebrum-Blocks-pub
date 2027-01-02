@@ -1,9 +1,13 @@
 """Local Drive Block - sandboxed local filesystem access.
 
-All paths are resolved relative to LOCAL_DRIVE_ROOT (default: DATA_DIR, itself
-defaulting to ./data) and confined to it. The block cannot read, write, or
-list anything outside that directory — absolute paths and ``..`` segments that
-would escape the root are rejected.
+All paths are resolved relative to LOCAL_DRIVE_ROOT, else the folder ``files``
+of DATA_DIR (itself defaulting to ./data), and confined to it. The block
+cannot read, write, or list anything outside that directory — absolute paths
+and ``..`` segments that would escape the root are rejected.
+
+The program's own records are never the drive's, wherever the root is put: a
+folder named ``kept`` or ``audit_waiting``, and a database file (``*.db`` and
+its -wal, -shm and -journal), are refused, and a listing leaves them out.
 
 A folder the product names beside the input (``folder_path``) is the whole
 drive for that call: a request may name a place inside it, never one outside.
@@ -22,7 +26,7 @@ from app.core.http_errors import error_kind
 def _root() -> str:
     """The directory this block is confined to (resolved at call time)."""
     root = os.path.realpath(
-        os.getenv("LOCAL_DRIVE_ROOT") or os.getenv("DATA_DIR", "./data")
+        os.getenv("LOCAL_DRIVE_ROOT") or os.path.join(os.getenv("DATA_DIR") or "./data", "files")
     )
     try:
         os.makedirs(root, exist_ok=True)
@@ -45,6 +49,22 @@ def _safe_path(requested: str) -> Optional[str]:
     if target == root or target.startswith(root + os.sep):
         return target
     return None
+
+
+_RECORD_FOLDERS = ("kept", "audit_waiting")
+_DATABASE_ENDINGS = (".db", ".db-wal", ".db-shm", ".db-journal")
+
+
+def _a_record(name: str) -> bool:
+    """A folder or file of the program's own records: never read, written or listed through the drive."""
+    low = name.lower()
+    return low in _RECORD_FOLDERS or low.endswith(_DATABASE_ENDINGS)
+
+
+def _records_in(target: str) -> Optional[str]:
+    """The first part of ``target``, under the root, that is the program's own records; None when it holds none."""
+    rel = os.path.relpath(target, _root())
+    return next((part for part in rel.split(os.sep) if part not in (".", "") and _a_record(part)), None)
 
 
 def _write_whole(target: str, content: str) -> None:
@@ -72,7 +92,8 @@ class LocalDriveBlock(UniversalBlock):
 
     name = "local_drive"
     version = "1.1"
-    description = "Sandboxed local filesystem access: list, read, write files"
+    description = ("Sandboxed local filesystem access: list, read, write files under LOCAL_DRIVE_ROOT, else "
+                   "DATA_DIR/files. The program's own records (kept/, audit_waiting/, *.db) are refused and never listed")
     layer = 4
     tags = ["integration", "storage", "local"]
     requires = []
@@ -125,8 +146,12 @@ class LocalDriveBlock(UniversalBlock):
         if limit_to is None:
             return {"status": "error", "operation": operation, "error": f"Path escapes the allowed directory: {within}"}
         path = place or within or "."
-        for wanted in (place, fields.get("file_path")):
+        for wanted in (within, place, fields.get("file_path")):
             target = _safe_path(wanted) if wanted else None
+            record = _records_in(target) if target else None
+            if record:
+                return {"status": "error", "operation": operation,
+                        "error": f"{wanted} is refused: {record} holds the program's own records, which are not the drive's"}
             if within and wanted and (target is None or not (target == limit_to or target.startswith(limit_to + os.sep))):
                 return {"status": "error", "operation": operation,
                         "error": f"Path escapes the allowed directory: {wanted} is not in the folder the product named"}
@@ -184,6 +209,8 @@ class LocalDriveBlock(UniversalBlock):
                 unreadable = 0
                 with os.scandir(target) as it:
                     for entry in it:
+                        if _a_record(entry.name):
+                            continue
                         try:
                             stat = entry.stat()
                             entries.append({

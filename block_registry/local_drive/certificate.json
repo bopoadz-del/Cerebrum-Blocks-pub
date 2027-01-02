@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "e7f2f9e4eeb4abfad10888efd45203b392a602acfab6aed6b711d37be59a8172",
+  "content_hash": "73fc3141da05cce82b98d7563cbe24d77cd0a00210e57b6de8481155fe8b139b",
   "files": [
     "app/blocks/local_drive.py",
     "app/core/http_errors.py",
@@ -9,8 +9,8 @@
     "app/core/universal_base.py",
     "block_registry/local_drive/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:16Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T03:48:37Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -23,20 +23,26 @@
   "level": "pilot",
   "limits": [
     "On Windows a file that another program holds open is not replaced: after about two seconds the write is refused and the old text stays.",
-    "Texts only: a file that is no text is refused."
+    "Texts only: a file that is no text is refused (with the raw decode error as the message).",
+    "A list limit out of range is not refused: 0 or below is taken as 1, and one that is no number is taken as 500.",
+    "When LOCAL_DRIVE_ROOT is put at the data folder itself, only kept/, audit_waiting/ and *.db (and -wal, -shm, -journal) are held back; other blocks' files kept there under other names (captures/, storage/, BCF packages) stay readable and writable through the drive. The default root, DATA_DIR/files, keeps all of them out.",
+    "A caller's own file ending in .db, or a folder of its own named kept or audit_waiting, anywhere in the drive, can never be read, written or listed through it.",
+    "Other blocks that open a file a request names (app/core/files_root.py and app/core/product_says.py, used by pdf_v2, file_hasher, marker, clearance_rules, workbench) still look under LOCAL_DRIVE_ROOT, else DATA_DIR, not DATA_DIR/files: with no LOCAL_DRIVE_ROOT a file the drive wrote as x is found there only as files/x, and those blocks can still open DATA_DIR/kept/*.db. Set LOCAL_DRIVE_ROOT to have both agree."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
       "a full disk",
-      "a network drive"
+      "a network drive",
+      "Windows (case, trailing dots, held files) was not run: Linux only",
+      "the card's signature: block.json changed and is re-signed after this certificate is written, so the card-verify test (test_kit_block_validation::test_legacy_extended_block_without_declaration_is_admitted) was not counted"
     ],
-    "passed": 27,
-    "ran": 27
+    "passed": 87,
+    "ran": 87
   },
   "verdict": "pass_with_limits"
 }
