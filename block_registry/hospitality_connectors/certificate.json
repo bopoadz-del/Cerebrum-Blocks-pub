@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "57dd1cab2456751cbcec174d44f362bd529381fb4e1330747ddd686cdc091c05",
+  "content_hash": "6d8c70aebb51bca0ed9dd495d5b89ff9132486e7bbb39475a5d9fde9090229c3",
   "files": [
     "app/blocks/hospitality_connectors.py",
     "app/core/http_errors.py",
@@ -10,8 +10,8 @@
     "app/core/universal_base.py",
     "block_registry/hospitality_connectors/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:05Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T03:28:02Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -24,8 +24,11 @@
   "level": "pilot",
   "limits": [
     "It says that there is more (total, next page) but fetches no further page.",
-    "Through run() many refusals give only the code 'connector_error', without the reason.",
-    "Without an address and a key it gives marked sample records, unless fixture_mode is false."
+    "Through run() many refusals give only the code 'connector_error' (an unknown system, records that are not objects, an out-of-scope asset source, an empty record), without the reason.",
+    "The resource is not checked against what the system offers, and a resource that is not text is taken as text: it goes into the path on the configured address and the system's answer (such as 404) comes back as live_http_failed.",
+    "A bus limit that is not a number is answered with Python's own int() message, not a plain refusal.",
+    "A product's config that still holds fixture_mode, even false, is refused on every action until that setting is taken out.",
+    "An empty list of records is answered ok with no events."
   ],
   "needs_account": [
     "The address and key of the hotel's own systems for live reading"
@@ -33,13 +36,15 @@
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "No real Opera, Micros or Maximo: live reading was tried against a service of my own, for micros only."
+      "No real Opera, Micros, Maximo, GRMS, gaming CMS or loyalty LMS: live reading through run() was tried against a local stand-in HTTP server on 127.0.0.1 for opera (reservations, one by id) and maximo (assets, workorders); the repo's tests answer all six systems from an in-process stand-in.",
+      "The vendors' own sign-in (for example an OAuth token exchange): the block sends the configured id, secret or key as headers and only that was checked.",
+      "The block's Docker image."
     ],
-    "passed": 35,
-    "ran": 35
+    "passed": 81,
+    "ran": 81
   },
   "verdict": "pass_with_limits"
 }
