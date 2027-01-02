@@ -20,9 +20,9 @@
   "description": "Hospitality enterprise connectors ported from <private-repo> connectors/base.py + connectors/{opera,micros,maximo,grms,gaming_cms,loyalty_lms}.py + hotelops/event_bus.py (real): connect->fetch->normalise->emit against the hotel's own systems, typed HotelEvent topics on a bus kept in a file under DATA_DIR, the maximo aconex/procore/bim out-of-scope refusal, and the donor's GRMS room-map evidence branch. A system is asked over httpx only when its address and key are set; otherwise it is refused. The block holds no sample records and never answers with made-up ones.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "b68f0d10a7fadfbc7260b090bf5330520f1c0c66d0e539d29b8fd1e8cda12ef8",
+    "block.json": "19da6d76afc3db4e88eed796aaea0fab452524b1b5672b35fe41dda5d3975895",
     "block.py": "9e9a711086e68109aa4d0fc3884caf6d310d08f8cd8889c27e23e6a9260fcf89",
-    "certificate.json": "4fab526004e71deec212a6b1bf2e21aaadf53400046881ae87e9cc554567d144"
+    "certificate.json": "f43a62a6f667b4a9cac88121de38229b63565f93ac3ff633d389d7c439990a8e"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/hospitality_connectors:latest",
@@ -143,7 +143,7 @@
     }
   ],
   "requires": [],
-  "signature": "jN7fD3VUAgbB8atAu+6L6OB9ODEG3ZDn1aeokpUBEuOb994DFNoCW+hK78eH1t3TGYGBNXfJWpy0xv4q+A4QDw==",
+  "signature": "m7Saaj+/qqhJfG+Gq9XGUjH1iRV0jWYc5f/kXQCa+AQdFQ09Y59QAxMz65N3xjxslXy9nkfrAxIA7+VLhTYBCQ==",
   "tags": [
     "connector",
     "hotel",
