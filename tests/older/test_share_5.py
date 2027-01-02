@@ -252,7 +252,7 @@ def test_event_bus_a_handler_hears_the_next_publish_and_a_failed_async_one_is_no
 # ---- the rest -------------------------------------------------------------------------------------------------------
 
 
-def test_hospitality_connectors_live_is_live_and_the_sample_says_so(monkeypatch):
+def test_hospitality_connectors_live_is_live_and_an_unconfigured_system_gives_nothing(monkeypatch):
     import httpx
 
     asked = []
@@ -262,19 +262,19 @@ def test_hospitality_connectors_live_is_live_and_the_sample_says_so(monkeypatch)
         return httpx.Response(200, json={"records": [{"id": "C1", "amount": 50, "currency": "AED", "tip": 5}]}, request=httpx.Request("GET", url))
 
     monkeypatch.setattr(httpx, "get", get)
-    live = dict(fixture_mode=False, micros_base_url="https://pos.test", micros_api_key="k")
+    live = dict(micros_base_url="https://pos.test", micros_api_key="k")
     done = run("hospitality_connectors", {"action": "ingest", "system": "micros", "resource": "checks"}, **live)
     assert done["mode"] == "live" and asked == [("https://pos.test/checks", "Bearer k")]
     paid = run("hospitality_connectors", {"action": "bus"})["events"][0]
     assert paid["payload"]["currency"] == "AED" and paid["payload"]["not_normalised"] == {"tip": 5}
-    assert paid["sample"] is False
-    assert run("hospitality_connectors", {"action": "fetch", "system": "opera", "resource": "in_house"})["sample"] is True
+    assert "sample" not in paid
+    assert "not_configured" in refused("hospitality_connectors", {"action": "fetch", "system": "opera", "resource": "in_house"})
 
 
 def test_hospitality_connectors_a_missing_key_or_a_requests_address_is_refused():
     ask = {"action": "fetch", "system": "maximo", "resource": "assets"}
-    assert refused("hospitality_connectors", ask, fixture_mode=False, maximo_base_url="https://m.test")
-    assert "maximo_base_url in the input" in refused("hospitality_connectors", {**ask, "maximo_base_url": "http://169.254.169.254"}, fixture_mode=False, maximo_api_key="k")
+    assert "not_configured" in refused("hospitality_connectors", ask, maximo_base_url="https://m.test")
+    assert "maximo_base_url in the input" in refused("hospitality_connectors", {**ask, "maximo_base_url": "http://169.254.169.254"}, maximo_api_key="k")
 
 
 def test_readiness_engine_the_products_checklist_holds_and_a_sentence_is_no_yes():
