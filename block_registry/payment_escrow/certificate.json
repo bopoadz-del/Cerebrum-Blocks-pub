@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "d87c430e759a3eabc60ac602dbaf91609173cd102f6c595095675a049c11e834",
+  "content_hash": "8510f99bd2e937b16193731aead40cbd5740b25ac349cc5a51305ad476c03517",
   "files": [
     "app/blocks/auth.py",
     "app/blocks/billing.py",
@@ -31,8 +31,8 @@
     "block_registry/payment_split/block.py",
     "block_registry/team/block.py"
   ],
-  "graded_at": "2026-12-24T09:06:56Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T03:42:58Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -48,19 +48,23 @@
     "A refund is always of all that is left; a part cannot be refunded.",
     "After a part release, release without an amount is refused (amount_exceeds_held): the rest is paid with partial_release.",
     "An amount finer than its currency (10.125 SAR, 100.5 JPY) is refused, not rounded.",
-    "A part release without a release_id has no guard against being sent twice."
+    "A part release without a release_id has no guard against being sent twice.",
+    "Through run() each call makes the block anew: escrows are kept from call to call only when DATA_DIR or store_path names a file; otherwise the answer says 'in memory only' and the next call does not find the escrow.",
+    "A payment_id that is not text (an object) is refused with Python's own message ('unhashable type: dict'), not a named refusal.",
+    "An amount past the decimal range (1e400) is refused with decimal's own message (InvalidOperation), not a named refusal."
   ],
   "needs_account": [],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "PostgreSQL: the block keeps its records in its own file."
+      "PostgreSQL: the block keeps its records in its own file.",
+      "It is not called by payment_split and does not call it: the change to payment_split's release and held balance was judged by reading, and by payment_split's own 10 tests, not through payment_escrow."
     ],
-    "passed": 40,
-    "ran": 40
+    "passed": 60,
+    "ran": 60
   },
   "verdict": "pass_with_limits"
 }

@@ -17,12 +17,12 @@
     }
   ],
   "author": "Cerebrum Team",
-  "description": "Deterministic task-marketplace bidding: provider offers, customer accept/decline/counter, budget guards, and an auditable weighted ranking of open offers. Keeps the offers from call to call. An offer placed with its customer_id is decided by that customer alone.",
+  "description": "Deterministic task-marketplace bidding: provider offers, customer accept/decline/counter, budget guards, and an auditable weighted ranking of open offers. Keeps the offers from call to call. An offer placed with its customer_id is decided by that customer alone; a counter is decided by the offer's provider, never by the side that made it. Accepting one offer of a task declines its other open offers.",
   "digests": {
     "Dockerfile": "905bd5e509638c2df98d8f1039fba18adde147d0d7ffbf70778ca87888cd0da1",
-    "block.json": "2cd7d8bd319142cd4ca805b9a837d47de290353759e64fda6bf2565d19290b9e",
+    "block.json": "cb2c45b67087f3eba4339fc7012dac76312b3d5f59c1639754f452e218067969",
     "block.py": "2d473b916e7308daf6bfd57d9117be83686289ac84256537b996a5ca9e270938",
-    "certificate.json": "682f000eb5e0bf8be54de1c8009c6c8de79fc2c350e641d8fc0a27f942ce0d36"
+    "certificate.json": "59fc2e1d49393d0369a23eff69550308aa4120a2ddc5a5b19cb7873274228849"
   },
   "execution": {
     "entrypoint": "block.py",
@@ -96,7 +96,7 @@
     }
   ],
   "requires": [],
-  "signature": "fd1oiV5ptAlorRpoauqfv9MtYUUtAI4lH4Ca43+GSNKgSQcRrQGreakqamvbHJuqBn4b1QXID2pYtmXD29Q6Ag==",
+  "signature": "t7QAUjcaLrIyhelWGMRqKlSraAJ1KSsJWz35AwgQ2omXM6JFjpP18tkSnlxk4ycAKB/pfKnT9zJK6kvkpYaaCQ==",
   "tags": [
     "domain",
     "marketplace",
