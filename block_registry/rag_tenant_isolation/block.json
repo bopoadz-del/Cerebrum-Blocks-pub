@@ -15,9 +15,9 @@
   "description": "RAG tenant isolation ported from <private-repo> app/core/rag/retriever.py STEP 0: the master/client fallback corpus is structurally unreachable from another project's populated query (disclosed fallback only when the project is empty/thin); the general-knowledge merge never contains the master corpus; a named-contract query keeps only that contract's documents, failing closed to empty rather than filling with another year's contract. Which projects are read is said beside the input: the input then adds none. The form of a contract id is the product's (contract_id_pattern, beside the input, in the config or RAG_CONTRACT_ID_PATTERN); without it scope_contract refuses.",
   "digests": {
     "Dockerfile": "f726e1716e53cfca226f3034515f400b072823aa06e7899efea7bc46c3b571a6",
-    "block.json": "72fac9d7d55f06830cd925a5145cea38ea7535dec0d3fb7d45141e088cf76b3d",
+    "block.json": "a657aa26af882b35ff8f55acb8c7f557f61c3f702ca2e93e545ea215ff810b2f",
     "block.py": "b299288a30d883205453641f5d2598b1a1cc52dee5ee5d305b741306b7828d82",
-    "certificate.json": "9cc8db02fa8b63793b9cd714497a3e20cd2b8fe20d23852fb488c3671bb08e8d"
+    "certificate.json": "4ce9dc67e10c6ac373322ca33e83e3646106af10a9800f7557e264a7bf0bc105"
   },
   "execution": {
     "image": "ghcr.io/cerebrum-blocks/rag_tenant_isolation:latest",
@@ -110,7 +110,7 @@
     }
   ],
   "requires": [],
-  "signature": "4YilCzOlCSFry1NR881bFcIOUuRb1UG/ABaJex2cfN8qu9tWiwcMIkPYNkrc3ZQguK7Tqvkzew2D8nxIo1BIBA==",
+  "signature": "7nPXQ2IhLQsFg2D6ysxxSDZt7FtyM9R/ZEJZi3DRNvgRnjCOX2U1FD90pawRriDWmwHbrPtHvco8LRaKaDp+CA==",
   "tags": [
     "rag",
     "tenant-isolation",
