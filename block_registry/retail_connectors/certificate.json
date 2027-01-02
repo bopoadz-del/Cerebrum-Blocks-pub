@@ -1,6 +1,6 @@
 {
   "about": "An internal check of this Store, run and judged by an AI grading lane. It is not a certification by an outside body, and it does not cover what 'not_covered' and 'limits' name.",
-  "content_hash": "6af28aebee54613d2769d7763179b1121967f681bfc82d06b4bda51bee653525",
+  "content_hash": "d57689ead9e9d1841df09a428382794470e544f3fa5985b1100cfabd4e1d3918",
   "files": [
     "app/blocks/retail_connectors.py",
     "app/core/http_errors.py",
@@ -9,8 +9,8 @@
     "app/core/universal_base.py",
     "block_registry/retail_connectors/block.py"
   ],
-  "graded_at": "2026-12-24T09:07:05Z",
-  "graded_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "graded_at": "2027-01-02T03:31:56Z",
+  "graded_by": "blind certifier (AI)",
   "grading": {
     "does_its_job": "pass",
     "is_real": "pass",
@@ -22,26 +22,30 @@
   "kind": "block",
   "level": "pilot",
   "limits": [
-    "Only pos, inventory_wms and supplier_edi read from a service, and only from a generic one that answers {records, next_cursor}; SAP, Entra ID and the store twin refuse.",
-    "A record without a type is called a 'sale'.",
-    "A discount that is not given counts as none in the amount; the discount field itself stays null.",
-    "The amount is not rounded to the currency's decimals.",
-    "It names the next page and does not fetch it."
+    "Only pos, inventory_wms and supplier_edi read from a service, and only from a generic one that answers {records, next_cursor} at <base>/transactions, /inventory and /orders with a Bearer key; test_connection asks <base>/health.",
+    "Paging refuses only a next page that is the page asked for; a longer loop (A to B to A) is not caught. It names the next page and does not fetch it.",
+    "An input that is not an object, or gives no action, is taken as 'list'.",
+    "normalize: a record that is not an object is refused with Python's own words ('int' object has no attribute 'get'); only POS checks that its figures are numbers, the warehouse and supplier figures are passed on as given; an empty list gives an empty list.",
+    "A record without a type is called a 'sale'; a discount not given counts as none in the amount; the amount is not rounded to the currency's decimals.",
+    "test_connection answers ok: false inside an ok answer, so run() does not raise for it: the caller reads connection.ok.",
+    "The source and card carry redaction marks ('<client>' tag, '<private-product>' in the provenance text)."
   ],
   "needs_account": [
-    "The address and key of the shop's own till, warehouse or supplier service"
+    "The address and key of the shop's own till, warehouse or supplier service",
+    "For the Power BI workspace test only: a tenant, client id, client secret and workspace id"
   ],
   "packages": [],
   "reason": "",
   "schema": "store_certificate.v1",
-  "tested_by": "fleet manager's certifier (AI), second round, repaired by another",
+  "tested_by": "blind certifier (AI)",
   "testing": {
     "not_covered": [
-      "No real till, warehouse or supplier system: tried against a REST service of my own.",
-      "No real Power BI workspace."
+      "No real till, warehouse or supplier system: pull, paging, test_connection, a wrong key and a failing service were tried through run() against a REST service of my own on 127.0.0.1.",
+      "No real Power BI workspace: the Azure AD token request and the workspace check of test_connection were not run.",
+      "What 'since' filters is the service's: it is only passed on."
     ],
-    "passed": 41,
-    "ran": 41
+    "passed": 339,
+    "ran": 339
   },
   "verdict": "pass_with_limits"
 }
