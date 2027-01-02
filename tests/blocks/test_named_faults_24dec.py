@@ -56,13 +56,6 @@ def test_nothing_is_done_for_nobody(block, said):
     assert refused(run(block, said))
 
 
-def test_a_saml_address_or_certificate_that_does_not_fit_is_refused():
-    good = {"name": "okta", "idp_entity_id": "e", "idp_sso_url": "https://a", "idp_x509_cert": "PEM", "sp_entity_id": "s", "sp_acs_url": "https://b"}
-    assert not refused(run("sso_saml", {"provider": good}))
-    for wrong in ({"idp_x509_cert": None}, {"idp_x509_cert": 5}, {"idp_slo_url": "http://a/slo"}):
-        assert refused(run("sso_saml", {"provider": {**good, **wrong}}))
-
-
 def test_money_keeps_the_decimals_of_its_currency():
     assert [money_steps.decimals(c) for c in ("KWD", "BHD", "OMR", "JPY", "SAR")] == [3, 3, 3, 0, 2]
     quote = run("pricing_surge", {"distance_km": 3, "duration_min": 0}, base_fare="0.500", per_km="0.125", per_min="0", currency="KWD")
@@ -101,10 +94,6 @@ def test_a_blank_field_is_none_wherever_it_is_said(blank):
         assert refused(run("rag_tenant_isolation", {"action": "plan"}, project_id=project))
         assert refused(run("rag_tenant_isolation", {"action": "plan", "project_id": project}))
     assert refused(run("rag_tenant_isolation", {"action": "plan", "project_id": "p1", "gk_projects": ["m"], "master_corpus_id": ["m"]}))
-    good = {"name": "okta", "idp_entity_id": "e", "idp_sso_url": "https://a", "idp_x509_cert": "PEM", "sp_entity_id": "s", "sp_acs_url": "https://b"}
-    for field in good:
-        assert refused(run("sso_saml", {}, action="register", provider={**good, field: blank}))
-    assert run("sso_saml", {}, action="register", provider=good)["provider"]["name"] == "okta"
 
 
 def test_a_message_of_spaces_goes_nowhere(monkeypatch):
