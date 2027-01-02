@@ -110,7 +110,7 @@ class AuditMiddleware:
         self.app = app
         self._persist = persist
         self._resolve = resolve
-        self._public = public_paths(list(public))
+        self._public = public_paths(public)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":

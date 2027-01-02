@@ -282,3 +282,11 @@ def test_no_request_can_say_the_record_failed(asked):
     b = _block()
     r = _run(b.execute({"action": "record", "actor": "operator", "role": "operator", "method": "POST", "path": "/x", "status_code": 200, **asked}))
     assert r["status"] != "failed" and "injected" not in str(r), r
+
+
+@pytest.mark.parametrize("said", ["/status", "/status, /ready", ["/status", "/ready"]])
+def test_the_middleware_keeps_public_paths_whole(said):
+    from app.blocks.audit_fail_closed import AuditMiddleware
+
+    mw = AuditMiddleware(None, persist=lambda *a, **k: None, resolve=lambda token: None, public=said)
+    assert "/status" in mw._public and "/" not in mw._public and all(len(p) > 1 for p in mw._public)
