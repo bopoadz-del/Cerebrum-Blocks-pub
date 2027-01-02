@@ -310,3 +310,47 @@ def test_the_card_offers_every_operation_the_block_takes():
     card = json.loads((Path(__file__).resolve().parents[2] / "block_registry" / "dispatch_matching" / "block.json").read_text(encoding="utf-8"))
     lists = [entry["options"] for part in ("inputs", "ui_schema") for entry in card.get(part, []) if isinstance(entry, dict) and entry.get("name") == "operation" and "options" in entry]
     assert len(lists) == 2 and all({"complete", "cancel"} <= set(one) for one in lists) and lists[0] == lists[1]
+
+
+@pytest.mark.parametrize("world", WORLDS)
+@pytest.mark.parametrize("where", [{"lat": 10 ** 400, "lng": 1}, {"lat": 1, "lng": 10 ** 400}, {"lat": "24.7", "lng": "46.6"}, {"lat": 24.7, "lng": "46.6"}])
+async def test_a_place_too_large_to_hold_or_given_as_text_is_refused_in_words(world, where):
+    block = make_block()
+    for given, operation, whose in (({"worker_id": world["near"]}, "register_worker", "the worker's"), ({"job_id": world["job"]}, "register_job", "the job's")):
+        refused = await block.process({**given, "location": where}, params={"operation": operation})
+        assert refused["status"] == "error" and refused["error"] == f"{whose} location must give lat from -90 to 90 and lng from -180 to 180"
+    assert block.workers == {} and block.jobs == {}
+
+
+@pytest.mark.parametrize("name, operation, given, said", [
+    ("capacity", "register_worker", "3", "capacity must be a number, 1 or more"),
+    ("capacity", "register_worker", " 4 ", "capacity must be a number, 1 or more"),
+    ("reputation", "register_worker", "0.9", "reputation must be a number, 0 or more, up to 1"),
+    ("distance_km", "register_job", "5", "distance_km must be a number, 0 or more"),
+])
+async def test_a_text_that_looks_like_a_number_is_not_taken_for_one(name, operation, given, said):
+    block = make_block()
+    refused = await block.process({"worker_id": "w", "job_id": "j", name: given}, params={"operation": operation})
+    assert refused["status"] == "error" and refused["error"] == said and block.workers == {} and block.jobs == {}
+
+
+@pytest.mark.parametrize("world", WORLDS)
+@pytest.mark.parametrize("distance", [0, 0.0, 7.5])
+async def test_a_distance_said_later_for_a_job_registered_without_one_is_refused_not_dropped(world, distance):
+    block = make_block()
+    assert (await block.process({"job_id": world["job"]}, params={"operation": "register_job"}))["status"] == "success"
+    again = await block.process({"job_id": world["job"], "distance_km": distance}, params={"operation": "register_job"})
+    assert again["status"] == "error" and "registered already with another distance_km; nothing was changed" in again["error"]
+    # Said the first time, a distance of 0 is a distance, and saying it again changes nothing.
+    assert (await block.process({"job_id": world["next"], "distance_km": 0}, params={"operation": "register_job"}))["status"] == "success"
+    same = await block.process({"job_id": world["next"], "distance_km": 0}, params={"operation": "register_job"})
+    assert same["status"] == "success" and same["idempotent"] is True
+
+
+@pytest.mark.parametrize("world", WORLDS)
+@pytest.mark.parametrize("operation, said", [("accept", "job_not_assigned: open"), ("reject", "job_not_assigned: open"), ("complete", "job_not_accepted: open")])
+async def test_an_answer_for_a_job_nobody_was_given_says_so(world, operation, said):
+    block = make_block()
+    await _world(block, world)
+    refused = await block.process({"job_id": world["job"], "worker_id": world["near"]}, params={"operation": operation})
+    assert refused["status"] == "error" and refused["error"] == said

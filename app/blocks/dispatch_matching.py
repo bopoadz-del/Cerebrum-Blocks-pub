@@ -137,8 +137,9 @@ class DispatchMatchingBlock(UniversalBlock):
         if value is None:
             return default
         try:
-            number = float("nan") if isinstance(value, bool) else float(value)
-        except (TypeError, ValueError, OverflowError):
+            # a number is a number: a text that looks like one is not taken for it
+            number = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else float("nan")
+        except OverflowError:
             number = float("nan")
         if not math.isfinite(number) or not least <= number <= most:
             raise ValueError(f"{name} must be a number, {least:g} or more" + (f", up to {most:g}" if most < math.inf else ""))
@@ -170,8 +171,9 @@ class DispatchMatchingBlock(UniversalBlock):
         if not isinstance(location, dict) or location.get("lat") is None or location.get("lng") is None:
             raise ValueError(f"{whose} location must be given as {{\"lat\": ..., \"lng\": ...}}")
         try:
-            lat, lng = (float("nan") if isinstance(location[k], bool) else float(location[k]) for k in ("lat", "lng"))
-        except (TypeError, ValueError):
+            lat, lng = (float(location[k]) if isinstance(location[k], (int, float)) and not isinstance(location[k], bool) else float("nan")
+                        for k in ("lat", "lng"))
+        except OverflowError:
             lat = lng = float("nan")
         if not (math.isfinite(lat) and math.isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180):
             raise ValueError(f"{whose} location must give lat from -90 to 90 and lng from -180 to 180")
@@ -274,6 +276,9 @@ class DispatchMatchingBlock(UniversalBlock):
         existing = self.jobs.get(job_id)
         if existing is not None:
             other = [name for name in ("required_skills", "location", "distance_km") if data.get(name) is not None and record[name] != existing[name]]
+            # a distance said now for a job that was registered without one is another distance, also when it is 0
+            if "distance_km" not in other and record["distance_km_given"] and not existing.get("distance_km_given", bool(existing.get("distance_km"))):
+                other.append("distance_km")
             if other:
                 raise ValueError(f"job {str(job_id)[:60]!r} is registered already with another {', '.join(other)}; nothing was changed")
             # the job as it stands now: one that ended is not said to be open
@@ -355,6 +360,8 @@ class DispatchMatchingBlock(UniversalBlock):
         job = self.jobs.get(data["job_id"])
         if job is None:
             return {"status": "error", "error": "job_not_found"}
+        if job.get("worker_id") is None:
+            return {"status": "error", "error": f"job_not_assigned: {job['state']}"}
         if job.get("worker_id") != data["worker_id"]:
             return {"status": "error", "error": "job_assigned_to_other_worker"}
         if job["state"] != "assigned":
@@ -412,6 +419,8 @@ class DispatchMatchingBlock(UniversalBlock):
             return {"status": "error", "error": "job_not_found"}
         if job["state"] in ("completed", "cancelled"):
             return {"status": "error", "error": f"job_already_{job['state']}"}
+        if end == "completed" and job.get("worker_id") is None:
+            return {"status": "error", "error": f"job_not_accepted: {job['state']}"}
         if end == "completed" and job.get("worker_id") != data["worker_id"]:
             return {"status": "error", "error": "job_assigned_to_other_worker"}
         if end == "completed" and job["state"] not in ("accepted", "in_progress"):
